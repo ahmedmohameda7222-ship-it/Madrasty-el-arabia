@@ -29,7 +29,8 @@ export function LanguageSettings({locale}:{locale:Locale}){
   <h3>{label}</h3>
   <div className="app-language-options" role="group" aria-label={label}>
    {(["ar","de"] as const).map(language=><button key={language} type="button" className="plain-button"
-    lang={language} aria-pressed={language===locale} disabled={pending} onClick={()=>{if(language!==locale)select(language);}}>
+    lang={language} aria-pressed={language===locale} aria-disabled={pending||undefined}
+    onClick={()=>{if(!pending&&language!==locale)select(language);}}>
     {language==="ar"?"العربية":"Deutsch"}
    </button>)}
   </div>

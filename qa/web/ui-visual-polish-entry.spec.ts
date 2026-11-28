@@ -98,3 +98,23 @@ test("public and offline surfaces follow the neutral dark appearance", async ({ 
   await expect(page.locator("header")).toHaveCSS("background-color", "rgb(28, 28, 28)");
   await page.screenshot({ path: folder + "/attendance-offline.png" });
 });
+
+test("language settings retain visible keyboard focus after a language change", async ({ page }) => {
+  await page.goto("/ar");
+  await page.getByRole("button", { name: "إعدادات التطبيق", exact: true }).press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "إغلاق", exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(dialog.getByRole("button", { name: "العربية", exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
+  const german = dialog.getByRole("button", { name: "Deutsch", exact: true });
+  await expect(german).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("html")).toHaveAttribute("lang", "de");
+  await expect(german).toHaveAttribute("aria-pressed", "true");
+  await expect(german).toBeFocused({ timeout: 3000 });
+  await expect(german).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "App-Einstellungen", exact: true })).toBeFocused();
+});

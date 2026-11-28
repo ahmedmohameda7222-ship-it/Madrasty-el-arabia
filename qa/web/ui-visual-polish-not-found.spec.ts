@@ -80,6 +80,30 @@ for (const scene of [
         expect(result.expected).not.toBe("");
       }
       await expect(page).toHaveURL(baseURL + "/" + scene.locale + "/staff/access");
+
+      const moderationPath = "/" + scene.locale + "/school/more/message-reports";
+      const moderationResponse = await page.goto(moderationPath);
+      // The school layout can start streaming before the page calls notFound().
+      expect([200, 404]).toContain(moderationResponse?.status());
+      await expect(page).toHaveURL(baseURL + moderationPath);
+      await expect(visual.getByRole("heading", { name: scene.heading, exact: true })).toBeVisible();
+      await expect(visual.getByRole("heading")).toHaveCount(1);
+      await expect(page.locator('meta[name="robots"][content~="noindex"]')).not.toHaveCount(0);
+      const reportApi = await context.request.get(baseURL + "/api/v1/message-reports", {
+        headers: { "X-School-Persona": "guardian" },
+      });
+      expect(reportApi.status()).toBe(403);
+      await expect(page.getByRole("heading", {
+        name: scene.locale === "ar" ? "بلاغات الرسائل" : "Gemeldete Nachrichten",
+        exact: true,
+      })).toHaveCount(0);
+      await expect(page.locator("form")).toHaveCount(0);
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      expect((await measure()).overflow).toBeLessThanOrEqual(1);
+      await page.screenshot({ path: folder + "/moderation-restricted.png" });
+      await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+      expect((await measure()).overflow).toBeLessThanOrEqual(1);
+      await page.screenshot({ path: folder + "/moderation-restricted-text-200.png" });
     } finally { await school.close(); }
   });
 }

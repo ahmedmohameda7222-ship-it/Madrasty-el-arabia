@@ -797,6 +797,8 @@ label.auth-card > select { min-block-size: 48px; min-inline-size: 0; inline-size
 .app-language-settings h3{margin:0;font-size:1rem}
 .app-language-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr));gap:8px}
 .app-language-options button{min-block-size:44px;inline-size:100%;margin:0}
+.app-language-options button[aria-disabled=true]{background:var(--inset);color:var(--muted);cursor:default}
+.app-language-options button[aria-disabled=true]:active{transform:none}
 .app-language-options button[aria-pressed=true]{color:var(--selection-ink);background:var(--selection);border:1px solid currentColor;font-weight:700}
 
 /* Dedicated contact workspace: no redundant inbox title or card frame. */
