@@ -66,5 +66,19 @@ for(const locale of ["de","ar"] as const)test("P05 linked child shortcuts preser
       expect.soft(row.within).toBe(true);
       expect.soft(row.overflow).toBeLessThanOrEqual(1);
     }
+    await page.evaluate(()=>{document.documentElement.style.fontSize="100%";});
+    const childName=await panel.locator("h2 bdi").innerText();
+    const history=links.nth(7);
+    await history.focus();
+    await expect(history).toBeFocused();
+    await history.press("Enter");
+    await expect(page).toHaveURL(new URL(hrefs[7]!,origin).href);
+    await expect(page.getByRole("heading",{level:1,name:names[locale][7],exact:true})).toBeVisible();
+    const back=page.getByRole("link",{name:locale==="ar"?"رجوع لملف الطفل":"Zurück zum Kinderprofil",exact:true});
+    await expect(back).toHaveAttribute("href","/"+locale+"/school/children?child="+id);
+    await back.click();
+    await expect(page).toHaveURL(origin+"/"+locale+"/school/children?child="+id);
+    await expect(panel.locator("h2 bdi")).toHaveText(childName);
+    await expect(links).toHaveCount(14);
   }finally{await school.close();}
 });
