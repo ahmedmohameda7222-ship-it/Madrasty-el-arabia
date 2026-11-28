@@ -1,6 +1,6 @@
 {
   "sourceSha": "b90fab0bec705b4bf25eb8e43f4f6f8eaa6de77a",
-  "sourceFingerprint": "30780819ba6c3dc9da096ae3726a2b7eb679b76f774a3737d67d672efdcbbdd9",
+  "sourceFingerprint": "1e890019638c15823be76ea7b72929b30be98adf6364c1004f14de698b730cfb",
   "status": "DISCOVERED_PENDING_MANUAL_AND_RUNTIME_REVIEW",
   "files": [
     {"path":"apps/android/app/src/main/AndroidManifest.xml","phase":null,"classification":"markup-or-resource"},

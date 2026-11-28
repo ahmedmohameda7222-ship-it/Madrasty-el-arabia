@@ -970,6 +970,8 @@ html[lang="de"] .route-loading-ar, html[lang="ar"] .route-loading-de { display: 
 }
 
 .guardian-child-action-group .group-list { border-radius: var(--radius-inset); }
+/* Keep the grouped list and its dividers while separating 48px action targets. */
+.guardian-child-action-group .group-list > li { padding-block: 4px; }
 
 .guardian-child-action-group .group-row {
   display: grid;
