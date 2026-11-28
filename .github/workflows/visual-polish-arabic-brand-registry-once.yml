@@ -1,0 +1,45 @@
+name: Visual polish - Arabic brand line box registry sync
+on:
+  push:
+    branches: ["visual-polish/premium"]
+    paths: [".github/workflows/visual-polish-arabic-brand-registry-once.yml"]
+permissions:
+  contents: read
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/visual-polish/premium'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - name: Apply exact Arabic typography fix and regenerate discovery
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object apps/web/src/app/school.css)" = 611e2b0e16d1a3ba73094a09e523977b8461444b
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("apps/web/src/app/school.css")
+          s=p.read_text()
+          anchor='  .school-shell > .school-header .brand span { white-space: normal; overflow-wrap: normal; overflow: visible; text-overflow: clip; line-height: 1.2; }'
+          assert s.count(anchor)==1
+          s=s.replace(anchor,anchor+'\n  .school-shell > .school-header .brand span:lang(ar) { line-height: 1.6; }')
+          p.write_text(s)
+          PY
+          node qa/fixtures/visual-polish-registry.mjs
+          node qa/fixtures/visual-polish-registry.mjs --check
+          git diff --check
+          git add apps/web/src/app/school.css docs/visual-polish/SCENES.json docs/visual-polish/ELEMENTS.json
+          test "$(git diff --cached --name-only | sort)" = "$(printf '%s\n' apps/web/src/app/school.css docs/visual-polish/SCENES.json docs/visual-polish/ELEMENTS.json | sort)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "fix(visual): give Arabic school brand its locale-specific line height"
+          git push origin HEAD:refs/heads/visual-polish/premium
