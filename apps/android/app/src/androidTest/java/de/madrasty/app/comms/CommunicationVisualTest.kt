@@ -198,6 +198,15 @@ class CommunicationVisualTest {
             compose.onNodeWithText("Antworten").assertIsDisplayed()
             val focusedBeforeCopy=compose.runOnIdle{clipboardHost.hasWindowFocus()}
             compose.onNodeWithText("Text kopieren").performClick()
+            // The action menu is a focusable popup window. Android denies clipboard
+            // reads from a background window, even after Compose has become idle.
+            // Wait for dismissal and the real host window's focus, then read once.
+            compose.onNodeWithText("Text kopieren").assertDoesNotExist()
+            compose.waitUntil(5_000) {
+                var focused=false
+                instrumentation.runOnMainSync { focused=clipboardHost.hasWindowFocus() }
+                focused
+            }
             compose.runOnIdle{
                 val clipboard=app.getSystemService(ClipboardManager::class.java)
                 val clip=clipboard.primaryClip
