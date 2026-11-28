@@ -136,6 +136,8 @@ test("P03 install handoff and unavailable unsigned Android release stay honest",
     const redirect=await page.request.get(origin+"/install"+(locale==="de"?"?locale=de":""),{maxRedirects:0});
     expect(redirect.status()).toBe(307);
     const location=new URL(redirect.headers()["location"]!,origin);
+    console.log("P03 install redirect boundary",JSON.stringify({locale,requestOrigin:origin,locationOrigin:location.origin,locationPath:location.pathname}));
+    expect(location.origin,"install redirect must stay on the same verified origin").toBe(origin);
     expect(location.pathname).toBe("/"+locale+"/install");
     expect(location.search).toBe("");
     await page.emulateMedia({colorScheme:locale==="ar"?"dark":"light",reducedMotion:"reduce"});
