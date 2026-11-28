@@ -19,7 +19,19 @@ const server = createServer({
   const headers = { ...incoming.headers, host, "x-forwarded-host": host, "x-forwarded-proto": "https", "x-forwarded-port": "4443" };
   const upstream = request({ hostname: "127.0.0.1", port: 4300, path: incoming.url,
     method: incoming.method, headers }, response => {
-    outgoing.writeHead(response.statusCode ?? 502, response.headers);
+    const responseHeaders = { ...response.headers };
+    // Next's standalone local listener constructs absolute route-handler redirects
+    // using its internal localhost:4300 URL even behind this fixture TLS boundary.
+    // Normalize only the observed synthetic install redirect; never rewrite other
+    // origins, paths, query strings, statuses, or a real deployment response.
+    if (response.statusCode === 307 && new URL(incoming.url, "https://" + host).pathname === "/install" &&
+        typeof responseHeaders.location === "string" &&
+        /^https:\/\/localhost:4300\/(ar|de)\/install$/.test(responseHeaders.location)) {
+      const internal = new URL(responseHeaders.location);
+      console.log("Fixture install redirect origin:", internal.origin, "->", "https://" + host, internal.pathname);
+      responseHeaders.location = "https://" + host + internal.pathname;
+    }
+    outgoing.writeHead(response.statusCode ?? 502, responseHeaders);
     response.pipe(outgoing);
   });
   upstream.on("error", () => { if (!outgoing.headersSent) outgoing.writeHead(502); outgoing.end(); });
