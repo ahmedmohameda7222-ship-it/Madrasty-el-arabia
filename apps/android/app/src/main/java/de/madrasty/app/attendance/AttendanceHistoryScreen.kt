@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
@@ -25,6 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
 import de.madrasty.app.identity.HttpFailure
@@ -81,8 +84,8 @@ fun AttendanceHistoryScreen(
     BackHandler(onBack=back)
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement=Arrangement.spacedBy(8.dp)){
-        TextButton(onClick=back){Text(stringResource(R.string.back))}
-        Text(stringResource(R.string.history_title),style=MaterialTheme.typography.headlineMedium)
+        TextButton(onClick=back,modifier=Modifier.sizeIn(minWidth=48.dp,minHeight=48.dp)){Text(stringResource(R.string.back))}
+        Text(stringResource(R.string.history_title),Modifier.semantics { heading() },style=MaterialTheme.typography.headlineMedium)
         val entry=row
         when {
             entry!=null -> key(entry){AttendanceRecordHistory(model,entry)}
@@ -133,7 +136,7 @@ private fun AttendanceHistoryList(model:IdentityViewModel,child:String?,classId:
     val language=LocalConfiguration.current.locales[0].language
     AsyncSurface(state){page->
         if(page.data.preliminary.isNotEmpty()){
-            Text(stringResource(R.string.history_preliminary),style=MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.history_preliminary),Modifier.semantics { heading() },style=MaterialTheme.typography.titleMedium)
             page.data.preliminary.forEach{item->
                 val date=item.getString("schoolDate")
                 TextButton(onClick={openExcuse(date)}){Text(isolate(date))}
@@ -186,7 +189,7 @@ private fun AttendanceRecordHistory(model:IdentityViewModel,id:String){
     LaunchedEffect(reload,model.attendanceNetworkRevision){state=loadAccountSurface({reload++}){model.timetableObject("$path/history")}}
     AsyncSurface(state){value->
         val row=value.getJSONObject("row")
-        Text(isolate(row.getString("displayName")),style=MaterialTheme.typography.titleLarge)
+        Text(isolate(row.getString("displayName")),Modifier.semantics { heading() },style=MaterialTheme.typography.titleLarge)
         Text(isolate(value.getString("schoolDate")))
         val cancelled=value.getBoolean("calendarCancelled")
         if(cancelled)Text(stringResource(R.string.history_cancelled))
