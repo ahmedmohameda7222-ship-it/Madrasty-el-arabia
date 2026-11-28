@@ -58,6 +58,7 @@ button:disabled { cursor: default; }
   .school-shell > .school-header { flex-wrap: wrap; gap: 8px; }
   .school-shell > .school-header .brand { flex: 1 1 9rem; min-inline-size: min(100%, 9rem); }
   .school-shell > .school-header .brand span { white-space: normal; overflow-wrap: normal; overflow: visible; text-overflow: clip; line-height: 1.2; }
+  .school-shell > .school-header .brand span:lang(ar) { line-height: 1.6; }
   .school-shell > .school-header .header-actions { margin-inline-start: auto; }
 }
 @media (max-width: 410px) {
