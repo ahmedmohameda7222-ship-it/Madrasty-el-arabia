@@ -120,8 +120,11 @@ test("language settings retain visible keyboard focus after a language change", 
 });
 
 test("P03 install handoff and unavailable unsigned Android release stay honest", async ({ page, browser, baseURL }) => {
-  const origin=baseURL ?? "http://127.0.0.1:4300";
-  expect(["http://127.0.0.1:4300","https://127.0.0.1:4443"]).toContain(origin);
+  const configuredOrigin=baseURL ?? "http://127.0.0.1:4300";
+  expect(["http://127.0.0.1:4300","https://127.0.0.1:4443"]).toContain(configuredOrigin);
+  // The standalone development listener emits its canonical localhost origin.
+  // Test the signed-out route against that same listener, without relaxing redirect assertions.
+  const origin=configuredOrigin==="http://127.0.0.1:4300"?"http://localhost:4300":configuredOrigin;
   const folder=`qa-artifacts/visual-polish/P03/platform-handoff/${browser.browserType().name()}`;
   mkdirSync(folder,{recursive:true});
   await page.setViewportSize({width:320,height:844});
