@@ -17,7 +17,7 @@ adb shell settings put system font_scale 2.0
 test "$(adb shell settings get system font_scale | tr -d '\r')" = 2.0
 adb shell am force-stop de.madrasty.app.prelaunch
 large_rc=0
-./apps/android/gradlew -p apps/android :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.madrasty.app.ui.FoundationVisualTest,de.madrasty.app.identity.SignInVisualTest -Pandroid.testInstrumentationRunnerArguments.visualPolishFontScale=2.0 --no-daemon --stacktrace || large_rc=$?
+./apps/android/gradlew -p apps/android :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.madrasty.app.ui.FoundationVisualTest,de.madrasty.app.identity.SignInVisualTest,de.madrasty.app.attendance.AttendanceHistoryVisualTest -Pandroid.testInstrumentationRunnerArguments.visualPolishFontScale=2.0 --no-daemon --stacktrace || large_rc=$?
 mkdir -p qa-artifacts/native-visual-polish/large-text
 if adb shell test -d /sdcard/Download/madrasty-foundation-qa/large-text/after; then
   adb pull /sdcard/Download/madrasty-foundation-qa/large-text/after qa-artifacts/native-visual-polish/large-text/after
