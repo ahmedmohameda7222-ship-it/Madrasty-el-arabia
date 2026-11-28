@@ -114,3 +114,78 @@ for(const persona of ["guardian","admin"] as const){
     }finally{await school.close();}
   });
 }
+
+test("P11 bilingual header retains normal single row and complete enlarged school name",async({context,browser,baseURL})=>{
+  const school=schoolFixtures(),origin=baseURL??localOrigin;
+  const folder="qa-artifacts/visual-polish/P11/header/"+browser.browserType().name();
+  mkdirSync(folder,{recursive:true});
+  try{
+    await school.seed();
+    if(origin===localOrigin){
+      const token=await school.bearer("guardian-de","guardian");
+      await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    }else{
+      expect(origin).toBe("https://127.0.0.1:4443");
+      const login=await context.request.post(origin+"/api/v1/auth/sign-in",{headers:{Origin:origin},data:{email:fixtureEmail(school.run,"guardian-de"),password:school.password}});
+      expect(login.status()).toBe(200);
+      expect((await context.cookies(origin)).some(c=>c.name==="__Host-madrasty-session"&&c.secure&&c.httpOnly)).toBe(true);
+    }
+    for(const locale of ["de","ar"] as const){
+      const screen=await context.newPage();
+      try{
+        await screen.setViewportSize({width:320,height:844});
+        await screen.emulateMedia({colorScheme:locale==="ar"?"dark":"light",reducedMotion:"reduce"});
+        expect((await screen.goto(origin+"/"+locale+"/school/more/homework"))?.status()).toBe(200);
+        const header=screen.locator(".school-shell > .school-header");
+        await expect(header).toBeVisible();
+        const brand=header.locator(".brand"),label=brand.locator("span");
+        const schoolName=locale==="ar"?"مدرستي العربية":"Madrasty El Arabia";
+        await expect(brand).toHaveAttribute("aria-label",schoolName);
+        await expect(label).toHaveText(schoolName);
+        const settings=header.locator(".app-settings-trigger");
+        await expect(settings).toBeVisible();
+        await screen.evaluate(()=>document.fonts.ready.then(()=>undefined));
+        for(const width of [320,390,430])for(const font of ["100%","200%"]){
+          await screen.setViewportSize({width,height:844});
+          await screen.evaluate(value=>{document.documentElement.style.fontSize=value;},font);
+          const geometry=await header.evaluate(el=>{
+            const bounds=el.getBoundingClientRect();
+            const label=el.querySelector(".brand span")!;
+            const textRange=document.createRange();textRange.selectNodeContents(label);
+            const labelBox=label.getBoundingClientRect();
+            const targets=[...el.querySelectorAll(".brand img,.brand span,.header-actions > a,.header-actions > button")].map(node=>node.getBoundingClientRect());
+            const controls=[...el.querySelectorAll(".header-actions > a,.header-actions > button")].map(node=>node.getBoundingClientRect());
+            const centers=targets.map(b=>b.top+b.height/2);
+            return {
+              rowDelta:Math.max(...centers)-Math.min(...centers),
+              complete:[...textRange.getClientRects()].every(r=>r.top>=labelBox.top-1&&r.bottom<=labelBox.bottom+1&&r.left>=labelBox.left-1&&r.right<=labelBox.right+1),
+              contained:targets.every(b=>b.left>=bounds.left-1&&b.right<=bounds.right+1&&b.top>=bounds.top-1&&b.bottom<=bounds.bottom+1),
+              controls:controls.length,
+              minControl:Math.min(...controls.map(b=>Math.min(b.width,b.height))),
+              overflow:document.documentElement.scrollWidth-innerWidth,
+            };
+          });
+          const words=await glyphBreaks(label);
+          console.log("P11 bilingual header geometry",JSON.stringify({locale,width,font,...geometry,...words}));
+          if(font==="100%")expect.soft(geometry.rowDelta,"normal-size header should stay in one row").toBeLessThanOrEqual(20);
+          expect.soft(words.text).toBe(schoolName);
+          expect.soft(words.breaks.filter(i=>!allowedBreaks(schoolName).has(i))).toEqual([]);
+          expect.soft(geometry.complete).toBe(true);
+          expect.soft(geometry.contained).toBe(true);
+          expect.soft(geometry.controls).toBeGreaterThanOrEqual(2);
+          expect.soft(geometry.minControl).toBeGreaterThanOrEqual(44);
+          expect.soft(geometry.overflow).toBeLessThanOrEqual(1);
+          await screen.screenshot({path:folder+"/"+locale+"-"+width+"-"+font.replace("%","")+".png"});
+        }
+        await settings.focus();
+        await expect(settings).toBeFocused();
+        await settings.press("Enter");
+        const dialog=screen.getByRole("dialog");
+        await expect(dialog).toBeVisible();
+        await screen.keyboard.press("Escape");
+        await expect(dialog).toBeHidden();
+        await expect(settings).toBeFocused();
+      }finally{await screen.close();}
+    }
+  }finally{await school.close();}
+});
