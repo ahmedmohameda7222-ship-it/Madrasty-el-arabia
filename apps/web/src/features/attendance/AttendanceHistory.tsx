@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import {useSearchParams} from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   approvedAttendanceEntry, attendanceCancellationSchema, attendanceCorrectionSchema, attendanceRevisionHistory, attendanceStatus,
   childSummarySchema, familyAttendanceHistory, staffAttendanceQuery,
@@ -55,6 +55,10 @@ export function AttendanceHistory({locale,childId,classId,rowId}:{
   const routeParams=useSearchParams();
   const [child,setChild]=useState(childId??"");
   const [row,setRow]=useState(rowId);
+  const heading=useRef<HTMLHeadingElement>(null);
+  const backButton=useRef<HTMLButtonElement>(null);
+  const openedFromList=useRef<string>(undefined);
+  const returnFocusTo=useRef<string>(undefined);
   const [draft,setDraft]=useState(()=>readAttendanceHistoryFilters(routeParams));
   const [filter,setFilter]=useState(()=>readAttendanceHistoryFilters(routeParams));
   const [validation,setValidation]=useState("");
@@ -77,9 +81,18 @@ export function AttendanceHistory({locale,childId,classId,rowId}:{
   if(!guardian&&classId)params.set("classId",classId);
   const current=guardian?childOptions.value?.data?.find(({id})=>id===child)?.id:undefined;
 
+  useLayoutEffect(()=>{
+    if(row&&openedFromList.current===row)backButton.current?.focus();
+    if(!row&&returnFocusTo.current)heading.current?.focus();
+  },[row]);
+
   return <>
-    <h1 aria-label={text.title}>{locale === "de" ? "An\u00adwe\u00adsen\u00adheits\u00adver\u00adlauf" : text.title}</h1>
-    {row&&!guardian?<><button className="plain-button" onClick={()=>setRow(undefined)}>{text.back}</button>
+    <h1 ref={heading} tabIndex={-1} aria-label={text.title}>{locale === "de" ? "An\u00adwe\u00adsen\u00adheits\u00adver\u00adlauf" : text.title}</h1>
+    {row&&!guardian?<><button ref={backButton} className="plain-button attendance-history-back" onClick={()=>{
+      returnFocusTo.current=row;
+      openedFromList.current=undefined;
+      setRow(undefined);
+    }}>{text.back}</button>
       <RecordHistory key={row} locale={locale} id={row} revision={refresh} />
     </>:<>
       <form className="auth-card auth-form" onSubmit={(event)=>{
@@ -108,7 +121,13 @@ export function AttendanceHistory({locale,childId,classId,rowId}:{
         {validation&&<p role="alert">{validation}</p>}
       </form>
       {guardian&&child&&childOptions.value?.data&&!current&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
-      {(!guardian||current)&&<HistoryRows locale={locale} child={current} params={params.toString()} refresh={refresh} open={guardian?undefined:setRow}/>}
+      {(!guardian||current)&&<HistoryRows locale={locale} child={current} params={params.toString()} refresh={refresh}
+        open={guardian?undefined:id=>{openedFromList.current=id;setRow(id);}}
+        restoreDetailFocus={(id,button)=>{
+          if(!button||returnFocusTo.current!==id)return;
+          returnFocusTo.current=undefined;
+          if(document.activeElement===heading.current)button.focus();
+        }}/>}
     </>}
   </>;
 }
@@ -118,7 +137,10 @@ type HistoryPage={
   ownPreliminary: ReturnType<typeof familyAttendanceHistory.parse>["ownPreliminary"];
   cursor?:string;
 };
-function HistoryRows({locale,child,params,refresh,open}:{locale:Locale;child?:string;params:string;refresh:number;open?:(id:string)=>void}){
+function HistoryRows({locale,child,params,refresh,open,restoreDetailFocus}:{
+  locale:Locale;child?:string;params:string;refresh:number;open?:(id:string)=>void;
+  restoreDetailFocus:(id:string,button:HTMLButtonElement|null)=>void;
+}){
   const text=copy[locale],{persona}=useAccountScope();
   const path=child?`/children/${child}/attendance?${params}` as const:`/attendance/history?${params}` as const;
   const [result,setResult]=useState<{path:string;page?:HistoryPage;error?:unknown}>();
@@ -175,7 +197,7 @@ function HistoryRows({locale,child,params,refresh,open}:{locale:Locale;child?:st
           <p>{entry.status?text[entry.status]:text.cancelled}</p>
           {child&&(entry.status==="absent_excused"||entry.status==="absent_unexcused")&&<StartConversation locale={locale}
             target={{kind:"office",id:"student_affairs"}} context={{kind:"attendance",id:entry.id}}/>}
-          {open&&<button className="plain-button" onClick={()=>open(entry.id)}>{text.detail}</button>}
+          {open&&<button ref={button=>restoreDetailFocus(entry.id,button)} className="plain-button" onClick={()=>open(entry.id)}>{text.detail}</button>}
         </li>)}</ul>
         {page.cursor&&<button className="plain-button" onClick={()=>void more()} disabled={loading}>{text.more}</button>}
         {failure&&<p role="alert">{failure}</p>}

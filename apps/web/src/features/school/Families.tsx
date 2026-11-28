@@ -345,30 +345,61 @@ function ChildDetail({ locale, id }: { locale: Locale; id: string }) {
     if (scope) search.set(scope,id);
     return `${school}/${path}?${search}`;
   }
+const groups = [
+    {
+      title: locale === "ar" ? "الدراسة" : "Unterricht",
+      links: [
+        [childLink("more/timetable", "child"), "الجدول الأسبوعي", "Wochenplan"],
+        [childLink("more/reports", "child"), "التقرير الأكاديمي", "Lernbericht"],
+        [childLink("more/exams", "child"), "الامتحانات", "Prüfungen"],
+        [childLink("more/evaluations", "child"), "التقييمات الدورية", "Regelmäßige Beurteilungen"],
+        [childLink("more/homework", "child"), "الواجبات", "Hausaufgaben"],
+        [childLink("more/academics", "child"), "الأنشطة والتقييم", "Bewertete Aktivitäten"],
+        [childLink("more/curriculum", "child"), "المواد والدروس", "Fächer und Unterricht"],
+      ],
+    },
+    {
+      title: locale === "ar" ? "الحضور" : "Anwesenheit",
+      links: [
+        [childLink(`children/${id}/attendance`), "تاريخ الحضور", "Anwesenheitsverlauf"],
+        [childLink(`children/${id}/excuse`), "عذر الغياب", "Abwesenheit entschuldigen"],
+      ],
+    },
+    {
+      title: locale === "ar" ? "الحساب والتسجيل" : "Finanzen und Teilnahme",
+      links: [
+        [childLink("more/invoices", "student"), "الفواتير", "Rechnungen"],
+        [childLink("more/finance-reports", "student"), "كشف الحساب", "Gebührenübersicht"],
+        [childLink("more/enrollment-stops", "student"), "وقف القيد", "Teilnahmepause"],
+      ],
+    },
+    {
+      title: locale === "ar" ? "أخبار وفعاليات" : "Nachrichten und Termine",
+      links: [
+        [childLink("more/news"), "أخبار المدرسة", "Schulnachrichten"],
+        [`${school}/calendar`, "تقويم الأحداث", "Veranstaltungskalender"],
+      ],
+    },
+  ] as const;
   return <AsyncSurface locale={locale} state={record.error
     ? (record.error instanceof ApiResponseError && [401,403,404].includes(record.error.status)
       ? { kind: "forbidden" } : { kind: "error", retry: record.retry, message: errorText(locale, record.error) })
     : record.data ? { kind: "ready", content: <>
       <h2><bdi>{record.data.displayName}</bdi></h2>
       <p>{copy[locale].number} <bdi dir="ltr">{record.data.studentNumber}</bdi></p>
-      <div className="guardian-child-actions">
-      <Link className="plain-button" href={childLink("more/timetable","child")}>
-        {locale === "ar" ? "الجدول الأسبوعي" : "Wochenplan"}
-      </Link>
-      <Link className="plain-button" href={childLink("more/reports","child")}>{locale==="ar"?"التقرير الأكاديمي":"Lernbericht"}</Link>
-      <Link className="plain-button" href={childLink("more/exams","child")}>{locale==="ar"?"الامتحانات":"Prüfungen"}</Link>
-      <Link className="plain-button" href={childLink("more/evaluations","child")}>{locale==="ar"?"التقييمات الدورية":"Regelmäßige Beurteilungen"}</Link>
-      <Link className="plain-button" href={childLink("more/homework","child")}>{locale==="ar"?"الواجبات":"Hausaufgaben"}</Link>
-      <Link className="plain-button" href={childLink("more/academics","child")}>{locale==="ar"?"الأنشطة والتقييم":"Bewertete Aktivitäten"}</Link>
-      <Link className="plain-button" href={childLink("more/curriculum","child")}>{locale==="ar"?"المواد والدروس":"Fächer und Unterricht"}</Link>
-      <Link className="plain-button" href={childLink(`children/${id}/attendance`)}>{locale==="ar"?"تاريخ الحضور":"Anwesenheitsverlauf"}</Link>
-      <Link className="plain-button" href={childLink(`children/${id}/excuse`)}>{locale==="ar"?"عذر الغياب":"Abwesenheit entschuldigen"}</Link>
-      <Link className="plain-button" href={childLink("more/invoices","student")}>{locale==="ar"?"الفواتير":"Rechnungen"}</Link>
-      <Link className="plain-button" href={childLink("more/finance-reports","student")}>{locale==="ar"?"كشف الحساب":"Gebührenübersicht"}</Link>
-      <Link className="plain-button" href={childLink("more/enrollment-stops","student")}>{locale==="ar"?"وقف القيد":"Teilnahmepause"}</Link>
-      <Link className="plain-button" href={childLink("more/news")}>{locale==="ar"?"أخبار المدرسة":"Schulnachrichten"}</Link>
-      <Link className="plain-button" href={`${school}/calendar`}>{locale==="ar"?"تقويم الأحداث":"Veranstaltungskalender"}</Link>
-      </div>
       {record.data.currentClass && <p><bdi dir="ltr">{record.data.currentClass.code}</bdi> · <bdi>{locale === "ar" ? record.data.currentClass.nameAr : record.data.currentClass.nameDe}</bdi></p>}
+      <div className="guardian-child-actions">
+        {groups.map(({ title, links }) => <section key={title} className="guardian-child-action-group">
+          <h3>{title}</h3>
+          <ul className="group-list">
+            {links.map(([href, ar, de]) => <li key={href}>
+              <Link className="group-row" href={href}>
+                <span>{locale === "ar" ? ar : de}</span>
+                <Icon name="chevron" />
+              </Link>
+            </li>)}
+          </ul>
+        </section>)}
+      </div>
     </> } : { kind: "initialLoading" }} />;
 }

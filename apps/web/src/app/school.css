@@ -290,6 +290,7 @@ label.auth-card > select { min-block-size: 48px; min-inline-size: 0; inline-size
 }
 .attendance-rows > .timetable-day > small { color: var(--muted); }
 .attendance-rows > .timetable-day > :is(.notice,.auth-card) { min-inline-size: 0; margin: 0; padding: 12px; }
+.attendance-history-back { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; hyphens: auto; text-align: start; }
 
 .timetable-session { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; padding-block: 8px; }
 .timetable-session small { color: var(--muted); }
@@ -804,7 +805,7 @@ label.auth-card > select { min-block-size: 48px; min-inline-size: 0; inline-size
 /* Dedicated contact workspace: no redundant inbox title or card frame. */
 .comms-hub-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; min-inline-size:0; }
 .comms-hub-heading h1 { margin:0; }
-.comms-compose-action { text-decoration:none; }
+.comms-compose-action { background:var(--primary); color:var(--on-primary); text-decoration:none; }
 .comms-hub .inbox-panel { padding:0; border:0; background:transparent; box-shadow:none; gap:10px; }
 .comms-hub .inbox-search { position:relative; display:block; }
 .comms-hub .inbox-search input { inline-size:100%; padding-inline-start:42px; border:0; background:var(--inset); border-radius:14px; }
@@ -849,7 +850,9 @@ label.auth-card > select { min-block-size: 48px; min-inline-size: 0; inline-size
 .school-content:has(.comms-directory[data-compose="true"]) > .more-back-link { display:none; }
 .comms-directory .comms-people-group .group-list { gap:0; }
 .comms-directory .comms-people-group .group-list>li { border:0; border-block-end:1px solid var(--rule); border-radius:0; background:transparent; padding:0; }
-.comms-directory .comms-person-row { min-block-size:64px; padding:10px 0; }
+.comms-directory .comms-people-group .group-list>li:last-child { border-block-end:0; }
+.comms-directory .comms-person-row { min-block-size:64px; padding:10px 12px; }
+.comms-directory .comms-person-row:focus-visible { border-radius:var(--radius-control); outline-offset:-3px; }
 
 /* Communication surfaces adapt to the platform without changing permissions or routes. */
 .comms-day-divider{align-self:center;list-style:none;padding:6px 12px;border-radius:20px;background:var(--inset);color:var(--muted);font-size:.75rem;font-weight:600;text-align:center;margin:8px 0}
@@ -950,8 +953,46 @@ html[lang="de"] .route-loading-ar, html[lang="ar"] .route-loading-de { display: 
 .comms-calendar-actions>.comms-segments{flex:1 1 12rem}
 .comms-calendar-actions .comms-segments button{min-inline-size:0;white-space:normal;overflow-wrap:anywhere;hyphens:auto}
 
-/* Separate existing child actions without changing their order or destinations. */
-.guardian-child-actions{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;margin-block:12px;min-inline-size:0}
+.guardian-child-actions {
+  display: grid;
+  gap: 16px;
+  margin-block-start: 16px;
+  min-inline-size: 0;
+}
+
+.guardian-child-action-group h3 {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: .875rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+.guardian-child-action-group .group-list { border-radius: var(--radius-inset); }
+
+.guardian-child-action-group .group-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20px;
+  align-items: center;
+  min-block-size: 48px;
+  padding: 8px 12px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+.guardian-child-action-group .group-row svg {
+  inline-size: 20px;
+  block-size: 20px;
+  color: var(--muted);
+}
+
+.guardian-child-action-group .group-row:focus-visible { outline-offset: -3px; }
+
+@media (hover: hover) {
+  .guardian-child-action-group .group-row:hover { background: var(--inset); }
+}
 /* At 320px, seven 44px hit areas need the page's inline gutters. Keep the
    month heading and all other content inset, with focus visible inside cells. */
 @media(max-width:352px){

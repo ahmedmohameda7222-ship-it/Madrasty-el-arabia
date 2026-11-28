@@ -77,3 +77,49 @@ test("invalid child deep link does not show another child's protected details",a
     await expect(page.locator(".school-content dialog.scope-sheet:not(.app-settings-sheet)")).toBeAttached();
   } finally {await school.close();}
 });
+
+test("guardian child destinations are scannable and reachable on narrow screens", async ({ page, context }) => {
+  const school = schoolFixtures();
+  try {
+    await school.seed();
+    for (const { locale, actor, groups, direction } of [
+      { locale: "ar", actor: "guardian-ar", groups: ["الدراسة", "الحضور", "الحساب والتسجيل", "أخبار وفعاليات"], direction: "rtl" },
+      { locale: "de", actor: "guardian-de", groups: ["Unterricht", "Anwesenheit", "Finanzen und Teilnahme", "Nachrichten und Termine"], direction: "ltr" },
+    ] as const) {
+      const token = await school.bearer(actor, "guardian");
+      await context.addCookies([{ name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" }]);
+      await page.setViewportSize({ width: 320, height: 720 });
+      await page.goto("/" + locale + "/school/children");
+      const panel = page.locator(".guardian-child-panel");
+      await expect(panel.getByRole("heading", { level: 2 })).toBeVisible();
+      await expect(page.locator("html")).toHaveAttribute("dir", direction);
+      await expect(panel.getByRole("heading", { level: 3 })).toHaveText([...groups]);
+      const links = panel.getByRole("link");
+      await expect(links).toHaveCount(14);
+      const destinations = await links.evaluateAll((items) => items.map((item) => {
+        const url = new URL((item as HTMLAnchorElement).href);
+        return {
+          path: url.pathname.replace(/\/[^/]+\/school\//, "").replace(/children\/[^/]+\//, "children/"),
+          scope: Array.from(url.searchParams.keys()),
+          height: item.getBoundingClientRect().height,
+        };
+      }));
+      expect(destinations.map(({ path }) => path)).toEqual([
+        "more/timetable", "more/reports", "more/exams", "more/evaluations", "more/homework", "more/academics",
+        "more/curriculum", "children/attendance", "children/excuse", "more/invoices", "more/finance-reports",
+        "more/enrollment-stops", "more/news", "calendar",
+      ]);
+      expect(destinations.map(({ scope }) => scope)).toEqual([
+        ...Array.from({ length: 7 }, () => ["returnChild", "child"]),
+        ["returnChild"], ["returnChild"],
+        ...Array.from({ length: 3 }, () => ["returnChild", "student"]),
+        ["returnChild"], [],
+      ]);
+      expect(Math.min(...destinations.map(({ height }) => height))).toBeGreaterThanOrEqual(48);
+      await page.locator("html").evaluate((element) => { element.style.fontSize = "200%"; });
+      expect(await panel.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+    }
+  } finally {
+    await school.close();
+  }
+});
