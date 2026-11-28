@@ -1,0 +1,46 @@
+name: Visual polish - child shortcut spacing registry sync
+on:
+  push:
+    branches: ["visual-polish/premium"]
+    paths: [".github/workflows/visual-polish-child-spacing-sync.yml"]
+permissions:
+  contents: read
+jobs:
+  regenerate:
+    if: github.ref == 'refs/heads/visual-polish/premium'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install pinned dependencies
+        run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - name: Apply measured P05 spacing correction and regenerate exact inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object apps/web/src/app/school.css)" = e87adb793bfa96c1df123b53e8f9e8670d66a104
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("apps/web/src/app/school.css")
+          s=p.read_text()
+          old=".guardian-child-action-group .group-list { border-radius: var(--radius-inset); }"
+          assert s.count(old)==1
+          new=old+"\n/* Keep the grouped list and its dividers while separating 48px action targets. */\n.guardian-child-action-group .group-list > li { padding-block: 4px; }"
+          p.write_text(s.replace(old,new))
+          PY
+          node qa/fixtures/visual-polish-registry.mjs
+          node qa/fixtures/visual-polish-registry.mjs --check
+          git diff --check
+          git add apps/web/src/app/school.css docs/visual-polish/SCENES.json docs/visual-polish/ELEMENTS.json
+          test "$(git diff --cached --name-only | sort)" = "$(printf '%s\n' apps/web/src/app/school.css docs/visual-polish/ELEMENTS.json docs/visual-polish/SCENES.json | sort)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "fix(visual): separate grouped child shortcut targets while preserving destinations"
+          git push origin HEAD:refs/heads/visual-polish/premium
