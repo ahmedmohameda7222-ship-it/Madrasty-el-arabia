@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -82,17 +83,21 @@ fun AttendanceHistoryScreen(
     var child by remember(initialChild){mutableStateOf(initialChild)}
     val back={if(row!=null)row=null else close()}
     BackHandler(onBack=back)
-    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
+    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(20.dp),
         verticalArrangement=Arrangement.spacedBy(8.dp)){
         TextButton(onClick=back,modifier=Modifier.sizeIn(minWidth=48.dp,minHeight=48.dp)){Text(stringResource(R.string.back))}
-        Text(stringResource(R.string.history_title),Modifier.semantics { heading() },style=MaterialTheme.typography.headlineMedium)
-        val entry=row
-        when {
-            entry!=null -> key(entry){AttendanceRecordHistory(model,entry)}
-            initialChild!=null -> HistoryChildren(model,child,{child=it}){linked->
-                key(linked){AttendanceHistoryList(model,linked,null,{},{date->openExcuse(linked,date)},openThread)}
+        // Keep the existing Back action reachable while large text and records scroll.
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Text(stringResource(R.string.history_title),Modifier.semantics { heading() },style=MaterialTheme.typography.headlineMedium)
+            val entry=row
+            when {
+                entry!=null -> key(entry){AttendanceRecordHistory(model,entry)}
+                initialChild!=null -> HistoryChildren(model,child,{child=it}){linked->
+                    key(linked){AttendanceHistoryList(model,linked,null,{},{date->openExcuse(linked,date)},openThread)}
+                }
+                else -> AttendanceHistoryList(model,null,classId,{row=it},{},openThread)
             }
-            else -> AttendanceHistoryList(model,null,classId,{row=it},{},openThread)
         }
     }
 }
