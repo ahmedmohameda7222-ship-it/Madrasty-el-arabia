@@ -118,3 +118,39 @@ test("language settings retain visible keyboard focus after a language change", 
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("button", { name: "App-Einstellungen", exact: true })).toBeFocused();
 });
+
+test("P03 install handoff and unavailable unsigned Android release stay honest", async ({ page, browser, baseURL }) => {
+  const origin=baseURL ?? "http://127.0.0.1:4300";
+  expect(["http://127.0.0.1:4300","https://127.0.0.1:4443"]).toContain(origin);
+  const folder=`qa-artifacts/visual-polish/P03/platform-handoff/${browser.browserType().name()}`;
+  mkdirSync(folder,{recursive:true});
+  await page.setViewportSize({width:320,height:844});
+  const association=await page.request.get(origin+"/.well-known/assetlinks.json",{maxRedirects:0});
+  expect(association.status()).toBe(404);
+  expect(association.headers()["cache-control"]).toContain("no-store");
+  const download=await page.request.get(origin+"/download/android",{maxRedirects:0});
+  expect(download.status()).toBe(503);
+  expect(download.headers()["location"]).toBeUndefined();
+  expect((await download.json()).error.code).toBe("unavailable");
+  for(const locale of ["de","ar"] as const){
+    const redirect=await page.request.get(origin+"/install"+(locale==="de"?"?locale=de":""),{maxRedirects:0});
+    expect(redirect.status()).toBe(307);
+    const location=new URL(redirect.headers()["location"]!,origin);
+    expect(location.pathname).toBe("/"+locale+"/install");
+    expect(location.search).toBe("");
+    await page.emulateMedia({colorScheme:locale==="ar"?"dark":"light",reducedMotion:"reduce"});
+    expect((await page.goto(origin+"/install"+(locale==="de"?"?locale=de":"")))?.status()).toBe(200);
+    await expect(page.getByRole("heading",{name:"Android",exact:true})).toBeVisible();
+    await expect(page.getByText(locale==="de"?"Die signierte APK steht noch nicht zum Download bereit.":"النسخة الموقّعة لسه مش متاحة للتنزيل.",{exact:true})).toBeVisible();
+    await expect(page.locator('a[href="/download/android"]')).toHaveCount(0);
+    await page.screenshot({path:folder+"/"+locale+"-unsigned-install.png"});
+    const callback=await page.request.get(origin+"/auth/android/callback?code=synthetic-code&state=synthetic-state",{maxRedirects:0,headers:{"Accept-Language":locale}});
+    expect(callback.status()).toBe(303);
+    expect(callback.headers()["location"]).toBe("/"+locale+"/account/sign-in?android=1");
+    expect(callback.headers()["referrer-policy"]).toBe("no-referrer");
+    await page.goto(origin+callback.headers()["location"]);
+    await expect(page.locator('form.auth-form input[name="email"]')).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("dir",locale==="ar"?"rtl":"ltr");
+    await page.screenshot({path:folder+"/"+locale+"-browser-handoff.png"});
+  }
+});
