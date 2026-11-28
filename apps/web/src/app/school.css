@@ -52,10 +52,17 @@ button:disabled { cursor: default; }
   min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .school-shell > .school-header .header-actions { flex: 0 0 auto; flex-wrap: nowrap; gap: 6px; }
+@media (max-width: 959px) {
+  /* Keep the brand complete when text grows. A relative flex basis lets
+     actions move to a second row only when the text needs more room. */
+  .school-shell > .school-header { flex-wrap: wrap; gap: 8px; }
+  .school-shell > .school-header .brand { flex: 1 1 9rem; min-inline-size: min(100%, 9rem); }
+  .school-shell > .school-header .brand span { white-space: normal; overflow-wrap: normal; overflow: visible; text-overflow: clip; line-height: 1.2; }
+  .school-shell > .school-header .header-actions { margin-inline-start: auto; }
+}
 @media (max-width: 410px) {
-  .school-shell > .school-header { gap: 8px; }
   .school-shell > .school-header .brand { gap: 5px; }
-  .school-shell > .school-header .brand span { white-space: normal; overflow-wrap: anywhere; font-size: .85rem; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .school-shell > .school-header .brand span { font-size: .85rem; }
 }
 .plain-button, .primary-button, .hero-action {
   display: inline-flex; align-items: center; justify-content: center;
