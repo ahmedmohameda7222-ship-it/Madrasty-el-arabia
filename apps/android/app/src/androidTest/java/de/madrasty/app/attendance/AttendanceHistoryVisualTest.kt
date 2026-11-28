@@ -57,7 +57,6 @@ class AttendanceHistoryVisualTest {
         compose.onNodeWithText(activity.getString(R.string.history_title))
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         val back = compose.onNode(hasText(activity.getString(R.string.back)) and hasClickAction())
-        back.assertIsDisplayed().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
         compose.waitForIdle()
         val bounds = back.fetchSemanticsNode().boundsInRoot
         val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
@@ -69,6 +68,8 @@ class AttendanceHistoryVisualTest {
             } finally { bitmap.recycle() }
         }
         capture("attendance-history-before-click.png")
+        println("P06 attendance back initial geometry: font=${activity.resources.configuration.fontScale}, back=$bounds, root=$root")
+        back.assertIsDisplayed().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
         back.performClick()
         val pointerClosed = compose.runOnIdle { closed }
         if (!pointerClosed) {
