@@ -70,3 +70,5 @@ jobs:
           if-no-files-found: warn
 
 # Revalidate all original assertions on the integrated visual candidate.
+
+# Revalidate native history pinned Back at both configured font scales.
