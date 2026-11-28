@@ -26,7 +26,9 @@ for(const locale of ["de","ar"] as const)test("P05 linked child shortcuts preser
     expect((await page.goto("/"+locale+"/school/children"))?.status()).toBe(200);
     const panel=page.locator(".guardian-child-panel");
     await expect(panel.locator("h2 bdi")).toBeVisible();
-    const links=panel.locator("a.plain-button");
+    const actions=panel.locator(".guardian-child-actions");
+    await expect(actions.getByRole("heading",{level:3})).toHaveText(locale==="ar"?["الدراسة","الحضور","الحساب والتسجيل","أخبار وفعاليات"]:["Unterricht","Anwesenheit","Finanzen und Teilnahme","Nachrichten und Termine"]);
+    const links=actions.getByRole("link");
     await expect(links).toHaveCount(14);
     expect(await links.allTextContents()).toEqual([...names[locale]]);
     const hrefs=await links.evaluateAll(nodes=>nodes.map(el=>el.getAttribute("href")!));
