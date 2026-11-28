@@ -82,6 +82,43 @@ for (const scene of scenes) {
       await page.screenshot({ path: `${folder}/more.png`, animations: "disabled" });
       await group.locator("summary").click();
       await expect(group).not.toHaveAttribute("open", "");
+      if (scene.ios && stage !== "before") {
+        const content = page.locator(".school-content");
+        const lastGroup = page.locator(".more-group").last();
+        await lastGroup.locator("summary").click();
+        const lastLink = lastGroup.locator("a.more-row").last();
+        await expect(lastLink).toBeVisible();
+        const href = await lastLink.getAttribute("href");
+        for (const font of ["100%", "200%"]) {
+          await page.evaluate(value => { document.documentElement.style.fontSize = value; }, font);
+          await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+          await content.evaluate(el => { el.scrollTop = el.scrollHeight; });
+          await lastLink.focus();
+          const bar = (await nav.boundingBox())!;
+          const scrollport = (await content.boundingBox())!;
+          const target = (await lastLink.boundingBox())!;
+          const dimensions = { font, bar, scrollport, target };
+          console.log("P02 iOS overlay and end clearance", JSON.stringify(dimensions));
+          expect.soft(scrollport.y + scrollport.height - bar.y, "content must extend beneath floating bar").toBeGreaterThanOrEqual(24);
+          expect.soft(target.y + target.height, "last focused action must clear the bar").toBeLessThanOrEqual(bar.y - 4);
+          await expect(lastLink).toBeFocused();
+          await expect(lastLink).toHaveAttribute("href", href!);
+          const hit = await lastLink.evaluate(el => {
+            const box = el.getBoundingClientRect();
+            const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+            return top === el || el.contains(top);
+          });
+          expect.soft(hit, "last action must be hittable").toBe(true);
+          for (const link of await nav.locator("> a").all()) {
+            const box = (await link.boundingBox())!;
+            expect.soft(box.width).toBeGreaterThanOrEqual(44);
+            expect.soft(box.height).toBeGreaterThanOrEqual(44);
+          }
+          await page.screenshot({path: folder + "/floating-bar-end-" + font.replace("%","") + ".png"});
+        }
+        await page.evaluate(() => { document.documentElement.style.fontSize = "100%"; });
+        await lastGroup.locator("summary").click();
+      }
       await page.goBack();
       await expect(page).toHaveURL(localOrigin + route);
       const sourceSha = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
