@@ -132,6 +132,15 @@ button, a, [role="button"], .more-group summary { touch-action: manipulation; }
     padding: 4px;
     box-shadow: var(--shadow-raised);
   }
+/* The iPhone tab bar floats over the scrollport, with measured clearance
+ for the final action and keyboard focus at every supported text size.
+ Chat threads and the conversation composer keep their existing layout. */
+.school-shell[data-platform="ios"]:not([data-view="thread"]):not(:has(.comms-directory[data-compose="true"])) .school-body { position: relative; }
+.school-shell[data-platform="ios"]:not([data-view="thread"]):not(:has(.comms-directory[data-compose="true"])) .school-nav { position: absolute; inset-inline: 0; inset-block-end: 0; z-index: 2; }
+.school-shell[data-platform="ios"]:not([data-view="thread"]):not(:has(.comms-directory[data-compose="true"])) .school-content {
+padding-block-end: calc(24px + var(--floating-nav-clearance, 76px));
+scroll-padding-block-end: calc(12px + var(--floating-nav-clearance, 76px));
+}
   @supports ((backdrop-filter: blur(10px)) or (-webkit-backdrop-filter: blur(10px))) {
     .school-shell[data-platform="ios"] .school-nav {
       background: color-mix(in srgb, var(--card) 94%, transparent);

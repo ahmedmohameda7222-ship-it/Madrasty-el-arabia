@@ -62,10 +62,24 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
   const search = routeParams.toString();
   const main = useRef<HTMLElement>(null);
   const shell = useRef<HTMLDivElement>(null);
+  const navigation = useRef<HTMLElement>(null);
   useLayoutEffect(()=>{
     const node=shell.current;if(!node)return;
     const ua=navigator.userAgent;
     node.dataset.platform=/Android/i.test(ua)?"android":/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1)?"ios":"web";
+    const nav=navigation.current;
+    if(node.dataset.platform!=="ios"||!nav)return;
+    const measure=()=>{
+      const height=nav.getBoundingClientRect().height;
+      const margin=parseFloat(getComputedStyle(nav).marginBlockEnd)||0;
+      node.style.setProperty("--floating-nav-clearance",Math.ceil(height+margin)+"px");
+    };
+    measure();
+    const observer=typeof ResizeObserver==="undefined"?undefined:new ResizeObserver(measure);
+    observer?.observe(nav);
+    observer?.observe(node);
+    window.addEventListener("resize",measure);
+    return ()=>{observer?.disconnect();window.removeEventListener("resize",measure);node.style.removeProperty("--floating-nav-clearance");};
   },[]);
   const positions = useRef(new Map<string, { top: number; focus: string | null }>());
   const tabs = useRef(new Map<Destination, string>());
@@ -124,7 +138,7 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
       <a className="skip-link" href="#school-content">{text.skip}</a>
       <SchoolHeader locale={locale} brandHref={`${root}/home`} notificationSettings={<PushPreferences locale={locale}/>}>{scopePicker}<NotificationLink locale={locale}/></SchoolHeader>
       <div className="school-body">
-        <nav className="school-nav" aria-label={text.navigation} data-columns={destinations.length}>
+        <nav ref={navigation} className="school-nav" aria-label={text.navigation} data-columns={destinations.length}>
           {destinations.map((tab) => (
             <SchoolLink key={tab} href={tabs.current.get(tab) ?? `${root}/${tab}`} scroll={false}
               aria-current={active === tab ? "page" : undefined}
