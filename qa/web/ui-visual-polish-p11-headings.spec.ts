@@ -84,6 +84,24 @@ for(const persona of ["guardian","admin"] as const){
           console.log("P11 heading line breaks",JSON.stringify({key:row.key,width,...measured}));
           await screen.screenshot({path:folder+"/"+row.key+"-"+width+"-200.png"});
           expect.soft(measured.breaks.filter(i=>!allowedBreaks(row.marked).has(i)),row.key+" "+width).toEqual([]);
+          if(row.path.includes("/school/")){
+            const brand=screen.locator(".school-shell > .school-header .brand");
+            const label=brand.locator("span");
+            await expect(brand).toBeVisible();
+            await expect(brand).toHaveAttribute("aria-label","Madrasty El Arabia");
+            const words=await glyphBreaks(label);
+            const clipped=await label.evaluate(el=>{
+              const bounds=el.getBoundingClientRect();
+              const range=document.createRange();range.selectNodeContents(el);
+              return [...range.getClientRects()].some(r=>r.bottom>bounds.bottom+1||r.top<bounds.top-1||r.right>bounds.right+1||r.left<bounds.left-1);
+            });
+            console.log("P11 school brand readability",JSON.stringify({width,...words,clipped}));
+            expect.soft(words.text).toBe("Madrasty El Arabia");
+            expect.soft(words.breaks.filter(i=>!allowedBreaks(words.text).has(i)),"school brand must not split words").toEqual([]);
+            expect.soft(clipped,"school brand must remain visually complete").toBe(false);
+            await expect(screen.locator(".app-settings-trigger")).toBeVisible();
+            await screen.screenshot({path:folder+"/"+row.key+"-"+width+"-brand-200.png"});
+          }
           if(row.key==="preferences"){
             const deutsch=screen.getByRole("button",{name:"Deutsch",exact:true});
             const german=await glyphBreaks(deutsch);

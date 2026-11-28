@@ -22,6 +22,10 @@ mkdir -p qa-artifacts/native-visual-polish/large-text
 if adb shell test -d /sdcard/Download/madrasty-foundation-qa/large-text/after; then
   adb pull /sdcard/Download/madrasty-foundation-qa/large-text/after qa-artifacts/native-visual-polish/large-text/after
 fi
+if adb shell test -d /sdcard/Download/madrasty-attendance-history-qa; then
+  mkdir -p qa-artifacts/native-visual-polish/diagnostics
+  adb pull /sdcard/Download/madrasty-attendance-history-qa qa-artifacts/native-visual-polish/diagnostics/attendance-history
+fi
 test "$normal_rc" = 0
 test "$large_rc" = 0
 test "$(find qa-artifacts/native-visual-polish/normal/after -name '*.png' | wc -l)" -eq 9
