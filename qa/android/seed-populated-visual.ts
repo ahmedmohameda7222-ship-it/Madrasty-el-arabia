@@ -121,7 +121,14 @@ try{
   const visibleInvoices=[];
   if(persona!=="teacher")for(const item of records){
     const result=await fixtureApi(school,"/finance/invoices/"+item.invoice.id,{token,persona,status:[200,403,404]});
-    if(result.response.status===200)visibleInvoices.push({id:item.invoice.id,student:item.invoice.studentId,state:item.invoice.state,receipt:item.receiptId??null});
+    if(result.response.status===200){
+      // A payer receives a public receipt ID distinct from the internal staff receipt ID.
+      const visible=invoiceDetail.parse(result.payload.data);
+      const receipt=visible.receiptIds[0]??null;
+      if(receipt)await fixtureApi(school,"/finance/receipts/"+receipt,{token,persona});
+      if(item.receiptId&&!receipt)throw Error("Paid fixture invoice must expose an authorized receipt");
+      visibleInvoices.push({id:visible.id,student:visible.studentId,state:visible.state,receipt});
+    }
   }
   const visibleAcademics=[];
   if(persona==="teacher"||persona==="guardian"){
