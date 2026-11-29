@@ -9,7 +9,18 @@ permissions:
 env:
   QA_SCREENSHOTS_ONLY: '1'
 jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          node --experimental-strip-types --check qa/support/visual-evidence.ts
+          node --experimental-strip-types --check qa/web/ui-guided-workflows.spec.ts
   capture:
+    needs: preflight
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
