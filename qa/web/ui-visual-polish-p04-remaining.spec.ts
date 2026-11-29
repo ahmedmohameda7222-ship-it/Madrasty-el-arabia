@@ -54,6 +54,11 @@ for (const scene of teachers) {
       for (const [i, row] of assignments.entries()) {
         await expect(links.nth(i)).toHaveAttribute("href", row.kind === "primary" ? `${base}/attendance?class=${row.classId}` : `${base}/more/timetable`);
         await expect(links.nth(i).locator("bdi")).toHaveText(scene.locale === "ar" ? row.classNameAr : row.classNameDe);
+        // Existing assignment role stays visible; the secondary label distinguishes
+        // attendance from timetable even when the class and role names coincide.
+        const role=scene.locale==="ar"?(row.substitute?"مدرس بديل":"مدرس"):(row.substitute?"Vertretung":"Lehrkraft");
+        const destination=scene.locale==="ar"?(row.kind==="primary"?"افتح الحضور":"افتح الجدول"):(row.kind==="primary"?"Anwesenheit öffnen":"Wochenplan öffnen");
+        if(stage!=="before")expect.soft(await links.nth(i).locator("small").innerText(), "P04 assignment destination must be distinguishable before activation").toBe(role+" · "+destination);
       }
       let lessonCount: number | null = null;
       if (summary.setupRequired === true) {
