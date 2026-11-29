@@ -1,6 +1,15 @@
 package de.madrasty.app.attendance
 
+import android.content.res.Configuration
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.core.view.WindowCompat
+import java.util.Locale
+import de.madrasty.app.ui.InterfaceLanguageProvider
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -31,7 +40,12 @@ class AttendanceHistoryVisualTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test
-    fun historyTitleIsAnAccessibleHeadingAndBackRemainsReachable() {
+    fun historyTitleIsAnAccessibleHeadingAndBackRemainsReachable() = verify("ar")
+
+    @Test
+    fun historyGermanTitleAndBackRemainsReachable() = verify("de")
+
+    private fun verify(language: String) {
         val activity = compose.activity
         val model = ViewModelProvider(activity)[IdentityViewModel::class.java]
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -39,10 +53,22 @@ class AttendanceHistoryVisualTest {
             assertEquals(expected, activity.resources.configuration.fontScale, 0.05f)
         }
         var closed = false
-
+        val resources=activity.createConfigurationContext(Configuration(activity.resources.configuration).apply {
+            setLocale(Locale.forLanguageTag(language))
+        }).resources
+        // Match MainActivity's actual root Surface, locale provider and system-bar contrast.
+        instrumentation.runOnMainSync {
+            activity.enableEdgeToEdge()
+            WindowCompat.getInsetsController(activity.window,activity.window.decorView).apply {
+                isAppearanceLightStatusBars=false
+                isAppearanceLightNavigationBars=false
+            }
+        }
         compose.setContent {
-            SchoolTheme(darkMode = true) {
-                AttendanceHistoryScreen(
+            InterfaceLanguageProvider(language,{}) {
+                SchoolTheme(darkMode = true) {
+                    Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
+                        AttendanceHistoryScreen(
                     model = model,
                     initialChild = null,
                     classId = null,
@@ -50,13 +76,16 @@ class AttendanceHistoryVisualTest {
                     openExcuse = { _, _ -> },
                     openThread = {},
                     close = { closed = true },
-                )
+                        )
+                    }
+                }
             }
         }
 
-        compose.onNodeWithText(activity.getString(R.string.history_title))
+        compose.onNodeWithText(resources.getString(R.string.history_title))
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
-        val back = compose.onNode(hasText(activity.getString(R.string.back)) and hasClickAction())
+            .assertIsDisplayed()
+        val back = compose.onNode(hasText(resources.getString(R.string.back)) and hasClickAction())
         compose.waitForIdle()
         val bounds = back.fetchSemanticsNode().boundsInRoot
         val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
@@ -64,7 +93,7 @@ class AttendanceHistoryVisualTest {
             instrumentation.waitForIdleSync()
             val bitmap = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
             try {
-                saveVisualEvidence(activity, bitmap, name, "after", "madrasty-attendance-history-qa")
+                saveVisualEvidence(activity, bitmap, language+"-"+name, "after", "madrasty-attendance-history-qa")
             } finally { bitmap.recycle() }
         }
         capture("attendance-history-before-click.png")
