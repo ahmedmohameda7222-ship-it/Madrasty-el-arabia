@@ -111,6 +111,23 @@ for (const scene of [
       await expect(page.locator('a[href*="/record-payment?invoice=' + id + '"]')).toBeVisible();
       const pdf = page.locator('a[href="/api/v1/finance/invoices/' + id + '/pdf?locale=' + scene.locale + '"]');
       await expect(pdf).toBeVisible();
+      // Keep both original back destinations but give the invoice-list return
+      // lower visual weight than the section-level navigation and payment.
+      const outerBack=page.locator(".school-content > .more-back-link");
+      const innerBack=page.getByRole("link",{name:scene.locale==="ar"?"رجوع":"Zurück",exact:true});
+      await expect(outerBack).toHaveAttribute("href",root);
+      const expectedList=new URL(page.url());
+      expectedList.searchParams.delete("invoice");
+      expect(new URL((await innerBack.getAttribute("href"))!,localOrigin).href).toBe(expectedList.href);
+      const backStyle=await innerBack.evaluate(el=>({background:getComputedStyle(el).backgroundColor,width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height,sectionWidth:el.parentElement!.getBoundingClientRect().width}));
+      console.log("P10 invoice back hierarchy",JSON.stringify({locale:scene.locale,...backStyle}));
+      expect.soft(backStyle.background,"invoice list return should be visually secondary").toBe("rgba(0, 0, 0, 0)");
+      expect.soft(backStyle.width).toBeLessThan(backStyle.sectionWidth);
+      expect.soft(backStyle.height).toBeGreaterThanOrEqual(44);
+      expect.soft((await outerBack.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await innerBack.focus();
+      await expect(innerBack).toBeFocused();
+      await expect(innerBack).toHaveCSS("outline-style","solid");
       const adminGeometry = await geometry(detail);
       const nav = page.getByRole("navigation", { name: scene.locale === "ar" ? "الحسابات" : "Buchhaltung", exact: true });
       await expect(nav.getByRole("link")).toHaveCount(4);
