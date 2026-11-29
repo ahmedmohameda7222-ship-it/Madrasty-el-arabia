@@ -101,6 +101,11 @@ jobs:
           name: visual-polish-synthetic-geometry-${{ matrix.browser }}-${{ github.sha }}
           path: |
             qa-artifacts/visual-polish/P02/**/floating-bar-end-*.png
+            qa-artifacts/visual-polish/P02/ipad/**/*.png
+            qa-artifacts/visual-polish/P04/teacher-*/**/home*.png
+            qa-artifacts/visual-polish/P05/invitation-handoff/**/*.png
+            qa-artifacts/visual-polish/P10/stop-reviews/**/*.png
+            qa-artifacts/visual-polish/P11/header/**/*.png
             qa-artifacts/visual-polish/P03/platform-handoff/**/*.png
             qa-artifacts/visual-polish/P03/security-*/**/security.png
             qa-artifacts/visual-polish/P03/security-*/**/security-text-200.png
