@@ -1,0 +1,54 @@
+name: Baseline permission diagnostics
+on:
+  push:
+    branches: ['visual-polish/full-app-screenshot-baseline']
+    paths: ['.github/workflows/baseline-permission-diagnostics.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  QA_SCREENSHOTS_ONLY: '1'
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        principal: [admin-two, teacher, teacher-other, substitute]
+        locale: [ar, de]
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+      - run: bash qa/start-baseline-stack.sh
+      - name: Capture missing scenario
+        shell: bash
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/local.ps1 -Serve > "$RUNNER_TEMP/recovery-web.log" 2>&1 &
+          web_pid=$!
+          trap 'kill "$web_pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 20 http://127.0.0.1:4300/api/v1/health
+          pnpm qa:web --project=chromium baseline-route-gaps.spec.ts --grep "permission diagnostic ${{ matrix.principal }} ${{ matrix.locale }}$" --timeout=150000
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: denial-${{ matrix.principal }}-${{ matrix.locale }}
+          path: |
+            qa-artifacts/**/*.png
+            qa-artifacts/**/manifest.json
+            qa-artifacts/ui-manifests/*.json
+            qa-artifacts/route-denial-findings/*.json
+          if-no-files-found: error
+          retention-days: 14
