@@ -171,3 +171,59 @@ for (const scene of scenes) {
     }
   });
 }
+
+test("P02 iPad adaptive navigation retains all destinations through rotation and large text",async({browser})=>{
+  test.skip(stage==="before","Candidate-specific adaptive presentation gate");
+  const school=schoolFixtures(),{defaultBrowserType:_,...ipad}=devices["iPad (gen 7)"];
+  const context=await browser.newContext({...ipad,colorScheme:"dark",reducedMotion:"reduce"});
+  const folder="qa-artifacts/visual-polish/P02/ipad/"+browser.browserType().name();
+  mkdirSync(folder,{recursive:true});
+  try{
+    await school.seed();
+    const token=await school.bearer("guardian-ar","guardian");
+    await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    const page=await context.newPage();
+    await page.setViewportSize({width:768,height:1024});
+    expect((await page.goto("/ar/school/more"))?.status()).toBe(200);
+    await expect(page.locator(".school-shell")).toHaveAttribute("data-platform","ios");
+    const nav=page.locator(".school-nav"),links=nav.locator("> a"),content=page.locator(".school-content");
+    await expect(links).toHaveCount(5);
+    const original=await links.evaluateAll(nodes=>nodes.map(el=>el.getAttribute("href")));
+    const group=page.locator(".more-group").last();
+    await group.locator("summary").click();
+    const target=group.locator("a.more-row").last();
+    await expect(target).toBeVisible();
+    await page.evaluate(()=>document.fonts.ready.then(()=>undefined));
+    for(const viewport of [{width:768,height:1024},{width:1024,height:768},{width:844,height:390}]){
+      await page.setViewportSize(viewport);
+      for(const font of ["100%","200%"]){
+        await page.evaluate(value=>{document.documentElement.style.fontSize=value;},font);
+        await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+        await content.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+        await target.focus();
+        const bar=(await nav.boundingBox())!,area=(await content.boundingBox())!,action=(await target.boundingBox())!;
+        expect.soft(await links.evaluateAll(nodes=>nodes.map(el=>el.getAttribute("href")))).toEqual(original);
+        expect.soft(await nav.locator('[aria-current="page"]').count()).toBe(1);
+        for(const link of await links.all()){
+          const box=(await link.boundingBox())!;
+          expect.soft(Math.min(box.width,box.height)).toBeGreaterThanOrEqual(44);
+        }
+        expect.soft(await content.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+        await expect(target).toBeFocused();
+        const hit=await target.evaluate(el=>{
+          const box=el.getBoundingClientRect(),top=document.elementFromPoint(box.x+box.width/2,box.y+box.height/2);
+          return top===el||el.contains(top);
+        });
+        expect.soft(hit).toBe(true);
+        if(viewport.width<960){
+          expect.soft(area.y+area.height-bar.y).toBeGreaterThanOrEqual(24);
+          expect.soft(action.y+action.height).toBeLessThanOrEqual(bar.y-4);
+        }else{
+          expect.soft(Math.min(bar.x+bar.width,area.x+area.width)-Math.max(bar.x,area.x)).toBeLessThanOrEqual(1);
+        }
+        console.log("P02 iPad adaptive geometry",JSON.stringify({viewport,font,bar,area,action,hit}));
+        await page.screenshot({path:folder+"/"+viewport.width+"x"+viewport.height+"-"+font.replace("%","")+".png"});
+      }
+    }
+  }finally{await context.close();await school.close();}
+});
