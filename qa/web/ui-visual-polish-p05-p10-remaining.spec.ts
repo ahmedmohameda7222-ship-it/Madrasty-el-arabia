@@ -62,7 +62,7 @@ for(const locale of ["de","ar"] as const){
       const filter=workspace.locator("select");
       await expect(filter).toHaveValue("open");
       expect(await filter.locator("option").evaluateAll(nodes=>nodes.map(node=>(node as HTMLOptionElement).value))).toEqual(["","open","waived","retained"]);
-      async function verify(response:Awaited<ReturnType<typeof first>>,state:string){
+      async function verify(response:Awaited<typeof first>,state:string){
         expect(response.status()).toBe(200);
         const items=stopReviewSummary.array().parse((await response.json()).data);
         const rows=workspace.locator("a.group-row");
