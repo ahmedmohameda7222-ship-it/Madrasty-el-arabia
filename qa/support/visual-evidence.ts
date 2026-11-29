@@ -9,7 +9,10 @@ export async function visualCheckpoint(page:Page,group:string,scene:string,role:
   if(url.origin!==localOrigin)throw Error("Visual checkpoint must use isolated QA");
   const dir="qa-artifacts/interaction-checkpoints/"+group;
   mkdirSync(dir,{recursive:true});
-  const sensitive=await page.locator('input[type="password"],input[name="code"],input[name="totp"],input[name="secret"]').evaluateAll(els=>els.some(el=>(el as HTMLInputElement).value.length>0));
+  // A class/subject code is not an authentication code. Retain the credential guard,
+  // including generic code fields on account/authentication screens only.
+  const secretFields='input[type="password"],input[name="password"],input[name="totp"],input[name="secret"],input[name="otp"],input[autocomplete="one-time-code"]'+(/\\/(account|invite)(?:\\/|$)/.test(url.pathname)?',input[name="code"]':'');
+  const sensitive=await page.locator(secretFields).evaluateAll(els=>els.some(el=>(el as HTMLInputElement).value.length>0));
   const result={scene,role,locale:url.pathname.split("/")[1],route:url.pathname+url.search,expected,files:[] as string[],states:[] as string[],state:"captured"};
   if(sensitive){
     result.state="skipped-sensitive";

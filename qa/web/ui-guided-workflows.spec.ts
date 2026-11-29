@@ -53,6 +53,9 @@ test("a finance-only administrator has no pupil navigation or school-wide pupil 
   const school = schoolFixtures();
   try {
     await school.seed();
+    // The finance dashboard quick actions require a configured school year.
+    const setupAdmin=await school.bearer("admin","admin");
+    await setUpCalendar(school,setupAdmin);
     const token = await school.bearer("finance","admin");
     await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
     await page.goto("/de/school/more");
@@ -61,7 +64,7 @@ test("a finance-only administrator has no pupil navigation or school-wide pupil 
     await visualCheckpoint(page,"guided-workflows","finance-restricted-more","finance","verified no student navigation");
     await page.goto("/de/school/home");
     await expect(page.locator('.admin-start-actions a[href$="/more/issue-invoices"]')).toBeVisible({timeout:15_000});
-    await expect(page.locator(".school-overview-metrics")).toHaveCount(0);
+    for(const label of ["Schüler","Klassen","Lehrkräfte"])await expect(page.locator(".admin-start-metrics dt").filter({hasText:new RegExp("^"+label+"$")})).toHaveCount(0);
     await visualCheckpoint(page,"guided-workflows","finance-restricted-home","finance","verified restricted dashboard");
   } finally {
     await school.close();
@@ -104,8 +107,15 @@ test("the team workspace uses a dark compact directory and offers permanent-pass
     await page.getByRole("button",{name:"Lehrkraft hinzufügen",exact:true}).click();
     await expect(page.getByText(/Passwort ist dauerhaft, nicht temporär/)).toBeVisible();
     await expect(page.getByRole("combobox",{name:"Klasse (optional)"})).toBeVisible();
-    await page.getByRole("combobox",{name:"Schuljahr"}).selectOption(year.id);
-    await page.getByRole("combobox",{name:"Klasse (optional)"}).selectOption(classroom.id);
+    const yearSelect=page.getByRole("combobox",{name:"Schuljahr",exact:true});
+    const classSelect=page.getByRole("combobox",{name:"Klasse (optional)",exact:true});
+    await expect(yearSelect.locator(`option[value="${year.id}"]`)).toHaveCount(1,{timeout:30000});
+    // DirectStaffForm auto-selects the active year; dispatching a redundant change
+    // clears its class list without changing yearId, so the read effect cannot run again.
+    if(await yearSelect.inputValue()!==year.id)await yearSelect.selectOption(year.id);
+    await expect(classSelect.locator(`option[value="${classroom.id}"]`)).toHaveCount(1,{timeout:30000});
+    await classSelect.selectOption(classroom.id,{timeout:15000});
+    await expect(classSelect).toHaveValue(classroom.id);
     await expect(page.getByText("Klassenlehrkraft",{exact:true})).toHaveCount(0);
     await expect(page.getByText("Fachlehrkraft",{exact:true})).toHaveCount(0);
     await expect(page.getByRole("combobox",{name:"Fach",exact:true})).toHaveCount(0);
