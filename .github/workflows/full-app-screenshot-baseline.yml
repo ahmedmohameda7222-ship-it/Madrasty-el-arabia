@@ -11,7 +11,18 @@ concurrency:
 env:
   QA_SCREENSHOTS_ONLY: '1'
 jobs:
+  syntax-preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Parse screenshot runner before starting fixture matrix
+        run: node --experimental-strip-types --check qa/web/full-app-baseline.spec.ts
   web-route-capture:
+    needs: syntax-preflight
     runs-on: ubuntu-latest
     timeout-minutes: 55
     strategy:
@@ -59,7 +70,119 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        suite: [ui-communication-visual-audit, ui-family-management, ui-finance-populated, ui-admin-start-redesign, ui-guardian-children, ui-attendance-ready, ui-calendar-preview, ui-academic-empty, ui-native-controls, ui-empty-states, ui-acceptance-matrix, ui-finance-mobile-ux]
+        include:
+          - suite: ui-guardian-children
+            id: ui-guardian-children
+            grep: "."
+            browser: webkit
+          - suite: ui-finance-populated
+            id: ui-finance-populated
+            grep: "."
+            browser: webkit
+          - suite: ui-admin-start-redesign
+            id: ui-admin-start-redesign
+            grep: "."
+            browser: webkit
+          - suite: ui-calendar-preview
+            id: ui-calendar-preview
+            grep: "."
+            browser: webkit
+          - suite: ui-academic-empty
+            id: ui-academic-empty
+            grep: "."
+            browser: webkit
+          - suite: ui-native-controls
+            id: ui-native-controls
+            grep: "."
+            browser: webkit
+          - suite: ui-empty-states
+            id: ui-empty-states
+            grep: "."
+            browser: webkit
+          - suite: ui-acceptance-matrix
+            id: ui-acceptance-matrix
+            grep: "."
+            browser: webkit
+          - suite: ui-finance-mobile-ux
+            id: ui-finance-mobile-ux
+            grep: "."
+            browser: webkit
+          - suite: ui-attendance-ready
+            id: ui-attendance-ready
+            grep: "."
+            browser: chromium
+          - suite: ui-communication-visual-audit
+            id: comms-admin-ar
+            grep: "communication populated visual audit admin ar$"
+            browser: webkit
+          - suite: ui-communication-visual-audit
+            id: comms-admin-de
+            grep: "communication populated visual audit admin de$"
+            browser: webkit
+          - suite: ui-communication-visual-audit
+            id: comms-teacher-ar
+            grep: "communication populated visual audit teacher ar$"
+            browser: webkit
+          - suite: ui-communication-visual-audit
+            id: comms-teacher-de
+            grep: "communication populated visual audit teacher de$"
+            browser: webkit
+          - suite: ui-communication-visual-audit
+            id: comms-guardian-ar
+            grep: "communication populated visual audit guardian ar$"
+            browser: webkit
+          - suite: ui-communication-visual-audit
+            id: comms-guardian-de
+            grep: "communication populated visual audit guardian de$"
+            browser: webkit
+          - suite: ui-family-management
+            id: family-ar-320-light
+            grep: "family mobile ar 320 light$"
+            browser: webkit
+          - suite: ui-family-management
+            id: family-ar-320-dark
+            grep: "family mobile ar 320 dark$"
+            browser: webkit
+          - suite: ui-family-management
+            id: family-ar-390-light
+            grep: "family mobile ar 390 light$"
+            browser: webkit
+          - suite: ui-family-management
+            id: family-ar-390-dark
+            grep: "family mobile ar 390 dark$"
+            browser: webkit
+          - suite: ui-family-management
+            id: family-ar-430-light
+            grep: "family mobile ar 430 light$"
+            browser: webkit
+          - suite: ui-family-management
+            id: family-ar-430-dark
+            grep: "family mobile ar 430 dark$"
+            browser: webkit
+          - suite: ui-family-management
+            id: family-de-320-light
+            grep: "family mobile de 320 light$"
+            browser: webkit
+          - suite: ui-family-management
+            id: family-de-320-dark
+            grep: "family mobile de 320 dark$"
+            browser: webkit
+          - suite: ui-family-management
+            id: family-de-390-light
+            grep: "family mobile de 390 light$"
+            browser: webkit
+          - suite: ui-family-management
+            id: family-de-390-dark
+            grep: "family mobile de 390 dark$"
+            browser: webkit
+          - suite: ui-family-management
+            id: family-de-430-light
+            grep: "family mobile de 430 light$"
+            browser: webkit
+          - suite: ui-family-management
+            id: family-de-430-dark
+            grep: "family mobile de 430 dark$"
+            browser: webkit
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -72,9 +195,9 @@ jobs:
       - run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps webkit
+          pnpm exec playwright install --with-deps ${{ matrix.browser }}
       - run: pwsh -NoProfile -File qa/start-stack.ps1
-      - name: Capture existing verified workflow scenarios on WebKit
+      - name: Capture isolated workflow scenario
         shell: bash
         run: |
           set -euo pipefail
@@ -82,11 +205,11 @@ jobs:
           web_pid=$!
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 20 http://127.0.0.1:4300/api/v1/health
-          pnpm qa:web --project=webkit "${{ matrix.suite }}.spec.ts"
+          pnpm qa:web --project="${{ matrix.browser }}" "${{ matrix.suite }}.spec.ts" --grep "${{ matrix.grep }}" --timeout=180000
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: baseline-states-${{ matrix.suite }}
+          name: baseline-states-${{ matrix.id }}
           path: |
             qa-artifacts/**/*.png
             qa-artifacts/ui-manifests/*.json
@@ -118,6 +241,10 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: |
+            adb shell wm size 1080x2340
+            adb shell wm density 420
+            adb shell wm size
+            adb shell wm density
             chmod +x apps/android/gradlew
             mkdir -p qa-artifacts/native-components
             set +e
@@ -129,7 +256,9 @@ jobs:
         if: always()
         with:
           name: baseline-native-components
-          path: qa-artifacts/native-components/
+          path: |
+            qa-artifacts/native-components/
+            apps/android/app/build/outputs/androidTest-results/connected/debug/**/*.xml
           if-no-files-found: error
           retention-days: 14
   collect:

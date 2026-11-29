@@ -68,9 +68,11 @@ async function snapshot(page:Page,dir:string,record:Record,target:Target,view:ty
     record.finalPath=new URL(page.url()).pathname+new URL(page.url()).search;
     if(record.status===403||record.status===404){record.state="denied-or-not-found";return}
     if(record.finalPath.split("?")[0]!=="/"+record.locale+"/"+target.route.split("?")[0]){record.state="redirect";return}
-    const main=page.locator(".school-content").or(page.locator("main")).first();
+    const schoolContent=page.locator(".school-content").first();
+    const main=await schoolContent.count()?schoolContent:page.locator("main").first();
     await expect(main).toBeVisible({timeout:15000});
     await expect(main.locator('[data-async-state="loading"]')).toHaveCount(0,{timeout:20000});
+    await expect(page.locator("html")).toHaveAttribute("lang",record.locale);
     await page.evaluate(()=>document.fonts.ready);
     record.state=await main.evaluate(el=>{
       if(el.querySelector('[data-async-state="forbidden"]'))return "forbidden";
@@ -112,6 +114,7 @@ for(const [principal,persona] of scenarios)for(const locale of ["ar","de"] as co
       const token=principal==="admin"?admin:await school.bearer(principal,persona);
       await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
       const page=await context.newPage();
+      page.setDefaultTimeout(15000);
       const targets=new Map<string,Target>();
       const add=(route:string,required=false,label?:string)=>targets.set(route,{route,required:required||Boolean(targets.get(route)?.required),label});
       for(const route of staticRoutes)add(route);
@@ -121,6 +124,7 @@ for(const [principal,persona] of scenarios)for(const locale of ["ar","de"] as co
       if(persona==="guardian")add("school/children",true);
       // Discover all links exposed by the actual permission-aware navigation.
       await page.goto("/"+locale+"/school/more");
+      await expect(page.locator(".more-index")).toBeVisible({timeout:30000});
       for(const summary of await page.locator(".more-index details:not([open]) > summary").all())await summary.click().catch(()=>{});
       for(const href of await page.locator(".more-index a[href]").evaluateAll(els=>els.map(el=>el.getAttribute("href")))){
         if(href?.startsWith("/"+locale+"/"))add(href.slice(locale.length+2),true);
@@ -130,7 +134,7 @@ for(const [principal,persona] of scenarios)for(const locale of ["ar","de"] as co
         add("school/more/classes?year="+fixture.year.id+"&class="+fixture.apple.id,true,"class-detail");
         const q=await fixtureApi(school,"/school/work-queues",{token,persona});
         for(const row of q.payload.data.queues??[])if(row.state==="ready"&&typeof row.route==="string"){
-          add(row.route.replace(/^\\//,"")+(row.filters?.asOf?"?asOf="+row.filters.asOf:""),true,"queue-"+row.key);
+          add((row.route.startsWith("/")?row.route.slice(1):row.route)+(row.filters?.asOf?"?asOf="+row.filters.asOf:""),true,"queue-"+row.key);
         }
       }
       if(persona==="guardian"&&principal!=="guardian-other"){
