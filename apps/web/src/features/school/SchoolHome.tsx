@@ -53,7 +53,7 @@ function TeacherHome({locale}:{locale:Locale}){
       <ul className="group-list">{rows.map((row)=><li key={row.id}>
         <Link className="group-row" href={row.kind==="primary"?`${base}/attendance?class=${row.classId}`:`${base}/more/timetable`}>
           <bdi>{locale==="ar"?row.classNameAr:row.classNameDe}</bdi>
-          <small>{row.substitute?text.substitute:text.teacher}</small>
+          <small>{row.substitute?text.substitute:text.teacher} · {row.kind==="primary"?text.attendance:text.schedule}</small>
         </Link>
       </li>)}</ul>
     </section>}</TimetableRead>

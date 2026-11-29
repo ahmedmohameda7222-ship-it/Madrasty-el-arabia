@@ -1,6 +1,6 @@
 {
   "sourceSha": "b90fab0bec705b4bf25eb8e43f4f6f8eaa6de77a",
-  "sourceFingerprint": "c5eeb27d65fbbd4c59e13397f7d4da0959e5486a73be2499f8cfc13ba8dd6512",
+  "sourceFingerprint": "e7a79d383feb1ce192ba34291cd8a5cf2fc6bf95d2dc2a203aa995bb0446db10",
   "status": "DISCOVERED_PENDING_MANUAL_AND_RUNTIME_REVIEW",
   "files": [
     {"path":"apps/android/app/src/main/AndroidManifest.xml","phase":null,"classification":"markup-or-resource"},
@@ -33914,7 +33914,7 @@
     {"id":"7a5743aa3b536b40","path":"apps/web/src/features/school/SchoolHome.tsx","line":52,"kind":"jsx","owner":"TeacherHome","expression":"p","predicates":["rows.length===0"]},
     {"id":"b6ef35ac8183d00a","path":"apps/web/src/features/school/SchoolHome.tsx","line":52,"kind":"binding","owner":"TeacherHome","expression":"text.noAssignment","predicates":["rows.length===0"]},
     {"id":"75d3b4a7bf2fd913","path":"apps/web/src/features/school/SchoolHome.tsx","line":53,"kind":"jsx","owner":"TeacherHome","expression":"ul","attributes":["className=\"group-list\""]},
-    {"id":"266067e7e9ebd169","path":"apps/web/src/features/school/SchoolHome.tsx","line":53,"kind":"binding","owner":"TeacherHome","expression":"rows.map((row)=><li key={row.id}> <Link className=\"group-row\" href={row.kind===\"primary\"?`${base}/attendance?class=${row.classId}`:`${base}/more/timetable`}> <bdi>{locale===\"ar\"?row.classNameAr:row.classNameDe}</bdi> <small>{row.substitute?text.substitute:text.teacher}</small> </Link> </li>)"},
+    {"id":"58d6b2a861a8d756","path":"apps/web/src/features/school/SchoolHome.tsx","line":53,"kind":"binding","owner":"TeacherHome","expression":"rows.map((row)=><li key={row.id}> <Link className=\"group-row\" href={row.kind===\"primary\"?`${base}/attendance?class=${row.classId}`:`${base}/more/timetable`}> <bdi>{locale===\"ar\"?row.classNameAr:row.classNameDe}</bdi> <small>{row.substitute?text.substitute:text.teacher} · {row.kind===\"primary\"?text.attendance:text.schedule}</small> </Link> </li>)"},
     {"id":"f6f0878b1fdb7099","path":"apps/web/src/features/school/SchoolHome.tsx","line":53,"kind":"jsx","owner":"TeacherHome","expression":"li"},
     {"id":"3c6ac2dd5d8678cc","path":"apps/web/src/features/school/SchoolHome.tsx","line":54,"kind":"jsx","owner":"TeacherHome","expression":"Link","attributes":["className=\"group-row\"","href={row.kind===\"primary\"?`${base}/attendance?class=${row.classId}`:`${base}/more/timetable`}"]},
     {"id":"b57a7588987c38f1","path":"apps/web/src/features/school/SchoolHome.tsx","line":54,"kind":"stringCandidate","owner":"TeacherHome","expression":"primary"},
@@ -33923,6 +33923,9 @@
     {"id":"7cc7a8b329f309b1","path":"apps/web/src/features/school/SchoolHome.tsx","line":55,"kind":"stringCandidate","owner":"TeacherHome","expression":"ar"},
     {"id":"07c5e12ca8a1dbdf","path":"apps/web/src/features/school/SchoolHome.tsx","line":56,"kind":"jsx","owner":"TeacherHome","expression":"small"},
     {"id":"510e6f268f1ec085","path":"apps/web/src/features/school/SchoolHome.tsx","line":56,"kind":"binding","owner":"TeacherHome","expression":"row.substitute?text.substitute:text.teacher"},
+    {"id":"2bda342a3f4823f2","path":"apps/web/src/features/school/SchoolHome.tsx","line":56,"kind":"text","owner":"TeacherHome","expression":"·"},
+    {"id":"a52ad1ef8afd0c16","path":"apps/web/src/features/school/SchoolHome.tsx","line":56,"kind":"binding","owner":"TeacherHome","expression":"row.kind===\"primary\"?text.attendance:text.schedule"},
+    {"id":"0fda191cf12e1d94","path":"apps/web/src/features/school/SchoolHome.tsx","line":56,"kind":"stringCandidate","owner":"TeacherHome","expression":"primary"},
     {"id":"cf978c76137897b4","path":"apps/web/src/features/school/SchoolHome.tsx","line":66,"kind":"stringCandidate","owner":"GuardianHome","expression":"/me/children?limit=100"},
     {"id":"fd8f29fb08891dfd","path":"apps/web/src/features/school/SchoolHome.tsx","line":67,"kind":"jsx","owner":"GuardianHome","expression":"TimetableRead"},
     {"id":"8ef772e079af1c43","path":"apps/web/src/features/school/SchoolHome.tsx","line":67,"kind":"binding","owner":"GuardianHome","expression":"(rows)=>{ const child=rows.find((row)=>row.id===selection)??rows[0]; if(!child)return <AsyncSurface locale={locale} state={{kind:\"empty\"}}/>; const classroom=child.currentClass&&(locale===\"ar\"?child.currentClass.nameAr:child.currentClass.nameDe); return <> <section className=\"home-scope-switcher\"><ScopeSheet locale={locale} choices={rows.map((row)=>({ id:row"},
