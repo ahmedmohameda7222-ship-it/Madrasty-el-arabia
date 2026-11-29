@@ -2,7 +2,7 @@ name: Native workspace screenshot baseline
 on:
   push:
     branches: ['visual-polish/full-app-screenshot-baseline']
-    paths: ['.github/workflows/native-workspace-baseline.yml']
+    paths: ['.github/workflows/native-workspace-baseline.yml', 'qa/android/*native-baseline*', 'apps/android/app/src/androidTest/java/de/madrasty/app/identity/NativeWorkspaceVisualTest.kt']
   workflow_dispatch:
 permissions:
   contents: read

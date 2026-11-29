@@ -200,15 +200,20 @@ class NativeWorkspaceVisualTest {
             }
             assertEquals(expectedPersona,model.session?.actor?.persona)
             if(expectedPersona==Persona.Admin&&model.session?.assurance!="aal2"){
-                capture(Target("mfa-challenge"),false)
                 val factor=fixture.getJSONObject("mfa")
                 val id=factor.getString("id")
+                // SecurityScreen starts a separate loadFactors operation on composition.
+                // Wait for that operation before verifying so its pending flag cannot race verification.
+                compose.waitUntil(timeoutMillis=30000){model.factorsLoaded&&!model.pending}
+                assertEquals("Fixture factor must match the verified factor displayed by SecurityScreen",id,model.verifiedFactor)
+                capture(Target("mfa-challenge"),false)
                 // Avoid the last seconds of a TOTP window.
                 val remaining=30000L-System.currentTimeMillis()%30000L
                 if(remaining<5000)Thread.sleep(remaining+300)
                 compose.runOnIdle{model.verifyFactor(id,totp(factor.getString("secret")))}
-                compose.waitUntil(timeoutMillis=45000){!model.pending}
+                compose.waitUntil(timeoutMillis=45000){model.session?.assurance=="aal2"||(!model.pending&&model.failure!=null)}
                 assertEquals("Real MFA did not reach AAL2","aal2",model.session?.assurance)
+                compose.waitUntil(timeoutMillis=15000){!model.pending}
             }
             // A real authenticated API request proves the local server accepted the native session.
             val confirmed=JSONObject(runBlocking{model.schoolRequest("/auth/session")}).getJSONObject("data")
