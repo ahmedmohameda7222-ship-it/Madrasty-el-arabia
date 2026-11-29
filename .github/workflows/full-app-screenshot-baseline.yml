@@ -1,0 +1,158 @@
+name: Full app screenshot baseline
+on:
+  push:
+    branches: ['visual-polish/full-app-screenshot-baseline']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: visual-baseline-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  QA_SCREENSHOTS_ONLY: '1'
+jobs:
+  web-route-capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        principal: ["admin","admin-two","office","finance","supervisor","teacher","teacher-other","substitute","dual-role","guardian-ar","guardian-de","guardian-other"]
+        locale: [ar, de]
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - name: Install pinned dependencies
+        run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+      - name: Start isolated fixtures
+        run: pwsh -NoProfile -File qa/start-stack.ps1
+      - name: Capture actual screens and persist coverage manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/local.ps1 -Serve > "$RUNNER_TEMP/baseline.log" 2>&1 &
+          web_pid=$!
+          trap 'kill "$web_pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 20 http://127.0.0.1:4300/api/v1/health
+          pnpm qa:web --project=chromium full-app-baseline.spec.ts --grep "baseline ${{ matrix.principal }} ${{ matrix.locale }}$"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: baseline-web-${{ matrix.principal }}-${{ matrix.locale }}
+          path: qa-artifacts/baseline/
+          if-no-files-found: error
+          retention-days: 14
+  web-workflow-states:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        suite: [ui-communication-visual-audit, ui-family-management, ui-finance-populated, ui-admin-start-redesign, ui-guardian-children, ui-attendance-ready, ui-calendar-preview, ui-academic-empty, ui-native-controls, ui-empty-states, ui-acceptance-matrix, ui-finance-mobile-ux]
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps webkit
+      - run: pwsh -NoProfile -File qa/start-stack.ps1
+      - name: Capture existing verified workflow scenarios on WebKit
+        shell: bash
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/local.ps1 -Serve > "$RUNNER_TEMP/baseline-states.log" 2>&1 &
+          web_pid=$!
+          trap 'kill "$web_pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 20 http://127.0.0.1:4300/api/v1/health
+          pnpm qa:web --project=webkit "${{ matrix.suite }}.spec.ts"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: baseline-states-${{ matrix.suite }}
+          path: |
+            qa-artifacts/**/*.png
+            qa-artifacts/ui-manifests/*.json
+          if-no-files-found: warn
+          retention-days: 14
+  android-component-capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+      - name: Install compile SDK
+        run: |
+          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          disable-animations: true
+          script: |
+            chmod +x apps/android/gradlew
+            mkdir -p qa-artifacts/native-components
+            set +e
+            (cd apps/android && ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.madrasty.app.comms.CommunicationVisualTest,de.madrasty.app.finance.FinanceVisualTest,de.madrasty.app.school.FamilyVisualTest)
+            result=$?
+            for group in comms finance family; do adb pull "/sdcard/Download/madrasty-$group-qa" "qa-artifacts/native-components/$group" || true; done
+            exit "$result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: baseline-native-components
+          path: qa-artifacts/native-components/
+          if-no-files-found: error
+          retention-days: 14
+  collect:
+    if: always()
+    needs: [web-route-capture, web-workflow-states, android-component-capture]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: baseline-*
+          path: collected
+      - name: Record provenance and coverage limitations
+        shell: bash
+        run: |
+          mkdir -p collected
+          printf 'Main source SHA: b90fab0bec705b4bf25eb8e43f4f6f8eaa6de77a\nCapture head: %s\nWeb route jobs: %s\nWorkflow-state jobs: %s\nNative component jobs: %s\nNative evidence is component coverage, not full app navigation. Dynamic routes and action states without captures remain gaps. Review per-role manifests; denied/redirect/failed routes are not successful screen evidence.\n' "$GITHUB_SHA" "${{ needs.web-route-capture.result }}" "${{ needs.web-workflow-states.result }}" "${{ needs.android-component-capture.result }}" > collected/READ-ME.txt
+          find collected -type f -name '*.png' | sort > collected/SCREENSHOTS.txt
+          wc -l collected/SCREENSHOTS.txt
+          test -s collected/SCREENSHOTS.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: madrasty-full-app-screenshot-baseline
+          path: collected/
+          if-no-files-found: error
+          retention-days: 14
