@@ -1,3 +1,4 @@
+import {visualCheckpoint} from "../support/visual-evidence";
 import assert from "node:assert/strict";
 import {expect,test} from "@playwright/test";
 import {dashboardModuleKeySchema,schoolQueueKeySchema,workQueuesSchema} from "../../packages/contracts/src/school/work-queues";
@@ -7,7 +8,7 @@ import {fixtureApi} from "../support/api";
 import {localOrigin} from "../support/target";
 
 test("configured administrator sees scoped queue counts and opens every authorized work list",async({page,context})=>{
-  test.setTimeout(120_000);
+  test.setTimeout(300_000);
   const school=schoolFixtures();
   try{
     await school.seed();
@@ -32,6 +33,7 @@ test("configured administrator sees scoped queue counts and opens every authoriz
     await expect(main.locator("a.group-row")).toHaveCount(0);
     await main.locator(".admin-start-hero .hero-action").click();
     await expect(page).toHaveURL(/\/school\/home\/tasks/);
+    await visualCheckpoint(page,"admin-work-queues","tasks-index","admin","verified task index");
     for(const row of summary.queues){
       if(row.state!=="ready")continue;
       const url=`/ar${row.route}?asOf=${row.filters.asOf}`;
@@ -50,6 +52,8 @@ test("configured administrator sees scoped queue counts and opens every authoriz
       expect(loaded.status(),`authorized work queue ${row.key}`).toBe(200);
       await expect(page).toHaveURL(new RegExp(`/ar/school/home/queues/${row.key}\\?asOf=`));
       await expect(main.locator('[data-async-state="forbidden"],[data-async-state="error"]')).toHaveCount(0);
+      await expect(main.locator('[data-async-state="loading"]')).toHaveCount(0,{timeout:30000});
+      await visualCheckpoint(page,"admin-work-queues","queue-"+row.key,"admin","verified configured work list");
       await page.goBack();
       await expect(main.locator('.admin-start-filter')).toBeVisible();
     }

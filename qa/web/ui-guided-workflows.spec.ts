@@ -1,10 +1,11 @@
+import {visualCheckpoint} from "../support/visual-evidence";
 import { expect, test } from "@playwright/test";
 import { setUpCalendar } from "../fixtures/calendar";
 import { schoolFixtures } from "../fixtures/school";
 import { localOrigin } from "../support/target";
 
 test("family-first dashboard opens one guardian-and-children form with optional class selection", async ({ page, context }) => {
-  test.setTimeout(75_000);
+  test.setTimeout(180_000);
   const school = schoolFixtures();
   try {
     await school.seed();
@@ -22,6 +23,7 @@ test("family-first dashboard opens one guardian-and-children form with optional 
     await page.locator('.admin-start-actions a[href$="/students?add=family"]').click();
     await expect(page).toHaveURL(/students\?add=family$/);
     await expect(page.getByRole("heading",{name:"Neue Familie hinzufügen",exact:true})).toBeVisible();
+    await visualCheckpoint(page,"guided-workflows","new-family-from-home","admin","verified wizard opened from dashboard");
     await expect(page.getByRole("button",{name:"Schüler hinzufügen",exact:true})).toHaveCount(0);
     const seed=Date.now();
     await page.getByRole("textbox",{name:"Familienname",exact:true}).fill("QA Group "+seed);
@@ -41,6 +43,7 @@ test("family-first dashboard opens one guardian-and-children form with optional 
     await expect(page).toHaveURL(/family=[0-9a-f-]{36}/);
     await expect(page.getByRole("button",{name:"Kind zur Familie hinzufügen",exact:true})).toBeVisible();
     await expect(page.getByText("QA Child "+seed,{exact:true}).first()).toBeVisible();
+    await visualCheckpoint(page,"guided-workflows","saved-family-with-class","admin","verified persisted family and child");
     await page.locator('nav a[href$="/school/messages"]').click();
     await expect(page).toHaveURL("/de/school/messages");
   } finally { await school.close(); }
@@ -49,14 +52,17 @@ test("family-first dashboard opens one guardian-and-children form with optional 
 test("a finance-only administrator has no pupil navigation or school-wide pupil count",async ({page,context})=>{
   const school = schoolFixtures();
   try {
+    await school.seed();
     const token = await school.bearer("finance","admin");
     await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
     await page.goto("/de/school/more");
     await expect(page.getByRole("heading",{name:"Mehr",exact:true})).toBeVisible();
     await expect(page.getByRole("navigation").getByRole("link",{name:"Schüler",exact:true})).toHaveCount(0);
+    await visualCheckpoint(page,"guided-workflows","finance-restricted-more","finance","verified no student navigation");
     await page.goto("/de/school/home");
     await expect(page.locator('.admin-start-actions a[href$="/more/issue-invoices"]')).toBeVisible({timeout:15_000});
     await expect(page.locator(".school-overview-metrics")).toHaveCount(0);
+    await visualCheckpoint(page,"guided-workflows","finance-restricted-home","finance","verified restricted dashboard");
   } finally {
     await school.close();
   }
@@ -73,6 +79,7 @@ test("an invitation-only administrator can provision teachers without school adm
     await expect(page.getByRole("textbox",{name:"E-Mail-Adresse"})).toBeVisible();
     await expect(page.getByRole("button",{name:"Admin hinzufügen"})).toHaveCount(0);
     await expect(page.getByRole("button",{name:"Klasseneinsätze"})).toHaveCount(0);
+    await visualCheckpoint(page,"guided-workflows","office-teacher-onboarding","office","verified invitation-only permissions");
   }finally{await school.close();}
 });
 
@@ -93,6 +100,7 @@ test("the team workspace uses a dark compact directory and offers permanent-pass
     await expect(page.getByRole("heading",{name:"Lehrkräfte und Verwaltung"})).toBeVisible();
     await expect(page.getByRole("button",{name:"Klasseneinsätze",exact:true})).toHaveCount(0);
     await expect(page.getByText("♧")).toHaveCount(0);
+    await visualCheckpoint(page,"guided-workflows","staff-directory","admin","verified staff directory");
     await page.getByRole("button",{name:"Lehrkraft hinzufügen",exact:true}).click();
     await expect(page.getByText(/Passwort ist dauerhaft, nicht temporär/)).toBeVisible();
     await expect(page.getByRole("combobox",{name:"Klasse (optional)"})).toBeVisible();
@@ -104,6 +112,7 @@ test("the team workspace uses a dark compact directory and offers permanent-pass
     await expect(page.getByText("So funktioniert es jetzt")).toHaveCount(0);
     await expect(page.getByText("Lehrkräfte und Admins zentral verwalten. Klassenzuweisungen erfolgen direkt in der jeweiligen Klasse.")).toHaveCount(0);
     const teacherName="QA Volunteer "+Date.now();
+    await visualCheckpoint(page,"guided-workflows","teacher-onboarding-class-selected","admin","verified optional class onboarding before password entry");
     await page.locator('input[name="displayName"]').fill(teacherName);
     await page.locator('input[name="email"]').fill(`qa-${school.run}-volunteer@madrasty.invalid`);
     await page.locator('input[name="password"]').fill("QA-volunteer-permanent-2026");
@@ -118,6 +127,7 @@ test("the team workspace uses a dark compact directory and offers permanent-pass
       await expect(classPage.getByRole("heading",{name:"Lehrkräfte dieser Klasse"})).toBeVisible();
       await expect(classPage.getByText(teacherName)).toBeVisible();
       await expect(classPage.getByRole("button",{name:"Lehrkraft zuweisen"})).toBeEnabled();
+      await visualCheckpoint(classPage,"guided-workflows","persisted-teacher-class-assignment","admin","verified actual persisted assignment");
     }finally{await classPage.close();}
   }finally{await school.close();}
 });
@@ -143,6 +153,7 @@ test("classroom teacher management lives inside Klassen und Einschreibungen",asy
     await expect(page.getByRole("combobox",{name:"Fach",exact:true})).toHaveCount(0);
     await expect(page.getByRole("combobox",{name:"Lehrkraft",exact:true})).toBeVisible();
     await expect(page.getByText("Erweiterte Einstellungen")).toBeVisible();
+    await visualCheckpoint(page,"guided-workflows","class-teacher-assignment-form","admin","verified teacher assignment form");
     await page.getByRole("combobox",{name:"Lehrkraft",exact:true}).selectOption({index:1});
     const assignmentResponse=page.waitForResponse(response=>
       response.url().includes(`/api/v1/school/classes/${room.id}/assignments`) &&
@@ -157,6 +168,7 @@ test("classroom teacher management lives inside Klassen und Einschreibungen",asy
     const secondChoice=page.getByRole("combobox",{name:"Lehrkraft",exact:true});
     await expect(secondChoice).toBeVisible();
     await expect(secondChoice.locator("option")).not.toContainText(["Klassenlehrkraft","Fachlehrkraft"]);
+    await visualCheckpoint(page,"guided-workflows","add-second-teacher","admin","verified multiple teacher assignment");
     await page.getByRole("button",{name:"Abbrechen",exact:true}).click();
     await page.getByRole("link",{name:"Zuordnungen und Vertretungen"}).click();
     await expect(page.getByRole("combobox",{name:"Aufgabe",exact:true})).toHaveCount(0);

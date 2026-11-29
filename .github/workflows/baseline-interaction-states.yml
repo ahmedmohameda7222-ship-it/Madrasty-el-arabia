@@ -1,0 +1,89 @@
+name: Baseline interaction-state capture
+on:
+  push:
+    branches: ['visual-polish/full-app-screenshot-baseline']
+    paths: ['.github/workflows/baseline-interaction-states.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  QA_SCREENSHOTS_ONLY: '1'
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - id: oversight-class-profile
+            suite: ui-admin-oversight
+            grep: "Admin sees class list first, then a read-only class dashboard and student profile"
+          - id: oversight-published-exams
+            suite: ui-admin-oversight
+            grep: "Admin sees only announced exams for selected class"
+          - id: work-queues
+            suite: ui-work-queues-ready
+            grep: "."
+          - id: loading-terminal
+            suite: ui-terminal-state
+            grep: "."
+          - id: offline-attendance
+            suite: attendance-offline
+            grep: "."
+          - id: scope-sheet
+            suite: ui-scope-sheet
+            grep: "."
+          - id: thread-inbox
+            suite: ui-thread-inbox
+            grep: "mobile inbox"
+          - id: guided-family
+            suite: ui-guided-workflows
+            grep: "family-first dashboard"
+          - id: guided-finance
+            suite: ui-guided-workflows
+            grep: "finance-only administrator"
+          - id: guided-office
+            suite: ui-guided-workflows
+            grep: "invitation-only administrator"
+          - id: guided-staff
+            suite: ui-guided-workflows
+            grep: "team workspace"
+          - id: guided-class-teacher
+            suite: ui-guided-workflows
+            grep: "classroom teacher management"
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+      - run: bash qa/start-baseline-stack.sh
+      - name: Capture missing scenario
+        shell: bash
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/local.ps1 -Serve > "$RUNNER_TEMP/recovery-web.log" 2>&1 &
+          web_pid=$!
+          trap 'kill "$web_pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 20 http://127.0.0.1:4300/api/v1/health
+          pnpm qa:web --project="chromium" "${{ matrix.suite }}.spec.ts" --grep "${{ matrix.grep }}" --timeout=300000
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: interactions-${{ matrix.id }}
+          path: |
+            qa-artifacts/**/*.png
+            qa-artifacts/**/manifest.json
+            qa-artifacts/ui-manifests/*.json
+            qa-artifacts/interaction-checkpoints/**/*.json
+          if-no-files-found: error
+          retention-days: 14

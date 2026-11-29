@@ -1,3 +1,4 @@
+import {visualCheckpoint} from "../support/visual-evidence";
 import {expect,test} from "@playwright/test";
 import {randomUUID} from "node:crypto";
 import {localOrigin} from "../support/target";
@@ -22,14 +23,17 @@ test("Admin sees class list first, then a read-only class dashboard and student 
   await page.goto("/de/school/more/oversight");
   await expect(page.getByRole("heading",{name:"Klassen",exact:true})).toBeVisible();
   await expect(page.getByRole("heading",{name:"Klassenübersicht",exact:true})).toHaveCount(0);
+  await visualCheckpoint(page,"admin-oversight","class-catalog","admin","verified class list");
   await page.getByRole("button",{name:new RegExp(apple.code)}).click();
   await expect(page.getByRole("heading",{name:"Klassenübersicht",exact:true})).toBeVisible();
   await expect(page.getByText("Nur ansehen")).toBeVisible();
+  await visualCheckpoint(page,"admin-oversight","class-readonly-dashboard","admin","verified read-only class dashboard");
   await expect(page.getByRole("button",{name:"Prüfung hinzufügen"})).toHaveCount(0);
   await page.getByRole("button",{name:"Schüler",exact:true}).click();
   await page.getByRole("button",{name:"Schülerprofil ansehen"}).first().click();
   await expect(page.getByRole("heading",{name:"Schülerprofil",exact:true})).toBeVisible();
   await expect(page.getByText("Noch kein veröffentlichtes Ergebnis").first()).toBeVisible();
+  await visualCheckpoint(page,"admin-oversight","student-readonly-profile","admin","verified student profile and empty published result");
   await page.getByRole("button",{name:"Zurück zur Klasse"}).click();
   await expect(page.getByRole("heading",{name:"Klassenübersicht",exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Zurück zu Klassen"}).click();
@@ -88,6 +92,7 @@ test("Admin sees only announced exams for selected class; another class and teac
   await expect(page.getByText("BERRY CLASS PUBLIC EXAM")).toBeVisible();
   await expect(page.getByText("APPLE CLASS PUBLIC EXAM")).toHaveCount(0);
   await expect(page.getByText("PRIVATE BERRY DRAFT EXAM")).toHaveCount(0);
+  await visualCheckpoint(page,"admin-oversight","published-exam-class-filter","admin","verified published exams only");
   await expect(page.getByRole("button",{name:"Prüfung hinzufügen"})).toHaveCount(0);
  }finally{await school.close();}
 });

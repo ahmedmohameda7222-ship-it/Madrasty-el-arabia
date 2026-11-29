@@ -1,3 +1,5 @@
+import {visualCheckpoint} from "../support/visual-evidence";
+import {schoolClock} from "../fixtures/clock";
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { setUpCalendar } from "../fixtures/calendar";
@@ -12,7 +14,7 @@ test("desktop web reconnects one safe attendance edit and surfaces the conflicti
     const admin = await school.bearer("admin", "admin");
     const { apple, ids } = await setUpCalendar(school, admin);
     const [teacher, guardian] = await Promise.all([school.bearer("teacher", "teacher"), school.bearer("guardian-ar", "guardian")]);
-    const date = "2026-11-29";
+    const date = schoolClock.day;
     const path = `/attendance/classes/${apple.id}/days/${date}`;
     const opened = await fixtureApi(school, `${path}/open`, {
       method: "POST", token: teacher, persona: "teacher", key: `${school.run}.offline-sheet.${date}`,
@@ -33,15 +35,18 @@ test("desktop web reconnects one safe attendance edit and surfaces the conflicti
     const secondMark = page.getByRole("combobox", { name: second.displayName, exact: true });
     await expect(firstMark).toBeEnabled({timeout:15_000});
     await expect(secondMark).toBeEnabled();
+    await visualCheckpoint(page,"offline-attendance","online-unmarked-sheet","teacher","verified enabled roster");
     await context.setOffline(true);
     await firstMark.selectOption("present");
     await secondMark.selectOption("present");
     await page.getByRole("button", { name: "Entwurf speichern" }).click();
     await expect(page.getByText("Der Entwurf wurde auf dem Gerät gespeichert und wartet auf Abgleich.")).toBeVisible();
+    await visualCheckpoint(page,"offline-attendance","offline-saved-draft","teacher","verified local saved offline draft");
     const offlineRefresh = page.waitForEvent("requestfailed", (request) => new URL(request.url()).pathname === "/api/v1/attendance/classes");
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await offlineRefresh;
     await expect(page.getByRole("button", { name: "Erneut versuchen" }).first()).toBeVisible();
+    await visualCheckpoint(page,"offline-attendance","offline-retry","teacher","verified retry while disconnected");
     const offline = await fixtureApi(school, path, { token: teacher });
     expect(offline.payload.data.rows.find((row: { studentId: string }) => row.studentId === ids.omar).status).toBeNull();
     await fixtureApi(school, `/children/${ids.ahmed}/attendance/excuses`, {
@@ -56,6 +61,7 @@ test("desktop web reconnects one safe attendance edit and surfaces the conflicti
     const result = await fixtureApi(school, path, { token: teacher });
     expect(result.payload.data.rows.find((row: { studentId: string }) => row.studentId === ids.ahmed).status).toBe("absent_excused");
     await expect(page.getByRole("button", { name: "Gespeicherten Status übernehmen" })).toBeVisible();
+    await visualCheckpoint(page,"offline-attendance","reconnect-conflict","teacher","verified server conflict with preserved successful second edit");
   } finally {
     await context.setOffline(false);
     await school.close();
