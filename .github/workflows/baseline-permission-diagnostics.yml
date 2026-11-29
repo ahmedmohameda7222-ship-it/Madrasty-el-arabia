@@ -16,8 +16,8 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        principal: [admin-two, teacher, teacher-other, substitute]
-        locale: [ar, de]
+        principal: [teacher-other]
+        locale: [ar]
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4

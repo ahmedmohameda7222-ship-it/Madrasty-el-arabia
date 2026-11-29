@@ -42,6 +42,8 @@ for(const [principal,persona,route] of cases)for(const locale of ["ar","de"] as 
           // Open only the native disclosure ancestors of the matching link; do not click unrelated links.
           await link.evaluate(el=>{let parent=el.parentElement;while(parent){if(parent instanceof HTMLDetailsElement)parent.open=true;parent=parent.parentElement;}});
           await link.scrollIntoViewIfNeeded({timeout:10000});
+          // MoreGroup restores saved disclosure state in a client layout effect. A server-rendered link can be re-hidden during hydration.
+          await expect.poll(async()=>{await link.evaluate(el=>{let parent=el.parentElement;while(parent){if(parent instanceof HTMLDetailsElement)parent.open=true;parent=parent.parentElement;}});return link.isVisible();},{timeout:10000}).toBe(true);
           record.visible=await link.isVisible();
           await page.screenshot({path:base+"-visible-menu.png",animations:"disabled",timeout:10000});
           record.menu=base+"-visible-menu.png";
