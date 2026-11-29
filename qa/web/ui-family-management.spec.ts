@@ -25,9 +25,13 @@ for(const locale of ["de","ar"] as const)for(const width of [320,390,430])for(co
    expect(await page.locator(".family-profile-header h1").evaluate(el=>el.getBoundingClientRect().width)).toBeGreaterThan(width-130);
    await page.screenshot({path:prefix+"-profile.png",animations:"disabled"});
    await page.locator(".school-content").evaluate(el=>el.scrollTop=el.scrollHeight);await page.screenshot({path:prefix+"-profile-bottom.png",animations:"disabled"});
-   await page.goto(`/${locale}/school/students?add=family`);await expect(page.locator(".family-wizard")).toBeVisible();await noOverflow();await page.screenshot({path:prefix+"-wizard.png",animations:"disabled"});
+   // NewFamilyForm.useClasses() starts this GET from a client effect: wait for hydration before filling the server-rendered form.
+   const wizardReady=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/school/years"&&r.request().method()==="GET"&&r.ok());
+   await page.goto(`/${locale}/school/students?add=family`);await wizardReady;await expect(page.locator(".family-wizard")).toBeVisible();await noOverflow();await page.screenshot({path:prefix+"-wizard.png",animations:"disabled"});
    const next=page.getByRole("button",{name:locale==="ar"?"التالي":"Weiter",exact:true});
-   await page.getByRole("textbox",{name:locale==="ar"?"اسم الأسرة":"Familienname",exact:true}).fill(name+" New");await next.click();
+   const familyName=page.getByRole("textbox",{name:locale==="ar"?"اسم الأسرة":"Familienname",exact:true});
+   await familyName.fill(name+" New");await expect(familyName).toHaveValue(name+" New");await next.click();
+   await expect(page.locator(".family-step-track li[aria-current=step] span")).toHaveText("2",{timeout:30000});
    await page.locator('input[name="guardian1Name"]').fill("QA Adult");await noOverflow();await page.screenshot({path:prefix+"-guardian.png",animations:"disabled"});await next.click();
    await page.getByRole("textbox",{name:locale==="ar"?"الاسم":"Name",exact:true}).last().fill("QA Student");await noOverflow();await page.screenshot({path:prefix+"-child.png",animations:"disabled"});await next.click();
    await page.getByRole("combobox",{name:locale==="ar"?"الوصول إلى بيانات الطفل":"Zugang zum Kind",exact:true}).selectOption("approved");
@@ -42,11 +46,17 @@ for(const locale of ["de","ar"] as const)for(const width of [320,390,430])for(co
    try{
    await importPage.setViewportSize({width,height:844});await importPage.emulateMedia({colorScheme});
    const importNoOverflow=async()=>expect(await importPage.locator(".family-workspace").evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBeTruthy();
-   await importPage.goto(`/${locale}/school/students/import`);await expect(importPage.locator(".family-import")).toBeVisible();await importNoOverflow();await importPage.screenshot({path:prefix+"-import.png",animations:"disabled"});
+   // FamilyImport fetches its history only after hydration. The initial visible upload UI alone is insufficient.
+   const importReady=importPage.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/school/family-imports"&&r.request().method()==="GET"&&r.ok());
+   await importPage.goto(`/${locale}/school/students/import`);await importReady;await expect(importPage.locator(".family-import")).toBeVisible();await importNoOverflow();await importPage.screenshot({path:prefix+"-import.png",animations:"disabled"});
    const id=crypto.randomUUID();
    const csv="familyKey,familyName,childKey,childName,guardianKey,guardianName,email,communicationLocale\n"+[id,"QA Import "+id.slice(0,6),id+"-c","QA Imported Child",id+"-g","QA Imported Parent",id+"@madrasty.invalid",locale].join(",");
    await importPage.locator('input[type="file"]').setInputFiles({name:"family.csv",mimeType:"text/csv",buffer:Buffer.from(csv)});
-   await importPage.getByRole("button",{name:locale==="ar"?"رفع الملف":"Datei hochladen",exact:true}).click();
+   await expect(importPage.getByRole("button",{name:"family.csv",exact:true})).toBeVisible();
+   const upload=importPage.getByRole("button",{name:locale==="ar"?"رفع الملف":"Datei hochladen",exact:true});
+   await expect(upload).toBeEnabled();
+   const uploadResponse=importPage.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/school/family-imports"&&r.request().method()==="POST");
+   await upload.click();expect((await uploadResponse).ok(),"real import POST must succeed").toBe(true);
    await expect(importPage.locator(".family-import h2")).toHaveText(locale==="ar"?"مطابقة الأعمدة":"Spalten zuordnen",{timeout:30000});await importNoOverflow();await importPage.screenshot({path:prefix+"-import-mapping.png",animations:"disabled"});
    await importPage.getByRole("button",{name:locale==="ar"?"معاينة البيانات":"Vorschau anzeigen",exact:true}).click();
    await expect(importPage.locator(".family-import h2")).toHaveText(locale==="ar"?"مراجعة الصفوف":"Zeilen prüfen",{timeout:30000});await importNoOverflow();await expect(importPage.locator(".family-import-counts dd")).toHaveCount(6);

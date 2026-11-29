@@ -54,7 +54,9 @@ if ($LASTEXITCODE -ne 0) {
   $categories = @{
     'container image download or registry' = 'pull access denied|failed to pull|toomanyrequests|rate limit|TLS handshake timeout|manifest unknown'
     'network or service health' = 'connection refused|context deadline exceeded|i/o timeout|health check|unhealthy|network is unreachable'
-    'resource or port conflict' = 'no space left|address already in use|port is already allocated|out of memory'
+    'disk exhausted' = 'no space left'
+    'port conflict' = 'address already in use|port is already allocated'
+    'memory exhausted' = 'out of memory'
     'migration or database failure' = 'SQLSTATE|migration.*failed|syntax error|permission denied'
   }
   $raw = Get-Content -LiteralPath $startLog -Raw -ErrorAction SilentlyContinue

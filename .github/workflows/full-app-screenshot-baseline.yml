@@ -1,7 +1,5 @@
 name: Full app screenshot baseline
 on:
-  push:
-    branches: ['visual-polish/full-app-screenshot-baseline']
   workflow_dispatch:
 permissions:
   contents: read
@@ -46,7 +44,7 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps chromium
       - name: Start isolated fixtures
-        run: pwsh -NoProfile -File qa/start-stack.ps1
+        run: bash qa/start-baseline-stack.sh
       - name: Capture actual screens and persist coverage manifest
         shell: bash
         run: |
@@ -196,7 +194,7 @@ jobs:
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps ${{ matrix.browser }}
-      - run: pwsh -NoProfile -File qa/start-stack.ps1
+      - run: bash qa/start-baseline-stack.sh
       - name: Capture isolated workflow scenario
         shell: bash
         run: |
@@ -240,18 +238,7 @@ jobs:
           api-level: 35
           arch: x86_64
           disable-animations: true
-          script: |
-            adb shell wm size 1080x2340
-            adb shell wm density 420
-            adb shell wm size
-            adb shell wm density
-            chmod +x apps/android/gradlew
-            mkdir -p qa-artifacts/native-components
-            set +e
-            (cd apps/android && ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.madrasty.app.comms.CommunicationVisualTest,de.madrasty.app.finance.FinanceVisualTest,de.madrasty.app.school.FamilyVisualTest)
-            result=$?
-            for group in comms finance family; do adb pull "/sdcard/Download/madrasty-$group-qa" "qa-artifacts/native-components/$group" || true; done
-            exit "$result"
+          script: bash qa/run-baseline-native.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
