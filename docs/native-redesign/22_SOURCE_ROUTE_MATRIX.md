@@ -63,3 +63,10 @@ S08 Source install is iOS web app/PWA, actual Android Compose APK. HTML preview 
 S09 Admin role route redirects academic/editor pages to oversight; do not create admin editing views based on teacher scenes. 
 S10 Actual source finance contract uses nonnegative cash/bank minor-unit values. Invalid data should be out-of-contract failure, not valid negative finance fixture.
 All source issues remain open for runtime verification. Do not widen permissions or bypass checks to make the prototype look complete.
+
+## Staff and oversight follow-up (2026-12-04)
+S11 Web DirectStaffForm /staff/provision differs from Android StaffProfileForm POST /school/staff; native direct account route not found in inspected SchoolWorkspace. Do not claim equivalent account creation.
+S12 Native advanced assignment uses explicit primary/subject and capability choices, web automatic primary/support. Native replacement request has no end field whereas web includes untilExclusive. Verify native staff role eligibility and substitute target constraints with source API; do not normalize silently.
+S13 Android dedicated class-first read-only monitor not found in inspected route/workspace tree; web monitor API requires BOTH academic and attendance; legacy /school/oversight aggregate OR guard differs. Record native parity as OPEN, not implementation authorization.
+S14 StaffWorkspace counts and local search only loaded pages (cursor). Distinguish partial directory from school total; source loading currently [] can appear empty. Verify proposed state labeling before implementation.
+S15 AdminClassMonitor upcoming label computed report.exams.length; verify SQL scope before describing as future-only. No source-backed new-since-last-visit state.

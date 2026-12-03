@@ -41,3 +41,6 @@ Staff invitations and deep links: map actual route, existing query and role, don
 20_ADMIN_HOME_SCREEN_SPEC.md and 21_ADMIN_TASKS_SCREEN_SPEC.md refine A01/A02 source action/fixture/layout decisions; 22_SOURCE_ROUTE_MATRIX.md records exact route guard/redirect discrepancies. The finance contract is nonnegative minor units; do not interpret hypothetical negative fallback as supported data. Keep source platform differences (Android metrics has no class-monitor link in reviewed Home). Exact decisions still pending owner review.
 
 Detailed continuation: 25 covers directory and profile, 26 the exact five-step Add Family, 27 import/invitation, 28 classes/enrollment/rollover. D08 overrides previous tonal hero proposal: B Deep Blue selected by owner. These files refine but do not claim completed route audit or implementation.
+
+## Staff and monitoring detail
+29_ADMIN_STAFF_MANAGEMENT_SPEC.md, 30_ADMIN_STAFF_ACCESS_SPEC.md, 31_ADMIN_SCHOOL_OVERSIGHT_SPEC.md specify source-mapped controls, states and platform differences. Class monitor is official-only and read-only; preserve prior owner class-first choice. Android parity gap remains open. Next school calendar/timetable/stop reviews.

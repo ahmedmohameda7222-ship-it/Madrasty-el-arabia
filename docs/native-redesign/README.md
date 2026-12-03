@@ -20,3 +20,10 @@ The detailed additions refine the program-level design and do not authorize exec
 - [Add Family wizard](26_ADMIN_ADD_FAMILY_WIZARD_SPEC.md)
 - [Import and invitations](27_ADMIN_IMPORT_INVITATIONS_SPEC.md)
 - [Classes and enrollment](28_ADMIN_CLASSES_ENROLLMENT_SPEC.md)
+
+## Staff and monitoring continuation
+- [Staff directory, provisioning and assignments](29_ADMIN_STAFF_MANAGEMENT_SPEC.md)
+- [Staff access and deactivation](30_ADMIN_STAFF_ACCESS_SPEC.md)
+- [Class-first read-only oversight](31_ADMIN_SCHOOL_OVERSIGHT_SPEC.md)
+
+Next detailed Admin design: School Calendar & Timetable, then Enrollment Stops. No implementation before explicit design approval.

@@ -25,3 +25,6 @@ Complex flows exceed 10 sec because typing or mandatory review; optimize steps w
 
 ## Detailed Admin workflow contracts
 See 25–28 for precise existing controls, validation and gates. Family membership ≠ access; no grant by default. Import and rollover stay full-screen due to review. Existing record lookup and direct scoped actions target <=4 interactions where possible; preserve mandatory confirmations and data entry. All timing targets remain unmeasured.
+
+## Staff and monitoring workflow refinement
+Directory → staff record → edit → save (existing fields); class → assignment → scoped action → confirmed save; More → access → target → edit draft → explicit save; oversight → class → section/student. Short read paths target <=4 interactions where preexisting context; provisioning, dates and security review excluded from ten-second target. No automatic access grants or credentials persistence. See 29–31.
