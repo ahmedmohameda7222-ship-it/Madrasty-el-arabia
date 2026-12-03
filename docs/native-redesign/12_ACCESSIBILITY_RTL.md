@@ -1,0 +1,6 @@
+# Accessibility, localization and adaptive checks
+
+**Status:** Design proposal for owner review, 2026-12-03. No implementation authorized by this document. Values are project recipes, not claims of Apple or Google requirements. See 18_DECISIONS.md.
+
+German LTR and Arabic RTL are equal, not translation afterthought. Use logical inset/padding/margin, direction-aware chevrons/Back and tab ordering per platform, bidi isolate names/amounts/IDs/phone/email; numbers and dates localized, currency unambiguous. Don't mirror play, numerals, charts' data semantics, or media arbitrarily. Use source translation labels rather than invented long labels. Check long German compounds and Arabic diacritics; no cropped baseline or fixed line count for essential text.
+Target 44pt/48dp minimum interactive hit area; actual device validation separate. Contrast normal >=4.5:1, large >=3:1, nontext relevant >=3:1. State has icon/text besides color. Focus visible; keyboard navigation, screen-reader accessible name/role/state, error announcement, focus trap in modal and restoration on close. No gesture-only destructive action. At 200% text preserve hierarchy and scrolling; narrow 320, standard 390, large 430, tablet/landscape, keyboard and safe-area. Reduced motion and transparency provide equivalent static state. Do not claim browser checks prove native VoiceOver/TalkBack.
