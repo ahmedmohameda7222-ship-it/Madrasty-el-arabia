@@ -1,6 +1,6 @@
 # Madrasty El Arabia — Native Product Redesign
 
-**Review-only proposal.** Owner provisionally selected Academic Blue, Balanced Density and Expressive Liquid Glass; exact recipes and workflow composition are still for review. No production or HTML implementation in this branch.
+**Review-only proposal.** Owner provisionally selected Academic Blue, Balanced Density and Expressive Liquid Glass; Notebook Hero B — Deep Blue explicitly approved on 2026-12-04; other exact recipes and workflow composition are still for review. No production or HTML implementation in this branch.
 
 ## Read in this order
 
@@ -13,4 +13,10 @@
 
 The detailed additions refine the program-level design and do not authorize execution. Resolve source contradictions and owner decisions explicitly. Handoff originals remain unchanged. Production source checkpoint: b90fab0bec705b4bf25eb8e43f4f6f8eaa6de77a.
 
-**Next review:** choose notebook hero treatment (tonal blue vs original stronger blue), approve dashboard order (source order vs earlier quick actions). Approve the design before any implementation. All route acceptance remains OPEN.
+**Next review:** approve dashboard order (source order vs earlier quick actions), detailed directory/wizard/import/class presentation and remaining route specs. Hero B is decided. Approve the full design before any implementation. All route acceptance remains OPEN.
+
+## Admin detailed continuation
+- [Directory and profiles](25_ADMIN_DIRECTORY_SCREEN_SPEC.md)
+- [Add Family wizard](26_ADMIN_ADD_FAMILY_WIZARD_SPEC.md)
+- [Import and invitations](27_ADMIN_IMPORT_INVITATIONS_SPEC.md)
+- [Classes and enrollment](28_ADMIN_CLASSES_ENROLLMENT_SPEC.md)

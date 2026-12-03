@@ -28,3 +28,9 @@ Checkpoint evidence from previous handoff is historical, not rerun. No claim of 
 - Recorded source guard mismatches (including attendance-review/teacher, oversight AND versus menu OR, guardian owned receipt) to verify rather than change backend.
 - iOS install source confirms web app; Android native Compose. No claim HTML is a native app.
 - Next: owner review of exact colors, hero variants, Home order and workflow presentation. No implementation authorized by direction approval alone.
+
+## 2026-12-04 continuation
+- Owner approved Notebook Hero B — Deep Blue. Decision D08 locked; Home spec and execution plan reconciled. #2355A0 applies to hero only; canvas and Academic Blue remain.
+- Added A03–A06 detailed design docs 25–28, from web Families/NewFamily/FamilyGroups/FamilyPeople/FamilyImport/Enrollments/ClassTeachersPanel, GuardianInviteManager and InviteWorkspace, contracts/families, and Android FamiliesScreen, FamilyGroupScreen, ImportScreen and EnrollmentScreen action excerpts. Full Android InvitationScreens and deeper API/legacy paths still pending.
+- Opened contact sheet assembled from actual IOS-013/008/034/036/028 and M3E-002/003/007 images; individual high-resolution visual and motion review still required before implementation. No new app rendering.
+- Next source-specific design work: staff assignments/admin provisioning, oversight, school calendar, timetable, enrollment pauses; then all finance and communications routes and account/security. Parent and Teacher detailed specifications follow Admin. All acceptance remains OPEN. No product implementation or CI performed.

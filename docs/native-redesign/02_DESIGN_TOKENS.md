@@ -44,3 +44,13 @@ Use system SF/Arabic fallback or Roboto/system Arabic (no redistributed font). D
 Default control light tint rgba(252,251,247,.72) / dark rgba(37,37,37,.72), backdrop-filter blur(20px) saturate(1.25) as heuristic. Subtle 1px highlight only glass edge, low contact shadow only for floating control. Stronger opaque fallback #FCFBF7/#252525 for unsupported or reduced transparency and insufficient contrast. No full-screen animated blur. Exact glass parameters must be judged over matched busy and plain content, not copied from Apple.
 ## Android mapping
 primary/onPrimary, primaryContainer/onPrimaryContainer, surface, surfaceContainer, surfaceContainerHigh, onSurface, onSurfaceVariant, outline and error map semantic colors. M3 ripple/state layer and tonal elevation; no backdrop blur. Disabled, focus and press use native component defaults where possible. Dynamic wallpaper palette is not enabled by proposal (identity consistency); discuss separately if desired.
+
+## Owner-approved hero exception (D08, 2026-12-04)
+| Token | Light | Dark | Usage |
+|---|---|---|---|
+| adminHero | #2355A0 | #2355A0 | Notebook Hero B only |
+| onAdminHero | #FFFFFF | #FFFFFF | hero title/value |
+| adminHeroSecondary | #DCE7F5 | #DCE7F5 | secondary highlights |
+| adminHeroCTA | #FFFFFF | #FFFFFF | primary hero capsule |
+| onAdminHeroCTA | #2355A0 | #2355A0 | capsule label |
+Calculated solid-color ratios white/deep-blue 7.30:1, secondary/deep-blue 5.83:1. These are not rendered contrast results. Preserve original notebook artwork and theme base. No tonal candidate comparison required unless actual visual defect warrants owner review.

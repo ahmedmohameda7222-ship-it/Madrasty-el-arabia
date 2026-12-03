@@ -11,7 +11,7 @@
 | D05 | locked direction | warm off-white | exact #F7F5EF proposed |
 | D06 | locked | Admin Home first → Admin all → Parent → Teacher | supersedes original handoff Add Family first |
 | D07 | locked | preserve notebook hero artwork | no asset substitution |
-| D08 | proposed | blue tonal hero background while retaining original artwork | visual comparison needed; preserve if recolor harms art |
+| D08 | owner approved 2026-12-04 | Notebook Hero B — Deep Blue (#2355A0), original artwork, white text and white CTA | explicit owner selection; not global accent or canvas; verify actual art/contrast and layout |
 | D09 | proposed | exact palette/token values in 02 | contrast and owner approval pending |
 | D10 | proposed | platform-specific shared semantic architecture | avoid generic cross-platform skin; increased QA |
 | D11 | proposed | retain 5 family steps in one sheet | source guards and handoff say 5; possible four visible groups only after approval and proof |
@@ -23,3 +23,5 @@
 | D17 | proposed | no optimistic success for sensitive writes | preserve audit/security |
 | D18 | proposed | blue primary filled CTA, glass icon controls; M3 tonal controls | clear hierarchy and native differences |
 No owner decision inferred beyond explicit selections. Approve/revise remaining choices before implementation.
+
+D19 proposed: retain source five-stage Add Family in a single large sheet; owner has approved modal direction, not a reduction in stages. D20 proposed: directory/profile forms become focused sheets or push details while preserving source fields/permissions. D21 proposed: full-screen import and rollover, due to review complexity. All remain design-review proposals.

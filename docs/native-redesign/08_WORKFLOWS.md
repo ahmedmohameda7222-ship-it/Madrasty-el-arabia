@@ -22,3 +22,6 @@
 | Teacher grading | class/work → roster → edit marks → source save/review | preserve individual/group source modes |
 | Settings | More → settings → select | language/theme, security distinct |
 Complex flows exceed 10 sec because typing or mandatory review; optimize steps within stages, not security. Do not merge family wizard until owner approves source-contract-safe grouping. Prefill only known source defaults, not consent or permission. Explicit mock fixtures in preview.
+
+## Detailed Admin workflow contracts
+See 25–28 for precise existing controls, validation and gates. Family membership ≠ access; no grant by default. Import and rollover stay full-screen due to review. Existing record lookup and direct scoped actions target <=4 interactions where possible; preserve mandatory confirmations and data entry. All timing targets remain unmeasured.
