@@ -36,3 +36,6 @@ Source read: apps/web/src/features/school/SchoolHome.tsx, WorkQueues.tsx; apps/a
 | message-reports | moderation queue | report detail and source resolution |
 | more/profile/preferences/security/access | native grouped lists/forms | profile edit, theme/language, MFA, permission controls, sign out |
 Staff invitations and deep links: map actual route, existing query and role, don't assume all admin capabilities present. Admin oversight redirects for academic screens where source requires.
+
+## Detailed supplements
+20_ADMIN_HOME_SCREEN_SPEC.md and 21_ADMIN_TASKS_SCREEN_SPEC.md refine A01/A02 source action/fixture/layout decisions; 22_SOURCE_ROUTE_MATRIX.md records exact route guard/redirect discrepancies. The finance contract is nonnegative minor units; do not interpret hypothetical negative fallback as supported data. Keep source platform differences (Android metrics has no class-monitor link in reviewed Home). Exact decisions still pending owner review.

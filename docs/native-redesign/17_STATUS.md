@@ -19,3 +19,12 @@ Date: 2026-12-03. Status: DESIGN REVIEW ONLY.
 | Real-device QA | UNVERIFIED |
 Next: owner confirms detailed design; then Admin Home only, starting with original source/preview baseline, platform shell and dark/light tokens. Keep Add Family defect open until appropriate Admin route. Source and workflow audit all other routes open. 
 Checkpoint evidence from previous handoff is historical, not rerun. No claim of CI or test passing, no PR merge or deployment.
+
+## Documentation checkpoint — continued review
+- Read all 47 production page wrappers at the pinned main SHA; route guard/redirect matrix added in 22_SOURCE_ROUTE_MATRIX.md. Nested feature checks still OPEN; not a complete source audit.
+- Added exact Home action and state specification (20), Tasks/Queue specification (21), contrast calculation (23), first screen execution plan (24), and index (README).
+- Reopened handoff README, continuation prompt, checkpoint, known defects, reference router, acceptance and CSV inventory. Verified baseline SHA, 49 route rows and 196 scene rows. Opened historical Home screenshot and original IOS-039, IOS-016, PRO-042 references. M3E-008 previously inspected. Full motion playback and per-route references still open.
+- Proposed color pairs computed: 22/22 >=4.5:1, min 5.23; composed glass and actual contrast unverified.
+- Recorded source guard mismatches (including attendance-review/teacher, oversight AND versus menu OR, guardian owned receipt) to verify rather than change backend.
+- iOS install source confirms web app; Android native Compose. No claim HTML is a native app.
+- Next: owner review of exact colors, hero variants, Home order and workflow presentation. No implementation authorized by direction approval alone.

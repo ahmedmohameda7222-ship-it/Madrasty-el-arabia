@@ -1,0 +1,24 @@
+# Admin Home implementation plan — draft for review
+
+> For agentic workers: use superpowers:executing-plans, systematic-debugging, test-driven-development and verification-before-completion. No execution before owner approves the design. 
+**Goal:** Complete A01 Admin Home on unchanged existing preview architecture, then A02 tasks. 
+**Architecture:** Copy original standalone handoff HTML. Keep original hash, role/locale/theme/Flow tooling, source-backed fixture data and route functions. Make minimal final effective CSS/JS changes rather than rebuilding from generator; preserve all other screens. Separate platform styling and presentation. No production code.
+**Spec:** 20_ADMIN_HOME_SCREEN_SPEC.md, 21_ADMIN_TASKS_SCREEN_SPEC.md, 01–07, 15,19.
+**Stack:** existing standalone HTML/CSS/JS, browser harness; old QA scripts are provenance and should be inspected, not blindly run. 
+**Proposed work paths:** preview/Madrasty_Visual_Workflow_Preview.html (candidate copy), preview/qa/admin_home.spec.* (choose available Playwright or equivalent after baseline check), preview/evidence/admin/home, preview/progress. Branch currently docs-only; no candidate created. Exact runnable command and selectors must be recorded before RED. 
+## Tasks
+Every task: source/reference review, failing test → minimal change → passed test, matched before/after screenshots opened and inspected, fix/reinspect, commit candidate and ledger only after evidence. Test actual buttons, preserve all other roles. 
+- [ ] H0 Baseline: verify SHA 08d220bef678626a51c33bc85ad62b8bdecf242c77a82faa06c62f186919b564; record current screenshots for actual role and full scroll. Inspect late overrides home(), render(), go(), sheet() and CSS precedence. Pin current active Home and tab state.
+- [ ] H1 Tokens and platform selector: first test expects computed root dark rgb(18,18,18), warm canvas #F7F5EF, light and dark brand text on primary contrast, distinct platform data state; baseline RED expected current dark #121917. Preserve existing external theme/locale controls. Do not modify visual routes unrelated to shared style.
+- [ ] H2 Shell: test actual 4/5 nav variant per admin permission, tab switch and restore position; clean screenshot hides PREVIEW controls, iOS floating glass and Android full-width tonal, tap bounds, safe-area. Need separate capture at 320/390/430. 
+- [ ] H3 Greeting/hero: test H01 ready count, first two queue highlights, H02–H07 all done/unavailable/setup/loading and correct button destinations, notebook asset unchanged, long label wraps; compare tonal and strong-blue candidates, owner approval of hero treatment. No duplicate primary CTA.
+- [ ] H4 Metrics: test only non-null counts display (including zero), no false affordance, web class monitor only where permitted; three columns normal width, wrap when enlarged. 
+- [ ] H5 Attendance: test 110+4 of 124 gives 92%; no ring if zero marked; last day and 6/8 coverage; action only mayMonitor and actual redirect. 
+- [ ] H6 Finance: test minor values EUR 310000/175000 yields 4850.00 total; correct date and label, omitted section if undefined, zero state no ratio; preserve route period. No business calculation expansion beyond formatting fixture summary.
+- [ ] H7 Quick actions: H08 permission combinations (students null vs zero, mayPublish, mayIssue), exact destinations; no unsupported action. Do not prematurely replace students/calendar workflows; mark their destination presentation as pending within respective route task, but actual current link reachable.
+- [ ] H8 Next day/updates: no next, no maySchedule; 3 news, 2 upcoming sorted; actual item/date query navigation; empty and independent unavailable/loading states; no invented feed item.
+- [ ] H9 QA: H01–H18 source-backed fixtures, 8 applicable platform/locale/theme combinations, scroll-end, compact/wide widths, large text, reduced motion/transparency; compare with baseline, inspect all actual screenshots, log defects and fix/rerender. Test adjacent shared components and permission fixtures. Only mark Home visuals accepted after visual and source gates; linked destination defects remain route-ledger open and may block full Home route acceptance.
+- [ ] T1–T4 next: source-backed task overview/date, queue lists, targets/pagination, visual audit per 21; do not advance to Parent/Teacher before Admin completion.
+
+## Review focus / stop conditions
+Exact tests for source/capability mismatch, long Arabic/German text, computed CSS precedence, stale scroll and route context, partial load vs zero. Source discrepancy S01–S10 in 22: no invented or widened access, flag uncertain interactions. If Handoff cannot be rendered, record blocker and retain original; do not claim passed. Actual iPhone/Android not available by default. Keep design-only branch unchanged apart from docs until approval.
