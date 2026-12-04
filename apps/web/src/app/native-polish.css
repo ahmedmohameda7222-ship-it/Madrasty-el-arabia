@@ -82,7 +82,7 @@
 
 @media (max-width: 959px) {
   .school-shell[data-persona="guardian"] .assessment-child-scope,
-  .school-shell[data-persona="teacher"] .academic-teacher-scope {
+  .school-shell:is([data-persona="guardian"], [data-persona="teacher"]) .academic-course-scope {
     grid-template-areas: "label" "value";
     grid-template-columns: minmax(0, 1fr);
     min-inline-size: 0;
@@ -91,7 +91,7 @@
   }
 
   .school-shell[data-persona="guardian"] .assessment-child-scope > select,
-  .school-shell[data-persona="teacher"] .academic-teacher-scope > select {
+  .school-shell:is([data-persona="guardian"], [data-persona="teacher"]) .academic-course-scope > select {
     grid-area: value;
     z-index: 1;
     inline-size: 100%;
@@ -125,7 +125,7 @@
     color: var(--primary);
   }
 
-  :is(.assessment-child-scope, .academic-teacher-scope) > select:focus-visible + .assessment-scope-value {
+  :is(.assessment-child-scope, .academic-course-scope) > select:focus-visible + .assessment-scope-value {
     outline: 3px solid var(--primary);
     outline-offset: 3px;
   }
@@ -152,11 +152,11 @@
     border-radius: 24px;
   }
 
-  .school-shell[data-persona="teacher"] .auth-form:has(> .academic-teacher-scope) {
+  .school-shell:is([data-persona="guardian"], [data-persona="teacher"]) .auth-form:has(> .academic-course-scope) {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .school-shell[data-persona="teacher"] .auth-form > .academic-teacher-scope {
+  .school-shell:is([data-persona="guardian"], [data-persona="teacher"]) .auth-form > .academic-course-scope {
     padding: 0;
   }
 

@@ -50,7 +50,7 @@ export function AssessmentScope({locale,initialChild,initial,allow,children:rend
     return [name, offeringText(offering, locale)].filter(Boolean).join(" · ");
   };
   return <>
-    <TimetableRead locale={locale} result={courses}>{()=>options.length?<label className={persona === "teacher" ? "auth-card academic-teacher-scope" : "auth-card"}>
+    <TimetableRead locale={locale} result={courses}>{()=>options.length?<label className={persona === "teacher" ? "auth-card academic-course-scope" : "auth-card"}>
       {locale==="ar"?"المادة والفصل والسنة":"Fach, Klasse und Schuljahr"}
       <select value={picked?.id??""} onChange={(event)=>setSelected(event.target.value)}>
         {options.map(item => <option value={item.id} key={item.id}>{offeringLabel(item)}</option>)}

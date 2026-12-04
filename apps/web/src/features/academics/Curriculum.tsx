@@ -109,13 +109,13 @@ function CurriculumCatalog({locale,child,revision,initialLesson}:{locale:Locale;
       <h2>{text.subject}</h2>
       {catalog.visible?.error?<AcademicReadError locale={locale} error={catalog.visible.error} retry={catalog.retry}/>:
         !catalog.visible?.items?<AsyncSurface locale={locale} state={{kind:"initialLoading"}}/>:
-        options.length?<label className={persona === "teacher" ? "academic-teacher-scope" : undefined}>{text.subject}<select value={picked??""} onChange={(event)=>{
+        options.length?<label className={persona !== "admin" ? "academic-course-scope" : undefined}>{text.subject}<select value={picked??""} onChange={(event)=>{
           setSubject(event.target.value);setOffering("");setEditSubject(undefined);setCreateLesson(false);
         }}>
           {!picked&&<option value="">{dictionary(locale).choose}</option>}
           {options.map((value)=><option key={value.id} value={value.id}>{subjectName(value,locale)}</option>)}
         </select>
-        {persona === "teacher" && <AcademicScopeValue>{selected ? subjectName(selected, locale) : dictionary(locale).choose}</AcademicScopeValue>}
+        {persona !== "admin" && <AcademicScopeValue>{selected ? subjectName(selected, locale) : dictionary(locale).choose}</AcademicScopeValue>}
         </label>:<p>{text.noSubject}</p>}
       {catalog.visible?.cursor&&<button className="plain-button" disabled={catalog.busy} onClick={()=>void catalog.more()}>{text.more}</button>}
       {catalog.notice!==undefined&&<p role="alert">{timetableError(locale,catalog.notice)}</p>}
@@ -131,12 +131,12 @@ function CurriculumCatalog({locale,child,revision,initialLesson}:{locale:Locale;
     </section>
     {picked&&<section className="auth-card auth-form">
       <h2>{text.lessons}</h2>
-      <TimetableRead locale={locale} result={available}>{()=>validOfferings.length?<label className={persona === "teacher" ? "academic-teacher-scope" : undefined}>{text.offering}<select value={chosen?.id??""} onChange={(event)=>{
+      <TimetableRead locale={locale} result={available}>{()=>validOfferings.length?<label className={persona !== "admin" ? "academic-course-scope" : undefined}>{text.offering}<select value={chosen?.id??""} onChange={(event)=>{
         setOffering(event.target.value);setCreateLesson(false);
       }}>
         {validOfferings.map((option)=><option value={option.id} key={option.id}>{offeringText(option,locale)}</option>)}
       </select>
-      {persona === "teacher" && chosen && <AcademicScopeValue>{offeringText(chosen,locale)}</AcademicScopeValue>}
+      {persona !== "admin" && chosen && <AcademicScopeValue>{offeringText(chosen,locale)}</AcademicScopeValue>}
       </label>:<p>{text.noOfferings}</p>}</TimetableRead>
       {chosen&&(program.visible?.error?<AcademicReadError locale={locale} error={program.visible.error} retry={program.retry}/>:
         !program.visible?.items?<AsyncSurface locale={locale} state={{kind:"initialLoading"}}/>:<>

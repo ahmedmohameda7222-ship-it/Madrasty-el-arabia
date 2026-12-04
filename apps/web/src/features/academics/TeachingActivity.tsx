@@ -76,7 +76,7 @@ function StaffWork({locale,refresh,initialActivity,polished}:{locale:Locale;refr
       <button className="plain-button" aria-pressed={type==="teaching"} onClick={()=>setType("teaching")}>{text.teaching}</button>
       <button className="plain-button" aria-pressed={type==="activity"} onClick={()=>setType("activity")}>{text.activity}</button>
     </div>
-    <TimetableRead result={options} locale={locale}>{()=>usable.length?<label className={polished ? "auth-card academic-teacher-scope" : "auth-card"}>{text.context}
+    <TimetableRead result={options} locale={locale}>{()=>usable.length?<label className={polished ? "auth-card academic-course-scope" : "auth-card"}>{text.context}
       <select value={selected?.id??""} onChange={(event)=>setOffering(event.target.value)}>
         {usable.map((option)=><option key={option.id} value={option.id}>{offeringLabel(option)}</option>)}
       </select>

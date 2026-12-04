@@ -81,3 +81,31 @@ test("Parent attendance history keeps the full child scope and filters inside a 
     await school.close();
   }
 });
+
+test("Arabic Parent curriculum keeps the course selector inside the viewport", async ({ page, context, browserName }) => {
+  const school = schoolFixtures();
+  try {
+    const ids = await school.seed();
+    const token = await school.bearer("guardian-de", "guardian");
+    await context.addCookies([{ name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" }]);
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto(`/ar/school/more/curriculum?child=${ids.ahmed}`);
+
+    const scope = page.getByRole("combobox", { name: "الفصل والسنة", exact: true });
+    const main = page.getByRole("main");
+    await expect(scope).toBeVisible({ timeout: 20_000 });
+    await scope.scrollIntoViewIfNeeded();
+    const stage = process.env.POLISH_CAPTURE_STAGE;
+    if (stage === "before" || stage === "after") {
+      const directory = `qa-artifacts/parent-teacher-polish/guardian/ios-${browserName}/ar/light`;
+      mkdirSync(directory, { recursive: true });
+      await page.screenshot({ path: `${directory}/curriculum-scope-320-${stage}.png`, animations: "disabled" });
+    }
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    expect(await main.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+    const selected = await scope.evaluate(element => (element as HTMLSelectElement).selectedOptions[0].textContent);
+    await expect(scope.locator("xpath=following-sibling::*").filter({ hasText: selected ?? "" })).toBeVisible();
+  } finally {
+    await school.close();
+  }
+});
