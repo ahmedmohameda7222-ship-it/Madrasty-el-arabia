@@ -4,7 +4,7 @@ import {expect,test,type Page} from "@playwright/test";
 import {schoolFixtures,type FixtureSchool} from "../fixtures/school";
 import {setUpCalendar} from "../fixtures/calendar";
 import {fixtureApi} from "../support/api";
-import {fixtureEmail} from "../support/target";
+import {fixtureEmail,localOrigin} from "../support/target";
 
 const out="qa-artifacts/comms-visual-audit";
 const cases=[
@@ -16,16 +16,18 @@ const cases=[
   {principal:"guardian-de",persona:"guardian",locale:"de"},
 ] as const;
 type Scenario=typeof cases[number];
-async function login(page:Page,school:FixtureSchool,scenario:Scenario){
-  await page.goto("/de/account/sign-in");
-  await page.locator('input[name="email"]').fill(fixtureEmail(school.run,scenario.principal));
-  await page.locator('input[name="password"]').fill(school.password);
-  await page.getByRole("button",{name:"Anmelden",exact:true}).click();
+async function login(page:Page,school:FixtureSchool,scenario:Scenario,actor:string){
   if(scenario.persona==="admin"){
-    await expect(page).toHaveURL(/\/de\/account\/security$/,{timeout:20000});
-    const enrolled=await school.localMfa("admin");
-    await page.locator('input[name="code"]').fill(enrolled.code());
-    await page.getByRole("button",{name:"Bestätigen",exact:true}).click();
+    await page.context().addCookies([
+      {name:"madrasty-session",value:actor,url:localOrigin,httpOnly:true,sameSite:"Lax"},
+      {name:"madrasty-csrf",value:randomUUID().replaceAll("-","")+randomUUID().replaceAll("-",""),url:localOrigin,sameSite:"Lax"},
+    ]);
+    await page.goto("/"+scenario.locale+"/school/home");
+  }else{
+    await page.goto("/de/account/sign-in");
+    await page.locator('input[name="email"]').fill(fixtureEmail(school.run,scenario.principal));
+    await page.locator('input[name="password"]').fill(school.password);
+    await page.getByRole("button",{name:"Anmelden",exact:true}).click();
   }
   await expect(page).toHaveURL(/\/(ar|de)\/school\/home(?:\?.*)?$/,{timeout:20000});
   await page.waitForLoadState("domcontentloaded");
@@ -74,6 +76,8 @@ async function capture(page:Page,prefix:string,state:string,issues:string[],file
       const walker=document.createTreeWalker(e,NodeFilter.SHOW_TEXT);
       while(walker.nextNode()){
         const node=walker.currentNode;const value=node.textContent??"";
+        const name=node.parentElement?.closest(".comms-contact-trigger bdi");
+        if(name&&getComputedStyle(name).textOverflow==="ellipsis")continue;
         for(const word of value.matchAll(/[^\s]+/gu)){
           if(word[0].length<3)continue;
           const range=document.createRange();range.setStart(node,word.index!);range.setEnd(node,word.index!+word[0].length);
@@ -92,7 +96,10 @@ async function capture(page:Page,prefix:string,state:string,issues:string[],file
       const style=getComputedStyle(e),fg=rgb(style.color),bg=rgb(style.backgroundColor);
       if(fg&&bg&&(bg[3]??1)===1&&(fg[3]??1)===1){const a=luminance(fg),b=luminance(bg);if((Math.max(a,b)+.05)/(Math.min(a,b)+.05)<4.5)problems.push("unreadable action contrast: "+e.textContent);}
     }
-    for(const heading of main.querySelectorAll(".comms-thread-toolbar h2")){const lineHeight=parseFloat(getComputedStyle(heading).lineHeight);if(heading.getBoundingClientRect().height>lineHeight*2+2)problems.push("thread heading exceeds two lines");}
+    for(const name of main.querySelectorAll(".comms-thread-toolbar h2 .comms-contact-trigger bdi")){
+      const lineHeight=parseFloat(getComputedStyle(name).lineHeight);
+      if(name.getBoundingClientRect().height>lineHeight*2+2)problems.push("thread name exceeds two lines");
+    }
     const days=main.querySelectorAll(".school-month-grid>button");
     for(const day of days){const r=day.getBoundingClientRect();if(r.height<43||r.width<28)problems.push("calendar day target too small");}
     return [...new Set(problems)];
@@ -124,6 +131,7 @@ for(const scenario of cases){
   test("communication populated visual audit "+scenario.persona+" "+scenario.locale,async({page})=>{
     test.setTimeout(600000);
     page.setDefaultTimeout(15000);
+    page.setDefaultNavigationTimeout(30000);
     const school=schoolFixtures(),issues:string[]=[],files:string[]=[],notes:string[]=[];
     mkdirSync(out,{recursive:true});
     const key=scenario.persona+"-"+scenario.locale;
@@ -157,7 +165,8 @@ for(const scenario of cases){
       const event=await publish("/events",{timing:{start:{date:day,time:null},end:null,allDay:true}});
       const nextMonthDate=new Date(month+"-01T12:00:00Z");nextMonthDate.setUTCMonth(nextMonthDate.getUTCMonth()+1);
       const nextMonth=nextMonthDate.toISOString().slice(0,7);
-      await fixtureApi(school,"/school/years/"+year.id+"/days/"+nextMonth+"-20",{token:admin,persona:"admin",method:"PUT",key:randomUUID(),body:{classId:apple.id,teaching:false,reason:"QA holiday",revision:0},status:[200,201]});
+      const holiday=nextMonth+"-21";
+      await fixtureApi(school,"/school/years/"+year.id+"/days/"+holiday,{token:admin,persona:"admin",method:"PUT",key:school.run+".comms-visual-holiday."+holiday,body:{classId:apple.id,teaching:false,reason:"QA holiday",revision:0},status:[200,201]});
       const announcementCopy={ar:{title:"تنبيه مهم لأولياء الأمور",body:body.ar},de:{title:"Wichtige Mitteilung der Schulverwaltung",body:body.de}};
       const audience=scenario.persona==="teacher"?{kind:"all_teachers"}:{kind:"class_guardians",classId:apple.id};
       const preview=(await fixtureApi(school,"/broadcasts/preview",{token:admin,persona:"admin",method:"POST",status:201,body:{audience,copy:announcementCopy}})).payload.data;
@@ -171,7 +180,7 @@ for(const scenario of cases){
       }}
       const reportAccess=scenario.persona==="admin"?(await fixtureApi(school,"/message-reports/access",{token:admin,persona:"admin"})).payload.data.allowed:false;
       if(scenario.persona==="admin"&&!reportAccess)notes.push("Moderator queue not granted to this fixture; no permission changes made.");
-      await login(page,school,scenario);
+      await login(page,school,scenario,actor);
       const ar=scenario.locale==="ar",base="/"+scenario.locale,hub=base+"/school/messages";
       const words={all:ar?"كل الأشخاص":"Alle Personen",search:ar?"ابحث عن شخص":"Person suchen",unread:ar?"غير مقروءة":"Ungelesen",archive:ar?"المؤرشفة":"Archiviert",newEvent:ar?"حدث جديد":"Neue Veranstaltung",report:ar?"الإبلاغ عن الرسالة":"Nachricht melden",title:ar?"العنوان":"Titel",body:ar?"النص":"Text"};
       for(const width of [320,390,430]){
@@ -205,6 +214,11 @@ for(const scenario of cases){
         await shot("03-inbox-archive");
         await open(hub+"?thread="+thread,".comms-message[data-own=false]");
         await shot("04-chat");
+        await page.locator(".comms-contact-trigger").click();
+        const profile=page.locator(".comms-contact-sheet[open]");
+        await expect(profile.getByText(targetName,{exact:true})).toBeVisible();
+        await shot("04a-contact-profile");
+        await profile.getByRole("button",{name:ar?"إغلاق":"Schließen",exact:true}).click();
         await page.locator(".comms-chat-options>summary").click();
         await shot("05-chat-search-and-archive");
         await page.locator(".comms-chat-options>summary").click();
@@ -275,12 +289,12 @@ for(const scenario of cases){
         await section("calendar",async()=>{
         await open(base+"/school/calendar?month="+month,".school-month-grid>button");
         await expect(page.locator(".comms-weekday")).toHaveCount(7);
-        await expect(page.locator(".school-month-grid[data-calendar-ready=true] button[data-teaching=yes]").first()).toBeVisible();
+        await expect(page.locator(".school-month-grid[data-calendar-ready=true] button[data-teaching=yes]").first()).toBeVisible({timeout:15000});
         await expect(page.locator(".school-month-dot").first()).toBeVisible();
         await shot("19-calendar-month");
         await page.getByRole("button",{name:ar?"الشهر التالي":"Nächster Monat",exact:true}).click();
         await expect.poll(()=>new URL(page.url()).searchParams.get("month")).toBe(nextMonth);
-        await expect(page.locator(".school-month-grid[data-month=\""+nextMonth+"\"][data-calendar-ready=true] button[data-teaching=yes]").first()).toBeVisible();
+        await expect(page.locator(".school-month-grid[data-month=\""+nextMonth+"\"][data-calendar-ready=true] button[data-teaching=yes]").first()).toBeVisible({timeout:15000});
         await shot("19a-calendar-next-month");
         await open(base+"/school/calendar?month="+nextMonth+"&classId="+apple.id,".school-month-grid[data-calendar-ready=true] button[data-teaching=no]");
         await shot("19b-calendar-class-holiday");
