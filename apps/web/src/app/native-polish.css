@@ -160,11 +160,11 @@
     padding: 0;
   }
 
-  .school-shell[data-persona="guardian"] .guardian-attendance-filters {
+  .school-shell[data-persona="guardian"] .guardian-learning-form:has(> .assessment-child-scope) {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .school-shell[data-persona="guardian"] .guardian-attendance-filters > .assessment-child-scope {
+  .school-shell[data-persona="guardian"] .guardian-learning-form > .assessment-child-scope {
     padding: 0;
   }
 

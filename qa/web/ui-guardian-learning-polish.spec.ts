@@ -34,10 +34,13 @@ test("Parent learning selectors and report dates keep full-size touch targets", 
     await report.goto("/de/school/more/reports");
     const date = report.locator('main input[type="date"]').first();
     await expect(date).toBeVisible();
-    await expect(report.locator("main select").first()).toBeVisible({ timeout: 20_000 });
+    const reportScope = report.getByRole("combobox", { name: "Schülerin oder Schüler" });
+    await expect(reportScope).toBeVisible({ timeout: 20_000 });
     if (stage === "before" || stage === "after") {
       await report.screenshot({ path: `${directory}/learning-report-date-range-${stage}.png`, animations: "disabled" });
     }
+    const fullName = await reportScope.evaluate(element => (element as HTMLSelectElement).selectedOptions[0].textContent);
+    await expect(reportScope.locator("xpath=following-sibling::*").filter({ hasText: fullName ?? "" })).toBeVisible();
     expect(scopeHeight).toBeGreaterThanOrEqual(44);
     expect((await date.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await date.fill("2026-11-01");

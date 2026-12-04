@@ -10,7 +10,7 @@ import { dictionary } from "@/i18n";
 import { TimetableRead,useTimetableRead } from "@/features/school/timetable/shared";
 import { useAccountScope } from "@/ui/AccountScope";
 import { AsyncSurface } from "@/ui/AsyncSurface";
-import { AcademicPageItems,offeringText,useAcademicPage } from "./shared";
+import { AcademicPageItems,AcademicScopeValue,offeringText,useAcademicPage } from "./shared";
 
 const copy={
   ar:{title:"التقرير الأكاديمي",from:"من تاريخ",to:"إلى تاريخ",show:"عرض التقرير",period:"عرض الفترة",
@@ -50,7 +50,8 @@ export function AcademicReport({locale,initial,initialPeriod}:{locale:Locale;ini
     return ()=>window.removeEventListener("focus",refresh);
   },[]);
   const links=useTimetableRead(guardian?"/me/children?limit=100":null,children,revision);
-  const active=guardian?(links.value?.data?.find((item)=>item.id===pupil)?.id??(!pupil?links.value?.data?.[0]?.id:undefined)):pupil;
+  const linkedChild=guardian?(links.value?.data?.find((item)=>item.id===pupil)??(!pupil?links.value?.data?.[0]:undefined)):undefined;
+  const active=guardian?linkedChild?.id:pupil;
   const valid=academicReportQuery.safeParse(filter).success;
   return <>
     <h1>{text.title}</h1>
@@ -58,11 +59,12 @@ export function AcademicReport({locale,initial,initialPeriod}:{locale:Locale;ini
       event.preventDefault();
       if(valid){setPeriod({...filter});setRevision((n)=>n+1);}
     }}>
-      {guardian&&<TimetableRead result={links} locale={locale}>{(options)=>options.length?<label>{text.pupil}
+      {guardian&&<TimetableRead result={links} locale={locale}>{(options)=>options.length?<label className="assessment-child-scope">{text.pupil}
         <select value={active??""} onChange={(event)=>setPupil(event.target.value)}>
           {!active&&<option value="">{dictionary(locale).choose}</option>}
           {options.map((item)=><option value={item.id} key={item.id}>{item.displayName}</option>)}
         </select>
+        <AcademicScopeValue>{linkedChild?.displayName ?? dictionary(locale).choose}</AcademicScopeValue>
       </label>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</TimetableRead>}
       <label>{text.from}<input type="date" aria-describedby="date-format-academic-day" required value={filter.from} onChange={(event)=>setFilter({...filter,from:event.target.value})}/></label>
       <label>{text.to}<input type="date" aria-describedby="date-format-academic-day" required value={filter.to} min={filter.from||undefined}
