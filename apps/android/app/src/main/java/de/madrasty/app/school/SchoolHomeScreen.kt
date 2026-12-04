@@ -172,7 +172,7 @@ private fun AdminHome(
                 Text(stringResource(R.string.admin_start_overview),style=MaterialTheme.typography.titleMedium)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     metrics.forEach{(key,label,icon)->
-                        Card(Modifier.weight(1f),shape=RoundedCornerShape(16.dp)){
+                        Card(Modifier.weight(1f),shape=RoundedCornerShape(24.dp)){
                             Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                                 Icon(painterResource(icon),null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(22.dp))
                                 Text(numbers.format(overview.getInt(key)),style=MaterialTheme.typography.headlineSmall)
@@ -231,7 +231,7 @@ private fun AdminHome(
                 Text(stringResource(R.string.admin_start_quick),style=MaterialTheme.typography.titleMedium)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     quick.forEach{(label,icon,action)->
-                        Card(Modifier.weight(1f).clickable(onClick=action),shape=RoundedCornerShape(16.dp)){
+                        Card(Modifier.weight(1f).clickable(onClick=action),shape=RoundedCornerShape(24.dp)){
                             Column(Modifier.fillMaxWidth().padding(vertical=12.dp,horizontal=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)){
                                 Icon(painterResource(icon),null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(24.dp))
                                 Text(stringResource(label),style=MaterialTheme.typography.labelSmall)
@@ -291,7 +291,7 @@ private fun AdminHome(
 
 @Composable
 private fun DashboardPanel(content:@Composable androidx.compose.foundation.layout.ColumnScope.()->Unit){
-    Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
+    Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(28.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
     }
 }
