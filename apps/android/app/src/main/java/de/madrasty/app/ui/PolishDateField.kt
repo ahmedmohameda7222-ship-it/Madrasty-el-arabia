@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -54,7 +55,11 @@ internal fun PolishDateField(label: Int, value: String, onChange: (String) -> Un
         val picker = rememberDatePickerState(
             initialSelectedDateMillis = selected?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),
         )
+        val confirmLabel = stringResource(R.string.choose)
+        val dismissLabel = stringResource(R.string.close)
+        val colors = DatePickerDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
         DatePickerDialog(
+            colors = colors,
             onDismissRequest = { pickerOpen = false },
             confirmButton = {
                 TextButton(enabled = picker.selectedDateMillis != null, onClick = {
@@ -62,11 +67,18 @@ internal fun PolishDateField(label: Int, value: String, onChange: (String) -> Un
                         onChange(Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate().toString())
                     }
                     pickerOpen = false
-                }) { Text(stringResource(R.string.choose)) }
+                }) { Text(confirmLabel) }
             },
             dismissButton = {
-                TextButton(onClick = { pickerOpen = false }) { Text(stringResource(R.string.close)) }
+                TextButton(onClick = { pickerOpen = false }) { Text(dismissLabel) }
             },
-        ) { DatePicker(state = picker, modifier = Modifier.verticalScroll(rememberScrollState())) }
+        ) {
+            InterfaceLanguageProvider(locale.language, {}) {
+                val typography = MaterialTheme.typography
+                MaterialTheme(typography = typography.copy(headlineLarge = typography.titleLarge)) {
+                    DatePicker(state = picker, colors = colors, modifier = Modifier.verticalScroll(rememberScrollState()))
+                }
+            }
+        }
     }
 }

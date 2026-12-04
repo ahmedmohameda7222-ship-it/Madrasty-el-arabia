@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -83,7 +84,7 @@ fun SchoolShell(
     floatingAction: @Composable () -> Unit = {},
     unreadMessages: Int = 0,
     content: @Composable (SchoolTab) -> Unit,
-) = MobileRoleTheme(actor.persona) {
+) {
     key(actor.accountId, actor.sessionId, actor.persona) {
         val tabs = tabsFor(actor.persona).filter { it != SchoolTab.Students || mayManageStudents }
         val polished = actor.persona != Persona.Admin
@@ -126,8 +127,14 @@ fun SchoolShell(
             bottomBar = {
                 NavigationBar(containerColor = if (polished) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface) {
                     tabs.forEach { tab ->
+                        val fullLabel = stringResource(tab.label)
+                        val visibleLabel = if (polished && tab == SchoolTab.Attendance) {
+                            stringResource(R.string.nav_attendance_compact)
+                        } else fullLabel
+                        val abbreviated = visibleLabel != fullLabel
                         NavigationBarItem(
                             selected = active == tab,
+                            modifier = if (abbreviated) Modifier.semantics { contentDescription = fullLabel } else Modifier,
                             onClick = { changeTab(tab) },
                             icon = {
                                 if(tab==SchoolTab.Messages&&unreadMessages>0){
@@ -135,7 +142,9 @@ fun SchoolShell(
                                     BadgedBox(badge={Badge(Modifier.semantics{contentDescription=unreadLabel}){Text(if(unreadMessages>99)"99+" else unreadMessages.toString())}}){SchoolIcon(tab.icon)}
                                 }else SchoolIcon(tab.icon)
                             },
-                            label = { Text(stringResource(tab.label), softWrap = true) },
+                            label = {
+                                Text(visibleLabel, modifier = if (abbreviated) Modifier.clearAndSetSemantics {} else Modifier)
+                            },
                         )
                     }
                 }

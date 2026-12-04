@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { setUpCalendar } from "../fixtures/calendar";
+import { schoolClock } from "../fixtures/clock";
 import { schoolFixtures } from "../fixtures/school";
 import { localOrigin } from "../support/target";
 
@@ -20,7 +21,8 @@ test("Teacher attendance keeps a full-size class selector and existing open-shee
     await setUpCalendar(school, await school.bearer("admin", "admin"));
     const token = await school.bearer("teacher", "teacher");
     await context.addCookies([{ name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" }]);
-    await page.goto("/de/school/attendance");
+    // Keep this sheet independent of suites that open or approve today's attendance.
+    await page.goto(`/de/school/attendance?date=${schoolClock.homeworkDue}`);
     const classes = page.getByRole("combobox", { name: "Klasse auswählen" });
     await expect(classes).toBeVisible({ timeout: 25_000 });
     await classes.selectOption({ index: 1 });

@@ -84,6 +84,8 @@
   .school-shell[data-persona="guardian"] .assessment-child-scope,
   .school-shell[data-persona="teacher"] .academic-teacher-scope {
     grid-template-areas: "label" "value";
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
     gap: 8px;
     padding: 14px 16px;
   }
@@ -92,6 +94,8 @@
   .school-shell[data-persona="teacher"] .academic-teacher-scope > select {
     grid-area: value;
     z-index: 1;
+    inline-size: 100%;
+    min-inline-size: 0;
     min-block-size: 44px;
     font-size: 1rem;
     opacity: 0;
@@ -146,6 +150,22 @@
 
   .school-shell[data-persona="guardian"] .guardian-learning-form .primary-button {
     border-radius: 24px;
+  }
+
+  .school-shell[data-persona="teacher"] .auth-form:has(> .academic-teacher-scope) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .school-shell[data-persona="teacher"] .auth-form > .academic-teacher-scope {
+    padding: 0;
+  }
+
+  .school-shell[data-persona="guardian"] .guardian-attendance-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .school-shell[data-persona="guardian"] .guardian-attendance-filters > .assessment-child-scope {
+    padding: 0;
   }
 
   .school-shell[data-persona="guardian"] .guardian-attendance-history {

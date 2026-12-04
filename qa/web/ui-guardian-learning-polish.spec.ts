@@ -48,3 +48,36 @@ test("Parent learning selectors and report dates keep full-size touch targets", 
     await school.close();
   }
 });
+
+test("Parent attendance history keeps the full child scope and filters inside a narrow viewport", async ({ page, context, browserName }) => {
+  const school = schoolFixtures();
+  try {
+    const ids = await school.seed();
+    const token = await school.bearer("guardian-de", "guardian");
+    await context.addCookies([{ name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" }]);
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto(`/de/school/children/${ids.ahmed}/attendance`);
+
+    const scope = page.getByRole("combobox", { name: "Kind" });
+    await expect(scope).toHaveValue(ids.ahmed, { timeout: 20_000 });
+    const main = page.getByRole("main");
+    const stage = process.env.POLISH_CAPTURE_STAGE;
+    if (stage === "before" || stage === "after") {
+      const directory = `qa-artifacts/parent-teacher-polish/guardian/ios-${browserName}/de/light`;
+      mkdirSync(directory, { recursive: true });
+      await page.screenshot({ path: `${directory}/attendance-history-filters-320-${stage}.png`, animations: "disabled" });
+    }
+
+    expect(await main.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+    const selected = await scope.evaluate(element => (element as HTMLSelectElement).selectedOptions[0].textContent);
+    await expect(scope.locator("xpath=following-sibling::*").filter({ hasText: selected ?? "" })).toBeVisible();
+    const date = page.getByLabel("Ab Datum", { exact: true });
+    const from = "2026-01-01";
+    await date.fill(from);
+    await page.getByRole("button", { name: "Verlauf anzeigen" }).click();
+    await expect(page).toHaveURL(new RegExp(`[?&]from=${from}`));
+    await expect(scope).toHaveValue(ids.ahmed);
+  } finally {
+    await school.close();
+  }
+});

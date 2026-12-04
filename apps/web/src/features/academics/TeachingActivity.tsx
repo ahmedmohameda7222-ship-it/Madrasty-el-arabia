@@ -54,11 +54,11 @@ export function TeachingActivity({locale,initialChild,initialActivity}:{locale:L
     </label>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</TimetableRead>
       {linked?<ActivitiesPanel key={linked.id} locale={locale} refresh={refresh} child={linked.id}
         initial={child===initialChild?initialActivity:undefined}/>:child&&childRead.value?.data&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
-    </>:<StaffWork locale={locale} refresh={refresh} initialActivity={initialActivity}/>}
+    </>:<StaffWork polished={persona==="teacher"} locale={locale} refresh={refresh} initialActivity={initialActivity}/>}
   </>;
 }
 
-function StaffWork({locale,refresh,initialActivity}:{locale:Locale;refresh:number;initialActivity?:string}){
+function StaffWork({locale,refresh,initialActivity,polished}:{locale:Locale;refresh:number;initialActivity?:string;polished:boolean}){
   const text=copy[locale];
   const options=useTimetableRead("/academics/offerings",offeringOptions,refresh);
   const subjects=useTimetableRead("/academics/subjects?limit=100",subjectOptions,refresh);
@@ -66,19 +66,21 @@ function StaffWork({locale,refresh,initialActivity}:{locale:Locale;refresh:numbe
   const [offering,setOffering]=useState("");
   const usable=options.value?.data?.filter((item)=>type==="teaching"?item.canLog:item.canGrade)??[];
   const selected=usable.find((item)=>item.id===offering)??usable[0];
+  const offeringLabel = (option: (typeof usable)[number]) => {
+    const subject=subjects.value?.data?.find((item)=>item.id===option.subjectId);
+    const name=subject?(locale==="ar"?subject.nameAr:subject.nameDe):"";
+    return [name,offeringText(option,locale)].filter(Boolean).join(" · ");
+  };
   return <>
     <div className="header-actions">
       <button className="plain-button" aria-pressed={type==="teaching"} onClick={()=>setType("teaching")}>{text.teaching}</button>
       <button className="plain-button" aria-pressed={type==="activity"} onClick={()=>setType("activity")}>{text.activity}</button>
     </div>
-    <TimetableRead result={options} locale={locale}>{()=>usable.length?<label className="auth-card">{text.context}
+    <TimetableRead result={options} locale={locale}>{()=>usable.length?<label className={polished ? "auth-card academic-teacher-scope" : "auth-card"}>{text.context}
       <select value={selected?.id??""} onChange={(event)=>setOffering(event.target.value)}>
-        {usable.map((option)=>{
-          const subject=subjects.value?.data?.find((item)=>item.id===option.subjectId);
-          const name=subject?(locale==="ar"?subject.nameAr:subject.nameDe):"";
-          return <option key={option.id} value={option.id}>{[name,offeringText(option,locale)].filter(Boolean).join(" · ")}</option>;
-        })}
+        {usable.map((option)=><option key={option.id} value={option.id}>{offeringLabel(option)}</option>)}
       </select>
+      {polished && selected && <AcademicScopeValue>{offeringLabel(selected)}</AcademicScopeValue>}
     </label>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</TimetableRead>
     {type==="teaching"&&selected&&<TeachingPanel key={selected.id} locale={locale} offering={selected.id} refresh={refresh}/>}
     {type==="activity"&&(selected||initialActivity)&&<ActivitiesPanel key={selected?.id??"detail"} locale={locale} offering={selected?.id}

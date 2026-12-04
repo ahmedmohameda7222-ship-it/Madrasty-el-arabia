@@ -10,6 +10,7 @@ import {
 } from "@madrasty/contracts";
 import { ApiResponseError,requestApi } from "@/api/client";
 import { StartConversation } from "@/features/comms/StartConversation";
+import { AcademicScopeValue } from "@/features/academics/shared";
 import { useAdminCommand } from "@/api/commands";
 import { dictionary,localizedError } from "@/i18n";
 import { useAccountScope } from "@/ui/AccountScope";
@@ -75,14 +76,15 @@ export function AttendanceHistory({locale,childId,classId,rowId}:{
   if(filter.to)params.set("to",filter.to);
   if(!guardian&&filter.status)params.set("status",filter.status);
   if(!guardian&&classId)params.set("classId",classId);
-  const current=guardian?childOptions.value?.data?.find(({id})=>id===child)?.id:undefined;
+  const selectedChild=guardian?childOptions.value?.data?.find(({id})=>id===child):undefined;
+  const current=selectedChild?.id;
 
   return <>
     <h1>{text.title}</h1>
     {row&&!guardian?<><button className="plain-button" onClick={()=>setRow(undefined)}>{text.back}</button>
       <RecordHistory key={row} locale={locale} id={row} revision={refresh} />
     </>:<>
-      <form className="auth-card auth-form" onSubmit={(event)=>{
+      <form className={guardian ? "auth-card auth-form guardian-learning-form guardian-attendance-filters" : "auth-card auth-form"} onSubmit={(event)=>{
         event.preventDefault();
         const query=staffAttendanceQuery.safeParse({from:draft.from||undefined,to:draft.to||undefined,status:draft.status||undefined});
         if(query.success){
@@ -92,11 +94,12 @@ export function AttendanceHistory({locale,childId,classId,rowId}:{
         }
         else setValidation(dictionary(locale)["error.validation"]);
       }}>
-        {guardian&&<TimetableRead locale={locale} result={childOptions}>{(values)=><label>{text.child}
+        {guardian&&<TimetableRead locale={locale} result={childOptions}>{(values)=><label className="assessment-child-scope">{text.child}
           <select value={current??""} onChange={(event)=>setChild(event.target.value)}>
             <option value="">{dictionary(locale).choose}</option>
             {values.map((value)=><option key={value.id} value={value.id}>{value.displayName}</option>)}
           </select>
+          <AcademicScopeValue>{selectedChild?.displayName ?? dictionary(locale).choose}</AcademicScopeValue>
         </label>}</TimetableRead>}
         <label>{text.from}<input type="date" value={draft.from} onChange={(event)=>setDraft({...draft,from:event.target.value})}/></label>
         <label>{text.to}<input type="date" value={draft.to} onChange={(event)=>setDraft({...draft,to:event.target.value})}/></label>

@@ -1,30 +1,52 @@
 package de.madrasty.app.school
 
+import android.app.Application
 import android.content.ContentValues
 import android.graphics.Bitmap
 import android.os.Environment
 import android.provider.MediaStore
 import android.view.KeyEvent
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
+import de.madrasty.app.R
+import de.madrasty.app.academics.ScoreField
+import de.madrasty.app.identity.IdentityViewModel
+import de.madrasty.app.identity.SchoolNavigation
+import de.madrasty.app.identity.SchoolSession
+import de.madrasty.app.identity.SchoolWorkspace
+import de.madrasty.app.identity.WorkspacePage
 import de.madrasty.app.ui.InterfaceLanguageProvider
 import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.PolishDateField
 import de.madrasty.app.ui.SchoolPartition
 import de.madrasty.app.ui.SchoolShell
 import de.madrasty.app.ui.SchoolTab
 import de.madrasty.app.ui.SchoolTheme
 import de.madrasty.app.ui.ScopeOption
+import de.madrasty.app.ui.isolate
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -71,6 +93,58 @@ class NativePolishShellTest {
         secondOption.performClick()
         secondOption.assertIsDisplayed()
         compose.onNodeWithText("QA Child One", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun teacherDarkPaletteContinuesIntoTheGradebook() {
+        val application = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
+        val model = IdentityViewModel(application)
+        val session = SchoolSession(SchoolPartition("qa", "shell", Persona.Teacher), listOf(Persona.Teacher), "aal1", "")
+        val navigation = SchoolNavigation().apply { open(WorkspacePage.Gradebook()) }
+        compose.setContent {
+            InterfaceLanguageProvider("de", {}) {
+                SchoolTheme(darkMode = true) {
+                    Surface(color = MaterialTheme.colorScheme.background) {
+                        SchoolWorkspace(model, session, navigation)
+                    }
+                }
+            }
+        }
+
+        compose.onNodeWithText("Hausaufgaben korrigieren").assertIsDisplayed()
+        val pixels = compose.onRoot().captureToImage().toPixelMap()
+        assertEquals(Color(0xFF121212), pixels[2, pixels.height / 2])
+    }
+
+    @Test
+    fun gradeFieldHasStudentContextAndRemainsEditable() {
+        var score by mutableStateOf("")
+        compose.setContent {
+            SchoolTheme {
+                ScoreField(R.string.homework_score, score, studentNumber = "MA-000001") { score = it }
+            }
+        }
+
+        compose.onNode(hasContentDescription(isolate("MA-000001")) and hasSetTextAction()).performTextInput("0")
+        compose.runOnIdle { assertEquals("0", score) }
+    }
+
+    @Test
+    fun datePickerUsesTheSelectedInterfaceLanguage() {
+        compose.setContent {
+            InterfaceLanguageProvider("de", {}) {
+                SchoolTheme {
+                    PolishDateField(R.string.attendance_date, "2026-12-04") {}
+                }
+            }
+        }
+
+        compose.onNodeWithText("Anwesenheitstag (YYYY-MM-DD)").performClick()
+        compose.onNodeWithText("Auswählen").assertIsDisplayed()
+        compose.onNodeWithText("Schließen").assertIsDisplayed()
+        compose.onNodeWithText("Datum auswählen").assertIsDisplayed()
+        compose.onNode(hasContentDescription("In den Texteingabemodus wechseln")).assertIsDisplayed()
+        compose.onAllNodesWithText("Dezember 2026").onFirst().assertIsDisplayed()
     }
 
     private fun capture(state: String) {

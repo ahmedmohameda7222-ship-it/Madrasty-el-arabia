@@ -56,3 +56,31 @@ test("Teacher can open a homework roster and save zero without grading the secon
     await school.close();
   }
 });
+
+test("Teacher offering selectors show the selected context at 320px", async ({ page, context }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 320, height: 700 });
+  const school = schoolFixtures();
+  try {
+    await school.seed();
+    await setUpCalendar(school, await school.bearer("admin", "admin"));
+    const token = await school.bearer("teacher", "teacher");
+    await context.addCookies([
+      { name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" },
+    ]);
+
+    for (const [route, label] of [["academics", "Fach, Klasse und Schuljahr"], ["curriculum", "Klasse und Schuljahr"]]) {
+      await page.goto(`/de/school/more/${route}`);
+      const select = page.getByRole("combobox", { name: label, exact: true });
+      await expect(select).toBeVisible({ timeout: 25_000 });
+      const selected = await select.evaluate(element => (element as HTMLSelectElement).selectedOptions[0].textContent);
+      const fullValue = select.locator("xpath=following-sibling::*").filter({ hasText: selected ?? "" });
+      await expect(fullValue).toBeVisible();
+      expect((await select.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect(await fullValue.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+      expect(await page.getByRole("main").evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+    }
+  } finally {
+    await school.close();
+  }
+});
