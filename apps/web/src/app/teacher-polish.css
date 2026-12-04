@@ -1,0 +1,109 @@
+@media (max-width: 959px) {
+  .teacher-home-section {
+    display: grid;
+    gap: 12px;
+    padding: 16px;
+    border-radius: 24px;
+  }
+
+  .teacher-home-assignment {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr) 18px;
+    gap: 10px;
+    align-items: center;
+    text-decoration: none;
+    min-block-size: 56px;
+  }
+
+  .teacher-home-assignment small {
+    display: block;
+    color: var(--muted);
+  }
+
+  .teacher-home-assignment svg {
+    inline-size: 100%;
+    color: var(--primary);
+  }
+
+  .teacher-home-section > .plain-button {
+    justify-self: start;
+    border-radius: 24px;
+  }
+
+  .teacher-attendance-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 16px;
+  }
+
+  .teacher-attendance-controls label {
+    display: grid;
+    gap: 5px;
+  }
+
+  .teacher-attendance-controls :is(select, input[type="date"]),
+  .teacher-attendance-sheet select {
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 48px;
+    border: 1px solid var(--rule);
+    border-radius: 14px;
+    background: var(--inset);
+    color: var(--ink);
+    padding: 8px 12px;
+    font-size: max(16px, 1rem);
+  }
+
+  .teacher-attendance-links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .teacher-attendance-links > a {
+    border-radius: 24px;
+    padding-inline: 8px;
+    color: var(--primary);
+    background: transparent;
+    text-align: start;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .teacher-attendance-sheet {
+    padding: 16px;
+  }
+
+  .teacher-attendance-sheet > .header-actions:first-child {
+    justify-content: flex-start;
+  }
+
+  .teacher-attendance-sheet .attendance-roster {
+    border-radius: 20px;
+  }
+
+  .teacher-attendance-sheet .attendance-roster > li {
+    padding: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .teacher-attendance-sheet .primary-button,
+  .teacher-attendance-controls .primary-button {
+    border-radius: 24px;
+  }
+
+  .teacher-attendance-sheet .attendance-save-actions {
+    position: sticky;
+    z-index: 1;
+    inset-block-end: 0;
+    justify-content: flex-start;
+    padding-block: 8px;
+    border-block-start: 1px solid var(--rule);
+    background: var(--card);
+  }
+
+  .school-content:has(:is(input, select, textarea):focus) .attendance-save-actions {
+    position: static;
+  }
+}

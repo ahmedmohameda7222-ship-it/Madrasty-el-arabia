@@ -8,6 +8,7 @@ import {
 import { useAccountScope } from "@/ui/AccountScope";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 import { RoleHero } from "@/ui/RoleHero";
+import { Icon } from "@/ui/Icon";
 import { ScopeSheet } from "@/ui/Shell";
 import { AdminWork } from "./WorkQueues";
 import { minutes, TimetableRead, useTimetableRead } from "./timetable/shared";
@@ -47,13 +48,15 @@ function TeacherHome({locale}:{locale:Locale}){
   return <>
     <TodayLessons locale={locale} refresh={refresh} attendanceClasses={assignments.value?.data
       ?.filter(item=>item.kind==="primary").map(item=>item.classId) ?? []} />
-    <TimetableRead locale={locale} result={assignments}>{(rows)=><section className="auth-card">
+    <TimetableRead locale={locale} result={assignments}>{(rows)=><section className="auth-card teacher-home-section">
       <h2>{text.assignments}</h2>
       {rows.length===0&&<p>{text.noAssignment}</p>}
       <ul className="group-list">{rows.map((row)=><li key={row.id}>
-        <Link className="group-row" href={row.kind==="primary"?`${base}/attendance?class=${row.classId}`:`${base}/more/timetable`}>
-          <bdi>{locale==="ar"?row.classNameAr:row.classNameDe}</bdi>
-          <small>{row.substitute?text.substitute:text.teacher}</small>
+        <Link className="group-row teacher-home-assignment" href={row.kind==="primary"?`${base}/attendance?class=${row.classId}`:`${base}/more/timetable`}>
+          <Icon name={row.kind === "primary" ? "attendance" : "calendar"} />
+          <span><bdi>{locale==="ar"?row.classNameAr:row.classNameDe}</bdi>
+            <small>{row.substitute?text.substitute:text.teacher}</small></span>
+          <Icon name="chevron" />
         </Link>
       </li>)}</ul>
     </section>}</TimetableRead>
@@ -102,7 +105,7 @@ function DaySchedule({locale,day,child,refresh,attendanceClasses}:{locale:Locale
       action={attendanceClasses?.includes(next.classId)
         ? {href:`/${locale}/school/attendance?class=${next.classId}&date=${day}`,label:text.attendance}
         : {href:`/${locale}/school/more/timetable`,label:text.schedule}} />}
-    <section className={child ? "auth-card guardian-home-day" : "auth-card"}>
+    <section className={child ? "auth-card guardian-home-day" : "auth-card teacher-home-section"}>
       <h2>{text.today}</h2>
       {lessons.length ? <ul className="group-list">{lessons.map((row)=><li className="timetable-session" key={row.id}>
         <bdi dir="ltr">{minutes(row.start)} – {minutes(row.end)}</bdi>

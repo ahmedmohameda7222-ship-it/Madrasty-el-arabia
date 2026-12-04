@@ -3,6 +3,7 @@ package de.madrasty.app.attendance
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +48,11 @@ import de.madrasty.app.school.timetableDate
 import de.madrasty.app.school.timetableObject
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
+import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.PolishDateField
+import de.madrasty.app.ui.PolishGroup
+import de.madrasty.app.ui.PolishScopeSelector
+import de.madrasty.app.ui.ScopeOption
 import de.madrasty.app.ui.isolate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -99,10 +106,22 @@ fun DailySheetScreen(model:IdentityViewModel,supervisor:Boolean=false,initialCla
         classes=loadAccountSurface({retry++}) {model.timetableObject(path)}
     }
     val known=(classes as? AsyncState.Ready)?.content?.getString("date")
-    TextButton(onClick=openOffline){Text(stringResource(R.string.drafts_on_device))}
-    TextButton(onClick={openHistory(chosen.ifEmpty{null},null)}){Text(stringResource(R.string.history_title))}
-    Field(R.string.attendance_date,input) { input=it.take(10) }
-    TextButton(enabled=timetableDate(input)&&input!=day,onClick={day=input}) { Text(stringResource(R.string.attendance_day_action)) }
+    val polished = model.session?.actor?.persona == Persona.Teacher && !supervisor
+    if (polished) {
+        PolishDateField(R.string.attendance_date, input) { input = it }
+        Button(enabled = timetableDate(input) && input != day, onClick = { day = input }) {
+            Text(stringResource(R.string.attendance_day_action))
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = openOffline) { Text(stringResource(R.string.drafts_on_device)) }
+            TextButton(onClick = { openHistory(chosen.ifEmpty { null }, null) }) { Text(stringResource(R.string.history_title)) }
+        }
+    } else {
+        TextButton(onClick=openOffline){Text(stringResource(R.string.drafts_on_device))}
+        TextButton(onClick={openHistory(chosen.ifEmpty{null},null)}){Text(stringResource(R.string.history_title))}
+        Field(R.string.attendance_date,input) { input=it.take(10) }
+        TextButton(enabled=timetableDate(input)&&input!=day,onClick={day=input}) { Text(stringResource(R.string.attendance_day_action)) }
+    }
     if (day.isNotEmpty()) TextButton(onClick={day="";input=""}) { Text(stringResource(R.string.timetable_current)) }
     if (known != null) Text(isolate(known))
     AsyncSurface(classes) { collection ->
@@ -110,9 +129,20 @@ fun DailySheetScreen(model:IdentityViewModel,supervisor:Boolean=false,initialCla
         val options=collection.getJSONArray("classes").tableRows()
         if (options.isEmpty()) Text(stringResource(R.string.empty))
         else Text(stringResource(R.string.choose_class))
-        options.forEach { row ->
-            val id=row.getString("id")
-            FilterChip(chosen==id,onClick={chosen=id},label={Text(classLabel(row,language))})
+        if (polished) {
+            if (options.isNotEmpty()) {
+                options.find { it.getString("id") == chosen }?.let {
+                    Text(classLabel(it, language), style = MaterialTheme.typography.titleMedium)
+                }
+                PolishScopeSelector(options.map { ScopeOption(it.getString("id"), classLabel(it, language)) }, chosen) {
+                    chosen = it
+                }
+            }
+        } else {
+            options.forEach { row ->
+                val id=row.getString("id")
+                FilterChip(chosen==id,onClick={chosen=id},label={Text(classLabel(row,language))})
+            }
         }
         if (supervisor) PendingSheets(model,date,refresh,language) { chosen=it }
         if (options.any { it.getString("id")==chosen }) key(chosen,date) {
@@ -269,7 +299,16 @@ private fun ActiveSheet(model:IdentityViewModel,classId:String,day:String,langua
                 patches[row.getString("id")]?.takeIf{it.getInt("revision")>row.getInt("revision")}?:row
             }
             val counts=rows.groupingBy{it.status().orEmpty()}.eachCount()
-            marks.forEach { (status,label) -> Text("${stringResource(label)} · ${counts[status]?:0}") }
+            val polished = model.session?.actor?.persona == Persona.Teacher
+            if (polished) {
+                PolishGroup {
+                    FlowRow(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        marks.forEach { (status, label) ->
+                            Text("${stringResource(label)} · ${counts[status] ?: 0}", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            } else marks.forEach { (status,label) -> Text("${stringResource(label)} · ${counts[status]?:0}") }
             val bulk=rows.filter { it.status()==null&&it.getString("id") !in drafts&&it.isNull("confirmedArrivalAt") }
             val missing=drafts.keys-rows.map{it.getString("id")}.toSet()
             rows.forEach { row ->
@@ -283,9 +322,14 @@ private fun ActiveSheet(model:IdentityViewModel,classId:String,day:String,langua
                 Text(isolate(row.getString("studentNumber")))
                 if(editable&&!locked&&!arrived){
                     val selected=if(draft==null)row.status() else draft.status
-                    marks.forEach { (status,label) ->
+                    val choices: @Composable () -> Unit = { marks.forEach { (status,label) ->
                         val requested=status.takeIf(String::isNotEmpty)
                         FilterChip(selected==requested,enabled=!busy&&local.ready,onClick={select(row,requested)},label={Text(stringResource(label))})
+                    } }
+                    if (polished) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        choices()
+                    } else {
+                        choices()
                     }
                 }else Text(stringResource(marks.getValue(row.status().orEmpty())))
                 if(state=="approved")TextButton(onClick={openHistory(rowId)}){Text(stringResource(R.string.history_detail))}

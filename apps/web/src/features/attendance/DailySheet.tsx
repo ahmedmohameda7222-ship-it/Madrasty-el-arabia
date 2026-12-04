@@ -86,8 +86,19 @@ export function DailyAttendance({locale,initialClass,initialDate}:{
     setVersion((version)=>version+1);
   }
 
+  const classPicker = <TimetableRead locale={locale} result={classes}>{(catalog)=>catalog.classes.length?
+    <label>{text.select}<select value={chosen?.id??""} onChange={(event)=>chooseClass(event.target.value)}>
+      <option value="">{text.select}</option>
+      {catalog.classes.map((room)=><option value={room.id} key={room.id}>{room.code} · {locale==="ar"?room.nameAr:room.nameDe}</option>)}
+    </select></label>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</TimetableRead>;
+  const attendanceLinks = <>
+    <a className="plain-button" href="/offline/attendance.html">{text.offline}</a>
+    <Link className="plain-button" href={`/${locale}/school/more/attendance/history${chosen ? `?class=${chosen.id}` : ""}`}>
+      {locale === "ar" ? "تاريخ الحضور" : "Anwesenheitsverlauf"}
+    </Link>
+  </>;
   return <>
-    <section className="auth-card">
+    <section className={persona === "teacher" ? "auth-card teacher-attendance-controls" : "auth-card"}>
       <form className="auth-form" onSubmit={(event)=>{
         event.preventDefault();const next=dateInput||exactDay||"";
         setDate(next);persist({date:next});
@@ -96,17 +107,11 @@ export function DailyAttendance({locale,initialClass,initialDate}:{
           <small className="date-format-hint" id="date-format-attendance-day">{locale==="ar"
             ?"تنسيق التاريخ المعروض يعتمد على المتصفح. مثال: ٣١/١٢/٢٠٢٦؛ يمكنك الاختيار من التقويم."
             :"Das angezeigte Datumsformat hängt vom Browser ab. Beispiel: 31.12.2026; Datum im Kalender wählen."}</small></label>
-        <button type="submit" className="plain-button">{text.apply}</button>
+        <button type="submit" className={persona === "teacher" ? "primary-button" : "plain-button"}>{text.apply}</button>
       </form>
-      <a className="plain-button" href="/offline/attendance.html">{text.offline}</a>
-      <Link className="plain-button" href={`/${locale}/school/more/attendance/history${chosen?`?class=${chosen.id}`:""}`}>
-        {locale==="ar"?"تاريخ الحضور":"Anwesenheitsverlauf"}
-      </Link>
-      <TimetableRead locale={locale} result={classes}>{(catalog)=>catalog.classes.length?
-        <label>{text.select}<select value={chosen?.id??""} onChange={(event)=>chooseClass(event.target.value)}>
-          <option value="">{text.select}</option>
-          {catalog.classes.map((room)=><option value={room.id} key={room.id}>{room.code} · {locale==="ar"?room.nameAr:room.nameDe}</option>)}
-        </select></label>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</TimetableRead>
+      {persona === "teacher" && classPicker}
+      {persona === "teacher" ? <div className="teacher-attendance-links">{attendanceLinks}</div> : attendanceLinks}
+      {persona !== "teacher" && classPicker}
     </section>
     {persona==="admin"&&exactDay&&<Pending locale={locale} day={exactDay} version={version} choose={chooseClass}/>}
     {chosen&&exactDay&&<Sheet key={`${chosen.id}/${exactDay}`} locale={locale} classId={chosen.id} day={exactDay}
@@ -261,7 +266,7 @@ function Sheet({locale,classId,day,version,update}:{locale:Locale;classId:string
     const bulk=value.rows.filter((row)=>row.status===null&&!drafts[row.id]&&!row.confirmedArrivalAt);
     const edits=Object.entries(drafts).map(([rowId,edit])=>({rowId,...edit}));
     const id=value.id;
-    return <section className="auth-card auth-form">
+    return <section className={persona === "teacher" ? "auth-card auth-form teacher-attendance-sheet" : "auth-card auth-form"}>
       <div className="header-actions">
         <h2><bdi>{locale==="ar"?value.classroom.nameAr:value.classroom.nameDe}</bdi></h2>
         <bdi dir="ltr">{value.schoolDate}</bdi>
@@ -285,7 +290,7 @@ function Sheet({locale,classId,day,version,update}:{locale:Locale;classId:string
             <span>{text[status as keyof typeof value.counts]}</span><output>{new Intl.NumberFormat(locale).format(count)}</output>
           </li>)}
         </ul>
-        <ul className="group-list">
+        <ul className="group-list attendance-roster">
           {value.rows.map((row)=>{
             const local=drafts[row.id];
             const race=issues.find((entry)=>entry.rowId===row.id);
@@ -321,7 +326,7 @@ function Sheet({locale,classId,day,version,update}:{locale:Locale;classId:string
             <button type="button" className="plain-button" onClick={()=>discard(id)}>{text.useServer}</button>
           </li>)}
         </ul>
-        {editable&&<div className="header-actions">
+        {editable&&<div className="header-actions attendance-save-actions">
           <button type="button" className="primary-button" disabled={pending||!edits.length} onClick={()=>void action(async()=>{
             const result=await privateDraft.send(value);
             if(result.changes)applyChanges(result.changes);

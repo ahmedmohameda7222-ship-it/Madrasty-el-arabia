@@ -55,6 +55,7 @@ import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.PolishGroup
+import de.madrasty.app.ui.PolishRow
 import de.madrasty.app.ui.PolishScopeSelector
 import de.madrasty.app.ui.RoleHero
 import de.madrasty.app.ui.AdminRoleHero
@@ -356,15 +357,21 @@ private fun TeacherHome(model: IdentityViewModel, attendance: (String,String?)->
         }
         Text(stringResource(R.string.teaching_overview),style=MaterialTheme.typography.titleLarge)
         if (rows.isEmpty()) Text(stringResource(R.string.no_teaching_assignments))
-        rows.forEach { row ->
-            val primary = row.getString("kind") == "primary"
-            val detail = when {
-                row.getBoolean("substitute") -> stringResource(R.string.assignment_substitute)
-                primary -> stringResource(R.string.assignment_primary)
-                else -> row.getString("subjectName$suffix")
-            }
-            TextButton(onClick = { if (primary) attendance(row.getString("classId"),null) else schedule(null) }) {
-                Text("${isolate(row.getString("className$suffix"))} · ${isolate(detail)}")
+        else PolishGroup {
+            rows.forEachIndexed { index, row ->
+                if (index > 0) HorizontalDivider(Modifier.padding(start = 52.dp, end = 16.dp))
+                val primary = row.getString("kind") == "primary"
+                val detail = when {
+                    row.getBoolean("substitute") -> stringResource(R.string.assignment_substitute)
+                    primary -> stringResource(R.string.assignment_primary)
+                    else -> row.getString("subjectName$suffix")
+                }
+                PolishRow(
+                    title = isolate(row.getString("className$suffix")),
+                    subtitle = isolate(detail),
+                    leading = { Icon(painterResource(if (primary) R.drawable.ic_attendance else R.drawable.ic_calendar), null) },
+                    onClick = { if (primary) attendance(row.getString("classId"), null) else schedule(null) },
+                )
             }
         }
     }
@@ -415,23 +422,16 @@ private fun HomeSchedule(model: IdentityViewModel, child:String?, open:(String?)
                     "${formatMinutes(next.getInt("start"))} · ${next.getString("className$suffix")} · ${next.getString("subjectName$suffix")}",
                     stringResource(R.string.home_open_lesson)) { nextLesson(next,today) }
             }
-            if (child != null) {
-                PolishGroup {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(R.string.home_lessons_today), style = MaterialTheme.typography.titleLarge)
-                        if (lessons.isEmpty()) Text(stringResource(R.string.home_no_lessons))
-                        lessons.forEach { row ->
-                            HorizontalDivider()
-                            HomeLesson(row, suffix)
-                        }
-                        FilledTonalButton(onClick = { open(child) }) { Text(stringResource(R.string.timetable_title)) }
+            PolishGroup {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.home_lessons_today), style = MaterialTheme.typography.titleLarge)
+                    if (lessons.isEmpty()) Text(stringResource(R.string.home_no_lessons))
+                    lessons.forEach { row ->
+                        HorizontalDivider()
+                        HomeLesson(row, suffix)
                     }
+                    FilledTonalButton(onClick = { open(child) }) { Text(stringResource(R.string.timetable_title)) }
                 }
-            } else {
-                Text(stringResource(R.string.home_lessons_today), style = MaterialTheme.typography.titleLarge)
-                if (lessons.isEmpty()) Text(stringResource(R.string.home_no_lessons))
-                lessons.forEach { row -> HomeLesson(row, suffix) }
-                TextButton(onClick = { open(child) }) { Text(stringResource(R.string.timetable_title)) }
             }
         }
     }

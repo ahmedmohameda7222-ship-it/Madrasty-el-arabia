@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { localeSchema } from "@madrasty/contracts";
 import "../school.css";
 import "../native-polish.css";
+import "../teacher-polish.css";
 
 export const metadata: Metadata = {
   title: "مدرستي العربية · Madrasty El Arabia",
