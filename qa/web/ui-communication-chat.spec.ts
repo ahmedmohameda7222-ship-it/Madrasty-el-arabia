@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { schoolFixtures, type FixtureSchool } from "../fixtures/school";
 import { setUpCalendar } from "../fixtures/calendar";
+import { schoolClock } from "../fixtures/clock";
 import { fixtureApi } from "../support/api";
 import { fixtureEmail, localOrigin } from "../support/target";
 
@@ -162,8 +163,9 @@ test("calendar detail returns to the same month, day and class filter",async({pa
     const admin=await school.bearer("admin","admin");
     const {apple}=await setUpCalendar(school,admin);
     const guardian=await school.bearer("guardian-de","guardian");
-    const day=new Date().toISOString().slice(0,10);
-    const event=(await fixtureApi(school,"/events",{token:admin,persona:"admin",method:"POST",key:randomUUID(),body:{audience:{kind:"class",classId:apple.id},sourceLocale:"de",copy:{de:{title:"QA event for calendar return",body:"Test"}},timing:{start:{date:day,time:null},end:null,allDay:true}},status:[200,201]})).payload.data;
+    const day=schoolClock.day;
+    const title="QA event for calendar return "+randomUUID().slice(0,8);
+    const event=(await fixtureApi(school,"/events",{token:admin,persona:"admin",method:"POST",key:randomUUID(),body:{audience:{kind:"class",classId:apple.id},sourceLocale:"de",copy:{de:{title,body:"Test"}},timing:{start:{date:day,time:null},end:null,allDay:true}},status:[200,201]})).payload.data;
     await fixtureApi(school,"/events/"+event.id,{token:admin,persona:"admin",method:"PATCH",key:randomUUID(),body:{action:"publish",revision:event.revision}});
     await context.addCookies([{name:"madrasty-session",value:guardian,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
     await page.setViewportSize({width:390,height:844});
@@ -171,8 +173,8 @@ test("calendar detail returns to the same month, day and class filter",async({pa
     await page.goto("/de/school/messages?section=calendar&"+params);
     await expect(page).toHaveURL(/\/school\/calendar\?/);
     await expect(page.locator(".school-nav [aria-current=page]")).toHaveText("Kalender");
-    await page.getByRole("link",{name:"Details öffnen"}).first().click();
-    await expect(page.getByRole("heading",{name:"QA event for calendar return"})).toBeVisible();
+    await page.getByRole("link",{name:"Details öffnen",exact:true}).and(page.locator(`[href*="item=${event.id}"]`)).click();
+    await expect(page.getByRole("heading",{name:title,exact:true})).toBeVisible();
     // The detail and list share the same pathname. Wait for the list navigation
     // itself to finish, not merely a URL regex that already matches the detail.
     async function expectReturn(target:Page){
@@ -201,7 +203,7 @@ test("calendar detail returns to the same month, day and class filter",async({pa
       await expect.poll(()=>new URL(bookmark.url()).searchParams.get("item")).toBe(event.id);
       await expect(bookmark).toHaveURL(/\/school\/calendar\?/);
       for(const [key,value] of params)assertContext(new URL(bookmark.url()).searchParams,key,value);
-      await expect(bookmark.getByRole("heading",{name:"QA event for calendar return"})).toBeVisible();
+      await expect(bookmark.getByRole("heading",{name:title,exact:true})).toBeVisible();
       await bookmark.getByRole("link",{name:"Zurück zum Kalender",exact:true}).click();
       await expectReturn(bookmark);
     }finally{await bookmark.close();}
