@@ -14,3 +14,6 @@ Home: editorial hierarchy. Task queue: list and count. Directory: avatar, name, 
 At 320 CSS px wrap labels and use vertical layout before reducing tap targets; normal 390/430. Tablet: two columns only when context and reading order preserved. No fake status bar in production; preview chrome external. Avoid scroll traps. Support large text, RTL, keyboard, reduced motion/transparency and clear focus.
 ## Role order
 Foundation only what Home requires. Admin Home → remaining Admin sections → signoff → Parent Home → remaining Parent → signoff → Teacher Home → remaining Teacher → signoff. No broad uncontrolled redesign of unrelated routes. Every change has before/after evidence and source path.
+
+## Owner correction (2026-12-04)
+32_NATIVE_VISUAL_REVIEW_GATE.md overrides ambiguous flat-list wording: default rounded inset/grouped surfaces, not exposed generic web lists; meaningful groups, not gratuitous per-row cards. Separate high-fidelity iOS and Android proposals and actual platform references required before review. Source-backed functionality unchanged.

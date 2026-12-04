@@ -18,3 +18,6 @@ Use existing Compose SchoolTheme.kt and SchoolShell.kt as source of actual platf
 | State | Native ripple, touch target 48dp, keyboard and accessibility. Respect predictive Back where available. |
 | Adaptive | Compact nav bar, wider rail or adaptive panes only after preserving route state. |
 References M3E-001,002,003,004,007,008,012. M3E-008 observed: tonal bar with icon selection capsule and label below, unlike iOS. Use system shape, color, motion defaults first. Do not transplant iOS glass or glass shadows into Android.
+
+## Owner-mandated visual correction
+Use distinctly Material 3 Expressive rounded tonal cards and connected lists, not an iOS recolor. See 32_NATIVE_VISUAL_REVIEW_GATE.md. Verify actual Compose support.

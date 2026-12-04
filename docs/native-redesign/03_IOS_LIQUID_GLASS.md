@@ -16,3 +16,6 @@ Native iOS target: content and functional layer separation. Apple guidance in ha
 | Dialog/menu | Native semantic short options; no modal stacking; restore focus. |
 | Motion | Interruptible spring-like transitions, native stack behavior; no gratuitous page entry animation. |
 Reference layers are illustrative; do not clone Apple branding, artwork, proprietary assets. Actual native SF Symbols and UI controls require supported SDK and licensing. HTML has SVG equivalents, not SwiftUI. If app currently uses web iOS shell, report its boundary honestly.
+
+## Owner-mandated visual correction
+Use rounded inset content groups by default, continuous corners, generous spacing and native composition; not a flat web list. See 32_NATIVE_VISUAL_REVIEW_GATE.md. Genuine native iOS is the visual target; present PWA runtime is not SwiftUI. Architecture approval pending.

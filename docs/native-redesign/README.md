@@ -27,3 +27,5 @@ The detailed additions refine the program-level design and do not authorize exec
 - [Class-first read-only oversight](31_ADMIN_SCHOOL_OVERSIGHT_SPEC.md)
 
 Next detailed Admin design: School Calendar & Timetable, then Enrollment Stops. No implementation before explicit design approval.
+
+**Mandatory visual review:** [32_NATIVE_VISUAL_REVIEW_GATE.md](32_NATIVE_VISUAL_REVIEW_GATE.md). Owner requires rounded native groups and independent iOS/M3 proposal images; previous generic wireframes are not approved. Review corrected Staff visuals before Calendar/Timetable.
