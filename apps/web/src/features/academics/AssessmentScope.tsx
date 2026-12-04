@@ -44,16 +44,18 @@ export function AssessmentScope({locale,initialChild,initial,allow,children:rend
   }
   const options=courses.value?.data?.filter(item=>persona==="admin"||allow(item))??[];
   const picked=options.find((item)=>item.id===selected)??options[0];
+  const offeringLabel = (offering: CurriculumOffering) => {
+    const subject = catalog.value?.data?.find(entry => entry.id === offering.subjectId);
+    const name = subject ? (locale === "ar" ? subject.nameAr : subject.nameDe) : "";
+    return [name, offeringText(offering, locale)].filter(Boolean).join(" · ");
+  };
   return <>
-    <TimetableRead locale={locale} result={courses}>{()=>options.length?<label className="auth-card">
+    <TimetableRead locale={locale} result={courses}>{()=>options.length?<label className={persona === "teacher" ? "auth-card academic-teacher-scope" : "auth-card"}>
       {locale==="ar"?"المادة والفصل والسنة":"Fach, Klasse und Schuljahr"}
       <select value={picked?.id??""} onChange={(event)=>setSelected(event.target.value)}>
-        {options.map((item)=>{
-          const subject=catalog.value?.data?.find((entry)=>entry.id===item.subjectId);
-          const name=subject?(locale==="ar"?subject.nameAr:subject.nameDe):"";
-          return <option value={item.id} key={item.id}>{[name,offeringText(item,locale)].filter(Boolean).join(" · ")}</option>;
-        })}
+        {options.map(item => <option value={item.id} key={item.id}>{offeringLabel(item)}</option>)}
       </select>
+      {persona === "teacher" && picked && <AcademicScopeValue>{offeringLabel(picked)}</AcademicScopeValue>}
     </label>:!initial&&<AsyncSurface locale={locale} state={{kind:"empty",message:staffEmptyMessage}}/>}</TimetableRead>
     {(picked||initial)&&render({offering:picked,version,initial:selected?undefined:initial})}
   </>;

@@ -65,15 +65,17 @@ function StaffHomework({locale,revision,initial}:{locale:Locale;revision:number;
   const subjects=useTimetableRead("/academics/subjects?limit=100",subjectOptions,revision);
   const scoped=available.value?.data?.filter((entry)=>entry.canPlan||entry.canGrade)??[];
   const active=scoped.find((entry)=>entry.id===selected)??scoped[0];
+  const offeringLabel = (offering: (typeof scoped)[number]) => {
+    const subject = subjects.value?.data?.find(entry => entry.id === offering.subjectId);
+    const name = subject ? (locale === "ar" ? subject.nameAr : subject.nameDe) : "";
+    return [name, offeringText(offering, locale)].filter(Boolean).join(" · ");
+  };
   return <>
-    <TimetableRead locale={locale} result={available}>{()=>scoped.length?<label className="auth-card">{text.offering}
+    <TimetableRead locale={locale} result={available}>{()=>scoped.length?<label className="auth-card academic-teacher-scope">{text.offering}
       <select value={active?.id??""} onChange={(event)=>setSelected(event.target.value)}>
-        {scoped.map((item)=>{
-          const entry=subjects.value?.data?.find((subject)=>subject.id===item.subjectId);
-          const name=entry?(locale==="ar"?entry.nameAr:entry.nameDe):"";
-          return <option key={item.id} value={item.id}>{[name,offeringText(item,locale)].filter(Boolean).join(" · ")}</option>;
-        })}
+        {scoped.map(item => <option key={item.id} value={item.id}>{offeringLabel(item)}</option>)}
       </select>
+      {active && <AcademicScopeValue>{offeringLabel(active)}</AcademicScopeValue>}
     </label>:<AsyncSurface locale={locale} state={{kind:"empty",message:locale==="ar"?"لا توجد فصول مسندة إليك للواجبات حاليًا.":"Für Sie sind derzeit keine Klassen für Hausaufgaben verfügbar."}}/>}</TimetableRead>
     {(active||initial)&&<WorkList key={active?.id??"detail"} locale={locale} offering={active?.id} canPlan={active?.canPlan}
       initial={selected?undefined:initial} revision={revision}/>}
@@ -84,29 +86,30 @@ function WorkList({locale,revision,initial,child,offering,canPlan}:{
   locale:Locale;revision:number;initial?:string;child?:string;offering?:string;canPlan?:boolean;
 }){
   const text=copy[locale];
+  const teacher = useAccountScope().persona === "teacher";
   const [id,setId]=useState(initial),[create,setCreate]=useState(false);
   const [changes,setChanges]=useState(0),[notice,setNotice]=useState("");
   const section=child?`&childId=${child}`:offering?`&offeringId=${offering}`:"";
   const detail=useTimetableRead(id?`/academics/homework/${id}${child?`?childId=${child}`:""}`:null,homeworkEntry,revision+changes);
   const page=useAcademicPage(`/academics/homework?limit=25${section}`,work,revision+changes);
   const saved=(key:string)=>{setChanges((n)=>n+1);setId(key);setCreate(false);setNotice(text.saved);};
-  return <section className="auth-card auth-form">
+  return <section className={teacher ? "auth-card auth-form teacher-academic-work" : "auth-card auth-form"}>
     {notice&&<p role="status">{notice}</p>}
     {id?<>
       <button className="plain-button" onClick={()=>{setId(undefined);setNotice("");}}>{text.back}</button>
       <TimetableRead locale={locale} result={detail}>{(value)=><HomeworkDetails key={value.id} locale={locale} value={value} child={child}
         saved={saved} refresh={()=>setChanges((n)=>n+1)}/>}</TimetableRead>
     </>:<>
-      {offering&&canPlan&&<button className="plain-button" onClick={()=>setCreate(true)}>{text.newWork}</button>}
-      {offering&&canPlan&&create&&<HomeworkForm locale={locale} offering={offering}
-        saved={saved} cancel={()=>setCreate(false)}/>}
-      <AcademicPageItems locale={locale} page={page} emptyMessage={child
+      {offering&&canPlan&&(!teacher||!create)&&<button className={teacher ? "primary-button teacher-academic-create" : "plain-button"} onClick={()=>setCreate(true)}>{text.newWork}</button>}
+      {offering&&canPlan&&create&&<>{teacher && <h2>{text.newWork}</h2>}<HomeworkForm locale={locale} offering={offering}
+        saved={saved} cancel={()=>setCreate(false)}/></>}
+      {(!teacher || !create) && <AcademicPageItems locale={locale} page={page} emptyMessage={child
         ? (locale==="ar"?"لا توجد واجبات مسجلة لهذا الطفل حاليًا.":"Für dieses Kind sind derzeit keine Hausaufgaben eingetragen.")
         : (locale==="ar"?"لم يتم تسجيل واجبات لهذا الفصل حتى الآن.":"Für diese Klasse sind noch keine Hausaufgaben eingetragen.")}>{(items)=><ul className="group-list">{items.map((item)=><li key={item.id}>
         <button className="group-row" onClick={()=>{setId(item.id);setNotice("");}}>
           <bdi>{item.title}</bdi><bdi>{locale==="ar"?item.subjectNameAr:item.subjectNameDe}</bdi><bdi dir="ltr">{item.dueOn}</bdi>
         </button>
-      </li>)}</ul>}</AcademicPageItems>
+      </li>)}</ul>}</AcademicPageItems>}
     </>}
   </section>;
 }

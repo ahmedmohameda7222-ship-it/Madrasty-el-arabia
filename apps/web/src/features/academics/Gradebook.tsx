@@ -14,7 +14,7 @@ import { useSchoolCommand } from "@/api/commands";
 import { dictionary,localizedError } from "@/i18n";
 import { TimetableRead,timetableError,useTimetableRead } from "@/features/school/timetable/shared";
 import { useAccountScope } from "@/ui/AccountScope";
-import { AcademicPageItems,offeringText,useAcademicPage } from "./shared";
+import { AcademicPageItems, AcademicScopeValue,offeringText,useAcademicPage } from "./shared";
 import {readGradebookContext,writeGradebookContext,type GradebookContext} from "./gradebook-context";
 
 const copy={
@@ -65,9 +65,12 @@ export function Gradebook({locale,initial}:{locale:Locale;initial?:string}){
     <h1>{text.title}</h1>
     <TimetableRead locale={locale} result={choices}>{(options)=>{
       const classrooms=[...new Map(options.filter((entry)=>entry.canGrade).map((option)=>[option.classId,option])).values()];
-      return <label className="auth-card">{text.class}<select value={classId} onChange={(event)=>{setClassId(event.target.value);navigate({classId:event.target.value});}}>
+      const currentClass = classrooms.find(option => option.classId === classId);
+      return <label className="auth-card academic-teacher-scope">{text.class}<select value={classId} onChange={(event)=>{setClassId(event.target.value);navigate({classId:event.target.value});}}>
         <option value="">{text.all}</option>{classrooms.map((option)=><option key={option.classId} value={option.classId}>{offeringText(option,locale)}</option>)}
-      </select></label>;
+      </select>
+        <AcademicScopeValue>{currentClass ? offeringText(currentClass, locale) : text.all}</AcademicScopeValue>
+      </label>;
     }}</TimetableRead>
     <section className="auth-card">
       <AcademicPageItems locale={locale} page={page}>{(rows)=><ul className="group-list">{rows.map((value)=><li key={value.homeworkId}>
@@ -157,25 +160,29 @@ function GradeSheet({locale,item,version}:{locale:Locale;item:HomeworkEntry;vers
       setBanner({message:timetableError(locale,error),error:true});
     }finally{setBusy(false);}
   }
-  return <section className="auth-card auth-form">
+  return <section className="auth-card auth-form teacher-gradebook">
     <h2 dir="auto">{item.title}</h2>
     <p><bdi>{item.classCode} · {locale==="ar"?item.subjectNameAr:item.subjectNameDe}</bdi></p>
     <div className="header-actions">
       <Link className="plain-button" href={`/${locale}/school/more/homework?work=${item.id}`}>{text.details}</Link>
       <button type="button" className="plain-button" disabled={busy} onClick={refresh}>{text.refresh}</button>
     </div>
-    {item.canGrade&&changed>0&&<button type="button" className="primary-button" disabled={busy||!page.visible?.items||!!page.visible.error}
+    {item.canGrade&&changed>0&&<button type="button" className="primary-button teacher-gradebook-save" disabled={busy||!page.visible?.items||!!page.visible.error}
       onClick={()=>void commit()}>{text.bulk} · {new Intl.NumberFormat(locale).format(changed)}</button>}
     {banner&&<p role={banner.error?"alert":"status"}>{banner.message}</p>}
     {report&&<p>{text.graded} · <bdi>{new Intl.NumberFormat(locale).format(report.graded)} / {new Intl.NumberFormat(locale).format(report.total)}</bdi></p>}
     <AcademicPageItems locale={locale} page={page}>{(rows)=><ul className="group-list">{rows.map((row)=>{
       const draft=drafts[row.studentId];
       return <li key={row.studentId} className="timetable-day">
-        <strong><bdi>{row.studentName}</bdi></strong> · <bdi dir="ltr">{row.studentNumber}</bdi>
-        <p><bdi>{scoreText(locale,row.score)}</bdi></p>
-        {row.canEdit&&<label>{text.score}<input aria-label={`${row.studentName} · ${text.score}`} inputMode="decimal" maxLength={24}
-          value={draft?.raw??(row.score===null?"":String(row.score))} disabled={busy}
-          onChange={(event)=>setDraft(row,{...(draft??draftOf(row)),raw:event.target.value})}/></label>}
+        <div className="teacher-gradebook-entry">
+          <div className="teacher-gradebook-pupil">
+            <strong><bdi>{row.studentName}</bdi></strong>
+            <p><bdi dir="ltr">{row.studentNumber}</bdi> · <bdi>{scoreText(locale,row.score)}</bdi></p>
+          </div>
+          {row.canEdit&&<label>{text.score}<input aria-label={`${row.studentName} · ${text.score}`} inputMode="decimal" maxLength={24}
+            value={draft?.raw??(row.score===null?"":String(row.score))} disabled={busy}
+            onChange={(event)=>setDraft(row,{...(draft??draftOf(row)),raw:event.target.value})}/></label>}
+        </div>
         {draft?.visible&&<label>{text.reason}<textarea maxLength={500} value={draft.reason} disabled={busy}
           onChange={(event)=>setDraft(row,{...draft,reason:event.target.value})}/></label>}
         {draft&&draft.revision!==row.revision&&<button type="button" className="plain-button" disabled={busy}

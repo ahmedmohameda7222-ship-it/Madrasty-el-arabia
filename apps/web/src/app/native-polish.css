@@ -81,13 +81,15 @@
 }
 
 @media (max-width: 959px) {
-  .school-shell[data-persona="guardian"] .assessment-child-scope {
+  .school-shell[data-persona="guardian"] .assessment-child-scope,
+  .school-shell[data-persona="teacher"] .academic-teacher-scope {
     grid-template-areas: "label" "value";
     gap: 8px;
     padding: 14px 16px;
   }
 
-  .school-shell[data-persona="guardian"] .assessment-child-scope > select {
+  .school-shell[data-persona="guardian"] .assessment-child-scope > select,
+  .school-shell[data-persona="teacher"] .academic-teacher-scope > select {
     grid-area: value;
     z-index: 1;
     min-block-size: 44px;
@@ -95,7 +97,8 @@
     opacity: 0;
   }
 
-  .school-shell[data-persona="guardian"] .assessment-scope-value {
+  .school-shell[data-persona="guardian"] .assessment-scope-value,
+  .school-shell[data-persona="teacher"] .assessment-scope-value {
     grid-area: value;
     display: flex;
     align-items: center;
@@ -118,7 +121,7 @@
     color: var(--primary);
   }
 
-  .assessment-child-scope > select:focus-visible + .assessment-scope-value {
+  :is(.assessment-child-scope, .academic-teacher-scope) > select:focus-visible + .assessment-scope-value {
     outline: 3px solid var(--primary);
     outline-offset: 3px;
   }

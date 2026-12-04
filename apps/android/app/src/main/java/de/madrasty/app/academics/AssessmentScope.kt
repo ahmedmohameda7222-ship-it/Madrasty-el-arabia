@@ -54,14 +54,20 @@ internal fun AssessmentScope(
             val available=items.filter(allow)
             val active=available.find{it.getString("id")==offeringId}?:available.firstOrNull()
             val names=(catalog as? AsyncState.Ready)?.content.orEmpty()
+            val options = available.map { offering ->
+                val subject = names.find { it.getString("id") == offering.getString("subjectId") }
+                val title = subject?.getString(if (language == "ar") "nameAr" else "nameDe")?.let(::isolate)
+                ScopeOption(offering.getString("id"), listOfNotNull(title, offeringLabel(offering, language)).joinToString(" · "))
+            }
             if(available.isNotEmpty())Text(stringResource(R.string.academic_context),style=MaterialTheme.typography.titleMedium)
-            available.forEach{offering->
-                val id=offering.getString("id")
-                val subject=names.find{it.getString("id")==offering.getString("subjectId")}
-                val title=subject?.getString(if(language=="ar")"nameAr" else "nameDe")?.let(::isolate)
-                FilterChip(id==active?.getString("id"),onClick={offeringId=id},label={
-                    Text(listOfNotNull(title,offeringLabel(offering,language)).joinToString(" · "))
-                })
+            if (persona == Persona.Teacher && options.isNotEmpty()) {
+                options.find { it.id == active?.getString("id") }?.let { Text(it.label) }
+                PolishScopeSelector(options, active?.getString("id")) { offeringId = it }
+            } else {
+                options.forEach { option ->
+                    FilterChip(option.id == active?.getString("id"), onClick = { offeringId = option.id },
+                        label = { Text(option.label) })
+                }
             }
             if(active!=null||initial!=null)key(active?.getString("id")){
                 content(AssessmentContext(null,active,if(offeringId==null)initial else null))

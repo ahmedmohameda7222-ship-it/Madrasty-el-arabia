@@ -46,31 +46,32 @@ export function Evaluations({locale,initialChild,initial}:{locale:Locale;initial
 }
 function EvaluationList({locale,scope}:{locale:Locale;scope:AssessmentContext}){
   const text=copy[locale],{child,offering,version}=scope;
+  const teacher = useAccountScope().persona === "teacher";
   const [selected,setSelected]=useState(scope.initial);
   const [newDraft,setNewDraft]=useState(false),[revise,setRevise]=useState(0),[message,setMessage]=useState("");
   const query=child?`&childId=${child}`:offering?`&offeringId=${offering.id}`:"";
   const list=useAcademicPage(`/academics/evaluations?limit=25${query}`,evaluationRows,version+revise);
   const detail=useTimetableRead(selected?`/academics/evaluations/${selected}${child?`?childId=${child}`:""}`:null,evaluationEntry,version+revise);
   const refresh=()=>setRevise((n)=>n+1);
-  return <section className="auth-card auth-form">
+  return <section className={teacher ? "auth-card auth-form teacher-academic-work" : "auth-card auth-form"}>
     {message&&<p role="status">{message}</p>}
     {selected?<>
       <button className="plain-button" type="button" onClick={()=>{setSelected(undefined);setMessage("");}}>{text.back}</button>
       <TimetableRead locale={locale} result={detail}>{(value)=><EvaluationDetails key={value.id} locale={locale} value={value}
         changed={(notice)=>{if(notice)setMessage(notice);refresh();}}/>}</TimetableRead>
     </>:<>
-      {offering?.canGrade&&<button type="button" className="plain-button" onClick={()=>setNewDraft(true)}>{text.newEvaluation}</button>}
-      {offering?.canGrade&&newDraft&&<DraftForm locale={locale} offering={offering.id} cancel={()=>setNewDraft(false)} saved={(id)=>{
+      {offering?.canGrade&&(!teacher||!newDraft)&&<button type="button" className={teacher ? "primary-button teacher-academic-create" : "plain-button"} onClick={()=>setNewDraft(true)}>{text.newEvaluation}</button>}
+      {offering?.canGrade&&newDraft&&<>{teacher && <h2>{text.newEvaluation}</h2>}<DraftForm locale={locale} offering={offering.id} cancel={()=>setNewDraft(false)} saved={(id)=>{
         setNewDraft(false);setSelected(id);setMessage(text.done);refresh();
-      }}/>}
-      <AcademicPageItems locale={locale} page={list} emptyMessage={child
+      }}/></>}
+      {(!teacher || !newDraft) && <AcademicPageItems locale={locale} page={list} emptyMessage={child
         ? (locale==="ar"?"لا توجد تقييمات منشورة لهذا الطفل حاليًا.":"Für dieses Kind sind noch keine Beurteilungen veröffentlicht.")
         : (locale==="ar"?"لم يتم تسجيل تقييمات لهذا الفصل حتى الآن.":"Für diese Klasse sind noch keine Beurteilungen erfasst.")}>{(rows)=><ul className="group-list">{rows.map((row)=><li key={row.id}>
         <button className="group-row" type="button" onClick={()=>{setSelected(row.id);setMessage("");}}>
           <bdi>{row.title}</bdi><bdi>{row.studentName}</bdi><bdi dir="ltr">{row.periodStart} – {row.periodEnd}</bdi>
           {!child&&<span>{row.publishedId?text.published:text.draft}</span>}
         </button>
-      </li>)}</ul>}</AcademicPageItems>
+      </li>)}</ul>}</AcademicPageItems>}
     </>}
   </section>;
 }

@@ -3,10 +3,12 @@ package de.madrasty.app.academics
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
@@ -159,13 +161,19 @@ private fun GradeRoster(model:IdentityViewModel,homework:JSONObject,language:Str
             key(student){
                 val draft=drafts[student]
                 HorizontalDivider()
-                Text(isolate(row.getString("studentName"))+" · "+isolate(row.getString("studentNumber")),
-                    style=MaterialTheme.typography.titleMedium)
-                Text(formatHomeworkMark(language,gradeNumber(row,"score")))
-                if(row.getBoolean("canEdit")){
-                    ScoreField(R.string.homework_score,draft?.raw?:scoreDraft(row).raw){
-                        choose(student,(draft?:scoreDraft(row)).copy(raw=it))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.widthIn(max = 175.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(isolate(row.getString("studentName")), style = MaterialTheme.typography.titleMedium)
+                        Text(isolate(row.getString("studentNumber")), style = MaterialTheme.typography.bodySmall)
+                        Text(formatHomeworkMark(language,gradeNumber(row,"score")))
                     }
+                    if (row.getBoolean("canEdit")) {
+                        ScoreField(R.string.homework_score, draft?.raw ?: scoreDraft(row).raw, Modifier.widthIn(max = 140.dp)) {
+                            choose(student, (draft ?: scoreDraft(row)).copy(raw = it))
+                        }
+                    }
+                }
+                if(row.getBoolean("canEdit")){
                     if(draft?.visible==true)AcademicLongField(R.string.gradebook_reason,draft.reason,500){
                         choose(student,draft.copy(reason=it))
                     }

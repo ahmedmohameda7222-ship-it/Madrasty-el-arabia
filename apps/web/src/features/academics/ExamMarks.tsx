@@ -126,7 +126,7 @@ function ExamMark({locale,exam,row,locked,saved,refresh}:{
         <p><bdi>{examPoints(locale,scoreInput(edit.raw),exam.maxScore)}</bdi></p>
         {edit.feedback&&<p dir="auto">{edit.feedback}</p>}<p dir="auto">{edit.reason}</p>
       </div>:<>
-        <label>{text.score}<input inputMode="decimal" maxLength={24} value={edit.raw}
+        <label>{text.score} · <bdi>{new Intl.NumberFormat(locale).format(exam.maxScore)}</bdi><input inputMode="decimal" maxLength={24} value={edit.raw}
           onChange={(event)=>setEdit({...edit,raw:event.target.value})}/></label>
         <label>{text.feedback}<textarea rows={3} maxLength={3000} value={edit.feedback}
           onChange={(event)=>setEdit({...edit,feedback:event.target.value})}/></label>

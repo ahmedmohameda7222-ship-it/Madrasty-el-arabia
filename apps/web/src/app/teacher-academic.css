@@ -1,0 +1,78 @@
+@media (max-width: 959px) {
+  .teacher-academic-work :is(input:not([type="checkbox"], [type="radio"]), select, textarea),
+  .teacher-gradebook :is(input:not([type="checkbox"], [type="radio"]), textarea) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    min-block-size: 48px;
+    border: 1px solid var(--rule);
+    border-radius: 14px;
+    background: var(--inset);
+    color: var(--ink);
+    font-size: max(16px, 1rem);
+    padding: 8px 12px;
+  }
+
+  .teacher-academic-work .group-list,
+  .teacher-gradebook .group-list {
+    border-radius: 24px;
+  }
+
+  .teacher-academic-work .group-list button.group-row {
+    display: grid;
+    gap: 3px;
+    min-block-size: 56px;
+    overflow-wrap: anywhere;
+  }
+
+  .teacher-academic-work .group-list button.group-row > :first-child {
+    font-weight: 650;
+  }
+
+  .teacher-academic-create,
+  .teacher-gradebook-save {
+    justify-self: start;
+    border-radius: 24px;
+  }
+
+  .teacher-gradebook-save {
+    position: sticky;
+    z-index: 1;
+    inset-block-start: 4px;
+  }
+
+  .teacher-gradebook-entry {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    gap: 8px 12px;
+    margin-block-end: 8px;
+  }
+
+  .teacher-gradebook-pupil {
+    flex: 1 1 9rem;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .teacher-gradebook-pupil p {
+    color: var(--muted);
+    font-size: .875rem;
+  }
+
+  .teacher-gradebook-entry > label {
+    display: grid;
+    gap: 4px;
+    flex: 0 1 8rem;
+    min-inline-size: 0;
+    inline-size: min(100%, 8rem);
+    font-size: .875rem;
+  }
+
+  .teacher-gradebook-entry input {
+    inline-size: 100%;
+  }
+
+  .school-content:has(:is(input, textarea):focus) .teacher-gradebook-save {
+    position: static;
+  }
+}
