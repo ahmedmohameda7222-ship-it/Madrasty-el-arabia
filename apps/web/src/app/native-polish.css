@@ -116,12 +116,14 @@
     pointer-events: none;
   }
 
+  .assessment-scope-date {
+    display: inline-block;
+  }
+
   .assessment-scope-value svg {
     flex: none;
     inline-size: 18px;
     block-size: 18px;
-    rotate: 90deg;
-    transform: none;
     color: var(--primary);
   }
 

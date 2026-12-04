@@ -70,9 +70,18 @@ export function scoreInput(raw:string){
   if(!normalized)return null;
   return /^\d+(?:\.\d{1,4})?$/.test(normalized)?Number(normalized):Number.NaN;
 }
+export function AcademicOfferingScope({ offering, locale, subject }: { offering: CurriculumOffering; locale: Locale; subject?: string }) {
+  const name = locale === "ar" ? offering.classNameAr : offering.classNameDe;
+  return <AcademicScopeValue>
+    {subject && <>{subject}{" · "}</>}
+    <bdi dir="ltr">{offering.classCode}</bdi>{" · "}{name}{" · "}
+    <bdi dir="ltr"><span className="assessment-scope-date">{offering.yearStart}</span>{" – "}<span className="assessment-scope-date">{offering.yearEnd}</span></bdi>
+  </AcademicScopeValue>;
+}
+
 export function AcademicScopeValue({ children }: { children: ReactNode }) {
   return <span className="assessment-scope-value" aria-hidden="true">
     <bdi>{children}</bdi>
-    <Icon name="chevron" />
+    <Icon name="chevronDown" />
   </span>;
 }

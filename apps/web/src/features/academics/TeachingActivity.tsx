@@ -12,7 +12,7 @@ import { dictionary } from "@/i18n";
 import { useAccountScope } from "@/ui/AccountScope";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 import { TimetableRead,timetableError,useTimetableRead } from "@/features/school/timetable/shared";
-import { AcademicPageItems, AcademicScopeValue,offeringText,scoreInput,useAcademicPage } from "./shared";
+import { AcademicPageItems, AcademicOfferingScope, AcademicScopeValue,offeringText,scoreInput,useAcademicPage } from "./shared";
 
 const copy={
   ar:{title:"الشرح والأنشطة",teaching:"سجل الشرح",activity:"الأنشطة والتقييم",child:"الطفل",context:"المادة والفصل والسنة",
@@ -66,10 +66,9 @@ function StaffWork({locale,refresh,initialActivity,polished}:{locale:Locale;refr
   const [offering,setOffering]=useState("");
   const usable=options.value?.data?.filter((item)=>type==="teaching"?item.canLog:item.canGrade)??[];
   const selected=usable.find((item)=>item.id===offering)??usable[0];
-  const offeringLabel = (option: (typeof usable)[number]) => {
+  const subjectName = (option: (typeof usable)[number]) => {
     const subject=subjects.value?.data?.find((item)=>item.id===option.subjectId);
-    const name=subject?(locale==="ar"?subject.nameAr:subject.nameDe):"";
-    return [name,offeringText(option,locale)].filter(Boolean).join(" · ");
+    return subject ? (locale === "ar" ? subject.nameAr : subject.nameDe) : "";
   };
   return <>
     <div className="header-actions">
@@ -78,9 +77,9 @@ function StaffWork({locale,refresh,initialActivity,polished}:{locale:Locale;refr
     </div>
     <TimetableRead result={options} locale={locale}>{()=>usable.length?<label className={polished ? "auth-card academic-course-scope" : "auth-card"}>{text.context}
       <select value={selected?.id??""} onChange={(event)=>setOffering(event.target.value)}>
-        {usable.map((option)=><option key={option.id} value={option.id}>{offeringLabel(option)}</option>)}
+        {usable.map((option)=><option key={option.id} value={option.id}>{[subjectName(option), offeringText(option,locale)].filter(Boolean).join(" · ")}</option>)}
       </select>
-      {polished && selected && <AcademicScopeValue>{offeringLabel(selected)}</AcademicScopeValue>}
+      {polished && selected && <AcademicOfferingScope offering={selected} locale={locale} subject={subjectName(selected)}/>}
     </label>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</TimetableRead>
     {type==="teaching"&&selected&&<TeachingPanel key={selected.id} locale={locale} offering={selected.id} refresh={refresh}/>}
     {type==="activity"&&(selected||initialActivity)&&<ActivitiesPanel key={selected?.id??"detail"} locale={locale} offering={selected?.id}

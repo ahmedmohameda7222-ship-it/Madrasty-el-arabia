@@ -107,7 +107,9 @@ test("Arabic Parent curriculum keeps the course selector inside the viewport", a
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     expect(await main.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
     const selected = await scope.evaluate(element => (element as HTMLSelectElement).selectedOptions[0].textContent);
-    await expect(scope.locator("xpath=following-sibling::*").filter({ hasText: selected ?? "" })).toBeVisible();
+    const selectedCourse = scope.locator("xpath=following-sibling::*").filter({ hasText: selected ?? "" });
+    await expect(selectedCourse).toBeVisible();
+    await expect(selectedCourse.locator('bdi[dir="ltr"]').filter({ hasText: /\d{4}-\d{2}-\d{2} – \d{4}-\d{2}-\d{2}/ })).toBeVisible();
   } finally {
     await school.close();
   }

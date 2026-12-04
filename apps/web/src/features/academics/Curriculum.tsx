@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect,useState, type FormEvent } from "react";
-import { AcademicReadError, AcademicScopeValue,offeringText,useAcademicPage } from "./shared";
+import { AcademicReadError, AcademicOfferingScope, AcademicScopeValue,offeringText,useAcademicPage } from "./shared";
 import {
   childSummarySchema,curriculumLesson,curriculumOffering,curriculumSubject,curriculumSubjectChange,curriculumSubjectCreate,
   lessonChange,lessonCreate,lessonPublished,lessonReceipt,
@@ -136,7 +136,7 @@ function CurriculumCatalog({locale,child,revision,initialLesson}:{locale:Locale;
       }}>
         {validOfferings.map((option)=><option value={option.id} key={option.id}>{offeringText(option,locale)}</option>)}
       </select>
-      {persona !== "admin" && chosen && <AcademicScopeValue>{offeringText(chosen,locale)}</AcademicScopeValue>}
+      {persona !== "admin" && chosen && <AcademicOfferingScope offering={chosen} locale={locale}/>}
       </label>:<p>{text.noOfferings}</p>}</TimetableRead>
       {chosen&&(program.visible?.error?<AcademicReadError locale={locale} error={program.visible.error} retry={program.retry}/>:
         !program.visible?.items?<AsyncSurface locale={locale} state={{kind:"initialLoading"}}/>:<>
