@@ -69,7 +69,7 @@ function GuardianHome({locale}:{locale:Locale}){
     if(!child)return <AsyncSurface locale={locale} state={{kind:"empty"}}/>;
     const classroom=child.currentClass&&(locale==="ar"?child.currentClass.nameAr:child.currentClass.nameDe);
     return <>
-      <section className="auth-card"><ScopeSheet locale={locale} choices={rows.map((row)=>({
+      <section className="auth-card guardian-home-scope"><ScopeSheet locale={locale} choices={rows.map((row)=>({
         id:row.id,label:row.displayName,detail:row.currentClass?.code??row.studentNumber,
       }))} selectedId={child.id} select={setSelection}/></section>
       <RoleHero persona="guardian" title={child.displayName} detail={classroom??text.children}
@@ -102,15 +102,14 @@ function DaySchedule({locale,day,child,refresh,attendanceClasses}:{locale:Locale
       action={attendanceClasses?.includes(next.classId)
         ? {href:`/${locale}/school/attendance?class=${next.classId}&date=${day}`,label:text.attendance}
         : {href:`/${locale}/school/more/timetable`,label:text.schedule}} />}
-    <section className="auth-card">
+    <section className={child ? "auth-card guardian-home-day" : "auth-card"}>
       <h2>{text.today}</h2>
-      {!lessons.length&&<p>{text.noLessons}</p>}
-      <ul className="group-list">{lessons.map((row)=><li className="timetable-session" key={row.id}>
+      {lessons.length ? <ul className="group-list">{lessons.map((row)=><li className="timetable-session" key={row.id}>
         <bdi dir="ltr">{minutes(row.start)} – {minutes(row.end)}</bdi>
         <bdi>{locale==="ar"?row.subjectNameAr:row.subjectNameDe}</bdi>
         <small><bdi>{row.classCode} · {row.roomCode}</bdi></small>
         {row.substitute&&<small>{text.substitute}</small>}
-      </li>)}</ul>
+      </li>)}</ul> : <p>{text.noLessons}</p>}
       <Link className="plain-button" href={`/${locale}/school/more/timetable${suffix}`}>{text.schedule}</Link>
     </section></>;
   }}</TimetableRead>;

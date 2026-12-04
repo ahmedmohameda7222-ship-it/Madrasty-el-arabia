@@ -103,21 +103,42 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
     if(!commSection)tabs.current.set(active, route);
     const previous = positions.current.get(route);
     area.scrollTop = previous?.top ?? 0;
-    if (previous?.focus) {
+    const restoreFocus = () => {
+      if (!previous?.focus) return true;
       const target = document.getElementById(previous.focus);
-      if (target && area.contains(target)) target.focus({ preventScroll: true });
+      if (!target || !area.contains(target)) return false;
+      target.focus({ preventScroll: true });
+      return true;
+    };
+    const focusRestored = restoreFocus();
+    // A mobile tab can render a loading surface before its scroll range and focus target exist.
+    let restoring = actor.persona !== "admin" && !!previous &&
+      (Math.abs(area.scrollTop - previous.top) > 1 || !focusRestored);
+    const observer = restoring && previous ? new MutationObserver(() => {
+      area.scrollTop = previous.top;
+      if (Math.abs(area.scrollTop - previous.top) <= 1 && restoreFocus()) finishRestore();
+    }) : null;
+    function finishRestore() {
+      restoring = false;
+      observer?.disconnect();
     }
-    const save = () => positions.current.set(route, {
-      top: area.scrollTop,
-      focus: area.contains(document.activeElement) ? document.activeElement?.id || null : null,
-    });
+    observer?.observe(area, { childList: true, subtree: true });
+    const save = () => {
+      if (!restoring) positions.current.set(route, {
+        top: area.scrollTop,
+        focus: area.contains(document.activeElement) ? document.activeElement?.id || null : null,
+      });
+    };
+    for (const event of ["pointerdown", "wheel", "keydown"]) area.addEventListener(event, finishRestore);
     area.addEventListener("scroll", save, { passive: true });
     area.addEventListener("focusin", save);
     return () => {
+      finishRestore();
+      for (const event of ["pointerdown", "wheel", "keydown"]) area.removeEventListener(event, finishRestore);
       area.removeEventListener("scroll", save);
       area.removeEventListener("focusin", save);
     };
-  }, [routePathname, search, active, commSection]);
+  }, [routePathname, search, active, commSection, actor.persona]);
 
   return (
     <div ref={shell} className="school-shell" data-persona={actor.persona} data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>

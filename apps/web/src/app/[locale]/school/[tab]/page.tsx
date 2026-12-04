@@ -45,9 +45,19 @@ export default async function SchoolPage({ params, searchParams }: {
   if (tab === "students" && !families) notFound();
   const familyAccess = families ? [billing, finance, posting, attendance, academic, stopManager] : [false,false,false,false,false,false];
   const welcome=tab==="home"?await schoolProfile(session).catch(()=>null):null;
+  const greeting = locale === "ar" ? "مرحبًا" : "Hallo";
   return (
     <>
-      {tab!=="messages"&&tab!=="students"&&<h1>{tab==="home" ? <>{locale==="ar"?"مرحبًا":"Hallo"}{welcome?.displayName&&<>{locale==="ar"?"، ":", "}<bdi>{welcome.displayName}</bdi></>}</> : tab==="calendar" ? (locale==="ar"?"التقويم":"Kalender") : text[tab as Exclude<Tab,"calendar">]}</h1>}
+      {tab === "home" ? session.activePersona === "admin" ? (
+        <h1>{greeting}{welcome?.displayName && <>{locale === "ar" ? "، " : ", "}<bdi>{welcome.displayName}</bdi></>}</h1>
+      ) : (
+        <header className="mobile-role-greeting">
+          <h1>{greeting}</h1>
+          {welcome?.displayName && <p><bdi>{welcome.displayName}</bdi></p>}
+        </header>
+      ) : tab !== "messages" && tab !== "students" && (
+        <h1>{tab === "calendar" ? (locale === "ar" ? "التقويم" : "Kalender") : text[tab as Exclude<Tab, "calendar">]}</h1>
+      )}
       {tab==="messages"&&<CommunicationHub locale={locale} thread={z.uuid().safeParse(search.thread).data} section={search.section}/>}
       {tab==="calendar"&&<SchoolPublishing locale={locale} kind="event" embedded selected={z.uuid().safeParse(search.item).data} create={search.add==="1"}/>}
       {tab === "home" && <SchoolHome locale={locale} asOf={schoolDateSchema.safeParse(search.asOf).data} />}

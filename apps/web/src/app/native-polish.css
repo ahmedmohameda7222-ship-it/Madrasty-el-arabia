@@ -1,4 +1,118 @@
+.mobile-role-greeting h1 {
+  font-size: 2rem;
+  line-height: 1.24;
+}
+
+.mobile-role-greeting p,
+.guardian-child-identity p {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.mobile-role-greeting p {
+  margin-block-start: 4px;
+}
+
+.guardian-child-identity {
+  margin-block: 16px 24px;
+  overflow-wrap: anywhere;
+}
+
+.guardian-child-identity p {
+  margin-block-start: 4px;
+  font-size: .875rem;
+}
+
+.guardian-child-group + .guardian-child-group {
+  margin-block-start: 24px;
+}
+
+.guardian-child-group h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.guardian-child-group .group-list {
+  border-radius: 24px;
+}
+
+.guardian-child-group .group-list li + li {
+  border-block-start: 0;
+}
+
+.guardian-child-group li + li .guardian-child-action::before {
+  content: "";
+  position: absolute;
+  inset: 0 16px auto 48px;
+  border-block-start: 1px solid var(--rule);
+}
+
+:dir(rtl) .guardian-child-group li + li .guardian-child-action::before {
+  inset-inline: 48px 16px;
+}
+
+.guardian-child-action {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 18px;
+  align-items: center;
+  min-block-size: 56px;
+  gap: 12px;
+  padding: 10px 16px;
+  line-height: 1.35;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  border-radius: 16px;
+}
+
+.guardian-child-action svg {
+  inline-size: 100%;
+  block-size: auto;
+  color: var(--primary);
+}
+
+.guardian-child-action svg:last-child {
+  color: var(--muted);
+}
+
 @media (max-width: 959px) {
+  .school-shell[data-persona="guardian"] .guardian-home-scope {
+    margin-block: 12px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .school-shell[data-persona="guardian"] :is(.guardian-home-scope, .guardian-child-panel) > button {
+    border-radius: 24px;
+  }
+
+  .school-shell[data-persona="guardian"] .guardian-child-panel {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .school-shell[data-persona="guardian"] .guardian-home-day {
+    display: grid;
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .guardian-home-day > .plain-button {
+    justify-self: start;
+    border-radius: 24px;
+  }
+
+  .school-shell[data-persona="guardian"] .role-hero[data-persona="guardian"] {
+    border-radius: 28px;
+  }
+
+  .school-shell[data-persona="guardian"] .role-hero[data-persona="guardian"] .hero-action {
+    border-radius: 24px;
+  }
+
   .school-shell:is([data-persona="guardian"], [data-persona="teacher"]):is([data-platform="ios"], [data-platform="android"]) {
     --canvas: #f7f5ef;
     --card: white;

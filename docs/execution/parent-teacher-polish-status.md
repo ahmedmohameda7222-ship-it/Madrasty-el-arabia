@@ -2,8 +2,8 @@
 
 Baseline `b90fab0bec705b4bf25eb8e43f4f6f8eaa6de77a` on `feat/parent-teacher-native-ui-polish`.
 
-- [ ] B0 Baseline and shared UI foundation
-- [ ] B1 Parent Home and child hub
+- [x] B0 Baseline and shared UI foundation
+- [x] B1 Parent Home and child hub implementation
 - [ ] B2 Parent learning, attendance and timetable
 - [ ] B3 Parent finance and participation pause
 - [ ] B4 Teacher Home and attendance
@@ -42,6 +42,7 @@ Web paths are relative to the locale. Android names describe the native destinat
 |---|---|---|---|---|---|---|---|---|---|
 | Parent | WebKit, iPhone UA, de/light | Children, bottom of action list | ScopedShell | `guardian/ios-webkit/de/light/children-final-action-before.png` | `guardian/ios-webkit/de/light/children-final-action-after.png` | Change tabs and return, 44px targets, 200% nav text | Opened both. Removed the initial 6px overlap after the last row touched the bar. | Focused test passed | Standalone Safari and physical device pending |
 | Parent | Android 15 emulator, de/light | Shell and scope selector with synthetic Compose content | SchoolShell | `guardian/android/de/light/{children,scope-sheet}-before.png` | `guardian/android/de/light/{children,scope-sheet}-after.png` | Back dismisses sheet first; reopening and selecting updates scope; 48dp minimum | Opened both pairs. Full-width rows, localized title and tonal bar visible. | NativePolishShellTest passed | Populated APK workspace and other locale/theme combinations pending |
+| Parent | WebKit and authenticated Android emulator, de/light | Home with long names, child hub and scroll continuation | SchoolHome, Families, SchoolHomeScreen, FamiliesScreen | `{home-long-name,children-selected,children-final-row}-before.png` in both platform directories | Paired `-after.png` files | Opened child from Home. Web asserted all 14 destinations and report/back child context. | Opened captures on both platforms. Identity wraps and all four groups appear. | Focused WebKit route test passed. APK built and launched against local fixtures. | Fixture has no current timetable setup. Full locale/theme and offline matrix pending. |
 
 ## Local verification
 
@@ -50,5 +51,8 @@ Web paths are relative to the locale. Android names describe the native destinat
 - Historical reference review opened IOS-004, M3E-008 and the two Parent contact sheets. Android emulator `emulator-5554` connected.
 - `pnpm check:types` passed. B0 WebKit sweep saw 18/22 pass on the first run. The new navigation geometry and the header test passed on rerun. The two More tests used stale Admin and Contact targets; they now exercise the existing role-appropriate destinations. Arabic direct-visit rerun pending.
 - `:app:connectedDebugAndroidTest` filtered to `NativePolishShellTest` reproduced the 32dp baseline row and passed after the adjustment.
+- B1 changed the child list height and reproduced a scroll-restoration failure after switching tabs through a loading state. Added a mobile-role restoration retry when asynchronous content mounts. Focused restoration rerun pending.
+- `pnpm build:web`, `pnpm check:types`, `:app:assembleDebug :app:testDebugUnitTest` succeeded during B1. `next start` with the standard HTTP fixture bindings returned auth errors; runtime screenshots and interaction results use the fixture development server. APK screenshots use a debug-only local HTTPS bridge and the normal Android app screens.
+- Wider B1 WebKit sweep saw 13/19 pass. The open failures include existing dev-server navigation races, an unlinked-fixture case, and the newly reproduced scroll restoration issue. Those results remain open for the final gate.
 
-**NEXT** B0 red checks, fresh baseline captures and scoped shell changes.
+**NEXT** B2 Parent learning, attendance and timetable presentation and focused checks.
