@@ -1,0 +1,141 @@
+@media (max-width: 959px) {
+  .school-shell:is([data-persona="guardian"], [data-persona="teacher"]):is([data-platform="ios"], [data-platform="android"]) {
+    --canvas: #f7f5ef;
+    --card: white;
+    --inset: #eeeae2;
+    --rule: #e2ddd3;
+    background: var(--canvas);
+    color: var(--ink);
+  }
+
+  :root[data-theme="dark"] .school-shell:is([data-persona="guardian"], [data-persona="teacher"]):is([data-platform="ios"], [data-platform="android"]) {
+    --canvas: #121212;
+    --card: #1c1c1c;
+    --inset: #282828;
+    --rule: #3b3b3b;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .school-shell:is([data-persona="guardian"], [data-persona="teacher"]):is([data-platform="ios"], [data-platform="android"]) {
+      --canvas: #121212;
+      --card: #1c1c1c;
+      --inset: #282828;
+      --rule: #3b3b3b;
+    }
+  }
+
+  .school-shell:is([data-persona="guardian"], [data-persona="teacher"])[data-platform="ios"] {
+    --glass-shadow: 0 4px 16px rgb(0 0 0 / 12%);
+
+    .school-nav {
+      position: relative;
+      z-index: 1;
+      margin-block-end: max(8px, env(safe-area-inset-bottom));
+      margin-left: max(12px, env(safe-area-inset-left));
+      margin-right: max(12px, env(safe-area-inset-right));
+      padding: 4px;
+      border: 1px solid var(--rule);
+      border-radius: 32px;
+      background: var(--card);
+      box-shadow: var(--glass-shadow);
+    }
+
+    .school-nav > a {
+      min-block-size: 48px;
+      border-radius: 26px;
+      padding-inline: 2px;
+    }
+
+    .school-nav > a[aria-current] {
+      background: color-mix(in srgb, var(--primary) 12%, var(--card));
+    }
+
+    .school-content:not(:has(> .comms-directory[data-compose="true"])) {
+      padding-block-end: 30px;
+    }
+
+    > .school-header .header-actions > :is(.notice-link, .app-settings-trigger) {
+      border: 1px solid var(--rule);
+      border-radius: 50%;
+      background: var(--card);
+    }
+
+    .scope-sheet {
+      border-radius: 30px 30px 0 0;
+    }
+
+    .scope-sheet > .sheet-header::before {
+      content: "";
+      position: absolute;
+      inset-block-start: 7px;
+      inset-inline-start: calc(50% - 16px);
+      inline-size: 32px;
+      block-size: 4px;
+      border-radius: 2px;
+      background: var(--rule);
+    }
+
+    .scope-sheet .group-list {
+      border-radius: 20px;
+    }
+
+    .scope-sheet .group-row {
+      min-block-size: 54px;
+      overflow-wrap: anywhere;
+    }
+
+    .more-back-link {
+      border-radius: 24px;
+      font-weight: 600;
+    }
+  }
+
+  .school-shell:is([data-persona="guardian"], [data-persona="teacher"])[data-platform="ios"][data-view="thread"] {
+    .school-content {
+      padding: 0;
+    }
+
+    > .school-header .header-actions > .app-settings-trigger {
+      background: transparent;
+      border: 0;
+    }
+  }
+
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    @media (prefers-reduced-transparency: no-preference) {
+      .school-shell:is([data-persona="guardian"], [data-persona="teacher"])[data-platform="ios"] .school-nav {
+        background: color-mix(in srgb, var(--card) 84%, transparent);
+        -webkit-backdrop-filter: blur(20px);
+        backdrop-filter: blur(20px);
+      }
+    }
+  }
+
+  .school-shell:is([data-persona="guardian"], [data-persona="teacher"])[data-platform="android"] {
+    .school-nav {
+      background: var(--inset);
+    }
+
+    .school-nav > a {
+      min-block-size: 56px;
+      border-radius: 0;
+    }
+
+    .school-nav > a[aria-current] {
+      background: transparent;
+    }
+
+    .school-nav > a[aria-current] > :is(svg, .chat-nav-icon) {
+      box-sizing: content-box;
+      padding: 2px 12px;
+      border-radius: 18px;
+      background: color-mix(in srgb, var(--primary) 14%, var(--card));
+    }
+
+    > .school-header .header-actions > :is(.notice-link, .app-settings-trigger) {
+      min-inline-size: 48px;
+      min-block-size: 48px;
+      border-radius: 24px;
+    }
+  }
+}

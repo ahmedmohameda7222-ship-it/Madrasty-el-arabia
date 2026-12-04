@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBar
@@ -39,6 +40,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
 
@@ -81,9 +83,10 @@ fun SchoolShell(
     floatingAction: @Composable () -> Unit = {},
     unreadMessages: Int = 0,
     content: @Composable (SchoolTab) -> Unit,
-) {
+) = MobileRoleTheme(actor.persona) {
     key(actor.accountId, actor.sessionId, actor.persona) {
         val tabs = tabsFor(actor.persona).filter { it != SchoolTab.Students || mayManageStudents }
+        val polished = actor.persona != Persona.Admin
         val active = selected.takeIf { it in tabs } ?: SchoolTab.Home
         var pickerVisible by rememberSaveable { mutableStateOf(false) }
         val states = rememberSaveableStateHolder()
@@ -100,20 +103,28 @@ fun SchoolShell(
                             Text(stringResource(active.label),Modifier.semantics{heading()})
                         }else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Image(painterResource(R.drawable.school_seal), null, Modifier.size(36.dp))
-                            Text(stringResource(R.string.app_name), Modifier.semantics { heading() })
+                            Text(
+                                stringResource(R.string.app_name), Modifier.semantics { heading() },
+                                maxLines = if (polished) 2 else Int.MAX_VALUE,
+                                overflow = if (polished) TextOverflow.Ellipsis else TextOverflow.Clip,
+                            )
                         }
                     },
                     actions = {
                         notificationAction()
                         InterfaceSettingsAction()
                         if (choices.isNotEmpty()) {
-                            TextButton(onClick = { pickerVisible = true }) { Text(stringResource(R.string.choose_scope)) }
+                            if (polished) FilledTonalButton(onClick = { pickerVisible = true }) {
+                                Text(stringResource(R.string.choose_scope))
+                            } else TextButton(onClick = { pickerVisible = true }) {
+                                Text(stringResource(R.string.choose_scope))
+                            }
                         }
                     },
                 )
             },
             bottomBar = {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                NavigationBar(containerColor = if (polished) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface) {
                     tabs.forEach { tab ->
                         NavigationBarItem(
                             selected = active == tab,
@@ -143,21 +154,25 @@ fun SchoolShell(
         }
 
         if (pickerVisible) {
-            ModalBottomSheet(onDismissRequest = { pickerVisible = false }) {
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-                    Text(stringResource(R.string.choose), Modifier.semantics { heading() })
-                    TextButton(onClick = { pickerVisible = false }) { Text(stringResource(R.string.close)) }
-                    choices.forEach { option ->
-                        androidx.compose.material3.FilterChip(
-                            selected = option.id == selectedScope?.id,
-                            onClick = { selectScope(option.id); pickerVisible = false },
-                            label = {
-                                Column {
-                                    Text(isolate(option.label))
-                                    option.detail?.let { Text(isolate(it), style = MaterialTheme.typography.bodySmall) }
-                                }
-                            },
-                        )
+            if (polished) {
+                PolishScopeSheet(choices, selectedScope?.id, onDismiss = { pickerVisible = false }, onSelect = selectScope)
+            } else {
+                ModalBottomSheet(onDismissRequest = { pickerVisible = false }) {
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+                        Text(stringResource(R.string.choose), Modifier.semantics { heading() })
+                        TextButton(onClick = { pickerVisible = false }) { Text(stringResource(R.string.close)) }
+                        choices.forEach { option ->
+                            androidx.compose.material3.FilterChip(
+                                selected = option.id == selectedScope?.id,
+                                onClick = { selectScope(option.id); pickerVisible = false },
+                                label = {
+                                    Column {
+                                        Text(isolate(option.label))
+                                        option.detail?.let { Text(isolate(it), style = MaterialTheme.typography.bodySmall) }
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
             }

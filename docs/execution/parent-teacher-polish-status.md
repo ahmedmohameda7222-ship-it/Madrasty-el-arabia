@@ -1,0 +1,54 @@
+# Parent and Teacher mobile polish
+
+Baseline `b90fab0bec705b4bf25eb8e43f4f6f8eaa6de77a` on `feat/parent-teacher-native-ui-polish`.
+
+- [ ] B0 Baseline and shared UI foundation
+- [ ] B1 Parent Home and child hub
+- [ ] B2 Parent learning, attendance and timetable
+- [ ] B3 Parent finance and participation pause
+- [ ] B4 Teacher Home and attendance
+- [ ] B5 Teacher academics
+- [ ] B6 Communication, More and account
+- [ ] B7 Full visual audit and Admin regression
+
+## Route inventory
+
+Web paths are relative to the locale. Android names describe the native destination. Entries below are source inventory and require runtime acceptance.
+
+| Role | Web route | Android destination | States and interactions to verify | Batch |
+|---|---|---|---|---|
+| Parent | `school/home` | Home | One/many/no children, select child, open child, schedule and weekly plan, no class, busy/error | B1 |
+| Parent | `school/children?child=` | Children | List/selected identity, 14 actions, switching/back, invalid or revoked child denied | B1 |
+| Parent | `school/more/timetable` | Timetable | Scoped day/week, schedule rows, empty/no class | B2 |
+| Parent | `school/more/reports`, `curriculum`, `academics` | Report, Curriculum, AcademicWork | Date range, lesson/detail and source links, published entries, empty/error | B2 |
+| Parent | `school/more/homework`, `exams`, `evaluations` | Homework, Exams, Evaluations | Published list/detail, assignment and feedback, score zero vs missing, contact links, empty/error | B2 |
+| Parent | `school/children/[child]/attendance`, `excuse` | AttendanceHistory, Excuse | Date/status rows, details, sent/locked, offline draft and retry, revoked child denied | B2 |
+| Parent | `school/more/invoices`, `finance-reports`, `receipts?id=` | Invoices, FinanceReports, Receipt | Scope, periods, statuses, copy, PDF, receipt ownership; unscoped receipt URL guarded | B3 |
+| Parent | `school/more/enrollment-stops` | Stops | List, request, confirmation/cancel and history | B3 |
+| Teacher | `school/home`, `school/attendance` | Home, Attendance | Primary/subject schedule, class/date, roster, draft/locks/conflicts, bulk, save and approve | B4 |
+| Teacher | `school/more/attendance/history` | AttendanceHistory, OfflineAttendance | History/detail, correction where authorized, cached draft selection | B4 |
+| Teacher | `school/more/attendance` | AttendanceReview where granted | Supervisor capability guard on web; expected denial for ordinary teacher based on source | B4 |
+| Teacher | `school/more/curriculum`, `academics`, `reports`, `timetable` | Curriculum, AcademicWork, Report, Timetable | Scoped lists, detail/editor, draft, source links, no assignment/setup, loading/error | B5 |
+| Teacher | `school/more/homework`, `grading`, `exams`, `evaluations` | Homework, Gradebook, Exams, Evaluations | List/detail, authoring, roster/individual entry, correction, explicit publication and conflicts | B5 |
+| Both | `school/messages`, `directory`, `school/more/notifications` | Contact, Thread, Directory, Notifications | Inbox/archive/search/unread, thread/menu/composer, attachment/audio, notify, busy/error | B6 |
+| Both | `school/calendar`, `school/more/news`, `school/more/broadcasts` where authorized | Calendar, Publication | List/detail, deep links, feed tabs; compose by capability | B6 |
+| Both | `school/more`, `account/profile`, `account/preferences`, `account/security/*` | More, Profile, Account, Security, interface settings | Disclosures, role filtering, locale/theme, push, sign-out confirmations | B6 |
+| Both | `account/sign-in` and linked invitation/recovery flows | Sign-in and reachable activation/recovery | Form, error, success/navigation, keyboard | B6 |
+| Admin | Home/tasks, Students, finance, Calendar, Contact, More | Matching native screens and tabs | Compare baseline, restricted variant has four tabs; students route denied without grant | B7 |
+
+## Runtime evidence
+
+| Role | Platform | Route/state | Source | Before | After | Interaction | Visual | Tests | Blocker |
+|---|---|---|---|---|---|---|---|---|---|
+| Parent | WebKit, iPhone UA, de/light | Children, bottom of action list | ScopedShell | `guardian/ios-webkit/de/light/children-final-action-before.png` | `guardian/ios-webkit/de/light/children-final-action-after.png` | Change tabs and return, 44px targets, 200% nav text | Opened both. Removed the initial 6px overlap after the last row touched the bar. | Focused test passed | Standalone Safari and physical device pending |
+| Parent | Android 15 emulator, de/light | Shell and scope selector with synthetic Compose content | SchoolShell | `guardian/android/de/light/{children,scope-sheet}-before.png` | `guardian/android/de/light/{children,scope-sheet}-after.png` | Back dismisses sheet first; reopening and selecting updates scope; 48dp minimum | Opened both pairs. Full-width rows, localized title and tonal bar visible. | NativePolishShellTest passed | Populated APK workspace and other locale/theme combinations pending |
+
+## Local verification
+
+- `git fetch origin main` confirmed the baseline. `pnpm install --frozen-lockfile` succeeded.
+- `qa/start-stack.ps1` could not bind Windows-reserved TCP 55422. A dedicated local-only QA overlay on 58431/58432 succeeded with LF-normalized copies of the unchanged migrations in the disposable local stack. `GET http://127.0.0.1:4300/api/v1/health` returned 200.
+- Historical reference review opened IOS-004, M3E-008 and the two Parent contact sheets. Android emulator `emulator-5554` connected.
+- `pnpm check:types` passed. B0 WebKit sweep saw 18/22 pass on the first run. The new navigation geometry and the header test passed on rerun. The two More tests used stale Admin and Contact targets; they now exercise the existing role-appropriate destinations. Arabic direct-visit rerun pending.
+- `:app:connectedDebugAndroidTest` filtered to `NativePolishShellTest` reproduced the 32dp baseline row and passed after the adjustment.
+
+**NEXT** B0 red checks, fresh baseline captures and scoped shell changes.

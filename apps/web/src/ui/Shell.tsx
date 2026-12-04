@@ -120,7 +120,7 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
   }, [routePathname, search, active, commSection]);
 
   return (
-    <div ref={shell} className="school-shell" data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>
+    <div ref={shell} className="school-shell" data-persona={actor.persona} data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>
       <a className="skip-link" href="#school-content">{text.skip}</a>
       <SchoolHeader locale={locale} brandHref={`${root}/home`} notificationSettings={<PushPreferences locale={locale}/>}>{scopePicker}<NotificationLink locale={locale}/></SchoolHeader>
       <div className="school-body">
@@ -173,7 +173,7 @@ export function ScopeSheet({ locale, choices, selectedId, select }: {
 
   return (
     <>
-      <button ref={trigger} type="button" className="plain-button" onClick={() => dialog.current?.showModal()}>
+      <button ref={trigger} type="button" className="plain-button" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
         {text.chooseScope}
       </button>
       <dialog className="scope-sheet" ref={dialog} aria-label={text.choose}>
