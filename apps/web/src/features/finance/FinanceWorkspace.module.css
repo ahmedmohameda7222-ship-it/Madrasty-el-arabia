@@ -174,3 +174,43 @@
 .workspace [aria-invalid=true]{border-color:#b63838;outline:1px solid #b63838}
 .workspace [role=alert]{color:var(--danger,#b63838);overflow-wrap:anywhere}
 .invoiceQuickAction{margin:.25rem .75rem .65rem;display:flex;justify-content:center}
+@media (max-width: 630px) {
+  .workspace[data-finance-audience="guardian"] .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-padding-inline: 5px;
+    border-radius: 24px;
+  }
+  .workspace[data-finance-audience="guardian"] .tabs > button {
+    flex: 1 0 auto;
+    min-inline-size: 44px;
+    padding-inline: 9px;
+    white-space: nowrap;
+    border-radius: 20px;
+  }
+  .workspace[data-finance-audience="guardian"] .tabs > button:focus-visible {
+    outline-offset: -3px;
+  }
+  .workspace[data-finance-audience="guardian"] :is(.invoiceBalance, .balance) {
+    justify-items: start;
+    text-align: start;
+    gap: 8px;
+    padding: 18px 16px;
+    border-radius: 28px;
+    background: color-mix(in srgb, var(--primary) 8%, var(--card));
+  }
+  .workspace[data-finance-audience="guardian"] :is(.invoiceBalance, .balance) strong {
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+  .workspace[data-finance-audience="guardian"] :is(.recordList, .valueRows) {
+    border-radius: 24px;
+  }
+  .workspace[data-finance-audience="guardian"] .valueRows > div {
+    min-block-size: 52px;
+  }
+  .workspace[data-finance-audience="guardian"] :global(.primary-button) {
+    border-radius: 24px;
+  }
+}

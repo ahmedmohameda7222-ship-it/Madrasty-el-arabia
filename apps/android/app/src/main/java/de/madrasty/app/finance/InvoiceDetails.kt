@@ -1,6 +1,9 @@
 package de.madrasty.app.finance
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -14,7 +17,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
 import de.madrasty.app.academics.academicPages
 import de.madrasty.app.academics.academicRead
@@ -25,6 +30,9 @@ import de.madrasty.app.school.Submit
 import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.ConfirmedAt
+import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.PolishGroup
+import de.madrasty.app.ui.PolishRow
 import de.madrasty.app.ui.isolate
 import org.json.JSONObject
 
@@ -67,7 +75,22 @@ private fun InvoiceList(model: IdentityViewModel, student: String?, period: Stri
         if (state.isNotEmpty()) append("&state=").append(state)
     }
     academicPages(model, "/finance/invoices?limit=25$filter", model.attendanceNetworkRevision) { rows ->
-        for (item in rows) {
+        if (model.session?.actor?.persona == Persona.Guardian && rows.isNotEmpty()) {
+            PolishGroup {
+                rows.forEachIndexed { index, item ->
+                    if (index > 0) HorizontalDivider()
+                    val currency = item.getString("currency")
+                    val amount = item.getLong("balanceMinor").takeIf { it > 0L } ?: item.getLong("totalMinor")
+                    val status = stringResource(invoiceStates.getValue(item.getString("state")))
+                    val reference = isolate(item.getString("period")) + " · " + isolate(item.getString("invoiceNumber"))
+                    PolishRow(
+                        title = isolate(item.getString("studentName")),
+                        subtitle = "$reference\n${financeMoney(amount, currency)} · $status",
+                        onClick = { open(item.getString("id")) },
+                    )
+                }
+            }
+        } else for (item in rows) {
             HorizontalDivider()
             val stateLabel = invoiceStates.getValue(item.getString("state"))
             FinanceRecordRow(
@@ -87,17 +110,34 @@ private fun InvoiceList(model: IdentityViewModel, student: String?, period: Stri
 @Composable
 private fun InvoiceDocument(model: IdentityViewModel, item: JSONObject, thread: (String) -> Unit, receipt: (String) -> Unit, payment: ((String) -> Unit)?) {
     val currency = item.getString("currency")
+    val guardian = model.session?.actor?.persona == Persona.Guardian
     var snapshot by remember(item.getString("id")) { mutableStateOf(false) }
     Text(isolate(item.getString("studentName")), style = MaterialTheme.typography.titleLarge)
-    FinanceBalanceCard(stringResource(R.string.fee_balance), financeMoney(item.getLong("balanceMinor"), currency))
+    val balance = financeMoney(item.getLong("balanceMinor"), currency)
+    val status = stringResource(invoiceStates.getValue(item.getString("state")))
+    val due = stringResource(R.string.fee_due) + " · " + isolate(item.getString("dueDate"))
+    if (guardian) {
+        PolishGroup {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.fee_balance), style = MaterialTheme.typography.labelLarge)
+                Text(balance, style = MaterialTheme.typography.headlineSmall)
+                Text(status, style = MaterialTheme.typography.titleSmall)
+                Text(due, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    } else {
+        FinanceBalanceCard(stringResource(R.string.fee_balance), balance)
+    }
     Text(isolate(item.getString("invoiceNumber")), style = MaterialTheme.typography.bodyMedium)
     FinancePdfButton(model,"invoices",item.getString("id"),item.getString("invoiceNumber"))
     Text(pupilFinanceLabel(item))
     val kind = if (item.getString("kind") == "monthly") R.string.fee_monthly else R.string.fee_manual
     Text(isolate(item.getString("period")) + " · " + stringResource(kind))
     Text(stringResource(R.string.fee_payer) + " · " + isolate(item.getString("payerName")))
-    Text(stringResource(R.string.fee_due) + " · " + isolate(item.getString("dueDate")))
-    Text(stringResource(invoiceStates.getValue(item.getString("state"))))
+    if (!guardian) {
+        Text(due)
+        Text(status)
+    }
     ConfirmedAt(item.getString("issuedAt"))
     FeeLineSummary(item.financeRows("lines"), currency)
     Text(stringResource(R.string.fee_total) + " · " + financeMoney(item.getLong("totalMinor"), currency))

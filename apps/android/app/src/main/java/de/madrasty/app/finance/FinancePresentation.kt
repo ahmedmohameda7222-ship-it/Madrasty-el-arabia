@@ -2,6 +2,7 @@ package de.madrasty.app.finance
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,6 +21,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import de.madrasty.app.R
+import de.madrasty.app.ui.PolishGroup
 import org.json.JSONObject
 
 @Composable
@@ -67,9 +70,15 @@ internal fun FinancePayerSummary(totals: List<JSONObject>, onInvoices: () -> Uni
     }
     for (total in totals) {
         val currency = total.getString("currency")
-        FinanceBalanceCard(stringResource(R.string.fee_balance), financeMoney(total.getLong("outstandingMinor"), currency))
-        Text(stringResource(R.string.finance_fees_total) + " · " + financeMoney(total.getLong("collectibleMinor"), currency))
-        Text(stringResource(R.string.fee_paid) + " · " + financeMoney(total.getLong("appliedMinor"), currency))
+        PolishGroup {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.fee_balance), style = MaterialTheme.typography.labelLarge)
+                Text(financeMoney(total.getLong("outstandingMinor"), currency), style = MaterialTheme.typography.headlineSmall)
+                HorizontalDivider()
+                Text(stringResource(R.string.finance_fees_total) + " · " + financeMoney(total.getLong("collectibleMinor"), currency))
+                Text(stringResource(R.string.fee_paid) + " · " + financeMoney(total.getLong("appliedMinor"), currency))
+            }
+        }
     }
     Button(onClick = onInvoices, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.finance_my_invoices)) }
 }

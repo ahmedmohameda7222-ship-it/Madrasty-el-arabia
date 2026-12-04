@@ -5,7 +5,7 @@ Baseline `b90fab0bec705b4bf25eb8e43f4f6f8eaa6de77a` on `feat/parent-teacher-nati
 - [x] B0 Baseline and shared UI foundation
 - [x] B1 Parent Home and child hub implementation
 - [x] B2 Parent learning, attendance and timetable presentation pass
-- [ ] B3 Parent finance and participation pause
+- [x] B3 Parent finance and participation pause presentation pass
 - [ ] B4 Teacher Home and attendance
 - [ ] B5 Teacher academics
 - [ ] B6 Communication, More and account
@@ -44,6 +44,7 @@ Web paths are relative to the locale. Android names describe the native destinat
 | Parent | Android 15 emulator, de/light | Shell and scope selector with synthetic Compose content | SchoolShell | `guardian/android/de/light/{children,scope-sheet}-before.png` | `guardian/android/de/light/{children,scope-sheet}-after.png` | Back dismisses sheet first; reopening and selecting updates scope; 48dp minimum | Opened both pairs. Full-width rows, localized title and tonal bar visible. | NativePolishShellTest passed | Populated APK workspace and other locale/theme combinations pending |
 | Parent | WebKit and authenticated Android emulator, de/light | Home with long names, child hub and scroll continuation | SchoolHome, Families, SchoolHomeScreen, FamiliesScreen | `{home-long-name,children-selected,children-final-row}-before.png` in both platform directories | Paired `-after.png` files | Opened child from Home. Web asserted all 14 destinations and report/back child context. | Opened captures on both platforms. Identity wraps and all four groups appear. | Focused WebKit route test passed. APK built and launched against local fixtures. | Fixture has no current timetable setup. Full locale/theme and offline matrix pending. |
 | Parent | WebKit and authenticated Android emulator, de/light | Homework selection, report dates | AssessmentScope, Homework, AcademicReport, AcademicReportScreen | Web scope and report; Android report field pair | `homework-child-scope-after.png`, `learning-report-date-range-after.png`, native picker capture | Web date validation and 44px geometry passed. Native picker opened. | Compared field hierarchy. Native dialog capture revealed platform-locale drift, so switched to the installed Material 3 date picker. | B2 red read 34px. WebKit rerun and Android compile succeeded. | Updated native dialog recapture, populated data and full route coverage pending. |
+| Parent | iPhone WebKit, de/light | Invoice filters and finance report | InvoiceDetails, FinanceReports, FinanceWorkspace | `invoices-filter-before.png`, `finance-report-before.png` | `invoices-filter-after.png`, `finance-report-after.png` | German mobile matrix exercised status/filter states and tablet/desktop widths | Opened invoice before/after. Full labels and selected pill visible. Finance report showed an existing fixture validation state. | `ui-finance-ios.config.ts --grep 'matrix guardian-de'` passed before and after | Populated suite still running; native finance and all receipt/stop states pending |
 
 ## Local verification
 
@@ -56,4 +57,4 @@ Web paths are relative to the locale. Android names describe the native destinat
 - `pnpm build:web`, `pnpm check:types`, `:app:assembleDebug :app:testDebugUnitTest` succeeded during B1. `next start` with the standard HTTP fixture bindings returned auth errors; runtime screenshots and interaction results use the fixture development server. APK screenshots use a debug-only local HTTPS bridge and the normal Android app screens.
 - Wider B1 WebKit sweep saw 13/19 pass. The open failures include existing dev-server navigation races, an unlinked-fixture case, and the newly reproduced scroll restoration issue. Those results remain open for the final gate.
 
-**NEXT** B3 Parent finance, followed by Teacher Home and attendance.
+**NEXT** B4 Teacher Home and attendance, with populated finance QA still open.
