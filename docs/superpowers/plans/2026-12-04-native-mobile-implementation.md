@@ -22,3 +22,9 @@
 - [ ] Continue remaining admin routes, then all Parent and Teacher workflows; no release before route parity.
 
 Review focus: authorization boundaries, invalid origin, AAL1, nullable versus zero data, partial queue failures, correct currency minor units, permission changes during navigation, locale and text scaling, no unsupported native feature claims.
+
+## Implementation checkpoint
+- Native Swift core: 10 local Linux tests passed, including mocked transport/session boundaries; not real backend/device tests.
+- Native app target + Admin Home and task read UI implemented in source; simulator build and visual QA pending. App intentionally incomplete: no full tab bar/links to unsupported workflows; do not claim Home parity or release readiness.
+- Android theme/hero/panel source changed, static contract test added; APK build and actual screenshots pending. Existing Android behavior unchanged.
+- Next: CI verification, actual simulator/device review, secure session lifecycle, complete Admin Home actions and queue destination screens, then remaining Admin routes. No deployment/merge.
