@@ -167,16 +167,16 @@ function HistoryRows({locale,child,params,refresh,open}:{locale:Locale;child?:st
           <Link className="plain-button" href={`/${locale}/school/children/${child}/excuse?date=${entry.schoolDate}`}>{text.seeExcuse}</Link>
         </li>)}</ul>
       </section>}
-      <section className="auth-card">
+      <section className={child ? "auth-card guardian-attendance-history" : "auth-card"}>
         {!page.entries.length&&<p>{text.empty}</p>}
-        <ul className="group-list">{page.entries.map((entry)=><li className="timetable-day" key={entry.id}>
+        {page.entries.length > 0 && <ul className="group-list">{page.entries.map((entry)=><li className="timetable-day" key={entry.id}>
           <bdi dir="ltr">{entry.schoolDate}</bdi> · <bdi>{locale==="ar"?entry.classNameAr:entry.classNameDe}</bdi>
           {open&&<p><bdi>{entry.studentName}</bdi> · <bdi dir="ltr">{entry.studentNumber}</bdi></p>}
           <p>{entry.status?text[entry.status]:text.cancelled}</p>
           {child&&(entry.status==="absent_excused"||entry.status==="absent_unexcused")&&<StartConversation locale={locale}
             target={{kind:"office",id:"student_affairs"}} context={{kind:"attendance",id:entry.id}}/>}
           {open&&<button className="plain-button" onClick={()=>open(entry.id)}>{text.detail}</button>}
-        </li>)}</ul>
+        </li>)}</ul>}
         {page.cursor&&<button className="plain-button" onClick={()=>void more()} disabled={loading}>{text.more}</button>}
         {failure&&<p role="alert">{failure}</p>}
       </section>

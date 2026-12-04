@@ -85,7 +85,7 @@ export function FamilyExcuse({locale,child,initialDate}:{locale:Locale;child:str
 
   return <>
     <h1>{text.title}</h1>
-    <form className="auth-form auth-card" onSubmit={(event)=>{
+    <form className="auth-form auth-card guardian-learning-form" onSubmit={(event)=>{
       event.preventDefault();setDay(dateInput||knownDay||"");setWithdraw(undefined);setFeedback(undefined);
     }}>
       <label>{text.date}<input type="date" value={dateInput||knownDay||""} onChange={(event)=>setDateInput(event.target.value)}/></label>
@@ -95,7 +95,7 @@ export function FamilyExcuse({locale,child,initialDate}:{locale:Locale;child:str
     <TimetableRead locale={locale} result={view}>{(record)=>{
       const date=record.schoolDate,reason=drafts[date]??"";
       const active=record.receipts.some((item)=>item.state==="pending");
-      return <section className="auth-card auth-form">
+      return <section className="auth-card auth-form guardian-learning-form">
         <h2><bdi>{record.child.displayName}</bdi></h2>
         <bdi dir="ltr">{date}</bdi>
         {record.teachingDay&&!active&&records.current.has(date)&&<form className="auth-form" onSubmit={(event)=>{

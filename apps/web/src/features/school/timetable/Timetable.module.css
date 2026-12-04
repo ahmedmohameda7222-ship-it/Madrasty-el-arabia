@@ -95,5 +95,30 @@
  .summary>.toolbar {inline-size:100%}
  .toolbar label {min-inline-size:0;flex:1 1 100%}
  .editor,.pickerPanel {border-radius:16px}
+ .page[data-guardian-view="true"] .hero {
+   background:var(--card);
+   border-radius:28px;
+   box-shadow:none;
+ }
+ .page[data-guardian-view="true"] .day {
+   border-radius:24px;
+ }
+ .page[data-guardian-view="true"] .lesson {
+   border-radius:12px;
+   padding:12px;
+ }
+ .page[data-guardian-view="true"] .lesson strong {
+   font-size:1rem;
+ }
+ .page[data-guardian-view="true"] .pickerPanel label > select {
+   display:block;
+   min-block-size:48px;
+   inline-size:100%;
+   border:1px solid var(--rule);
+   border-radius:14px;
+   padding:8px 12px;
+   background:var(--inset);
+   color:var(--ink);
+ }
 }
 @media (prefers-reduced-motion:reduce) {.classCard {transition:none}.classCard:hover {transform:none}}

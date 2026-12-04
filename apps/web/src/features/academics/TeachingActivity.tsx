@@ -12,7 +12,7 @@ import { dictionary } from "@/i18n";
 import { useAccountScope } from "@/ui/AccountScope";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 import { TimetableRead,timetableError,useTimetableRead } from "@/features/school/timetable/shared";
-import { AcademicPageItems,offeringText,scoreInput,useAcademicPage } from "./shared";
+import { AcademicPageItems, AcademicScopeValue,offeringText,scoreInput,useAcademicPage } from "./shared";
 
 const copy={
   ar:{title:"الشرح والأنشطة",teaching:"سجل الشرح",activity:"الأنشطة والتقييم",child:"الطفل",context:"المادة والفصل والسنة",
@@ -45,11 +45,12 @@ export function TeachingActivity({locale,initialChild,initialActivity}:{locale:L
   const linked=childRead.value?.data?.find((item)=>item.id===child)??(!child?childRead.value?.data?.[0]:undefined);
   return <>
     <h1>{guardian?text.activity:text.title}</h1>
-    {guardian?<><TimetableRead locale={locale} result={childRead}>{(options)=>options.length?<label>{text.child}
+    {guardian?<><TimetableRead locale={locale} result={childRead}>{(options)=>options.length?<label className="auth-card assessment-child-scope">{text.child}
       <select value={linked?.id??""} onChange={(event)=>setChild(event.target.value)}>
         {!linked&&<option value="">{dictionary(locale).choose}</option>}
         {options.map((option)=><option key={option.id} value={option.id}>{option.displayName}</option>)}
       </select>
+      <AcademicScopeValue>{linked?.displayName ?? dictionary(locale).choose}</AcademicScopeValue>
     </label>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</TimetableRead>
       {linked?<ActivitiesPanel key={linked.id} locale={locale} refresh={refresh} child={linked.id}
         initial={child===initialChild?initialActivity:undefined}/>:child&&childRead.value?.data&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}

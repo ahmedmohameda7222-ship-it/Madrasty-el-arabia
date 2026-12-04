@@ -76,7 +76,85 @@
   color: var(--muted);
 }
 
+.assessment-scope-value {
+  display: none;
+}
+
 @media (max-width: 959px) {
+  .school-shell[data-persona="guardian"] .assessment-child-scope {
+    grid-template-areas: "label" "value";
+    gap: 8px;
+    padding: 14px 16px;
+  }
+
+  .school-shell[data-persona="guardian"] .assessment-child-scope > select {
+    grid-area: value;
+    z-index: 1;
+    min-block-size: 44px;
+    font-size: 1rem;
+    opacity: 0;
+  }
+
+  .school-shell[data-persona="guardian"] .assessment-scope-value {
+    grid-area: value;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    min-block-size: 44px;
+    border-radius: 14px;
+    background: var(--inset);
+    overflow-wrap: anywhere;
+    pointer-events: none;
+  }
+
+  .assessment-scope-value svg {
+    flex: none;
+    inline-size: 18px;
+    block-size: 18px;
+    rotate: 90deg;
+    transform: none;
+    color: var(--primary);
+  }
+
+  .assessment-child-scope > select:focus-visible + .assessment-scope-value {
+    outline: 3px solid var(--primary);
+    outline-offset: 3px;
+  }
+
+  .school-shell[data-persona="guardian"] .guardian-learning-form :is(select, input[type="date"], textarea) {
+    min-block-size: 48px;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    padding: 8px 12px;
+    border: 1px solid var(--rule);
+    border-radius: 14px;
+    background: var(--inset);
+    color: var(--ink);
+    font-size: max(16px, 1rem);
+  }
+
+  .school-shell[data-persona="guardian"] .guardian-learning-form textarea {
+    inline-size: 100%;
+    min-block-size: 98px;
+    resize: vertical;
+  }
+
+  .school-shell[data-persona="guardian"] .guardian-learning-form .primary-button {
+    border-radius: 24px;
+  }
+
+  .school-shell[data-persona="guardian"] .guardian-attendance-history {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .guardian-attendance-history > .group-list {
+    border-radius: 24px;
+  }
+
   .school-shell[data-persona="guardian"] .guardian-home-scope {
     margin-block: 12px;
     padding: 0;

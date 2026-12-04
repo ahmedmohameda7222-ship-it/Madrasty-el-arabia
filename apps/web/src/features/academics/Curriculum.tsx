@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect,useState, type FormEvent } from "react";
-import { AcademicReadError,offeringText,useAcademicPage } from "./shared";
+import { AcademicReadError, AcademicScopeValue,offeringText,useAcademicPage } from "./shared";
 import {
   childSummarySchema,curriculumLesson,curriculumOffering,curriculumSubject,curriculumSubjectChange,curriculumSubjectCreate,
   lessonChange,lessonCreate,lessonPublished,lessonReceipt,
@@ -63,11 +63,12 @@ export function Curriculum({locale,initialChild,initialLesson}:{
   const selected=guardian?childOptions.value?.data?.find((option)=>option.id===child)??(child?undefined:childOptions.value?.data?.[0]):undefined;
   return <>
     <h1>{text.title}</h1>
-    {guardian&&<TimetableRead result={childOptions} locale={locale}>{(items)=>items.length?<label className="auth-card">{text.child}
+    {guardian&&<TimetableRead result={childOptions} locale={locale}>{(items)=>items.length?<label className="auth-card assessment-child-scope">{text.child}
       <select value={selected?.id??""} onChange={(event)=>setChild(event.target.value)}>
         {!selected&&<option value="">{dictionary(locale).choose}</option>}
         {items.map((item)=><option key={item.id} value={item.id}>{item.displayName}</option>)}
       </select>
+      <AcademicScopeValue>{selected?.displayName ?? dictionary(locale).choose}</AcademicScopeValue>
     </label>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</TimetableRead>}
     {guardian&&childOptions.value?.data&&child&&!selected&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
     {(!guardian||selected)&&<CurriculumCatalog key={selected?.id??persona} locale={locale} revision={revision}

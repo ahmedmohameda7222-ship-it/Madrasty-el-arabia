@@ -6,7 +6,7 @@ import { dictionary } from "@/i18n";
 import { useAccountScope } from "@/ui/AccountScope";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 import { TimetableRead,useTimetableRead } from "@/features/school/timetable/shared";
-import { offeringText } from "./shared";
+import { AcademicScopeValue, offeringText } from "./shared";
 
 const children=childSummarySchema.array(),offerings=curriculumOffering.array(),subjects=curriculumSubject.array();
 export type AssessmentContext={child?:string;offering?:CurriculumOffering;version:number;initial?:string};
@@ -30,12 +30,13 @@ export function AssessmentScope({locale,initialChild,initial,allow,children:rend
     const options=pupils.value?.data;
     const linked=options?.find((item)=>item.id===selected)??(!selected?options?.[0]:undefined);
     return <>
-      <TimetableRead locale={locale} result={pupils}>{(items)=>items.length?<label className="auth-card">
+      <TimetableRead locale={locale} result={pupils}>{(items)=>items.length?<label className="auth-card assessment-child-scope">
         {locale==="ar"?"الطفل":"Kind"}
         <select value={linked?.id??""} onChange={(event)=>setSelected(event.target.value)}>
           {!linked&&<option value="">{dictionary(locale).choose}</option>}
           {items.map((item)=><option value={item.id} key={item.id}>{item.displayName}</option>)}
         </select>
+        <AcademicScopeValue>{linked?.displayName ?? dictionary(locale).choose}</AcademicScopeValue>
       </label>:<AsyncSurface locale={locale} state={{kind:"empty",message:locale==="ar"?"لا يوجد أطفال مرتبطون بحسابك حاليًا.":"Mit Ihrem Konto sind derzeit keine Kinder verknüpft."}}/>}</TimetableRead>
       {linked?render({child:linked.id,version,initial:selected===(initialChild??"")?initial:undefined})
         :selected&&options&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}

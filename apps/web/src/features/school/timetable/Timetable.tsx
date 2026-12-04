@@ -71,7 +71,7 @@ export function Timetable({locale,child,initialClass,initialYear}:{
   function chooseClass(id:string) {
     setClassId(id);setEditor(false);setEdit(undefined);setDate("");
   }
-  return <div className={css.page}>
+  return <div className={css.page} data-guardian-view={persona === "guardian" ? "true" : undefined}>
     <section className={css.hero}>
       <div>
         <p className={css.eyebrow}>{locale==="ar"?"تنظيم المدرسة":"SCHULORGANISATION"}</p>

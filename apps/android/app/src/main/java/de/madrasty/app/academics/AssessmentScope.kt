@@ -16,6 +16,8 @@ import de.madrasty.app.school.records
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.PolishScopeSelector
+import de.madrasty.app.ui.ScopeOption
 import de.madrasty.app.ui.isolate
 import org.json.JSONObject
 
@@ -31,9 +33,13 @@ internal fun AssessmentScope(
         val linked=academicRead("/me/children?limit=100",version){model.records(it)}
         AsyncSurface(linked){items->
             val active=child?:items.firstOrNull()?.getString("id")
-            items.forEach{item->
-                val id=item.getString("id")
-                FilterChip(id==active,onClick={child=id},label={Text(isolate(item.getString("displayName")))})
+            if (items.isNotEmpty()) {
+                items.find { it.getString("id") == active }?.let {
+                    Text(isolate(it.getString("displayName")), style = MaterialTheme.typography.titleMedium)
+                }
+                PolishScopeSelector(items.map { item -> ScopeOption(
+                    item.getString("id"), item.getString("displayName"), item.optJSONObject("currentClass")?.optString("code"),
+                ) }, active) { child = it }
             }
             if(active!=null&&items.any{it.getString("id")==active})key(active){
                 content(AssessmentContext(active,null,if(child==initialChild)initial else null))

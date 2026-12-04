@@ -12,7 +12,7 @@ import { dictionary } from "@/i18n";
 import { useAccountScope } from "@/ui/AccountScope";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 import { TimetableRead,timetableError,useTimetableRead } from "@/features/school/timetable/shared";
-import { AcademicPageItems,offeringText,useAcademicPage } from "./shared";
+import { AcademicPageItems, AcademicScopeValue, offeringText,useAcademicPage } from "./shared";
 
 const copy={
   ar:{title:"الواجبات",child:"الطفل",offering:"المادة والفصل والسنة",newWork:"إضافة واجب",edit:"تعديل الواجب",
@@ -45,11 +45,12 @@ export function Homework({locale,initialChild,initialWork}:{locale:Locale;initia
   return <>
     <h1>{text.title}</h1>
     {persona==="guardian"?<>
-      <TimetableRead locale={locale} result={linked}>{(items)=>items.length?<label className="auth-card">{text.child}
+      <TimetableRead locale={locale} result={linked}>{(items)=>items.length?<label className="auth-card assessment-child-scope">{text.child}
         <select value={active?.id??""} onChange={(event)=>setChild(event.target.value)}>
           {!active&&<option value="">{dictionary(locale).choose}</option>}
           {items.map((entry)=><option key={entry.id} value={entry.id}>{entry.displayName}</option>)}
         </select>
+        <AcademicScopeValue>{active?.displayName ?? dictionary(locale).choose}</AcademicScopeValue>
       </label>:<AsyncSurface locale={locale} state={{kind:"empty",message:locale==="ar"?"لا يوجد أطفال مرتبطون بحسابك حاليًا.":"Mit Ihrem Konto sind derzeit keine Kinder verknüpft."}}/>}</TimetableRead>
       {active?<WorkList key={active.id} locale={locale} child={active.id} revision={revision}
         initial={child===initialChild?initialWork:undefined}/>:child&&linked.value?.data&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}

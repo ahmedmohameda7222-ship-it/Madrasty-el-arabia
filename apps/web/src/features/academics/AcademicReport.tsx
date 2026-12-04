@@ -54,7 +54,7 @@ export function AcademicReport({locale,initial,initialPeriod}:{locale:Locale;ini
   const valid=academicReportQuery.safeParse(filter).success;
   return <>
     <h1>{text.title}</h1>
-    <form className="auth-card auth-form" onSubmit={(event)=>{
+    <form className={guardian ? "auth-card auth-form guardian-learning-form" : "auth-card auth-form"} onSubmit={(event)=>{
       event.preventDefault();
       if(valid){setPeriod({...filter});setRevision((n)=>n+1);}
     }}>
