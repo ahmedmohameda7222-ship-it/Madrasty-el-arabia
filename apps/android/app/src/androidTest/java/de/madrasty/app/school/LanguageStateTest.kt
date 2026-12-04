@@ -5,14 +5,17 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.test.platform.app.InstrumentationRegistry
+import de.madrasty.app.R
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.ui.InterfaceSettingsAction
 import de.madrasty.app.ui.InterfaceLanguageProvider
@@ -22,6 +25,24 @@ import org.junit.Test
 
 class LanguageStateTest {
     @get:Rule val compose=createComposeRule()
+
+    @Test
+    fun notificationSettingsUseTheSelectedLanguageWhileTheSheetIsOpen() {
+        compose.setContent {
+            var language by remember { mutableStateOf("de") }
+            InterfaceLanguageProvider(language, { language = it }, notificationSettings = {
+                Text(stringResource(R.string.notices_device))
+            }) {
+                SchoolTheme(darkMode = false) { Surface { InterfaceSettingsAction() } }
+            }
+        }
+
+        compose.onNodeWithContentDescription("App-Einstellungen").performClick()
+        compose.onNodeWithText("Gerätebenachrichtigungen").assertIsDisplayed()
+        compose.onNodeWithText("العربية", substring = false).performClick()
+        compose.onNodeWithText("إشعارات الجهاز").assertIsDisplayed()
+    }
+
     @Test fun changingLanguagePreservesWizardStepAndEnteredData(){
         val instrumentation=InstrumentationRegistry.getInstrumentation()
         val app=instrumentation.targetContext.applicationContext as Application
