@@ -102,6 +102,7 @@ import de.madrasty.app.school.WorkQueueSelection
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.SchoolShell
 import de.madrasty.app.ui.SchoolTab
 import de.madrasty.app.ui.InterfaceLanguageWorkspace
@@ -516,7 +517,8 @@ private fun FamilyWorkspace(model:IdentityViewModel,page:WorkspacePage.Family,cl
 
 @Composable
 private fun SchoolSettings(model:IdentityViewModel,session:SchoolSession,state:SchoolNavigation,rights:SchoolRights){
-    SettingsGroup(R.string.settings_group_account) {
+    val polished = rights.persona != Persona.Admin
+    SettingsGroup(R.string.settings_group_account, polished) {
         OpenPage(state,WorkspacePage.Profile,R.string.profile_title)
         OpenPage(state,WorkspacePage.Security,R.string.security)
         OpenPage(state,WorkspacePage.Account,R.string.app_settings)
@@ -524,7 +526,7 @@ private fun SchoolSettings(model:IdentityViewModel,session:SchoolSession,state:S
         AccountActions(model,session)
     }
     if(rights.persona!=Persona.Admin||rights.school||rights.students||rights.academic||rights.teacherInvites||rights.attendance){
-        SettingsGroup(R.string.settings_group_school) {
+        SettingsGroup(R.string.settings_group_school, polished) {
             if(rights.allows(WorkspacePage.Gradebook()))OpenPage(state,WorkspacePage.Gradebook(),R.string.gradebook_title)
             if(rights.allows(WorkspacePage.Homework()))OpenPage(state,WorkspacePage.Homework(),R.string.homework_title)
             if(rights.allows(WorkspacePage.Report()))OpenPage(state,WorkspacePage.Report(),R.string.report_title)
@@ -544,7 +546,7 @@ private fun SchoolSettings(model:IdentityViewModel,session:SchoolSession,state:S
         OpenPage(state,WorkspacePage.Stops(),R.string.stop_title)
     }
     if(rights.invoiceViewer||rights.bank||rights.receiptViewer){
-        SettingsGroup(R.string.settings_group_finance) {
+        SettingsGroup(R.string.settings_group_finance, polished) {
             if(rights.receiptViewer||rights.persona==Persona.Guardian)OpenPage(state,WorkspacePage.FinanceReport(),if(rights.persona==Persona.Guardian)R.string.finance_my_payments else R.string.finance_report_title)
             if(rights.invoiceViewer)OpenPage(state,WorkspacePage.Invoices(),R.string.fee_invoices)
             if(rights.receiptViewer)OpenPage(state,WorkspacePage.Receipts(),R.string.finance_cash_bank)
@@ -553,7 +555,7 @@ private fun SchoolSettings(model:IdentityViewModel,session:SchoolSession,state:S
         }
     }
     if(rights.access||rights.moderation){
-        SettingsGroup(R.string.settings_group_access) {
+        SettingsGroup(R.string.settings_group_access, polished) {
             if(rights.access)OpenPage(state,WorkspacePage.Access,R.string.staff_access)
             if(rights.moderation)OpenPage(state,WorkspacePage.MessageReports,R.string.chat_reports)
         }
@@ -561,14 +563,27 @@ private fun SchoolSettings(model:IdentityViewModel,session:SchoolSession,state:S
 }
 
 @Composable
-private fun SettingsGroup(label:Int, content:@Composable () -> Unit) {
+private fun SettingsGroup(label:Int, polished: Boolean, content:@Composable () -> Unit) {
     var expanded by rememberSaveable(label) { mutableStateOf(false) }
     val groupState=stringResource(if(expanded) R.string.school_section_expanded else R.string.school_section_collapsed)
-    ListItem(headlineContent={Text(stringResource(label),style=MaterialTheme.typography.titleMedium)},
-        trailingContent={Text(if(expanded) "−" else "+",Modifier.clearAndSetSemantics {})},
-        modifier=Modifier.fillMaxWidth().semantics { stateDescription=groupState }.clickable { expanded=!expanded })
-    if(expanded) content()
-    HorizontalDivider()
+    val header: @Composable () -> Unit = {
+        ListItem(headlineContent={Text(stringResource(label),style=MaterialTheme.typography.titleMedium)},
+            trailingContent={Text(if(expanded) "−" else "+",Modifier.clearAndSetSemantics {})},
+            modifier=Modifier.fillMaxWidth().semantics { stateDescription=groupState }.clickable { expanded=!expanded })
+    }
+    if (polished) {
+        PolishGroup {
+            header()
+            if (expanded) {
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                content()
+            }
+        }
+    } else {
+        header()
+        if (expanded) content()
+        HorizontalDivider()
+    }
 }
 
 @Composable

@@ -8,6 +8,7 @@ import "../school.css";
 import "../native-polish.css";
 import "../teacher-polish.css";
 import "../teacher-academic.css";
+import "../mobile-account-polish.css";
 
 export const metadata: Metadata = {
   title: "مدرستي العربية · Madrasty El Arabia",

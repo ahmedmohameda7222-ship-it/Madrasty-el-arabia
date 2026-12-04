@@ -53,6 +53,16 @@ for(const scenario of [
       expect(overflow).toBeLessThanOrEqual(1);
       mkdirSync("qa-artifacts/ui-after",{recursive:true});
       await page.screenshot({path:"qa-artifacts/ui-after/UIX14-"+scenario.persona+"-"+scenario.locale+"-more-"+scenario.width+"-disclosure-reduced.png",animations:"disabled"});
+    if (scenario.persona === "guardian") {
+      const stage = process.env.POLISH_CAPTURE_STAGE;
+      if (stage === "before" || stage === "after") {
+        const directory = "qa-artifacts/parent-teacher-polish/guardian/webkit/de/light";
+        mkdirSync(directory, { recursive: true });
+        await page.screenshot({ path: `${directory}/more-learning-expanded-${stage}.png`, animations: "disabled" });
+      }
+      const firstAction = rows.getByRole("link").first();
+      expect((await firstAction.boundingBox())!.height).toBeGreaterThanOrEqual(52);
+    }
     } finally {await school.close();}
   });
 }

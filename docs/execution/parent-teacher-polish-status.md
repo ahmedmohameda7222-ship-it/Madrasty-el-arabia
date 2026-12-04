@@ -7,8 +7,8 @@ Baseline `b90fab0bec705b4bf25eb8e43f4f6f8eaa6de77a` on `feat/parent-teacher-nati
 - [x] B2 Parent learning, attendance and timetable presentation pass
 - [x] B3 Parent finance and participation pause presentation pass
 - [x] B4 Teacher Home and attendance presentation pass
-- [ ] B5 Teacher academics
-- [ ] B6 Communication, More and account
+- [x] B5 Teacher academics presentation pass
+- [x] B6 Communication, More and account presentation pass
 - [ ] B7 Full visual audit and Admin regression
 
 ## Route inventory
@@ -46,6 +46,8 @@ Web paths are relative to the locale. Android names describe the native destinat
 | Parent | WebKit and authenticated Android emulator, de/light | Homework selection, report dates | AssessmentScope, Homework, AcademicReport, AcademicReportScreen | Web scope and report; Android report field pair | `homework-child-scope-after.png`, `learning-report-date-range-after.png`, native picker capture | Web date validation and 44px geometry passed. Native picker opened. | Compared field hierarchy. Native dialog capture revealed platform-locale drift, so switched to the installed Material 3 date picker. | B2 red read 34px. WebKit rerun and Android compile succeeded. | Updated native dialog recapture, populated data and full route coverage pending. |
 | Parent | iPhone WebKit, de/light | Invoice filters and finance report | InvoiceDetails, FinanceReports, FinanceWorkspace | `invoices-filter-before.png`, `finance-report-before.png` | `invoices-filter-after.png`, `finance-report-after.png` | German mobile matrix exercised status/filter states and tablet/desktop widths | Opened invoice before/after. Full labels and selected pill visible. Finance report showed an existing fixture validation state. | `ui-finance-ios.config.ts --grep 'matrix guardian-de'` passed before and after | Populated suite still running; native finance and all receipt/stop states pending |
 | Teacher | iPhone WebKit, de/light | Attendance ready, class and date controls | DailySheet | `teacher/ios-webkit/de/light/attendance-ready-before.png` | `teacher/ios-webkit/de/light/attendance-ready-after.png`, `attendance-open-action-after.png` | Real calendar fixture, selects class, confirms existing open-sheet action remains available | Opened both. Compacted secondary actions after seeing the open-sheet button at the fold. | WebKit focused test reproduced 34px and passed after. Android build passed. | Full roster locks, approval/conflict/offline and native screenshots pending |
+| Teacher | iPhone WebKit, de/light | Populated homework grading roster | Gradebook, GradebookScreen | Baseline audit pending | `teacher/ios-webkit/de/light/grading-roster-after.png` | Opened a real synthetic homework roster and filled a score. | Visual comparison pending. | Local browser mutation initially rejected a test session missing the fixture CSRF cookie; rerun pending. | Native populated authoring/marking and other locale/theme combinations pending |
+| Parent and Admin | WebKit, de and ar | Expanded More | MoreGroup, SchoolWorkspace | `guardian/webkit/de/light/more-learning-expanded-before.png` | `guardian/webkit/de/light/more-learning-expanded-after.png` | Keyboard/pointer disclosure, reduced motion, focus retention | Opened both. Guardian rows and icons have more space at 320px. | 3 More disclosure cases passed. Android compile and language test passed. | Authenticated Android More recapture and full communication actions pending |
 
 ## Local verification
 
@@ -57,5 +59,7 @@ Web paths are relative to the locale. Android names describe the native destinat
 - B1 changed the child list height and reproduced a scroll-restoration failure after switching tabs through a loading state. Mobile web restoration now retries when asynchronous content mounts. Focused WebKit rerun passed.
 - `pnpm build:web`, `pnpm check:types`, `:app:assembleDebug :app:testDebugUnitTest` succeeded during B1. `next start` with the standard HTTP fixture bindings returned auth errors; runtime screenshots and interaction results use the fixture development server. APK screenshots use a debug-only local HTTPS bridge and the normal Android app screens.
 - Wider B1 WebKit sweep saw 13/19 pass. The open failures include existing dev-server navigation races, an unlinked-fixture case, and the newly reproduced scroll restoration issue. Those results remain open for the final gate.
+- B3 populated WebKit finance ran to completion and failed waiting for the Arabic Admin “إنشاء فاتورة” button to enable. The Admin invoice-creation screen and its business rules are outside the changed finance presentation.
+- Latest Android verification `:app:assembleDebug :app:testDebugUnitTest :app:connectedDebugAndroidTest` succeeded with `NativePolishShellTest` and `LanguageStateTest` on the Android 15 emulator.
 
-**NEXT** B5 Teacher academics. Broad attendance and populated finance QA remain open.
+**NEXT** B7 paired baseline and current visual audit, regression reruns, and final scope check.
