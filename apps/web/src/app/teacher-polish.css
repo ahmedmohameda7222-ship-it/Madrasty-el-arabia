@@ -107,3 +107,22 @@
     position: static;
   }
 }
+
+@media (max-width: 959px) {
+  /* Do not stack two sticky action bars. Once every row is saved, the existing
+     approval transition becomes the one emphasized action, with explicit confirmation. */
+  .school-shell[data-persona="teacher"] .teacher-attendance-sheet[data-approval-ready="true"] .attendance-save-actions { position: static; }
+  .school-shell[data-persona="teacher"] .teacher-attendance-sheet[data-approval-ready="true"] .attendance-approval-actions {
+    position: sticky;
+    z-index: 1;
+    inset-block-end: var(--ios-tab-clearance,0px);
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+    gap: 6px;
+    background: var(--card);
+    padding-block: 8px;
+    border-block-start: 1px solid var(--rule);
+  }
+  .school-shell[data-persona="teacher"] .teacher-attendance-sheet[data-approval-ready="true"] .attendance-approval-actions > button { border-radius: 24px; white-space: normal; overflow-wrap: anywhere; }
+  .school-shell[data-persona="teacher"] .teacher-attendance-sheet .attendance-roster > li > .notice { border-radius: 18px; padding: 12px; }
+}

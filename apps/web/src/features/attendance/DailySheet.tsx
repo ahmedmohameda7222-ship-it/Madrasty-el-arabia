@@ -266,7 +266,8 @@ function Sheet({locale,classId,day,version,update}:{locale:Locale;classId:string
     const bulk=value.rows.filter((row)=>row.status===null&&!drafts[row.id]&&!row.confirmedArrivalAt);
     const edits=Object.entries(drafts).map(([rowId,edit])=>({rowId,...edit}));
     const id=value.id;
-    return <section className={persona === "teacher" ? "auth-card auth-form teacher-attendance-sheet" : "auth-card auth-form"}>
+    const approvalReady=Boolean(value.canApprove&&value.approvalRevision&&!value.counts.unmarked&&!edits.length);
+    return <section className={persona === "teacher" ? "auth-card auth-form teacher-attendance-sheet" : "auth-card auth-form"} data-approval-ready={persona==="teacher"?approvalReady:undefined}>
       <div className="header-actions">
         <h2><bdi>{locale==="ar"?value.classroom.nameAr:value.classroom.nameDe}</bdi></h2>
         <bdi dir="ltr">{value.schoolDate}</bdi>
@@ -327,7 +328,7 @@ function Sheet({locale,classId,day,version,update}:{locale:Locale;classId:string
           </li>)}
         </ul>
         {editable&&<div className="header-actions attendance-save-actions">
-          <button type="button" className="primary-button" disabled={pending||!edits.length} onClick={()=>void action(async()=>{
+          <button type="button" className={persona==="teacher"&&approvalReady?"plain-button":"primary-button"} disabled={pending||!edits.length} onClick={()=>void action(async()=>{
             const result=await privateDraft.send(value);
             if(result.changes)applyChanges(result.changes);
             else if(result.queued)setOutcome({notice:text.pendingSend});
@@ -339,9 +340,9 @@ function Sheet({locale,classId,day,version,update}:{locale:Locale;classId:string
             },attendanceChanges));
           })}>{text.confirmAll}</button>}
         </div>}
-        {value.canApprove&&value.approvalRevision&&<div className="header-actions">
-          <button type="button" className="plain-button" disabled={pending||Boolean(value.counts.unmarked||edits.length)}
-            onClick={()=>setConfirm({kind:"approve",approvalRevision:value.approvalRevision??undefined,rows:value.rows.map(({id,revision})=>({rowId:id,revision}))})}>{text.approve}</button>
+        {value.canApprove&&value.approvalRevision&&<div className={persona==="teacher"?"header-actions attendance-approval-actions":"header-actions"}>
+          {(persona!=="teacher"||confirm?.kind!=="approve")&&<button type="button" className={persona==="teacher"&&approvalReady?"primary-button":"plain-button"} disabled={pending||Boolean(value.counts.unmarked||edits.length)}
+            onClick={()=>setConfirm({kind:"approve",approvalRevision:value.approvalRevision??undefined,rows:value.rows.map(({id,revision})=>({rowId:id,revision}))})}>{text.approve}</button>}
           {confirm?.kind==="approve"&&<button type="button" className="primary-button"
             disabled={pending||Boolean(value.counts.unmarked||edits.length)} onClick={()=>void action(async()=>{
               await command(`/attendance/sheets/${id}/approve`,"POST",{
@@ -350,6 +351,7 @@ function Sheet({locale,classId,day,version,update}:{locale:Locale;classId:string
               setOutcome({notice:text.approved});
               update();
             })}>{text.confirmApproval}</button>}
+          {persona==="teacher"&&confirm?.kind==="approve"&&<button type="button" className="plain-button" disabled={pending} onClick={()=>setConfirm(undefined)}>{locale==="ar"?"إلغاء":"Abbrechen"}</button>}
         </div>}
       </>}
       {outcome&&<p role={outcome.problem?"alert":"status"}>{outcome.notice}</p>}
