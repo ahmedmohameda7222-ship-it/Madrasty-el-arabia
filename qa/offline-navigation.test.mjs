@@ -22,4 +22,51 @@ function worker({online=false}={}) {
 test("failed normal application navigations get a generic connection shell, never attendance drafts", async()=>{
   const sw=worker();await sw.install();
   for(const path of ["/","/de","/ar/","/de/school/home","/ar/school/home","/de/school/messages?thread=123","/de/school/calendar","/de/account/sign-in"]){
-¶»§q«^
+    assert.equal(await sw.request(path),"/offline/connection.html",path);
+  }
+});
+test("attendance and excuse navigation keep attendance-specific offline functionality",async()=>{
+  const sw=worker();await sw.install();
+  for(const path of ["/de/school/attendance","/ar/school/more/attendance","/de/school/children/123/excuse?date=2026-12-05"]){
+    assert.equal(await sw.request(path),"/offline/attendance.html",path);
+  }
+});
+test("connected requests remain network first",async()=>{
+  const sw=worker({online:true});await sw.install();
+  assert.equal(await sw.request("/de/school/home"),"network");
+  assert.equal(await sw.request("/de/school/attendance"),"network");
+});
+test("API, non-navigation and mutation requests never return offline HTML",async()=>{
+  const sw=worker();await sw.install();
+  assert.equal(await sw.request("/api/v1/auth/session"),undefined);
+  assert.equal(await sw.request("/de/school/home",{mode:"cors"}),undefined);
+  assert.equal(await sw.request("/de/school/attendance",{method:"POST"}),undefined);
+});
+import {offlineLocale,offlineHome} from "../apps/web/public/offline/recovery.mjs";
+const attendanceSource=readFileSync(new URL("../apps/web/public/offline/attendance.mjs",import.meta.url),"utf8").replace(/import\s*\{[^}]*\}\s*from\s*"[^"]+";\s*/g,"");
+async function renderWithoutScope(){
+  const children=[], handlers=new Map(), transitions=[];
+  const root={replaceChildren(...nodes){children.splice(0,children.length,...nodes);},append(...nodes){children.push(...nodes);}};
+  const makeNode=tag=>({tag,textContent:"",addEventListener(name,fn){this[name]=fn;}});
+  const document={cookie:"madrasty-ui-locale=de",documentElement:{},getElementById:()=>root,querySelector:()=>null,createElement:makeNode,addEventListener(){}};
+  const location={pathname:"/ar/school/attendance",reload(){transitions.push("reload");},replace(path){transitions.push(path);}};
+  vm.runInNewContext(attendanceSource,{document,location,offlineLocale,offlineHome,activeAttendanceScope:async()=>null,window:{addEventListener:(name,fn)=>handlers.set(name,fn)},clearTimeout,setTimeout});
+  await new Promise(resolve=>setImmediate(resolve));
+  return {children,handlers,transitions,document};
+}
+test("empty attendance scope honors local language and provides retry and home",async()=>{
+  const ui=await renderWithoutScope();
+  assert.equal(ui.document.documentElement.lang,"de");
+  assert.ok(ui.children.some(node=>node.tag==="button"&&node.textContent==="Erneut versuchen"));
+  const home=ui.children.find(node=>node.tag==="button"&&node.textContent==="Zur Startseite");
+  assert.ok(home);
+  home.click();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(ui.transitions,["/de/school/home"]);
+});
+test("online event retries attendance even without a selected draft",async()=>{
+  const ui=await renderWithoutScope();
+  ui.handlers.get("online")();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(ui.transitions,["reload"]);
+});
