@@ -72,10 +72,10 @@ function GuardianHome({locale}:{locale:Locale}){
     if(!child)return <AsyncSurface locale={locale} state={{kind:"empty"}}/>;
     const classroom=child.currentClass&&(locale==="ar"?child.currentClass.nameAr:child.currentClass.nameDe);
     return <>
-      <section className="auth-card guardian-home-scope"><ScopeSheet locale={locale} choices={rows.map((row)=>({
-        id:row.id,label:row.displayName,detail:row.currentClass?.code??row.studentNumber,
-      }))} selectedId={child.id} select={setSelection}/></section>
       <RoleHero persona="guardian" title={child.displayName} detail={classroom??text.children}
+        scopeControl={<section className="auth-card guardian-home-scope"><ScopeSheet locale={locale} choices={rows.map((row)=>({
+        id:row.id,label:row.displayName,detail:row.currentClass?.code??row.studentNumber,
+      }))} selectedId={child.id} select={setSelection}/></section>}
         action={{href:`${base}/children?child=${child.id}`,label:text.profile}} />
       <TodayLessons locale={locale} refresh={refresh} child={child.id}/>
     </>;

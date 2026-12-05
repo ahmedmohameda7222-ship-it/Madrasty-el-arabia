@@ -20,7 +20,7 @@ type Destination = "home" | "students" | "attendance" | "children" | "messages" 
 const roleTab: Record<Persona, Destination> = { admin: "students", teacher: "attendance", guardian: "children" };
 const childScope = z.uuid();
 
-export function SchoolHeader({ locale, children, brandHref, notificationSettings }: { locale: Locale; children?: ReactNode; alternateHref?: string; brandHref?: string; notificationSettings?: ReactNode }) {
+export function SchoolHeader({ locale, children, brandHref, notificationSettings, contextualBack }: { locale: Locale; children?: ReactNode; alternateHref?: string; brandHref?: string; notificationSettings?: ReactNode; contextualBack?: ReactNode }) {
   const text = dictionary(locale);
   return (
     <header className="school-header">
@@ -28,6 +28,7 @@ export function SchoolHeader({ locale, children, brandHref, notificationSettings
         <Image src="/school-192.png" alt="" width={44} height={44} />
         <span>{text.school}</span>
       </Link>
+      {contextualBack && <div className="school-header-context">{contextualBack}</div>}
       <div className="header-actions">
         {children}
         <AppSettingsSheet locale={locale}>{notificationSettings}</AppSettingsSheet>
@@ -89,6 +90,8 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
   const destinations: Destination[] = ["home", "messages", "calendar", "more"];
   if (actor.persona !== "admin" || mayManageStudents) destinations.splice(1,0,roleTab[actor.persona]);
   const commSection=pathname===`/${locale}/directory`?"chat":[`${root}/more/news`,`${root}/more/broadcasts`].includes(pathname)?"feed":undefined;
+  const showBack = showMoreBack || Boolean(returnChild && pathname.startsWith(`${root}/children/`));
+  const compactBack = actor.persona !== "admin" && pathname !== `/${locale}/directory` && showBack;
   const active = commSection?"messages":destinations.find((tab) => pathname.startsWith(`${root}/${tab}/`) || pathname === `${root}/${tab}`) ?? (pathname.includes("/account/") || pathname.endsWith("/directory") ? "more" : "home");
 
   useLayoutEffect(() => {
@@ -141,9 +144,9 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
   }, [routePathname, search, active, commSection, actor.persona]);
 
   return (
-    <div ref={shell} className="school-shell" data-persona={actor.persona} data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>
+    <div ref={shell} className="school-shell" data-persona={actor.persona} data-contextual-back={compactBack ? "true" : undefined} data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>
       <a className="skip-link" href="#school-content">{text.skip}</a>
-      <SchoolHeader locale={locale} brandHref={`${root}/home`} notificationSettings={<PushPreferences locale={locale}/>}>{scopePicker}<NotificationLink locale={locale}/></SchoolHeader>
+      <SchoolHeader locale={locale} brandHref={`${root}/home`} notificationSettings={<PushPreferences locale={locale}/>} contextualBack={compactBack ? <MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} compact/> : undefined}>{scopePicker}<NotificationLink locale={locale}/></SchoolHeader>
       <div className="school-body">
         <nav className="school-nav" aria-label={text.navigation} data-columns={destinations.length}>
           {destinations.map((tab) => (
@@ -166,7 +169,7 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
         </nav>
         <span id="chat-nav-unread" className="chat-nav-screenreader">{unreadMessages>0?(locale==="ar"?`${unreadMessages} رسائل غير مقروءة`:`${unreadMessages} ungelesene Nachrichten`):""}</span>
         <main id="school-content" ref={main} className="school-content" tabIndex={-1}>
-          {(showMoreBack || returnChild && pathname.startsWith(`${root}/children/`)) && <MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} />}
+          {showBack && <MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} className={compactBack ? "shell-context-back" : undefined} />}
           {selectedScope && <p className="scope-label"><bdi>{selectedScope.label}</bdi>{selectedScope.detail && <> · <bdi>{selectedScope.detail}</bdi></>}</p>}
           {children}
         </main>

@@ -393,3 +393,19 @@
     }
   }
 }
+
+/* B7 contextual navigation and child identity. The desktop and Admin shell stay unchanged. */
+.school-header-context { display: none; }
+.role-hero[data-persona="guardian"] > div { min-inline-size: 0; flex: 1 1 auto; }
+.role-hero[data-persona="guardian"] h2 { overflow-wrap: anywhere; }
+.role-hero[data-persona="guardian"] .guardian-home-scope { padding: 0; margin: 8px 0 12px; background: transparent; border: 0; color: var(--ink); }
+.role-hero[data-persona="guardian"] .guardian-home-scope > button { background: transparent; color: white; border: 1px solid currentColor; max-inline-size: 100%; white-space: normal; }
+@media (max-width: 959px) {
+  .school-shell:is([data-persona="guardian"], [data-persona="teacher"])[data-platform="ios"][data-contextual-back="true"] > .school-header .brand { display: none; }
+  .school-shell:is([data-persona="guardian"], [data-persona="teacher"])[data-platform="ios"][data-contextual-back="true"] .school-header-context { display: flex; flex: 1 1 auto; min-inline-size: 0; }
+  .school-shell:is([data-persona="guardian"], [data-persona="teacher"])[data-platform="ios"][data-contextual-back="true"] .school-header-context .more-back-link { background: transparent; color: var(--primary); padding-inline: 4px; min-block-size: 44px; min-inline-size: 44px; max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+  .school-shell:is([data-persona="guardian"], [data-persona="teacher"])[data-platform="ios"][data-contextual-back="true"] .school-content > .shell-context-back { display: none; }
+  .school-shell[data-persona="guardian"] .role-hero[data-persona="guardian"] h2 { font-size: 1.15rem; line-height: 1.25; }
+  .school-shell[data-persona="guardian"] .role-hero[data-persona="guardian"] img { max-inline-size: 24%; }
+  .school-shell[data-persona="guardian"] .role-hero[data-persona="guardian"] .guardian-home-scope > button { border-radius: 24px; }
+}

@@ -82,3 +82,39 @@ test("Parent iPhone nav floats clear of the last action and keeps all tabs opera
     await school.close();
   }
 });
+
+
+test("Parent iPhone integrates child scope and uses a contextual back control", async ({ page, context, browserName }) => {
+  const school = schoolFixtures();
+  try {
+    await school.seed();
+    const token = await school.bearer("guardian-de", "guardian");
+    await context.addCookies([{ name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" }]);
+    for (const width of [320, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/de/school/home");
+      const hero = page.locator('.role-hero[data-persona="guardian"]');
+      await expect(hero.locator("h2")).toBeVisible();
+      await expect(hero.locator(".guardian-home-scope > button")).toBeVisible();
+      await expect(hero.locator(".hero-action")).toHaveAttribute("href", /children\?child=/);
+      await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+      await expect.poll(() => hero.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
+      await page.goto("/de/school/more/homework");
+      const back = page.locator(".school-header-context .more-back-link");
+      await expect(back).toBeVisible();
+      await expect(back).toHaveAttribute("href", "/de/school/more");
+      await expect(page.locator(".school-content > .shell-context-back")).toBeHidden();
+      const bounds = (await back.boundingBox())!;
+      expect(bounds.height).toBeGreaterThanOrEqual(44);
+      expect(bounds.width).toBeGreaterThanOrEqual(44);
+      if (process.env.POLISH_CAPTURE_STAGE === "after") {
+        const directory = `qa-artifacts/parent-teacher-polish/guardian/ios-${browserName}/de/light`;
+        mkdirSync(directory, { recursive: true });
+        await page.screenshot({ path: `${directory}/homework-context-${width}-after.png`, animations: "disabled" });
+      }
+      await back.click();
+      await expect(page).toHaveURL(/\/de\/school\/more(?:\?|$)/);
+    }
+  } finally { await school.close(); }
+});

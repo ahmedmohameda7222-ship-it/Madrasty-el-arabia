@@ -115,3 +115,12 @@ Web paths are relative to the locale. Android names describe the native destinat
 | Physical acceptance | ADB listed only the Android 15 emulator. iPhone captures used desktop WebKit with an iPhone viewport. | Physical iPhone Safari and Android acceptance, including OS keyboard, screen reader and scrolling checks. |
 
 The compact review output is `qa-artifacts/parent-teacher-polish/b7-acceptance/Madrasty-B7-visual-review.zip`. It includes side-by-side contact sheets, a comparison inventory with source checkpoints, reference sheets and selected original PNGs. **NEXT** Complete the uncovered native interaction and locale/theme cases and physical-device acceptance. B7 stays open.
+
+
+### B7 continuation — 2026-12-05 (Classic ChatGPT)
+
+- Reviewed the supplied B7 archive: 285 inventory rows (196 iPhone pairs, 71 Android pairs, 18 Android single states); inspected reference sheets and original Parent homework and Android invoice captures. Historical evidence is not current-head acceptance.
+- 724200d: repair calendar-relative transfer and rollover test setup only; original assertions and production rules retained. Prior independently provisioned baseline/candidate failures documented above; fresh hosted domain run required.
+- 4be11c4: enable existing isolated prelaunch/UI/Android verification jobs for this draft PR and explicitly check out its exact head. Deployment exclusion unchanged.
+- Current batch: contextual iPhone back link in the shell on Parent/Teacher nested routes, preserving the original return URL and accessible label; integrate existing Parent scope sheet into the child hero without changing scope selection or destinations. Admin header/hero unchanged. Add focused viewport/large-text/navigation regression and hosted Chromium/WebKit capture commands.
+- Local git checkout unavailable (DNS failure in this environment); no attached Android emulator or physical iPhone. Source review and hosted checks are not a substitute for rendered visual review. New browser captures and domain/Android test results must be inspected before acceptance. B7 stays open, PR stays draft; no deployment or merge.
