@@ -67,15 +67,24 @@ test("direct chat presents sent and received bubbles and compact actions", async
     await expect(profile.getByText("يوسف عبد الرحمن محمود",{exact:true})).toBeVisible();
     await profile.getByRole("button",{name:"Schließen",exact:true}).click();
     await expect(composer.locator("textarea")).toHaveValue("QA gallery retains draft");
-    await page.locator(".comms-chat-options > summary").click();
-    await page.getByRole("button",{name:"Geteilte Medien",exact:true}).click();
+    const optionsTrigger=page.locator(".comms-thread-toolbar").getByRole("button",{name:"Chat-Optionen",exact:true});
+    await expect(optionsTrigger).toBeVisible();
+    await expect(page.locator(".comms-chat-options")).not.toBeVisible();
+    const beforeOptions=(await area.boundingBox())!.height;
+    await optionsTrigger.click();
+    const optionsSheet=page.getByRole("dialog",{name:"Chat-Optionen",exact:true});
+    await expect(optionsSheet).toBeVisible();
+    expect((await area.boundingBox())!.height).toBe(beforeOptions);
+    await optionsSheet.getByRole("button",{name:"Geteilte Medien",exact:true}).click();
     const gallery=page.getByRole("dialog",{name:"Geteilte Medien"});
     await expect(gallery).toBeVisible();
     await expect(gallery.getByText("Keine geteilten Medien in dieser Unterhaltung.")).toBeVisible();
     await gallery.getByRole("button",{name:"Schließen",exact:true}).click();
     await expect(composer.locator("textarea")).toHaveValue("QA gallery retains draft");
+    await optionsSheet.getByRole("button",{name:"Schließen",exact:true}).click();
+    await expect(optionsTrigger).toBeFocused();
+    await expect(optionsSheet).not.toBeVisible();
     await composer.locator("textarea").fill("");
-    await page.locator(".comms-chat-options > summary").click();
     await page.setViewportSize({width:1280,height:840});
     await expect(page.locator(".comms-split-sidebar")).toBeVisible();
     await expect(page.locator(".comms-split-sidebar .comms-thread-row[aria-current=page]")).toBeVisible();
@@ -210,6 +219,54 @@ test("calendar detail returns to the same month, day and class filter",async({pa
   }finally{await school.close();}
 });
 function assertContext(params:URLSearchParams,key:string,value:string){expect(params.get(key)).toBe(value);}
+
+test("calendar month stays interactive when summary fails and Today updates both date fields atomically",async({page,context})=>{
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    const admin=await school.bearer("admin","admin");
+    const {apple}=await setUpCalendar(school,admin);
+    const token=await school.bearer("guardian-de","guardian");
+    await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await page.setViewportSize({width:390,height:844});
+    await page.goto("/de/school/calendar?classId="+apple.id);
+    const grid=page.locator(".school-month-grid");
+    await expect(grid).toHaveAttribute("data-calendar-ready","true");
+    const today=await grid.locator("[aria-current=date]").getAttribute("aria-label");
+    expect(today).toBeTruthy();
+    await page.evaluate(()=>{
+      const original=window.fetch;
+      let fail=true;
+      window.fetch=async(input,init)=>{
+        const url=new URL(typeof input==="string"?input:input instanceof URL?input.href:input.url,location.origin);
+        if(fail&&url.pathname==="/api/v1/comms/calendar"){fail=false;throw new TypeError("QA transient calendar connection failure");}
+        return original(input,init);
+      };
+      const replace=history.replaceState.bind(history);
+      document.documentElement.dataset.qaCalendarWrites="0";
+      history.replaceState=(state,title,url)=>{
+        if(state===null&&url!=null&&new URL(url,location.href).pathname.endsWith("/school/calendar"))
+          document.documentElement.dataset.qaCalendarWrites=String(Number(document.documentElement.dataset.qaCalendarWrites??"0")+1);
+        replace(state,title,url);
+      };
+    });
+    await page.getByRole("button",{name:"Nächster Monat",exact:true}).click();
+    await expect(grid).toHaveAttribute("data-month",schoolClock.nextMonth);
+    const error=page.locator(".comms-calendar [data-async-state=error]");
+    await expect(error).toBeVisible();
+    await expect(grid.getByRole("button").first()).toBeEnabled();
+    await error.getByRole("button",{name:"Erneut versuchen"}).click();
+    await expect(grid).toHaveAttribute("data-calendar-ready","true");
+    await page.evaluate(()=>document.documentElement.dataset.qaCalendarWrites="0");
+    await page.getByRole("button",{name:"Heute",exact:true}).click();
+    await expect(grid).toHaveAttribute("data-month",schoolClock.month);
+    await expect(grid.locator("[aria-current=date]")).toHaveAttribute("aria-pressed","true");
+    await expect(page.locator("html")).toHaveAttribute("data-qa-calendar-writes","1");
+    await expect.poll(()=>new URL(page.url()).searchParams.get("day")).toBe(schoolClock.day);
+    expect(new URL(page.url()).searchParams.get("classId")).toBe(apple.id);
+  }finally{await school.close();}
+});
+
 
 
 test("a touch long press exposes message actions and copies the actual message text",async({page,context})=>{

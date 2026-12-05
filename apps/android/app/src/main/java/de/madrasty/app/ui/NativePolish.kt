@@ -1,5 +1,7 @@
 package de.madrasty.app.ui
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -29,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -77,26 +80,19 @@ internal fun PolishRow(
     trailing: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    val row: @Composable () -> Unit = {
-        ListItem(
-            headlineContent = { Text(title) },
-            modifier = Modifier.heightIn(min = 56.dp),
-            supportingContent = subtitle?.let { { Text(it) } },
-            leadingContent = leading,
-            trailingContent = trailing,
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        )
-    }
-    if (selected == null) {
-        Surface(onClick = onClick, color = Color.Transparent, content = row)
-    } else {
-        Surface(
-            selected = selected,
-            onClick = onClick,
-            color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-            content = row,
-        )
-    }
+    val interaction = if (selected == null) Modifier.clickable(role = Role.Button, onClick = onClick)
+        else Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+    // Keep text, selection and click semantics on the same ListItem node.
+    // Nesting a selectable Surface around ListItem creates two merging boundaries.
+    ListItem(
+        headlineContent = { Text(title) },
+        modifier = interaction.heightIn(min = 56.dp),
+        supportingContent = subtitle?.let { { Text(it) } },
+        leadingContent = leading,
+        trailingContent = trailing,
+        colors = ListItemDefaults.colors(containerColor =
+            if (selected == true) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent),
+    )
 }
 
 @Composable

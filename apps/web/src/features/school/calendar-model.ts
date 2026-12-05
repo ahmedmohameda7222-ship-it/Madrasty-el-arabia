@@ -7,7 +7,7 @@ export type CalendarException = {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 export const schoolDateUTC = (date: string) => new Date(date + "T12:00:00Z");
-export const dateISO = (date: Date) => date.getUTCFullYear() + "-" + pad(date.getUTCMonth() + 1) + "-" + pad(date.getUTCDate());
+export const dateISO = (date: Date) => String(date.getUTCFullYear()).padStart(4, "0") + "-" + pad(date.getUTCMonth() + 1) + "-" + pad(date.getUTCDate());
 export function shiftDate(date: string, difference: number) {
   const result = schoolDateUTC(date);
   result.setUTCDate(result.getUTCDate() + difference);
@@ -26,10 +26,13 @@ export function withinCalendarYear(date: string, year: SchoolYear): boolean {
   return year.startsOn <= date && date < year.endsExclusive;
 }
 export function calendarMonthCells(year: number, month: number): (string | null)[] {
-  const offset = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7;
-  const count = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const prefix = String(year).padStart(4, "0") + "-" + pad(month);
+  const first = schoolDateUTC(prefix + "-01");
+  const last = new Date(first);
+  last.setUTCMonth(first.getUTCMonth() + 1, 0);
+  const offset = (first.getUTCDay() + 6) % 7;
   return [...Array.from({ length: offset }, () => null),
-    ...Array.from({ length: count }, (_, i) => year + "-" + pad(month) + "-" + pad(i + 1))];
+    ...Array.from({ length: last.getUTCDate() }, (_, i) => prefix + "-" + pad(i + 1))];
 }
 export function directCalendarException(date: string, exceptions: CalendarException[], classId: string): CalendarException | undefined {
   return exceptions.find(x => x.schoolDate === date && (x.classId ?? "") === classId);
@@ -55,4 +58,14 @@ export function yearTitle(y: SchoolYear): string {
   const end = asInclusiveEnd(y.endsExclusive);
   const first = y.startsOn.slice(0, 4), last = end.slice(0, 4);
   return first === last ? first : first + "/" + last.slice(-2);
+}
+
+/** One URL transaction for calendar context changes; no no-op history writes. */
+export function publicationCalendarLocation(current: string, changes: Record<string, string | undefined>): URL | null {
+  const next = new URL(current);
+  for (const [key, value] of Object.entries(changes)) {
+    if (value) next.searchParams.set(key, value);
+    else next.searchParams.delete(key);
+  }
+  return next.href === current ? null : next;
 }

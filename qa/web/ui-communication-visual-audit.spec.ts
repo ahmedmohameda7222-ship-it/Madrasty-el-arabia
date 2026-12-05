@@ -219,9 +219,11 @@ for(const scenario of cases){
         await expect(profile.getByText(targetName,{exact:true})).toBeVisible();
         await shot("04a-contact-profile");
         await profile.getByRole("button",{name:ar?"إغلاق":"Schließen",exact:true}).click();
-        await page.locator(".comms-chat-options>summary").click();
+        await page.locator(".comms-thread-toolbar").getByRole("button",{name:ar?"خيارات المحادثة":"Chat-Optionen",exact:true}).click();
+        const chatOptions=page.locator("dialog.comms-chat-options[open]");
+        await expect(chatOptions).toBeVisible();
         await shot("05-chat-search-and-archive");
-        await page.locator(".comms-chat-options>summary").click();
+        await chatOptions.getByRole("button",{name:ar?"إغلاق":"Schließen",exact:true}).click();
         await page.locator(".comms-message[data-own=false] .comms-message-actions>summary").first().click();
         await shot("06-message-actions");
         const actionDetails=page.locator(".comms-message[data-own=false] .comms-message-actions").first();

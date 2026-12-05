@@ -42,6 +42,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.util.Locale
+import java.time.LocalDate
+import java.time.YearMonth
 
 /** On-device production bubble layout evidence; no network or real school data. */
 class CommunicationVisualTest {
@@ -83,6 +85,21 @@ class CommunicationVisualTest {
         compose.onNodeWithText("QA destination: Calendar").assertIsDisplayed()
         compose.onNode(hasText("Kontakt",substring=false) and hasClickAction()).performClick()
         compose.onNodeWithText("QA destination: Messages").assertIsDisplayed()
+    }
+    @Test fun calendarDatesRemainSelectableWithoutSummary(){
+        val month=YearMonth.of(2028,2)
+        val today=month.atDay(10)
+        compose.setContent{
+            var selected by remember{mutableStateOf<LocalDate?>(null)}
+            SchoolTheme(darkMode=false){
+                Column(Modifier.fillMaxWidth()){
+                    MonthGrid(Locale.GERMAN,month,selected,today,null){selected=it}
+                    Text("Selected: "+selected)
+                }
+            }
+        }
+        compose.onNodeWithText("29",substring=false).assertIsDisplayed().performClick()
+        compose.onNodeWithText("Selected: 2028-02-29").assertIsDisplayed()
     }
     @Test fun inboxRowsAreLazyAndOpenTheCorrectThread(){
         val rows=(1..100).map{JSONObject().put("id","qa-$it").put("contactName","QA Person $it").put("latestPreview","QA Preview $it").put("unread",if(it==1)2 else 0)}

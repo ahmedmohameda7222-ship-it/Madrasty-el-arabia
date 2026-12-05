@@ -8,12 +8,12 @@ import {
   type Locale,type PublishingContent,type PublishingEntry,type PublishingOptions,
 } from "@madrasty/contracts";
 import {useSchoolCommand} from "@/api/commands";
-import {AcademicPageItems,useAcademicPage} from "@/features/academics/shared";
+import {AcademicPageItems,AcademicReadError,useAcademicPage} from "@/features/academics/shared";
 import {TimetableRead,timetableError,useTimetableRead} from "@/features/school/timetable/shared";
 import {useAccountScope} from "@/ui/AccountScope";
 import {AsyncSurface} from "@/ui/AsyncSurface";
 import {Icon} from "@/ui/Icon";
-import {asExclusiveEnd,asInclusiveEnd} from "@/features/school/calendar-model";
+import {asExclusiveEnd,asInclusiveEnd,publicationCalendarLocation,calendarMonthCells} from "@/features/school/calendar-model";
 
 const words={
   ar:{news:"أخبار المدرسة",event:"تقويم الأحداث",write:"منشور جديد",writeEvent:"حدث جديد",managed:"إدارة المنشورات",
@@ -76,9 +76,8 @@ function PublishingPanel({locale,kind,selected,create,options,embedded}:{locale:
   const [refresh,setRefresh]=useState(0);
   const [editor,setEditor]=useState<"new"|"edit"|undefined>(create&&!selected&&canWrite?"new":undefined);
   function patch(changes:Record<string,string|undefined>){
-    const next=new URL(window.location.href);
-    for(const [key,value] of Object.entries(changes)){if(value)next.searchParams.set(key,value);else next.searchParams.delete(key);}
-    window.history.replaceState(null,"",next);
+    const next=publicationCalendarLocation(window.location.href,changes);
+    if(next)window.history.replaceState(null,"",next);
   }
   const setView=(value:"feed"|"managed")=>patch({view:value==="managed"?value:undefined});
   const setClass=(value:string)=>patch({classId:value||undefined});
@@ -88,6 +87,7 @@ function PublishingPanel({locale,kind,selected,create,options,embedded}:{locale:
   const page=useAcademicPage(!selected&&!editor?query:null,records,refresh);
   const detail=useTimetableRead(selected?`${url}/${selected}`:null,schoolPublishingEntry,refresh);
   function goMonth(next:string){patch({month:next,day:undefined});}
+  const selectToday=()=>patch({month:options.schoolDate.slice(0,7),day:options.schoolDate});
   const base=href(locale,kind);
   const context=new URLSearchParams();
   if(kind==="event"){context.set("month",month);if(day)context.set("day",day);}
@@ -128,8 +128,10 @@ function PublishingPanel({locale,kind,selected,create,options,embedded}:{locale:
         {options.classes.map((choice)=><option key={choice.id} value={choice.id}>{choice.code} · {locale==="ar"?choice.nameAr:choice.nameDe}</option>)}
       </select></label>}
       {kind==="event"&&<MonthPicker locale={locale} month={month} go={goMonth} day={day} choose={setDay}
-        today={options.schoolDate} entries={page.visible?.items??[]} summary={days.value?.data}/>}
-      <AcademicPageItems locale={locale} page={page}>{(entries)=>{
+        today={options.schoolDate} selectToday={selectToday} loading={days.value===undefined} summary={days.value?.data}/>}
+      {kind==="event"&&days.value?.error!==undefined&&<AcademicReadError locale={locale} error={days.value.error} retry={days.retry}/>}
+      {kind==="event"&&<h2 className="calendar-agenda-title">{day?shortDate(locale,day):text.month}</h2>}
+      <AcademicPageItems locale={locale} page={page} emptyMessage={kind==="event"?(day?text.emptyDay:(locale==="ar"?"لا توجد أحداث في هذا الشهر.":"In diesem Monat gibt es keine Veranstaltungen.")):(locale==="ar"?"مفيش أخبار منشورة.":"Keine Neuigkeiten.")}>{(entries)=>{
         const visible=kind==="event"&&day?entries.filter((entry)=>activeOn(entry,day)):entries;
         if(!visible.length)return <p>{kind==="event"?text.emptyDay:locale==="ar"?"مفيش أخبار منشورة.":"Keine Neuigkeiten."}</p>;
         return <ul className="group-list">
@@ -143,39 +145,37 @@ function PublishingPanel({locale,kind,selected,create,options,embedded}:{locale:
   </section>;
 }
 
-function MonthPicker({locale,month,go,day,choose,today,entries,summary}:{
-  locale:Locale;month:string;go:(month:string)=>void;day?:string;choose:(day?:string)=>void;today:string;entries:PublishingEntry[];summary?:ReturnType<typeof calendarDays.parse>;
+function MonthPicker({locale,month,go,day,choose,today,selectToday,loading,summary}:{
+  locale:Locale;month:string;go:(month:string)=>void;day?:string;choose:(day?:string)=>void;today:string;selectToday:()=>void;loading:boolean;summary?:ReturnType<typeof calendarDays.parse>;
 }){
-  const text=words[locale],first=monthStart(month),last=new Date(first);
-  last.setUTCMonth(first.getUTCMonth()+1,0);
-  const offset=(first.getUTCDay()+6)%7,days=last.getUTCDate();
+  const text=words[locale],first=monthStart(month);
+  const cells=calendarMonthCells(first.getUTCFullYear(),first.getUTCMonth()+1);
   const weekday=new Intl.DateTimeFormat(intl(locale),{weekday:"long",timeZone:"UTC"});
   const compactWeekdays=locale==="ar"?["اثنين","ثلاثاء","أربعاء","خميس","جمعة","سبت","أحد"]:["Mo","Di","Mi","Do","Fr","Sa","So"];
   const number=new Intl.NumberFormat(locale);
   return <div className="auth-form comms-month-picker">
     <div className="comms-month-heading">
-      <button className="plain-button" type="button" aria-label={text.previous} onClick={()=>go(shiftMonth(month,-1))}><span aria-hidden="true">{locale==="ar"?"›":"‹"}</span></button>
+      <button className="plain-button" type="button" disabled={month==="0001-01"} aria-label={text.previous} onClick={()=>go(shiftMonth(month,-1))}><span aria-hidden="true">{locale==="ar"?"›":"‹"}</span></button>
       <h2>{new Intl.DateTimeFormat(intl(locale),{month:"long",year:"numeric",timeZone:"UTC",calendar:"gregory"}).format(first)}</h2>
-      <button className="plain-button" type="button" aria-label={text.next} onClick={()=>go(shiftMonth(month,1))}><span aria-hidden="true">{locale==="ar"?"‹":"›"}</span></button>
+      <button className="plain-button" type="button" disabled={month==="9999-12"} aria-label={text.next} onClick={()=>go(shiftMonth(month,1))}><span aria-hidden="true">{locale==="ar"?"‹":"›"}</span></button>
     </div>
-    <div className="school-month-grid" data-calendar-ready={summary!==undefined} data-month={month} role="group" aria-label={text.event}>
+    <div className="school-month-grid" data-calendar-ready={summary!==undefined} aria-busy={loading} data-month={month} role="group" aria-label={text.event}>
       {compactWeekdays.map((name,index)=><small key={index} className="comms-weekday" aria-label={weekday.format(new Date(Date.UTC(2024,0,index+1,12)))}>{name}</small>)}
-      {Array.from({length:offset},(_,index)=><span key={`blank-${index}`}/>)}
-      {Array.from({length:days},(_,index)=>{
-        const dayId=`${month}-${String(index+1).padStart(2,"0")}`;
+      {cells.map((dayId,index)=>{
+        if(!dayId)return <span key={`blank-${index}`} aria-hidden="true"/>;
         const info=summary?.find(item=>item.date===dayId);
-        const total=info?.events??entries.filter((item)=>activeOn(item,dayId)).length;
+        const total=info?.events;
         const teaching=info?.teaching;
         return <button type="button" key={dayId} className="plain-button" aria-pressed={day===dayId} aria-current={dayId===today?"date":undefined}
           data-teaching={teaching===true?"yes":teaching===false?"no":undefined} aria-label={shortDate(locale,dayId)+(teaching===true?(locale==="ar"?" · يوم دراسي":" · Unterricht"):teaching===false?(locale==="ar"?" · عطلة":" · Unterrichtsfrei"):"")+(total?` · ${number.format(total)}`:"")} onClick={()=>choose(dayId)}>
-          {number.format(index+1)}{total>0&&<span aria-hidden="true" className="school-month-dot">●</span>}
+          {number.format(Number(dayId.slice(-2)))}{(total??0)>0&&<span aria-hidden="true" className="school-month-dot">●</span>}
         </button>;
       })}
     </div>
     <div className="calendar-legend"><span><i data-teaching="yes"/>{locale==="ar"?"يوم دراسي":"Unterricht"}</span><span><i data-teaching="no"/>{locale==="ar"?"عطلة":"Unterrichtsfrei"}</span><span><i className="comms-event-indicator"/>{locale==="ar"?"حدث":"Termin"}</span></div>
     <div className="header-actions comms-calendar-day-actions">
       {day&&<button type="button" className="plain-button" onClick={()=>choose()}>{text.month}</button>}
-      <button type="button" className="plain-button" onClick={()=>{go(today.slice(0,7));choose(today);}}>{text.today}</button>
+      <button type="button" className="plain-button" onClick={selectToday}>{text.today}</button>
     </div>
   </div>;
 }
