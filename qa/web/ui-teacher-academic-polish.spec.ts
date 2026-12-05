@@ -282,15 +282,33 @@ test("Teacher homework and evaluation editors keep saved content and explicit pu
     await participation.selectOption("5");
     await evaluationPage.getByRole("textbox",{name:"Stärken",exact:true}).fill("QA reviewed strengths");
     await captureAcademicState(evaluationPage,browserName,"teacher","de","light","evaluation-rating-selected",participation);
-    await evaluationPage.getByRole("button",{name:"Entwurf speichern",exact:true}).click();
-    await expect(evaluationPage.getByRole("status").filter({hasText:"Beurteilung gespeichert."})).toBeVisible({timeout:25_000});
-    await evaluationPage.getByRole("button",{name:"Veröffentlichung prüfen",exact:true}).click();
+    // Reproduce the stale snapshot race deterministically: hold only the real
+    // post-save detail GET, not the PATCH or its authorization/result.
+    let releaseRead!:()=>void;
+    const readGate=new Promise<void>(resolve=>{releaseRead=resolve;});
+    const detailRoute=`**/api/v1/academics/evaluations/${evaluation.id}`;
+    await evaluationPage.route(detailRoute,async route=>{
+      if(route.request().method()==="GET")await readGate;
+      await route.continue();
+    });
+    const review=evaluationPage.getByRole("button",{name:"Veröffentlichung prüfen",exact:true});
+    try{
+      await evaluationPage.getByRole("button",{name:"Entwurf speichern",exact:true}).click();
+      await expect(evaluationPage.getByRole("status").filter({hasText:"Beurteilung gespeichert."})).toBeVisible({timeout:25_000});
+      await expect(review).toBeDisabled();
+    }finally{releaseRead();}
+    await expect(review).toBeEnabled({timeout:25_000});
+    await review.click();
+    const reviewPanel=evaluationPage.locator("form.notice").filter({has: evaluationPage.getByRole("heading",{name:"Veröffentlichung prüfen",exact:true})});
+    await expect(reviewPanel.getByText("QA reviewed strengths",{exact:true})).toBeVisible();
+    await expect(reviewPanel.getByText("5 / 5",{exact:true})).toHaveCount(2);
+    await expect(reviewPanel.getByText("QA original strengths",{exact:true})).toHaveCount(0);
     const publish=evaluationPage.getByRole("button",{name:"Beurteilung veröffentlichen",exact:true});
     await expectReadablePublishAction(publish);
     await captureAcademicState(evaluationPage,browserName,"teacher","de","light","evaluation-publication-review",publish);
     const report=`/academics/reports/students/${ids.ahmed}?from=${clock.startsOn}&to=${clock.day}`;
     expect((await fixtureApi(school,report,{token:parent})).payload.data.sources.some((entry:{resourceId:string})=>entry.resourceId===evaluation.id)).toBe(false);
-    await publish.click();
+    await publish.click({timeout:15_000});
     await expect(evaluationPage.getByRole("status").filter({hasText:"Beurteilung veröffentlicht."})).toBeVisible({timeout:25_000});
     const result=(await fixtureApi(school,`/academics/evaluations/${evaluation.id}?childId=${ids.ahmed}`,{token:parent})).payload.data;
     expect(result.participation).toBe(5);
