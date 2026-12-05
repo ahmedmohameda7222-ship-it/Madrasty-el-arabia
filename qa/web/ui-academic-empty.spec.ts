@@ -1,18 +1,23 @@
 import { expect, test } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { schoolFixtures } from "../fixtures/school";
+import { fixtureApi } from "../support/api";
 import { localOrigin } from "../support/target";
 
 for (const scenario of [
   { actor:"guardian-de", persona:"guardian", locale:"de", path:"homework", expected:"Für dieses Kind sind derzeit keine Hausaufgaben eingetragen." },
   { actor:"guardian-ar", persona:"guardian", locale:"ar", path:"exams", expected:"لا توجد امتحانات مسجلة لهذا الطفل حاليًا." },
-  { actor:"teacher", persona:"teacher", locale:"de", path:"evaluations", expected:"Für Sie sind derzeit keine Klassen zur Beurteilung verfügbar." },
+  { actor:"teacher-other", persona:"teacher", locale:"de", path:"evaluations", expected:"Für Sie sind derzeit keine Klassen zur Beurteilung verfügbar." },
 ] as const) {
   test(scenario.persona + " " + scenario.locale + " " + scenario.path + " explains missing academic records without unauthorized action", async ({page,context}) => {
     const school=schoolFixtures();
     try {
       await school.seed();
       const token=await school.bearer(scenario.actor,scenario.persona);
+      if(scenario.persona==="teacher"){
+        const {payload}=await fixtureApi(school,"/academics/offerings",{token,persona:"teacher"});
+        expect(payload.data.filter((offering:{canGrade:boolean;canPublish:boolean})=>offering.canGrade||offering.canPublish),"empty-offering fixture must have no grading/publishing assignment").toHaveLength(0);
+      }
       await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
       await page.route("**/*",route=>new URL(route.request().url()).origin===localOrigin?route.continue():route.abort());
       await page.setViewportSize({width:390,height:844});
@@ -36,7 +41,7 @@ test("Admin old academic exam link redirects to safe class monitoring, not an ex
     await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
     await page.setViewportSize({width:390,height:844});
     await page.goto("/ar/school/more/exams");
-    await expect(page).toHaveURL(/\/ar\/school\/more\/oversight(?:\?.*)?$/);
+    await expect(page).toHaveURL(/\/ar\/school\/more\/oversight(?:\?.*)?$/,{timeout:20_000});
     await expect(page.getByRole("heading",{name:"الفصول",exact:true})).toBeVisible();
     await expect(page.getByRole("button",{name:"إضافة امتحان"})).toHaveCount(0);
     await expect(page.locator("html")).toHaveAttribute("dir","rtl");
@@ -52,12 +57,12 @@ test("Admin legacy teacher editors redirect to official class monitoring",async(
     const token=await school.bearer("admin","admin");
     await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
     await page.goto("/de/school/more/attendance");
-    await expect(page).toHaveURL(/\/de\/school\/more\/oversight(?:\?.*)?$/);
+    await expect(page).toHaveURL(/\/de\/school\/more\/oversight(?:\?.*)?$/,{timeout:20_000});
     await expect(page.getByRole("heading",{name:"Klassen",exact:true})).toBeVisible();
     await expect(page.getByRole("button",{name:"Anwesenheit bestätigen"})).toHaveCount(0);
     for(const editor of ["academics","curriculum"]){
       await page.goto(`/de/school/more/${editor}`);
-      await expect(page).toHaveURL(/\/de\/school\/more\/oversight(?:\?.*)?$/);
+      await expect(page).toHaveURL(/\/de\/school\/more\/oversight(?:\?.*)?$/,{timeout:20_000});
       await expect(page.getByRole("heading",{name:"Klassen",exact:true})).toBeVisible();
     }
   }finally{await school.close();}

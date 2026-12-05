@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import {mkdirSync,writeFileSync} from "node:fs";
 import {expect,test} from "@playwright/test";
 import {schoolFixtures} from "../fixtures/school";
@@ -54,7 +55,7 @@ for(const scenario of [
     }finally{
       mkdirSync("qa-artifacts/performance",{recursive:true});
       writeFileSync("qa-artifacts/performance/navigation-"+scenario.persona+"-"+testInfo.project.name+".json",JSON.stringify({
-        head:process.env.GITHUB_SHA??"local",environment:"isolated synthetic QA (Next dev)",viewport:390,scenario,samples,api,errors
+        head:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),eventSha:process.env.GITHUB_SHA??null,environment:"isolated synthetic QA (Next dev)",viewport:390,scenario,samples,api,errors
       },null,2)+"\n");
       await school.close();
     }
