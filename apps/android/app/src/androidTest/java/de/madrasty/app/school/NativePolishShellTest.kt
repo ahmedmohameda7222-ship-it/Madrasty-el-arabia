@@ -6,6 +6,8 @@ import android.graphics.Bitmap
 import android.os.Environment
 import android.provider.MediaStore
 import android.view.KeyEvent
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -18,8 +20,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -34,6 +38,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import de.madrasty.app.R
+import de.madrasty.app.academics.EvaluationScale
 import de.madrasty.app.academics.ScoreField
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.identity.SchoolNavigation
@@ -79,6 +84,28 @@ class NativePolishShellTest {
             }
         }
         compose.runOnIdle { assertEquals(expected, actual) }
+    }
+
+    @Test
+    fun teacherEvaluationChoicesWrapAtMobileWidthAndKeepSingleSelection() {
+        compose.setContent {
+            var score by remember { mutableStateOf<Int?>(null) }
+            InterfaceLanguageProvider("de", {}) {
+                SchoolTheme(darkMode = false) {
+                    Column(Modifier.width(280.dp)) {
+                        EvaluationScale(R.string.evaluation_participation, score, "de", teacher = true) { score = it }
+                    }
+                }
+            }
+        }
+
+        val first = compose.onNodeWithText("1", substring = false)
+        val second = compose.onNodeWithText("2", substring = false)
+        assertEquals(first.fetchSemanticsNode().boundsInRoot.top, second.fetchSemanticsNode().boundsInRoot.top)
+        assertTrue(compose.onNodeWithText("5", substring = false).fetchSemanticsNode().boundsInRoot.top > first.fetchSemanticsNode().boundsInRoot.top)
+        compose.onNodeWithText("Offen", substring = false).assertIsSelected()
+        second.performClick().assertIsSelected()
+        compose.onNodeWithText("Offen", substring = false).performClick().assertIsSelected()
     }
 
     @Test

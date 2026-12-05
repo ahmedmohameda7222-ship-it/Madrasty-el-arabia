@@ -3,6 +3,7 @@ package de.madrasty.app.academics
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -150,7 +151,7 @@ private fun EvaluationDraftForm(
             }
         }
     }
-    EvaluationFieldsEditor(fields,language){fields=it}
+    EvaluationFieldsEditor(fields,language,model.session?.actor?.persona==Persona.Teacher){fields=it}
     Submit(fields.title.isNotBlank()&&timetableDate(from)&&timetableDate(until)&&from<=until&&pupil!=null,R.string.evaluation_save){
         val body=fields.body().put("periodStart",from).put("periodEnd",until)
         val record=if(item==null)model.schoolCommand(attempts,"/academics/evaluations","POST",body.put("offeringId",offering).put("studentId",pupil))
@@ -161,23 +162,27 @@ private fun EvaluationDraftForm(
 }
 
 @Composable
-private fun EvaluationFieldsEditor(value:EvaluationFields,language:String,change:(EvaluationFields)->Unit){
+private fun EvaluationFieldsEditor(value:EvaluationFields,language:String,teacher:Boolean,change:(EvaluationFields)->Unit){
     Field(R.string.evaluation_label,value.title){change(value.copy(title=it.take(200)))}
-    EvaluationScale(R.string.evaluation_participation,value.participation,language){change(value.copy(participation=it))}
-    EvaluationScale(R.string.evaluation_understanding,value.understanding,language){change(value.copy(understanding=it))}
-    EvaluationScale(R.string.evaluation_preparation,value.preparation,language){change(value.copy(preparation=it))}
+    EvaluationScale(R.string.evaluation_participation,value.participation,language,teacher){change(value.copy(participation=it))}
+    EvaluationScale(R.string.evaluation_understanding,value.understanding,language,teacher){change(value.copy(understanding=it))}
+    EvaluationScale(R.string.evaluation_preparation,value.preparation,language,teacher){change(value.copy(preparation=it))}
     AcademicLongField(R.string.evaluation_strengths,value.strengths,6000){change(value.copy(strengths=it))}
     AcademicLongField(R.string.evaluation_improvements,value.improvements,6000){change(value.copy(improvements=it))}
 }
 
 @Composable
-private fun EvaluationScale(label:Int,value:Int?,language:String,change:(Int?)->Unit){
+internal fun EvaluationScale(label:Int,value:Int?,language:String,teacher:Boolean,change:(Int?)->Unit){
     val number=NumberFormat.getIntegerInstance(Locale.forLanguageTag(language))
     Text(stringResource(label))
-    FilterChip(value==null,onClick={change(null)},label={Text(stringResource(R.string.evaluation_unfilled))})
-    for(score in 1..5){
-        FilterChip(value==score,onClick={change(score)},label={Text(number.format(score))})
+    val choices: @Composable () -> Unit = {
+        FilterChip(value==null,onClick={change(null)},label={Text(stringResource(R.string.evaluation_unfilled))})
+        for(score in 1..5){
+            FilterChip(value==score,onClick={change(score)},label={Text(number.format(score))})
+        }
     }
+    if (teacher) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { choices() }
+    else choices()
 }
 
 @Composable
@@ -257,7 +262,7 @@ private fun EvaluationReview(
     HorizontalDivider()
     Text(stringResource(R.string.evaluation_review),style=MaterialTheme.typography.titleMedium)
     if(!reviewed){
-        EvaluationFieldsEditor(fields,language){fields=it}
+        EvaluationFieldsEditor(fields,language,model.session?.actor?.persona==Persona.Teacher){fields=it}
         AcademicLongField(R.string.evaluation_reason,reason,500){reason=it}
         TextButton(enabled=fields.complete&&reason.isNotBlank()&&base==revision,onClick={reviewed=true}){
             Text(stringResource(R.string.evaluation_review))

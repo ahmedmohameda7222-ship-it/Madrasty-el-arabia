@@ -3,6 +3,7 @@ package de.madrasty.app.academics
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -182,9 +183,13 @@ private fun ExamDraftForm(model:IdentityViewModel,offering:String,item:JSONObjec
     Field(R.string.exam_date,draft.date){draft=draft.copy(date=it.take(10))}
     Field(R.string.exam_time,draft.time){draft=draft.copy(time=it.take(5))}
     Text(stringResource(R.string.exam_kind))
-    for(kind in listOf("oral","written")){
-        FilterChip(draft.kind==kind,onClick={draft=draft.copy(kind=kind)},label={Text(stringResource(examKindLabel(kind)))})
+    val kinds: @Composable () -> Unit = {
+        for(kind in listOf("oral","written")){
+            FilterChip(draft.kind==kind,onClick={draft=draft.copy(kind=kind)},label={Text(stringResource(examKindLabel(kind)))})
+        }
     }
+    if (model.session?.actor?.persona == Persona.Teacher) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { kinds() }
+    else kinds()
     ScoreField(R.string.academic_maximum,draft.maximum){draft=draft.copy(maximum=it)}
     Submit(draft.title.isNotBlank()&&timetableDate(draft.date)&&validClock(draft.time)&&maximum!=null&&maximum>BigDecimal.ZERO&&maximum<=examMaximum){
         val body=JSONObject().put("title",draft.title.trim()).put("date",draft.date).put("time",draft.time.takeIf(String::isNotBlank)?:JSONObject.NULL)
