@@ -112,6 +112,9 @@
   /* Do not stack two sticky action bars. Once every row is saved, the existing
      approval transition becomes the one emphasized action, with explicit confirmation. */
   .school-shell[data-persona="teacher"] .teacher-attendance-sheet[data-approval-ready="true"] .attendance-save-actions { position: static; }
+  .school-shell[data-persona="teacher"] .teacher-attendance-sheet[data-approval-ready="true"] .attendance-save-actions:not(:has(button:enabled)) { display: none; }
+  /* Keep the scroll content below the floating navigation paint layer. */
+  .school-shell[data-persona="teacher"][data-platform="ios"] .school-content:has(.teacher-attendance-sheet) { isolation: isolate; }
   .school-shell[data-persona="teacher"] .teacher-attendance-sheet[data-approval-ready="true"] .attendance-approval-actions {
     position: sticky;
     z-index: 1;

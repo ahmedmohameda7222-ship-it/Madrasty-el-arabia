@@ -150,7 +150,10 @@ test("Teacher resolves a live attendance conflict and confirms approval above th
     await row.getByRole("radio",{name:"Verspätet eingetroffen",exact:true}).check();
     await row.getByRole("button",{name:"Tatsächliche Ankunft bestätigen",exact:true}).click();
     const arrival=row.getByRole("button",{name:"Tatsächliche Ankunft erfassen",exact:true});
+    await expect(page.locator(".teacher-attendance-sheet")).toHaveAttribute("data-approval-ready","true");
+    await expect(page.locator(".attendance-save-actions")).toBeHidden();
     await capture("attendance-arrival-review",arrival);
+    await nav.getByRole("link",{name:"Kalender"}).click({trial:true});
     await arrival.click();
     await expect.poll(async()=>(await fixtureApi(school,path,actor)).payload.data.rows.find((entry:{studentId:string})=>entry.studentId===ids.ahmed)?.status,{timeout:25_000}).toBe("late");
     const approve=page.getByRole("button",{name:"Anwesenheit freigeben",exact:true});
@@ -158,6 +161,8 @@ test("Teacher resolves a live attendance conflict and confirms approval above th
     await approve.click();
     const confirm=page.getByRole("button",{name:"Endgültige Anwesenheit bestätigen",exact:true});
     await capture("attendance-approval-review",confirm);
+    await expect(page.locator(".attendance-save-actions")).toBeHidden();
+    await nav.getByRole("link",{name:"Kalender"}).click({trial:true});
     await expect(approve).toHaveCount(0);
     await expect.poll(async()=>{
       const [action,bar]=await Promise.all([confirm.boundingBox(),nav.boundingBox()]);
