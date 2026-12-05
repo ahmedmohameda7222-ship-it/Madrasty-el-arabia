@@ -1,8 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { setUpCalendar } from "../fixtures/calendar";
 import { schoolClock } from "../fixtures/clock";
 import { schoolFixtures } from "../fixtures/school";
+import { fixtureApi } from "../support/api";
 import { localOrigin } from "../support/target";
 
 test.use({
@@ -11,6 +13,52 @@ test.use({
   hasTouch: true,
   reducedMotion: "reduce",
   colorScheme: "light",
+});
+
+test("Teacher iPhone roster saves above the tab bar and keeps navigation tappable", async ({ page, context }) => {
+  test.setTimeout(120_000);
+  const school = schoolFixtures();
+  try {
+    await school.seed();
+    const { apple, ids } = await setUpCalendar(school, await school.bearer("admin", "admin"));
+    const teacher = await school.bearer("teacher", "teacher");
+    const day = schoolClock.nextMonth + "-23";
+    const path = `/attendance/classes/${apple.id}/days/${day}`;
+    const actor = { token: teacher, persona: "teacher" } as const;
+    const sheet = await fixtureApi(school, `${path}/open`, { ...actor, method: "POST", key: `${school.run}.iphone-roster.${day}` });
+    const pupil = sheet.payload.data.rows.find((row: { studentId: string }) => row.studentId === ids.omar);
+    expect(pupil).toBeTruthy();
+    await context.addCookies([
+      { name: "madrasty-session", value: teacher, url: localOrigin, httpOnly: true, sameSite: "Lax" },
+      { name: "madrasty-csrf", value: randomUUID().replaceAll("-", "") + randomUUID().replaceAll("-", ""), url: localOrigin, sameSite: "Lax" },
+    ]);
+    await page.goto(`/de/school/attendance?date=${day}&class=${apple.id}`);
+    const row = page.getByRole("combobox", { name: pupil.displayName, exact: true });
+    await expect(row).toBeEnabled({ timeout: 25_000 });
+    const nextMark = await row.inputValue() === "present" ? "absent_unexcused" : "present";
+    await row.selectOption(nextMark);
+    await row.blur();
+    await page.getByRole("main").evaluate(main => {
+      main.scrollTop += 48;
+    });
+    const save = page.getByRole("button", { name: "Entwurf speichern", exact: true });
+    await expect(save).toBeEnabled();
+    const nav = page.locator(".school-nav");
+    const scrollClearance = await page.getByRole("main").evaluate(main => getComputedStyle(main).scrollPaddingBlockEnd);
+    await expect(page.locator(".attendance-save-actions")).toHaveCSS("bottom", scrollClearance);
+    await expect.poll(async () => {
+      const [action, bar] = await Promise.all([save.boundingBox(), nav.boundingBox()]);
+      return !!action && !!bar && action.y + action.height <= bar.y;
+    }).toBe(true);
+    await nav.getByRole("link", { name: "Kalender" }).click({ trial: true });
+    await save.click();
+    await expect.poll(async () => {
+      const latest = await fixtureApi(school, path, actor);
+      return latest.payload.data.rows.find((item: { studentId: string }) => item.studentId === ids.omar)?.status;
+    }, { timeout: 15_000 }).toBe(nextMark);
+  } finally {
+    await school.close();
+  }
 });
 
 test("Teacher attendance keeps a full-size class selector and existing open-sheet action", async ({ page, context, browserName }) => {
@@ -36,6 +84,9 @@ test("Teacher attendance keeps a full-size class selector and existing open-shee
       await open.scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${directory}/attendance-open-action-${stage}.png`, animations: "disabled" });
     }
+    const secondary = page.locator(".teacher-attendance-links > a");
+    const [drafts, history] = await Promise.all([secondary.first().boundingBox(), secondary.last().boundingBox()]);
+    expect(history!.y).toBeGreaterThanOrEqual(drafts!.y + drafts!.height);
     expect((await classes.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   } finally {
     await school.close();

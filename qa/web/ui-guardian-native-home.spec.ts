@@ -33,8 +33,12 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
     }
 
     await openChild.click();
+    await expect.poll(() => {
+      const current = new URL(page.url());
+      return current.pathname === "/de/school/children" && current.searchParams.get("child") === id;
+    }, { timeout: 20_000 }).toBe(true);
     const actions = main.locator(".guardian-child-panel a");
-    await expect(actions).toHaveCount(14);
+    await expect(actions).toHaveCount(14, { timeout: 15_000 });
     if (stage === "before" || stage === "after") {
       await page.screenshot({ path: `${directory}/children-selected-${stage}.png`, animations: "disabled" });
       await actions.last().scrollIntoViewIfNeeded();
