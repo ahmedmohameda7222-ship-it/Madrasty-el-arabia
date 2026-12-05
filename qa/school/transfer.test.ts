@@ -5,6 +5,12 @@ import { setUpCalendar } from "../fixtures/calendar";
 import { schoolFixtures } from "../fixtures/school";
 import { fixtureApi } from "../support/api";
 
+function shiftDays(day: string, days: number) {
+  const date = new Date(`${day}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
 test("a dated transfer preserves the old class", async () => {
   const school = schoolFixtures();
   try {
@@ -14,7 +20,9 @@ test("a dated transfer preserves the old class", async () => {
     const read = async () => enrollmentSchema.array().parse((await fixtureApi(school, historyPath, { token: admin })).payload.data);
     const original = (await read()).find((item) => item.classId === berry.id);
     assert.ok(original);
-    const effectiveDate = "2026-11-30";
+    // Use a date strictly inside the enrollment so the original history is preserved.
+    const effectiveDate = shiftDays(original.effectiveFrom, 1);
+    assert.ok(effectiveDate < original.effectiveUntil);
     const reason = "Private synthetic transfer note";
     const action = { token: admin, persona: "admin", method: "POST", key: `${school.run}.transfer-other`,
       body: { effectiveDate, toClassId: apple.id, reason, revision: original.revision } } as const;
@@ -33,13 +41,13 @@ test("a reviewed rollover preserves history and replay does not create a second 
   const school = schoolFixtures();
   try {
     const admin = await school.bearer("admin", "admin");
-    const { ids, command } = await setUpCalendar(school, admin);
+    const { ids, command, year } = await setUpCalendar(school, admin);
     const weekdays = [1, 2, 3, 4, 5];
     const source = await command("/school/years", "rollover-source", {
-      startsOn: "2027-01-01", endsExclusive: "2027-07-01", teachingWeekdays: weekdays, state: "active",
+      startsOn: year.endsExclusive, endsExclusive: shiftDays(year.endsExclusive, 180), teachingWeekdays: weekdays, state: "active",
     });
     const target = await command("/school/years", "rollover-target", {
-      startsOn: "2027-07-01", endsExclusive: "2028-01-01", teachingWeekdays: weekdays, state: "draft",
+      startsOn: source.endsExclusive, endsExclusive: shiftDays(source.endsExclusive, 180), teachingWeekdays: weekdays, state: "draft",
     });
     const createClass = (yearId: string, code: string) => command("/school/classes", code, {
       yearId, code, nameAr: "فصل الترحيل", nameDe: "QA-Versetzung", capacity: 5,
