@@ -55,12 +55,13 @@ test("language switch keeps selected import file and unsaved column mapping",asy
     await importPage.goto("/de/school/students/import");
     expect((await historyResponse).ok()).toBeTruthy();
     const csv="childKey,childName,guardianKey,guardianName,email,communicationLocale\nC1,QA Child,G1,QA Parent,qa@example.invalid,de";
+    await expect(importPage.locator('input[type="file"]')).toBeEnabled();
     await importPage.locator('input[type="file"]').setInputFiles({name:"language-draft.csv",mimeType:"text/csv",buffer:Buffer.from(csv)});
-    await expect(importPage.getByRole("button",{name:"language-draft.csv"})).toBeVisible();
+    await expect(importPage.locator(".family-file-name").filter({hasText:"language-draft.csv"})).toBeVisible();
     await importPage.evaluate(()=>{(window as Window & {languageTestSentinel?:boolean}).languageTestSentinel=true;});
     await toggle(importPage,"ar");
     expect(await importPage.evaluate(()=>(window as Window & {languageTestSentinel?:boolean}).languageTestSentinel)).toBe(true);
-    await expect(importPage.getByRole("button",{name:"language-draft.csv"})).toBeVisible();
+    await expect(importPage.locator(".family-file-name").filter({hasText:"language-draft.csv"})).toBeVisible();
     expect(await importPage.locator('input[type="file"]').evaluate((el:HTMLInputElement)=>el.files?.[0]?.name)).toBe("language-draft.csv");
     await toggle(importPage,"de");
     await importPage.getByRole("button",{name:"Datei hochladen",exact:true}).click();

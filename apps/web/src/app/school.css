@@ -809,3 +809,9 @@ html[lang="de"] .route-loading-ar, html[lang="ar"] .route-loading-de { display: 
 /* Contextual thread actions live in the header, never in the message viewport. */
 .comms-thread-options-trigger { min-inline-size:44px; min-block-size:44px; }
 .calendar-agenda-title { margin:4px 0 0; font-size:1.05rem; line-height:1.4; }
+
+.family-import .family-file-picker{position:relative;display:flex;align-items:center;justify-content:center;min-block-size:44px;overflow:hidden;text-align:center;cursor:pointer}
+.family-import .family-file-picker input[type=file]{position:absolute;inset:0;inline-size:100%;block-size:100%;opacity:0;cursor:pointer;margin:0;padding:0}
+.family-import .family-file-picker:focus-within{outline:2px solid currentColor;outline-offset:2px}
+.family-import .family-file-picker:has(input:disabled){opacity:.6;cursor:default}
+.family-import .family-file-name{overflow-wrap:anywhere;min-inline-size:0}
