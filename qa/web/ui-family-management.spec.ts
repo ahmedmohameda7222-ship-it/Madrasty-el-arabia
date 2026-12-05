@@ -5,6 +5,8 @@ import {localOrigin} from "../support/target";
 import {fixtureApi} from "../support/api";
 for(const locale of ["de","ar"] as const)for(const width of [320,390,430])for(const colorScheme of ["light","dark"] as const){
  test(`family mobile ${locale} ${width} ${colorScheme}`,async({page,context})=>{
+  // This scenario includes creation, a full wizard, import, reloads and screenshots.
+  test.setTimeout(120_000);
   const school=schoolFixtures();try{
    await school.seed();const token=await school.bearer("admin","admin");
    const name="QA Family "+locale+" "+width+" "+colorScheme+" "+crypto.randomUUID().slice(0,6);

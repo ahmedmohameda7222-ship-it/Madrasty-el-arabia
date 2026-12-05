@@ -265,15 +265,11 @@ test("mobile chat composer keeps media actions collapsed until requested",async(
       {locale:"de",width:390,attach:"Anhang hinzufügen",voice:"Sprachnachricht aufnehmen",send:"Senden",permission:"Erlaube den Zugriff auf das Mikrofon",actions:["Foto auswählen","Foto aufnehmen","Audio aufnehmen"]},
       {locale:"ar",width:320,attach:"إضافة مرفق",voice:"تسجيل رسالة صوتية",send:"إرسال",permission:"اسمح بالميكروفون",actions:["اختيار صورة","تصوير","سجّل صوت"]},
     ] as const){
-      // Each locale gets a new document and audio context, not a reused WebKit page.
+      // Isolate both hardware boundaries. Headless WebKit may deny AudioContext
+      // construction before getUserMedia, or recreate the native MediaDevices wrapper.
+      // Keep the real capture/controller path and verify its request and cleanup.
       const page=await context.newPage();
       try {
-      await page.addInitScript(()=>{
-        Object.defineProperty(navigator.mediaDevices,"getUserMedia",{configurable:true,value:async()=>{
-          document.documentElement.dataset.qaMicrophone="requested";
-          throw new DOMException("QA permission denied","NotAllowedError");
-        }});
-      });
       await page.setViewportSize({width:scenario.width,height:844});
       await page.goto("/"+scenario.locale+"/school/messages?thread="+thread);
       await expect(page.locator("html")).toHaveAttribute("lang",scenario.locale);
@@ -284,18 +280,28 @@ test("mobile chat composer keeps media actions collapsed until requested",async(
       const send=composer.getByRole("button",{name:scenario.send,exact:true});
       await expect(mic).toBeEnabled();
       await expect(send).toHaveCount(0);
-      // The stub is installed before every document loads, including locale redirects.
+      await page.evaluate(()=>{
+        const state={opened:0,requests:0,closed:0,constraints:null as MediaStreamConstraints|null};
+        Object.defineProperty(window,"__qaDeniedMicrophone",{configurable:true,value:state});
+        const mediaDevices={getUserMedia:async(constraints:MediaStreamConstraints)=>{
+          state.requests++;state.constraints=constraints;
+          throw new DOMException("QA permission denied","NotAllowedError");
+        }};
+        class DeniedAudioContext {
+          sampleRate=48000;
+          constructor(){state.opened++;}
+          resume(){return Promise.resolve();}
+          close(){state.closed++;return Promise.resolve();}
+        }
+        Object.defineProperty(navigator,"mediaDevices",{configurable:true,value:mediaDevices});
+        Object.defineProperty(window,"AudioContext",{configurable:true,value:DeniedAudioContext});
+        if(navigator.mediaDevices!==mediaDevices || window.AudioContext!==DeniedAudioContext as unknown as typeof AudioContext)
+          throw new Error("QA hardware boundary was not installed");
+      });
       await mic.click();
-      try {
-        await expect(page.locator("html")).toHaveAttribute("data-qa-microphone","requested");
-      } catch (error) {
-        console.error("Microphone request diagnostic", scenario.locale, await page.evaluate(()=>({
-          url: location.href, secure: isSecureContext, audioContext: typeof AudioContext,
-          mediaDevices: typeof navigator.mediaDevices, getUserMedia: typeof navigator.mediaDevices?.getUserMedia,
-          alerts: [...document.querySelectorAll(".comms-composer [role=alert]")].map(node=>node.textContent),
-        })));
-        throw error;
-      }
+      await expect.poll(()=>page.evaluate(()=>(window as Window & {__qaDeniedMicrophone?:unknown}).__qaDeniedMicrophone)).toEqual({
+        opened:1,requests:1,closed:1,constraints:{audio:{channelCount:1},video:false},
+      });
       await expect(composer.getByRole("alert")).toContainText(scenario.permission);
       await expect(mic).toBeEnabled();
       await input.fill("QA unsent draft");
