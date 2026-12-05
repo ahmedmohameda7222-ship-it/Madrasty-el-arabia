@@ -7,6 +7,7 @@ import { SchoolHeader } from "@/ui/Shell";
 import { RecoveryLink } from "@/features/identity/SecurityForms";
 import {safeSchoolResourceReturn} from "@/features/school/resourceDestination";
 import { SignInForm } from "@/features/identity/SessionControls";
+import { OptionalInstallLink } from "@/features/identity/OptionalInstallLink";
 
 export default async function SignIn({ params, searchParams }: {
   params: Promise<{ locale: Locale }>;
@@ -30,6 +31,7 @@ export default async function SignIn({ params, searchParams }: {
         : "Öffnen Sie den Link in der App auf dem ursprünglichen Gerät oder melden Sie sich hier an."}</p>}
       <SignInForm locale={locale} destination={destination} refreshable={refreshable} />
       <RecoveryLink locale={locale} />
+      <OptionalInstallLink locale={locale} />
     </main>
   );
 }

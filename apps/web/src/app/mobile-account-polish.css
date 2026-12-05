@@ -34,3 +34,8 @@
     }
   }
 }
+
+/* Hide installation affordances before client hydration in installed PWAs. */
+@media (display-mode: standalone) {
+  .optional-install-link { display: none; }
+}

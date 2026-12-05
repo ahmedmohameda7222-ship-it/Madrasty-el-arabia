@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { schoolFixtures } from "../fixtures/school";
-import { fixtureEmail } from "../support/target";
+import { fixtureEmail, localOrigin } from "../support/target";
 
 for (const scenario of [
   { locale: "de", button: "Anmelden", message: "E-Mail-Adresse oder Passwort ist falsch." },
@@ -30,3 +30,27 @@ for (const scenario of [
     }
   });
 }
+
+test("signed-out PWA launch skips installation prompts in standalone mode",async({page})=>{
+  await page.addInitScript(()=>Object.defineProperty(navigator,"standalone",{configurable:true,value:true}));
+  await page.goto("/de");
+  await expect(page).toHaveURL(/\/de\/account\/sign-in$/);
+  await expect(page.locator('input[name="email"]')).toBeVisible();
+  await expect(page.locator('input[name="password"]')).toBeVisible();
+  await expect(page.getByRole("button",{name:"Anmelden",exact:true})).toBeEnabled();
+  await expect(page.getByRole("link",{name:"App installieren"})).toHaveCount(0);
+});
+
+test("valid guardian session launches directly into Home without sign-in",async({page,context})=>{
+  test.setTimeout(90_000);
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    const token=await school.bearer("guardian-de","guardian");
+    await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await page.goto("/de");
+    await expect(page).toHaveURL(/\/de\/school\/home$/);
+    await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","guardian");
+    await expect(page.locator('input[name="password"]')).toHaveCount(0);
+  }finally{await school.close();}
+});
