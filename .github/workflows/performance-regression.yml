@@ -60,7 +60,7 @@ jobs:
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
           pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/performance/api-baseline.test.ts
-          pnpm qa:web --project=${{ matrix.browser }} ui-performance.spec.ts ui-navigation-pending.spec.ts ui-work-queues-ready.spec.ts
+          pnpm qa:web --project=${{ matrix.browser }} ui-sign-in-errors.spec.ts ui-performance.spec.ts ui-navigation-pending.spec.ts ui-work-queues-ready.spec.ts
           if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/parent-teacher-native-ui-polish' }}" == "true" ]]; then
             POLISH_CAPTURE_STAGE=after pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 ui-guardian-learning-polish.spec.ts ui-parent-teacher-polish.spec.ts ui-teacher-academic-polish.spec.ts ui-teacher-attendance-polish.spec.ts
           fi
