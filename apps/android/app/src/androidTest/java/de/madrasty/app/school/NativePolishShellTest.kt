@@ -159,7 +159,11 @@ class NativePolishShellTest {
         capture("scope-sheet")
 
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodesWithText("QA Child Two", substring = true).fetchSemanticsNodes().isEmpty()
+        }
         secondOption.assertDoesNotExist()
+        compose.onNodeWithText("QA Child One", substring = true).assertIsDisplayed()
         compose.onNodeWithText("QA Children").assertIsDisplayed()
         trigger.performClick()
         secondOption.assertHeightIsAtLeast(48.dp)

@@ -249,7 +249,8 @@ test("a touch long press exposes message actions and copies the actual message t
 });
 
 
-test("mobile chat composer keeps media actions collapsed until requested",async({page,context})=>{
+test("mobile chat composer keeps media actions collapsed until requested",async({context})=>{
+  test.setTimeout(120_000);
   const school=schoolFixtures();
   try{
     await school.seed();
@@ -264,8 +265,18 @@ test("mobile chat composer keeps media actions collapsed until requested",async(
       {locale:"de",width:390,attach:"Anhang hinzufügen",voice:"Sprachnachricht aufnehmen",send:"Senden",permission:"Erlaube den Zugriff auf das Mikrofon",actions:["Foto auswählen","Foto aufnehmen","Audio aufnehmen"]},
       {locale:"ar",width:320,attach:"إضافة مرفق",voice:"تسجيل رسالة صوتية",send:"إرسال",permission:"اسمح بالميكروفون",actions:["اختيار صورة","تصوير","سجّل صوت"]},
     ] as const){
+      // Each locale gets a new document and audio context, not a reused WebKit page.
+      const page=await context.newPage();
+      try {
+      await page.addInitScript(()=>{
+        Object.defineProperty(navigator.mediaDevices,"getUserMedia",{configurable:true,value:async()=>{
+          document.documentElement.dataset.qaMicrophone="requested";
+          throw new DOMException("QA permission denied","NotAllowedError");
+        }});
+      });
       await page.setViewportSize({width:scenario.width,height:844});
       await page.goto("/"+scenario.locale+"/school/messages?thread="+thread);
+      await expect(page.locator("html")).toHaveAttribute("lang",scenario.locale);
       const composer=page.locator(".comms-composer");
       const input=composer.locator("textarea");
       await expect(input).toBeVisible();
@@ -273,15 +284,18 @@ test("mobile chat composer keeps media actions collapsed until requested",async(
       const send=composer.getByRole("button",{name:scenario.send,exact:true});
       await expect(mic).toBeEnabled();
       await expect(send).toHaveCount(0);
-      // Exercise the real record entry point without accessing a physical microphone.
-      await page.evaluate(()=>{
-        Object.defineProperty(navigator.mediaDevices,"getUserMedia",{configurable:true,value:async()=>{
-          document.documentElement.dataset.qaMicrophone="requested";
-          throw new DOMException("QA permission denied","NotAllowedError");
-        }});
-      });
+      // The stub is installed before every document loads, including locale redirects.
       await mic.click();
-      await expect(page.locator("html")).toHaveAttribute("data-qa-microphone","requested");
+      try {
+        await expect(page.locator("html")).toHaveAttribute("data-qa-microphone","requested");
+      } catch (error) {
+        console.error("Microphone request diagnostic", scenario.locale, await page.evaluate(()=>({
+          url: location.href, secure: isSecureContext, audioContext: typeof AudioContext,
+          mediaDevices: typeof navigator.mediaDevices, getUserMedia: typeof navigator.mediaDevices?.getUserMedia,
+          alerts: [...document.querySelectorAll(".comms-composer [role=alert]")].map(node=>node.textContent),
+        })));
+        throw error;
+      }
       await expect(composer.getByRole("alert")).toContainText(scenario.permission);
       await expect(mic).toBeEnabled();
       await input.fill("QA unsent draft");
@@ -302,6 +316,7 @@ test("mobile chat composer keeps media actions collapsed until requested",async(
       await expect(input).toHaveValue("QA unsent draft");
       for(const action of scenario.actions)await expect(composer.getByRole("button",{name:action,exact:true})).toBeHidden();
       expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+      } finally { await page.close(); }
     }
   }finally{await school.close();}
 });

@@ -15,7 +15,7 @@ test.use({
   colorScheme: "light",
 });
 
-test("Teacher iPhone roster saves above the tab bar and keeps navigation tappable", async ({ page, context }) => {
+test("Teacher iPhone roster saves above the tab bar and keeps navigation tappable", async ({ page, context, browserName }) => {
   test.setTimeout(120_000);
   const school = schoolFixtures();
   try {
@@ -51,11 +51,20 @@ test("Teacher iPhone roster saves above the tab bar and keeps navigation tappabl
       return !!action && !!bar && action.y + action.height <= bar.y;
     }).toBe(true);
     await nav.getByRole("link", { name: "Kalender" }).click({ trial: true });
+    const stage = process.env.POLISH_CAPTURE_STAGE;
+    const directory = `qa-artifacts/parent-teacher-polish/teacher/ios-${browserName}/de/light`;
+    if (stage === "before" || stage === "after") {
+      mkdirSync(directory, { recursive: true });
+      await page.screenshot({ path: `${directory}/attendance-draft-ready-${stage}.png`, animations: "disabled" });
+    }
     await save.click();
     await expect.poll(async () => {
       const latest = await fixtureApi(school, path, actor);
       return latest.payload.data.rows.find((item: { studentId: string }) => item.studentId === ids.omar)?.status;
     }, { timeout: 15_000 }).toBe(nextMark);
+    if (stage === "before" || stage === "after") {
+      await page.screenshot({ path: `${directory}/attendance-draft-persisted-${stage}.png`, animations: "disabled" });
+    }
   } finally {
     await school.close();
   }

@@ -191,10 +191,13 @@ class CommunicationVisualTest {
             compose.onNodeWithText("Antworten").assertDoesNotExist()
             compose.onNodeWithText(body,substring=true).performTouchInput{longClick()}
             compose.onNodeWithText("Antworten").assertIsDisplayed()
+            val clipboard=app.getSystemService(ClipboardManager::class.java)
+            compose.runOnIdle { clipboard.clearPrimaryClip() }
             compose.onNodeWithText("Text kopieren").performClick()
+            // Clipboard delivery and system window focus are asynchronous on the emulator.
+            compose.waitUntil(timeoutMillis=5_000) { clipboard.primaryClip?.getItemAt(0)?.text?.toString()==body }
             compose.runOnIdle{
-                val clipboard=app.getSystemService(ClipboardManager::class.java)
-                assertTrue(clipboard.primaryClip?.getItemAt(0)?.text?.toString()==body)
+                assertTrue("Copied message must equal the complete original", clipboard.primaryClip?.getItemAt(0)?.text?.toString()==body)
                 clipboard.clearPrimaryClip()
             }
         }finally{instrumentation.runOnMainSync{store.clear()}}

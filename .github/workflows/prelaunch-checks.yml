@@ -82,7 +82,7 @@ jobs:
         shell: bash
         run: grep -E 'Finance PDF stage|API request failed' "$RUNNER_TEMP/madrasty-qa-web.log" || true
   admin-start-verification:
-    if: github.ref == 'refs/heads/feat/admin-start-redesign-2026-11-24' || github.ref == 'refs/heads/main'
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/parent-teacher-native-ui-polish') || github.ref == 'refs/heads/feat/admin-start-redesign-2026-11-24' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -286,6 +286,7 @@ jobs:
           name: communication-webkit
           path: |
             qa-artifacts/ui-after/
+            ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/**/error-context.md
             test-results/
           if-no-files-found: warn
 
@@ -346,7 +347,7 @@ jobs:
 
 
   family-browser:
-    if: github.ref == 'refs/heads/feat/family-management-2026-11-25'
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/parent-teacher-native-ui-polish') || github.ref == 'refs/heads/feat/family-management-2026-11-25'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -396,7 +397,7 @@ jobs:
           if-no-files-found: warn
 
   family-native-visual:
-    if: github.ref == 'refs/heads/feat/family-management-2026-11-25'
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/parent-teacher-native-ui-polish') || github.ref == 'refs/heads/feat/family-management-2026-11-25'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:

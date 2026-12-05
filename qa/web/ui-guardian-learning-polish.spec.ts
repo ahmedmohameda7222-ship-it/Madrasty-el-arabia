@@ -26,6 +26,7 @@ test("Parent learning selectors and report dates keep full-size touch targets", 
     await page.goto("/de/school/more/homework");
     const scope = page.locator("main select").first();
     await expect(scope).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator(".guardian-academic-list :is(.group-list, [data-async-state=empty])")).toBeVisible({ timeout: 25_000 });
     if (stage === "before" || stage === "after") {
       await page.screenshot({ path: `${directory}/homework-child-scope-${stage}.png`, animations: "disabled" });
     }
@@ -66,6 +67,7 @@ test("Parent attendance history keeps the full child scope and filters inside a 
     const scope = page.getByRole("combobox", { name: "Kind" });
     await expect(scope).toHaveValue(ids.ahmed, { timeout: 20_000 });
     const main = page.getByRole("main");
+    await expect(main.locator(".guardian-attendance-history")).toBeVisible({ timeout: 25_000 });
     const stage = process.env.POLISH_CAPTURE_STAGE;
     if (stage === "before" || stage === "after") {
       const directory = `qa-artifacts/parent-teacher-polish/guardian/ios-${browserName}/de/light`;
@@ -99,6 +101,7 @@ test("Arabic Parent curriculum keeps the course selector inside the viewport", a
     const scope = page.getByRole("combobox", { name: "الفصل والسنة", exact: true });
     const main = page.getByRole("main");
     await expect(scope).toBeVisible({ timeout: 20_000 });
+    await expect(main.locator("[data-async-state=loading]")).toHaveCount(0, { timeout: 25_000 });
     await scope.scrollIntoViewIfNeeded();
     const stage = process.env.POLISH_CAPTURE_STAGE;
     if (stage === "before" || stage === "after") {
@@ -138,6 +141,8 @@ test("Parent pause summary remains readable before explicit confirmation", async
       const directory = `qa-artifacts/parent-teacher-polish/guardian/ios-${browserName}/de/light`;
       mkdirSync(directory, { recursive: true });
       await page.screenshot({ path: `${directory}/enrollment-stop-summary-320-after.png`, animations: "disabled" });
+      await page.getByRole("button", { name: "Pause bestätigen" }).scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${directory}/enrollment-stop-confirmation-320-after.png`, animations: "disabled" });
     }
   } finally { await school.close(); }
 });

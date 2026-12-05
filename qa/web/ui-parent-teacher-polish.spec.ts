@@ -95,6 +95,21 @@ test("Parent iPhone integrates child scope and uses a contextual back control", 
       await page.goto("/de/school/home");
       const hero = page.locator('.role-hero[data-persona="guardian"]');
       await expect(hero.locator(":scope > div > h2")).toBeVisible();
+      const nav = page.locator(".school-nav");
+      for (const tab of await nav.getByRole("link").all()) {
+        const layout = await tab.evaluate(el => {
+          const label = Array.from(el.querySelectorAll("span")).find(node => node.textContent?.trim() && getComputedStyle(node).display !== "none" && !node.classList.contains("chat-nav-icon") && !node.classList.contains("chat-nav-count"));
+          if (!label) return { lines: 0, fits: false };
+          const range = document.createRange(); range.selectNodeContents(label);
+          const rects = Array.from(range.getClientRects()).filter(rect => rect.width > 0 && rect.height > 0);
+          const bounds = el.getBoundingClientRect();
+          return { lines: new Set(rects.map(rect => Math.round(rect.top))).size, fits: rects.every(rect => rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1) };
+        });
+        expect(layout, `single-line visible tab at ${width}px: ${await tab.getAttribute("href")}`).toEqual({ lines: 1, fits: true });
+        const bounds = (await tab.boundingBox())!;
+        expect(bounds.width).toBeGreaterThanOrEqual(44);
+        expect(bounds.height).toBeGreaterThanOrEqual(44);
+      }
       await expect(hero.locator(".guardian-home-scope > button")).toBeVisible();
       await expect(hero.locator(".hero-action")).toHaveAttribute("href", /children\?child=/);
       await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
@@ -102,6 +117,7 @@ test("Parent iPhone integrates child scope and uses a contextual back control", 
       await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
       await page.goto("/de/school/more/homework");
       await expect(page.getByRole("combobox", { name: "Kind", exact: true })).toBeVisible({ timeout: 25_000 });
+      await expect(page.locator(".guardian-academic-list :is(.group-list, [data-async-state=empty])")).toBeVisible({ timeout: 25_000 });
       const back = page.locator(".school-header-context .more-back-link");
       await expect(back).toBeVisible();
       await expect(back).toHaveAttribute("href", "/de/school/more");

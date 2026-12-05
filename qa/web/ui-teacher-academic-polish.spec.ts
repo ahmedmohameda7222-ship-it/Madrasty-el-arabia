@@ -45,11 +45,24 @@ test("Teacher can open a homework roster and save zero without grading the secon
     const first = page.locator("li").filter({ hasText: "MA-000001" }).getByRole("textbox", { name: /Punkte von 20/ });
     expect((await first.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await first.fill("0");
-    await page.getByRole("button", { name: /Ausgewählte Punkte speichern.*1/ }).click();
+    const save = page.getByRole("button", { name: /Ausgewählte Punkte speichern.*1/ });
+    await expect(save).toBeEnabled();
+    if (stage === "before" || stage === "after") {
+      const directory = `qa-artifacts/parent-teacher-polish/teacher/ios-${browserName}/de/light`;
+      await expect(first).toBeFocused();
+      await page.screenshot({ path: `${directory}/grading-focused-score-${stage}.png`, animations: "disabled" });
+      await save.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${directory}/grading-save-ready-${stage}.png`, animations: "disabled" });
+    }
+    await save.click();
     await expect(page.getByRole("status").filter({ hasText: "Bewertung gespeichert." })).toBeVisible({ timeout: 20_000 });
     const roster = (await fixtureApi(school, `/academics/homework/${work.id}/grades`, { token })).payload.data;
     expect(roster.find((row: { studentId: string }) => row.studentId === ids.ahmed)?.score).toBe(0);
     expect(roster.find((row: { studentId: string }) => row.studentId === ids.omar)?.score).toBeNull();
+    if (stage === "before" || stage === "after") {
+      await page.getByRole("status").filter({ hasText: "Bewertung gespeichert." }).scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `qa-artifacts/parent-teacher-polish/teacher/ios-${browserName}/de/light/grading-saved-${stage}.png`, animations: "disabled" });
+    }
     await page.getByRole("button", { name: "Zurück zur Übersicht" }).click();
     await expect(page.getByRole("button", { name: new RegExp(title) })).toBeVisible();
   } finally {
