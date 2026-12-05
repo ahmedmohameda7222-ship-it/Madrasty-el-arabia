@@ -271,11 +271,16 @@ test("mobile chat composer keeps media actions collapsed until requested",async(
       const page=await context.newPage();
       try {
       await page.setViewportSize({width:scenario.width,height:844});
+      await page.addInitScript(()=>Object.defineProperty(navigator,"userAgent",{configurable:true,get:()=>"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148"}));
       await page.goto("/"+scenario.locale+"/school/messages?thread="+thread);
       await expect(page.locator("html")).toHaveAttribute("lang",scenario.locale);
       const composer=page.locator(".comms-composer");
       const input=composer.locator("textarea");
       await expect(input).toBeVisible();
+      await expect(page.locator(".school-shell")).toHaveAttribute("data-platform","ios");
+      await expect(page.locator(".school-shell")).toHaveAttribute("data-view","thread");
+      await expect(page.locator(".school-content")).toHaveCSS("padding-bottom","0px");
+      await expect(page.locator(".comms-message-area [data-async-state=\"empty\"]")).toHaveText(scenario.locale==="ar"?"لا توجد رسائل بعد":"Noch keine Nachrichten");
       const mic=composer.getByRole("button",{name:scenario.voice,exact:true});
       const send=composer.getByRole("button",{name:scenario.send,exact:true});
       await expect(mic).toBeEnabled();
