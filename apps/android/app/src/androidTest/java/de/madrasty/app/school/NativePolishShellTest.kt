@@ -7,13 +7,16 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.view.KeyEvent
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -38,6 +41,7 @@ import de.madrasty.app.identity.SchoolSession
 import de.madrasty.app.identity.SchoolWorkspace
 import de.madrasty.app.identity.WorkspacePage
 import de.madrasty.app.ui.InterfaceLanguageProvider
+import de.madrasty.app.ui.MobileRoleTheme
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.PolishDateField
 import de.madrasty.app.ui.SchoolPartition
@@ -53,6 +57,29 @@ import org.junit.Test
 
 class NativePolishShellTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun outlinedFieldsUseTheMediumShapeForParentAndTeacherAndKeepTheAdminDefault() {
+        val actual = mutableMapOf<Persona, Shape>()
+        val expected = mutableMapOf<Persona, Shape>()
+        compose.setContent {
+            SchoolTheme(darkMode = false) {
+                val defaultShape = OutlinedTextFieldDefaults.shape
+                val mediumShape = MaterialTheme.shapes.medium
+                for (persona in listOf(Persona.Guardian, Persona.Teacher, Persona.Admin)) {
+                    MobileRoleTheme(persona) {
+                        val fieldShape = OutlinedTextFieldDefaults.shape
+                        SideEffect {
+                            actual[persona] = fieldShape
+                            expected[persona] = if (persona == Persona.Admin) defaultShape else mediumShape
+                        }
+                    }
+                }
+                Text("QA field shapes")
+            }
+        }
+        compose.runOnIdle { assertEquals(expected, actual) }
+    }
 
     @Test
     fun guardianScopeRowsFillTheSheetAndBackDismissesItBeforeLeavingChildren() {

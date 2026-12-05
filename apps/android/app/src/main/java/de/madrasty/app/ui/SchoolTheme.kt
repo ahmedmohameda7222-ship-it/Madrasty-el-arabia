@@ -52,9 +52,13 @@ fun SchoolTheme(darkMode: Boolean = isSystemInDarkTheme(), content: @Composable 
 
 @Composable
 internal fun MobileRoleTheme(persona: Persona, content: @Composable () -> Unit) {
+    if (persona == Persona.Admin) {
+        content()
+        return
+    }
     val colors = MaterialTheme.colorScheme
+    val shapes = MaterialTheme.shapes
     val scoped = when {
-        persona == Persona.Admin -> colors
         colors.background == dark.background -> colors.copy(
             background = Color(0xFF121212), surface = Color(0xFF1C1C1C),
             surfaceVariant = Color(0xFF282828), outlineVariant = Color(0xFF3B3B3B),
@@ -64,5 +68,5 @@ internal fun MobileRoleTheme(persona: Persona, content: @Composable () -> Unit) 
             outlineVariant = Color(0xFFE2DDD3),
         )
     }
-    MaterialTheme(colorScheme = scoped, content = content)
+    MaterialTheme(colorScheme = scoped, shapes = shapes.copy(extraSmall = shapes.medium), content = content)
 }
