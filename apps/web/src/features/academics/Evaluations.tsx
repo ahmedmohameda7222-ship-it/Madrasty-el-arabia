@@ -53,7 +53,7 @@ function EvaluationList({locale,scope}:{locale:Locale;scope:AssessmentContext}){
   const list=useAcademicPage(`/academics/evaluations?limit=25${query}`,evaluationRows,version+revise);
   const detail=useTimetableRead(selected?`/academics/evaluations/${selected}${child?`?childId=${child}`:""}`:null,evaluationEntry,version+revise);
   const refresh=()=>setRevise((n)=>n+1);
-  return <section className={teacher ? "auth-card auth-form teacher-academic-work" : child && !selected ? "auth-card auth-form guardian-academic-list" : "auth-card auth-form"}>
+  return <section className={teacher ? "auth-card auth-form teacher-academic-work" : child ? (selected ? "auth-card auth-form guardian-academic-detail" : "auth-card auth-form guardian-academic-list") : "auth-card auth-form"}>
     {message&&<p role="status">{message}</p>}
     {selected?<>
       <button className="plain-button" type="button" onClick={()=>{setSelected(undefined);setMessage("");}}>{text.back}</button>

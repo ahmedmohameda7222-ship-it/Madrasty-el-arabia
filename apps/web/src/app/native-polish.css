@@ -453,3 +453,13 @@
     hyphens: auto;
   }
 }
+
+@media (max-width: 959px) {
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-academic-detail { border: 0; border-radius: 24px; padding: 16px; overflow-wrap: anywhere; grid-template-columns: minmax(0,1fr); }
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-academic-detail > .notice { border: 0; border-radius: 20px; background: var(--inset); padding: 16px; }
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-academic-detail > .notice > p:first-of-type { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-academic-detail > dl { margin: 0; background: var(--inset); border-radius: 18px; padding-inline: 12px; }
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-academic-detail > dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-block: 12px; }
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-academic-detail > dl > div + div { border-block-start: 1px solid var(--rule); }
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-academic-detail > dl dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+}

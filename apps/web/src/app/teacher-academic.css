@@ -116,3 +116,14 @@
     font-weight: 500;
   }
 }
+
+@media (max-width: 959px) {
+  .school-shell[data-persona="teacher"] .teacher-academic-work :is(form.auth-form, form.notice, .notice.auth-form) { border-radius: 20px; padding: 14px; background: var(--canvas); border: 0; gap: 12px; }
+  .school-shell[data-persona="teacher"] .teacher-academic-work :is(form.auth-form, .notice.auth-form) > .header-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-items: stretch; }
+  .school-shell[data-persona="teacher"] .teacher-academic-work :is(form.auth-form, .notice.auth-form) > .header-actions > .primary-button { width: 100%; }
+  .school-shell[data-persona="teacher"] .teacher-academic-work :is(form.auth-form, .notice.auth-form) > .header-actions > .plain-button { background: transparent; color: var(--primary); }
+  .school-shell[data-persona="teacher"] .teacher-academic-work dl { margin: 0; border-radius: 18px; padding-inline: 12px; background: var(--inset); }
+  .school-shell[data-persona="teacher"] .teacher-academic-work dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-block: 10px; }
+  .school-shell[data-persona="teacher"] .teacher-academic-work dl > div + div { border-block-start: 1px solid var(--rule); }
+  .school-shell[data-persona="teacher"] .teacher-academic-work dl dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+}

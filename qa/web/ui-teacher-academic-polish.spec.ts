@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page, type Locator } from "@playwright/test";
 import { setUpCalendar } from "../fixtures/calendar";
 import { schoolClock as clock } from "../fixtures/clock";
 import { schoolFixtures } from "../fixtures/school";
@@ -149,4 +149,135 @@ test("Teacher offering selectors show the selected context at 320px", async ({ c
   } finally {
     await school.close();
   }
+});
+
+
+// Current-head authenticated visual evidence, using only the isolated school fixture.
+// Capture a visible, settled target rather than counting a loading screen as evidence.
+async function captureAcademicState(page:Page, browserName:string, role:"teacher"|"guardian", locale:"de"|"ar", theme:"light"|"dark", state:string, target:Locator) {
+  await expect(target).toBeVisible({timeout:25_000});
+  await expect(page.getByRole("main").locator("[data-async-state=loading]")).toHaveCount(0,{timeout:25_000});
+  await target.scrollIntoViewIfNeeded();
+  expect(await page.getByRole("main").evaluate(el=>el.scrollWidth-el.clientWidth),state).toBeLessThanOrEqual(1);
+  if(process.env.POLISH_CAPTURE_STAGE!=="after")return;
+  const directory=`qa-artifacts/parent-teacher-polish/${role}/ios-${browserName}/${locale}/${theme}`;
+  mkdirSync(directory,{recursive:true});
+  await page.screenshot({path:`${directory}/${state}-after.png`,animations:"disabled"});
+}
+
+test("Teacher exam editing and reviewed publication remain separate from Parent result visibility",async({page,context,browserName})=>{
+  test.setTimeout(180_000);
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    const {offering,ids}=await setUpCalendar(school,await school.bearer("admin","admin"));
+    const teacher=await school.bearer("teacher","teacher"),parent=await school.bearer("guardian-ar","guardian");
+    const title="QA oral exam "+randomUUID().slice(0,8),updatedTitle=title+" updated";
+    const created=(await fixtureApi(school,"/academics/exams",{token:teacher,persona:"teacher",method:"POST",key:randomUUID(),status:201,body:{offeringId:offering.offeringId,date:clock.day,time:"11:00",kind:"oral",title,maxScore:25}})).payload.data;
+    const root=`/academics/exams/${created.id}`,family=`${root}?childId=${ids.ahmed}`;
+    await context.addCookies([{name:"madrasty-session",value:teacher,url:localOrigin,httpOnly:true,sameSite:"Lax"},{name:"madrasty-csrf",value:randomUUID().replaceAll("-","")+randomUUID().replaceAll("-",""),url:localOrigin,sameSite:"Lax"}]);
+    await page.goto(`/de/school/more/exams?exam=${created.id}`);
+    await expect(page.getByRole("heading",{name:title,exact:true})).toBeVisible({timeout:25_000});
+    await page.getByRole("button",{name:"Prüfung bearbeiten",exact:true}).click();
+    const editor=page.getByRole("textbox",{name:"Prüfungstitel",exact:true});
+    await editor.fill(updatedTitle);
+    await captureAcademicState(page,browserName,"teacher","de","light","exam-edit",editor);
+    await page.getByRole("button",{name:"Speichern",exact:true}).click();
+    await expect(page.getByRole("heading",{name:updatedTitle,exact:true})).toBeVisible({timeout:25_000});
+    await fixtureApi(school,family,{token:parent,status:404});
+    await page.getByRole("button",{name:"Termin ankündigen",exact:true}).click();
+    await page.getByRole("button",{name:"Ankündigung prüfen",exact:true}).click();
+    const announce=page.getByRole("button",{name:"Ankündigung bestätigen",exact:true});
+    await captureAcademicState(page,browserName,"teacher","de","light","exam-announcement-review",announce);
+    await fixtureApi(school,family,{token:parent,status:404});
+    await announce.click();
+    await expect(page.getByRole("status").filter({hasText:"Termin veröffentlicht."})).toBeVisible({timeout:25_000});
+    await page.getByRole("button",{name:"Prüfungspunkte",exact:true}).click();
+    const pupil=page.locator(".teacher-academic-work .group-list > li").filter({hasText:"MA-000001"});
+    const mark=pupil.getByRole("button",{name:"Punktzahl erfassen",exact:true});
+    await expect(mark).toBeVisible({timeout:25_000});
+    await mark.click();
+    const input=pupil.locator('input[inputmode=decimal]');
+    await input.fill("0");
+    await captureAcademicState(page,browserName,"teacher","de","light","exam-mark-editor",input);
+    await pupil.getByRole("button",{name:"Speichern",exact:true}).click();
+    await expect(page.getByRole("status").filter({hasText:"Punktzahl gespeichert."})).toBeVisible({timeout:25_000});
+    expect((await fixtureApi(school,family,{token:parent})).payload.data.resultScore).toBeNull();
+    await pupil.getByRole("checkbox",{name:"Für Veröffentlichung auswählen",exact:true}).check();
+    await page.getByRole("button",{name:/Ausgewählte Ergebnisse prüfen/}).click();
+    const publish=page.getByRole("button",{name:"Ergebnisse veröffentlichen",exact:true});
+    await captureAcademicState(page,browserName,"teacher","de","light","exam-result-review",publish);
+    expect((await fixtureApi(school,family,{token:parent})).payload.data.resultScore).toBeNull();
+    await publish.click();
+    await expect(page.getByRole("status").filter({hasText:"Ausgewählte Ergebnisse veröffentlicht."})).toBeVisible({timeout:25_000});
+    expect((await fixtureApi(school,family,{token:parent})).payload.data.resultScore).toBe(0);
+    const marks=(await fixtureApi(school,`${root}/marks`,{token:teacher})).payload.data;
+    expect(marks.find((entry:{studentId:string})=>entry.studentId===ids.omar)?.score).toBeNull();
+    await context.addCookies([{name:"madrasty-session",value:parent,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    const familyPage=await context.newPage();
+    try{
+      await familyPage.emulateMedia({colorScheme:"dark"});
+      await familyPage.goto(`/ar/school/more/exams?child=${ids.ahmed}&exam=${created.id}`);
+      await expect(familyPage.locator("html")).toHaveAttribute("dir","rtl");
+      const result=familyPage.getByRole("heading",{name:"النتيجة المنشورة",exact:true});
+      await captureAcademicState(familyPage,browserName,"guardian","ar","dark","exam-published-result",result);
+      const points=new Intl.NumberFormat("ar");
+      await expect(familyPage.locator(".guardian-academic-detail")).toContainText(`${points.format(0)} / ${points.format(25)}`);
+      await expect(familyPage.getByRole("heading",{name:updatedTitle,exact:true})).toBeVisible();
+    }finally{await familyPage.close();}
+  }finally{await school.close();}
+});
+
+test("Teacher homework and evaluation editors keep saved content and explicit publish confirmation",async({page,context,browserName})=>{
+  test.setTimeout(180_000);
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    const {offering,ids}=await setUpCalendar(school,await school.bearer("admin","admin"));
+    const teacher=await school.bearer("teacher","teacher"),parent=await school.bearer("guardian-ar","guardian");
+    const workTitle="QA homework "+randomUUID().slice(0,8),evaluationTitle="QA evaluation "+randomUUID().slice(0,8);
+    const write=(body:unknown)=>({token:teacher,persona:"teacher" as const,method:"POST" as const,key:randomUUID(),status:201,body});
+    const work=(await fixtureApi(school,"/academics/homework",write({offeringId:offering.offeringId,title:workTitle,instructions:"QA synthetic assignment",lessonId:null,issuedOn:clock.day,dueOn:clock.homeworkDue}))).payload.data;
+    const evaluation=(await fixtureApi(school,"/academics/evaluations",write({offeringId:offering.offeringId,studentId:ids.ahmed,title:evaluationTitle,strengths:"QA original strengths",improvements:"",participation:4,understanding:5,preparation:3,periodStart:clock.startsOn,periodEnd:clock.day}))).payload.data;
+    await context.addCookies([{name:"madrasty-session",value:teacher,url:localOrigin,httpOnly:true,sameSite:"Lax"},{name:"madrasty-csrf",value:randomUUID().replaceAll("-","")+randomUUID().replaceAll("-",""),url:localOrigin,sameSite:"Lax"}]);
+    await page.goto(`/de/school/more/homework?work=${work.id}`);
+    await expect(page.getByRole("heading",{name:workTitle,exact:true})).toBeVisible({timeout:25_000});
+    await page.getByRole("button",{name:"Hausaufgabe bearbeiten",exact:true}).click();
+    const instructions=page.getByRole("textbox",{name:"Aufgabenstellung",exact:true});
+    await instructions.fill("QA updated synthetic assignment");
+    await captureAcademicState(page,browserName,"teacher","de","light","homework-edit",instructions);
+    await page.getByRole("button",{name:"Hausaufgabe speichern",exact:true}).click();
+    await expect(page.getByRole("status").filter({hasText:"Hausaufgabe gespeichert."})).toBeVisible({timeout:25_000});
+    expect((await fixtureApi(school,`/academics/homework/${work.id}?childId=${ids.ahmed}`,{token:parent})).payload.data.instructions).toBe("QA updated synthetic assignment");
+    await page.goto(`/de/school/more/evaluations?evaluation=${evaluation.id}`);
+    await expect(page.getByRole("heading",{name:evaluationTitle,exact:true})).toBeVisible({timeout:25_000});
+    await page.getByRole("button",{name:"Entwurf bearbeiten",exact:true}).click();
+    const participation=page.getByRole("combobox",{name:"Mitarbeit",exact:true});
+    await participation.selectOption("5");
+    await page.getByRole("textbox",{name:"Stärken",exact:true}).fill("QA reviewed strengths");
+    await captureAcademicState(page,browserName,"teacher","de","light","evaluation-rating-selected",participation);
+    await page.getByRole("button",{name:"Entwurf speichern",exact:true}).click();
+    await expect(page.getByRole("status").filter({hasText:"Beurteilung gespeichert."})).toBeVisible({timeout:25_000});
+    await page.getByRole("button",{name:"Veröffentlichung prüfen",exact:true}).click();
+    const publish=page.getByRole("button",{name:"Beurteilung veröffentlichen",exact:true});
+    await captureAcademicState(page,browserName,"teacher","de","light","evaluation-publication-review",publish);
+    const report=`/academics/reports/students/${ids.ahmed}?from=${clock.startsOn}&to=${clock.day}`;
+    expect((await fixtureApi(school,report,{token:parent})).payload.data.sources.some((entry:{resourceId:string})=>entry.resourceId===evaluation.id)).toBe(false);
+    await publish.click();
+    await expect(page.getByRole("status").filter({hasText:"Beurteilung veröffentlicht."})).toBeVisible({timeout:25_000});
+    const result=(await fixtureApi(school,`/academics/evaluations/${evaluation.id}?childId=${ids.ahmed}`,{token:parent})).payload.data;
+    expect(result.participation).toBe(5);
+    expect(result.strengths).toBe("QA reviewed strengths");
+    await context.addCookies([{name:"madrasty-session",value:parent,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    const familyPage=await context.newPage();
+    try{
+      await familyPage.emulateMedia({colorScheme:"dark"});
+      await familyPage.goto(`/ar/school/more/evaluations?child=${ids.ahmed}&evaluation=${evaluation.id}`);
+      await captureAcademicState(familyPage,browserName,"guardian","ar","dark","evaluation-published",familyPage.getByText("QA reviewed strengths",{exact:true}));
+      await expect(familyPage.locator("html")).toHaveAttribute("dir","rtl");
+      await expect(familyPage.getByRole("heading",{name:evaluationTitle,exact:true})).toBeVisible();
+      await familyPage.goto(`/ar/school/more/homework?child=${ids.ahmed}&work=${work.id}`);
+      await captureAcademicState(familyPage,browserName,"guardian","ar","dark","homework-populated-detail",familyPage.getByText("QA updated synthetic assignment",{exact:true}));
+    }finally{await familyPage.close();}
+  }finally{await school.close();}
 });
