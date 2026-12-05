@@ -14,7 +14,7 @@ test("guardian's visible child names are human names, not QA identifiers", async
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/ar/school/home");
-    const hero = page.locator(".role-hero h2");
+    const hero = page.locator(".role-hero > div > h2");
     await expect(hero).toBeVisible({ timeout: 30_000 });
     // The child list has no ordering contract; select the long case via the actual dialog.
     await page.locator(".school-content .auth-card .plain-button").first().click();

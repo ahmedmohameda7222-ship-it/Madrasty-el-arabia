@@ -85,7 +85,7 @@ export function FamilyExcuse({locale,child,initialDate}:{locale:Locale;child:str
 
   return <>
     <h1>{text.title}</h1>
-    <form className="auth-form auth-card" onSubmit={(event)=>{
+    <form className="auth-form auth-card guardian-learning-form guardian-attendance-filters" onSubmit={(event)=>{
       event.preventDefault();setDay(dateInput||knownDay||"");setWithdraw(undefined);setFeedback(undefined);
     }}>
       <label>{text.date}<input type="date" value={dateInput||knownDay||""} onChange={(event)=>setDateInput(event.target.value)}/></label>
@@ -95,7 +95,7 @@ export function FamilyExcuse({locale,child,initialDate}:{locale:Locale;child:str
     <TimetableRead locale={locale} result={view}>{(record)=>{
       const date=record.schoolDate,reason=drafts[date]??"";
       const active=record.receipts.some((item)=>item.state==="pending");
-      return <section className="auth-card auth-form">
+      return <section className="auth-card auth-form guardian-learning-form guardian-excuse-editor">
         <h2><bdi>{record.child.displayName}</bdi></h2>
         <bdi dir="ltr">{date}</bdi>
         {record.teachingDay&&!active&&records.current.has(date)&&<form className="auth-form" onSubmit={(event)=>{
@@ -127,11 +127,12 @@ export function FamilyExcuse({locale,child,initialDate}:{locale:Locale;child:str
             <p><bdi>{item.reason}</bdi></p>
             <bdi>{new Date(item.submittedAt).toLocaleString(locale==="ar"?"ar":"de-DE")}</bdi>
             {item.withdrawable&&<div className="header-actions">
-              <button type="button" className="plain-button" disabled={busy} onClick={()=>setWithdraw(item)}>{text.withdraw}</button>
+              {withdraw?.id!==item.id&&<button type="button" className="plain-button" disabled={busy} onClick={()=>setWithdraw(item)}>{text.withdraw}</button>}
               {withdraw?.id===item.id&&<button type="button" className="primary-button" disabled={busy} onClick={()=>void change(async()=>{
                 await command(`${base}/${item.id}/withdraw`,"POST",{revision:withdraw.revision},familyExcuseCommandReceipt);
                 setFeedback({text:text.withdrawn,problem:false});
               })}>{text.confirm}</button>}
+              {withdraw?.id===item.id&&<button type="button" className="plain-button" disabled={busy} onClick={()=>setWithdraw(undefined)}>{locale==="ar"?"إلغاء":"Abbrechen"}</button>}
             </div>}
           </li>)}</ul>
         </>}

@@ -25,7 +25,7 @@ test("90+ character synthetic child name fits guardian hero and academic selecto
         const longIndex = names.findIndex(value => [...value.trim()].length >= 90);
         expect(longIndex).toBeGreaterThanOrEqual(0);
         await page.locator(".scope-sheet .group-row").nth(longIndex).click();
-        await expect(hero.locator("h2")).toHaveText(names[longIndex].trim());
+        await expect(hero.locator(":scope > div > h2")).toHaveText(names[longIndex].trim());
         const fullName = names[longIndex].trim();
         await expect(hero).toHaveAttribute("aria-label", fullName);
         const heroBounds = await hero.evaluate(el => {

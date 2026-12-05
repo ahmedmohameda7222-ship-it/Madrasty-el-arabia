@@ -3,10 +3,13 @@ package de.madrasty.app.academics
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
@@ -22,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -36,6 +40,9 @@ import de.madrasty.app.school.records
 import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.school.timetableObject
 import de.madrasty.app.ui.AsyncSurface
+import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.PolishDetailHeader
+import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.isolate
 import java.math.BigDecimal
 import java.text.NumberFormat
@@ -56,18 +63,26 @@ fun GradebookScreen(model:IdentityViewModel,initial:String?,openHomework:(String
     }
     val back:()->Unit={if(selected!=null){selected=null;version++}else close()}
     BackHandler(onBack=back)
-    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
+    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(20.dp),
         verticalArrangement=Arrangement.spacedBy(8.dp)){
-        TextButton(onClick=back){Text(stringResource(R.string.back))}
         val id=selected
-        Text(stringResource(if(id==null)R.string.gradebook_title else R.string.gradebook_sheet),style=MaterialTheme.typography.headlineMedium)
-        if(id==null)GradingInbox(model,language,version){selected=it}
+        val title=if(id==null)R.string.gradebook_title else R.string.gradebook_sheet
+        if(model.session?.actor?.persona != Persona.Admin) PolishDetailHeader(title, back)
+        else {
+            TextButton(onClick=back){Text(stringResource(R.string.back))}
+            Text(stringResource(title),style=MaterialTheme.typography.headlineMedium)
+        }
+        if(id==null) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                GradingInbox(model,language,version){selected=it}
+            }
+        }
         else{
             val record=academicRead("/academics/homework/$id",version){model.timetableObject(it)}
             AsyncSurface(record){item->
-                Text(isolate(item.getString("title")),style=MaterialTheme.typography.titleLarge)
-                TextButton(onClick={openHomework(id)}){Text(stringResource(R.string.gradebook_homework))}
-                key(id){GradeRoster(model,item,language,version)}
+                key(id) {
+                    GradeRoster(model, item, language, version, Modifier.weight(1f)) { openHomework(id) }
+                }
             }
         }
     }
@@ -106,7 +121,14 @@ private fun scoreDraft(row:JSONObject)=HomeworkScoreDraft(
 )
 
 @Composable
-private fun GradeRoster(model:IdentityViewModel,homework:JSONObject,language:String,version:Int){
+private fun GradeRoster(
+    model: IdentityViewModel,
+    homework: JSONObject,
+    language: String,
+    version: Int,
+    modifier: Modifier,
+    openHomework: () -> Unit,
+) {
     val id=homework.getString("id")
     val path="/academics/homework/$id/grades"
     val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
@@ -119,66 +141,100 @@ private fun GradeRoster(model:IdentityViewModel,homework:JSONObject,language:Str
         else drafts+(student to draft)
         problems=problems-student
     }
-    TextButton(onClick={updated++;count=null}){Text(stringResource(R.string.curriculum_refresh))}
-    if(homework.optBoolean("canGrade")&&drafts.isNotEmpty()){
-        Submit(drafts.size<=1000,R.string.gradebook_bulk){
-            val candidates=drafts.entries.toList()
-            val invalid=candidates.filterNot{it.value.valid}
-            if(invalid.isNotEmpty()){
-                problems=invalid.associate{it.key to R.string.gradebook_invalid}
-                throw HttpFailure(422,"validation")
-            }
-            val rows=JSONArray()
-            for((student,draft) in candidates){
-                val row=JSONObject().put("studentId",student).put("revision",draft.revision).put("score",draft.score?:JSONObject.NULL)
-                if(draft.reason.isNotBlank())row.put("reasonIfCorrection",draft.reason.trim())
-                rows.put(row)
-            }
-            try{
-                val posted=model.schoolCommand(attempts,"$path/bulk","POST",JSONObject().put("rows",rows))
-                val committed=candidates.associate{it.key to it.value}
-                drafts=drafts.filter{(student,draft)->draft!=committed[student]};problems=emptyMap()
-                count=posted.getInt("graded") to posted.getInt("total")
-                updated++
-            }catch(error:HttpFailure){
-                problems=error.fields.entries.mapNotNull{(key,message)->
-                    val matching=gradeErrorField.matchEntire(key)?.groupValues?.get(1)?:return@mapNotNull null
-                    val student=matching.toIntOrNull()?.let{candidates.getOrNull(it)?.key}?:matching
-                    student to if(message=="error.staleRevision")R.string.conflict else R.string.gradebook_invalid
-                }.toMap()
-                if(error.status in listOf(401,403,404))drafts=emptyMap()
-                if(error.status in listOf(401,403,404,409))updated++
-                throw error
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(isolate(homework.getString("title")), style = MaterialTheme.typography.titleLarge)
+            TextButton(onClick = openHomework) { Text(stringResource(R.string.gradebook_homework)) }
+            TextButton(onClick={updated++;count=null}){Text(stringResource(R.string.curriculum_refresh))}
+            count?.let{GradedCount(language,it.first,it.second)}
+            academicPages(model,"$path?limit=35",version+updated){rows->
+                rows.forEach{row->
+                    val student=row.getString("studentId")
+                    key(student){
+                        val draft=drafts[student]
+                        HorizontalDivider()
+                        if(model.session?.actor?.persona==Persona.Teacher) {
+                            TeacherGradeIdentity(
+                                name=row.getString("studentName"),
+                                number=row.getString("studentNumber"),
+                                scoreText=formatHomeworkMark(language,gradeNumber(row,"score")),
+                                raw=draft?.raw?:scoreDraft(row).raw,
+                                editable=row.getBoolean("canEdit"),
+                            ){choose(student,(draft?:scoreDraft(row)).copy(raw=it))}
+                        } else {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(Modifier.widthIn(max = 175.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(isolate(row.getString("studentName")), style = MaterialTheme.typography.titleMedium)
+                                Text(isolate(row.getString("studentNumber")), style = MaterialTheme.typography.bodySmall)
+                                Text(formatHomeworkMark(language,gradeNumber(row,"score")))
+                            }
+                            if (row.getBoolean("canEdit")) {
+                                ScoreField(R.string.homework_score, draft?.raw ?: scoreDraft(row).raw, Modifier.widthIn(max = 140.dp), studentNumber = row.getString("studentNumber")) {
+                                    choose(student, (draft ?: scoreDraft(row)).copy(raw = it))
+                                }
+                            }
+                        }
+                        }
+                        if(row.getBoolean("canEdit")){
+                            if(draft?.visible==true)AcademicLongField(R.string.gradebook_reason,draft.reason,500){
+                                choose(student,draft.copy(reason=it))
+                            }
+                            if(draft!=null&&draft.revision!=row.getInt("revision"))TextButton(onClick={
+                                choose(student,scoreDraft(row).copy(raw=draft.raw,reason=draft.reason))
+                            }){Text(stringResource(R.string.gradebook_reapply))}
+                        }
+                        problems[student]?.let{Text(stringResource(it))}
+                        GradeIndividually(model,"$path/$student",row,language,{updated++}){choose(student,null);updated++}
+                    }
+                }
             }
         }
-    }
-    count?.let{GradedCount(language,it.first,it.second)}
-    academicPages(model,"$path?limit=35",version+updated){rows->
-        rows.forEach{row->
-            val student=row.getString("studentId")
-            key(student){
-                val draft=drafts[student]
-                HorizontalDivider()
-                Text(isolate(row.getString("studentName"))+" · "+isolate(row.getString("studentNumber")),
-                    style=MaterialTheme.typography.titleMedium)
-                Text(formatHomeworkMark(language,gradeNumber(row,"score")))
-                if(row.getBoolean("canEdit")){
-                    ScoreField(R.string.homework_score,draft?.raw?:scoreDraft(row).raw){
-                        choose(student,(draft?:scoreDraft(row)).copy(raw=it))
-                    }
-                    if(draft?.visible==true)AcademicLongField(R.string.gradebook_reason,draft.reason,500){
-                        choose(student,draft.copy(reason=it))
-                    }
-                    if(draft!=null&&draft.revision!=row.getInt("revision"))TextButton(onClick={
-                        choose(student,scoreDraft(row).copy(raw=draft.raw,reason=draft.reason))
-                    }){Text(stringResource(R.string.gradebook_reapply))}
+        if(homework.optBoolean("canGrade")&&drafts.isNotEmpty()){
+            Submit(drafts.size<=1000,R.string.gradebook_bulk){
+                val candidates=drafts.entries.toList()
+                val invalid=candidates.filterNot{it.value.valid}
+                if(invalid.isNotEmpty()){
+                    problems=invalid.associate{it.key to R.string.gradebook_invalid}
+                    throw HttpFailure(422,"validation")
                 }
-                problems[student]?.let{Text(stringResource(it))}
-                GradeIndividually(model,"$path/$student",row,language,{updated++}){choose(student,null);updated++}
+                val rows=JSONArray()
+                for((student,draft) in candidates){
+                    val row=JSONObject().put("studentId",student).put("revision",draft.revision).put("score",draft.score?:JSONObject.NULL)
+                    if(draft.reason.isNotBlank())row.put("reasonIfCorrection",draft.reason.trim())
+                    rows.put(row)
+                }
+                try{
+                    val posted=model.schoolCommand(attempts,"$path/bulk","POST",JSONObject().put("rows",rows))
+                    val committed=candidates.associate{it.key to it.value}
+                    drafts=drafts.filter{(student,draft)->draft!=committed[student]};problems=emptyMap()
+                    count=posted.getInt("graded") to posted.getInt("total")
+                    updated++
+                }catch(error:HttpFailure){
+                    problems=error.fields.entries.mapNotNull{(key,message)->
+                        val matching=gradeErrorField.matchEntire(key)?.groupValues?.get(1)?:return@mapNotNull null
+                        val student=matching.toIntOrNull()?.let{candidates.getOrNull(it)?.key}?:matching
+                        student to if(message=="error.staleRevision")R.string.conflict else R.string.gradebook_invalid
+                    }.toMap()
+                    if(error.status in listOf(401,403,404))drafts=emptyMap()
+                    if(error.status in listOf(401,403,404,409))updated++
+                    throw error
+                }
             }
         }
     }
 }
+@Composable
+internal fun TeacherGradeIdentity(name:String,number:String,scoreText:String,raw:String,editable:Boolean,change:(String)->Unit){
+    PolishGroup {
+        Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            Text(isolate(name),Modifier.fillMaxWidth(),style=MaterialTheme.typography.titleMedium)
+            Text(isolate(number),style=MaterialTheme.typography.bodySmall)
+            Text(scoreText,style=MaterialTheme.typography.bodyMedium)
+            if(editable)ScoreField(R.string.homework_score,raw,Modifier.align(Alignment.End).widthIn(max=140.dp),studentNumber=number,changed=change)
+        }
+    }
+}
+
 private val gradeErrorField=Regex("rows\\.([^.]+)(?:\\..*)?")
 
 private data class FeedbackDraft(val score:HomeworkScoreDraft,val raw:String,val previous:String?)
@@ -198,7 +254,7 @@ private fun GradeIndividually(model:IdentityViewModel,path:String,row:JSONObject
             acknowledged=false
         }){Text(stringResource(R.string.gradebook_individual))}
         else{
-            ScoreField(R.string.homework_score,draft.score.raw){editor=draft.copy(score=draft.score.copy(raw=it))}
+            ScoreField(R.string.homework_score, draft.score.raw, studentNumber = row.getString("studentNumber")) {editor=draft.copy(score=draft.score.copy(raw=it))}
             AcademicLongField(R.string.homework_feedback,draft.raw,3000){editor=draft.copy(raw=it)}
             if(draft.score.visible)AcademicLongField(R.string.gradebook_reason,draft.score.reason,500){
                 editor=draft.copy(score=draft.score.copy(reason=it))

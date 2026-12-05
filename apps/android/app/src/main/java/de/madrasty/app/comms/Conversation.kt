@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import de.madrasty.app.ui.Persona
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -213,7 +215,11 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
         if(attachment!=it&&outgoing?.pending!=true)outgoing=null
         attachment=it
     },onBusy={preparing=it}){recordVoice->
-    ChatInputField(typed,outgoing?.pending!=true){editDraft(it);outgoing=null}
+    val persona = model.session?.actor?.persona
+    ChatInputField(typed, outgoing?.pending != true, persona == Persona.Guardian || persona == Persona.Teacher) {
+        editDraft(it)
+        outgoing = null
+    }
     ChatSendAction(enabled=(typed.isNotBlank()||attachment!=null)&&!preparing&&outgoing?.pending!=true,failed=failed,
         onRecord=recordVoice.takeIf{typed.isBlank()&&attachment==null&&outgoing==null&&!preparing},onClick={
         val sending=outgoing?.copy(pending=true)?:Outgoing(UUID.randomUUID().toString(),typed.trim(),quoted?.getString("id"),attachment,true)
@@ -245,9 +251,14 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
 }
 
 @Composable
-internal fun RowScope.ChatInputField(value:String,enabled:Boolean,change:(String)->Unit){
+internal fun RowScope.ChatInputField(value:String,enabled:Boolean,tonal:Boolean = false,change:(String)->Unit){
+    val fieldColors = if (tonal) OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = MaterialTheme.colorScheme.surface,
+        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+    ) else OutlinedTextFieldDefaults.colors()
     OutlinedTextField(value=value,onValueChange={change(it.take(4000))},enabled=enabled,
         modifier=Modifier.weight(1f),shape=RoundedCornerShape(28.dp),minLines=1,maxLines=4,
+        colors=fieldColors,
         placeholder={Text(stringResource(R.string.comms_first_message),maxLines=1)})
 }
 

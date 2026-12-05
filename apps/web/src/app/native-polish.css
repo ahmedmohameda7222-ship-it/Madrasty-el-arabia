@@ -1,0 +1,465 @@
+.mobile-role-greeting h1 {
+  font-size: 2rem;
+  line-height: 1.24;
+}
+
+.mobile-role-greeting p,
+.guardian-child-identity p {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.mobile-role-greeting p {
+  margin-block-start: 4px;
+}
+
+.guardian-child-identity {
+  margin-block: 16px 24px;
+  overflow-wrap: anywhere;
+}
+
+.guardian-child-identity p {
+  margin-block-start: 4px;
+  font-size: .875rem;
+}
+
+.guardian-child-group + .guardian-child-group {
+  margin-block-start: 24px;
+}
+
+.guardian-child-group h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.guardian-child-group .group-list {
+  border-radius: 24px;
+}
+
+.guardian-child-group .group-list li + li {
+  border-block-start: 0;
+}
+
+.guardian-child-group li + li .guardian-child-action::before {
+  content: "";
+  position: absolute;
+  inset: 0 16px auto 48px;
+  border-block-start: 1px solid var(--rule);
+}
+
+:dir(rtl) .guardian-child-group li + li .guardian-child-action::before {
+  inset-inline: 48px 16px;
+}
+
+.guardian-child-action {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 18px;
+  align-items: center;
+  min-block-size: 56px;
+  gap: 12px;
+  padding: 10px 16px;
+  line-height: 1.35;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  border-radius: 16px;
+}
+
+.guardian-child-action svg {
+  inline-size: 100%;
+  block-size: auto;
+  color: var(--primary);
+}
+
+.guardian-child-action svg:last-child {
+  color: var(--muted);
+}
+
+.assessment-scope-value {
+  display: none;
+}
+
+@media (max-width: 959px) {
+  .school-shell[data-persona="guardian"] .assessment-child-scope,
+  .school-shell:is([data-persona="guardian"], [data-persona="teacher"]) .academic-course-scope {
+    grid-template-areas: "label" "value";
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
+    gap: 8px;
+    padding: 14px 16px;
+  }
+
+  .school-shell[data-persona="guardian"] .assessment-child-scope > select,
+  .school-shell:is([data-persona="guardian"], [data-persona="teacher"]) .academic-course-scope > select {
+    grid-area: value;
+    z-index: 1;
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 44px;
+    font-size: 1rem;
+    opacity: 0;
+  }
+
+  .school-shell[data-persona="guardian"] .assessment-scope-value,
+  .school-shell[data-persona="teacher"] .assessment-scope-value {
+    grid-area: value;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    min-block-size: 44px;
+    border-radius: 14px;
+    background: var(--inset);
+    overflow-wrap: anywhere;
+    pointer-events: none;
+  }
+
+  .assessment-scope-date {
+    display: inline-block;
+  }
+
+  .assessment-scope-value svg {
+    flex: none;
+    inline-size: 18px;
+    block-size: 18px;
+    color: var(--primary);
+  }
+
+  :is(.assessment-child-scope, .academic-course-scope) > select:focus-visible + .assessment-scope-value {
+    outline: 3px solid var(--primary);
+    outline-offset: 3px;
+  }
+
+  .school-shell[data-persona="guardian"] .guardian-learning-form :is(select, input[type="date"], textarea) {
+    min-block-size: 48px;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    padding: 8px 12px;
+    border: 1px solid var(--rule);
+    border-radius: 14px;
+    background: var(--inset);
+    color: var(--ink);
+    font-size: max(16px, 1rem);
+  }
+
+  .school-shell[data-persona="guardian"] .guardian-learning-form textarea {
+    inline-size: 100%;
+    min-block-size: 98px;
+    resize: vertical;
+  }
+
+  .school-shell[data-persona="guardian"] .guardian-learning-form .primary-button {
+    border-radius: 24px;
+  }
+
+  .school-shell:is([data-persona="guardian"], [data-persona="teacher"]) .auth-form:has(> .academic-course-scope) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .school-shell:is([data-persona="guardian"], [data-persona="teacher"]) .auth-form > .academic-course-scope {
+    padding: 0;
+  }
+
+  .school-shell[data-persona="guardian"] .guardian-learning-form:has(> .assessment-child-scope) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .school-shell[data-persona="guardian"] .guardian-learning-form > .assessment-child-scope {
+    padding: 0;
+  }
+
+  .school-shell[data-persona="guardian"] .guardian-attendance-history {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .guardian-attendance-history > .group-list {
+    border-radius: 24px;
+  }
+
+  .school-shell[data-persona="guardian"] .guardian-home-scope {
+    margin-block: 12px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .school-shell[data-persona="guardian"] :is(.guardian-home-scope, .guardian-child-panel) > button {
+    border-radius: 24px;
+  }
+
+  .school-shell[data-persona="guardian"] .guardian-child-panel {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .school-shell[data-persona="guardian"] .guardian-home-day {
+    display: grid;
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .guardian-home-day > .plain-button {
+    justify-self: start;
+    border-radius: 24px;
+  }
+
+  .school-shell[data-persona="guardian"] .role-hero[data-persona="guardian"] {
+    border-radius: 28px;
+  }
+
+  .school-shell[data-persona="guardian"] .role-hero[data-persona="guardian"] .hero-action {
+    border-radius: 24px;
+  }
+
+  .school-shell:is([data-persona="guardian"], [data-persona="teacher"]):is([data-platform="ios"], [data-platform="android"]) {
+    --canvas: #f7f5ef;
+    --card: white;
+    --inset: #eeeae2;
+    --rule: #e2ddd3;
+    background: var(--canvas);
+    color: var(--ink);
+  }
+
+  :root[data-theme="dark"] .school-shell:is([data-persona="guardian"], [data-persona="teacher"]):is([data-platform="ios"], [data-platform="android"]) {
+    --canvas: #121212;
+    --card: #1c1c1c;
+    --inset: #282828;
+    --rule: #3b3b3b;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .school-shell:is([data-persona="guardian"], [data-persona="teacher"]):is([data-platform="ios"], [data-platform="android"]) {
+      --canvas: #121212;
+      --card: #1c1c1c;
+      --inset: #282828;
+      --rule: #3b3b3b;
+    }
+  }
+
+  .school-shell:is([data-persona="guardian"], [data-persona="teacher"])[data-platform="ios"] {
+    --glass-shadow: 0 6px 24px rgb(0 0 0 / 14%);
+    --ios-tab-clearance: calc(max(70px, 3.75rem) + max(8px, env(safe-area-inset-bottom)));
+
+    &:not([data-view="thread"]) > .school-body {
+      display: grid;
+      grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+
+      > :is(.school-content, .school-nav) {
+        grid-area: 1 / 1;
+      }
+    }
+
+    .school-nav {
+      position: relative;
+      z-index: 1;
+      align-self: end;
+      margin-block-end: max(8px, env(safe-area-inset-bottom));
+      margin-left: max(12px, env(safe-area-inset-left));
+      margin-right: max(12px, env(safe-area-inset-right));
+      padding: 4px;
+      border: 1px solid var(--rule);
+      border-radius: 32px;
+      background: var(--card);
+      box-shadow: var(--glass-shadow);
+    }
+
+    .school-nav > a {
+      min-block-size: 48px;
+      border-radius: 26px;
+      padding-inline: 2px;
+    }
+
+    .school-nav > a[aria-current] {
+      background: color-mix(in srgb, var(--primary) 12%, var(--card));
+    }
+
+    .school-content:not(:has(> .comms-directory[data-compose="true"])) {
+      padding-block-end: var(--ios-tab-clearance);
+      scroll-padding-block-end: var(--ios-tab-clearance);
+    }
+
+    .school-content select:not([multiple], [size], .assessment-child-scope > select, .academic-course-scope > select) {
+      min-block-size: 44px;
+      max-inline-size: 100%;
+      min-inline-size: 0;
+      padding: 8px 12px;
+      border: 1px solid var(--rule);
+      border-radius: 14px;
+      background-color: var(--inset);
+      color: var(--ink);
+      font-size: max(16px, 1rem);
+      text-overflow: ellipsis;
+    }
+
+    .teacher-attendance-sheet .attendance-save-actions {
+      inset-block-end: var(--ios-tab-clearance);
+    }
+
+    @media (max-width: 430px) {
+      .teacher-attendance-links {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    > .school-header .header-actions > :is(.notice-link, .app-settings-trigger) {
+      border: 1px solid var(--rule);
+      border-radius: 50%;
+      background: var(--card);
+    }
+
+    .scope-sheet {
+      border-radius: 30px 30px 0 0;
+    }
+
+    .scope-sheet > .sheet-header::before {
+      content: "";
+      position: absolute;
+      inset-block-start: 7px;
+      inset-inline-start: calc(50% - 16px);
+      inline-size: 32px;
+      block-size: 4px;
+      border-radius: 2px;
+      background: var(--rule);
+    }
+
+    .scope-sheet .group-list {
+      border-radius: 20px;
+    }
+
+    .scope-sheet .group-row {
+      min-block-size: 54px;
+      overflow-wrap: anywhere;
+    }
+
+    .more-back-link {
+      border-radius: 24px;
+      font-weight: 600;
+    }
+  }
+
+  .school-shell:is([data-persona="guardian"], [data-persona="teacher"])[data-platform="ios"][data-view="thread"] {
+    .school-content {
+      padding: 0;
+    }
+
+    > .school-header .header-actions > .app-settings-trigger {
+      background: transparent;
+      border: 0;
+    }
+  }
+
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    @media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
+      .school-shell:is([data-persona="guardian"], [data-persona="teacher"])[data-platform="ios"] .school-nav {
+        background: color-mix(in srgb, var(--card) 80%, transparent);
+        border-color: color-mix(in srgb, var(--ink) 16%, transparent);
+        box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%), var(--glass-shadow);
+        -webkit-backdrop-filter: blur(16px) saturate(145%);
+        backdrop-filter: blur(16px) saturate(145%);
+      }
+    }
+  }
+
+  .school-shell:is([data-persona="guardian"], [data-persona="teacher"])[data-platform="android"] {
+    .school-nav {
+      background: var(--inset);
+    }
+
+    .school-nav > a {
+      min-block-size: 56px;
+      border-radius: 0;
+    }
+
+    .school-nav > a[aria-current] {
+      background: transparent;
+    }
+
+    .school-nav > a[aria-current] > :is(svg, .chat-nav-icon) {
+      box-sizing: content-box;
+      padding: 2px 12px;
+      border-radius: 18px;
+      background: color-mix(in srgb, var(--primary) 14%, var(--card));
+    }
+
+    > .school-header .header-actions > :is(.notice-link, .app-settings-trigger) {
+      min-inline-size: 48px;
+      min-block-size: 48px;
+      border-radius: 24px;
+    }
+  }
+}
+
+/* B7 contextual navigation and child identity. The desktop and Admin shell stay unchanged. */
+.school-header-context { display: none; }
+.role-hero[data-persona="guardian"] > div { min-inline-size: 0; flex: 1 1 auto; }
+.role-hero[data-persona="guardian"] h2 { overflow-wrap: anywhere; }
+.role-hero[data-persona="guardian"] .guardian-home-scope { padding: 0; margin: 8px 0 12px; background: transparent; border: 0; color: var(--ink); }
+.role-hero[data-persona="guardian"] .guardian-home-scope > button { background: transparent; color: white; border: 1px solid currentColor; max-inline-size: 100%; white-space: normal; }
+@media (max-width: 959px) {
+  .school-shell:is([data-persona="guardian"], [data-persona="teacher"])[data-platform="ios"][data-contextual-back="true"] > .school-header .brand { display: none; }
+  .school-shell:is([data-persona="guardian"], [data-persona="teacher"])[data-platform="ios"][data-contextual-back="true"] .school-header-context { display: flex; flex: 1 1 auto; min-inline-size: 0; }
+  .school-shell:is([data-persona="guardian"], [data-persona="teacher"])[data-platform="ios"][data-contextual-back="true"] .school-header-context .more-back-link { background: transparent; color: var(--primary); padding-inline: 4px; min-block-size: 44px; min-inline-size: 44px; max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+  .school-shell:is([data-persona="guardian"], [data-persona="teacher"])[data-platform="ios"][data-contextual-back="true"] .school-content > .shell-context-back { display: none; }
+  .school-shell[data-persona="guardian"] .role-hero[data-persona="guardian"] h2 { font-size: 1.15rem; line-height: 1.25; }
+  .school-shell[data-persona="guardian"] .role-hero[data-persona="guardian"] img { max-inline-size: 24%; }
+  .school-shell[data-persona="guardian"] .role-hero[data-persona="guardian"] .guardian-home-scope > button { border-radius: 24px; }
+}
+
+@media (max-width: 959px) {
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-academic-list { padding: 0; border: 0; background: transparent; }
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-academic-list .group-list { border-radius: 20px; }
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-academic-list .group-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 14px 16px; min-block-size: 56px; overflow-wrap: anywhere; }
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-academic-list .group-row > :first-child { font-weight: 650; color: var(--ink); }
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-academic-list .group-row > :not(:first-child) { font-size: .875rem; color: var(--muted); }
+}
+
+@media (max-width: 959px) {
+  .school-shell[data-persona="guardian"] .role-hero[data-persona="guardian"] .hero-action { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .school-shell:is([data-persona="guardian"], [data-persona="teacher"]) .assessment-scope-value > bdi { min-inline-size: 0; overflow-wrap: anywhere; }
+  .school-shell:is([data-persona="guardian"], [data-persona="teacher"]) .assessment-scope-date { max-inline-size: 100%; overflow-wrap: anywhere; }
+}
+
+@media (max-width: 959px) {
+  .school-shell[data-persona="guardian"][data-platform="ios"] :is(.guardian-attendance-filters, .guardian-excuse-editor) { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px; border-radius: 24px; border: 0; overflow-wrap: anywhere; }
+  .school-shell[data-persona="guardian"][data-platform="ios"] :is(.guardian-attendance-filters, .guardian-excuse-editor) :is(label, form) { min-inline-size: 0; grid-template-columns: minmax(0,1fr); }
+  .school-shell[data-persona="guardian"][data-platform="ios"] :is(.guardian-attendance-filters, .guardian-excuse-editor) :is(button, a.plain-button) { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; border-radius: 24px; }
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-attendance-filters > a.plain-button { color: var(--primary); background: transparent; }
+  .school-shell[data-persona="guardian"][data-platform="ios"] :is(.guardian-excuse-editor, .guardian-attendance-history) .group-list > li { padding: 14px 16px; }
+}
+
+/* Five labels must fit at ordinary text size on a compact iPhone. Large text may wrap. */
+@media (max-width: 360px) {
+  .school-shell:is([data-persona="guardian"], [data-persona="teacher"])[data-platform="ios"] .school-nav[data-columns="5"] > a {
+    font-size: .6875rem;
+    padding-inline: 0;
+  }
+  .school-shell:is([data-persona="guardian"], [data-persona="teacher"])[data-platform="ios"] .school-content > h1 {
+    font-size: 1.65rem;
+    hyphens: auto;
+  }
+}
+
+@media (max-width: 360px) {
+  /* German compound nouns must not leave a two-letter orphan at normal scale.
+     The rem size continues to follow the user's text scaling. */
+  .school-shell[data-persona="guardian"][data-platform="ios"] .school-content > h1:has(+ .guardian-attendance-filters) {
+    font-size: 1.3rem;
+    letter-spacing: -.025em;
+    hyphens: auto;
+  }
+}
+
+@media (max-width: 959px) {
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-academic-detail { border: 0; border-radius: 24px; padding: 16px; overflow-wrap: anywhere; grid-template-columns: minmax(0,1fr); }
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-academic-detail > .notice { border: 0; border-radius: 20px; background: var(--inset); padding: 16px; }
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-academic-detail > .notice > p:first-of-type { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-academic-detail > dl { margin: 0; background: var(--inset); border-radius: 18px; padding-inline: 12px; }
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-academic-detail > dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-block: 12px; }
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-academic-detail > dl > div + div { border-block-start: 1px solid var(--rule); }
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-academic-detail > dl dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+}

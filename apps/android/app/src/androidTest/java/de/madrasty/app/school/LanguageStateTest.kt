@@ -5,23 +5,82 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.test.platform.app.InstrumentationRegistry
+import de.madrasty.app.R
+import de.madrasty.app.identity.AccountActions
 import de.madrasty.app.identity.IdentityViewModel
+import de.madrasty.app.identity.SchoolSession
 import de.madrasty.app.ui.InterfaceSettingsAction
 import de.madrasty.app.ui.InterfaceLanguageProvider
+import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.SchoolPartition
 import de.madrasty.app.ui.SchoolTheme
 import org.junit.Rule
 import org.junit.Test
 
 class LanguageStateTest {
     @get:Rule val compose=createComposeRule()
+
+    @Test
+    fun notificationSettingsUseTheSelectedLanguageWhileTheSheetIsOpen() {
+        compose.setContent {
+            var language by remember { mutableStateOf("de") }
+            InterfaceLanguageProvider(language, { language = it }, notificationSettings = {
+                Text(stringResource(R.string.notices_device))
+            }) {
+                SchoolTheme(darkMode = false) { Surface { InterfaceSettingsAction() } }
+            }
+        }
+
+        compose.onNodeWithContentDescription("App-Einstellungen").performClick()
+        compose.onNodeWithText("Gerätebenachrichtigungen").assertIsDisplayed()
+        compose.onNodeWithText("العربية", substring = false).performClick()
+        compose.onNodeWithText("إشعارات الجهاز").assertIsDisplayed()
+    }
+
+    @Test
+    fun signOutConfirmationUsesTheSelectedGermanInterfaceAndCanBeCancelled() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val app = instrumentation.targetContext.applicationContext as Application
+        val store = ViewModelStore()
+        lateinit var model: IdentityViewModel
+        instrumentation.runOnMainSync {
+            model = ViewModelProvider(store, ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+            model.open(null)
+        }
+        val session = SchoolSession(SchoolPartition("qa", "language", Persona.Guardian), listOf(Persona.Guardian), "aal1", "")
+        try {
+            compose.setContent {
+                InterfaceLanguageProvider("de", {}) {
+                    SchoolTheme(darkMode = false) {
+                        Surface { Column { AccountActions(model, session) } }
+                    }
+                }
+            }
+
+            compose.waitUntil(5_000) { !model.pending }
+            compose.onNodeWithText("Abmelden", substring = false).assertIsEnabled().performClick()
+            val message = compose.onNodeWithText("Ungesendete Entwürfe können verloren gehen. Möchten Sie sich abmelden?")
+            message.assertIsDisplayed()
+            compose.onNodeWithText("Fortfahren").assertIsDisplayed()
+            compose.onNodeWithText("Abbrechen").performClick()
+            message.assertDoesNotExist()
+            compose.onNodeWithText("Von allen Geräten abmelden", substring = false).performClick()
+            message.assertIsDisplayed()
+        } finally {
+            instrumentation.runOnMainSync { store.clear() }
+        }
+    }
+
     @Test fun changingLanguagePreservesWizardStepAndEnteredData(){
         val instrumentation=InstrumentationRegistry.getInstrumentation()
         val app=instrumentation.targetContext.applicationContext as Application

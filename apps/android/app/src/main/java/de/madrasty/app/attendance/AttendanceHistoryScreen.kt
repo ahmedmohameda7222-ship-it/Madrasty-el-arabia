@@ -41,6 +41,7 @@ import de.madrasty.app.school.timetableDate
 import de.madrasty.app.school.timetableObject
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
+import de.madrasty.app.ui.PolishDateField
 import de.madrasty.app.ui.isolate
 import org.json.JSONArray
 import org.json.JSONObject
@@ -121,8 +122,13 @@ private fun AttendanceHistoryList(model:IdentityViewModel,child:String?,classId:
         mutableStateOf<AsyncState<WirePage<HistoryItems>>>(AsyncState.InitialLoading())
     }
     LaunchedEffect(path,retry,model.attendanceNetworkRevision){state=loadAccountSurface({retry++}){historyPage(model,path,child!=null)}}
-    Field(R.string.history_from,draft.from){draft=draft.copy(from=it.take(10))}
-    Field(R.string.history_to,draft.to){draft=draft.copy(to=it.take(10))}
+    if (child != null) {
+        PolishDateField(R.string.history_from, draft.from) { draft = draft.copy(from = it) }
+        PolishDateField(R.string.history_to, draft.to) { draft = draft.copy(to = it) }
+    } else {
+        Field(R.string.history_from,draft.from){draft=draft.copy(from=it.take(10))}
+        Field(R.string.history_to,draft.to){draft=draft.copy(to=it.take(10))}
+    }
     if(child==null){
         FilterChip(draft.status.isEmpty(),{draft=draft.copy(status="")},label={Text(stringResource(R.string.history_all))})
         historyStatuses.forEach{(status,label)->

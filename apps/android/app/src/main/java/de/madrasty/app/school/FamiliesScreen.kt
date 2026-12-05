@@ -11,9 +11,12 @@ import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -26,8 +29,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -38,6 +43,10 @@ import de.madrasty.app.identity.HttpFailure
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
+import de.madrasty.app.ui.PolishGroup
+import de.madrasty.app.ui.PolishRow
+import de.madrasty.app.ui.PolishScopeSelector
+import de.madrasty.app.ui.ScopeOption
 import de.madrasty.app.ui.isolate
 import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
@@ -313,7 +322,7 @@ fun ChildrenScreen(model: IdentityViewModel, chosen: String?, choose: (String) -
     openNews:()->Unit, openEvents:()->Unit,
 ) {
     var state by remember { mutableStateOf<Picker>(AsyncState.InitialLoading()) }
-    var selected by remember { mutableStateOf<AsyncState<JSONObject>>(AsyncState.InitialLoading()) }
+    var selected by remember(chosen) { mutableStateOf<AsyncState<JSONObject>>(AsyncState.InitialLoading()) }
     var count by remember { mutableStateOf(0) }
     LaunchedEffect(count) {
         state = try { AsyncState.Ready(listPage(model, "/me/children?limit=100")) }
@@ -333,32 +342,72 @@ fun ChildrenScreen(model: IdentityViewModel, chosen: String?, choose: (String) -
     }
     AsyncSurface(state) { records ->
         if (records.data.isEmpty()) Text(stringResource(R.string.empty))
-        records.data.forEach { child ->
-            val id = child.getString("id")
-            FilterChip(chosen == id, onClick = { if (chosen != id) selected = AsyncState.InitialLoading(); choose(id) },
-                label = { Text(isolate(child.getString("displayName"))) })
+        if (records.data.isNotEmpty()) {
+            PolishScopeSelector(
+                records.data.map { child -> ScopeOption(
+                    child.getString("id"), child.getString("displayName"),
+                    child.optJSONObject("currentClass")?.optString("code") ?: child.getString("studentNumber"),
+                ) },
+                chosen,
+                choose,
+            )
         }
         if (chosen != null && records.data.any { it.getString("id") == chosen }) {
-            HorizontalDivider()
             AsyncSurface(selected) { child ->
-                Text(isolate(child.getString("displayName")), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                 val language = LocalConfiguration.current.locales[0].language
-                child.optJSONObject("currentClass")?.let { Text(classLabel(it, language)) }
-                Text("${stringResource(R.string.student_number)} · \u2066${child.getString("studentNumber")}\u2069")
-                TextButton(onClick = { openTimetable(child.getString("id")) }) { Text(stringResource(R.string.timetable_title)) }
-                TextButton(onClick = { openReport(child.getString("id")) }) { Text(stringResource(R.string.report_title)) }
-                TextButton(onClick = { openExams(child.getString("id")) }) { Text(stringResource(R.string.exam_title)) }
-                TextButton(onClick = { openEvaluations(child.getString("id")) }) { Text(stringResource(R.string.evaluation_title)) }
-                TextButton(onClick = { openHomework(child.getString("id")) }) { Text(stringResource(R.string.homework_title)) }
-                TextButton(onClick = { openActivities(child.getString("id")) }) { Text(stringResource(R.string.academic_activities)) }
-                TextButton(onClick = { openCurriculum(child.getString("id")) }) { Text(stringResource(R.string.curriculum_title)) }
-                TextButton(onClick = { openHistory(child.getString("id")) }) { Text(stringResource(R.string.history_title)) }
-                TextButton(onClick = { openExcuse(child.getString("id")) }) { Text(stringResource(R.string.excuse_title)) }
-                TextButton(onClick = { openInvoices(child.getString("id")) }) { Text(stringResource(R.string.fee_invoices)) }
-                TextButton(onClick = { openFinance(child.getString("id")) }) { Text(stringResource(R.string.finance_report_title)) }
-                TextButton(onClick = { openStop(child.getString("id")) }) { Text(stringResource(R.string.stop_title)) }
-                TextButton(onClick = openNews) { Text(stringResource(R.string.school_news)) }
-                TextButton(onClick = openEvents) { Text(stringResource(R.string.school_events)) }
+                val id = child.getString("id")
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(isolate(child.getString("displayName")), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        "${stringResource(R.string.student_number)} · \u2066${child.getString("studentNumber")}\u2069",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    child.optJSONObject("currentClass")?.let {
+                        Text(classLabel(it, language), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                ChildActionGroup(fm("Lernen", "التعلّم"), listOf(
+                    ChildAction(R.string.timetable_title, R.drawable.ic_calendar) { openTimetable(id) },
+                    ChildAction(R.string.report_title, R.drawable.ic_comms_compose) { openReport(id) },
+                    ChildAction(R.string.exam_title, R.drawable.ic_attendance) { openExams(id) },
+                    ChildAction(R.string.evaluation_title, R.drawable.ic_attendance) { openEvaluations(id) },
+                    ChildAction(R.string.homework_title, R.drawable.ic_comms_compose) { openHomework(id) },
+                    ChildAction(R.string.academic_activities, R.drawable.ic_people) { openActivities(id) },
+                    ChildAction(R.string.curriculum_title, R.drawable.ic_home) { openCurriculum(id) },
+                ))
+                ChildActionGroup(stringResource(R.string.nav_attendance), listOf(
+                    ChildAction(R.string.history_title, R.drawable.ic_attendance) { openHistory(id) },
+                    ChildAction(R.string.excuse_title, R.drawable.ic_comms_compose) { openExcuse(id) },
+                ))
+                ChildActionGroup(fm("Zahlungen und Teilnahme", "الرسوم والقيد"), listOf(
+                    ChildAction(R.string.fee_invoices, R.drawable.ic_comms_compose) { openInvoices(id) },
+                    ChildAction(R.string.finance_report_title, R.drawable.ic_comms_compose) { openFinance(id) },
+                    ChildAction(R.string.stop_title, R.drawable.ic_calendar) { openStop(id) },
+                ))
+                ChildActionGroup(fm("Schule", "المدرسة"), listOf(
+                    ChildAction(R.string.school_news, R.drawable.ic_messages, openNews),
+                    ChildAction(R.string.school_events, R.drawable.ic_calendar, openEvents),
+                ))
+            }
+        }
+    }
+}
+
+private data class ChildAction(val title: Int, val icon: Int, val open: () -> Unit)
+
+@Composable
+private fun ChildActionGroup(title: String, actions: List<ChildAction>) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        PolishGroup {
+            actions.forEachIndexed { index, action ->
+                if (index > 0) HorizontalDivider(Modifier.padding(start = 52.dp, end = 16.dp))
+                PolishRow(
+                    title = stringResource(action.title),
+                    leading = { Icon(painterResource(action.icon), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary) },
+                    trailing = { Icon(painterResource(R.drawable.ic_comms_back), null, Modifier.size(18.dp).rotate(180f)) },
+                    onClick = action.open,
+                )
             }
         }
     }

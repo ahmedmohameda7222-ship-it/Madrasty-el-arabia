@@ -12,7 +12,7 @@ import { dictionary } from "@/i18n";
 import { useAccountScope } from "@/ui/AccountScope";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 import { TimetableRead,timetableError,useTimetableRead } from "@/features/school/timetable/shared";
-import { AcademicPageItems,offeringText,scoreInput,useAcademicPage } from "./shared";
+import { AcademicPageItems, AcademicOfferingScope, AcademicScopeValue,offeringText,scoreInput,useAcademicPage } from "./shared";
 
 const copy={
   ar:{title:"الشرح والأنشطة",teaching:"سجل الشرح",activity:"الأنشطة والتقييم",child:"الطفل",context:"المادة والفصل والسنة",
@@ -45,19 +45,20 @@ export function TeachingActivity({locale,initialChild,initialActivity}:{locale:L
   const linked=childRead.value?.data?.find((item)=>item.id===child)??(!child?childRead.value?.data?.[0]:undefined);
   return <>
     <h1>{guardian?text.activity:text.title}</h1>
-    {guardian?<><TimetableRead locale={locale} result={childRead}>{(options)=>options.length?<label>{text.child}
+    {guardian?<><TimetableRead locale={locale} result={childRead}>{(options)=>options.length?<label className="auth-card assessment-child-scope">{text.child}
       <select value={linked?.id??""} onChange={(event)=>setChild(event.target.value)}>
         {!linked&&<option value="">{dictionary(locale).choose}</option>}
         {options.map((option)=><option key={option.id} value={option.id}>{option.displayName}</option>)}
       </select>
+      <AcademicScopeValue>{linked?.displayName ?? dictionary(locale).choose}</AcademicScopeValue>
     </label>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</TimetableRead>
       {linked?<ActivitiesPanel key={linked.id} locale={locale} refresh={refresh} child={linked.id}
         initial={child===initialChild?initialActivity:undefined}/>:child&&childRead.value?.data&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
-    </>:<StaffWork locale={locale} refresh={refresh} initialActivity={initialActivity}/>}
+    </>:<StaffWork polished={persona==="teacher"} locale={locale} refresh={refresh} initialActivity={initialActivity}/>}
   </>;
 }
 
-function StaffWork({locale,refresh,initialActivity}:{locale:Locale;refresh:number;initialActivity?:string}){
+function StaffWork({locale,refresh,initialActivity,polished}:{locale:Locale;refresh:number;initialActivity?:string;polished:boolean}){
   const text=copy[locale];
   const options=useTimetableRead("/academics/offerings",offeringOptions,refresh);
   const subjects=useTimetableRead("/academics/subjects?limit=100",subjectOptions,refresh);
@@ -65,19 +66,20 @@ function StaffWork({locale,refresh,initialActivity}:{locale:Locale;refresh:numbe
   const [offering,setOffering]=useState("");
   const usable=options.value?.data?.filter((item)=>type==="teaching"?item.canLog:item.canGrade)??[];
   const selected=usable.find((item)=>item.id===offering)??usable[0];
+  const subjectName = (option: (typeof usable)[number]) => {
+    const subject=subjects.value?.data?.find((item)=>item.id===option.subjectId);
+    return subject ? (locale === "ar" ? subject.nameAr : subject.nameDe) : "";
+  };
   return <>
-    <div className="header-actions">
+    <div className={polished ? "header-actions teacher-academic-switch" : "header-actions"}>
       <button className="plain-button" aria-pressed={type==="teaching"} onClick={()=>setType("teaching")}>{text.teaching}</button>
       <button className="plain-button" aria-pressed={type==="activity"} onClick={()=>setType("activity")}>{text.activity}</button>
     </div>
-    <TimetableRead result={options} locale={locale}>{()=>usable.length?<label className="auth-card">{text.context}
+    <TimetableRead result={options} locale={locale}>{()=>usable.length?<label className={polished ? "auth-card academic-course-scope" : "auth-card"}>{text.context}
       <select value={selected?.id??""} onChange={(event)=>setOffering(event.target.value)}>
-        {usable.map((option)=>{
-          const subject=subjects.value?.data?.find((item)=>item.id===option.subjectId);
-          const name=subject?(locale==="ar"?subject.nameAr:subject.nameDe):"";
-          return <option key={option.id} value={option.id}>{[name,offeringText(option,locale)].filter(Boolean).join(" · ")}</option>;
-        })}
+        {usable.map((option)=><option key={option.id} value={option.id}>{[subjectName(option), offeringText(option,locale)].filter(Boolean).join(" · ")}</option>)}
       </select>
+      {polished && selected && <AcademicOfferingScope offering={selected} locale={locale} subject={subjectName(selected)}/>}
     </label>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</TimetableRead>
     {type==="teaching"&&selected&&<TeachingPanel key={selected.id} locale={locale} offering={selected.id} refresh={refresh}/>}
     {type==="activity"&&(selected||initialActivity)&&<ActivitiesPanel key={selected?.id??"detail"} locale={locale} offering={selected?.id}
@@ -86,13 +88,13 @@ function StaffWork({locale,refresh,initialActivity}:{locale:Locale;refresh:numbe
 }
 
 function TeachingPanel({locale,offering,refresh}:{locale:Locale;offering:string;refresh:number}){
-  const text=copy[locale];
+  const text=copy[locale], teacher=useAccountScope().persona==="teacher";
   const [changed,setChanged]=useState(0);
   const [editing,setEditing]=useState<TeachingEntry|"new">();
   const list=useAcademicPage(`/academics/teaching-log?offeringId=${offering}&limit=25`,logs,refresh+changed);
-  return <section className="auth-card auth-form">
+  return <section className={teacher ? "auth-card auth-form teacher-academic-panel teacher-academic-work" : "auth-card auth-form"}>
     <h2>{text.teaching}</h2>
-    <button className="plain-button" onClick={()=>setEditing("new")}>{text.newLog}</button>
+    {(!teacher || !editing) && <button className={teacher ? "primary-button teacher-academic-create" : "plain-button"} onClick={()=>setEditing("new")}>{text.newLog}</button>}
     {editing&&<TeachingForm key={editing==="new"?"new":editing.id} locale={locale} offering={offering}
       item={editing==="new"?undefined:editing} cancel={()=>setEditing(undefined)} saved={()=>{setEditing(undefined);setChanged((n)=>n+1);}}/>}
     <AcademicPageItems locale={locale} page={list}>{(rows)=><ul className="group-list">{rows.map((entry)=><li key={entry.id} className="timetable-day">
@@ -159,12 +161,12 @@ function TeachingForm({locale,offering,item,cancel,saved}:{locale:Locale;offerin
 }
 
 function ActivitiesPanel({locale,offering,child,refresh,initial}:{locale:Locale;offering?:string;child?:string;refresh:number;initial?:string}){
-  const text=copy[locale];
+  const text=copy[locale], teacher=useAccountScope().persona==="teacher";
   const [id,setId]=useState(initial),[creating,setCreating]=useState(false),[updated,setUpdated]=useState(0);
   const query=child?`&childId=${child}`:offering?`&offeringId=${offering}`:"";
   const page=useAcademicPage(`/academics/activities?limit=30${query}`,activities,refresh+updated);
   const selected=useTimetableRead(id?`/academics/activities/${id}${child?`?childId=${child}`:""}`:null,activityEntry,refresh+updated);
-  if(id)return <section className="auth-card auth-form">
+  if(id)return <section className={teacher ? "auth-card auth-form teacher-academic-panel teacher-academic-work" : "auth-card auth-form"}>
     <button className="plain-button" onClick={()=>setId(undefined)}>{text.back}</button>
     <TimetableRead locale={locale} result={selected}>{(value)=><>
       <h2 dir="auto">{value.title}</h2>
@@ -172,8 +174,8 @@ function ActivitiesPanel({locale,offering,child,refresh,initial}:{locale:Locale;
       {child?<p>{scoreLabel(locale,value.score,value.maxScore)}</p>:<ActivityRoster locale={locale} activity={value} refresh={refresh}/>}
     </>}</TimetableRead>
   </section>;
-  return <section className="auth-card auth-form">
-    {offering&&!child&&<button className="plain-button" onClick={()=>setCreating(true)}>{text.addActivity}</button>}
+  return <section className={teacher ? "auth-card auth-form teacher-academic-panel teacher-academic-work" : child ? "auth-card auth-form guardian-academic-list" : "auth-card auth-form"}>
+    {offering&&!child&&(!teacher||!creating)&&<button className={teacher ? "primary-button teacher-academic-create" : "plain-button"} onClick={()=>setCreating(true)}>{text.addActivity}</button>}
     {offering&&!child&&creating&&<NewActivity locale={locale} offering={offering} cancel={()=>setCreating(false)}
       saved={(key)=>{setId(key);setCreating(false);setUpdated((n)=>n+1);}}/>}
     <AcademicPageItems locale={locale} page={page}>{(items)=><ul className="group-list">{items.map((item)=><li key={item.id}>

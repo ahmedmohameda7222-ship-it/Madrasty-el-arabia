@@ -47,8 +47,14 @@ export function nextBillingMonth(month:string){
   return String(year).padStart(4,"0")+"-"+String(part+1).padStart(2,"0");
 }
 
-export function StopMonths({locale,last,start,end}:{locale:Locale;last:string;start:string;end:string|null}){
+export function StopMonths({locale,last,start,end,grouped=false}:{locale:Locale;last:string;start:string;end:string|null;grouped?:boolean}){
   const text=stopCopy[locale];
+  if(grouped)return <dl className="guardian-stop-months">
+    <div><dt>{text.last}</dt><dd><bdi>{last}</bdi></dd></div>
+    <div><dt>{text.start}</dt><dd><bdi>{start}</bdi></dd></div>
+    <div><dt>{text.duration}</dt><dd>{end?text.one_month:text.indefinite}</dd></div>
+    {end&&<div><dt>{text.end}</dt><dd><bdi>{end}</bdi></dd></div>}
+  </dl>;
   return <dl className="account-values">
     <dt>{text.last}</dt><dd><bdi>{last}</bdi></dd>
     <dt>{text.start}</dt><dd><bdi>{start}</bdi></dd>
@@ -57,12 +63,11 @@ export function StopMonths({locale,last,start,end}:{locale:Locale;last:string;st
   </dl>;
 }
 
-export function StopFacts({locale,item}:{locale:Locale;item:EnrollmentStop}){
+export function StopFacts({locale,item,grouped=false}:{locale:Locale;item:EnrollmentStop;grouped?:boolean}){
   const text=stopCopy[locale];
   return <>
-    <h2><bdi>{item.studentName}</bdi> · <bdi>{item.studentNumber}</bdi></h2>
-    <p>{text[item.state]}</p>
-    <StopMonths locale={locale} last={item.lastAttendanceMonth} start={item.startMonth} end={item.endMonthExclusive}/>
+    {grouped?<div className="guardian-stop-identity"><h2><bdi>{item.studentName}</bdi></h2><small><bdi>{item.studentNumber}</bdi></small><strong>{text[item.state]}</strong></div>:<><h2><bdi>{item.studentName}</bdi> · <bdi>{item.studentNumber}</bdi></h2><p>{text[item.state]}</p></>}
+    <StopMonths locale={locale} last={item.lastAttendanceMonth} start={item.startMonth} end={item.endMonthExclusive} grouped={grouped}/>
     <p>{text.reason} · <bdi>{item.reason}</bdi></p>
     {item.note&&<p>{text.note} · <bdi>{item.note}</bdi></p>}
     <ConfirmedAt locale={locale} value={item.resolvedAt??item.createdAt}/>

@@ -33,6 +33,7 @@ import de.madrasty.app.school.Submit
 import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
+import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.isolate
 import org.json.JSONObject
 import java.time.LocalDate
@@ -51,8 +52,18 @@ internal fun ProfileGreeting(model: IdentityViewModel, refresh: Int) {
             else -> name = ""
         }
     }
-    Text(if(name.isBlank()) stringResource(R.string.profile_welcome) else
-        stringResource(R.string.profile_welcome_name,isolate(name)),style=MaterialTheme.typography.headlineMedium)
+    if (account?.persona == Persona.Admin) {
+        Text(
+            if (name.isBlank()) stringResource(R.string.profile_welcome)
+            else stringResource(R.string.profile_welcome_name, isolate(name)),
+            style = MaterialTheme.typography.headlineMedium,
+        )
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.profile_welcome), style = MaterialTheme.typography.headlineMedium)
+            if (name.isNotBlank()) Text(isolate(name), style = MaterialTheme.typography.bodyLarge)
+        }
+    }
 }
 
 @Composable

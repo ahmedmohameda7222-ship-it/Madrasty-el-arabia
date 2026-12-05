@@ -84,7 +84,7 @@ test("existing data-heavy guardian home retains the full desktop rail",async({pa
     await page.setViewportSize({width:1280,height:900});
     await page.goto("/ar/school/home");
     const hero=page.locator(".role-hero");
-    await expect(hero.locator("h2")).toBeVisible({timeout:30000});
+    await expect(hero.locator(":scope > div > h2")).toBeVisible({timeout:30000});
     const box=await hero.evaluate(el=>{const r=el.getBoundingClientRect();return {width:r.width,scroll:el.scrollWidth-el.clientWidth};});
     expect(box.width,"data-heavy home remains full-width").toBeGreaterThanOrEqual(700);
     expect(box.scroll).toBeLessThanOrEqual(1);

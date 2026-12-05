@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { schoolFixtures, type FixtureSchool } from "../fixtures/school";
 import { setUpCalendar } from "../fixtures/calendar";
+import { schoolClock } from "../fixtures/clock";
 import { fixtureApi } from "../support/api";
 import { fixtureEmail, localOrigin } from "../support/target";
 
@@ -162,8 +163,9 @@ test("calendar detail returns to the same month, day and class filter",async({pa
     const admin=await school.bearer("admin","admin");
     const {apple}=await setUpCalendar(school,admin);
     const guardian=await school.bearer("guardian-de","guardian");
-    const day=new Date().toISOString().slice(0,10);
-    const event=(await fixtureApi(school,"/events",{token:admin,persona:"admin",method:"POST",key:randomUUID(),body:{audience:{kind:"class",classId:apple.id},sourceLocale:"de",copy:{de:{title:"QA event for calendar return",body:"Test"}},timing:{start:{date:day,time:null},end:null,allDay:true}},status:[200,201]})).payload.data;
+    const day=schoolClock.day;
+    const title="QA event for calendar return "+randomUUID().slice(0,8);
+    const event=(await fixtureApi(school,"/events",{token:admin,persona:"admin",method:"POST",key:randomUUID(),body:{audience:{kind:"class",classId:apple.id},sourceLocale:"de",copy:{de:{title,body:"Test"}},timing:{start:{date:day,time:null},end:null,allDay:true}},status:[200,201]})).payload.data;
     await fixtureApi(school,"/events/"+event.id,{token:admin,persona:"admin",method:"PATCH",key:randomUUID(),body:{action:"publish",revision:event.revision}});
     await context.addCookies([{name:"madrasty-session",value:guardian,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
     await page.setViewportSize({width:390,height:844});
@@ -171,8 +173,8 @@ test("calendar detail returns to the same month, day and class filter",async({pa
     await page.goto("/de/school/messages?section=calendar&"+params);
     await expect(page).toHaveURL(/\/school\/calendar\?/);
     await expect(page.locator(".school-nav [aria-current=page]")).toHaveText("Kalender");
-    await page.getByRole("link",{name:"Details öffnen"}).first().click();
-    await expect(page.getByRole("heading",{name:"QA event for calendar return"})).toBeVisible();
+    await page.getByRole("link",{name:"Details öffnen",exact:true}).and(page.locator(`[href*="item=${event.id}"]`)).click();
+    await expect(page.getByRole("heading",{name:title,exact:true})).toBeVisible();
     // The detail and list share the same pathname. Wait for the list navigation
     // itself to finish, not merely a URL regex that already matches the detail.
     async function expectReturn(target:Page){
@@ -201,7 +203,7 @@ test("calendar detail returns to the same month, day and class filter",async({pa
       await expect.poll(()=>new URL(bookmark.url()).searchParams.get("item")).toBe(event.id);
       await expect(bookmark).toHaveURL(/\/school\/calendar\?/);
       for(const [key,value] of params)assertContext(new URL(bookmark.url()).searchParams,key,value);
-      await expect(bookmark.getByRole("heading",{name:"QA event for calendar return"})).toBeVisible();
+      await expect(bookmark.getByRole("heading",{name:title,exact:true})).toBeVisible();
       await bookmark.getByRole("link",{name:"Zurück zum Kalender",exact:true}).click();
       await expectReturn(bookmark);
     }finally{await bookmark.close();}
@@ -247,7 +249,8 @@ test("a touch long press exposes message actions and copies the actual message t
 });
 
 
-test("mobile chat composer keeps media actions collapsed until requested",async({page,context})=>{
+test("mobile chat composer keeps media actions collapsed until requested",async({context})=>{
+  test.setTimeout(120_000);
   const school=schoolFixtures();
   try{
     await school.seed();
@@ -262,8 +265,14 @@ test("mobile chat composer keeps media actions collapsed until requested",async(
       {locale:"de",width:390,attach:"Anhang hinzufügen",voice:"Sprachnachricht aufnehmen",send:"Senden",permission:"Erlaube den Zugriff auf das Mikrofon",actions:["Foto auswählen","Foto aufnehmen","Audio aufnehmen"]},
       {locale:"ar",width:320,attach:"إضافة مرفق",voice:"تسجيل رسالة صوتية",send:"إرسال",permission:"اسمح بالميكروفون",actions:["اختيار صورة","تصوير","سجّل صوت"]},
     ] as const){
+      // Isolate both hardware boundaries. Headless WebKit may deny AudioContext
+      // construction before getUserMedia, or recreate the native MediaDevices wrapper.
+      // Keep the real capture/controller path and verify its request and cleanup.
+      const page=await context.newPage();
+      try {
       await page.setViewportSize({width:scenario.width,height:844});
       await page.goto("/"+scenario.locale+"/school/messages?thread="+thread);
+      await expect(page.locator("html")).toHaveAttribute("lang",scenario.locale);
       const composer=page.locator(".comms-composer");
       const input=composer.locator("textarea");
       await expect(input).toBeVisible();
@@ -271,15 +280,28 @@ test("mobile chat composer keeps media actions collapsed until requested",async(
       const send=composer.getByRole("button",{name:scenario.send,exact:true});
       await expect(mic).toBeEnabled();
       await expect(send).toHaveCount(0);
-      // Exercise the real record entry point without accessing a physical microphone.
       await page.evaluate(()=>{
-        Object.defineProperty(navigator.mediaDevices,"getUserMedia",{configurable:true,value:async()=>{
-          document.documentElement.dataset.qaMicrophone="requested";
+        const state={opened:0,requests:0,closed:0,constraints:null as MediaStreamConstraints|null};
+        Object.defineProperty(window,"__qaDeniedMicrophone",{configurable:true,value:state});
+        const mediaDevices={getUserMedia:async(constraints:MediaStreamConstraints)=>{
+          state.requests++;state.constraints=constraints;
           throw new DOMException("QA permission denied","NotAllowedError");
-        }});
+        }};
+        class DeniedAudioContext {
+          sampleRate=48000;
+          constructor(){state.opened++;}
+          resume(){return Promise.resolve();}
+          close(){state.closed++;return Promise.resolve();}
+        }
+        Object.defineProperty(navigator,"mediaDevices",{configurable:true,value:mediaDevices});
+        Object.defineProperty(window,"AudioContext",{configurable:true,value:DeniedAudioContext});
+        if(navigator.mediaDevices!==mediaDevices || window.AudioContext!==DeniedAudioContext as unknown as typeof AudioContext)
+          throw new Error("QA hardware boundary was not installed");
       });
       await mic.click();
-      await expect(page.locator("html")).toHaveAttribute("data-qa-microphone","requested");
+      await expect.poll(()=>page.evaluate(()=>(window as Window & {__qaDeniedMicrophone?:unknown}).__qaDeniedMicrophone)).toEqual({
+        opened:1,requests:1,closed:1,constraints:{audio:{channelCount:1},video:false},
+      });
       await expect(composer.getByRole("alert")).toContainText(scenario.permission);
       await expect(mic).toBeEnabled();
       await input.fill("QA unsent draft");
@@ -300,6 +322,7 @@ test("mobile chat composer keeps media actions collapsed until requested",async(
       await expect(input).toHaveValue("QA unsent draft");
       for(const action of scenario.actions)await expect(composer.getByRole("button",{name:action,exact:true})).toBeHidden();
       expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+      } finally { await page.close(); }
     }
   }finally{await school.close();}
 });

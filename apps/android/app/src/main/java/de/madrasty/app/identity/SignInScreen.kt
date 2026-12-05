@@ -377,15 +377,18 @@ internal fun AccountActions(model: IdentityViewModel, session: SchoolSession) {
 
     if (revoke != null || chosen != null) {
         val cancelling = { revoke = null; chosen = null }
+        val message = stringResource(if (revoke == null) R.string.switch_notice else R.string.sign_out_confirm)
+        val confirmLabel = stringResource(R.string.confirm)
+        val cancelLabel = stringResource(R.string.cancel)
         AlertDialog(
             onDismissRequest = cancelling,
-            text = { Text(stringResource(if (revoke == null) R.string.switch_notice else R.string.sign_out_confirm)) },
+            text = { Text(message) },
             confirmButton = { TextButton(onClick = {
                 revoke?.let(model::signOut)
                 chosen?.let(model::switch)
                 cancelling()
-            }) { Text(stringResource(R.string.confirm)) } },
-            dismissButton = { TextButton(onClick = cancelling) { Text(stringResource(R.string.cancel)) } },
+            }) { Text(confirmLabel) } },
+            dismissButton = { TextButton(onClick = cancelling) { Text(cancelLabel) } },
         )
     }
 }

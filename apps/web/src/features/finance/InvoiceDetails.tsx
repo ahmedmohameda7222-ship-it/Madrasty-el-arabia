@@ -45,7 +45,7 @@ export function InvoiceDetails({locale,invoice,student,period,canPost,canIssue=f
   const [revision,setRevision]=useState(0);
   const details=useTimetableRead(invoice?`/finance/invoices/${invoice}`:null,invoiceDetail,revision);
   const list=useAcademicPage(invoice?null:`/finance/invoices?limit=25${valid.success?"&period="+valid.data:""}${student?"&studentId="+student:""}${state==="open"?"&state=open":filter.success?"&state="+filter.data:""}${query?"&q="+encodeURIComponent(query):""}`,rows,0);
-  return <section className={`${css.workspace} auth-form`}>
+  return <section className={`${css.workspace} auth-form`} data-finance-audience={staff ? undefined : "guardian"}>
     <h1>{text.invoices}</h1>
     {invoice?<><Link className="plain-button" href={listHref}>{text.back}</Link>
       <TimetableRead locale={locale} result={details}>{(item)=><div className={css.invoiceDetail}>

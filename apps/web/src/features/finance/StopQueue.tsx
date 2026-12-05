@@ -19,12 +19,12 @@ export function StopQueue({locale,id,student,staff}:{locale:Locale;id?:string;st
   const [status,setStatus]=useState(""),[refresh,setRefresh]=useState(0),[notice,setNotice]=useState("");
   const queue=useAcademicPage(id?null:`/enrollment-stops?limit=25${status?"&status="+status:""}${student?"&studentId="+student:""}`,records,refresh);
   const detail=useTimetableRead(id?`/enrollment-stops/${id}`:null,enrollmentStop,refresh);
-  return <section className={`${css.workspace} auth-form`}>
+  return <section className={`${css.workspace} auth-form`} data-finance-audience={staff ? undefined : "guardian"}>
     <h1>{staff?text.staffTitle:text.title}</h1>
     {notice&&<p role="status">{notice}</p>}
     {id?<><Link className="plain-button" href={root}>{text.back}</Link>
       <TimetableRead locale={locale} result={detail}>{(item)=><>
-        <StopFacts locale={locale} item={item}/>
+        <StopFacts locale={locale} item={item} grouped={!staff}/>
         {(item.canDecide||item.canWithdraw)&&<Decision key={item.revision} locale={locale} item={item}
           updated={(message)=>{setNotice(message);setRefresh((n)=>n+1);}}/>}
       </>}</TimetableRead>
@@ -60,7 +60,7 @@ function Decision({locale,item,updated}:{locale:Locale;item:EnrollmentStop;updat
       else setError(timetableError(locale,problem));
     }finally{setBusy(false);}
   }
-  return <div className="auth-form">
+  return <div className="auth-form guardian-stop-decision">
     {error&&<p role="alert">{error}</p>}
     {choice?<>
       <h3>{text[choice]}</h3>

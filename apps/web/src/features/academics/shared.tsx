@@ -7,6 +7,7 @@ import { ApiResponseError,requestApi,requestInitialRead } from "@/api/client";
 import { timetableError } from "@/features/school/timetable/shared";
 import { useAccountScope } from "@/ui/AccountScope";
 import { AsyncSurface } from "@/ui/AsyncSurface";
+import { Icon } from "@/ui/Icon";
 
 const denied=(error:unknown)=>error instanceof ApiResponseError&&[401,403,404].includes(error.status);
 
@@ -68,4 +69,19 @@ export function scoreInput(raw:string){
     .replace(/[۰-۹]/g,(digit)=>String(digit.charCodeAt(0)-0x6f0)).replace(/[٬]/g,"").replace(/[,٫]/g,".");
   if(!normalized)return null;
   return /^\d+(?:\.\d{1,4})?$/.test(normalized)?Number(normalized):Number.NaN;
+}
+export function AcademicOfferingScope({ offering, locale, subject }: { offering: CurriculumOffering; locale: Locale; subject?: string }) {
+  const name = locale === "ar" ? offering.classNameAr : offering.classNameDe;
+  return <AcademicScopeValue>
+    {subject && <>{subject}{" · "}</>}
+    <bdi dir="ltr">{offering.classCode}</bdi>{" · "}{name}{" · "}
+    <bdi dir="ltr"><span className="assessment-scope-date">{offering.yearStart}</span>{" – "}<span className="assessment-scope-date">{offering.yearEnd}</span></bdi>
+  </AcademicScopeValue>;
+}
+
+export function AcademicScopeValue({ children }: { children: ReactNode }) {
+  return <span className="assessment-scope-value" aria-hidden="true">
+    <bdi>{children}</bdi>
+    <Icon name="chevronDown" />
+  </span>;
 }

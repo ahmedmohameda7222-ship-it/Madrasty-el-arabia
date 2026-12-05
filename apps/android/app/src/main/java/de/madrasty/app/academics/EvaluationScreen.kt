@@ -3,12 +3,14 @@ package de.madrasty.app.academics
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +41,11 @@ import de.madrasty.app.school.timetableDate
 import de.madrasty.app.school.timetableObject
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.PolishDetailHeader
+import de.madrasty.app.ui.PolishGroup
+import de.madrasty.app.ui.PolishEditor
+import de.madrasty.app.ui.PolishDateField
+import de.madrasty.app.ui.PolishRow
 import de.madrasty.app.ui.isolate
 import java.text.NumberFormat
 import java.util.Locale
@@ -57,8 +64,11 @@ fun EvaluationScreen(model:IdentityViewModel,persona:Persona,child:String?,initi
     BackHandler(onBack=close)
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement=Arrangement.spacedBy(8.dp)){
-        TextButton(onClick=close){Text(stringResource(R.string.back))}
-        Text(stringResource(R.string.evaluation_title),style=MaterialTheme.typography.headlineMedium)
+        if (persona != Persona.Admin) PolishDetailHeader(R.string.evaluation_title, close)
+        else {
+            TextButton(onClick=close){Text(stringResource(R.string.back))}
+            Text(stringResource(R.string.evaluation_title),style=MaterialTheme.typography.headlineMedium)
+        }
         AssessmentScope(model,persona,language,child,initial,version,{it.optBoolean("canGrade")||it.optBoolean("canPublish")}){
             EvaluationList(model,it,language,version)
         }
@@ -92,7 +102,8 @@ private fun EvaluationList(model:IdentityViewModel,scope:AssessmentContext,langu
     if(offering?.optBoolean("canGrade")==true){
         if(creating)EvaluationDraftForm(model,offering.getString("id"),null,language,{creating=false}){
             creating=false;selected=it;message=R.string.saved;updated++
-        }else TextButton(onClick={creating=true}){Text(stringResource(R.string.evaluation_create))}
+        }else if(model.session?.actor?.persona == Persona.Teacher) Button(onClick={creating=true}){Text(stringResource(R.string.evaluation_create))}
+        else TextButton(onClick={creating=true}){Text(stringResource(R.string.evaluation_create))}
     }
     val filter=when{
         child!=null -> "&childId=$child"
@@ -100,7 +111,16 @@ private fun EvaluationList(model:IdentityViewModel,scope:AssessmentContext,langu
         else -> ""
     }
     academicPages(model,"/academics/evaluations?limit=25$filter",version+updated){items->
-        items.forEach{record->
+        if(model.session?.actor?.persona != Persona.Admin && items.isNotEmpty()) PolishGroup {
+            items.forEachIndexed { index, record ->
+                if(index>0) HorizontalDivider(Modifier.padding(horizontal=16.dp))
+                val dates=isolate(record.getString("periodStart")+" – "+record.getString("periodEnd"))
+                val status=if(child==null) stringResource(if(record.isNull("publishedId"))R.string.curriculum_draft else R.string.evaluation_published) else null
+                PolishRow(title=isolate(record.getString("title")),
+                    subtitle=listOfNotNull(isolate(record.getString("studentName")), dates, status).joinToString("\n"),
+                    onClick={selected=record.getString("id");message=null})
+            }
+        } else items.forEach{record->
             HorizontalDivider()
             TextButton(onClick={selected=record.getString("id");message=null}){
                 Text(isolate(record.getString("title"))+" · "+isolate(record.getString("studentName")))
@@ -137,8 +157,15 @@ private fun EvaluationDraftForm(
     val base=remember{item?.getInt("revision")}
     val editable=item?.string("publishedId")==null
     val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
-    Field(R.string.evaluation_period_start,from,editable){from=it.take(10)}
-    Field(R.string.evaluation_period_end,until,editable){until=it.take(10);if(item==null)pupil=null}
+    val teacher=model.session?.actor?.persona==Persona.Teacher
+    PolishEditor(teacher) {
+    if(teacher&&editable){
+        PolishDateField(R.string.evaluation_period_start,from){from=it}
+        PolishDateField(R.string.evaluation_period_end,until){until=it;if(item==null)pupil=null}
+    }else{
+        Field(R.string.evaluation_period_start,from,editable){from=it.take(10)}
+        Field(R.string.evaluation_period_end,until,editable){until=it.take(10);if(item==null)pupil=null}
+    }
     if(item==null&&timetableDate(until)){
         Text(stringResource(R.string.evaluation_pupil))
         academicPages(model,"/academics/evaluations/roster?offeringId=$offering&date=$until&limit=30",0){items->
@@ -150,7 +177,7 @@ private fun EvaluationDraftForm(
             }
         }
     }
-    EvaluationFieldsEditor(fields,language){fields=it}
+    EvaluationFieldsEditor(fields,language,model.session?.actor?.persona==Persona.Teacher){fields=it}
     Submit(fields.title.isNotBlank()&&timetableDate(from)&&timetableDate(until)&&from<=until&&pupil!=null,R.string.evaluation_save){
         val body=fields.body().put("periodStart",from).put("periodEnd",until)
         val record=if(item==null)model.schoolCommand(attempts,"/academics/evaluations","POST",body.put("offeringId",offering).put("studentId",pupil))
@@ -158,26 +185,31 @@ private fun EvaluationDraftForm(
         saved(record.getString("id"))
     }
     TextButton(onClick=cancel){Text(stringResource(R.string.cancel))}
+    }
 }
 
 @Composable
-private fun EvaluationFieldsEditor(value:EvaluationFields,language:String,change:(EvaluationFields)->Unit){
+private fun EvaluationFieldsEditor(value:EvaluationFields,language:String,teacher:Boolean,change:(EvaluationFields)->Unit){
     Field(R.string.evaluation_label,value.title){change(value.copy(title=it.take(200)))}
-    EvaluationScale(R.string.evaluation_participation,value.participation,language){change(value.copy(participation=it))}
-    EvaluationScale(R.string.evaluation_understanding,value.understanding,language){change(value.copy(understanding=it))}
-    EvaluationScale(R.string.evaluation_preparation,value.preparation,language){change(value.copy(preparation=it))}
+    EvaluationScale(R.string.evaluation_participation,value.participation,language,teacher){change(value.copy(participation=it))}
+    EvaluationScale(R.string.evaluation_understanding,value.understanding,language,teacher){change(value.copy(understanding=it))}
+    EvaluationScale(R.string.evaluation_preparation,value.preparation,language,teacher){change(value.copy(preparation=it))}
     AcademicLongField(R.string.evaluation_strengths,value.strengths,6000){change(value.copy(strengths=it))}
     AcademicLongField(R.string.evaluation_improvements,value.improvements,6000){change(value.copy(improvements=it))}
 }
 
 @Composable
-private fun EvaluationScale(label:Int,value:Int?,language:String,change:(Int?)->Unit){
+internal fun EvaluationScale(label:Int,value:Int?,language:String,teacher:Boolean,change:(Int?)->Unit){
     val number=NumberFormat.getIntegerInstance(Locale.forLanguageTag(language))
     Text(stringResource(label))
-    FilterChip(value==null,onClick={change(null)},label={Text(stringResource(R.string.evaluation_unfilled))})
-    for(score in 1..5){
-        FilterChip(value==score,onClick={change(score)},label={Text(number.format(score))})
+    val choices: @Composable () -> Unit = {
+        FilterChip(value==null,onClick={change(null)},label={Text(stringResource(R.string.evaluation_unfilled))})
+        for(score in 1..5){
+            FilterChip(value==score,onClick={change(score)},label={Text(number.format(score))})
+        }
     }
+    if (teacher) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { choices() }
+    else choices()
 }
 
 @Composable
@@ -254,10 +286,12 @@ private fun EvaluationReview(
     var reviewed by remember{mutableStateOf(!correction)}
     val base=remember{revision}
     val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
-    HorizontalDivider()
+    val teacher=model.session?.actor?.persona==Persona.Teacher
+    PolishEditor(teacher) {
+    if(!teacher)HorizontalDivider()
     Text(stringResource(R.string.evaluation_review),style=MaterialTheme.typography.titleMedium)
     if(!reviewed){
-        EvaluationFieldsEditor(fields,language){fields=it}
+        EvaluationFieldsEditor(fields,language,model.session?.actor?.persona==Persona.Teacher){fields=it}
         AcademicLongField(R.string.evaluation_reason,reason,500){reason=it}
         TextButton(enabled=fields.complete&&reason.isNotBlank()&&base==revision,onClick={reviewed=true}){
             Text(stringResource(R.string.evaluation_review))
@@ -281,6 +315,7 @@ private fun EvaluationReview(
         if(correction)TextButton(onClick={reviewed=false}){Text(stringResource(R.string.evaluation_edit))}
     }
     TextButton(onClick=cancel){Text(stringResource(R.string.cancel))}
+    }
 }
 
 @Composable
