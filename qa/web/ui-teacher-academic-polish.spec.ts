@@ -249,25 +249,32 @@ test("Teacher homework and evaluation editors keep saved content and explicit pu
     await page.getByRole("button",{name:"Hausaufgabe speichern",exact:true}).click();
     await expect(page.getByRole("status").filter({hasText:"Hausaufgabe gespeichert."})).toBeVisible({timeout:25_000});
     expect((await fixtureApi(school,`/academics/homework/${work.id}?childId=${ids.ahmed}`,{token:parent})).payload.data.instructions).toBe("QA updated synthetic assignment");
-    await page.goto(`/de/school/more/evaluations?evaluation=${evaluation.id}`);
-    await expect(page.getByRole("heading",{name:evaluationTitle,exact:true})).toBeVisible({timeout:25_000});
-    await page.getByRole("button",{name:"Entwurf bearbeiten",exact:true}).click();
-    const participation=page.getByRole("combobox",{name:"Mitarbeit",exact:true});
+    // These are independent editor workflows. Keep their documents separate so a
+    // WebKit development-server reload of the completed homework page cannot
+    // supersede the evaluation navigation. Verify the saved UI before closing it.
+    await expect(page.getByText("QA updated synthetic assignment",{exact:true})).toBeVisible({timeout:25_000});
+    const evaluationPage=await context.newPage();
+    try{
+    await evaluationPage.goto(`/de/school/more/evaluations?evaluation=${evaluation.id}`);
+    await expect(evaluationPage.getByRole("heading",{name:evaluationTitle,exact:true})).toBeVisible({timeout:25_000});
+    await evaluationPage.getByRole("button",{name:"Entwurf bearbeiten",exact:true}).click();
+    const participation=evaluationPage.getByRole("combobox",{name:"Mitarbeit",exact:true});
     await participation.selectOption("5");
-    await page.getByRole("textbox",{name:"Stärken",exact:true}).fill("QA reviewed strengths");
-    await captureAcademicState(page,browserName,"teacher","de","light","evaluation-rating-selected",participation);
-    await page.getByRole("button",{name:"Entwurf speichern",exact:true}).click();
-    await expect(page.getByRole("status").filter({hasText:"Beurteilung gespeichert."})).toBeVisible({timeout:25_000});
-    await page.getByRole("button",{name:"Veröffentlichung prüfen",exact:true}).click();
-    const publish=page.getByRole("button",{name:"Beurteilung veröffentlichen",exact:true});
-    await captureAcademicState(page,browserName,"teacher","de","light","evaluation-publication-review",publish);
+    await evaluationPage.getByRole("textbox",{name:"Stärken",exact:true}).fill("QA reviewed strengths");
+    await captureAcademicState(evaluationPage,browserName,"teacher","de","light","evaluation-rating-selected",participation);
+    await evaluationPage.getByRole("button",{name:"Entwurf speichern",exact:true}).click();
+    await expect(evaluationPage.getByRole("status").filter({hasText:"Beurteilung gespeichert."})).toBeVisible({timeout:25_000});
+    await evaluationPage.getByRole("button",{name:"Veröffentlichung prüfen",exact:true}).click();
+    const publish=evaluationPage.getByRole("button",{name:"Beurteilung veröffentlichen",exact:true});
+    await captureAcademicState(evaluationPage,browserName,"teacher","de","light","evaluation-publication-review",publish);
     const report=`/academics/reports/students/${ids.ahmed}?from=${clock.startsOn}&to=${clock.day}`;
     expect((await fixtureApi(school,report,{token:parent})).payload.data.sources.some((entry:{resourceId:string})=>entry.resourceId===evaluation.id)).toBe(false);
     await publish.click();
-    await expect(page.getByRole("status").filter({hasText:"Beurteilung veröffentlicht."})).toBeVisible({timeout:25_000});
+    await expect(evaluationPage.getByRole("status").filter({hasText:"Beurteilung veröffentlicht."})).toBeVisible({timeout:25_000});
     const result=(await fixtureApi(school,`/academics/evaluations/${evaluation.id}?childId=${ids.ahmed}`,{token:parent})).payload.data;
     expect(result.participation).toBe(5);
     expect(result.strengths).toBe("QA reviewed strengths");
+    }finally{await evaluationPage.close();}
     await context.addCookies([{name:"madrasty-session",value:parent,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
     const familyPage=await context.newPage();
     try{
@@ -276,8 +283,12 @@ test("Teacher homework and evaluation editors keep saved content and explicit pu
       await captureAcademicState(familyPage,browserName,"guardian","ar","dark","evaluation-published",familyPage.getByText("QA reviewed strengths",{exact:true}));
       await expect(familyPage.locator("html")).toHaveAttribute("dir","rtl");
       await expect(familyPage.getByRole("heading",{name:evaluationTitle,exact:true})).toBeVisible();
-      await familyPage.goto(`/ar/school/more/homework?child=${ids.ahmed}&work=${work.id}`);
-      await captureAcademicState(familyPage,browserName,"guardian","ar","dark","homework-populated-detail",familyPage.getByText("QA updated synthetic assignment",{exact:true}));
     }finally{await familyPage.close();}
+    const familyHomework=await context.newPage();
+    try{
+      await familyHomework.emulateMedia({colorScheme:"dark"});
+      await familyHomework.goto(`/ar/school/more/homework?child=${ids.ahmed}&work=${work.id}`);
+      await captureAcademicState(familyHomework,browserName,"guardian","ar","dark","homework-populated-detail",familyHomework.getByText("QA updated synthetic assignment",{exact:true}));
+    }finally{await familyHomework.close();}
   }finally{await school.close();}
 });
