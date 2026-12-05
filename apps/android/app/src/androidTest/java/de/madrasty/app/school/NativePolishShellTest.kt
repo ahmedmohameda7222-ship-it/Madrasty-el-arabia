@@ -66,6 +66,26 @@ class NativePolishShellTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
+    fun guardianChildDirectoryExposesBothChildrenDirectlyAndChangesSelectedContext() {
+        compose.setContent {
+            var selected by remember { mutableStateOf("one") }
+            SchoolTheme(darkMode = false) {
+                Column(Modifier.width(280.dp)) {
+                    GuardianChildDirectory(listOf(
+                        ScopeOption("one", "QA Child One"),
+                        ScopeOption("two", "QA Child Two"),
+                    ), selected) { selected = it }
+                    Text("Selected: " + selected)
+                }
+            }
+        }
+        compose.onNodeWithText("QA Child One", substring = true).assertIsDisplayed().assertIsSelected()
+        compose.onNodeWithText("QA Child Two", substring = true).assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithText("QA Child Two", substring = true).performClick().assertIsSelected()
+        compose.onNodeWithText("Selected: two").assertIsDisplayed()
+    }
+
+    @Test
     fun detailHeaderKeepsLocalizedBackActionAndLongTitleTogether() {
         var backCount = 0
         compose.setContent {

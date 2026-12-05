@@ -45,7 +45,6 @@ import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.PolishRow
-import de.madrasty.app.ui.PolishScopeSelector
 import de.madrasty.app.ui.ScopeOption
 import de.madrasty.app.ui.isolate
 import kotlinx.coroutines.CancellationException
@@ -322,8 +321,11 @@ fun ChildrenScreen(model: IdentityViewModel, chosen: String?, choose: (String) -
     openNews:()->Unit, openEvents:()->Unit,
 ) {
     var state by remember { mutableStateOf<Picker>(AsyncState.InitialLoading()) }
-    var selected by remember(chosen) { mutableStateOf<AsyncState<JSONObject>>(AsyncState.InitialLoading()) }
     var count by remember { mutableStateOf(0) }
+    val rows = (state as? AsyncState.Ready)?.content?.data.orEmpty()
+    val selectedId = if (chosen == null) rows.firstOrNull()?.getString("id")
+        else rows.firstOrNull { it.getString("id") == chosen }?.getString("id")
+    var selected by remember(selectedId) { mutableStateOf<AsyncState<JSONObject>>(AsyncState.InitialLoading()) }
     LaunchedEffect(count) {
         state = try { AsyncState.Ready(listPage(model, "/me/children?limit=100")) }
         catch (error: CancellationException) { throw error }
@@ -331,8 +333,8 @@ fun ChildrenScreen(model: IdentityViewModel, chosen: String?, choose: (String) -
             if (error.status in listOf(401,403,404)) AsyncState.Forbidden() else AsyncState.Error(retry = { count++ })
         } catch (_: Exception) { AsyncState.Error(retry = { count++ }) }
     }
-    LaunchedEffect(chosen, count) {
-        val id = chosen ?: return@LaunchedEffect
+    LaunchedEffect(selectedId, count) {
+        val id = selectedId ?: return@LaunchedEffect
         selected = AsyncState.InitialLoading()
         selected = try { AsyncState.Ready(item(model, "/me/children/$id")) }
         catch (error: CancellationException) { throw error }
@@ -342,17 +344,16 @@ fun ChildrenScreen(model: IdentityViewModel, chosen: String?, choose: (String) -
     }
     AsyncSurface(state) { records ->
         if (records.data.isEmpty()) Text(stringResource(R.string.empty))
-        if (records.data.isNotEmpty()) {
-            PolishScopeSelector(
-                records.data.map { child -> ScopeOption(
-                    child.getString("id"), child.getString("displayName"),
-                    child.optJSONObject("currentClass")?.optString("code") ?: child.getString("studentNumber"),
-                ) },
-                chosen,
-                choose,
-            )
+        if (records.data.isNotEmpty() && (records.data.size > 1 || selectedId == null)) {
+            GuardianChildDirectory(records.data.map { child -> ScopeOption(
+                child.getString("id"), child.getString("displayName"),
+                child.optJSONObject("currentClass")?.optString("code") ?: child.getString("studentNumber"),
+            ) }, selectedId, choose)
         }
-        if (chosen != null && records.data.any { it.getString("id") == chosen }) {
+        if (chosen != null && selectedId == null && records.data.isNotEmpty()) {
+            AsyncSurface<JSONObject>(AsyncState.Forbidden()) {}
+        }
+        if (selectedId != null) {
             AsyncSurface(selected) { child ->
                 val language = LocalConfiguration.current.locales[0].language
                 val id = child.getString("id")
@@ -389,6 +390,17 @@ fun ChildrenScreen(model: IdentityViewModel, chosen: String?, choose: (String) -
                     ChildAction(R.string.school_events, R.drawable.ic_calendar, openEvents),
                 ))
             }
+        }
+    }
+}
+
+@Composable
+internal fun GuardianChildDirectory(choices: List<ScopeOption>, selectedId: String?, choose: (String) -> Unit) {
+    PolishGroup {
+        choices.forEachIndexed { index, child ->
+            if (index > 0) HorizontalDivider()
+            PolishRow(title = isolate(child.label), subtitle = child.detail?.let { isolate(it) },
+                selected = child.id == selectedId, onClick = { choose(child.id) })
         }
     }
 }

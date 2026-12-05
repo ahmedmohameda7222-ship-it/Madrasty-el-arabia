@@ -17,12 +17,16 @@ test("linked guardian child is explicit on first visit and switch updates the su
     await expect(page.locator(".school-content .auth-card p").filter({hasText:"رقم الطالب"})).toBeVisible();
     mkdirSync("qa-artifacts/ui-after",{recursive:true});
     await page.screenshot({path:"qa-artifacts/ui-after/UIX09-guardian-ar-children-390-initial.png",animations:"disabled"});
-    const trigger=page.locator(".school-content .auth-card button.plain-button").first();
-    await trigger.click();
-    const row=page.locator(".scope-sheet:not(.app-settings-sheet) .group-row").filter({hasText:"نور"});
+    const rows=page.locator(".guardian-child-directory .guardian-child-choice");
+    await expect(rows).toHaveCount(2);
+    const row=rows.filter({hasText:"نور"});
     await expect(row).toBeVisible();
     await row.click();
     await expect(heading).toHaveText("نور");
+    await expect(row).toHaveAttribute("aria-pressed","true");
+    const id=new URL(page.url()).searchParams.get("child");
+    expect(id).toBeTruthy();
+    await expect(page.getByRole("link",{name:"الواجبات",exact:true})).toHaveAttribute("href",new RegExp("returnChild="+id+"&child="+id+"$"));
     await expect(page.locator(".school-content dialog.scope-sheet:not(.app-settings-sheet)")).not.toBeVisible();
     await page.screenshot({path:"qa-artifacts/ui-after/UIX09-guardian-ar-children-390-switched.png",animations:"disabled"});
   } finally {await school.close();}
@@ -39,6 +43,8 @@ test("single linked child has context on German desktop",async({page,context})=>
     const heading=page.locator(".school-content .auth-card h2 bdi").first();
     await expect(heading).toBeVisible({timeout:30_000});
     expect([...(await heading.textContent()??"")].length).toBeGreaterThan(80);
+    await expect(page.locator(".guardian-child-directory")).toHaveCount(0);
+    await expect(page.getByRole("link",{name:"Hausaufgaben",exact:true})).toBeVisible();
     await expect(page.locator(".school-content .auth-card p").filter({hasText:"Schülernummer"})).toBeVisible();
     mkdirSync("qa-artifacts/ui-after",{recursive:true});
     await page.screenshot({path:"qa-artifacts/ui-after/UIX09-guardian-de-children-1280-initial.png",animations:"disabled"});
@@ -74,6 +80,7 @@ test("invalid child deep link does not show another child's protected details",a
     const forbidden=page.locator(".school-content [data-async-state='forbidden']");
     await expect(forbidden).toBeVisible({timeout:30_000});
     await expect(page.locator(".school-content .auth-card h2 bdi")).toHaveCount(0);
-    await expect(page.locator(".school-content dialog.scope-sheet:not(.app-settings-sheet)")).toBeAttached();
+    await expect(page.locator(".guardian-child-directory .guardian-child-choice")).toHaveCount(1);
+    await expect(page.locator(".guardian-child-action")).toHaveCount(0);
   } finally {await school.close();}
 });

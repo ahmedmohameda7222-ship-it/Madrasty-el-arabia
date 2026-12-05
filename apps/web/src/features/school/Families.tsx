@@ -15,7 +15,6 @@ import { useAdminCommand } from "@/api/commands";
 import { dictionary, localizedError } from "@/i18n";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 import { GuardianInviteManager } from "@/features/identity/GuardianInviteManager";
-import { ScopeSheet } from "@/ui/Shell";
 import { NewFamilyForm, AddFamilyChildForm, relationNames } from "./NewFamily";
 import { FamilyGroupList, FamilyGroupProfile } from "./FamilyGroups";
 import { Icon } from "@/ui/Icon";
@@ -329,8 +328,15 @@ export function Children({ locale, initialChild }: { locale: Locale; initialChil
     : !available.data ? { kind: "initialLoading" } : !available.data.length ? { kind: "empty", message: locale==="ar"?"لا يوجد أبناء مرتبطون بحسابك حاليًا. تواصل مع إدارة المدرسة لربط بياناتهم.":"Mit Ihrem Konto sind derzeit keine Kinder verknüpft. Wenden Sie sich für die Zuordnung an die Schule." }
     : { kind: "ready", content: (
       <section className="auth-card guardian-child-panel">
-        <ScopeSheet locale={locale} selectedId={selected?.id} choices={available.data.map((item) =>
-          ({ id: item.id, label: item.displayName, detail: item.currentClass?.code ?? item.studentNumber }))} select={setChosen} />
+        {(available.data.length>1||!selected)&&<ul className="group-list guardian-child-directory" aria-label={locale==="ar"?"أبنائي":"Kinder"}>
+          {available.data.map(item=><li key={item.id}>
+            <button type="button" className="group-row guardian-child-choice"
+              aria-pressed={selected?.id===item.id} onClick={()=>setChosen(item.id)}>
+              <span><bdi>{item.displayName}</bdi><small><bdi>{item.currentClass?.code??item.studentNumber}</bdi></small></span>
+              <Icon name="chevron"/>
+            </button>
+          </li>)}
+        </ul>}
         {selected ? <ChildDetail key={selected.id} locale={locale} id={selected.id} />
           : chosen && <AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
       </section>

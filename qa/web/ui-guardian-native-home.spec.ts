@@ -66,3 +66,25 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
     await school.close();
   }
 });
+
+ test("Multi-child parent Home exposes every authorized profile without opening a chooser",async({page,context})=>{
+  const school=schoolFixtures();
+  try {
+    await school.seed();
+    const token=await school.bearer("guardian-ar","guardian");
+    await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await page.goto("/ar/school/home");
+    const cards=page.locator('.role-hero[data-persona="guardian"]');
+    await expect(cards).toHaveCount(2,{timeout:15000});
+    const links=cards.locator("a.hero-action");
+    const hrefs=await links.evaluateAll(nodes=>nodes.map(node=>(node as HTMLAnchorElement).href));
+    const ids=hrefs.map(href=>new URL(href).searchParams.get("child"));
+    expect(ids.every(Boolean)).toBe(true);
+    expect(new Set(ids).size).toBe(2);
+    await cards.filter({hasText:"نور"}).locator("a.hero-action").click();
+    await expect(page.locator(".guardian-child-identity h2")).toHaveText("نور",{timeout:15000});
+    const id=new URL(page.url()).searchParams.get("child");
+    expect(ids).toContain(id);
+    await expect(page.getByRole("link",{name:"الواجبات",exact:true})).toHaveAttribute("href",new RegExp("returnChild="+id+"&child="+id+"$"));
+  }finally{await school.close();}
+});
