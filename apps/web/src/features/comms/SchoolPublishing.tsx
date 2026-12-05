@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import {z} from "zod";
 import {useSearchParams} from "next/navigation";
 import {useState,type FormEvent} from "react";
 import {
@@ -90,6 +91,8 @@ function PublishingPanel({locale,kind,selected,create,options,embedded}:{locale:
   const selectToday=()=>patch({month:options.schoolDate.slice(0,7),day:options.schoolDate});
   const base=href(locale,kind);
   const context=new URLSearchParams();
+  const returnChild=z.uuid().safeParse(params.get("returnChild")).data;
+  if(kind==="news"&&returnChild)context.set("returnChild",returnChild);
   if(kind==="event"){context.set("month",month);if(day)context.set("day",day);}
   if(classId)context.set("classId",classId);
   if(view==="managed")context.set("view",view);

@@ -65,6 +65,11 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
     await expect(main.getByRole("link", { name: "Zurück zum Kinderprofil", exact: true })).toBeHidden();
     await back.click();
     await expect(page).toHaveURL(new RegExp(`/school/children\\?child=${id}$`));
+    await actions.getByText("Schulnachrichten", {exact:true}).click();
+    await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/news"&&url.searchParams.get("returnChild")===id);
+    await expect(back).toBeVisible();
+    await back.click();
+    await expect(page).toHaveURL(url=>url.pathname==="/de/school/children"&&url.searchParams.get("child")===id);
   } finally {
     await school.close();
   }
