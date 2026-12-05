@@ -70,6 +70,18 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
     await expect(back).toBeVisible();
     await back.click();
     await expect(page).toHaveURL(url=>url.pathname==="/de/school/children"&&url.searchParams.get("child")===id);
+    for(const detail of ["attendance","excuse"]){
+      await page.goto(`/de/school/children/${id}/${detail}`);
+      await expect(back).toBeVisible();
+      await back.click();
+      await expect(page).toHaveURL(url=>url.pathname==="/de/school/children"&&url.searchParams.get("child")===id);
+    }
+    await page.goto("/de/account/profile");
+    const profileBack=page.locator(".school-header-context .more-back-link");
+    await expect(profileBack).toBeVisible();
+    await expect(profileBack).toHaveAttribute("href","/de/school/more");
+    await profileBack.click();
+    await expect(page).toHaveURL(/\/de\/school\/more$/);
   } finally {
     await school.close();
   }

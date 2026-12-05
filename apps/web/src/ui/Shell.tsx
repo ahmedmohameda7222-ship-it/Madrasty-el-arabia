@@ -81,8 +81,9 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
     return ()=>{viewport.removeEventListener("resize",resize);node.style.removeProperty("--chat-viewport-height");};
   },[chatViewport]);
   const showMoreBack = pathname.startsWith(`${root}/more/`) ||
-    pathname === `/${locale}/directory` || pathname === `/${locale}/account/preferences`;
-  const returnChild = actor.persona === "guardian" ? childScope.safeParse(routeParams.get("returnChild")).data : undefined;
+    pathname === `/${locale}/directory` || pathname === `/${locale}/account/preferences` || pathname === `/${locale}/account/profile`;
+  const childPath = pathname.startsWith(`${root}/children/`) ? pathname.slice(`${root}/children/`.length).split("/")[0] : undefined;
+  const returnChild = actor.persona === "guardian" ? childScope.safeParse(routeParams.get("returnChild")).data ?? childScope.safeParse(childPath).data : undefined;
   const year = childScope.safeParse(routeParams.get("year")).data;
   const classId = childScope.safeParse(routeParams.get("class")).data;
   const returnClass = actor.persona === "admin" && routeParams.get("returnToClass")==="1" && year && classId

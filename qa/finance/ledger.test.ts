@@ -116,6 +116,16 @@ test("issued fees, payer privacy and checked receipts affect one child and prese
     // named payer's session. A posting alone does not prove notification delivery.
     assert.ok(process.env.SCHOOL_WORKER_SECRET);
     assert.equal(paid.receiptIds.length,1);
+    // The exported receipt must enforce the same payer policy as the JSON resource.
+    for(const locale of ["ar","de"] as const){
+      const doc=await fixtureApi(school,`/finance/receipts/${paid.receiptIds[0]}/pdf?locale=${locale}`,{token:payer,persona:"guardian",locale});
+      assert.match(doc.response.headers.get("content-type")??"",/application\/pdf/);
+      assert.match(doc.response.headers.get("cache-control")??"",/no-store/);
+      const bytes=Buffer.from(await doc.response.arrayBuffer());
+      assert.equal(bytes.subarray(0,8).toString(),"%PDF-1.4");
+      assert.match(bytes.subarray(-20).toString(),/%%EOF/);
+    }
+    await fixtureApi(school,`/finance/receipts/${paid.receiptIds[0]}/pdf`,{token:nonpayer,persona:"guardian",status:404});
     const financeNotices=async(token:string,template:string,targetId:string)=>{
       const rows=(await fixtureApi(school,"/notifications?limit=100",{token,persona:"guardian"})).payload.data;
       const matches:string[]=[];
@@ -216,6 +226,13 @@ test("issued fees, payer privacy and checked receipts affect one child and prese
     const csv=await cashExport.response.text();
     assert.ok(csv.includes(correction.id)&&csv.includes(expense.id),"export must preserve correction and original identifiers");
     await fixtureApi(school,`/finance/cashbook/export?month=${clock.month}`,{token:payer,persona:"guardian",status:403});
+    const cashPdf=await fixtureApi(school,`/finance/cashbook/pdf?month=${clock.month}&locale=de`,{token:finance,persona:"admin"});
+    assert.match(cashPdf.response.headers.get("content-type")??"",/application\/pdf/);
+    assert.match(cashPdf.response.headers.get("cache-control")??"",/no-store/);
+    const cashPdfBytes=Buffer.from(await cashPdf.response.arrayBuffer());
+    assert.equal(cashPdfBytes.subarray(0,8).toString(),"%PDF-1.4");
+    assert.match(cashPdfBytes.subarray(-20).toString(),/%%EOF/);
+    await fixtureApi(school,`/finance/cashbook/pdf?month=${clock.month}`,{token:payer,persona:"guardian",status:403});
     // Restore the same net cash balance for the subsequent family payment assertions.
     await send("/finance/cashbook","replacement-expense",{...expenseInput,description:"Synthetic replacement expense"});
 
