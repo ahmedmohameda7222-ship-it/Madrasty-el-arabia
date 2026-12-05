@@ -217,10 +217,10 @@
   }
 
   .school-shell:is([data-persona="guardian"], [data-persona="teacher"]):is([data-platform="ios"], [data-platform="android"]) {
-    --canvas: #f7f5ef;
+    --canvas: #f7f8fa;
     --card: white;
-    --inset: #eeeae2;
-    --rule: #e2ddd3;
+    --inset: #f0f2f4;
+    --rule: #e1e4e8;
     background: var(--canvas);
     color: var(--ink);
   }

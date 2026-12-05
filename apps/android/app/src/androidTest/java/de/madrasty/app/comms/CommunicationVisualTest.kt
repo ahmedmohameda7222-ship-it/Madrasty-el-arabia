@@ -298,7 +298,7 @@ class CommunicationVisualTest {
         compose.waitForIdle()
         val bitmap=compose.onRoot().captureToImage().asAndroidBitmap()
         assertTrue(bitmap.width>=640&&bitmap.height>=1000)
-        val expectedBackground=if(dark) 0xFF121212.toInt() else 0xFFF7F5EF.toInt()
+        val expectedBackground=if(dark) 0xFF121212.toInt() else 0xFFF7F8FA.toInt()
         assertTrue("Role-themed chat background must match the Parent/Teacher workspace",bitmap.getPixel(2,bitmap.height/2)==expectedBackground)
         val resolver=InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
         val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{

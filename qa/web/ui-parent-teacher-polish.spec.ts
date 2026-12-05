@@ -95,6 +95,21 @@ test("Parent iPhone integrates child scope and uses a contextual back control", 
       await page.goto("/de/school/home");
       const hero = page.locator('.role-hero[data-persona="guardian"]');
       await expect(hero.locator(":scope > div > h2")).toBeVisible();
+      const colors=await page.locator(".school-shell").evaluate(shell=>{
+        const styles=getComputedStyle(shell);
+        const value=(key:string)=>styles.getPropertyValue(key).trim().toLowerCase();
+        const luminance=(hex:string)=>{
+          const rgb=hex.replace("#","").match(/../g)!.map(c=>parseInt(c,16)/255)
+            .map(c=>c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4);
+          return rgb[0]*0.2126+rgb[1]*0.7152+rgb[2]*0.0722;
+        };
+        const backgrounds=[value("--canvas"),"#ffffff",value("--inset")];
+        const contrasts=["--ink","--muted","--primary"].flatMap(key=>backgrounds.map(bg=>
+          (luminance(bg)+0.05)/(luminance(value(key))+0.05)));
+        return {canvas:value("--canvas"),inset:value("--inset"),rule:value("--rule"),minContrast:Math.min(...contrasts)};
+      });
+      expect(colors).toMatchObject({canvas:"#f7f8fa",inset:"#f0f2f4",rule:"#e1e4e8"});
+      expect(colors.minContrast).toBeGreaterThanOrEqual(4.5);
       const nav = page.locator(".school-nav");
       for (const tab of await nav.getByRole("link").all()) {
         const layout = await tab.evaluate(el => {
