@@ -47,11 +47,28 @@ for(const locale of ["de","ar"] as const)for(const width of [320,390,430])for(co
    try{
    await importPage.setViewportSize({width,height:844});await importPage.emulateMedia({colorScheme});
    const importNoOverflow=async()=>expect(await importPage.locator(".family-workspace").evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBeTruthy();
-   await importPage.goto(`/${locale}/school/students/import`);await expect(importPage.locator(".family-import")).toBeVisible();await importNoOverflow();await importPage.screenshot({path:prefix+"-import.png",animations:"disabled"});
+   // Wait for the client effect and initial API compilation rather than treating
+   // the server-rendered upload screen as a ready interactive workflow.
+   const importApi="/api/v1/school/family-imports";
+   await Promise.all([
+    importPage.waitForResponse(response=>new URL(response.url()).pathname===importApi&&response.request().method()==="GET"&&response.ok(),{timeout:30000}),
+    importPage.goto(`/${locale}/school/students/import`,{waitUntil:"domcontentloaded"}),
+   ]);
+   await expect(importPage.locator(".family-import")).toBeVisible();await importNoOverflow();await importPage.screenshot({path:prefix+"-import.png",animations:"disabled"});
    const id=crypto.randomUUID();
    const csv="familyKey,familyName,childKey,childName,guardianKey,guardianName,email,communicationLocale\n"+[id,"QA Import "+id.slice(0,6),id+"-c","QA Imported Child",id+"-g","QA Imported Parent",id+"@madrasty.invalid",locale].join(",");
    await importPage.locator('input[type="file"]').setInputFiles({name:"family.csv",mimeType:"text/csv",buffer:Buffer.from(csv)});
-   await importPage.getByRole("button",{name:locale==="ar"?"رفع الملف":"Datei hochladen",exact:true}).click();
+   await expect(importPage.getByRole("button",{name:"family.csv",exact:true})).toBeVisible();
+   const upload=importPage.getByRole("button",{name:locale==="ar"?"رفع الملف":"Datei hochladen",exact:true});
+   await expect(upload).toBeEnabled();
+   const [uploaded]=await Promise.all([
+    importPage.waitForResponse(response=>new URL(response.url()).pathname===importApi&&response.request().method()==="POST",{timeout:30000}),
+    upload.click(),
+   ]);
+   expect(uploaded.ok(),`Import upload HTTP ${uploaded.status()}`).toBeTruthy();
+   const result=await uploaded.json();
+   expect(result.data.id).toBeTruthy();
+   await expect(importPage).toHaveURL(new RegExp("[?&]job="+result.data.id+"(?:&|$)"));
    await expect(importPage.locator(".family-import h2")).toHaveText(locale==="ar"?"مطابقة الأعمدة":"Spalten zuordnen",{timeout:30000});await importNoOverflow();await importPage.screenshot({path:prefix+"-import-mapping.png",animations:"disabled"});
    await importPage.getByRole("button",{name:locale==="ar"?"معاينة البيانات":"Vorschau anzeigen",exact:true}).click();
    await expect(importPage.locator(".family-import h2")).toHaveText(locale==="ar"?"مراجعة الصفوف":"Zeilen prüfen",{timeout:30000});await importNoOverflow();await expect(importPage.locator(".family-import-counts dd")).toHaveCount(6);
