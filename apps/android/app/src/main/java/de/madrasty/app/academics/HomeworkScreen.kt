@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +41,9 @@ import de.madrasty.app.school.timetableObject
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.PolishDetailHeader
+import de.madrasty.app.ui.PolishGroup
+import de.madrasty.app.ui.PolishRow
 import de.madrasty.app.ui.isolate
 import java.text.NumberFormat
 import java.util.Locale
@@ -60,8 +64,11 @@ fun HomeworkScreen(
     BackHandler(onBack=close)
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement=Arrangement.spacedBy(8.dp)){
-        TextButton(onClick=close){Text(stringResource(R.string.back))}
-        Text(stringResource(R.string.homework_title),style=MaterialTheme.typography.headlineMedium)
+        if (persona != Persona.Admin) PolishDetailHeader(R.string.homework_title, close)
+        else {
+            TextButton(onClick=close){Text(stringResource(R.string.back))}
+            Text(stringResource(R.string.homework_title),style=MaterialTheme.typography.headlineMedium)
+        }
         if(persona==Persona.Guardian)FamilyHomework(model,language,initialChild,initialWork,refresh,openLesson,openThread)
         else StaffHomework(model,language,initialWork,refresh,openLesson,openGrades)
     }
@@ -136,7 +143,8 @@ private fun HomeworkList(
     if(offeringId!=null&&offering.optBoolean("canPlan")){
         if(adding)HomeworkForm(model,offeringId,language,null,{adding=false}){id->
             work=id;adding=false;version++;saved=true
-        }else TextButton(onClick={adding=true}){Text(stringResource(R.string.homework_new))}
+        }else if(model.session?.actor?.persona == Persona.Teacher) Button(onClick={adding=true}){Text(stringResource(R.string.homework_new))}
+        else TextButton(onClick={adding=true}){Text(stringResource(R.string.homework_new))}
     }
     val suffix=when{
         child!=null -> "&childId=$child"
@@ -144,7 +152,14 @@ private fun HomeworkList(
         else -> ""
     }
     academicPages(model,"/academics/homework?limit=25$suffix",refresh+version){items->
-        items.forEach{item->
+        if(model.session?.actor?.persona != Persona.Admin && items.isNotEmpty()) PolishGroup {
+            items.forEachIndexed { index, item ->
+                if(index>0) HorizontalDivider(Modifier.padding(horizontal=16.dp))
+                PolishRow(title=isolate(item.getString("title")),
+                    subtitle=isolate(item.getString(if(language=="ar")"subjectNameAr" else "subjectNameDe"))+" · "+isolate(item.getString("dueOn")),
+                    onClick={work=item.getString("id");saved=false})
+            }
+        } else items.forEach{item->
             HorizontalDivider()
             TextButton(onClick={work=item.getString("id");saved=false}){Text(isolate(item.getString("title")))}
             Text(isolate(item.getString(if(language=="ar")"subjectNameAr" else "subjectNameDe"))+" · "+isolate(item.getString("dueOn")))

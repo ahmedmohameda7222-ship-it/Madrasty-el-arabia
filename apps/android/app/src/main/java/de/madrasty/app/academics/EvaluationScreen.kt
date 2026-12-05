@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +41,9 @@ import de.madrasty.app.school.timetableDate
 import de.madrasty.app.school.timetableObject
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.PolishDetailHeader
+import de.madrasty.app.ui.PolishGroup
+import de.madrasty.app.ui.PolishRow
 import de.madrasty.app.ui.isolate
 import java.text.NumberFormat
 import java.util.Locale
@@ -58,8 +62,11 @@ fun EvaluationScreen(model:IdentityViewModel,persona:Persona,child:String?,initi
     BackHandler(onBack=close)
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement=Arrangement.spacedBy(8.dp)){
-        TextButton(onClick=close){Text(stringResource(R.string.back))}
-        Text(stringResource(R.string.evaluation_title),style=MaterialTheme.typography.headlineMedium)
+        if (persona != Persona.Admin) PolishDetailHeader(R.string.evaluation_title, close)
+        else {
+            TextButton(onClick=close){Text(stringResource(R.string.back))}
+            Text(stringResource(R.string.evaluation_title),style=MaterialTheme.typography.headlineMedium)
+        }
         AssessmentScope(model,persona,language,child,initial,version,{it.optBoolean("canGrade")||it.optBoolean("canPublish")}){
             EvaluationList(model,it,language,version)
         }
@@ -93,7 +100,8 @@ private fun EvaluationList(model:IdentityViewModel,scope:AssessmentContext,langu
     if(offering?.optBoolean("canGrade")==true){
         if(creating)EvaluationDraftForm(model,offering.getString("id"),null,language,{creating=false}){
             creating=false;selected=it;message=R.string.saved;updated++
-        }else TextButton(onClick={creating=true}){Text(stringResource(R.string.evaluation_create))}
+        }else if(model.session?.actor?.persona == Persona.Teacher) Button(onClick={creating=true}){Text(stringResource(R.string.evaluation_create))}
+        else TextButton(onClick={creating=true}){Text(stringResource(R.string.evaluation_create))}
     }
     val filter=when{
         child!=null -> "&childId=$child"
@@ -101,7 +109,16 @@ private fun EvaluationList(model:IdentityViewModel,scope:AssessmentContext,langu
         else -> ""
     }
     academicPages(model,"/academics/evaluations?limit=25$filter",version+updated){items->
-        items.forEach{record->
+        if(model.session?.actor?.persona != Persona.Admin && items.isNotEmpty()) PolishGroup {
+            items.forEachIndexed { index, record ->
+                if(index>0) HorizontalDivider(Modifier.padding(horizontal=16.dp))
+                val dates=isolate(record.getString("periodStart")+" – "+record.getString("periodEnd"))
+                val status=if(child==null) stringResource(if(record.isNull("publishedId"))R.string.curriculum_draft else R.string.evaluation_published) else null
+                PolishRow(title=isolate(record.getString("title")),
+                    subtitle=listOfNotNull(isolate(record.getString("studentName")), dates, status).joinToString("\n"),
+                    onClick={selected=record.getString("id");message=null})
+            }
+        } else items.forEach{record->
             HorizontalDivider()
             TextButton(onClick={selected=record.getString("id");message=null}){
                 Text(isolate(record.getString("title"))+" · "+isolate(record.getString("studentName")))

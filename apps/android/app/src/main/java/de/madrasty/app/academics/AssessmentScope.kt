@@ -17,6 +17,12 @@ import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.PolishScopeSelector
+import de.madrasty.app.ui.PolishGroup
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import de.madrasty.app.ui.ScopeOption
 import de.madrasty.app.ui.isolate
 import org.json.JSONObject
@@ -59,11 +65,16 @@ internal fun AssessmentScope(
                 val title = subject?.getString(if (language == "ar") "nameAr" else "nameDe")?.let(::isolate)
                 ScopeOption(offering.getString("id"), listOfNotNull(title, offeringLabel(offering, language)).joinToString(" · "))
             }
-            if(available.isNotEmpty())Text(stringResource(R.string.academic_context),style=MaterialTheme.typography.titleMedium)
             if (persona == Persona.Teacher && options.isNotEmpty()) {
-                options.find { it.id == active?.getString("id") }?.let { Text(it.label) }
-                PolishScopeSelector(options, active?.getString("id")) { offeringId = it }
+                PolishGroup {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.academic_context),style=MaterialTheme.typography.labelLarge)
+                        options.find { it.id == active?.getString("id") }?.let { Text(it.label, style=MaterialTheme.typography.titleMedium) }
+                        PolishScopeSelector(options, active?.getString("id")) { offeringId = it }
+                    }
+                }
             } else {
+                if(available.isNotEmpty())Text(stringResource(R.string.academic_context),style=MaterialTheme.typography.titleMedium)
                 options.forEach { option ->
                     FilterChip(option.id == active?.getString("id"), onClick = { offeringId = option.id },
                         label = { Text(option.label) })

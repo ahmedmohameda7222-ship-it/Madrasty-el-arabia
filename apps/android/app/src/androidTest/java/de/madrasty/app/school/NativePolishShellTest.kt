@@ -49,6 +49,7 @@ import de.madrasty.app.ui.InterfaceLanguageProvider
 import de.madrasty.app.ui.MobileRoleTheme
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.PolishDateField
+import de.madrasty.app.ui.PolishDetailHeader
 import de.madrasty.app.ui.SchoolPartition
 import de.madrasty.app.ui.SchoolShell
 import de.madrasty.app.ui.SchoolTab
@@ -62,6 +63,27 @@ import org.junit.Test
 
 class NativePolishShellTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun detailHeaderKeepsLocalizedBackActionAndLongTitleTogether() {
+        var backCount = 0
+        compose.setContent {
+            InterfaceLanguageProvider("de", {}) {
+                SchoolTheme(darkMode = false) {
+                    Column(Modifier.width(280.dp)) {
+                        PolishDetailHeader(R.string.evaluation_title) { backCount++ }
+                    }
+                }
+            }
+        }
+        val back = compose.onNodeWithText("Zurück", substring = false)
+        val title = compose.onNodeWithText("Regelmäßige Beurteilungen", substring = false)
+        back.assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        title.assertIsDisplayed()
+        assertTrue(back.fetchSemanticsNode().boundsInRoot.right <= title.fetchSemanticsNode().boundsInRoot.left)
+        back.performClick()
+        compose.runOnIdle { assertEquals(1, backCount) }
+    }
 
     @Test
     fun outlinedFieldsUseTheMediumShapeForParentAndTeacherAndKeepTheAdminDefault() {

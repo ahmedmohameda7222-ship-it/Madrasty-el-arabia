@@ -34,6 +34,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
 
+/** Flexible Material header: grows for long localized titles rather than clipping at large font scales. */
+@Composable
+internal fun PolishDetailHeader(title: Int, onBack: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.back))
+        }
+        Text(stringResource(title), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+    }
+}
+
 @Composable
 internal fun PolishGroup(content: @Composable ColumnScope.() -> Unit) {
     Surface(

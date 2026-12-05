@@ -38,6 +38,8 @@ import de.madrasty.app.school.records
 import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.school.timetableObject
 import de.madrasty.app.ui.AsyncSurface
+import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.PolishDetailHeader
 import de.madrasty.app.ui.isolate
 import java.math.BigDecimal
 import java.text.NumberFormat
@@ -60,9 +62,13 @@ fun GradebookScreen(model:IdentityViewModel,initial:String?,openHomework:(String
     BackHandler(onBack=back)
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(20.dp),
         verticalArrangement=Arrangement.spacedBy(8.dp)){
-        TextButton(onClick=back){Text(stringResource(R.string.back))}
         val id=selected
-        Text(stringResource(if(id==null)R.string.gradebook_title else R.string.gradebook_sheet),style=MaterialTheme.typography.headlineMedium)
+        val title=if(id==null)R.string.gradebook_title else R.string.gradebook_sheet
+        if(model.session?.actor?.persona != Persona.Admin) PolishDetailHeader(title, back)
+        else {
+            TextButton(onClick=back){Text(stringResource(R.string.back))}
+            Text(stringResource(title),style=MaterialTheme.typography.headlineMedium)
+        }
         if(id==null) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 GradingInbox(model,language,version){selected=it}

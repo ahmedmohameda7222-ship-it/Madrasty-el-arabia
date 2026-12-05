@@ -252,7 +252,7 @@ jobs:
           retention-days: 7
 
   communication-webkit:
-    if: github.ref == 'refs/heads/feat/communication-center-2026-11-25' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26'
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/parent-teacher-native-ui-polish') || github.ref == 'refs/heads/feat/communication-center-2026-11-25' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -290,7 +290,7 @@ jobs:
           if-no-files-found: warn
 
   communication-native-visual:
-    if: github.ref == 'refs/heads/feat/communication-center-2026-11-25' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26'
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/parent-teacher-native-ui-polish') || github.ref == 'refs/heads/feat/communication-center-2026-11-25' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -449,7 +449,7 @@ jobs:
           if-no-files-found: warn
 
   language-regression:
-    if: github.ref == 'refs/heads/fix/preserve-state-language-2026-11-26' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26'
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/parent-teacher-native-ui-polish') || github.ref == 'refs/heads/fix/preserve-state-language-2026-11-26' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -483,7 +483,7 @@ jobs:
           pnpm qa:web --project=${{ matrix.browser }} ui-language-state.spec.ts
 
   language-native-regression:
-    if: github.ref == 'refs/heads/fix/preserve-state-language-2026-11-26' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26'
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/parent-teacher-native-ui-polish') || github.ref == 'refs/heads/fix/preserve-state-language-2026-11-26' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
