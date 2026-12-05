@@ -66,7 +66,7 @@ export function Gradebook({locale,initial}:{locale:Locale;initial?:string}){
     <TimetableRead locale={locale} result={choices}>{(options)=>{
       const classrooms=[...new Map(options.filter((entry)=>entry.canGrade).map((option)=>[option.classId,option])).values()];
       const currentClass = classrooms.find(option => option.classId === classId);
-      return <label className="auth-card academic-teacher-scope">{text.class}<select value={classId} onChange={(event)=>{setClassId(event.target.value);navigate({classId:event.target.value});}}>
+      return <label className="auth-card academic-course-scope">{text.class}<select value={classId} onChange={(event)=>{setClassId(event.target.value);navigate({classId:event.target.value});}}>
         <option value="">{text.all}</option>{classrooms.map((option)=><option key={option.classId} value={option.classId}>{offeringText(option,locale)}</option>)}
       </select>
         <AcademicScopeValue>{currentClass ? offeringText(currentClass, locale) : text.all}</AcademicScopeValue>

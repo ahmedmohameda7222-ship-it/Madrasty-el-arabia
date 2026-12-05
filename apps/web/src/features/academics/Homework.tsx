@@ -71,7 +71,7 @@ function StaffHomework({locale,revision,initial}:{locale:Locale;revision:number;
     return [name, offeringText(offering, locale)].filter(Boolean).join(" · ");
   };
   return <>
-    <TimetableRead locale={locale} result={available}>{()=>scoped.length?<label className="auth-card academic-teacher-scope">{text.offering}
+    <TimetableRead locale={locale} result={available}>{()=>scoped.length?<label className="auth-card academic-course-scope">{text.offering}
       <select value={active?.id??""} onChange={(event)=>setSelected(event.target.value)}>
         {scoped.map(item => <option key={item.id} value={item.id}>{offeringLabel(item)}</option>)}
       </select>

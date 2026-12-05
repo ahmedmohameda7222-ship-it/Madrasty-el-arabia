@@ -57,6 +57,44 @@ test("Teacher can open a homework roster and save zero without grading the secon
   }
 });
 
+test("Teacher iPhone homework and grading show one operable class picker", async ({ context }) => {
+  test.setTimeout(120_000);
+  const school = schoolFixtures();
+  try {
+    await school.seed();
+    await setUpCalendar(school, await school.bearer("admin", "admin"));
+    await context.addCookies([{ name: "madrasty-session", value: await school.bearer("teacher", "teacher"), url: localOrigin, httpOnly: true, sameSite: "Lax" }]);
+    for (const [locale, route, label] of [
+      ["ar", "grading", "الفصل"], ["ar", "homework", "المادة والفصل والسنة"],
+      ["de", "grading", "Klasse"], ["de", "homework", "Fach, Klasse und Schuljahr"],
+    ]) {
+      const page = await context.newPage();
+      try {
+        await page.setViewportSize({ width: 320, height: 700 });
+        await page.goto(`/${locale}/school/more/${route}`);
+        const select = page.getByRole("combobox", { name: label, exact: true });
+        await expect(select).toBeVisible({ timeout: 25_000 });
+        await expect(select).toHaveCSS("opacity", "0");
+        const value = select.locator("xpath=following-sibling::*");
+        await expect(value).toBeVisible();
+        expect((await select.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        await select.click({ trial: true });
+        if (route === "grading") {
+          const classroom = await select.locator("option").nth(1).getAttribute("value");
+          expect(classroom).toBeTruthy();
+          await select.selectOption(classroom!);
+          await expect(page).toHaveURL(new RegExp(`class=${classroom}`));
+          await expect(value).toContainText("QA_A");
+        }
+      } finally {
+        await page.close();
+      }
+    }
+  } finally {
+    await school.close();
+  }
+});
+
 test("Teacher offering selectors show the selected context at 320px", async ({ context }) => {
   test.setTimeout(120_000);
   const school = schoolFixtures();
