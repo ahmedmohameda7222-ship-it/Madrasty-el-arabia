@@ -394,6 +394,7 @@ jobs:
           path: |
             qa-artifacts/family/
             test-results/
+            ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/**/error-context.md
           if-no-files-found: warn
 
   family-native-visual:

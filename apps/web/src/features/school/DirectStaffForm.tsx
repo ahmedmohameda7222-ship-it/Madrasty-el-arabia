@@ -105,7 +105,7 @@ export function DirectStaffForm({locale,role,canCreateAdmin,canAssignClasses=tru
         <h3 className={styles.cardTitle}>{t.assigning}</h3>
         <div className={styles.twoCols}>
           <label className={styles.field}>{t.year}<select className={styles.select} value={yearId}
-            onChange={e=>{setYearId(e.target.value);setClassId("");setClasses([]);}}>
+            onChange={e=>{const nextYear=e.target.value;if(nextYear===yearId)return;setYearId(nextYear);setClassId("");setClasses([]);}}>
             <option value="">{t.select}</option>{years.filter(y=>y.state!=="closed").map(y=>
               <option key={y.id} value={y.id}>{y.startsOn} – {y.endsExclusive}</option>)}
           </select></label>

@@ -96,8 +96,15 @@ test("the team workspace uses a dark compact directory and offers permanent-pass
     await page.getByRole("button",{name:"Lehrkraft hinzufügen",exact:true}).click();
     await expect(page.getByText(/Passwort ist dauerhaft, nicht temporär/)).toBeVisible();
     await expect(page.getByRole("combobox",{name:"Klasse (optional)"})).toBeVisible();
-    await page.getByRole("combobox",{name:"Schuljahr"}).selectOption(year.id);
-    await page.getByRole("combobox",{name:"Klasse (optional)"}).selectOption(classroom.id);
+    const schoolYear=page.getByRole("combobox",{name:"Schuljahr"});
+    const classChoice=page.getByRole("combobox",{name:"Klasse (optional)"});
+    await schoolYear.selectOption(year.id);
+    await classChoice.selectOption(classroom.id);
+    // Re-emitting a change for the same controlled year must not clear loaded classes or assignment.
+    await schoolYear.selectOption(year.id);
+    await expect(schoolYear).toHaveValue(year.id);
+    await expect(classChoice).toHaveValue(classroom.id);
+    await expect(classChoice.locator(`option[value="${classroom.id}"]`)).toHaveCount(1);
     await expect(page.getByText("Klassenlehrkraft",{exact:true})).toHaveCount(0);
     await expect(page.getByText("Fachlehrkraft",{exact:true})).toHaveCount(0);
     await expect(page.getByRole("combobox",{name:"Fach",exact:true})).toHaveCount(0);
