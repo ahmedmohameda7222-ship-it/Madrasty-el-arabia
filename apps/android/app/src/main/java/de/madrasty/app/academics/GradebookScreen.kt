@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -24,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -40,6 +42,7 @@ import de.madrasty.app.school.timetableObject
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.PolishDetailHeader
+import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.isolate
 import java.math.BigDecimal
 import java.text.NumberFormat
@@ -150,6 +153,15 @@ private fun GradeRoster(
                     key(student){
                         val draft=drafts[student]
                         HorizontalDivider()
+                        if(model.session?.actor?.persona==Persona.Teacher) {
+                            TeacherGradeIdentity(
+                                name=row.getString("studentName"),
+                                number=row.getString("studentNumber"),
+                                scoreText=formatHomeworkMark(language,gradeNumber(row,"score")),
+                                raw=draft?.raw?:scoreDraft(row).raw,
+                                editable=row.getBoolean("canEdit"),
+                            ){choose(student,(draft?:scoreDraft(row)).copy(raw=it))}
+                        } else {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Column(Modifier.widthIn(max = 175.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(isolate(row.getString("studentName")), style = MaterialTheme.typography.titleMedium)
@@ -161,6 +173,7 @@ private fun GradeRoster(
                                     choose(student, (draft ?: scoreDraft(row)).copy(raw = it))
                                 }
                             }
+                        }
                         }
                         if(row.getBoolean("canEdit")){
                             if(draft?.visible==true)AcademicLongField(R.string.gradebook_reason,draft.reason,500){
@@ -210,6 +223,18 @@ private fun GradeRoster(
         }
     }
 }
+@Composable
+internal fun TeacherGradeIdentity(name:String,number:String,scoreText:String,raw:String,editable:Boolean,change:(String)->Unit){
+    PolishGroup {
+        Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            Text(isolate(name),Modifier.fillMaxWidth(),style=MaterialTheme.typography.titleMedium)
+            Text(isolate(number),style=MaterialTheme.typography.bodySmall)
+            Text(scoreText,style=MaterialTheme.typography.bodyMedium)
+            if(editable)ScoreField(R.string.homework_score,raw,Modifier.align(Alignment.End).widthIn(max=140.dp),studentNumber=number,changed=change)
+        }
+    }
+}
+
 private val gradeErrorField=Regex("rows\\.([^.]+)(?:\\..*)?")
 
 private data class FeedbackDraft(val score:HomeworkScoreDraft,val raw:String,val previous:String?)

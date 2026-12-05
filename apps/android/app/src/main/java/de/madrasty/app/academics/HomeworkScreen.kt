@@ -43,6 +43,8 @@ import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.PolishDetailHeader
 import de.madrasty.app.ui.PolishGroup
+import de.madrasty.app.ui.PolishEditor
+import de.madrasty.app.ui.PolishDateField
 import de.madrasty.app.ui.PolishRow
 import de.madrasty.app.ui.isolate
 import java.text.NumberFormat
@@ -222,10 +224,17 @@ private fun HomeworkForm(model:IdentityViewModel,offering:String,language:String
     var lesson by remember{mutableStateOf(item?.string("lessonId"))}
     val base=remember{item?.getInt("revision")}
     val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
+    val teacher=model.session?.actor?.persona==Persona.Teacher
+    PolishEditor(teacher) {
     Field(R.string.homework_label,title){title=it.take(200)}
     AcademicLongField(R.string.homework_instructions,instructions,12000){instructions=it}
-    Field(R.string.homework_issued,issue){issue=it.take(10)}
-    Field(R.string.homework_due,due){due=it.take(10)}
+    if(teacher){
+        PolishDateField(R.string.homework_issued,issue){issue=it}
+        PolishDateField(R.string.homework_due,due){due=it}
+    }else{
+        Field(R.string.homework_issued,issue){issue=it.take(10)}
+        Field(R.string.homework_due,due){due=it.take(10)}
+    }
     Text(stringResource(R.string.homework_lesson))
     FilterChip(lesson==null,onClick={lesson=null},label={Text(stringResource(R.string.academic_no_plan))})
     val plans=academicPages(model,"/academics/lessons?offeringId=$offering&limit=20",0){items->
@@ -246,4 +255,5 @@ private fun HomeworkForm(model:IdentityViewModel,offering:String,language:String
         saved(output.getString("id"))
     }
     TextButton(onClick=cancel){Text(stringResource(R.string.cancel))}
+    }
 }

@@ -43,6 +43,8 @@ import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.PolishDetailHeader
 import de.madrasty.app.ui.PolishGroup
+import de.madrasty.app.ui.PolishEditor
+import de.madrasty.app.ui.PolishDateField
 import de.madrasty.app.ui.PolishRow
 import de.madrasty.app.ui.isolate
 import java.text.NumberFormat
@@ -155,8 +157,15 @@ private fun EvaluationDraftForm(
     val base=remember{item?.getInt("revision")}
     val editable=item?.string("publishedId")==null
     val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
-    Field(R.string.evaluation_period_start,from,editable){from=it.take(10)}
-    Field(R.string.evaluation_period_end,until,editable){until=it.take(10);if(item==null)pupil=null}
+    val teacher=model.session?.actor?.persona==Persona.Teacher
+    PolishEditor(teacher) {
+    if(teacher&&editable){
+        PolishDateField(R.string.evaluation_period_start,from){from=it}
+        PolishDateField(R.string.evaluation_period_end,until){until=it;if(item==null)pupil=null}
+    }else{
+        Field(R.string.evaluation_period_start,from,editable){from=it.take(10)}
+        Field(R.string.evaluation_period_end,until,editable){until=it.take(10);if(item==null)pupil=null}
+    }
     if(item==null&&timetableDate(until)){
         Text(stringResource(R.string.evaluation_pupil))
         academicPages(model,"/academics/evaluations/roster?offeringId=$offering&date=$until&limit=30",0){items->
@@ -176,6 +185,7 @@ private fun EvaluationDraftForm(
         saved(record.getString("id"))
     }
     TextButton(onClick=cancel){Text(stringResource(R.string.cancel))}
+    }
 }
 
 @Composable
@@ -276,7 +286,9 @@ private fun EvaluationReview(
     var reviewed by remember{mutableStateOf(!correction)}
     val base=remember{revision}
     val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
-    HorizontalDivider()
+    val teacher=model.session?.actor?.persona==Persona.Teacher
+    PolishEditor(teacher) {
+    if(!teacher)HorizontalDivider()
     Text(stringResource(R.string.evaluation_review),style=MaterialTheme.typography.titleMedium)
     if(!reviewed){
         EvaluationFieldsEditor(fields,language,model.session?.actor?.persona==Persona.Teacher){fields=it}
@@ -303,6 +315,7 @@ private fun EvaluationReview(
         if(correction)TextButton(onClick={reviewed=false}){Text(stringResource(R.string.evaluation_edit))}
     }
     TextButton(onClick=cancel){Text(stringResource(R.string.cancel))}
+    }
 }
 
 @Composable

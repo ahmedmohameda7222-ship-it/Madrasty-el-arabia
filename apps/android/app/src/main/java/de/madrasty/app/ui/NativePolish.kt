@@ -60,6 +60,14 @@ internal fun PolishGroup(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
+/** Reuse the native role surface without changing the existing editor state or callbacks. */
+@Composable
+internal fun PolishEditor(polished: Boolean, content: @Composable () -> Unit) {
+    if (polished) PolishGroup {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
+    } else content()
+}
+
 @Composable
 internal fun PolishRow(
     title: String,

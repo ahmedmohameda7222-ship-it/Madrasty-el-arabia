@@ -42,6 +42,8 @@ import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.PolishDetailHeader
 import de.madrasty.app.ui.PolishGroup
+import de.madrasty.app.ui.PolishEditor
+import de.madrasty.app.ui.PolishDateField
 import de.madrasty.app.ui.PolishRow
 import de.madrasty.app.ui.isolate
 import java.math.BigDecimal
@@ -197,8 +199,11 @@ private fun ExamDraftForm(model:IdentityViewModel,offering:String,item:JSONObjec
     val base=remember{item?.getInt("revision")}
     val maximum=parseActivityScore(draft.maximum)
     val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
+    val teacher=model.session?.actor?.persona==Persona.Teacher
+    PolishEditor(teacher) {
     Field(R.string.exam_label,draft.title){draft=draft.copy(title=it.take(200))}
-    Field(R.string.exam_date,draft.date){draft=draft.copy(date=it.take(10))}
+    if(teacher)PolishDateField(R.string.exam_date,draft.date){draft=draft.copy(date=it)}
+    else Field(R.string.exam_date,draft.date){draft=draft.copy(date=it.take(10))}
     Field(R.string.exam_time,draft.time){draft=draft.copy(time=it.take(5))}
     Text(stringResource(R.string.exam_kind))
     val kinds: @Composable () -> Unit = {
@@ -217,6 +222,7 @@ private fun ExamDraftForm(model:IdentityViewModel,offering:String,item:JSONObjec
         saved(result.getString("id"))
     }
     TextButton(onClick=cancel){Text(stringResource(R.string.cancel))}
+    }
 }
 
 @Composable
@@ -227,7 +233,9 @@ private fun ExamScheduleReview(model:IdentityViewModel,item:JSONObject,cancel:()
     var preview by remember{mutableStateOf(false)}
     val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
     val current=initial==item.getInt("revision")
-    HorizontalDivider()
+    val teacher=model.session?.actor?.persona==Persona.Teacher
+    PolishEditor(teacher) {
+    if(!teacher)HorizontalDivider()
     Text(stringResource(R.string.exam_review_schedule),style=MaterialTheme.typography.titleMedium)
     if(preview){
         Text(isolate(item.getString("title"))+" · "+stringResource(examKindLabel(item.getString("kind"))))
@@ -244,13 +252,15 @@ private fun ExamScheduleReview(model:IdentityViewModel,item:JSONObject,cancel:()
         }
         TextButton(onClick={preview=false}){Text(stringResource(R.string.exam_edit))}
     }else{
-        Field(R.string.exam_date,day){day=it.take(10)}
+        if(teacher)PolishDateField(R.string.exam_date,day){day=it}
+        else Field(R.string.exam_date,day){day=it.take(10)}
         Field(R.string.exam_time,clock){clock=it.take(5)}
         TextButton(enabled=current&&timetableDate(day)&&validClock(clock),onClick={preview=true}){
             Text(stringResource(R.string.exam_review_schedule))
         }
     }
     TextButton(onClick=cancel){Text(stringResource(R.string.cancel))}
+    }
 }
 
 private val examMaximum=BigDecimal("1000000")

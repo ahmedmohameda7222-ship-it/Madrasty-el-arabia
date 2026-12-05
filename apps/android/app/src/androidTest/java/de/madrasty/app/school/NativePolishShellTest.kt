@@ -40,6 +40,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import de.madrasty.app.R
 import de.madrasty.app.academics.EvaluationScale
 import de.madrasty.app.academics.ScoreField
+import de.madrasty.app.academics.TeacherGradeIdentity
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.identity.SchoolNavigation
 import de.madrasty.app.identity.SchoolSession
@@ -194,6 +195,31 @@ class NativePolishShellTest {
         compose.onNodeWithText("Hausaufgaben korrigieren").assertIsDisplayed()
         val pixels = compose.onRoot().captureToImage().toPixelMap()
         assertEquals(Color(0xFF121212), pixels[2, pixels.height / 2])
+    }
+
+    @Test
+    fun teacherGradeIdentityUsesFullWidthAndAlignedEditableScore() {
+        var raw by mutableStateOf("")
+        val longName="Johanna Marie Sophie von Hohenlohe-Langenburg-Wiśniewska-Kowalczyk"
+        compose.setContent {
+            InterfaceLanguageProvider("de", {}) {
+                SchoolTheme(darkMode = false) {
+                    MobileRoleTheme(Persona.Teacher) {
+                        Column(Modifier.width(280.dp)) {
+                            TeacherGradeIdentity(longName,"MA-000001","Offen",raw,true){raw=it}
+                            TeacherGradeIdentity("QA Child Two","MA-000002","Offen","",true){}
+                        }
+                    }
+                }
+            }
+        }
+        val name=compose.onNodeWithText(longName,substring=true).assertIsDisplayed()
+        name.assertWidthIsAtLeast(250.dp)
+        val first=compose.onNode(hasContentDescription(isolate("MA-000001")) and hasSetTextAction())
+        val second=compose.onNode(hasContentDescription(isolate("MA-000002")) and hasSetTextAction())
+        assertEquals(first.fetchSemanticsNode().boundsInRoot.right,second.fetchSemanticsNode().boundsInRoot.right)
+        first.performTextInput("0")
+        compose.runOnIdle{assertEquals("0",raw)}
     }
 
     @Test
