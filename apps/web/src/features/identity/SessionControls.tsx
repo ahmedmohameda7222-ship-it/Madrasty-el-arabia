@@ -12,9 +12,9 @@ import { webHeaders } from "@/api/client-headers";
 export { webHeaders } from "@/api/client-headers";
 
 const labels = {
-  ar: { signIn: "تسجيل الدخول", email: "البريد الإلكتروني", password: "كلمة السر", show: "إظهار", hide: "إخفاء",
+  ar: { invalidCredentials: "البريد الإلكتروني أو كلمة المرور غير صحيحة.", signIn: "تسجيل الدخول", email: "البريد الإلكتروني", password: "كلمة السر", show: "إظهار", hide: "إخفاء",
     signOut: "تسجيل الخروج", all: "تسجيل الخروج من كل الأجهزة", switch: "تغيير الدور", unsent: "تسجيل الخروج قد يحذف المسودات غير المرسلة. هل تريد المتابعة؟", revoked: "الخروج من الأجهزة ينتظر اتصال الخادم." },
-  de: { signIn: "Anmelden", email: "E-Mail-Adresse", password: "Passwort", show: "Anzeigen", hide: "Verbergen",
+  de: { invalidCredentials: "E-Mail-Adresse oder Passwort ist falsch.", signIn: "Anmelden", email: "E-Mail-Adresse", password: "Passwort", show: "Anzeigen", hide: "Verbergen",
     signOut: "Abmelden", all: "Von allen Geräten abmelden", switch: "Rolle wechseln", unsent: "Beim Abmelden können ungesendete Entwürfe verloren gehen. Möchten Sie fortfahren?", revoked: "Die Abmeldung wartet auf eine Verbindung zum Server." },
 } as const;
 
@@ -91,7 +91,8 @@ export function SignInForm({ locale, destination, refreshable }: { locale: Local
       });
       window.location.replace(await preferredDestination(locale, destination));
     } catch (error) {
-      setFailure(errorText(locale, error));
+      setFailure(error instanceof ApiResponseError && error.status === 401 && error.code === "unauthenticated"
+        ? text.invalidCredentials : errorText(locale, error));
       setPending(false);
     }
   }
