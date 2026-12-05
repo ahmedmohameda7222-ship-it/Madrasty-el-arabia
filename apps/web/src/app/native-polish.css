@@ -278,7 +278,7 @@
       background: color-mix(in srgb, var(--primary) 12%, var(--card));
     }
 
-    .school-content:not(:has(> .comms-directory[data-compose="true"])) {
+    &:not([data-view="thread"]) .school-content:not(:has(> .comms-directory[data-compose="true"])) {
       padding-block-end: var(--ios-tab-clearance);
       scroll-padding-block-end: var(--ios-tab-clearance);
     }
