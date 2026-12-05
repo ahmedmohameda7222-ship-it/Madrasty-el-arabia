@@ -274,7 +274,31 @@ test("Teacher homework and evaluation editors keep saved content and explicit pu
     // supersede the evaluation navigation. Verify the saved UI before closing it.
     await expect(page.getByText("QA updated synthetic assignment",{exact:true})).toBeVisible({timeout:25_000});
     const evaluationPage=await context.newPage();
+    type HeldEvaluationRead={armed:boolean;held:number;delivered:number;status:number;release:()=>void};
+    type EvaluationTestWindow=Window & {__qaEvaluationRead:HeldEvaluationRead};
     try{
+    // Install before application scripts run. Delay delivery of the real detail
+    // response to React, rather than relying on WebKit's network route timing.
+    // No API payload, authorization decision or mutation is mocked.
+    await evaluationPage.addInitScript(id=>{
+      const state:HeldEvaluationRead={armed:false,held:0,delivered:0,status:0,release:()=>{}};
+      const gate=new Promise<void>(resolve=>{state.release=resolve;});
+      (window as EvaluationTestWindow).__qaEvaluationRead=state;
+      const realFetch=window.fetch.bind(window);
+      window.fetch=async(input,init)=>{
+        const url=new URL(typeof input==="string"?input:input instanceof URL?input.href:input.url,location.href);
+        const method=(init?.method??(input instanceof Request?input.method:"GET")).toUpperCase();
+        const hold=state.armed&&method==="GET"&&url.origin===location.origin&&url.pathname===`/api/v1/academics/evaluations/${id}`;
+        const response=await realFetch(input,init);
+        if(hold){
+          state.status=response.status;
+          state.held++;
+          await gate;
+          state.delivered++;
+        }
+        return response;
+      };
+    },evaluation.id);
     await evaluationPage.goto(`/de/school/more/evaluations?evaluation=${evaluation.id}`);
     await expect(evaluationPage.getByRole("heading",{name:evaluationTitle,exact:true})).toBeVisible({timeout:25_000});
     await evaluationPage.getByRole("button",{name:"Entwurf bearbeiten",exact:true}).click();
@@ -282,21 +306,24 @@ test("Teacher homework and evaluation editors keep saved content and explicit pu
     await participation.selectOption("5");
     await evaluationPage.getByRole("textbox",{name:"Stärken",exact:true}).fill("QA reviewed strengths");
     await captureAcademicState(evaluationPage,browserName,"teacher","de","light","evaluation-rating-selected",participation);
-    // Reproduce the stale snapshot race deterministically: hold only the real
-    // post-save detail GET, not the PATCH or its authorization/result.
-    let releaseRead!:()=>void;
-    const readGate=new Promise<void>(resolve=>{releaseRead=resolve;});
-    const detailRoute=`**/api/v1/academics/evaluations/${evaluation.id}`;
-    await evaluationPage.route(detailRoute,async route=>{
-      if(route.request().method()==="GET")await readGate;
-      await route.continue();
-    });
     const review=evaluationPage.getByRole("button",{name:"Veröffentlichung prüfen",exact:true});
+    const edit=evaluationPage.getByRole("button",{name:"Entwurf bearbeiten",exact:true});
+    await evaluationPage.evaluate(()=>{(window as EvaluationTestWindow).__qaEvaluationRead.armed=true;});
     try{
       await evaluationPage.getByRole("button",{name:"Entwurf speichern",exact:true}).click();
       await expect(evaluationPage.getByRole("status").filter({hasText:"Beurteilung gespeichert."})).toBeVisible({timeout:25_000});
+      await expect.poll(()=>evaluationPage.evaluate(()=>{
+        const state=(window as EvaluationTestWindow).__qaEvaluationRead;
+        return state.held>0&&state.status===200&&state.delivered===0;
+      }),{timeout:25_000,message:"a real successful detail GET must be held before checking the stale UI"}).toBe(true);
+      await expect(evaluationPage.getByText("QA original strengths",{exact:true})).toBeVisible();
+      await expect(evaluationPage.getByText("QA reviewed strengths",{exact:true})).toHaveCount(0);
       await expect(review).toBeDisabled();
-    }finally{releaseRead();}
+      await expect(edit).toBeDisabled();
+    }finally{
+      await evaluationPage.evaluate(()=>{(window as EvaluationTestWindow).__qaEvaluationRead.release();});
+    }
+    await expect(evaluationPage.getByText("QA reviewed strengths",{exact:true})).toBeVisible({timeout:25_000});
     await expect(review).toBeEnabled({timeout:25_000});
     await review.click();
     const reviewPanel=evaluationPage.locator("form.notice").filter({has: evaluationPage.getByRole("heading",{name:"Veröffentlichung prüfen",exact:true})});

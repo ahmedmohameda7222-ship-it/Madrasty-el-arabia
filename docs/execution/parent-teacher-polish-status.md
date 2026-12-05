@@ -9,7 +9,7 @@ Baseline `b90fab0bec705b4bf25eb8e43f4f6f8eaa6de77a` on `feat/parent-teacher-nati
 - [x] B4 Teacher Home and attendance presentation pass
 - [x] B5 Teacher academics presentation pass
 - [x] B6 Communication, More and account presentation pass
-- [ ] B7 Full visual audit and Admin regression
+- [ ] B7 Full visual audit and Admin regression (pre-merge automated gate; physical-device acceptance deferred by owner)
 
 ## Route inventory
 
@@ -173,3 +173,26 @@ The compact review output is `qa-artifacts/parent-teacher-polish/b7-acceptance/M
 ### Family WebKit verification follow-up
 - On `8e39544`, all four performance jobs passed, including 38/38 focused and core browser cases. Prelaunch first attempt: 16/18; rerun: 17/18. The remaining WebKit family case failed at the mapping heading on 320px (dark, then light). The log shows navigation back to the import URL. Chromium rerun passed. A development-server readiness race is a hypothesis, not a confirmed application defect.
 - QA-only change: wait for the real initial import-history request, confirm file selection and enabled upload, assert the upload POST succeeded and its returned job ID is retained in the URL before checking mapping. Existing visual, preview, commit, receipt, and reload assertions remain intact. No retry of a mutation or modification of app/auth/API behavior. Requires fresh CI verification.
+
+## Final pre-merge acceptance (F1–F4)
+
+Owner decision, 2026-12-05: physical iPhone and Android acceptance is a **post-squash-merge release requirement**, not a merge gate. Do not create preview deployments, temporary physical-device environments, or test APK distribution workflows. Keep PR #34 draft until explicit owner approval; no merge or deployment as part of verification.
+
+### F1 — source audit and intermittent test investigation
+
+- Reviewed the branch changes against `b90fab0bec705b4bf25eb8e43f4f6f8eaa6de77a` with the Superpowers reviewer template. No separate reviewer agent is exposed in this Classic ChatGPT session; this is a distinct self-review, not independent approval. GitHub diff and file contents were used because local Git DNS is unavailable. Reviewed role guards, navigation, command payloads, revisions, accessibility, Admin regression and responsive CSS. No intentional API/server, contract, migration or database changes. Existing branch-specific CI gating and Vercel deployment exclusion retained.
+- Confirmed intermittent evaluation check in WebKit attempt 1 (run 47553093327, 13/14 focused); exact same-head attempt 2 passed 14/14 and 5/5 core. The first failure artifact shows the review button enabled, but the old route handler did not assert a real successful GET was intercepted and still held. Root cause of the intermittent interception behavior is not proven. Replace that test-only gate with a pre-navigation fetch-response delay, armed only at the editor save transition. Preserve actual PATCH/GET and server authorization; assert the real GET returned HTTP 200 and has not been delivered, assert the old detail is still visible and both review/edit are disabled, release and assert updated details and publication. All existing mutation and Parent visibility assertions preserved. No production code change for this finding.
+- Ruling: no speculative CSS refactor or redesign during final acceptance. The scoped backdrop filter is bounded to the floating bar and has an opaque fallback; duplicate media blocks are maintenance-only absent a confirmed behavior defect. No new dependencies or broad environment changes.
+
+### F2/F3 — checkpoint and final gate
+
+Previously verified checkpoint `199592f4dd76ca6978e52087ea9362dfbbc35888`: 26/26 jobs succeeded after WebKit rerun (performance 4/4, prelaunch 18/18, remediation 4/4). Both browsers 19/19 core and focused cases; Android full instrumentation 29/29 at 320dp and 390dp, standalone communication 10/10 at each width, language 3/3. Reuse those authenticated images and reports for unchanged production sources; the final documentation/QA commit requires its own exact-head workflow verification. Current run results and full final SHA will be linked in the PR description, rather than attempting a self-referential commit hash or making an endless documentation-only push after green CI.
+
+### F4 — post-merge physical-device release checklist
+
+- [ ] iPhone Safari and installed PWA: Parent/Teacher Arabic/German, light/dark, narrow/large phones, 200% text, safe areas, orientation, reduce transparency/motion, VoiceOver, hardware/software keyboard, gestures, tab/back restoration.
+- [ ] Android actual APK: Parent/Teacher Arabic/German, light/dark, 320/390/430-class widths and large font, TalkBack, IME insets, native sheets/date dialogs, back and predictive back, rotation/resume, role switch/sign-out.
+- [ ] On both platforms: populated child scope, attendance offline/draft/conflict/approval/arrival, grading zero vs missing and correction, homework/exam/evaluation draft and publish, invoice/receipt/PDF, stop, chat reply/attachments/audio/permission denial, settings and network recovery. Verify Admin visual/functional regression and permission denial on actual devices.
+- [ ] Capture remaining authenticated native interaction permutations where component/emulator evidence is incomplete. Do not count loading frames or mismatched fixtures as populated-state evidence. Record any failure and resolve before release.
+
+Physical acceptance is deferred, not waived. Independent human/agent review remains an explicitly disclosed limitation of the current review session. No owner approval to merge has been given.
