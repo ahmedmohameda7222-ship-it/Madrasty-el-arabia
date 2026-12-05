@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { setUpCalendar } from "../fixtures/calendar";
 import { schoolFixtures } from "../fixtures/school";
 import { localOrigin } from "../support/target";
 
@@ -56,6 +57,7 @@ test("Parent attendance history keeps the full child scope and filters inside a 
   const school = schoolFixtures();
   try {
     const ids = await school.seed();
+    await setUpCalendar(school, await school.bearer("admin", "admin"));
     const token = await school.bearer("guardian-de", "guardian");
     await context.addCookies([{ name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" }]);
     await page.setViewportSize({ width: 320, height: 700 });
@@ -113,4 +115,29 @@ test("Arabic Parent curriculum keeps the course selector inside the viewport", a
   } finally {
     await school.close();
   }
+});
+
+
+test("Parent pause summary remains readable before explicit confirmation", async ({ page, context, browserName }) => {
+  const school = schoolFixtures();
+  try {
+    const ids = await school.seed();
+    await setUpCalendar(school, await school.bearer("admin", "admin"));
+    const token = await school.bearer("guardian-de", "guardian");
+    await context.addCookies([{ name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" }]);
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.goto(`/de/school/more/enrollment-stops?student=${ids.ahmed}`);
+    const summary = page.locator(".guardian-stop-months");
+    await expect(summary).toBeVisible({ timeout: 25_000 });
+    await expect(summary.locator("dt")).toHaveCount(4);
+    await expect(page.getByRole("button", { name: "Pause bestätigen" })).toBeEnabled();
+    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    expect(await page.getByRole("main").evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
+    if (process.env.POLISH_CAPTURE_STAGE === "after") {
+      const directory = `qa-artifacts/parent-teacher-polish/guardian/ios-${browserName}/de/light`;
+      mkdirSync(directory, { recursive: true });
+      await page.screenshot({ path: `${directory}/enrollment-stop-summary-320-after.png`, animations: "disabled" });
+    }
+  } finally { await school.close(); }
 });

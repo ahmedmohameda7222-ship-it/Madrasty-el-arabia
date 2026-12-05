@@ -4,7 +4,7 @@ import Link from "next/link";
 import {useRef,useState,type FormEvent} from "react";
 import {billingMonth,childSummarySchema,enrollmentStop,stopOptions,stopSubmit,type Locale} from "@madrasty/contracts";
 import {useSchoolCommand} from "@/api/commands";
-import {AcademicPageItems,useAcademicPage} from "@/features/academics/shared";
+import {AcademicPageItems,AcademicScopeValue,useAcademicPage} from "@/features/academics/shared";
 import {TimetableRead,timetableError,useTimetableRead} from "@/features/school/timetable/shared";
 import {nextBillingMonth,stopCopy,StopMonths} from "./stop-ui";
 
@@ -41,15 +41,15 @@ function RequestForm({locale,initialStudent,month,submitted}:{
   }
   if(saved)return <div className="notice auth-form" role="status"><p>{text.saved} · {text[saved.state]}</p>
     <Link className="plain-button" href={`${root}?request=${saved.id}`}>{text.title}</Link></div>;
-  return <section className="auth-form">
+  return <section className="auth-form guardian-stop-request">
     <h2>{text.newRequest}</h2>
     <form className="auth-form" onSubmit={(event)=>void save(event)}>
       {error&&<p role="alert">{error}</p>}
-      <AcademicPageItems locale={locale} page={choices}>{(items)=><label>{text.child}<select value={student}
+      <AcademicPageItems locale={locale} page={choices}>{(items)=><label className="assessment-child-scope">{text.child}<select value={student}
         onChange={(event)=>setStudent(event.target.value)} required disabled={busy}>
         <option value="">{text.choose}</option>{items.map((item)=><option key={item.id} value={item.id}>{item.displayName} · {item.studentNumber}</option>)}
-      </select></label>}</AcademicPageItems>
-      {start&&end&&<StopMonths locale={locale} last={month} start={start} end={end}/>}
+      </select><AcademicScopeValue>{items.find(item=>item.id===student)?.displayName ?? text.choose}</AcademicScopeValue></label>}</AcademicPageItems>
+      {start&&end&&<StopMonths locale={locale} last={month} start={start} end={end} grouped/>}
       <p>{ar?"التوقف للشهر القادم فقط. رسوم الشهر الحالي لا تتغير.":"Die Pause gilt nur für den nächsten Monat. Der Beitrag für diesen Monat bleibt unverändert."}</p>
       <button type="submit" className="primary-button" disabled={!valid||busy}>{text.submit}</button>
     </form>

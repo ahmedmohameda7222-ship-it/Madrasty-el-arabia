@@ -423,3 +423,11 @@
   .school-shell:is([data-persona="guardian"], [data-persona="teacher"]) .assessment-scope-value > bdi { min-inline-size: 0; overflow-wrap: anywhere; }
   .school-shell:is([data-persona="guardian"], [data-persona="teacher"]) .assessment-scope-date { max-inline-size: 100%; overflow-wrap: anywhere; }
 }
+
+@media (max-width: 959px) {
+  .school-shell[data-persona="guardian"][data-platform="ios"] :is(.guardian-attendance-filters, .guardian-excuse-editor) { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px; border-radius: 24px; border: 0; overflow-wrap: anywhere; }
+  .school-shell[data-persona="guardian"][data-platform="ios"] :is(.guardian-attendance-filters, .guardian-excuse-editor) :is(label, form) { min-inline-size: 0; grid-template-columns: minmax(0,1fr); }
+  .school-shell[data-persona="guardian"][data-platform="ios"] :is(.guardian-attendance-filters, .guardian-excuse-editor) :is(button, a.plain-button) { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; border-radius: 24px; }
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-attendance-filters > a.plain-button { color: var(--primary); background: transparent; }
+  .school-shell[data-persona="guardian"][data-platform="ios"] :is(.guardian-excuse-editor, .guardian-attendance-history) .group-list > li { padding: 14px 16px; }
+}

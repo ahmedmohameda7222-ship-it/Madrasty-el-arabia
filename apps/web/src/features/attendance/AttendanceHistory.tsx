@@ -84,7 +84,7 @@ export function AttendanceHistory({locale,childId,classId,rowId}:{
     {row&&!guardian?<><button className="plain-button" onClick={()=>setRow(undefined)}>{text.back}</button>
       <RecordHistory key={row} locale={locale} id={row} revision={refresh} />
     </>:<>
-      <form className={guardian ? "auth-card auth-form guardian-learning-form" : "auth-card auth-form"} onSubmit={(event)=>{
+      <form className={guardian ? "auth-card auth-form guardian-learning-form guardian-attendance-filters" : "auth-card auth-form"} onSubmit={(event)=>{
         event.preventDefault();
         const query=staffAttendanceQuery.safeParse({from:draft.from||undefined,to:draft.to||undefined,status:draft.status||undefined});
         if(query.success){
