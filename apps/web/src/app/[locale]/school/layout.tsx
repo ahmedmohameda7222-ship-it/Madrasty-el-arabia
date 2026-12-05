@@ -20,7 +20,7 @@ export default async function SchoolLayout({ children, params }: {
   const actor = { accountId: session.accountId, sessionId: session.sessionId, persona: session.activePersona, expiresAt:session.expiresAt };
   const [settings, access] = await Promise.all([
     schoolPreferences(session, locale),
-    session.activePersona === "admin" ? schoolMenuAccess(session, ["students.manage","school.manage","attendance.supervise","academics.supervise","finance.read","finance.post"]) : null,
+    session.activePersona === "admin" ? schoolMenuAccess(session) : null,
   ]);
   const capabilities = new Set(access?.capabilities);
   const base = `/${locale}/school/more`;

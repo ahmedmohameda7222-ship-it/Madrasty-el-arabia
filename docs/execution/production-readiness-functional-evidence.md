@@ -1,0 +1,67 @@
+# Production readiness — runtime evidence and remaining coverage
+
+Snapshot: tested application `2ec107e50055df3087717c533d3e27b8105e3672`. This is a historical evidence checkpoint, NOT acceptance of any later revision.
+
+## Source inventory and coverage semantics
+
+- P0 source manifest: 47 Next.js page files, 216 route handlers, 80 Android Kotlin production files.
+- Expanded concrete API operation inventory: 281 route/method operations, matched to 281 OpenAPI operations by the AST parity test. This is contract parity, not a count of successful mutations.
+- Run `node qa/readiness/source-inventory.mjs` after dependency installation. It writes source-actions.tsv with the owner-requested inventory columns and source-summary.json, in qa-artifacts/readiness. Candidate action inventory from the working tree: 1,631 web JSX/API candidates and 835 Android lexical candidates. Candidate rows explicitly remain unverified; shared source and dynamic route/role values must be resolved at runtime. CI retains the exact-checkout artifact. It is intentionally generated, not a large stale checked-in TSV.
+- All existing Playwright spec files are now referenced by CI workflows or their explicit configurations (previously admin-mfa, attendance-offline, role-pages, ui-more-back were not). This is scheduled coverage, not execution evidence. Role-pages install checks now target local origin instead of published site.
+- Fixture isolation: all private workflow evidence below comes from disposable local Supabase with synthetic school identities. No production mutations or physical-device distribution.
+
+## Verified CI checkpoint
+
+| Suite | Run / job | Passed | Failed | Interpretation |
+|---|---|---:|---:|---|
+| Prelaunch | [47583105044](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/actions/runs/47583105044) | 18 jobs | 0 | Build, domain, web, native, language and finance visual jobs |
+| Performance | [47583105065](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/actions/runs/47583105065) | 4 jobs | 0 | Both browser integrations, static and isolated domain |
+| UI remediation | [47583105076](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/actions/runs/47583105076) | 2 jobs at inspection | 0 observed | Browser fixture still running; dependent compatibility job not yet started |
+| Domain acceptance | 145871862569 | 110 tests | 0 | 65 contracts, 14 school, 4 policy, 15 academics, 9 communication, 1 finance, 1 dispatcher, 1 recovery-mail |
+| Communication WebKit | 145871862617 | 20 | 0 | Real fixture UI, including calendar summary retry and contextual chat |
+| Family WebKit | 145871862662 | 18 | 0 | 12 locale/theme/width family workflows and 6 guided workflows |
+| Chromium performance UI | 145871862364 | 36 | 0 | 10 core and 26 expanded parent/teacher scenarios |
+| WebKit performance UI | 145871862651 | 36 | 0 | Same 10 core and 26 expanded scenarios |
+| WebKit language | 145871862630 | 5 | 0 | Family wizard, file selection, sign-in, chat draft, permission edit |
+
+Counts from runner logs; repeated tests across browsers are not unique functional requirements. Native visual jobs use Compose instrumentation; their synthetic rendering evidence is not physical-device acceptance.
+
+## Cross-role workflow evidence
+
+| ID | Roles / surface | Expected and observed evidence | Negative / integrity evidence | Outstanding |
+|---|---|---|---|---|
+| W01 | Admin/office; school family, children, imports | Atomic family registration, optional class, CSV preview/map/commit/reload and recoverable receipt; family WebKit 18/18 | No partial guardian creation, separated family membership never grants child access; domain school 14/14 | Complete every edit/delete/link/payer transition and native real API journey |
+| W02 | Hauptadmin/delegated manager/teacher; staffing, classes and timetable | Direct teacher+class+subject provisioning, multiple assignments, existing staff assignment, dated transfer and rollover | Non-owner cannot provision admin, role scope cannot be raised, dated substitute restricted, replay no duplicate enrollment | All advanced form cases and restoration after native process restart |
+| W03 | Teacher → guardian; homework/exams/evaluation/curriculum | Domain publication boundaries, teacher saves zero mark, reviewed publication, guardian result surfaces; both browser 26/26 expanded | Drafts not visible to guardian or admin, separate announcement/results, other class concealed | Activity, all curriculum and evaluation edits, cancellation and reload combinations |
+| W04 | Teacher → guardian → teacher/admin; attendance/excuse | Online guardian excuse locks pupil, bulk marking skips protected row, arrival wins, approval review; UI conflict test passed both engines | Admin cannot write protected attendance or read unapproved/draft details; existing API tests | Offline browser reconciling spec newly included; installed worker navigation/reconnect still not runtime-proven |
+| W05 | Finance staff → guardian; invoices/receipts/ledger | Domain issued fee and checked receipt affect one child; sibling balance unchanged; finance WebKit and native jobs green | Payer privacy, limited admin capabilities, same domain suite | All report/PDF/reversal/pause UI mutations, file downloads, native persistence |
+| W06 | Parent/teacher/admin; direct communication | Atomic first message, reply/reaction, private pin/mute, unread/archive, retry and draft preservation; WebKit 20/20 | Only participants see content, idempotent retry, no admin private chat leakage | Real attachment/audio upload retry and full moderation/notification lifecycle |
+| W07 | Authorized publisher → eligible recipient; calendar | Published events scoped, no change to teaching days, same month/day/class after detail, summary read retry, Today atomic, Compose leap-day selection | Guardian cannot managed view; domain calendar scope | All edit/delete/recurring and RTL/native return flows; full keyboard/device acceptance |
+| W08 | Guardian; Home/Children and scoped destinations | Both browsers direct child profile, multi-child cards, single-child direct context, contextual Back; native selection regression green | Invalid child deep link concealed; revoked link immediately removes list and old URL | Every child detail's full mutation/read/reload matrix, multiple-child timetable and finance boundary |
+| W09 | All roles; auth/session/language | Direct sign-in on launch, valid guardian Home launch, invalid credentials localized, recovery-mail one-use, language preserves forms and drafts | Expired session rejects private data, admin privilege requires MFA, denied role escalation | Newly wired actual MFA enrollment and all-role sign-in browser specs; logout and autofill/standalone resume full matrix |
+| W10 | Admin supervisor/finance-only/invite-only | Correct work queues, class-first monitoring, safe legacy redirects, finance/invitation-only navigation | Forbidden legacy write/draft routes and limited navigation; policy tests green | Every capability combination, settings, access management lifecycle and cross-browser Back |
+
+## Selected visual review (separate inspection, not independent approval)
+
+Opened actual WebKit screenshots from artifact 15959137261: guardian Home long name, selected child action list, teacher attendance conflict, homework edit. All four sampled canvas pixels at (4,160) were RGB (247,248,250), matching #F7F8FA. Long identities wrap; list/action typography and card separation are visible. Some bottom actions are below the fold or partially visible beneath floating navigation during scroll; screenshots alone cannot establish reachability, rely on interaction tests and later physical-device acceptance.
+
+Opened communication WebKit artifact 15959112668 (thread and 320px German calendar), Android communication artifact 15959217755 (German light chat), Android family artifact 15959502044 (German light confirmation). Chat composer is at lower edge without the former permanent options row, and calendar displays month grid and agenda. The calendar legend and agenda consume vertical space on 320px; no unsupported claim about keyboard, scrolling or physical performance. Android calendar selectable-without-summary instrumentation is present in the artifact. No device claim.
+
+## Acceptance category review
+
+| Category | Verified subset | Remaining risk / state |
+|---|---|---|
+| Functional completeness | W01–W10 subsets | Partial: action-level inventory not fully executed |
+| API integration | 281/281 path/method parity; 110 domain/contract cases | Partial: not every operation exercised |
+| Data integrity | Family atomicity, protected attendance, replay, finance sibling balance | Partial: all mutation/reload combinations |
+| Authentication/authorization | Role scope, expiration, recovery, limited staff and child visibility | Partial: additional browser MFA/role tests now scheduled |
+| Workflow completeness | Cross-role core journeys above | Partial: native real API and comprehensive UI action coverage |
+| Navigation | Direct child, legacy routes, contextual child/calendar return, no-op history | Partial: all Back and draft/scroll combinations |
+| Performance | Actual 54 API and 30 navigation samples per browser; no uncaught errors | Partial: original-main paired evidence and throttled run pending |
+| Mobile interaction | Parent/teacher screenshots and browser interactions; Compose instrumentation | Partial: keyboard, gesture and safe-area physical checks deferred |
+| Accessibility | Touch targets, selection semantics and contrast subset | Partial: all controls, assistive tech, full large-text matrix |
+| Localization | Arabic/German browser and native language suites | Partial: all screens and rare error states |
+| Offline resilience | VM fallback regressions; scoped attendance conflict online | Partial: actual installed service-worker browser navigation test upload blocked; existing reconnect test scheduled |
+| Regression coverage | Listed exact-head CI and new regressions | Partial: final HEAD and full UI/compatibility run pending |
+
+No subjective completion percentage. No phase accepted solely from compilation, screenshots, or an earlier green SHA.

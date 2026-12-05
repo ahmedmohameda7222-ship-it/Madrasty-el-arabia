@@ -6,7 +6,7 @@ import { z } from "zod";
 import { SchoolHome } from "@/features/school/SchoolHome";
 import { schoolProfile } from "@/server/identity/profile";
 import { webSchoolSession } from "@/server/identity/web-session";
-import { schoolMenuAccess } from "@/server/access/capabilities";
+import { schoolMenuAccess, schoolMenuKeys } from "@/server/access/capabilities";
 import { DailyAttendance } from "@/features/attendance/DailySheet";
 import { Children, Families } from "@/features/school/Families";
 import { InviteWorkspace } from "@/features/identity/Invitations";
@@ -36,11 +36,10 @@ export default async function SchoolPage({ params, searchParams }: {
     redirect(`/${locale}/school/calendar${query.size?"?"+query:""}`);
   }
   const text = dictionary(locale);
-  const menuKeys = ["access.manage","school.manage","students.manage","staff.invite","academics.supervise","attendance.supervise","bank.configure","finance.issue","finance.read","finance.post"] as const;
   const { capabilities, moderation, stopManager } = tab === "more" || tab === "students"
-    ? await schoolMenuAccess(session, menuKeys)
+    ? await schoolMenuAccess(session)
     : { capabilities: [], moderation: false, stopManager: false };
-  const [access, calendar, placement, teacherInvites, academic, attendance, bank, billing, finance, posting] = menuKeys.map(key => capabilities.includes(key));
+  const [access, calendar, placement, teacherInvites, academic, attendance, bank, billing, finance, posting] = schoolMenuKeys.map(key => capabilities.includes(key));
   const invites = teacherInvites || placement;
   const families = tab === "students" && placement;
   if (tab === "students" && !families) notFound();

@@ -19,7 +19,7 @@ test("multi-capability pages use one actor transaction, not one transaction per 
   }
   const tabs = source("app/[locale]/school/[tab]/page.tsx");
   assert.doesNotMatch(tabs, /mayUse\(session,|mayManageStops\(session\)/);
-  assert.match(tabs, /schoolMenuAccess\(session, menuKeys\)/);
+  assert.match(tabs, /schoolMenuAccess\(session\)/);
 });
 
 test("assignment list fetches substitutes in a single batch", () => {
@@ -56,4 +56,16 @@ test("request timing isolates concurrent requests and records failed spans", asy
   assert.match(two, /db_calls;desc="1"/);
   assert.doesNotMatch(two, /auth;/);
   assert.doesNotMatch(one, /expected/);
+});
+
+test("school layout and menu consume one request-scoped permission snapshot",()=>{
+  const service=source("server/access/capabilities.ts");
+  const layout=source("app/[locale]/school/layout.tsx");
+  const tabs=source("app/[locale]/school/[tab]/page.tsx");
+  assert.match(service,/import \{ cache \} from "react"/);
+  assert.match(service,/export const schoolMenuAccess = cache\(async \(session: SchoolSession\)/);
+  assert.match(service,/session\.activePersona !== "admin" \|\| session\.assurance !== "aal2"/);
+  assert.match(layout,/schoolMenuAccess\(session\)/);
+  assert.match(tabs,/schoolMenuAccess\(session\)/);
+  assert.doesNotMatch(service.slice(service.indexOf("export const schoolMenuAccess"),service.indexOf("export const mayManageAccess")),/unstable_cache|new Map/);
 });

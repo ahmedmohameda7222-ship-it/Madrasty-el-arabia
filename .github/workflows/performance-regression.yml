@@ -28,6 +28,15 @@ jobs:
           pnpm install --frozen-lockfile
       - run: pnpm check:types
       - run: pnpm build:web
+      - name: Generate readiness source action inventory
+        if: ${{ github.event_name == 'pull_request' && github.head_ref == 'feat/production-readiness-native-experience' }}
+        run: node qa/readiness/source-inventory.mjs
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.event_name == 'pull_request' && github.head_ref == 'feat/production-readiness-native-experience' }}
+        with:
+          name: readiness-source-inventory
+          path: qa-artifacts/readiness/
+          if-no-files-found: error
   performance-integration:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -61,7 +70,10 @@ jobs:
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
           QA_LAUNCH_ORIGIN=http://127.0.0.1:4300 node --test qa/identity/launch-http.test.mjs
           pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/performance/api-baseline.test.ts
-          pnpm qa:web --project=${{ matrix.browser }} ui-sign-in-errors.spec.ts ui-performance.spec.ts ui-navigation-pending.spec.ts ui-work-queues-ready.spec.ts
+          pnpm qa:web --project=${{ matrix.browser }} ui-sign-in-errors.spec.ts ui-performance.spec.ts ui-navigation-pending.spec.ts ui-work-queues-ready.spec.ts ui-more-back.spec.ts role-pages.spec.ts
+          if [[ "${{ matrix.browser }}" == "chromium" ]]; then
+            pnpm qa:web --project=chromium --timeout=120000 admin-mfa.spec.ts attendance-offline.spec.ts
+          fi
           if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience') }}" == "true" ]]; then
             POLISH_CAPTURE_STAGE=after pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 ui-guardian-learning-polish.spec.ts ui-parent-teacher-polish.spec.ts ui-teacher-academic-polish.spec.ts ui-teacher-attendance-polish.spec.ts ui-guardian-children.spec.ts ui-guardian-native-home.spec.ts ui-academic-empty.spec.ts
           fi
@@ -109,3 +121,63 @@ jobs:
           for suite in contracts school policy academics communication finance; do
             pnpm "qa:$suite"
           done
+
+  readiness-comparison:
+    # Only the owner-authorized readiness initiative needs this extra paired run.
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/production-readiness-native-experience' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: [baseline, candidate]
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.revision == 'baseline' && github.event.pull_request.base.sha || github.event.pull_request.head.sha }}
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: comparison-harness
+          persist-credentials: false
+      - name: Use identical QA measurement harness for both revisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "QA_PERFORMANCE_HARNESS_SHA=$(git -C comparison-harness rev-parse HEAD)" >> "$GITHUB_ENV"
+          cp comparison-harness/qa/web/ui-performance.spec.ts qa/web/ui-performance.spec.ts
+          cp comparison-harness/qa/performance/api-baseline.test.ts qa/performance/api-baseline.test.ts
+          rm -rf comparison-harness
+          echo "Target application SHA: $(git rev-parse HEAD)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+      - run: pwsh -NoProfile -File qa/start-stack.ps1
+      - name: Collect paired API and navigation timings
+        shell: bash
+        run: |
+          set -euo pipefail
+          QA_SCREENSHOTS_ONLY=1 pwsh -NoProfile -File qa/local.ps1 -Serve > "$RUNNER_TEMP/readiness-comparison.log" 2>&1 &
+          web_pid=$!
+          trap 'kill "$web_pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
+          pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/performance/api-baseline.test.ts
+          QA_PERFORMANCE_NETWORK=normal pnpm qa:web --project=chromium ui-performance.spec.ts
+          QA_PERFORMANCE_NETWORK=throttled pnpm qa:web --project=chromium ui-performance.spec.ts
+      - name: Preserve paired measurements and failure evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: readiness-comparison-${{ matrix.revision }}
+          path: |
+            qa-artifacts/performance/
+            ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/**/error-context.md
+          if-no-files-found: warn

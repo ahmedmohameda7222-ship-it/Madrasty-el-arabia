@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { accessSummarySchema, accessTargetsSchema, type AccessEdit, type Capability, type SchoolSession } from "@madrasty/contracts";
 import { withActor, type ActorContext, type Transaction } from "@/server/db/scoped";
 import { appendAudit, appendEvent } from "@/server/db/outbox";
@@ -81,10 +82,12 @@ export async function mayUseMany(session: SchoolSession, keys: readonly Capabili
   });
 }
 
-/** Read the school menu's permissions together using the same policies as the destination routes. */
-export async function schoolMenuAccess(session: SchoolSession, keys: readonly Capability[]) {
-  const isAdmin = session.activePersona === "admin";
-  if (session.activePersona === "guardian" || (isAdmin && session.assurance !== "aal2")) {
+/** Fixed UI menu projection shared by the shell and page in one server render.
+ * React cache is request-scoped; the API/domain authorization remains uncached.
+ * Both callers use the same request-local webSchoolSession result. */
+export const schoolMenuKeys = ["access.manage","school.manage","students.manage","staff.invite","academics.supervise","attendance.supervise","bank.configure","finance.issue","finance.read","finance.post"] as const satisfies readonly Capability[];
+export const schoolMenuAccess = cache(async (session: SchoolSession) => {
+  if (session.activePersona !== "admin" || session.assurance !== "aal2") {
     return { capabilities: [] as Capability[], moderation: false, stopManager: false };
   }
   const [access] = await withActor({
@@ -92,14 +95,12 @@ export async function schoolMenuAccess(session: SchoolSession, keys: readonly Ca
     persona: session.activePersona, assurance: session.assurance,
   }, tx => tx<{ capabilities: Capability[]; moderation: boolean; stopManager: boolean }[]>`
     select
-      case when ${isAdmin} then array(
-        select key from unnest(${tx.array([...keys])}::text[]) as item(key) where app.has_capability(key)
-      ) else array[]::text[] end as capabilities,
-      case when ${isAdmin} then app.can_manage_chat_reports() else false end as moderation,
-      case when ${isAdmin} then app.enrollment_stop_staff() else false end as "stopManager"
+      array(select key from unnest(${tx.array([...schoolMenuKeys])}::text[]) as item(key) where app.has_capability(key)) as capabilities,
+      app.can_manage_chat_reports() as moderation,
+      app.enrollment_stop_staff() as "stopManager"
   `);
   return access;
-}
+});
 
 export const mayManageAccess = (session: import("@madrasty/contracts").SchoolSession) => mayUse(session, "access.manage");
 

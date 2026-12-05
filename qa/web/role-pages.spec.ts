@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { schoolFixtures } from "../fixtures/school";
-import { fixtureEmail, localOrigin, schoolOrigin } from "../support/target";
+import { fixtureEmail, localOrigin } from "../support/target";
 
 for (const viewport of [
   { locale: "ar", dir: "rtl", width: 320, principal: "guardian-ar", colorScheme: "dark" },
@@ -10,6 +10,7 @@ for (const viewport of [
   test(`${viewport.locale} ${viewport.width}px ${viewport.principal} can sign in and reach the correct school home`, async ({ page }) => {
     const school = schoolFixtures();
     try {
+      await school.seed();
       await page.setViewportSize({ width: viewport.width, height: 820 });
       await page.emulateMedia({ colorScheme: viewport.colorScheme, reducedMotion: "reduce" });
       await page.route("**/*", (route) => new URL(route.request().url()).origin === localOrigin ? route.continue() : route.abort());
@@ -32,6 +33,7 @@ for (const viewport of [
 test("the desktop administrator can reach calendar and finances from the administration navigation", async ({ page, context }) => {
   const school = schoolFixtures();
   try {
+    await school.seed();
     const token = await school.bearer("admin", "admin");
     await context.addCookies([{ name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" }]);
     await page.goto("/de/school/more");
@@ -49,6 +51,7 @@ test("the desktop administrator can reach calendar and finances from the adminis
 test("first-run administration exposes school setup and keeps the route while switching language", async ({page,context}) => {
   const school=schoolFixtures();
   try {
+    await school.seed();
     const token=await school.bearer("admin","admin");
     await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
     await page.route("**/api/v1/school/work-queues",route=>route.fulfill({json:{data:{
@@ -68,13 +71,13 @@ test("first-run administration exposes school setup and keeps the route while sw
 });
 
 for (const locale of ["ar", "de"]) {
-  test(`${locale} published install page links to the school APK and exposes standalone PWA metadata`, async ({ page }) => {
-    await page.goto(`${schoolOrigin}/${locale}/install`);
+  test(`${locale} isolated install page links to the school APK and exposes standalone PWA metadata`, async ({ page }) => {
+    await page.goto(`${localOrigin}/${locale}/install`);
     await expect(page.locator("a[href='/download/android']")).toBeVisible();
     const manifestHref = await page.locator('link[rel="manifest"]').first().getAttribute("href");
     expect(manifestHref).toBeTruthy();
-    const manifest = new URL(manifestHref!, schoolOrigin);
-    expect(manifest.origin).toBe(schoolOrigin);
+    const manifest = new URL(manifestHref!, localOrigin);
+    expect(manifest.origin).toBe(localOrigin);
     const response = await page.request.get(manifest.href, { maxRedirects: 0 });
     expect(response.ok()).toBe(true);
     expect((await response.json()).display).toBe("standalone");
