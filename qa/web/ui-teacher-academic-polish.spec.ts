@@ -154,6 +154,24 @@ test("Teacher offering selectors show the selected context at 320px", async ({ c
 
 // Current-head authenticated visual evidence, using only the isolated school fixture.
 // Capture a visible, settled target rather than counting a loading screen as evidence.
+async function expectReadablePublishAction(button:Locator) {
+  await expect(button).toBeEnabled();
+  const palette=await button.evaluate(el=>{
+    const token=document.createElement("span");
+    token.style.backgroundColor="var(--primary)";
+    token.style.color="var(--on-primary)";
+    el.appendChild(token);
+    const expected=getComputedStyle(token);
+    const actual=getComputedStyle(el);
+    const result={actual:[actual.backgroundColor,actual.color],expected:[expected.backgroundColor,expected.color]};
+    token.remove();
+    return result;
+  });
+  expect(palette.actual,"publication confirmation must retain its primary foreground and background").toEqual(palette.expected);
+  expect(palette.actual[0],"foreground and background cannot be identical").not.toBe(palette.actual[1]);
+  expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+}
+
 async function captureAcademicState(page:Page, browserName:string, role:"teacher"|"guardian", locale:"de"|"ar", theme:"light"|"dark", state:string, target:Locator) {
   await expect(target).toBeVisible({timeout:25_000});
   await expect(page.getByRole("main").locator("[data-async-state=loading]")).toHaveCount(0,{timeout:25_000});
@@ -188,6 +206,7 @@ test("Teacher exam editing and reviewed publication remain separate from Parent 
     await page.getByRole("button",{name:"Termin ankündigen",exact:true}).click();
     await page.getByRole("button",{name:"Ankündigung prüfen",exact:true}).click();
     const announce=page.getByRole("button",{name:"Ankündigung bestätigen",exact:true});
+    await expectReadablePublishAction(announce);
     await captureAcademicState(page,browserName,"teacher","de","light","exam-announcement-review",announce);
     await fixtureApi(school,family,{token:parent,status:404});
     await announce.click();
@@ -206,6 +225,7 @@ test("Teacher exam editing and reviewed publication remain separate from Parent 
     await pupil.getByRole("checkbox",{name:"Für Veröffentlichung auswählen",exact:true}).check();
     await page.getByRole("button",{name:/Ausgewählte Ergebnisse prüfen/}).click();
     const publish=page.getByRole("button",{name:"Ergebnisse veröffentlichen",exact:true});
+    await expectReadablePublishAction(publish);
     await captureAcademicState(page,browserName,"teacher","de","light","exam-result-review",publish);
     expect((await fixtureApi(school,family,{token:parent})).payload.data.resultScore).toBeNull();
     await publish.click();
@@ -266,6 +286,7 @@ test("Teacher homework and evaluation editors keep saved content and explicit pu
     await expect(evaluationPage.getByRole("status").filter({hasText:"Beurteilung gespeichert."})).toBeVisible({timeout:25_000});
     await evaluationPage.getByRole("button",{name:"Veröffentlichung prüfen",exact:true}).click();
     const publish=evaluationPage.getByRole("button",{name:"Beurteilung veröffentlichen",exact:true});
+    await expectReadablePublishAction(publish);
     await captureAcademicState(evaluationPage,browserName,"teacher","de","light","evaluation-publication-review",publish);
     const report=`/academics/reports/students/${ids.ahmed}?from=${clock.startsOn}&to=${clock.day}`;
     expect((await fixtureApi(school,report,{token:parent})).payload.data.sources.some((entry:{resourceId:string})=>entry.resourceId===evaluation.id)).toBe(false);

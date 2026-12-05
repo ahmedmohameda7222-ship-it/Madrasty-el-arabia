@@ -127,3 +127,10 @@
   .school-shell[data-persona="teacher"] .teacher-academic-work dl > div + div { border-block-start: 1px solid var(--rule); }
   .school-shell[data-persona="teacher"] .teacher-academic-work dl dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 }
+
+/* Notice panels historically recolor every button to --card. Keep publication
+   actions readable and filled, including the exam batch review's direct button. */
+.school-shell[data-persona="teacher"] :is(.teacher-academic-work, .teacher-gradebook, .teacher-academic-panel) .notice .primary-button {
+  background: var(--primary);
+  color: var(--on-primary);
+}
