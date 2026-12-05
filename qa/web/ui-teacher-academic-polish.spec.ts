@@ -118,7 +118,11 @@ test("Teacher offering selectors show the selected context at 320px", async ({ c
         await expect(fullValue).toBeVisible();
         expect((await select.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         expect(await fullValue.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
-        expect(await page.getByRole("main").evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+        const layout = await page.getByRole("main").evaluate(element => {
+          const box = element.getBoundingClientRect();
+          return { overflow: element.scrollWidth - element.clientWidth, offenders: Array.from(element.querySelectorAll("*")).filter(node => { const r = node.getBoundingClientRect(); return r.width > 0 && (r.right > box.right + 1 || r.left < box.left - 1); }).slice(0, 12).map(node => ({ tag: node.tagName, className: node.getAttribute("class"), text: node.textContent?.slice(0, 80) })) };
+        });
+        expect(layout.overflow, `${route} overflows at 320px: ${JSON.stringify(layout.offenders)}`).toBeLessThanOrEqual(1);
       } finally {
         await page.close();
       }

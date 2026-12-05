@@ -76,3 +76,18 @@
     position: static;
   }
 }
+
+/* Keep the academic editor grid shrinkable and preserve every action at narrow widths. */
+@media (max-width: 959px) {
+  .school-shell[data-persona="teacher"] :is(.teacher-academic-work, .teacher-gradebook, .teacher-academic-panel) { grid-template-columns: minmax(0, 1fr); min-inline-size: 0; overflow-wrap: anywhere; }
+  .school-shell[data-persona="teacher"] :is(.teacher-academic-panel, .teacher-academic-work, .teacher-gradebook) :is(.auth-form, label, .group-list, .group-row) { min-inline-size: 0; max-inline-size: 100%; }
+  .school-shell[data-persona="teacher"] :is(.teacher-academic-panel, .teacher-academic-work, .teacher-gradebook) .auth-form { grid-template-columns: minmax(0, 1fr); }
+  .school-shell[data-persona="teacher"] :is(.teacher-academic-panel, .teacher-academic-work, .teacher-gradebook, .teacher-academic-switch) :is(button, a.plain-button) { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .school-shell[data-persona="teacher"] .teacher-academic-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; background: var(--inset); border-radius: 22px; padding: 4px; }
+  .school-shell[data-persona="teacher"] .teacher-academic-switch > button { border-radius: 18px; background: transparent; padding-inline: 8px; }
+  .school-shell[data-persona="teacher"] .teacher-academic-switch > button[aria-pressed="true"] { background: var(--card); color: var(--primary); }
+  .school-shell[data-persona="teacher"] .teacher-gradebook > .group-list > li { padding: 12px 14px; border-block-end: 0; }
+  .school-shell[data-persona="teacher"] .teacher-gradebook-entry { align-items: center; }
+  .school-shell[data-persona="teacher"] .teacher-gradebook-entry > label { flex: 0 1 7rem; }
+  .school-shell[data-persona="teacher"] .teacher-gradebook-entry > label > input { font-variant-numeric: tabular-nums; }
+}

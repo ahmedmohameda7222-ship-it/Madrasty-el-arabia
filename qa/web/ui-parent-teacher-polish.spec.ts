@@ -94,13 +94,14 @@ test("Parent iPhone integrates child scope and uses a contextual back control", 
       await page.setViewportSize({ width, height: 844 });
       await page.goto("/de/school/home");
       const hero = page.locator('.role-hero[data-persona="guardian"]');
-      await expect(hero.locator("h2")).toBeVisible();
+      await expect(hero.locator(":scope > div > h2")).toBeVisible();
       await expect(hero.locator(".guardian-home-scope > button")).toBeVisible();
       await expect(hero.locator(".hero-action")).toHaveAttribute("href", /children\?child=/);
       await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
       await expect.poll(() => hero.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
       await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
       await page.goto("/de/school/more/homework");
+      await expect(page.getByRole("combobox", { name: "Kind", exact: true })).toBeVisible({ timeout: 25_000 });
       const back = page.locator(".school-header-context .more-back-link");
       await expect(back).toBeVisible();
       await expect(back).toHaveAttribute("href", "/de/school/more");

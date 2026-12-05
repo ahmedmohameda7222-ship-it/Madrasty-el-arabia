@@ -71,7 +71,7 @@ function StaffWork({locale,refresh,initialActivity,polished}:{locale:Locale;refr
     return subject ? (locale === "ar" ? subject.nameAr : subject.nameDe) : "";
   };
   return <>
-    <div className="header-actions">
+    <div className={polished ? "header-actions teacher-academic-switch" : "header-actions"}>
       <button className="plain-button" aria-pressed={type==="teaching"} onClick={()=>setType("teaching")}>{text.teaching}</button>
       <button className="plain-button" aria-pressed={type==="activity"} onClick={()=>setType("activity")}>{text.activity}</button>
     </div>
@@ -88,13 +88,13 @@ function StaffWork({locale,refresh,initialActivity,polished}:{locale:Locale;refr
 }
 
 function TeachingPanel({locale,offering,refresh}:{locale:Locale;offering:string;refresh:number}){
-  const text=copy[locale];
+  const text=copy[locale], teacher=useAccountScope().persona==="teacher";
   const [changed,setChanged]=useState(0);
   const [editing,setEditing]=useState<TeachingEntry|"new">();
   const list=useAcademicPage(`/academics/teaching-log?offeringId=${offering}&limit=25`,logs,refresh+changed);
-  return <section className="auth-card auth-form">
+  return <section className={teacher ? "auth-card auth-form teacher-academic-panel teacher-academic-work" : "auth-card auth-form"}>
     <h2>{text.teaching}</h2>
-    <button className="plain-button" onClick={()=>setEditing("new")}>{text.newLog}</button>
+    {(!teacher || !editing) && <button className={teacher ? "primary-button teacher-academic-create" : "plain-button"} onClick={()=>setEditing("new")}>{text.newLog}</button>}
     {editing&&<TeachingForm key={editing==="new"?"new":editing.id} locale={locale} offering={offering}
       item={editing==="new"?undefined:editing} cancel={()=>setEditing(undefined)} saved={()=>{setEditing(undefined);setChanged((n)=>n+1);}}/>}
     <AcademicPageItems locale={locale} page={list}>{(rows)=><ul className="group-list">{rows.map((entry)=><li key={entry.id} className="timetable-day">
@@ -161,12 +161,12 @@ function TeachingForm({locale,offering,item,cancel,saved}:{locale:Locale;offerin
 }
 
 function ActivitiesPanel({locale,offering,child,refresh,initial}:{locale:Locale;offering?:string;child?:string;refresh:number;initial?:string}){
-  const text=copy[locale];
+  const text=copy[locale], teacher=useAccountScope().persona==="teacher";
   const [id,setId]=useState(initial),[creating,setCreating]=useState(false),[updated,setUpdated]=useState(0);
   const query=child?`&childId=${child}`:offering?`&offeringId=${offering}`:"";
   const page=useAcademicPage(`/academics/activities?limit=30${query}`,activities,refresh+updated);
   const selected=useTimetableRead(id?`/academics/activities/${id}${child?`?childId=${child}`:""}`:null,activityEntry,refresh+updated);
-  if(id)return <section className="auth-card auth-form">
+  if(id)return <section className={teacher ? "auth-card auth-form teacher-academic-panel teacher-academic-work" : "auth-card auth-form"}>
     <button className="plain-button" onClick={()=>setId(undefined)}>{text.back}</button>
     <TimetableRead locale={locale} result={selected}>{(value)=><>
       <h2 dir="auto">{value.title}</h2>
@@ -174,8 +174,8 @@ function ActivitiesPanel({locale,offering,child,refresh,initial}:{locale:Locale;
       {child?<p>{scoreLabel(locale,value.score,value.maxScore)}</p>:<ActivityRoster locale={locale} activity={value} refresh={refresh}/>}
     </>}</TimetableRead>
   </section>;
-  return <section className="auth-card auth-form">
-    {offering&&!child&&<button className="plain-button" onClick={()=>setCreating(true)}>{text.addActivity}</button>}
+  return <section className={teacher ? "auth-card auth-form teacher-academic-panel teacher-academic-work" : child ? "auth-card auth-form guardian-academic-list" : "auth-card auth-form"}>
+    {offering&&!child&&(!teacher||!creating)&&<button className={teacher ? "primary-button teacher-academic-create" : "plain-button"} onClick={()=>setCreating(true)}>{text.addActivity}</button>}
     {offering&&!child&&creating&&<NewActivity locale={locale} offering={offering} cancel={()=>setCreating(false)}
       saved={(key)=>{setId(key);setCreating(false);setUpdated((n)=>n+1);}}/>}
     <AcademicPageItems locale={locale} page={page}>{(items)=><ul className="group-list">{items.map((item)=><li key={item.id}>

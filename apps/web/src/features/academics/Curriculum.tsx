@@ -105,7 +105,7 @@ function CurriculumCatalog({locale,child,revision,initialLesson}:{locale:Locale;
   </>;
 
   return <>
-    <section className="auth-card auth-form">
+    <section className={persona==="teacher" ? "auth-card auth-form teacher-academic-panel" : "auth-card auth-form"}>
       <h2>{text.subject}</h2>
       {catalog.visible?.error?<AcademicReadError locale={locale} error={catalog.visible.error} retry={catalog.retry}/>:
         !catalog.visible?.items?<AsyncSurface locale={locale} state={{kind:"initialLoading"}}/>:
@@ -129,7 +129,7 @@ function CurriculumCatalog({locale,child,revision,initialLesson}:{locale:Locale;
         item={editSubject==="current"?current.value?.data:undefined} cancel={()=>setEditSubject(undefined)}
         saved={(id)=>{setSubject(id);setEditSubject(undefined);inc();}}/>}
     </section>
-    {picked&&<section className="auth-card auth-form">
+    {picked&&<section className={persona==="teacher" ? "auth-card auth-form teacher-academic-panel teacher-academic-work" : "auth-card auth-form"}>
       <h2>{text.lessons}</h2>
       <TimetableRead locale={locale} result={available}>{()=>validOfferings.length?<label className={persona !== "admin" ? "academic-course-scope" : undefined}>{text.offering}<select value={chosen?.id??""} onChange={(event)=>{
         setOffering(event.target.value);setCreateLesson(false);
@@ -148,7 +148,7 @@ function CurriculumCatalog({locale,child,revision,initialLesson}:{locale:Locale;
           {program.visible.cursor&&<button className="plain-button" disabled={program.busy} onClick={()=>void program.more()}>{text.more}</button>}
           {program.notice!==undefined&&<p role="alert">{timetableError(locale,program.notice)}</p>}
         </>)}
-      {chosen?.canPlan&&<button className="plain-button" onClick={()=>setCreateLesson(true)}>{text.newLesson}</button>}
+      {chosen?.canPlan&&(persona!=="teacher"||!createLesson)&&<button className={persona==="teacher"?"primary-button teacher-academic-create":"plain-button"} onClick={()=>setCreateLesson(true)}>{text.newLesson}</button>}
       {chosen?.canPlan&&createLesson&&<LessonEditor key={chosen.id} locale={locale} offering={chosen.id}
         units={program.visible?.items??[]} cancel={()=>setCreateLesson(false)} saved={(id)=>{setCreateLesson(false);setLesson(id);inc();}}/>}
     </section>}
