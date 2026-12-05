@@ -14,18 +14,27 @@ test("Arabic More pages return to the menu from a link or direct visit", async (
     await page.goto("/ar/school/more");
     await expect(back).toHaveCount(0);
     await page.locator("summary").getByText("التعليم والحضور", { exact: true }).click();
-    await page.getByRole("link", { name: "تصحيح الواجبات", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "تصحيح الواجبات", exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "متابعة الفصول", exact: true }).click();
+    await expect(page).toHaveURL("/ar/school/more/oversight");
     await expect(back).toBeVisible();
     await back.press("Enter");
     await expect(page).toHaveURL("/ar/school/more");
+    const menuHeading = page.getByRole("heading", { name: "المزيد", exact: true });
+    await expect(menuHeading).toBeVisible();
     await expect(page.locator("details").filter({hasText:"التعليم والحضور"})).toHaveAttribute("open","");
 
     for (const route of ["/ar/school/more/calendar", "/ar/staff/access", "/ar/account/security", "/ar/account/preferences"]) {
-      await page.goto(route);
-      await expect(back).toHaveAttribute("href", "/ar/school/more");
-      await back.click();
-      await expect(page).toHaveURL("/ar/school/more");
+      const direct = await context.newPage();
+      try {
+        await direct.goto(route);
+        const directBack = direct.getByRole("link", { name: "رجوع للمزيد", exact: true });
+        await expect(directBack).toHaveAttribute("href", "/ar/school/more");
+        await directBack.click();
+        await expect(direct).toHaveURL("/ar/school/more");
+        await expect(direct.getByRole("heading", { name: "المزيد", exact: true })).toBeVisible();
+      } finally {
+        await direct.close();
+      }
     }
   } finally {
     await school.close();
@@ -41,11 +50,17 @@ test("German More navigation works on mobile", async ({ page, context }) => {
     await page.setViewportSize({ width: 320, height: 844 });
 
     const back = page.getByRole("link", { name: "Zurück zu „Mehr“", exact: true });
-    await page.goto("/de/directory");
+    await page.goto("/de/school/more/homework");
     await expect(back).toBeVisible();
     expect((await back.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await back.click();
     await expect(page).toHaveURL("/de/school/more");
+
+    await page.goto("/de/directory");
+    const contactBack = page.getByRole("link", { name: "Zurück zu Kontakt", exact: true });
+    await expect(contactBack).toHaveAttribute("href", "/de/school/messages?section=chat");
+    await contactBack.click();
+    await expect(page).toHaveURL("/de/school/messages?section=chat");
 
   } finally {
     await school.close();

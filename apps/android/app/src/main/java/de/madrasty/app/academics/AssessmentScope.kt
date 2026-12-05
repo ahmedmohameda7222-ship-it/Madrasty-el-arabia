@@ -16,6 +16,14 @@ import de.madrasty.app.school.records
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.PolishScopeSelector
+import de.madrasty.app.ui.PolishGroup
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import de.madrasty.app.ui.ScopeOption
 import de.madrasty.app.ui.isolate
 import org.json.JSONObject
 
@@ -31,9 +39,13 @@ internal fun AssessmentScope(
         val linked=academicRead("/me/children?limit=100",version){model.records(it)}
         AsyncSurface(linked){items->
             val active=child?:items.firstOrNull()?.getString("id")
-            items.forEach{item->
-                val id=item.getString("id")
-                FilterChip(id==active,onClick={child=id},label={Text(isolate(item.getString("displayName")))})
+            if (items.isNotEmpty()) {
+                items.find { it.getString("id") == active }?.let {
+                    Text(isolate(it.getString("displayName")), style = MaterialTheme.typography.titleMedium)
+                }
+                PolishScopeSelector(items.map { item -> ScopeOption(
+                    item.getString("id"), item.getString("displayName"), item.optJSONObject("currentClass")?.optString("code"),
+                ) }, active) { child = it }
             }
             if(active!=null&&items.any{it.getString("id")==active})key(active){
                 content(AssessmentContext(active,null,if(child==initialChild)initial else null))
@@ -48,14 +60,25 @@ internal fun AssessmentScope(
             val available=items.filter(allow)
             val active=available.find{it.getString("id")==offeringId}?:available.firstOrNull()
             val names=(catalog as? AsyncState.Ready)?.content.orEmpty()
-            if(available.isNotEmpty())Text(stringResource(R.string.academic_context),style=MaterialTheme.typography.titleMedium)
-            available.forEach{offering->
-                val id=offering.getString("id")
-                val subject=names.find{it.getString("id")==offering.getString("subjectId")}
-                val title=subject?.getString(if(language=="ar")"nameAr" else "nameDe")?.let(::isolate)
-                FilterChip(id==active?.getString("id"),onClick={offeringId=id},label={
-                    Text(listOfNotNull(title,offeringLabel(offering,language)).joinToString(" · "))
-                })
+            val options = available.map { offering ->
+                val subject = names.find { it.getString("id") == offering.getString("subjectId") }
+                val title = subject?.getString(if (language == "ar") "nameAr" else "nameDe")?.let(::isolate)
+                ScopeOption(offering.getString("id"), listOfNotNull(title, offeringLabel(offering, language)).joinToString(" · "))
+            }
+            if (persona == Persona.Teacher && options.isNotEmpty()) {
+                PolishGroup {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.academic_context),style=MaterialTheme.typography.labelLarge)
+                        options.find { it.id == active?.getString("id") }?.let { Text(it.label, style=MaterialTheme.typography.titleMedium) }
+                        PolishScopeSelector(options, active?.getString("id")) { offeringId = it }
+                    }
+                }
+            } else {
+                if(available.isNotEmpty())Text(stringResource(R.string.academic_context),style=MaterialTheme.typography.titleMedium)
+                options.forEach { option ->
+                    FilterChip(option.id == active?.getString("id"), onClick = { offeringId = option.id },
+                        label = { Text(option.label) })
+                }
             }
             if(active!=null||initial!=null)key(active?.getString("id")){
                 content(AssessmentContext(null,active,if(offeringId==null)initial else null))

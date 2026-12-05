@@ -73,7 +73,7 @@ export function FinanceReports({locale,staff,initial,canPost=false,canIssue=fals
     setFilters(next);edit(next);persist(next);update((n)=>n+1);
   }
   const classChoices=summary.value?.data?.classes??[];
-  return <section className={`${css.workspace} auth-form`}>
+  return <section className={`${css.workspace} auth-form`} data-finance-audience={staff ? undefined : "guardian"}>
     <h1>{staff?text.title:locale==="ar"?"مدفوعاتي":"Meine Zahlungen"}</h1>
     {staff&&<FinanceOverview locale={locale} month={filters.period} refresh={refresh} canPost={canPost} canIssue={canIssue}/>}
     {staff&&<details className={css.disclosure}><summary>{locale==="ar"?"تصفية التقرير":"Bericht filtern"}</summary>

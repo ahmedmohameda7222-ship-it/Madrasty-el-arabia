@@ -26,7 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -54,8 +54,12 @@ import de.madrasty.app.identity.ProfileGreeting
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.PolishGroup
+import de.madrasty.app.ui.PolishRow
+import de.madrasty.app.ui.PolishScopeSelector
 import de.madrasty.app.ui.RoleHero
 import de.madrasty.app.ui.AdminRoleHero
+import de.madrasty.app.ui.ScopeOption
 import de.madrasty.app.ui.isolate
 import org.json.JSONArray
 import org.json.JSONObject
@@ -353,15 +357,21 @@ private fun TeacherHome(model: IdentityViewModel, attendance: (String,String?)->
         }
         Text(stringResource(R.string.teaching_overview),style=MaterialTheme.typography.titleLarge)
         if (rows.isEmpty()) Text(stringResource(R.string.no_teaching_assignments))
-        rows.forEach { row ->
-            val primary = row.getString("kind") == "primary"
-            val detail = when {
-                row.getBoolean("substitute") -> stringResource(R.string.assignment_substitute)
-                primary -> stringResource(R.string.assignment_primary)
-                else -> row.getString("subjectName$suffix")
-            }
-            TextButton(onClick = { if (primary) attendance(row.getString("classId"),null) else schedule(null) }) {
-                Text("${isolate(row.getString("className$suffix"))} · ${isolate(detail)}")
+        else PolishGroup {
+            rows.forEachIndexed { index, row ->
+                if (index > 0) HorizontalDivider(Modifier.padding(start = 52.dp, end = 16.dp))
+                val primary = row.getString("kind") == "primary"
+                val detail = when {
+                    row.getBoolean("substitute") -> stringResource(R.string.assignment_substitute)
+                    primary -> stringResource(R.string.assignment_primary)
+                    else -> row.getString("subjectName$suffix")
+                }
+                PolishRow(
+                    title = isolate(row.getString("className$suffix")),
+                    subtitle = isolate(detail),
+                    leading = { Icon(painterResource(if (primary) R.drawable.ic_attendance else R.drawable.ic_calendar), null) },
+                    onClick = { if (primary) attendance(row.getString("classId"), null) else schedule(null) },
+                )
             }
         }
     }
@@ -378,10 +388,10 @@ private fun GuardianHome(
         if (child == null) Text(stringResource(R.string.empty))
         else {
             val id = child.getString("id")
-            rows.forEach { row ->
-                val option = row.getString("id")
-                FilterChip(id == option,onClick = { pick(option) },label={ Text(isolate(row.getString("displayName"))) })
-            }
+            PolishScopeSelector(rows.map { row -> ScopeOption(
+                row.getString("id"), row.getString("displayName"),
+                row.optJSONObject("currentClass")?.optString("code") ?: row.getString("studentNumber"),
+            ) }, id, pick)
             val classroom = child.optJSONObject("currentClass")
             val detail = classroom?.getString(if (language == "de") "nameDe" else "nameAr") ?: stringResource(R.string.nav_children)
             RoleHero(Persona.Guardian,child.getString("displayName"),detail,stringResource(R.string.home_child_action)) { profile(id) }
@@ -412,16 +422,34 @@ private fun HomeSchedule(model: IdentityViewModel, child:String?, open:(String?)
                     "${formatMinutes(next.getInt("start"))} · ${next.getString("className$suffix")} · ${next.getString("subjectName$suffix")}",
                     stringResource(R.string.home_open_lesson)) { nextLesson(next,today) }
             }
-            Text(stringResource(R.string.home_lessons_today),style=MaterialTheme.typography.titleLarge)
-            if (lessons.isEmpty()) Text(stringResource(R.string.home_no_lessons))
-            lessons.forEach { row ->
-                Text(isolate("${formatMinutes(row.getInt("start"))} – ${formatMinutes(row.getInt("end"))}"))
-                Text(isolate(row.getString("subjectName$suffix")))
-                Text(isolate(row.getString("classCode")) + " · " + isolate(row.getString("roomCode")))
-                if (row.getBoolean("substitute")) Text(stringResource(R.string.timetable_substitute))
+            PolishGroup {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.home_lessons_today), style = MaterialTheme.typography.titleLarge)
+                    if (lessons.isEmpty()) Text(stringResource(R.string.home_no_lessons))
+                    lessons.forEach { row ->
+                        HorizontalDivider()
+                        HomeLesson(row, suffix)
+                    }
+                    FilledTonalButton(onClick = { open(child) }) { Text(stringResource(R.string.timetable_title)) }
+                }
             }
-            TextButton(onClick = { open(child) }) { Text(stringResource(R.string.timetable_title)) }
         }
+    }
+}
+
+@Composable
+private fun HomeLesson(row: JSONObject, suffix: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            isolate("${formatMinutes(row.getInt("start"))} – ${formatMinutes(row.getInt("end"))}"),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Text(isolate(row.getString("subjectName$suffix")), style = MaterialTheme.typography.bodyLarge)
+        Text(
+            isolate(row.getString("classCode")) + " · " + isolate(row.getString("roomCode")),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        if (row.getBoolean("substitute")) Text(stringResource(R.string.timetable_substitute))
     }
 }
 

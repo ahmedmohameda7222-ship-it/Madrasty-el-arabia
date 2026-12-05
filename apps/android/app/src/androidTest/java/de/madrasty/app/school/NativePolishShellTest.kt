@@ -1,0 +1,274 @@
+package de.madrasty.app.school
+
+import android.app.Application
+import android.content.ContentValues
+import android.graphics.Bitmap
+import android.os.Environment
+import android.provider.MediaStore
+import android.view.KeyEvent
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
+import de.madrasty.app.R
+import de.madrasty.app.academics.EvaluationScale
+import de.madrasty.app.academics.ScoreField
+import de.madrasty.app.academics.TeacherGradeIdentity
+import de.madrasty.app.identity.IdentityViewModel
+import de.madrasty.app.identity.SchoolNavigation
+import de.madrasty.app.identity.SchoolSession
+import de.madrasty.app.identity.SchoolWorkspace
+import de.madrasty.app.identity.WorkspacePage
+import de.madrasty.app.ui.InterfaceLanguageProvider
+import de.madrasty.app.ui.MobileRoleTheme
+import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.PolishDateField
+import de.madrasty.app.ui.PolishDetailHeader
+import de.madrasty.app.ui.SchoolPartition
+import de.madrasty.app.ui.SchoolShell
+import de.madrasty.app.ui.SchoolTab
+import de.madrasty.app.ui.SchoolTheme
+import de.madrasty.app.ui.ScopeOption
+import de.madrasty.app.ui.isolate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class NativePolishShellTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun detailHeaderKeepsLocalizedBackActionAndLongTitleTogether() {
+        var backCount = 0
+        compose.setContent {
+            InterfaceLanguageProvider("de", {}) {
+                SchoolTheme(darkMode = false) {
+                    Column(Modifier.width(280.dp)) {
+                        PolishDetailHeader(R.string.evaluation_title) { backCount++ }
+                    }
+                }
+            }
+        }
+        val back = compose.onNodeWithText("Zurück", substring = false)
+        val title = compose.onNodeWithText("Regelmäßige Beurteilungen", substring = false)
+        back.assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        title.assertIsDisplayed()
+        assertTrue(back.fetchSemanticsNode().boundsInRoot.right <= title.fetchSemanticsNode().boundsInRoot.left)
+        back.performClick()
+        compose.runOnIdle { assertEquals(1, backCount) }
+    }
+
+    @Test
+    fun outlinedFieldsUseTheMediumShapeForParentAndTeacherAndKeepTheAdminDefault() {
+        val actual = mutableMapOf<Persona, Shape>()
+        val expected = mutableMapOf<Persona, Shape>()
+        compose.setContent {
+            SchoolTheme(darkMode = false) {
+                val defaultShape = OutlinedTextFieldDefaults.shape
+                val mediumShape = MaterialTheme.shapes.medium
+                for (persona in listOf(Persona.Guardian, Persona.Teacher, Persona.Admin)) {
+                    MobileRoleTheme(persona) {
+                        val fieldShape = OutlinedTextFieldDefaults.shape
+                        SideEffect {
+                            actual[persona] = fieldShape
+                            expected[persona] = if (persona == Persona.Admin) defaultShape else mediumShape
+                        }
+                    }
+                }
+                Text("QA field shapes")
+            }
+        }
+        compose.runOnIdle { assertEquals(expected, actual) }
+    }
+
+    @Test
+    fun teacherEvaluationChoicesWrapAtMobileWidthAndKeepSingleSelection() {
+        compose.setContent {
+            var score by remember { mutableStateOf<Int?>(null) }
+            InterfaceLanguageProvider("de", {}) {
+                SchoolTheme(darkMode = false) {
+                    Column(Modifier.width(280.dp)) {
+                        EvaluationScale(R.string.evaluation_participation, score, "de", teacher = true) { score = it }
+                    }
+                }
+            }
+        }
+
+        val first = compose.onNodeWithText("1", substring = false)
+        val second = compose.onNodeWithText("2", substring = false)
+        assertEquals(first.fetchSemanticsNode().boundsInRoot.top, second.fetchSemanticsNode().boundsInRoot.top)
+        assertTrue(compose.onNodeWithText("5", substring = false).fetchSemanticsNode().boundsInRoot.top > first.fetchSemanticsNode().boundsInRoot.top)
+        compose.onNodeWithText("Offen", substring = false).assertIsSelected()
+        second.performClick().assertIsSelected()
+        compose.onNodeWithText("Offen", substring = false).performClick().assertIsSelected()
+    }
+
+    @Test
+    fun guardianScopeRowsFillTheSheetAndBackDismissesItBeforeLeavingChildren() {
+        compose.setContent {
+            var tab by remember { mutableStateOf(SchoolTab.Children) }
+            val options = listOf(ScopeOption("one", "QA Child One"), ScopeOption("two", "QA Child Two"))
+            var selected by remember { mutableStateOf(options.first()) }
+            InterfaceLanguageProvider("de", {}) {
+                SchoolTheme(darkMode = false) {
+                    SchoolShell(
+                        actor = SchoolPartition("qa", "shell", Persona.Guardian),
+                        selected = tab,
+                        changeTab = { tab = it },
+                        selectedScope = selected,
+                        choices = options,
+                        selectScope = { id -> selected = options.first { it.id == id } },
+                    ) { Text("QA ${it.name}") }
+                }
+            }
+        }
+
+        compose.onNodeWithText("Kinder").assertHeightIsAtLeast(48.dp)
+        capture("children")
+        val trigger = compose.onNodeWithText("Auswahl ändern")
+        trigger.performClick()
+        val secondOption = compose.onNodeWithText("QA Child Two", substring = true)
+        secondOption.assertIsDisplayed()
+        capture("scope-sheet")
+
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodesWithText("QA Child Two", substring = true).fetchSemanticsNodes().isEmpty()
+        }
+        secondOption.assertDoesNotExist()
+        compose.onNodeWithText("QA Child One", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("QA Children").assertIsDisplayed()
+        trigger.performClick()
+        secondOption.assertHeightIsAtLeast(48.dp)
+        secondOption.assertWidthIsAtLeast(240.dp)
+        compose.onNodeWithText("Auswählen").assertIsDisplayed()
+        compose.onNodeWithText("Schließen").assertIsDisplayed()
+        secondOption.performClick()
+        secondOption.assertIsDisplayed()
+        compose.onNodeWithText("QA Child One", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun teacherDarkPaletteContinuesIntoTheGradebook() {
+        val application = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
+        val model = IdentityViewModel(application)
+        val session = SchoolSession(SchoolPartition("qa", "shell", Persona.Teacher), listOf(Persona.Teacher), "aal1", "")
+        val navigation = SchoolNavigation().apply { open(WorkspacePage.Gradebook()) }
+        compose.setContent {
+            InterfaceLanguageProvider("de", {}) {
+                SchoolTheme(darkMode = true) {
+                    Surface(color = MaterialTheme.colorScheme.background) {
+                        SchoolWorkspace(model, session, navigation)
+                    }
+                }
+            }
+        }
+
+        compose.onNodeWithText("Hausaufgaben korrigieren").assertIsDisplayed()
+        val pixels = compose.onRoot().captureToImage().toPixelMap()
+        assertEquals(Color(0xFF121212), pixels[2, pixels.height / 2])
+    }
+
+    @Test
+    fun teacherGradeIdentityUsesFullWidthAndAlignedEditableScore() {
+        var raw by mutableStateOf("")
+        val longName="Johanna Marie Sophie von Hohenlohe-Langenburg-Wiśniewska-Kowalczyk"
+        compose.setContent {
+            InterfaceLanguageProvider("de", {}) {
+                SchoolTheme(darkMode = false) {
+                    MobileRoleTheme(Persona.Teacher) {
+                        Column(Modifier.width(280.dp)) {
+                            TeacherGradeIdentity(longName,"MA-000001","Offen",raw,true){raw=it}
+                            TeacherGradeIdentity("QA Child Two","MA-000002","Offen","",true){}
+                        }
+                    }
+                }
+            }
+        }
+        val name=compose.onNodeWithText(longName,substring=true).assertIsDisplayed()
+        name.assertWidthIsAtLeast(250.dp)
+        val first=compose.onNode(hasContentDescription(isolate("MA-000001")) and hasSetTextAction())
+        val second=compose.onNode(hasContentDescription(isolate("MA-000002")) and hasSetTextAction())
+        assertEquals(first.fetchSemanticsNode().boundsInRoot.right,second.fetchSemanticsNode().boundsInRoot.right)
+        first.performTextInput("0")
+        compose.runOnIdle{assertEquals("0",raw)}
+    }
+
+    @Test
+    fun gradeFieldHasStudentContextAndRemainsEditable() {
+        var score by mutableStateOf("")
+        compose.setContent {
+            SchoolTheme {
+                ScoreField(R.string.homework_score, score, studentNumber = "MA-000001") { score = it }
+            }
+        }
+
+        compose.onNode(hasContentDescription(isolate("MA-000001")) and hasSetTextAction()).performTextInput("0")
+        compose.runOnIdle { assertEquals("0", score) }
+    }
+
+    @Test
+    fun datePickerUsesTheSelectedInterfaceLanguage() {
+        compose.setContent {
+            InterfaceLanguageProvider("de", {}) {
+                SchoolTheme {
+                    PolishDateField(R.string.attendance_date, "2026-12-04") {}
+                }
+            }
+        }
+
+        compose.onNodeWithText("Anwesenheitstag (YYYY-MM-DD)").performClick()
+        compose.onNodeWithText("Auswählen").assertIsDisplayed()
+        compose.onNodeWithText("Schließen").assertIsDisplayed()
+        compose.onNodeWithText("Datum auswählen").assertIsDisplayed()
+        compose.onNode(hasContentDescription("In den Texteingabemodus wechseln")).assertIsDisplayed()
+        compose.onAllNodesWithText("Dezember 2026").onFirst().assertIsDisplayed()
+    }
+
+    private fun capture(state: String) {
+        val stage = InstrumentationRegistry.getArguments().getString("polishCaptureStage")
+        if (stage != "before" && stage != "after") return
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        compose.waitForIdle()
+        instrumentation.waitForIdleSync()
+        val bitmap = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+        val resolver = instrumentation.targetContext.contentResolver
+        val image = requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "$state-$stage.png")
+            put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/madrasty-polish/guardian/android/de/light")
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }))
+        requireNotNull(resolver.openOutputStream(image)).use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        resolver.update(image, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+        bitmap.recycle()
+    }
+}

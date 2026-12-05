@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.platform.app.InstrumentationRegistry
 import de.madrasty.app.R
 import de.madrasty.app.ui.SchoolTheme
+import de.madrasty.app.ui.MobileRoleTheme
+import de.madrasty.app.ui.Persona
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -66,8 +68,9 @@ class FinanceVisualTest {
                 LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
                 SchoolTheme(darkMode = dark) {
+                  MobileRoleTheme(if (payer) Persona.Guardian else Persona.Admin) {
                     Surface(color = MaterialTheme.colorScheme.background) {
-                        FinancePage(if (payer) R.string.finance_my_payments else R.string.fee_invoices, {}) {
+                        FinancePage(if (payer) R.string.finance_my_payments else R.string.fee_invoices, {}, compact = payer) {
                             if (payer) {
                                 FinancePayerSummary(listOf(JSONObject()
                                     .put("currency", "EUR")
@@ -97,6 +100,7 @@ class FinanceVisualTest {
                             )
                         }
                     }
+                  }
                 }
             }
         }

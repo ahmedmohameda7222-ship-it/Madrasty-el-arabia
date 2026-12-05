@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,6 +38,9 @@ import de.madrasty.app.school.timetableObject
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.PolishDateField
+import de.madrasty.app.ui.PolishScopeSelector
+import de.madrasty.app.ui.ScopeOption
 import de.madrasty.app.ui.isolate
 import org.json.JSONArray
 import org.json.JSONObject
@@ -74,10 +78,18 @@ private fun ReportFilters(model:IdentityViewModel,persona:Persona,language:Strin
     var pupil by remember(initial){mutableStateOf(initial)}
     val guardian=persona==Persona.Guardian
     val current=if(guardian)LinkedReportChild(model,pupil,version){pupil=it} else pupil
-    Field(R.string.history_from,draft.from){draft=draft.copy(from=it.take(10))}
-    Field(R.string.history_to,draft.to){draft=draft.copy(to=it.take(10))}
-    TextButton(enabled=draft.valid,onClick={dates=draft;refresh()}){
-        Text(stringResource(if(guardian)R.string.report_show else R.string.report_show_period))
+    if (guardian) {
+        PolishDateField(R.string.history_from, draft.from) { draft = draft.copy(from = it) }
+        PolishDateField(R.string.history_to, draft.to) { draft = draft.copy(to = it) }
+        Button(enabled = draft.valid, onClick = { dates = draft; refresh() }) {
+            Text(stringResource(R.string.report_show))
+        }
+    } else {
+        Field(R.string.history_from,draft.from){draft=draft.copy(from=it.take(10))}
+        Field(R.string.history_to,draft.to){draft=draft.copy(to=it.take(10))}
+        TextButton(enabled=draft.valid,onClick={dates=draft;refresh()}){
+            Text(stringResource(R.string.report_show_period))
+        }
     }
     val period=dates?:return
     if(!guardian)ReportPupilSearch(model,language,period,pupil,version){pupil=it}
@@ -91,9 +103,11 @@ private fun LinkedReportChild(model:IdentityViewModel,selected:String?,version:I
     val id=selected?:active.firstOrNull()?.getString("id")
     AsyncSurface(links){items->
         Text(stringResource(R.string.evaluation_pupil))
-        items.forEach{item->
-            val value=item.getString("id")
-            FilterChip(id==value,onClick={choose(value)},label={Text(isolate(item.getString("displayName")))})
+        if (items.isNotEmpty()) {
+            items.find { it.getString("id") == id }?.let { Text(isolate(it.getString("displayName"))) }
+            PolishScopeSelector(items.map { item -> ScopeOption(
+                item.getString("id"), item.getString("displayName"), item.optJSONObject("currentClass")?.optString("code"),
+            ) }, id, choose)
         }
         if(items.isEmpty())Text(stringResource(R.string.empty))
         if(selected!=null&&items.none{it.getString("id")==selected})AsyncSurface<Unit>(AsyncState.Forbidden()){}

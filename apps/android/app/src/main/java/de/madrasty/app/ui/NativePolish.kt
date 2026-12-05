@@ -1,0 +1,148 @@
+package de.madrasty.app.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import de.madrasty.app.R
+
+/** Flexible Material header: grows for long localized titles rather than clipping at large font scales. */
+@Composable
+internal fun PolishDetailHeader(title: Int, onBack: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.back))
+        }
+        Text(stringResource(title), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+    }
+}
+
+@Composable
+internal fun PolishGroup(content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(content = content)
+    }
+}
+
+/** Reuse the native role surface without changing the existing editor state or callbacks. */
+@Composable
+internal fun PolishEditor(polished: Boolean, content: @Composable () -> Unit) {
+    if (polished) PolishGroup {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
+    } else content()
+}
+
+@Composable
+internal fun PolishRow(
+    title: String,
+    subtitle: String? = null,
+    selected: Boolean? = null,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    onClick: () -> Unit,
+) {
+    val row: @Composable () -> Unit = {
+        ListItem(
+            headlineContent = { Text(title) },
+            modifier = Modifier.heightIn(min = 56.dp),
+            supportingContent = subtitle?.let { { Text(it) } },
+            leadingContent = leading,
+            trailingContent = trailing,
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
+    }
+    if (selected == null) {
+        Surface(onClick = onClick, color = Color.Transparent, content = row)
+    } else {
+        Surface(
+            selected = selected,
+            onClick = onClick,
+            color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+            content = row,
+        )
+    }
+}
+
+@Composable
+internal fun PolishScopeSelector(choices: List<ScopeOption>, selectedId: String?, onSelect: (String) -> Unit) {
+    var visible by rememberSaveable { mutableStateOf(false) }
+    val selected = choices.firstOrNull { it.id == selectedId }
+    FilledTonalButton(onClick = { visible = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+        Text(stringResource(R.string.choose_scope))
+    }
+    if (visible) PolishScopeSheet(choices, selected?.id, onDismiss = { visible = false }, onSelect = onSelect)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun PolishScopeSheet(
+    choices: List<ScopeOption>,
+    selectedId: String?,
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit,
+) {
+    val title = stringResource(R.string.choose)
+    val close = stringResource(R.string.close)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = MaterialTheme.colorScheme.background,
+    ) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Text(title, Modifier.semantics { heading() }.weight(1f), style = MaterialTheme.typography.titleLarge)
+                TextButton(onClick = onDismiss) { Text(close) }
+            }
+            PolishGroup {
+                choices.forEachIndexed { index, option ->
+                    if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                    PolishRow(
+                        title = isolate(option.label),
+                        subtitle = option.detail?.let(::isolate),
+                        selected = option.id == selectedId,
+                        onClick = { onSelect(option.id); onDismiss() },
+                    )
+                }
+            }
+        }
+    }
+}

@@ -43,6 +43,7 @@ import de.madrasty.app.school.timetableDate
 import de.madrasty.app.school.timetableObject
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
+import de.madrasty.app.ui.PolishDateField
 import de.madrasty.app.ui.isolate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -112,7 +113,7 @@ fun FamilyExcuseScreen(model:IdentityViewModel,child:String,initialDate:String?=
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
         TextButton(onClick=close){Text(stringResource(R.string.back))}
         Text(stringResource(R.string.excuse_title),style=MaterialTheme.typography.headlineMedium)
-        Field(R.string.excuse_date,input){input=it.take(10)}
+        PolishDateField(R.string.excuse_date, input) { input = it }
         TextButton(enabled=timetableDate(input)&&day!=input,onClick={day=input}) {Text(stringResource(R.string.attendance_day_action))}
         val cached=fallback
         if(result is AsyncState.Error&&cached!=null){

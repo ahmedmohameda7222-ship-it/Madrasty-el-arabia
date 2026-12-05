@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect,useState, type FormEvent } from "react";
-import { AcademicReadError,offeringText,useAcademicPage } from "./shared";
+import { AcademicReadError, AcademicOfferingScope, AcademicScopeValue,offeringText,useAcademicPage } from "./shared";
 import {
   childSummarySchema,curriculumLesson,curriculumOffering,curriculumSubject,curriculumSubjectChange,curriculumSubjectCreate,
   lessonChange,lessonCreate,lessonPublished,lessonReceipt,
@@ -63,11 +63,12 @@ export function Curriculum({locale,initialChild,initialLesson}:{
   const selected=guardian?childOptions.value?.data?.find((option)=>option.id===child)??(child?undefined:childOptions.value?.data?.[0]):undefined;
   return <>
     <h1>{text.title}</h1>
-    {guardian&&<TimetableRead result={childOptions} locale={locale}>{(items)=>items.length?<label className="auth-card">{text.child}
+    {guardian&&<TimetableRead result={childOptions} locale={locale}>{(items)=>items.length?<label className="auth-card assessment-child-scope">{text.child}
       <select value={selected?.id??""} onChange={(event)=>setChild(event.target.value)}>
         {!selected&&<option value="">{dictionary(locale).choose}</option>}
         {items.map((item)=><option key={item.id} value={item.id}>{item.displayName}</option>)}
       </select>
+      <AcademicScopeValue>{selected?.displayName ?? dictionary(locale).choose}</AcademicScopeValue>
     </label>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</TimetableRead>}
     {guardian&&childOptions.value?.data&&child&&!selected&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
     {(!guardian||selected)&&<CurriculumCatalog key={selected?.id??persona} locale={locale} revision={revision}
@@ -104,16 +105,18 @@ function CurriculumCatalog({locale,child,revision,initialLesson}:{locale:Locale;
   </>;
 
   return <>
-    <section className="auth-card auth-form">
+    <section className={persona==="teacher" ? "auth-card auth-form teacher-academic-panel" : "auth-card auth-form"}>
       <h2>{text.subject}</h2>
       {catalog.visible?.error?<AcademicReadError locale={locale} error={catalog.visible.error} retry={catalog.retry}/>:
         !catalog.visible?.items?<AsyncSurface locale={locale} state={{kind:"initialLoading"}}/>:
-        options.length?<label>{text.subject}<select value={picked??""} onChange={(event)=>{
+        options.length?<label className={persona !== "admin" ? "academic-course-scope" : undefined}>{text.subject}<select value={picked??""} onChange={(event)=>{
           setSubject(event.target.value);setOffering("");setEditSubject(undefined);setCreateLesson(false);
         }}>
           {!picked&&<option value="">{dictionary(locale).choose}</option>}
           {options.map((value)=><option key={value.id} value={value.id}>{subjectName(value,locale)}</option>)}
-        </select></label>:<p>{text.noSubject}</p>}
+        </select>
+        {persona !== "admin" && <AcademicScopeValue>{selected ? subjectName(selected, locale) : dictionary(locale).choose}</AcademicScopeValue>}
+        </label>:<p>{text.noSubject}</p>}
       {catalog.visible?.cursor&&<button className="plain-button" disabled={catalog.busy} onClick={()=>void catalog.more()}>{text.more}</button>}
       {catalog.notice!==undefined&&<p role="alert">{timetableError(locale,catalog.notice)}</p>}
       {picked&&<TimetableRead locale={locale} result={current}>{(value)=><>
@@ -126,13 +129,15 @@ function CurriculumCatalog({locale,child,revision,initialLesson}:{locale:Locale;
         item={editSubject==="current"?current.value?.data:undefined} cancel={()=>setEditSubject(undefined)}
         saved={(id)=>{setSubject(id);setEditSubject(undefined);inc();}}/>}
     </section>
-    {picked&&<section className="auth-card auth-form">
+    {picked&&<section className={persona==="teacher" ? "auth-card auth-form teacher-academic-panel teacher-academic-work" : "auth-card auth-form"}>
       <h2>{text.lessons}</h2>
-      <TimetableRead locale={locale} result={available}>{()=>validOfferings.length?<label>{text.offering}<select value={chosen?.id??""} onChange={(event)=>{
+      <TimetableRead locale={locale} result={available}>{()=>validOfferings.length?<label className={persona !== "admin" ? "academic-course-scope" : undefined}>{text.offering}<select value={chosen?.id??""} onChange={(event)=>{
         setOffering(event.target.value);setCreateLesson(false);
       }}>
         {validOfferings.map((option)=><option value={option.id} key={option.id}>{offeringText(option,locale)}</option>)}
-      </select></label>:<p>{text.noOfferings}</p>}</TimetableRead>
+      </select>
+      {persona !== "admin" && chosen && <AcademicOfferingScope offering={chosen} locale={locale}/>}
+      </label>:<p>{text.noOfferings}</p>}</TimetableRead>
       {chosen&&(program.visible?.error?<AcademicReadError locale={locale} error={program.visible.error} retry={program.retry}/>:
         !program.visible?.items?<AsyncSurface locale={locale} state={{kind:"initialLoading"}}/>:<>
           {program.visible.items.length?<ul className="group-list">{program.visible.items.map((value)=><li key={value.id}>
@@ -143,7 +148,7 @@ function CurriculumCatalog({locale,child,revision,initialLesson}:{locale:Locale;
           {program.visible.cursor&&<button className="plain-button" disabled={program.busy} onClick={()=>void program.more()}>{text.more}</button>}
           {program.notice!==undefined&&<p role="alert">{timetableError(locale,program.notice)}</p>}
         </>)}
-      {chosen?.canPlan&&<button className="plain-button" onClick={()=>setCreateLesson(true)}>{text.newLesson}</button>}
+      {chosen?.canPlan&&(persona!=="teacher"||!createLesson)&&<button className={persona==="teacher"?"primary-button teacher-academic-create":"plain-button"} onClick={()=>setCreateLesson(true)}>{text.newLesson}</button>}
       {chosen?.canPlan&&createLesson&&<LessonEditor key={chosen.id} locale={locale} offering={chosen.id}
         units={program.visible?.items??[]} cancel={()=>setCreateLesson(false)} saved={(id)=>{setCreateLesson(false);setLesson(id);inc();}}/>}
     </section>}

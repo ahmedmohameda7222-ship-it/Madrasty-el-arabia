@@ -14,7 +14,7 @@ export function MoreGroup({ group, children }: { group: string; children: ReactN
     try { element.open = sessionStorage.getItem(key) === "open"; } catch { /* Storage is optional. */ }
   }, [key]);
 
-  return <details ref={details} className="more-group" onToggle={event => {
+  return <details ref={details} className="more-group" data-menu-section={group} onToggle={event => {
     try {
       if (event.currentTarget.open) sessionStorage.setItem(key,"open");
       else sessionStorage.removeItem(key);

@@ -17,7 +17,7 @@ export function ReceiptDetails({locale,id,staff,returnHref}:{locale:Locale;id:st
   const text=receiptCopy[locale],root=`/${locale}/school/more`;
   const [version,setVersion]=useState(0),[notice,setNotice]=useState("");
   const details=useTimetableRead(`/finance/receipts/${id}`,receiptDetail,version);
-  return <section className={`${css.workspace} auth-form`}>
+  return <section className={`${css.workspace} auth-form`} data-finance-audience={staff ? undefined : "guardian"}>
     <h1>{text.title}</h1>
     <Link className="plain-button" href={returnHref??`${root}/${staff?"receipts":"invoices"}`}>{text.back}</Link>
     {notice&&<p role="status">{notice}</p>}

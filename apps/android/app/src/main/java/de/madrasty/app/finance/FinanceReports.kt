@@ -62,7 +62,7 @@ internal fun FinanceReports(
     var version by remember { mutableIntStateOf(0) }
     var showFilters by remember { mutableStateOf(false) }
     val read = academicRead("/finance/reports/summary?${filters.query()}", version) { model.financeObject(it) }
-    FinancePage(if (staff) R.string.finance_report_title else R.string.finance_my_payments, close) {
+    FinancePage(if (staff) R.string.finance_report_title else R.string.finance_my_payments, close, compact = !staff) {
         if(staff && openBilling!=null){
             val billing=academicRead("/finance/automatic-billing",version){model.financeObject(it)}
             AsyncSurface(billing){settings->

@@ -6,7 +6,7 @@ import { dictionary } from "@/i18n";
 import { Icon } from "./Icon";
 import { SchoolLink } from "./SchoolLink";
 
-export function MoreBackLink({ locale, child, schoolClass, communication }: { locale: Locale; child?: string; schoolClass?: { year:string; id:string }; communication?: "chat"|"feed"|"calendar" }) {
+export function MoreBackLink({ locale, child, schoolClass, communication, compact, className }: { locale: Locale; child?: string; schoolClass?: { year:string; id:string }; communication?: "chat"|"feed"|"calendar"; compact?: boolean; className?: string }) {
   const base = `/${locale}/school`;
   const search=useSearchParams();
   const returnParams=new URLSearchParams();
@@ -16,10 +16,11 @@ export function MoreBackLink({ locale, child, schoolClass, communication }: { lo
     ? `${base}/more/classes?year=${schoolClass.year}&class=${schoolClass.id}` : `${base}/more`;
   const label = communication ? (communication==="calendar"?(locale==="ar"?"رجوع للتقويم":"Zurück zum Kalender"):(locale==="ar"?"رجوع للتواصل":"Zurück zu Kontakt")) : child ? (locale === "ar" ? "رجوع لملف الطفل" : "Zurück zum Kinderprofil") : schoolClass
     ? (locale === "ar" ? "رجوع للفصل" : "Zurück zur Klasse") : dictionary(locale).backToMore;
+  const shortLabel = communication === "calendar" ? (locale === "ar" ? "التقويم" : "Kalender") : communication ? (locale === "ar" ? "التواصل" : "Kontakt") : child ? (locale === "ar" ? "ملف الطفل" : "Kinderprofil") : schoolClass ? (locale === "ar" ? "الفصل" : "Klasse") : (locale === "ar" ? "المزيد" : "Mehr");
   return (
-    <SchoolLink className="plain-button more-back-link" href={href} replace>
+    <SchoolLink className={["plain-button", "more-back-link", className].filter(Boolean).join(" ")} href={href} aria-label={compact ? label : undefined} replace>
       <Icon name="back" />
-      {label}
+      {compact ? shortLabel : label}
     </SchoolLink>
   );
 }

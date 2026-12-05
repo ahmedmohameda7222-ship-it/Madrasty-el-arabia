@@ -14,6 +14,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import de.madrasty.app.R
 import de.madrasty.app.identity.IdentityViewModel
@@ -164,9 +167,18 @@ private fun ActivityCorrections(model:IdentityViewModel,path:String,language:Str
 }
 
 @Composable
-internal fun ScoreField(label:Int,content:String,changed:(String)->Unit){
+internal fun ScoreField(
+    label: Int,
+    content: String,
+    modifier: Modifier = Modifier,
+    studentNumber: String? = null,
+    changed: (String) -> Unit,
+) {
+    val context = if (studentNumber == null) Modifier else Modifier.semantics {
+        contentDescription = isolate(studentNumber)
+    }
     OutlinedTextField(content,{changed(it.take(24))},label={Text(stringResource(label))},
-        keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
+        modifier=modifier.then(context),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
 }
 private val maximumActivityScore=BigDecimal("1000000")
 private val decimalScore=Regex("[0-9]+(?:\\.[0-9]{1,4})?")

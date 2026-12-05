@@ -1,0 +1,177 @@
+import { randomUUID } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { expect, test, type Locator } from "@playwright/test";
+import { setUpCalendar } from "../fixtures/calendar";
+import { schoolClock } from "../fixtures/clock";
+import { schoolFixtures } from "../fixtures/school";
+import { fixtureApi } from "../support/api";
+import { localOrigin } from "../support/target";
+
+test.use({
+  userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
+  viewport: { width: 390, height: 844 },
+  hasTouch: true,
+  reducedMotion: "reduce",
+  colorScheme: "light",
+});
+
+test("Teacher iPhone roster saves above the tab bar and keeps navigation tappable", async ({ page, context, browserName }) => {
+  test.setTimeout(120_000);
+  const school = schoolFixtures();
+  try {
+    await school.seed();
+    const { apple, ids } = await setUpCalendar(school, await school.bearer("admin", "admin"));
+    const teacher = await school.bearer("teacher", "teacher");
+    const day = schoolClock.nextMonth + "-23";
+    const path = `/attendance/classes/${apple.id}/days/${day}`;
+    const actor = { token: teacher, persona: "teacher" } as const;
+    const sheet = await fixtureApi(school, `${path}/open`, { ...actor, method: "POST", key: `${school.run}.iphone-roster.${day}` });
+    const pupil = sheet.payload.data.rows.find((row: { studentId: string }) => row.studentId === ids.omar);
+    expect(pupil).toBeTruthy();
+    await context.addCookies([
+      { name: "madrasty-session", value: teacher, url: localOrigin, httpOnly: true, sameSite: "Lax" },
+      { name: "madrasty-csrf", value: randomUUID().replaceAll("-", "") + randomUUID().replaceAll("-", ""), url: localOrigin, sameSite: "Lax" },
+    ]);
+    await page.goto(`/de/school/attendance?date=${day}&class=${apple.id}`);
+    const row = page.getByRole("combobox", { name: pupil.displayName, exact: true });
+    await expect(row).toBeEnabled({ timeout: 25_000 });
+    const nextMark = await row.inputValue() === "present" ? "absent_unexcused" : "present";
+    await row.selectOption(nextMark);
+    await row.blur();
+    await page.getByRole("main").evaluate(main => {
+      main.scrollTop += 48;
+    });
+    const save = page.getByRole("button", { name: "Entwurf speichern", exact: true });
+    await expect(save).toBeEnabled();
+    const nav = page.locator(".school-nav");
+    const scrollClearance = await page.getByRole("main").evaluate(main => getComputedStyle(main).scrollPaddingBlockEnd);
+    await expect(page.locator(".attendance-save-actions")).toHaveCSS("bottom", scrollClearance);
+    await expect.poll(async () => {
+      const [action, bar] = await Promise.all([save.boundingBox(), nav.boundingBox()]);
+      return !!action && !!bar && action.y + action.height <= bar.y;
+    }).toBe(true);
+    await nav.getByRole("link", { name: "Kalender" }).click({ trial: true });
+    const stage = process.env.POLISH_CAPTURE_STAGE;
+    const directory = `qa-artifacts/parent-teacher-polish/teacher/ios-${browserName}/de/light`;
+    if (stage === "before" || stage === "after") {
+      mkdirSync(directory, { recursive: true });
+      await page.screenshot({ path: `${directory}/attendance-draft-ready-${stage}.png`, animations: "disabled" });
+    }
+    await save.click();
+    await expect.poll(async () => {
+      const latest = await fixtureApi(school, path, actor);
+      return latest.payload.data.rows.find((item: { studentId: string }) => item.studentId === ids.omar)?.status;
+    }, { timeout: 15_000 }).toBe(nextMark);
+    if (stage === "before" || stage === "after") {
+      await page.screenshot({ path: `${directory}/attendance-draft-persisted-${stage}.png`, animations: "disabled" });
+    }
+  } finally {
+    await school.close();
+  }
+});
+
+test("Teacher attendance keeps a full-size class selector and existing open-sheet action", async ({ page, context, browserName }) => {
+  test.setTimeout(120_000);
+  const school = schoolFixtures();
+  try {
+    await school.seed();
+    await setUpCalendar(school, await school.bearer("admin", "admin"));
+    const token = await school.bearer("teacher", "teacher");
+    await context.addCookies([{ name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" }]);
+    // Keep this sheet independent of suites that open or approve today's attendance.
+    await page.goto(`/de/school/attendance?date=${schoolClock.homeworkDue}`);
+    const classes = page.getByRole("combobox", { name: "Klasse auswählen" });
+    await expect(classes).toBeVisible({ timeout: 25_000 });
+    await classes.selectOption({ index: 1 });
+    const open = page.getByRole("button", { name: "Anwesenheitsliste öffnen" });
+    await expect(open).toBeVisible({ timeout: 20_000 });
+    const stage = process.env.POLISH_CAPTURE_STAGE;
+    if (stage === "before" || stage === "after") {
+      const directory = `qa-artifacts/parent-teacher-polish/teacher/ios-${browserName}/de/light`;
+      mkdirSync(directory, { recursive: true });
+      await page.screenshot({ path: `${directory}/attendance-ready-${stage}.png`, animations: "disabled" });
+      await open.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${directory}/attendance-open-action-${stage}.png`, animations: "disabled" });
+    }
+    const secondary = page.locator(".teacher-attendance-links > a");
+    const [drafts, history] = await Promise.all([secondary.first().boundingBox(), secondary.last().boundingBox()]);
+    expect(history!.y).toBeGreaterThanOrEqual(drafts!.y + drafts!.height);
+    expect((await classes.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  } finally {
+    await school.close();
+  }
+});
+
+
+test("Teacher resolves a live attendance conflict and confirms approval above the iPhone tab bar",async({page,context,browserName})=>{
+  test.setTimeout(180_000);
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    const {apple,ids}=await setUpCalendar(school,await school.bearer("admin","admin"));
+    const teacher=await school.bearer("teacher","teacher"),guardian=await school.bearer("guardian-ar","guardian");
+    const day=schoolClock.nextMonth+"-24",path=`/attendance/classes/${apple.id}/days/${day}`;
+    const actor={token:teacher,persona:"teacher" as const};
+    const opened=(await fixtureApi(school,`${path}/open`,{...actor,method:"POST",key:randomUUID()})).payload.data;
+    const first=opened.rows.find((row:{studentId:string})=>row.studentId===ids.ahmed);
+    const second=opened.rows.find((row:{studentId:string})=>row.studentId===ids.omar);
+    expect(first?.status).toBeNull();expect(second?.status).toBeNull();
+    await context.addCookies([{name:"madrasty-session",value:teacher,url:localOrigin,httpOnly:true,sameSite:"Lax"},{name:"madrasty-csrf",value:randomUUID().replaceAll("-","")+randomUUID().replaceAll("-",""),url:localOrigin,sameSite:"Lax"}]);
+    await page.goto(`/de/school/attendance?date=${day}&class=${apple.id}`);
+    const main=page.getByRole("main"),nav=page.locator(".school-nav");
+    const row=page.locator(".attendance-roster > li").filter({hasText:"MA-000001"});
+    const capture=async(state:string,target:Locator)=>{
+      await expect(target).toBeVisible({timeout:25_000});
+      await target.scrollIntoViewIfNeeded();
+      expect(await main.evaluate(el=>el.scrollWidth-el.clientWidth),state).toBeLessThanOrEqual(1);
+      if(process.env.POLISH_CAPTURE_STAGE!=="after")return;
+      const directory=`qa-artifacts/parent-teacher-polish/teacher/ios-${browserName}/de/light`;
+      mkdirSync(directory,{recursive:true});
+      await page.screenshot({path:`${directory}/${state}-after.png`,animations:"disabled"});
+    };
+    const firstMark=page.getByRole("combobox",{name:first.displayName,exact:true});
+    const secondMark=page.getByRole("combobox",{name:second.displayName,exact:true});
+    await expect(firstMark).toBeEnabled({timeout:25_000});
+    await expect(secondMark).toBeEnabled();
+    await firstMark.selectOption("present");await secondMark.selectOption("present");
+    await fixtureApi(school,`/children/${ids.ahmed}/attendance/excuses`,{token:guardian,persona:"guardian",method:"POST",key:randomUUID(),status:201,body:{schoolDate:day,reason:"QA synthetic excuse conflict"}});
+    await page.getByRole("button",{name:"Liste aktualisieren",exact:true}).click();
+    const resolve=row.getByRole("button",{name:"Gespeicherten Status übernehmen",exact:true});
+    await capture("attendance-conflict",resolve);
+    await resolve.click();
+    await expect(resolve).toHaveCount(0);
+    await expect(secondMark).toHaveValue("present");
+    await page.getByRole("button",{name:"Entwurf speichern",exact:true}).click();
+    await expect.poll(async()=>(await fixtureApi(school,path,actor)).payload.data.rows.find((entry:{studentId:string})=>entry.studentId===ids.omar)?.status,{timeout:25_000}).toBe("present");
+    const after=(await fixtureApi(school,path,actor)).payload.data;
+    expect(after.rows.find((entry:{studentId:string})=>entry.studentId===ids.ahmed)?.status).toBe("absent_excused");
+    await row.getByRole("button",{name:"Eintrag ansehen",exact:true}).click();
+    await expect(row.getByText("QA synthetic excuse conflict",{exact:true})).toBeVisible({timeout:25_000});
+    await row.getByRole("radio",{name:"Verspätet eingetroffen",exact:true}).check();
+    await row.getByRole("button",{name:"Tatsächliche Ankunft bestätigen",exact:true}).click();
+    const arrival=row.getByRole("button",{name:"Tatsächliche Ankunft erfassen",exact:true});
+    await expect(page.locator(".teacher-attendance-sheet")).toHaveAttribute("data-approval-ready","true");
+    await expect(page.locator(".attendance-save-actions")).toBeHidden();
+    await capture("attendance-arrival-review",arrival);
+    await nav.getByRole("link",{name:"Kalender"}).click({trial:true});
+    await arrival.click();
+    await expect.poll(async()=>(await fixtureApi(school,path,actor)).payload.data.rows.find((entry:{studentId:string})=>entry.studentId===ids.ahmed)?.status,{timeout:25_000}).toBe("late");
+    const approve=page.getByRole("button",{name:"Anwesenheit freigeben",exact:true});
+    await expect(approve).toBeEnabled({timeout:25_000});
+    await approve.click();
+    const confirm=page.getByRole("button",{name:"Endgültige Anwesenheit bestätigen",exact:true});
+    await capture("attendance-approval-review",confirm);
+    await expect(page.locator(".attendance-save-actions")).toBeHidden();
+    await nav.getByRole("link",{name:"Kalender"}).click({trial:true});
+    await expect(approve).toHaveCount(0);
+    await expect.poll(async()=>{
+      const [action,bar]=await Promise.all([confirm.boundingBox(),nav.boundingBox()]);
+      return !!action&&!!bar&&action.y+action.height<=bar.y+1;
+    }).toBe(true);
+    expect((await fixtureApi(school,path,actor)).payload.data.state).toBe("open");
+    await confirm.click();
+    const approved=page.getByRole("heading",{name:"Liste bestätigt",exact:true});
+    await capture("attendance-approved",approved);
+    expect((await fixtureApi(school,path,actor)).payload.data.state).toBe("approved");
+  }finally{await school.close();}
+});

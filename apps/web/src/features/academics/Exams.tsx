@@ -35,28 +35,29 @@ export function Exams({locale,initialChild,initial,initialClass}:{locale:Locale;
 }
 function ExamList({locale,scope,classId}:{locale:Locale;scope:AssessmentContext;classId?:string}){
   const text=examCopy[locale],{child,offering,version}=scope;
+  const teacher = useAccountScope().persona === "teacher";
   const [id,setId]=useState(scope.initial),[create,setCreate]=useState(false),[updated,setUpdated]=useState(0),[notice,setNotice]=useState("");
   const search=child?`&childId=${child}`:classId?`&classId=${classId}`:offering?`&offeringId=${offering.id}`:"";
   const page=useAcademicPage(`/academics/exams?limit=25${search}`,examRows,version+updated);
   const detail=useTimetableRead(id?`/academics/exams/${id}${child?`?childId=${child}`:""}`:null,examEntry,version+updated);
-  return <section className="auth-card auth-form">
+  return <section className={teacher ? "auth-card auth-form teacher-academic-work" : child ? (id ? "auth-card auth-form guardian-academic-detail" : "auth-card auth-form guardian-academic-list") : "auth-card auth-form"}>
     {notice&&<p role="status">{notice}</p>}
     {id?<>
       <button type="button" className="plain-button" onClick={()=>{setId(undefined);setNotice("");}}>{text.back}</button>
       <TimetableRead locale={locale} result={detail}>{(item)=><ExamDetails key={item.id} locale={locale} item={item}
         guardian={Boolean(child)} version={version+updated} changed={(message)=>{if(message)setNotice(message);setUpdated((n)=>n+1);}}/>}</TimetableRead>
     </>:<>
-      {offering?.canPlan&&<button type="button" className="plain-button" onClick={()=>setCreate(true)}>{text.newExam}</button>}
-      {offering?.canPlan&&create&&<ExamForm locale={locale} offering={offering.id} cancel={()=>setCreate(false)}
-        saved={(key)=>{setCreate(false);setId(key);setNotice(text.saved);setUpdated((n)=>n+1);}}/>}
-      <AcademicPageItems locale={locale} page={page} emptyMessage={child
+      {offering?.canPlan&&(!teacher||!create)&&<button type="button" className={teacher ? "primary-button teacher-academic-create" : "plain-button"} onClick={()=>setCreate(true)}>{text.newExam}</button>}
+      {offering?.canPlan&&create&&<>{teacher && <h2>{text.newExam}</h2>}<ExamForm locale={locale} offering={offering.id} cancel={()=>setCreate(false)}
+        saved={(key)=>{setCreate(false);setId(key);setNotice(text.saved);setUpdated((n)=>n+1);}}/></>}
+      {(!teacher || !create) && <AcademicPageItems locale={locale} page={page} emptyMessage={child
         ? (locale==="ar"?"لا توجد امتحانات مسجلة لهذا الطفل حاليًا.":"Für dieses Kind sind derzeit keine Prüfungen eingetragen.")
         : (locale==="ar"?"لم يتم تسجيل امتحانات لهذا الفصل حتى الآن.":"Für diese Klasse sind noch keine Prüfungen eingetragen.")}>{(items)=><ul className="group-list">{items.map((item)=><li key={item.id}>
         <button type="button" className="group-row" onClick={()=>{setId(item.id);setNotice("");}}>
           <bdi>{item.title}</bdi><span>{text[item.kind]}</span><bdi dir="ltr">{dateAndTime(item.date,item.time)}</bdi>
           <span>{child?(item.resultId?text.result:text.pending):item.announcementId?text.announced:text.draft}</span>
         </button>
-      </li>)}</ul>}</AcademicPageItems>
+      </li>)}</ul>}</AcademicPageItems>}
     </>}
   </section>;
 }

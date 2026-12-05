@@ -46,31 +46,32 @@ export function Evaluations({locale,initialChild,initial}:{locale:Locale;initial
 }
 function EvaluationList({locale,scope}:{locale:Locale;scope:AssessmentContext}){
   const text=copy[locale],{child,offering,version}=scope;
+  const teacher = useAccountScope().persona === "teacher";
   const [selected,setSelected]=useState(scope.initial);
   const [newDraft,setNewDraft]=useState(false),[revise,setRevise]=useState(0),[message,setMessage]=useState("");
   const query=child?`&childId=${child}`:offering?`&offeringId=${offering.id}`:"";
   const list=useAcademicPage(`/academics/evaluations?limit=25${query}`,evaluationRows,version+revise);
   const detail=useTimetableRead(selected?`/academics/evaluations/${selected}${child?`?childId=${child}`:""}`:null,evaluationEntry,version+revise);
   const refresh=()=>setRevise((n)=>n+1);
-  return <section className="auth-card auth-form">
+  return <section className={teacher ? "auth-card auth-form teacher-academic-work" : child ? (selected ? "auth-card auth-form guardian-academic-detail" : "auth-card auth-form guardian-academic-list") : "auth-card auth-form"}>
     {message&&<p role="status">{message}</p>}
     {selected?<>
       <button className="plain-button" type="button" onClick={()=>{setSelected(undefined);setMessage("");}}>{text.back}</button>
       <TimetableRead locale={locale} result={detail}>{(value)=><EvaluationDetails key={value.id} locale={locale} value={value}
         changed={(notice)=>{if(notice)setMessage(notice);refresh();}}/>}</TimetableRead>
     </>:<>
-      {offering?.canGrade&&<button type="button" className="plain-button" onClick={()=>setNewDraft(true)}>{text.newEvaluation}</button>}
-      {offering?.canGrade&&newDraft&&<DraftForm locale={locale} offering={offering.id} cancel={()=>setNewDraft(false)} saved={(id)=>{
+      {offering?.canGrade&&(!teacher||!newDraft)&&<button type="button" className={teacher ? "primary-button teacher-academic-create" : "plain-button"} onClick={()=>setNewDraft(true)}>{text.newEvaluation}</button>}
+      {offering?.canGrade&&newDraft&&<>{teacher && <h2>{text.newEvaluation}</h2>}<DraftForm locale={locale} offering={offering.id} cancel={()=>setNewDraft(false)} saved={(id)=>{
         setNewDraft(false);setSelected(id);setMessage(text.done);refresh();
-      }}/>}
-      <AcademicPageItems locale={locale} page={list} emptyMessage={child
+      }}/></>}
+      {(!teacher || !newDraft) && <AcademicPageItems locale={locale} page={list} emptyMessage={child
         ? (locale==="ar"?"لا توجد تقييمات منشورة لهذا الطفل حاليًا.":"Für dieses Kind sind noch keine Beurteilungen veröffentlicht.")
         : (locale==="ar"?"لم يتم تسجيل تقييمات لهذا الفصل حتى الآن.":"Für diese Klasse sind noch keine Beurteilungen erfasst.")}>{(rows)=><ul className="group-list">{rows.map((row)=><li key={row.id}>
         <button className="group-row" type="button" onClick={()=>{setSelected(row.id);setMessage("");}}>
           <bdi>{row.title}</bdi><bdi>{row.studentName}</bdi><bdi dir="ltr">{row.periodStart} – {row.periodEnd}</bdi>
           {!child&&<span>{row.publishedId?text.published:text.draft}</span>}
         </button>
-      </li>)}</ul>}</AcademicPageItems>
+      </li>)}</ul>}</AcademicPageItems>}
     </>}
   </section>;
 }
@@ -89,7 +90,7 @@ function FieldsEditor({locale,value,change}:{locale:Locale;value:Fields;change:(
     </label>)}
   </>;
 }
-function DraftForm({locale,offering,item,cancel,saved}:{locale:Locale;offering:string;item?:EvaluationEntry;cancel:()=>void;saved:(id:string)=>void}){
+function DraftForm({locale,offering,item,cancel,saved}:{locale:Locale;offering:string;item?:EvaluationEntry;cancel:()=>void;saved:(id:string,revision:number)=>void}){
   const {persona}=useAccountScope(),text=copy[locale],command=useSchoolCommand(persona);
   const [value,setValue]=useState<Fields>(item??blank),[base]=useState(item?.revision);
   const [from,setFrom]=useState(item?.periodStart??""),[to,setTo]=useState(item?.periodEnd??""),[pupil,setPupil]=useState(item?.studentId??"");
@@ -106,7 +107,7 @@ function DraftForm({locale,offering,item,cancel,saved}:{locale:Locale;offering:s
     setBusy(true);setError("");
     try{
       const receipt=await command(item?`/academics/evaluations/${item.id}`:"/academics/evaluations",item?"PATCH":"POST",parsed.data,lessonReceipt);
-      saved(receipt.id);
+      saved(receipt.id,receipt.revision);
     }catch(problem){setError(timetableError(locale,problem));}
     finally{setBusy(false);}
   }
@@ -142,6 +143,10 @@ function Values({locale,value}:{locale:Locale;value:Fields}){
 function EvaluationDetails({locale,value,changed}:{locale:Locale;value:EvaluationEntry;changed:(notice?:string)=>void}){
   const {persona}=useAccountScope(),text=copy[locale];
   const [mode,setMode]=useState<"draft"|"review"|"correct">(),[showHistory,setShowHistory]=useState(false);
+  const [savedRevision,setSavedRevision]=useState(value.revision);
+  // The detail reader retains its previous snapshot during refresh. Never open a
+  // new edit or publication review against a revision older than the saved draft.
+  const awaitingSavedDraft=value.revision<savedRevision;
   const history=useTimetableRead(showHistory&&persona!=="guardian"?`/academics/evaluations/${value.id}/history`:null,publications,value.publishedRevision??0);
   const complete=dimensions.every((key)=>value[key]!==null);
   return <>
@@ -152,12 +157,12 @@ function EvaluationDetails({locale,value,changed}:{locale:Locale;value:Evaluatio
     {value.publishedRevision&&value.publishedRevision!==value.revision&&<p>{text.unpublished}</p>}
     <Values locale={locale} value={value}/>
     {!mode&&<div className="header-actions">
-      {value.canEdit&&<button type="button" className="plain-button" onClick={()=>setMode("draft")}>{text.edit}</button>}
-      {value.canPublish&&!value.publishedId&&<button type="button" className="plain-button" disabled={!complete} onClick={()=>setMode("review")}>{text.review}</button>}
-      {value.canPublish&&value.publishedId&&<button type="button" className="plain-button" onClick={()=>setMode("correct")}>{text.correct}</button>}
+      {value.canEdit&&<button type="button" className="plain-button" disabled={awaitingSavedDraft} onClick={()=>setMode("draft")}>{text.edit}</button>}
+      {value.canPublish&&!value.publishedId&&<button type="button" className="plain-button" disabled={!complete||awaitingSavedDraft} onClick={()=>setMode("review")}>{text.review}</button>}
+      {value.canPublish&&value.publishedId&&<button type="button" className="plain-button" disabled={awaitingSavedDraft} onClick={()=>setMode("correct")}>{text.correct}</button>}
     </div>}
     {mode==="draft"&&value.canEdit&&<DraftForm locale={locale} offering={value.offeringId} item={value}
-      cancel={()=>setMode(undefined)} saved={()=>{setMode(undefined);changed(text.done);}}/>}
+      cancel={()=>setMode(undefined)} saved={(_,revision)=>{setSavedRevision(revision);setMode(undefined);changed(text.done);}}/>}
     {mode&&mode!=="draft"&&value.canPublish&&<PublishReview key={mode} locale={locale} value={value} correction={mode==="correct"}
       cancel={()=>setMode(undefined)} saved={()=>{setMode(undefined);changed(mode==="correct"?text.updated:text.live);}}
       refresh={()=>changed()}/>}

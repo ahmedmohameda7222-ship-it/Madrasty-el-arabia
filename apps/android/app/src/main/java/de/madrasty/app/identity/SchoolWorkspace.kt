@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -101,7 +102,10 @@ import de.madrasty.app.school.TimetableScreen
 import de.madrasty.app.school.WorkQueueSelection
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
+import de.madrasty.app.ui.MobileRoleTheme
 import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.PolishGroup
+import de.madrasty.app.ui.PolishRow
 import de.madrasty.app.ui.SchoolShell
 import de.madrasty.app.ui.SchoolTab
 import de.madrasty.app.ui.InterfaceLanguageWorkspace
@@ -278,7 +282,20 @@ private data class SchoolRights(val persona: Persona,val keys: Set<String>,val m
 }
 
 @Composable
-internal fun SchoolWorkspace(model: IdentityViewModel,session: SchoolSession,state: SchoolNavigation) {
+internal fun SchoolWorkspace(model: IdentityViewModel, session: SchoolSession, state: SchoolNavigation) {
+    if (session.actor.persona == Persona.Admin) {
+        SchoolWorkspaceContent(model, session, state)
+    } else {
+        MobileRoleTheme(session.actor.persona) {
+            Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                SchoolWorkspaceContent(model, session, state)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSession,state: SchoolNavigation) {
     var capabilities by remember(session.actor) { mutableStateOf(emptySet<String>()) }
     var moderation by remember(session.actor) { mutableStateOf(false) }
     var stopManager by remember(session.actor) { mutableStateOf(false) }
@@ -439,7 +456,7 @@ internal fun SchoolWorkspace(model: IdentityViewModel,session: SchoolSession,sta
 @Composable
 private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:SchoolNavigation,rights:SchoolRights){
     val inboxActive=state.tab==SchoolTab.Messages&&state.communicationSection=="chat"
-    SchoolShell(session.actor,state.tab,state::choose,mayManageStudents=rights.students,scrollContent=!inboxActive,unreadMessages=ChatUnreadCount(model),
+    SchoolShell(session.actor,state.tab,state::choose,mayManageStudents=rights.students,scrollContent=!inboxActive && state.tab != SchoolTab.Attendance,unreadMessages=ChatUnreadCount(model),
         floatingAction={if(inboxActive)FloatingActionButton(onClick={state.open(WorkspacePage.Directory)}){
             Icon(painterResource(R.drawable.ic_comms_compose),contentDescription=stringResource(R.string.comms_new_message))
         }},notificationAction={
@@ -516,62 +533,97 @@ private fun FamilyWorkspace(model:IdentityViewModel,page:WorkspacePage.Family,cl
 
 @Composable
 private fun SchoolSettings(model:IdentityViewModel,session:SchoolSession,state:SchoolNavigation,rights:SchoolRights){
-    SettingsGroup(R.string.settings_group_account) {
-        OpenPage(state,WorkspacePage.Profile,R.string.profile_title)
-        OpenPage(state,WorkspacePage.Security,R.string.security)
-        OpenPage(state,WorkspacePage.Account,R.string.app_settings)
-        OpenPage(state,WorkspacePage.OfflineAttendance,R.string.drafts_on_device)
+    val polished = rights.persona != Persona.Admin
+    SettingsGroup(R.string.settings_group_account, polished) {
+        OpenPage(state,WorkspacePage.Profile,R.string.profile_title,polished)
+        OpenPage(state,WorkspacePage.Security,R.string.security,polished)
+        OpenPage(state,WorkspacePage.Account,R.string.app_settings,polished)
+        OpenPage(state,WorkspacePage.OfflineAttendance,R.string.drafts_on_device,polished)
         AccountActions(model,session)
     }
     if(rights.persona!=Persona.Admin||rights.school||rights.students||rights.academic||rights.teacherInvites||rights.attendance){
-        SettingsGroup(R.string.settings_group_school) {
-            if(rights.allows(WorkspacePage.Gradebook()))OpenPage(state,WorkspacePage.Gradebook(),R.string.gradebook_title)
-            if(rights.allows(WorkspacePage.Homework()))OpenPage(state,WorkspacePage.Homework(),R.string.homework_title)
-            if(rights.allows(WorkspacePage.Report()))OpenPage(state,WorkspacePage.Report(),R.string.report_title)
-            if(rights.allows(WorkspacePage.Exams()))OpenPage(state,WorkspacePage.Exams(),R.string.exam_title)
-            if(rights.allows(WorkspacePage.Evaluations()))OpenPage(state,WorkspacePage.Evaluations(),R.string.evaluation_title)
-            if(rights.allows(WorkspacePage.AcademicWork()))OpenPage(state,WorkspacePage.AcademicWork(),R.string.academic_work)
-            if(rights.allows(WorkspacePage.Curriculum()))OpenPage(state,WorkspacePage.Curriculum(),R.string.curriculum_title)
-            if(rights.allows(WorkspacePage.Timetable()))OpenPage(state,WorkspacePage.Timetable(),R.string.timetable_title)
-            if(rights.school||rights.academic)OpenPage(state,WorkspacePage.Assignments(),R.string.staff_assignments)
-            if(rights.attendance)OpenPage(state,WorkspacePage.AttendanceReview(),R.string.attendance_review)
-            if(rights.school)OpenPage(state,WorkspacePage.Calendar,R.string.school_calendar)
-            if(rights.school||rights.students)OpenPage(state,WorkspacePage.Enrollment(),R.string.enrollments)
-            if(rights.students||rights.teacherInvites)OpenPage(state,WorkspacePage.Invitations(),R.string.invite_title)
+        SettingsGroup(R.string.settings_group_school, polished) {
+            if(rights.allows(WorkspacePage.Gradebook()))OpenPage(state,WorkspacePage.Gradebook(),R.string.gradebook_title,polished)
+            if(rights.allows(WorkspacePage.Homework()))OpenPage(state,WorkspacePage.Homework(),R.string.homework_title,polished)
+            if(rights.allows(WorkspacePage.Report()))OpenPage(state,WorkspacePage.Report(),R.string.report_title,polished)
+            if(rights.allows(WorkspacePage.Exams()))OpenPage(state,WorkspacePage.Exams(),R.string.exam_title,polished)
+            if(rights.allows(WorkspacePage.Evaluations()))OpenPage(state,WorkspacePage.Evaluations(),R.string.evaluation_title,polished)
+            if(rights.allows(WorkspacePage.AcademicWork()))OpenPage(state,WorkspacePage.AcademicWork(),R.string.academic_work,polished)
+            if(rights.allows(WorkspacePage.Curriculum()))OpenPage(state,WorkspacePage.Curriculum(),R.string.curriculum_title,polished)
+            if(rights.allows(WorkspacePage.Timetable()))OpenPage(state,WorkspacePage.Timetable(),R.string.timetable_title,polished)
+            if(rights.school||rights.academic)OpenPage(state,WorkspacePage.Assignments(),R.string.staff_assignments,polished)
+            if(rights.attendance)OpenPage(state,WorkspacePage.AttendanceReview(),R.string.attendance_review,polished)
+            if(rights.school)OpenPage(state,WorkspacePage.Calendar,R.string.school_calendar,polished)
+            if(rights.school||rights.students)OpenPage(state,WorkspacePage.Enrollment(),R.string.enrollments,polished)
+            if(rights.students||rights.teacherInvites)OpenPage(state,WorkspacePage.Invitations(),R.string.invite_title,polished)
         }
     }
     if(rights.stopManager||rights.persona==Persona.Guardian){
-        OpenPage(state,WorkspacePage.Stops(),R.string.stop_title)
+        if (polished) {
+            PolishGroup { OpenPage(state, WorkspacePage.Stops(), R.string.stop_title, polished) }
+        } else {
+            OpenPage(state, WorkspacePage.Stops(), R.string.stop_title, polished)
+        }
     }
     if(rights.invoiceViewer||rights.bank||rights.receiptViewer){
-        SettingsGroup(R.string.settings_group_finance) {
-            if(rights.receiptViewer||rights.persona==Persona.Guardian)OpenPage(state,WorkspacePage.FinanceReport(),if(rights.persona==Persona.Guardian)R.string.finance_my_payments else R.string.finance_report_title)
-            if(rights.invoiceViewer)OpenPage(state,WorkspacePage.Invoices(),R.string.fee_invoices)
-            if(rights.receiptViewer)OpenPage(state,WorkspacePage.Receipts(),R.string.finance_cash_bank)
-            if(rights.billing)OpenPage(state,WorkspacePage.FeeSettings(),R.string.fee_settings)
-            else if(rights.bank)OpenPage(state,WorkspacePage.Bank,R.string.fee_settings)
+        SettingsGroup(R.string.settings_group_finance, polished) {
+            if(rights.receiptViewer||rights.persona==Persona.Guardian)OpenPage(state,WorkspacePage.FinanceReport(),if(rights.persona==Persona.Guardian)R.string.finance_my_payments else R.string.finance_report_title,polished)
+            if(rights.invoiceViewer)OpenPage(state,WorkspacePage.Invoices(),R.string.fee_invoices,polished)
+            if(rights.receiptViewer)OpenPage(state,WorkspacePage.Receipts(),R.string.finance_cash_bank,polished)
+            if(rights.billing)OpenPage(state,WorkspacePage.FeeSettings(),R.string.fee_settings,polished)
+            else if(rights.bank)OpenPage(state,WorkspacePage.Bank,R.string.fee_settings,polished)
         }
     }
     if(rights.access||rights.moderation){
-        SettingsGroup(R.string.settings_group_access) {
-            if(rights.access)OpenPage(state,WorkspacePage.Access,R.string.staff_access)
-            if(rights.moderation)OpenPage(state,WorkspacePage.MessageReports,R.string.chat_reports)
+        SettingsGroup(R.string.settings_group_access, polished) {
+            if(rights.access)OpenPage(state,WorkspacePage.Access,R.string.staff_access,polished)
+            if(rights.moderation)OpenPage(state,WorkspacePage.MessageReports,R.string.chat_reports,polished)
         }
     }
 }
 
 @Composable
-private fun SettingsGroup(label:Int, content:@Composable () -> Unit) {
+private fun SettingsGroup(label:Int, polished: Boolean, content:@Composable () -> Unit) {
     var expanded by rememberSaveable(label) { mutableStateOf(false) }
     val groupState=stringResource(if(expanded) R.string.school_section_expanded else R.string.school_section_collapsed)
-    ListItem(headlineContent={Text(stringResource(label),style=MaterialTheme.typography.titleMedium)},
-        trailingContent={Text(if(expanded) "−" else "+",Modifier.clearAndSetSemantics {})},
-        modifier=Modifier.fillMaxWidth().semantics { stateDescription=groupState }.clickable { expanded=!expanded })
-    if(expanded) content()
-    HorizontalDivider()
+    val sectionIcon = when (label) {
+        R.string.settings_group_account -> R.drawable.ic_settings
+        R.string.settings_group_school -> R.drawable.ic_home
+        R.string.settings_group_finance -> R.drawable.ic_comms_compose
+        else -> R.drawable.ic_more
+    }
+    val header: @Composable () -> Unit = {
+        ListItem(headlineContent={Text(stringResource(label),style=MaterialTheme.typography.titleMedium)},
+            leadingContent = if (polished) ({
+                Icon(painterResource(sectionIcon), null, tint = MaterialTheme.colorScheme.primary)
+            }) else null,
+            trailingContent={Text(if(expanded) "−" else "+",Modifier.clearAndSetSemantics {})},
+            modifier=Modifier.fillMaxWidth().semantics { stateDescription=groupState }.clickable { expanded=!expanded })
+    }
+    if (polished) {
+        PolishGroup {
+            header()
+            if (expanded) {
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                content()
+            }
+        }
+    } else {
+        header()
+        if (expanded) content()
+        HorizontalDivider()
+    }
 }
 
 @Composable
-private fun OpenPage(state:SchoolNavigation,page:WorkspacePage,label:Int){
-    ListItem(headlineContent={Text(stringResource(label))}, modifier=Modifier.fillMaxWidth().clickable { state.open(page) })
+private fun OpenPage(state: SchoolNavigation, page: WorkspacePage, label: Int, polished: Boolean) {
+    if (polished) {
+        PolishRow(
+            title = stringResource(label),
+            trailing = { Icon(painterResource(R.drawable.ic_chevron_end), null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+            onClick = { state.open(page) },
+        )
+    } else {
+        ListItem(headlineContent = { Text(stringResource(label)) }, modifier = Modifier.fillMaxWidth().clickable { state.open(page) })
+    }
 }

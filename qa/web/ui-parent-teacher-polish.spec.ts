@@ -1,0 +1,137 @@
+import { mkdirSync } from "node:fs";
+import { expect, test } from "@playwright/test";
+import { setUpCalendar } from "../fixtures/calendar";
+import { schoolFixtures } from "../fixtures/school";
+import { localOrigin } from "../support/target";
+
+test.use({
+  userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
+  viewport: { width: 390, height: 844 },
+  hasTouch: true,
+  reducedMotion: "reduce",
+  colorScheme: "light",
+});
+
+test("Parent iPhone nav floats clear of the last action and keeps all tabs operable", async ({ page, context, browserName }) => {
+  const school = schoolFixtures();
+  try {
+    const errors: string[] = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await school.seed();
+    await setUpCalendar(school, await school.bearer("admin", "admin"));
+    const token = await school.bearer("guardian-de", "guardian");
+    await context.addCookies([{ name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" }]);
+    await page.goto("/de/school/children");
+    const shell = page.locator(".school-shell");
+    const navigation = page.locator(".school-nav");
+    await expect.poll(async () => ({
+      platform: await shell.getAttribute("data-platform"),
+      errors,
+    }), { timeout: 15_000 }).toEqual({ platform: "ios", errors: [] });
+    await expect(page.getByRole("link", { name: "Kinder", exact: true })).toHaveAttribute("aria-current", "page");
+    const actions = page.locator(".guardian-child-panel a");
+    await actions.last().evaluate(action => action.scrollIntoView({ block: "end" }));
+
+    const capture = process.env.POLISH_CAPTURE_STAGE;
+    if (capture === "before" || capture === "after") {
+      const directory = `qa-artifacts/parent-teacher-polish/guardian/ios-${browserName}/de/light`;
+      mkdirSync(directory, { recursive: true });
+      await page.screenshot({ path: `${directory}/children-final-action-${capture}.png`, animations: "disabled" });
+      await page.getByRole("main").evaluate(main => {
+        main.scrollTop = (main.scrollHeight - main.clientHeight) / 2;
+      });
+      await page.screenshot({ path: `${directory}/children-scroll-under-nav-${capture}.png`, animations: "disabled" });
+      await actions.last().evaluate(action => action.scrollIntoView({ block: "end" }));
+    }
+
+    const scrollport = (await page.getByRole("main").boundingBox())!;
+    const floatingBar = (await navigation.boundingBox())!;
+    expect(scrollport.y + scrollport.height - (floatingBar.y + floatingBar.height)).toBeGreaterThanOrEqual(8);
+    const nav = (await navigation.boundingBox())!;
+    const lastAction = (await actions.last().boundingBox())!;
+    expect(nav.x).toBeGreaterThanOrEqual(12);
+    expect(390 - (nav.x + nav.width)).toBeGreaterThanOrEqual(12);
+    expect(lastAction.y + lastAction.height).toBeLessThanOrEqual(nav.y);
+    for (const tab of await navigation.getByRole("link").all()) {
+      const bounds = (await tab.boundingBox())!;
+      expect(bounds.width).toBeGreaterThanOrEqual(44);
+      expect(bounds.height).toBeGreaterThanOrEqual(44);
+    }
+
+    await navigation.getByRole("link", { name: "Mehr" }).click();
+    await expect(page.getByRole("heading", { name: "Mehr", exact: true })).toBeVisible();
+    await navigation.getByRole("link", { name: "Kinder" }).click();
+    await expect(page).toHaveURL(/\/de\/school\/children(?:\?|$)/, { timeout: 20_000 });
+    await expect(actions.last()).toBeInViewport({ timeout: 15_000 });
+    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    expect(await navigation.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await page.getByRole("main").evaluate(main => { main.scrollTop = 0; });
+    await actions.last().focus();
+    await expect(actions.last()).toBeFocused();
+    await expect.poll(async () => {
+      const [action, bar] = await Promise.all([actions.last().boundingBox(), navigation.boundingBox()]);
+      return !!action && !!bar && action.y + action.height <= bar.y;
+    }).toBe(true);
+    await page.evaluate(() => { document.documentElement.style.removeProperty("font-size"); });
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/de\/school\/calendar(?:\?|$)/, { timeout: 20_000 });
+    const classPicker = page.getByRole("combobox", { name: "Klasse", exact: true });
+    await expect(classPicker).toHaveCSS("border-top-left-radius", "14px", { timeout: 15_000 });
+    expect((await classPicker.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  } finally {
+    await school.close();
+  }
+});
+
+
+test("Parent iPhone integrates child scope and uses a contextual back control", async ({ page, context, browserName }) => {
+  const school = schoolFixtures();
+  try {
+    await school.seed();
+    const token = await school.bearer("guardian-de", "guardian");
+    await context.addCookies([{ name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" }]);
+    for (const width of [320, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/de/school/home");
+      const hero = page.locator('.role-hero[data-persona="guardian"]');
+      await expect(hero.locator(":scope > div > h2")).toBeVisible();
+      const nav = page.locator(".school-nav");
+      for (const tab of await nav.getByRole("link").all()) {
+        const layout = await tab.evaluate(el => {
+          const label = Array.from(el.querySelectorAll("span")).find(node => node.textContent?.trim() && getComputedStyle(node).display !== "none" && !node.classList.contains("chat-nav-icon") && !node.classList.contains("chat-nav-count"));
+          if (!label) return { lines: 0, fits: false };
+          const range = document.createRange(); range.selectNodeContents(label);
+          const rects = Array.from(range.getClientRects()).filter(rect => rect.width > 0 && rect.height > 0);
+          const bounds = el.getBoundingClientRect();
+          return { lines: new Set(rects.map(rect => Math.round(rect.top))).size, fits: rects.every(rect => rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1) };
+        });
+        expect(layout, `single-line visible tab at ${width}px: ${await tab.getAttribute("href")}`).toEqual({ lines: 1, fits: true });
+        const bounds = (await tab.boundingBox())!;
+        expect(bounds.width).toBeGreaterThanOrEqual(44);
+        expect(bounds.height).toBeGreaterThanOrEqual(44);
+      }
+      await expect(hero.locator(".guardian-home-scope > button")).toBeVisible();
+      await expect(hero.locator(".hero-action")).toHaveAttribute("href", /children\?child=/);
+      await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+      await expect.poll(() => hero.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
+      await page.goto("/de/school/more/homework");
+      await expect(page.getByRole("combobox", { name: "Kind", exact: true })).toBeVisible({ timeout: 25_000 });
+      await expect(page.locator(".guardian-academic-list :is(.group-list, [data-async-state=empty])")).toBeVisible({ timeout: 25_000 });
+      const back = page.locator(".school-header-context .more-back-link");
+      await expect(back).toBeVisible();
+      await expect(back).toHaveAttribute("href", "/de/school/more");
+      await expect(page.locator(".school-content > .shell-context-back")).toBeHidden();
+      const bounds = (await back.boundingBox())!;
+      expect(bounds.height).toBeGreaterThanOrEqual(44);
+      expect(bounds.width).toBeGreaterThanOrEqual(44);
+      if (process.env.POLISH_CAPTURE_STAGE === "after") {
+        const directory = `qa-artifacts/parent-teacher-polish/guardian/ios-${browserName}/de/light`;
+        mkdirSync(directory, { recursive: true });
+        await page.screenshot({ path: `${directory}/homework-context-${width}-after.png`, animations: "disabled" });
+      }
+      await back.click();
+      await expect(page).toHaveURL(/\/de\/school\/more(?:\?|$)/);
+    }
+  } finally { await school.close(); }
+});

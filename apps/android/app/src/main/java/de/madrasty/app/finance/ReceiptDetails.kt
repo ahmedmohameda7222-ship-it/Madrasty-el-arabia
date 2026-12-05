@@ -1,5 +1,6 @@
 package de.madrasty.app.finance
 
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -25,6 +26,7 @@ import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.ConfirmedAt
 import de.madrasty.app.ui.isolate
+import de.madrasty.app.ui.Persona
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -34,7 +36,7 @@ internal fun ReceiptDetails(model: IdentityViewModel, id: String, invoice: (Stri
     var refresh by remember { mutableIntStateOf(0) }
     var notice by remember { mutableStateOf<Int?>(null) }
     val read = academicRead("/finance/receipts/$id", refresh + model.attendanceNetworkRevision) { model.financeObject(it) }
-    FinancePage(R.string.receipt_title, close) {
+    FinancePage(R.string.receipt_title, close, compact = model.session?.actor?.persona == Persona.Guardian) {
         notice?.let { Text(stringResource(it)) }
         AsyncSurface(read) { item ->
             FinancePdfButton(model,"receipts",item.getString("id"),item.getString("receiptNumber"))
@@ -52,11 +54,23 @@ internal fun ReceiptDetails(model: IdentityViewModel, id: String, invoice: (Stri
 @Composable
 private fun ReceiptDocument(item: JSONObject, invoice: (String) -> Unit) {
     val currency = item.getString("currency")
-    Text(isolate(item.getString("receiptNumber")), style = MaterialTheme.typography.titleLarge)
-    Text(stringResource(receiptMethodLabel(item.getString("method"))) + " · " + isolate(item.getString("receivedDate")))
-    ConfirmedAt(item.getString("recordedAt"))
-    MoneyFact(R.string.receipt_total, item.getLong("amountMinor"), currency)
     val staff = item.getString("scope") == "staff"
+    if (!staff) {
+        FinanceDocumentGroup {
+            Text(stringResource(R.string.receipt_total), style = MaterialTheme.typography.labelLarge)
+            Text(financeMoney(item.getLong("amountMinor"), currency), style = MaterialTheme.typography.headlineSmall)
+            SelectionContainer { Text(isolate(item.getString("receiptNumber")), style = MaterialTheme.typography.titleMedium) }
+            Text(stringResource(receiptMethodLabel(item.getString("method"))) + " · " + isolate(item.getString("receivedDate")))
+            ConfirmedAt(item.getString("recordedAt"))
+            HorizontalDivider()
+            MoneyFact(R.string.fee_allocated, item.getLong("appliedMinor"), currency)
+        }
+    } else {
+        Text(isolate(item.getString("receiptNumber")), style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(receiptMethodLabel(item.getString("method"))) + " · " + isolate(item.getString("receivedDate")))
+        ConfirmedAt(item.getString("recordedAt"))
+        MoneyFact(R.string.receipt_total, item.getLong("amountMinor"), currency)
+    }
     if (staff) {
         Text(stringResource(receiptStateLabel(item.getString("state"))) + " · " + isolate(item.getString("externalReceiptRef")))
         MoneyFact(R.string.receipt_active, item.getLong("activeMinor"), currency)
@@ -65,7 +79,7 @@ private fun ReceiptDocument(item: JSONObject, invoice: (String) -> Unit) {
             TextButton(onClick = { invoice(id) }) { Text(stringResource(R.string.receipt_suggested_invoice)) }
         }
     }
-    MoneyFact(R.string.fee_allocated, item.getLong("appliedMinor"), currency)
+    if (staff) MoneyFact(R.string.fee_allocated, item.getLong("appliedMinor"), currency)
     item.optJSONArray("refunds")?.let { refunds ->
         for (index in 0 until refunds.length()) {
             val refund = refunds.getJSONObject(index)

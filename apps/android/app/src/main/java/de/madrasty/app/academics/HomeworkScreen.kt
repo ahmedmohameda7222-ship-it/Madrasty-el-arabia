@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +41,11 @@ import de.madrasty.app.school.timetableObject
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.PolishDetailHeader
+import de.madrasty.app.ui.PolishGroup
+import de.madrasty.app.ui.PolishEditor
+import de.madrasty.app.ui.PolishDateField
+import de.madrasty.app.ui.PolishRow
 import de.madrasty.app.ui.isolate
 import java.text.NumberFormat
 import java.util.Locale
@@ -60,8 +66,11 @@ fun HomeworkScreen(
     BackHandler(onBack=close)
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement=Arrangement.spacedBy(8.dp)){
-        TextButton(onClick=close){Text(stringResource(R.string.back))}
-        Text(stringResource(R.string.homework_title),style=MaterialTheme.typography.headlineMedium)
+        if (persona != Persona.Admin) PolishDetailHeader(R.string.homework_title, close)
+        else {
+            TextButton(onClick=close){Text(stringResource(R.string.back))}
+            Text(stringResource(R.string.homework_title),style=MaterialTheme.typography.headlineMedium)
+        }
         if(persona==Persona.Guardian)FamilyHomework(model,language,initialChild,initialWork,refresh,openLesson,openThread)
         else StaffHomework(model,language,initialWork,refresh,openLesson,openGrades)
     }
@@ -136,7 +145,8 @@ private fun HomeworkList(
     if(offeringId!=null&&offering.optBoolean("canPlan")){
         if(adding)HomeworkForm(model,offeringId,language,null,{adding=false}){id->
             work=id;adding=false;version++;saved=true
-        }else TextButton(onClick={adding=true}){Text(stringResource(R.string.homework_new))}
+        }else if(model.session?.actor?.persona == Persona.Teacher) Button(onClick={adding=true}){Text(stringResource(R.string.homework_new))}
+        else TextButton(onClick={adding=true}){Text(stringResource(R.string.homework_new))}
     }
     val suffix=when{
         child!=null -> "&childId=$child"
@@ -144,7 +154,14 @@ private fun HomeworkList(
         else -> ""
     }
     academicPages(model,"/academics/homework?limit=25$suffix",refresh+version){items->
-        items.forEach{item->
+        if(model.session?.actor?.persona != Persona.Admin && items.isNotEmpty()) PolishGroup {
+            items.forEachIndexed { index, item ->
+                if(index>0) HorizontalDivider(Modifier.padding(horizontal=16.dp))
+                PolishRow(title=isolate(item.getString("title")),
+                    subtitle=isolate(item.getString(if(language=="ar")"subjectNameAr" else "subjectNameDe"))+" · "+isolate(item.getString("dueOn")),
+                    onClick={work=item.getString("id");saved=false})
+            }
+        } else items.forEach{item->
             HorizontalDivider()
             TextButton(onClick={work=item.getString("id");saved=false}){Text(isolate(item.getString("title")))}
             Text(isolate(item.getString(if(language=="ar")"subjectNameAr" else "subjectNameDe"))+" · "+isolate(item.getString("dueOn")))
@@ -207,10 +224,17 @@ private fun HomeworkForm(model:IdentityViewModel,offering:String,language:String
     var lesson by remember{mutableStateOf(item?.string("lessonId"))}
     val base=remember{item?.getInt("revision")}
     val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
+    val teacher=model.session?.actor?.persona==Persona.Teacher
+    PolishEditor(teacher) {
     Field(R.string.homework_label,title){title=it.take(200)}
     AcademicLongField(R.string.homework_instructions,instructions,12000){instructions=it}
-    Field(R.string.homework_issued,issue){issue=it.take(10)}
-    Field(R.string.homework_due,due){due=it.take(10)}
+    if(teacher){
+        PolishDateField(R.string.homework_issued,issue){issue=it}
+        PolishDateField(R.string.homework_due,due){due=it}
+    }else{
+        Field(R.string.homework_issued,issue){issue=it.take(10)}
+        Field(R.string.homework_due,due){due=it.take(10)}
+    }
     Text(stringResource(R.string.homework_lesson))
     FilterChip(lesson==null,onClick={lesson=null},label={Text(stringResource(R.string.academic_no_plan))})
     val plans=academicPages(model,"/academics/lessons?offeringId=$offering&limit=20",0){items->
@@ -231,4 +255,5 @@ private fun HomeworkForm(model:IdentityViewModel,offering:String,language:String
         saved(output.getString("id"))
     }
     TextButton(onClick=cancel){Text(stringResource(R.string.cancel))}
+    }
 }

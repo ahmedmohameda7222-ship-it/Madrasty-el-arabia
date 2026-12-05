@@ -1,0 +1,333 @@
+import { randomUUID } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { expect, test, type Page, type Locator } from "@playwright/test";
+import { setUpCalendar } from "../fixtures/calendar";
+import { schoolClock as clock } from "../fixtures/clock";
+import { schoolFixtures } from "../fixtures/school";
+import { fixtureApi } from "../support/api";
+import { localOrigin } from "../support/target";
+
+test.use({
+  userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
+  viewport: { width: 390, height: 844 },
+  hasTouch: true,
+  reducedMotion: "reduce",
+  colorScheme: "light",
+});
+
+test("Teacher can open a homework roster and save zero without grading the second pupil", async ({ page, context, browserName }) => {
+  test.setTimeout(120_000);
+  const school = schoolFixtures();
+  try {
+    await school.seed();
+    const { offering, ids } = await setUpCalendar(school, await school.bearer("admin", "admin"));
+    const token = await school.bearer("teacher", "teacher");
+    const title = "QA mobile grading " + randomUUID().slice(0, 8);
+    const work = (await fixtureApi(school, "/academics/homework", {
+      token, persona: "teacher", method: "POST", key: randomUUID(), status: 201,
+      body: { offeringId: offering.offeringId, title, instructions: "QA mobile grading", lessonId: null, issuedOn: clock.day, dueOn: clock.homeworkDue },
+    })).payload.data;
+    await context.addCookies([
+      { name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" },
+      { name: "madrasty-csrf", value: randomUUID().replaceAll("-", "") + randomUUID().replaceAll("-", ""), url: localOrigin, sameSite: "Lax" },
+    ]);
+    await page.goto("/de/school/more/grading");
+    await expect(page.getByRole("button", { name: new RegExp(title) })).toBeVisible({ timeout: 25_000 });
+    await page.getByRole("button", { name: new RegExp(title) }).click();
+    const scores = page.getByRole("textbox", { name: /Punkte von 20/ });
+    await expect(scores).toHaveCount(2, { timeout: 25_000 });
+    const pupilRow=page.locator(".teacher-gradebook-entry").filter({hasText:"MA-000001"});
+    const name=await pupilRow.locator(".teacher-gradebook-pupil").boundingBox();
+    const rowBounds=await pupilRow.boundingBox();
+    expect(name!.width,"long pupil name has the full row").toBeGreaterThanOrEqual(rowBounds!.width-1);
+    const scoreEnds=await scores.evaluateAll(nodes=>nodes.map(node=>Math.round(node.getBoundingClientRect().right)));
+    expect(new Set(scoreEnds).size,"score fields share a trailing rail").toBe(1);
+    const stage = process.env.POLISH_CAPTURE_STAGE;
+    if (stage === "before" || stage === "after") {
+      const directory = `qa-artifacts/parent-teacher-polish/teacher/ios-${browserName}/de/light`;
+      mkdirSync(directory, { recursive: true });
+      await page.screenshot({ path: `${directory}/grading-roster-${stage}.png`, animations: "disabled" });
+    }
+    const first = page.locator("li").filter({ hasText: "MA-000001" }).getByRole("textbox", { name: /Punkte von 20/ });
+    expect((await first.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await first.fill("0");
+    const save = page.getByRole("button", { name: /Ausgewählte Punkte speichern.*1/ });
+    await expect(save).toBeEnabled();
+    if (stage === "before" || stage === "after") {
+      const directory = `qa-artifacts/parent-teacher-polish/teacher/ios-${browserName}/de/light`;
+      await expect(first).toBeFocused();
+      await page.screenshot({ path: `${directory}/grading-focused-score-${stage}.png`, animations: "disabled" });
+      await save.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${directory}/grading-save-ready-${stage}.png`, animations: "disabled" });
+    }
+    await save.click();
+    await expect(page.getByRole("status").filter({ hasText: "Bewertung gespeichert." })).toBeVisible({ timeout: 20_000 });
+    const roster = (await fixtureApi(school, `/academics/homework/${work.id}/grades`, { token })).payload.data;
+    expect(roster.find((row: { studentId: string }) => row.studentId === ids.ahmed)?.score).toBe(0);
+    expect(roster.find((row: { studentId: string }) => row.studentId === ids.omar)?.score).toBeNull();
+    if (stage === "before" || stage === "after") {
+      await page.getByRole("status").filter({ hasText: "Bewertung gespeichert." }).scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `qa-artifacts/parent-teacher-polish/teacher/ios-${browserName}/de/light/grading-saved-${stage}.png`, animations: "disabled" });
+    }
+    await page.getByRole("button", { name: "Zurück zur Übersicht" }).click();
+    await expect(page.getByRole("button", { name: new RegExp(title) })).toBeVisible();
+  } finally {
+    await school.close();
+  }
+});
+
+test("Teacher iPhone homework and grading show one operable class picker", async ({ context }) => {
+  test.setTimeout(120_000);
+  const school = schoolFixtures();
+  try {
+    await school.seed();
+    await setUpCalendar(school, await school.bearer("admin", "admin"));
+    await context.addCookies([{ name: "madrasty-session", value: await school.bearer("teacher", "teacher"), url: localOrigin, httpOnly: true, sameSite: "Lax" }]);
+    for (const [locale, route, label] of [
+      ["ar", "grading", "الفصل"], ["ar", "homework", "المادة والفصل والسنة"],
+      ["de", "grading", "Klasse"], ["de", "homework", "Fach, Klasse und Schuljahr"],
+    ]) {
+      const page = await context.newPage();
+      try {
+        await page.setViewportSize({ width: 320, height: 700 });
+        await page.goto(`/${locale}/school/more/${route}`);
+        const select = page.getByRole("combobox", { name: label, exact: true });
+        await expect(select).toBeVisible({ timeout: 25_000 });
+        await expect(select).toHaveCSS("opacity", "0");
+        const value = select.locator("xpath=following-sibling::*");
+        await expect(value).toBeVisible();
+        expect((await select.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        await select.click({ trial: true });
+        if (route === "grading") {
+          const classroom = await select.locator("option").nth(1).getAttribute("value");
+          expect(classroom).toBeTruthy();
+          await select.selectOption(classroom!);
+          await expect(page).toHaveURL(new RegExp(`class=${classroom}`));
+          await expect(value).toContainText("QA_A");
+        }
+      } finally {
+        await page.close();
+      }
+    }
+  } finally {
+    await school.close();
+  }
+});
+
+test("Teacher offering selectors show the selected context at 320px", async ({ context }) => {
+  test.setTimeout(120_000);
+  const school = schoolFixtures();
+  try {
+    await school.seed();
+    await setUpCalendar(school, await school.bearer("admin", "admin"));
+    const token = await school.bearer("teacher", "teacher");
+    await context.addCookies([
+      { name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" },
+    ]);
+
+    for (const [route, label] of [["academics", "Fach, Klasse und Schuljahr"], ["curriculum", "Klasse und Schuljahr"]]) {
+      const page = await context.newPage();
+      await page.setViewportSize({ width: 320, height: 700 });
+      try {
+        await page.goto(`/de/school/more/${route}`);
+        const select = page.getByRole("combobox", { name: label, exact: true });
+        await expect(select).toBeVisible({ timeout: 25_000 });
+        const selected = await select.evaluate(element => (element as HTMLSelectElement).selectedOptions[0].textContent);
+        const fullValue = select.locator("xpath=following-sibling::*").filter({ hasText: selected ?? "" });
+        await expect(fullValue).toBeVisible();
+        expect((await select.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        expect(await fullValue.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+        const layout = await page.getByRole("main").evaluate(element => {
+          const box = element.getBoundingClientRect();
+          return { overflow: element.scrollWidth - element.clientWidth, offenders: Array.from(element.querySelectorAll("*")).filter(node => { const r = node.getBoundingClientRect(); return r.width > 0 && (r.right > box.right + 1 || r.left < box.left - 1); }).slice(0, 12).map(node => ({ tag: node.tagName, className: node.getAttribute("class"), text: node.textContent?.slice(0, 80) })) };
+        });
+        expect(layout.overflow, `${route} overflows at 320px: ${JSON.stringify(layout.offenders)}`).toBeLessThanOrEqual(1);
+      } finally {
+        await page.close();
+      }
+    }
+  } finally {
+    await school.close();
+  }
+});
+
+
+// Current-head authenticated visual evidence, using only the isolated school fixture.
+// Capture a visible, settled target rather than counting a loading screen as evidence.
+async function expectReadablePublishAction(button:Locator) {
+  await expect(button).toBeEnabled();
+  const palette=await button.evaluate(el=>{
+    const token=document.createElement("span");
+    token.style.backgroundColor="var(--primary)";
+    token.style.color="var(--on-primary)";
+    el.appendChild(token);
+    const expected=getComputedStyle(token);
+    const actual=getComputedStyle(el);
+    const result={actual:[actual.backgroundColor,actual.color],expected:[expected.backgroundColor,expected.color]};
+    token.remove();
+    return result;
+  });
+  expect(palette.actual,"publication confirmation must retain its primary foreground and background").toEqual(palette.expected);
+  expect(palette.actual[0],"foreground and background cannot be identical").not.toBe(palette.actual[1]);
+  expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+}
+
+async function captureAcademicState(page:Page, browserName:string, role:"teacher"|"guardian", locale:"de"|"ar", theme:"light"|"dark", state:string, target:Locator) {
+  await expect(target).toBeVisible({timeout:25_000});
+  await expect(page.getByRole("main").locator("[data-async-state=loading]")).toHaveCount(0,{timeout:25_000});
+  await target.scrollIntoViewIfNeeded();
+  expect(await page.getByRole("main").evaluate(el=>el.scrollWidth-el.clientWidth),state).toBeLessThanOrEqual(1);
+  if(process.env.POLISH_CAPTURE_STAGE!=="after")return;
+  const directory=`qa-artifacts/parent-teacher-polish/${role}/ios-${browserName}/${locale}/${theme}`;
+  mkdirSync(directory,{recursive:true});
+  await page.screenshot({path:`${directory}/${state}-after.png`,animations:"disabled"});
+}
+
+test("Teacher exam editing and reviewed publication remain separate from Parent result visibility",async({page,context,browserName})=>{
+  test.setTimeout(180_000);
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    const {offering,ids}=await setUpCalendar(school,await school.bearer("admin","admin"));
+    const teacher=await school.bearer("teacher","teacher"),parent=await school.bearer("guardian-ar","guardian");
+    const title="QA oral exam "+randomUUID().slice(0,8),updatedTitle=title+" updated";
+    const created=(await fixtureApi(school,"/academics/exams",{token:teacher,persona:"teacher",method:"POST",key:randomUUID(),status:201,body:{offeringId:offering.offeringId,date:clock.day,time:"11:00",kind:"oral",title,maxScore:25}})).payload.data;
+    const root=`/academics/exams/${created.id}`,family=`${root}?childId=${ids.ahmed}`;
+    await context.addCookies([{name:"madrasty-session",value:teacher,url:localOrigin,httpOnly:true,sameSite:"Lax"},{name:"madrasty-csrf",value:randomUUID().replaceAll("-","")+randomUUID().replaceAll("-",""),url:localOrigin,sameSite:"Lax"}]);
+    await page.goto(`/de/school/more/exams?exam=${created.id}`);
+    await expect(page.getByRole("heading",{name:title,exact:true})).toBeVisible({timeout:25_000});
+    await page.getByRole("button",{name:"Prüfung bearbeiten",exact:true}).click();
+    const editor=page.getByRole("textbox",{name:"Prüfungstitel",exact:true});
+    await editor.fill(updatedTitle);
+    await captureAcademicState(page,browserName,"teacher","de","light","exam-edit",editor);
+    await page.getByRole("button",{name:"Speichern",exact:true}).click();
+    await expect(page.getByRole("heading",{name:updatedTitle,exact:true})).toBeVisible({timeout:25_000});
+    await fixtureApi(school,family,{token:parent,status:404});
+    await page.getByRole("button",{name:"Termin ankündigen",exact:true}).click();
+    await page.getByRole("button",{name:"Ankündigung prüfen",exact:true}).click();
+    const announce=page.getByRole("button",{name:"Ankündigung bestätigen",exact:true});
+    await expectReadablePublishAction(announce);
+    await captureAcademicState(page,browserName,"teacher","de","light","exam-announcement-review",announce);
+    await fixtureApi(school,family,{token:parent,status:404});
+    await announce.click();
+    await expect(page.getByRole("status").filter({hasText:"Termin veröffentlicht."})).toBeVisible({timeout:25_000});
+    await page.getByRole("button",{name:"Prüfungspunkte",exact:true}).click();
+    const pupil=page.locator(".teacher-academic-work .group-list > li").filter({hasText:"MA-000001"});
+    const mark=pupil.getByRole("button",{name:"Punktzahl erfassen",exact:true});
+    await expect(mark).toBeVisible({timeout:25_000});
+    await mark.click();
+    const input=pupil.locator('input[inputmode=decimal]');
+    await input.fill("0");
+    await captureAcademicState(page,browserName,"teacher","de","light","exam-mark-editor",input);
+    await pupil.getByRole("button",{name:"Speichern",exact:true}).click();
+    await expect(page.getByRole("status").filter({hasText:"Punktzahl gespeichert."})).toBeVisible({timeout:25_000});
+    expect((await fixtureApi(school,family,{token:parent})).payload.data.resultScore).toBeNull();
+    await pupil.getByRole("checkbox",{name:"Für Veröffentlichung auswählen",exact:true}).check();
+    await page.getByRole("button",{name:/Ausgewählte Ergebnisse prüfen/}).click();
+    const publish=page.getByRole("button",{name:"Ergebnisse veröffentlichen",exact:true});
+    await expectReadablePublishAction(publish);
+    await captureAcademicState(page,browserName,"teacher","de","light","exam-result-review",publish);
+    expect((await fixtureApi(school,family,{token:parent})).payload.data.resultScore).toBeNull();
+    await publish.click();
+    await expect(page.getByRole("status").filter({hasText:"Ausgewählte Ergebnisse veröffentlicht."})).toBeVisible({timeout:25_000});
+    expect((await fixtureApi(school,family,{token:parent})).payload.data.resultScore).toBe(0);
+    const marks=(await fixtureApi(school,`${root}/marks`,{token:teacher})).payload.data;
+    expect(marks.find((entry:{studentId:string})=>entry.studentId===ids.omar)?.score).toBeNull();
+    await context.addCookies([{name:"madrasty-session",value:parent,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    const familyPage=await context.newPage();
+    try{
+      await familyPage.emulateMedia({colorScheme:"dark"});
+      await familyPage.goto(`/ar/school/more/exams?child=${ids.ahmed}&exam=${created.id}`);
+      await expect(familyPage.locator("html")).toHaveAttribute("dir","rtl");
+      const result=familyPage.getByRole("heading",{name:"النتيجة المنشورة",exact:true});
+      await captureAcademicState(familyPage,browserName,"guardian","ar","dark","exam-published-result",result);
+      const points=new Intl.NumberFormat("ar");
+      await expect(familyPage.locator(".guardian-academic-detail")).toContainText(`${points.format(0)} / ${points.format(25)}`);
+      await expect(familyPage.getByRole("heading",{name:updatedTitle,exact:true})).toBeVisible();
+    }finally{await familyPage.close();}
+  }finally{await school.close();}
+});
+
+test("Teacher homework and evaluation editors keep saved content and explicit publish confirmation",async({page,context,browserName})=>{
+  test.setTimeout(180_000);
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    const {offering,ids}=await setUpCalendar(school,await school.bearer("admin","admin"));
+    const teacher=await school.bearer("teacher","teacher"),parent=await school.bearer("guardian-ar","guardian");
+    const workTitle="QA homework "+randomUUID().slice(0,8),evaluationTitle="QA evaluation "+randomUUID().slice(0,8);
+    const write=(body:unknown)=>({token:teacher,persona:"teacher" as const,method:"POST" as const,key:randomUUID(),status:201,body});
+    const work=(await fixtureApi(school,"/academics/homework",write({offeringId:offering.offeringId,title:workTitle,instructions:"QA synthetic assignment",lessonId:null,issuedOn:clock.day,dueOn:clock.homeworkDue}))).payload.data;
+    const evaluation=(await fixtureApi(school,"/academics/evaluations",write({offeringId:offering.offeringId,studentId:ids.ahmed,title:evaluationTitle,strengths:"QA original strengths",improvements:"",participation:4,understanding:5,preparation:3,periodStart:clock.startsOn,periodEnd:clock.day}))).payload.data;
+    await context.addCookies([{name:"madrasty-session",value:teacher,url:localOrigin,httpOnly:true,sameSite:"Lax"},{name:"madrasty-csrf",value:randomUUID().replaceAll("-","")+randomUUID().replaceAll("-",""),url:localOrigin,sameSite:"Lax"}]);
+    await page.goto(`/de/school/more/homework?work=${work.id}`);
+    await expect(page.getByRole("heading",{name:workTitle,exact:true})).toBeVisible({timeout:25_000});
+    await page.getByRole("button",{name:"Hausaufgabe bearbeiten",exact:true}).click();
+    const instructions=page.getByRole("textbox",{name:"Aufgabenstellung",exact:true});
+    await instructions.fill("QA updated synthetic assignment");
+    await captureAcademicState(page,browserName,"teacher","de","light","homework-edit",instructions);
+    await page.getByRole("button",{name:"Hausaufgabe speichern",exact:true}).click();
+    await expect(page.getByRole("status").filter({hasText:"Hausaufgabe gespeichert."})).toBeVisible({timeout:25_000});
+    expect((await fixtureApi(school,`/academics/homework/${work.id}?childId=${ids.ahmed}`,{token:parent})).payload.data.instructions).toBe("QA updated synthetic assignment");
+    // These are independent editor workflows. Keep their documents separate so a
+    // WebKit development-server reload of the completed homework page cannot
+    // supersede the evaluation navigation. Verify the saved UI before closing it.
+    await expect(page.getByText("QA updated synthetic assignment",{exact:true})).toBeVisible({timeout:25_000});
+    const evaluationPage=await context.newPage();
+    try{
+    await evaluationPage.goto(`/de/school/more/evaluations?evaluation=${evaluation.id}`);
+    await expect(evaluationPage.getByRole("heading",{name:evaluationTitle,exact:true})).toBeVisible({timeout:25_000});
+    await evaluationPage.getByRole("button",{name:"Entwurf bearbeiten",exact:true}).click();
+    const participation=evaluationPage.getByRole("combobox",{name:"Mitarbeit",exact:true});
+    await participation.selectOption("5");
+    await evaluationPage.getByRole("textbox",{name:"Stärken",exact:true}).fill("QA reviewed strengths");
+    await captureAcademicState(evaluationPage,browserName,"teacher","de","light","evaluation-rating-selected",participation);
+    // Reproduce the stale snapshot race deterministically: hold only the real
+    // post-save detail GET, not the PATCH or its authorization/result.
+    let releaseRead!:()=>void;
+    const readGate=new Promise<void>(resolve=>{releaseRead=resolve;});
+    const detailRoute=`**/api/v1/academics/evaluations/${evaluation.id}`;
+    await evaluationPage.route(detailRoute,async route=>{
+      if(route.request().method()==="GET")await readGate;
+      await route.continue();
+    });
+    const review=evaluationPage.getByRole("button",{name:"Veröffentlichung prüfen",exact:true});
+    try{
+      await evaluationPage.getByRole("button",{name:"Entwurf speichern",exact:true}).click();
+      await expect(evaluationPage.getByRole("status").filter({hasText:"Beurteilung gespeichert."})).toBeVisible({timeout:25_000});
+      await expect(review).toBeDisabled();
+    }finally{releaseRead();}
+    await expect(review).toBeEnabled({timeout:25_000});
+    await review.click();
+    const reviewPanel=evaluationPage.locator("form.notice").filter({has: evaluationPage.getByRole("heading",{name:"Veröffentlichung prüfen",exact:true})});
+    await expect(reviewPanel.getByText("QA reviewed strengths",{exact:true})).toBeVisible();
+    await expect(reviewPanel.getByText("5 / 5",{exact:true})).toHaveCount(2);
+    await expect(reviewPanel.getByText("QA original strengths",{exact:true})).toHaveCount(0);
+    const publish=evaluationPage.getByRole("button",{name:"Beurteilung veröffentlichen",exact:true});
+    await expectReadablePublishAction(publish);
+    await captureAcademicState(evaluationPage,browserName,"teacher","de","light","evaluation-publication-review",publish);
+    const report=`/academics/reports/students/${ids.ahmed}?from=${clock.startsOn}&to=${clock.day}`;
+    expect((await fixtureApi(school,report,{token:parent})).payload.data.sources.some((entry:{resourceId:string})=>entry.resourceId===evaluation.id)).toBe(false);
+    await publish.click({timeout:15_000});
+    await expect(evaluationPage.getByRole("status").filter({hasText:"Beurteilung veröffentlicht."})).toBeVisible({timeout:25_000});
+    const result=(await fixtureApi(school,`/academics/evaluations/${evaluation.id}?childId=${ids.ahmed}`,{token:parent})).payload.data;
+    expect(result.participation).toBe(5);
+    expect(result.strengths).toBe("QA reviewed strengths");
+    }finally{await evaluationPage.close();}
+    await context.addCookies([{name:"madrasty-session",value:parent,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    const familyPage=await context.newPage();
+    try{
+      await familyPage.emulateMedia({colorScheme:"dark"});
+      await familyPage.goto(`/ar/school/more/evaluations?child=${ids.ahmed}&evaluation=${evaluation.id}`);
+      await captureAcademicState(familyPage,browserName,"guardian","ar","dark","evaluation-published",familyPage.getByText("QA reviewed strengths",{exact:true}));
+      await expect(familyPage.locator("html")).toHaveAttribute("dir","rtl");
+      await expect(familyPage.getByRole("heading",{name:evaluationTitle,exact:true})).toBeVisible();
+    }finally{await familyPage.close();}
+    const familyHomework=await context.newPage();
+    try{
+      await familyHomework.emulateMedia({colorScheme:"dark"});
+      await familyHomework.goto(`/ar/school/more/homework?child=${ids.ahmed}&work=${work.id}`);
+      await captureAcademicState(familyHomework,browserName,"guardian","ar","dark","homework-populated-detail",familyHomework.getByText("QA updated synthetic assignment",{exact:true}));
+    }finally{await familyHomework.close();}
+  }finally{await school.close();}
+});
