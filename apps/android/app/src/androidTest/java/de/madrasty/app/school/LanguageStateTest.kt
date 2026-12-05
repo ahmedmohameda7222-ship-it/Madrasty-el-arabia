@@ -16,9 +16,13 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.test.platform.app.InstrumentationRegistry
 import de.madrasty.app.R
+import de.madrasty.app.identity.AccountActions
 import de.madrasty.app.identity.IdentityViewModel
+import de.madrasty.app.identity.SchoolSession
 import de.madrasty.app.ui.InterfaceSettingsAction
 import de.madrasty.app.ui.InterfaceLanguageProvider
+import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.SchoolPartition
 import de.madrasty.app.ui.SchoolTheme
 import org.junit.Rule
 import org.junit.Test
@@ -41,6 +45,40 @@ class LanguageStateTest {
         compose.onNodeWithText("Gerätebenachrichtigungen").assertIsDisplayed()
         compose.onNodeWithText("العربية", substring = false).performClick()
         compose.onNodeWithText("إشعارات الجهاز").assertIsDisplayed()
+    }
+
+    @Test
+    fun signOutConfirmationUsesTheSelectedGermanInterfaceAndCanBeCancelled() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val app = instrumentation.targetContext.applicationContext as Application
+        val store = ViewModelStore()
+        lateinit var model: IdentityViewModel
+        instrumentation.runOnMainSync {
+            model = ViewModelProvider(store, ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+            model.open(null)
+        }
+        val session = SchoolSession(SchoolPartition("qa", "language", Persona.Guardian), listOf(Persona.Guardian), "aal1", "")
+        try {
+            compose.setContent {
+                InterfaceLanguageProvider("de", {}) {
+                    SchoolTheme(darkMode = false) {
+                        Surface { Column { AccountActions(model, session) } }
+                    }
+                }
+            }
+
+            compose.waitUntil(5_000) { !model.pending }
+            compose.onNodeWithText("Abmelden", substring = false).assertIsEnabled().performClick()
+            val message = compose.onNodeWithText("Ungesendete Entwürfe können verloren gehen. Möchten Sie sich abmelden?")
+            message.assertIsDisplayed()
+            compose.onNodeWithText("Fortfahren").assertIsDisplayed()
+            compose.onNodeWithText("Abbrechen").performClick()
+            message.assertDoesNotExist()
+            compose.onNodeWithText("Von allen Geräten abmelden", substring = false).performClick()
+            message.assertIsDisplayed()
+        } finally {
+            instrumentation.runOnMainSync { store.clear() }
+        }
     }
 
     @Test fun changingLanguagePreservesWizardStepAndEnteredData(){
