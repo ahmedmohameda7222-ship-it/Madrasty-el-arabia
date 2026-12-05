@@ -3,7 +3,6 @@ import { notFound, redirect } from "next/navigation";
 import { schoolDateSchema, type Locale } from "@madrasty/contracts";
 import { z } from "zod";
 import { mayUseMany } from "@/server/access/capabilities";
-import { DailyAttendance } from "@/features/attendance/DailySheet";
 import { webSchoolSession } from "@/server/identity/web-session";
 
 export default async function AttendanceReviewPage({params,searchParams}:{
@@ -11,16 +10,18 @@ export default async function AttendanceReviewPage({params,searchParams}:{
 }){
   const [{locale},query,session]=await Promise.all([presentationParams(params),searchParams,webSchoolSession()]);
   if(!session)redirect(`/${locale}/account/sign-in`);
-  const [attendance,academic]=await mayUseMany(session,["attendance.supervise","academics.supervise"]);
-  if(!attendance)notFound();
-  if(session.activePersona==="admin"){
-    if(!academic)notFound();
-    const selected=z.uuid().safeParse(query.class).data;
-    redirect(`/${locale}/school/more/oversight${selected?"?class="+selected:""}`);
+  const selected=z.uuid().safeParse(query.class).data;
+  if(session.activePersona==="teacher"){
+    // Teachers already have an assigned-class attendance workspace. Its API
+    // remains responsible for authorization; do not grant admin supervision.
+    const params=new URLSearchParams();
+    if(selected)params.set("class",selected);
+    const date=schoolDateSchema.safeParse(query.date).data;
+    if(date)params.set("date",date);
+    redirect(`/${locale}/school/attendance${params.size?"?"+params.toString():""}`);
   }
-  return <>
-    <h1>{locale==="ar"?"مراجعة الحضور":"Anwesenheit prüfen"}</h1>
-    <DailyAttendance locale={locale} initialClass={z.uuid().safeParse(query.class).data}
-      initialDate={schoolDateSchema.safeParse(query.date).data}/>
-  </>;
+  if(session.activePersona!=="admin")notFound();
+  const [attendance,academic]=await mayUseMany(session,["attendance.supervise","academics.supervise"]);
+  if(!attendance||!academic)notFound();
+  redirect(`/${locale}/school/more/oversight${selected?"?class="+selected:""}`);
 }

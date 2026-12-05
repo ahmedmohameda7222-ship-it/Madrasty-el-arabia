@@ -62,3 +62,23 @@ test("Admin legacy teacher editors redirect to official class monitoring",async(
     }
   }finally{await school.close();}
 });
+
+
+test("Teacher legacy attendance review opens the authorized primary workspace and keeps the date",async({page,context})=>{
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    const token=await school.bearer("teacher","teacher");
+    await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await page.goto("/de/school/more/attendance?date=2026-12-05");
+    await expect(page).toHaveURL(/\/de\/school\/attendance\?date=2026-12-05$/);
+    await expect(page.locator('.school-nav > a[href*="/school/attendance"]')).toHaveAttribute("aria-current","page");
+    await page.goto("/de/school/more");
+    const learning=page.locator("details.more-group").filter({hasText:"Unterricht und Anwesenheit"});
+    await learning.locator("summary").click();
+    const review=learning.getByRole("link",{name:"Anwesenheit prüfen",exact:true});
+    await expect(review).toHaveAttribute("href","/de/school/attendance");
+    await review.click();
+    await expect(page).toHaveURL(/\/de\/school\/attendance(?:\?.*)?$/);
+  }finally{await school.close();}
+});

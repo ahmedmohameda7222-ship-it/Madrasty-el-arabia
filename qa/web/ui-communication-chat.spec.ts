@@ -256,10 +256,13 @@ test("mobile chat composer keeps media actions collapsed until requested",async(
     await school.seed();
     const admin=await school.bearer("admin","admin");
     await setUpCalendar(school,admin);
-    const guardian=await school.bearer("guardian-de","guardian");
+    const guardian=await school.bearer("guardian-ar","guardian");
     const contacts=(await fixtureApi(school,"/directory",{token:guardian,persona:"guardian"})).payload.data;
     const target=contacts.find((c:{displayName:string})=>c.displayName==="يوسف عبد الرحمن محمود").target;
     const thread=(await fixtureApi(school,"/threads",{token:guardian,persona:"guardian",method:"POST",key:randomUUID(),body:{target}})).payload.data.threadId;
+    // This guardian/teacher pair is separate from the preceding chat fixtures.
+    const initialMessages=await fixtureApi(school,`/threads/${thread}/messages?limit=30`,{token:guardian,persona:"guardian"});
+    expect(initialMessages.payload.data,"empty-state fixture must really be empty").toEqual([]);
     await context.addCookies([{name:"madrasty-session",value:guardian,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
     for(const scenario of [
       {locale:"de",width:390,attach:"Anhang hinzufügen",voice:"Sprachnachricht aufnehmen",send:"Senden",permission:"Erlaube den Zugriff auf das Mikrofon",actions:["Foto auswählen","Foto aufnehmen","Audio aufnehmen"]},

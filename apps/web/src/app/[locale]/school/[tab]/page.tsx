@@ -70,10 +70,10 @@ export default async function SchoolPage({ params, searchParams }: {
       {tab === "children" && <Children locale={locale} initialChild={z.uuid().safeParse(search.child).data} />}
       {tab === "attendance" && session.activePersona === "teacher" && <DailyAttendance locale={locale} initialClass={z.uuid().safeParse(search.class).data} initialDate={schoolDateSchema.safeParse(search.date).data} />}
       {tab === "more" && <div className="more-index">
-        {(session.activePersona !== "admin" || calendar || academic || attendance) && <MoreGroup group="learning">
+        {(session.activePersona !== "admin" || calendar || academic || teacherInvites) && <MoreGroup group="learning">
           <summary>{groupedMenu && <Icon name="school"/>}{locale === "ar" ? "التعليم والحضور" : "Unterricht und Anwesenheit"}</summary>
           <div className="more-rows">
-            {session.activePersona==="admin" && (academic || attendance) &&
+            {session.activePersona==="admin" && (academic && attendance) &&
               <Link className="more-row" href={`/${locale}/school/more/oversight`}>
                 {locale==="ar"?"متابعة الفصول":"Klassen im Blick"}
               </Link>}
@@ -87,7 +87,7 @@ export default async function SchoolPage({ params, searchParams }: {
             {(calendar || academic || teacherInvites) && <Link className="more-row" href={`/${locale}/school/more/assignments`}>{locale === "ar" ? "المدرسون والإدارة" : "Lehrkräfte und Verwaltung"}</Link>}
             {(session.activePersona !== "admin" || calendar || academic) && <Link className="more-row"
               href={`/${locale}/school/more/timetable`}>{locale === "ar" ? "الجدول الأسبوعي" : "Wochenplan"}</Link>}
-            {session.activePersona==="teacher" && <Link className="more-row" href={`/${locale}/school/more/attendance`}>{locale === "ar" ? "مراجعة الحضور" : "Anwesenheit prüfen"}</Link>}
+            {session.activePersona==="teacher" && <Link className="more-row" href={`/${locale}/school/attendance`}>{locale === "ar" ? "مراجعة الحضور" : "Anwesenheit prüfen"}</Link>}
           </div></MoreGroup>}
         {(placement || calendar || academic || stopManager || session.activePersona==="guardian") && <MoreGroup group="admissions"><summary>{groupedMenu && <Icon name="students"/>}{locale==="ar"?"القيد وشؤون الطلبة":"Aufnahme und Schulverwaltung"}</summary><div className="more-rows">
             {(calendar || placement || academic) && <Link className="more-row" href={`/${locale}/school/more/classes`}>{locale === "ar" ? "الفصول وقيد الطلبة" : "Klassen und Einschreibungen"}</Link>}
