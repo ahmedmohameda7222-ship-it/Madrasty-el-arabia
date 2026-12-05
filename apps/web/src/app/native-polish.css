@@ -409,3 +409,11 @@
   .school-shell[data-persona="guardian"] .role-hero[data-persona="guardian"] img { max-inline-size: 24%; }
   .school-shell[data-persona="guardian"] .role-hero[data-persona="guardian"] .guardian-home-scope > button { border-radius: 24px; }
 }
+
+@media (max-width: 959px) {
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-academic-list { padding: 0; border: 0; background: transparent; }
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-academic-list .group-list { border-radius: 20px; }
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-academic-list .group-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 14px 16px; min-block-size: 56px; overflow-wrap: anywhere; }
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-academic-list .group-row > :first-child { font-weight: 650; color: var(--ink); }
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-academic-list .group-row > :not(:first-child) { font-size: .875rem; color: var(--muted); }
+}

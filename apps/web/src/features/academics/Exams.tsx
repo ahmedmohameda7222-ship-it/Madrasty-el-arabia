@@ -40,7 +40,7 @@ function ExamList({locale,scope,classId}:{locale:Locale;scope:AssessmentContext;
   const search=child?`&childId=${child}`:classId?`&classId=${classId}`:offering?`&offeringId=${offering.id}`:"";
   const page=useAcademicPage(`/academics/exams?limit=25${search}`,examRows,version+updated);
   const detail=useTimetableRead(id?`/academics/exams/${id}${child?`?childId=${child}`:""}`:null,examEntry,version+updated);
-  return <section className={teacher ? "auth-card auth-form teacher-academic-work" : "auth-card auth-form"}>
+  return <section className={teacher ? "auth-card auth-form teacher-academic-work" : child && !id ? "auth-card auth-form guardian-academic-list" : "auth-card auth-form"}>
     {notice&&<p role="status">{notice}</p>}
     {id?<>
       <button type="button" className="plain-button" onClick={()=>{setId(undefined);setNotice("");}}>{text.back}</button>

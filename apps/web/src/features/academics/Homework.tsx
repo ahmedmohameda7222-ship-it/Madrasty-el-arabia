@@ -93,7 +93,7 @@ function WorkList({locale,revision,initial,child,offering,canPlan}:{
   const detail=useTimetableRead(id?`/academics/homework/${id}${child?`?childId=${child}`:""}`:null,homeworkEntry,revision+changes);
   const page=useAcademicPage(`/academics/homework?limit=25${section}`,work,revision+changes);
   const saved=(key:string)=>{setChanges((n)=>n+1);setId(key);setCreate(false);setNotice(text.saved);};
-  return <section className={teacher ? "auth-card auth-form teacher-academic-work" : "auth-card auth-form"}>
+  return <section className={teacher ? "auth-card auth-form teacher-academic-work" : child && !id ? "auth-card auth-form guardian-academic-list" : "auth-card auth-form"}>
     {notice&&<p role="status">{notice}</p>}
     {id?<>
       <button className="plain-button" onClick={()=>{setId(undefined);setNotice("");}}>{text.back}</button>

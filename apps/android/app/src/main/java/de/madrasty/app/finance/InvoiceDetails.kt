@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -41,7 +42,7 @@ internal fun InvoiceDetails(
     model: IdentityViewModel, id: String?, student: String?, period: String?,
     open: (String) -> Unit, thread: (String) -> Unit, receipt: (String) -> Unit, payment: ((String) -> Unit)?, close: () -> Unit, issue: (() -> Unit)? = null,
 ) {
-    FinancePage(R.string.fee_invoices, close) {
+    FinancePage(R.string.fee_invoices, close, compact = model.session?.actor?.persona == Persona.Guardian) {
         if (id != null) {
             var refresh by remember(id) { mutableIntStateOf(0) }
             val details = academicRead("/finance/invoices/$id", model.attendanceNetworkRevision + refresh) { model.financeObject(it) }
@@ -128,20 +129,34 @@ private fun InvoiceDocument(model: IdentityViewModel, item: JSONObject, thread: 
     } else {
         FinanceBalanceCard(stringResource(R.string.fee_balance), balance)
     }
-    Text(isolate(item.getString("invoiceNumber")), style = MaterialTheme.typography.bodyMedium)
-    FinancePdfButton(model,"invoices",item.getString("id"),item.getString("invoiceNumber"))
-    Text(pupilFinanceLabel(item))
     val kind = if (item.getString("kind") == "monthly") R.string.fee_monthly else R.string.fee_manual
-    Text(isolate(item.getString("period")) + " · " + stringResource(kind))
-    Text(stringResource(R.string.fee_payer) + " · " + isolate(item.getString("payerName")))
-    if (!guardian) {
+    if (guardian) {
+        FinanceDocumentGroup {
+            SelectionContainer { Text(isolate(item.getString("invoiceNumber")), style = MaterialTheme.typography.titleMedium) }
+            SelectionContainer { Text(isolate(item.getString("studentNumber"))) }
+            Text(isolate(item.getString("period")) + " · " + stringResource(kind))
+            Text(stringResource(R.string.fee_payer) + " · " + isolate(item.getString("payerName")))
+            ConfirmedAt(item.getString("issuedAt"))
+            HorizontalDivider()
+            FeeLineSummary(item.financeRows("lines"), currency)
+            HorizontalDivider()
+            Text(stringResource(R.string.fee_total) + " · " + financeMoney(item.getLong("totalMinor"), currency), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.fee_allocated) + " · " + financeMoney(item.getLong("allocatedMinor"), currency))
+        }
+        FinancePdfButton(model,"invoices",item.getString("id"),item.getString("invoiceNumber"))
+    } else {
+        Text(isolate(item.getString("invoiceNumber")), style = MaterialTheme.typography.bodyMedium)
+        FinancePdfButton(model,"invoices",item.getString("id"),item.getString("invoiceNumber"))
+        Text(pupilFinanceLabel(item))
+        Text(isolate(item.getString("period")) + " · " + stringResource(kind))
+        Text(stringResource(R.string.fee_payer) + " · " + isolate(item.getString("payerName")))
         Text(due)
         Text(status)
+        ConfirmedAt(item.getString("issuedAt"))
+        FeeLineSummary(item.financeRows("lines"), currency)
+        Text(stringResource(R.string.fee_total) + " · " + financeMoney(item.getLong("totalMinor"), currency))
+        Text(stringResource(R.string.fee_allocated) + " · " + financeMoney(item.getLong("allocatedMinor"), currency))
     }
-    ConfirmedAt(item.getString("issuedAt"))
-    FeeLineSummary(item.financeRows("lines"), currency)
-    Text(stringResource(R.string.fee_total) + " · " + financeMoney(item.getLong("totalMinor"), currency))
-    Text(stringResource(R.string.fee_allocated) + " · " + financeMoney(item.getLong("allocatedMinor"), currency))
     item.optJSONObject("paymentInstructions")?.let { TransferDetails(it) }
     TextButton(onClick = { snapshot = !snapshot }) { Text(stringResource(R.string.fee_snapshot)) }
     if (snapshot) item.optJSONObject("issueInstructions")?.let { TransferDetails(it) }

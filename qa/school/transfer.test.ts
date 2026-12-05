@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { enrollmentSchema, rolloverPreviewSchema } from "../../packages/contracts/src/school/enrollments";
 import { setUpCalendar } from "../fixtures/calendar";
+import { schoolClock as clock } from "../fixtures/clock";
 import { schoolFixtures } from "../fixtures/school";
 import { fixtureApi } from "../support/api";
 
@@ -20,9 +21,11 @@ test("a dated transfer preserves the old class", async () => {
     const read = async () => enrollmentSchema.array().parse((await fixtureApi(school, historyPath, { token: admin })).payload.data);
     const original = (await read()).find((item) => item.classId === berry.id);
     assert.ok(original);
-    // Use a date strictly inside the enrollment so the original history is preserved.
-    const effectiveDate = shiftDays(original.effectiveFrom, 1);
-    assert.ok(effectiveDate < original.effectiveUntil);
+    // Keep the shared present-day roster unchanged for subsequent domain suites.
+    // The final day is still strictly inside the original enrollment and exercises the same transfer.
+    const effectiveDate = shiftDays(original.effectiveUntil, -1);
+    assert.ok(original.effectiveFrom < effectiveDate && effectiveDate < original.effectiveUntil);
+    assert.ok(clock.homeworkDue < effectiveDate);
     const reason = "Private synthetic transfer note";
     const action = { token: admin, persona: "admin", method: "POST", key: `${school.run}.transfer-other`,
       body: { effectiveDate, toClassId: apple.id, reason, revision: original.revision } } as const;

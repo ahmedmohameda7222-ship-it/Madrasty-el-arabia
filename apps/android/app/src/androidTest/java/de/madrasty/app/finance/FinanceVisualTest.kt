@@ -67,7 +67,7 @@ class FinanceVisualTest {
             ) {
                 SchoolTheme(darkMode = dark) {
                     Surface(color = MaterialTheme.colorScheme.background) {
-                        FinancePage(if (payer) R.string.finance_my_payments else R.string.fee_invoices, {}) {
+                        FinancePage(if (payer) R.string.finance_my_payments else R.string.fee_invoices, {}, compact = payer) {
                             if (payer) {
                                 FinancePayerSummary(listOf(JSONObject()
                                     .put("currency", "EUR")
