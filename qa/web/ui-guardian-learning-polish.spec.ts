@@ -68,6 +68,12 @@ test("Parent attendance history keeps the full child scope and filters inside a 
     await expect(scope).toHaveValue(ids.ahmed, { timeout: 20_000 });
     const main = page.getByRole("main");
     await expect(main.locator(".guardian-attendance-history")).toBeVisible({ timeout: 25_000 });
+    const heading=main.getByRole("heading",{name:"Anwesenheitsverlauf",exact:true});
+    await expect(heading).toBeVisible();
+    expect(await heading.evaluate(el=>{
+      const range=document.createRange();range.selectNodeContents(el);
+      return new Set(Array.from(range.getClientRects()).filter(rect=>rect.width>0&&rect.height>0).map(rect=>Math.round(rect.top))).size;
+    }),"normal-scale attendance heading must fit without an orphan").toBe(1);
     const stage = process.env.POLISH_CAPTURE_STAGE;
     if (stage === "before" || stage === "after") {
       const directory = `qa-artifacts/parent-teacher-polish/guardian/ios-${browserName}/de/light`;

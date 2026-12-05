@@ -31,6 +31,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import de.madrasty.app.R
 import de.madrasty.app.ui.SchoolTheme
+import de.madrasty.app.ui.MobileRoleTheme
 import de.madrasty.app.ui.SchoolShell
 import de.madrasty.app.ui.SchoolPartition
 import de.madrasty.app.ui.SchoolTab
@@ -224,7 +225,7 @@ class CommunicationVisualTest {
                         Column(Modifier.fillMaxSize().padding(16.dp)){
                             var typed by remember{mutableStateOf("")}
                             MediaComposer(model,"qa-thread",locked=false,consumed=null,onReady={},onBusy={}){recordVoice->
-                                ChatInputField(typed,true){typed=it}
+                                ChatInputField(typed,true,tonal=true){typed=it}
                                 ChatSendAction(typed.isNotBlank(),false,onRecord=recordVoice.takeIf{typed.isBlank()}){}
                             }
                         }
@@ -273,6 +274,7 @@ class CommunicationVisualTest {
             CompositionLocalProvider(LocalContext provides localized,LocalConfiguration provides localized.resources.configuration,
                 LocalActivityResultRegistryOwner provides registryOwner,LocalLayoutDirection provides if(ar)LayoutDirection.Rtl else LayoutDirection.Ltr){
                 SchoolTheme(darkMode=dark){
+                  MobileRoleTheme(if(ar) Persona.Guardian else Persona.Teacher) {
                     Surface(color=MaterialTheme.colorScheme.background){
                         Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                             Text(if(ar)"المحادثات" else "Chats",style=MaterialTheme.typography.headlineSmall)
@@ -286,6 +288,7 @@ class CommunicationVisualTest {
                             }
                         }
                     }
+                  }
                 }
             }
         }
@@ -295,6 +298,8 @@ class CommunicationVisualTest {
         compose.waitForIdle()
         val bitmap=compose.onRoot().captureToImage().asAndroidBitmap()
         assertTrue(bitmap.width>=640&&bitmap.height>=1000)
+        val expectedBackground=if(dark) 0xFF121212.toInt() else 0xFFF7F5EF.toInt()
+        assertTrue("Role-themed chat background must match the Parent/Teacher workspace",bitmap.getPixel(2,bitmap.height/2)==expectedBackground)
         val resolver=InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
         val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
             put(MediaStore.MediaColumns.DISPLAY_NAME,"communication-native-$language-${if(dark)"dark" else "light"}.png")

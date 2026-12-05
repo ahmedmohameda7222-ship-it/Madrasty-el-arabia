@@ -5,7 +5,6 @@ import {localOrigin} from "../support/target";
 import {fixtureApi} from "../support/api";
 for(const locale of ["de","ar"] as const)for(const width of [320,390,430])for(const colorScheme of ["light","dark"] as const){
  test(`family mobile ${locale} ${width} ${colorScheme}`,async({page,context})=>{
-  // This scenario includes creation, a full wizard, import, reloads and screenshots.
   test.setTimeout(120_000);
   const school=schoolFixtures();try{
    await school.seed();const token=await school.bearer("admin","admin");
@@ -27,9 +26,13 @@ for(const locale of ["de","ar"] as const)for(const width of [320,390,430])for(co
    expect(await page.locator(".family-profile-header h1").evaluate(el=>el.getBoundingClientRect().width)).toBeGreaterThan(width-130);
    await page.screenshot({path:prefix+"-profile.png",animations:"disabled"});
    await page.locator(".school-content").evaluate(el=>el.scrollTop=el.scrollHeight);await page.screenshot({path:prefix+"-profile-bottom.png",animations:"disabled"});
-   await page.goto(`/${locale}/school/students?add=family`);await expect(page.locator(".family-wizard")).toBeVisible();await noOverflow();await page.screenshot({path:prefix+"-wizard.png",animations:"disabled"});
+   const yearsReady=page.waitForResponse(response=>new URL(response.url()).pathname.endsWith("/school/years")&&response.ok());
+   await page.goto(`/${locale}/school/students?add=family`,{waitUntil:"domcontentloaded"});
+   await yearsReady;await expect(page.locator(".family-wizard")).toBeVisible();await noOverflow();await page.screenshot({path:prefix+"-wizard.png",animations:"disabled"});
    const next=page.getByRole("button",{name:locale==="ar"?"التالي":"Weiter",exact:true});
-   await page.getByRole("textbox",{name:locale==="ar"?"اسم الأسرة":"Familienname",exact:true}).fill(name+" New");await next.click();
+   const familyName=page.getByRole("textbox",{name:locale==="ar"?"اسم الأسرة":"Familienname",exact:true});
+   await familyName.fill(name+" New");await expect(familyName).toHaveValue(name+" New");await next.click();
+   await expect(page.locator(".family-step-track li[aria-current=step] span")).toHaveText("2");
    await page.locator('input[name="guardian1Name"]').fill("QA Adult");await noOverflow();await page.screenshot({path:prefix+"-guardian.png",animations:"disabled"});await next.click();
    await page.getByRole("textbox",{name:locale==="ar"?"الاسم":"Name",exact:true}).last().fill("QA Student");await noOverflow();await page.screenshot({path:prefix+"-child.png",animations:"disabled"});await next.click();
    await page.getByRole("combobox",{name:locale==="ar"?"الوصول إلى بيانات الطفل":"Zugang zum Kind",exact:true}).selectOption("approved");
@@ -54,11 +57,11 @@ for(const locale of ["de","ar"] as const)for(const width of [320,390,430])for(co
    await expect(importPage.locator(".family-import h2")).toHaveText(locale==="ar"?"مراجعة الصفوف":"Zeilen prüfen",{timeout:30000});await importNoOverflow();await expect(importPage.locator(".family-import-counts dd")).toHaveCount(6);
    expect(await importPage.locator(".family-import-confirm").evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
    await importPage.screenshot({path:prefix+"-import-review.png",animations:"disabled"});
-   await importPage.reload();await expect(importPage.locator(".family-import h2")).toHaveText(locale==="ar"?"مراجعة الصفوف":"Zeilen prüfen",{timeout:30000});
+   await importPage.reload({waitUntil:"domcontentloaded"});await expect(importPage.locator(".family-import h2")).toHaveText(locale==="ar"?"مراجعة الصفوف":"Zeilen prüfen",{timeout:30000});
    await importPage.getByRole("checkbox",{name:locale==="ar"?"راجعت روابط الطلاب وأولياء الأمور.":"Ich habe die Verknüpfungen geprüft."}).check();
    await importPage.getByRole("button",{name:locale==="ar"?"اعتماد الصفوف":"Zeilen übernehmen",exact:true}).click();
    await expect(importPage.locator(".family-import h2")).toHaveText(locale==="ar"?"نتيجة الاستيراد":"Importergebnis",{timeout:30000});await importNoOverflow();await expect(importPage.locator(".family-import-receipt dd")).toHaveText(["1","1","1"]);await importPage.screenshot({path:prefix+"-import-receipt.png",animations:"disabled"});
-   await importPage.reload();await expect(importPage.locator(".family-import h2")).toHaveText(locale==="ar"?"نتيجة الاستيراد":"Importergebnis",{timeout:30000});
+   await importPage.reload({waitUntil:"domcontentloaded"});await expect(importPage.locator(".family-import h2")).toHaveText(locale==="ar"?"نتيجة الاستيراد":"Importergebnis",{timeout:30000});
    }finally{await importPage.close();}
   }finally{await school.close();}
  });

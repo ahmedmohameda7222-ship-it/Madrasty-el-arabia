@@ -36,6 +36,12 @@ test("Teacher can open a homework roster and save zero without grading the secon
     await page.getByRole("button", { name: new RegExp(title) }).click();
     const scores = page.getByRole("textbox", { name: /Punkte von 20/ });
     await expect(scores).toHaveCount(2, { timeout: 25_000 });
+    const pupilRow=page.locator(".teacher-gradebook-entry").filter({hasText:"MA-000001"});
+    const name=await pupilRow.locator(".teacher-gradebook-pupil").boundingBox();
+    const rowBounds=await pupilRow.boundingBox();
+    expect(name!.width,"long pupil name has the full row").toBeGreaterThanOrEqual(rowBounds!.width-1);
+    const scoreEnds=await scores.evaluateAll(nodes=>nodes.map(node=>Math.round(node.getBoundingClientRect().right)));
+    expect(new Set(scoreEnds).size,"score fields share a trailing rail").toBe(1);
     const stage = process.env.POLISH_CAPTURE_STAGE;
     if (stage === "before" || stage === "after") {
       const directory = `qa-artifacts/parent-teacher-polish/teacher/ios-${browserName}/de/light`;

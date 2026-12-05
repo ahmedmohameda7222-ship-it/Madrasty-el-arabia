@@ -91,3 +91,28 @@
   .school-shell[data-persona="teacher"] .teacher-gradebook-entry > label { flex: 0 1 7rem; }
   .school-shell[data-persona="teacher"] .teacher-gradebook-entry > label > input { font-variant-numeric: tabular-nums; }
 }
+
+/* At phone widths give every pupil name the complete row, then align score controls
+   on a consistent trailing rail. At larger sizes retain the existing side-by-side layout. */
+@media (max-width: 430px) {
+  .school-shell[data-persona="teacher"] .teacher-gradebook-entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .school-shell[data-persona="teacher"] .teacher-gradebook-entry > label {
+    inline-size: min(100%, 8rem);
+    justify-self: end;
+    text-align: start;
+  }
+  .school-shell[data-persona="teacher"] .teacher-gradebook > .header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: start;
+    gap: 6px;
+  }
+  .school-shell[data-persona="teacher"] .teacher-gradebook > .header-actions > :is(a,button) {
+    flex: 1 1 8rem;
+    font-weight: 500;
+  }
+}

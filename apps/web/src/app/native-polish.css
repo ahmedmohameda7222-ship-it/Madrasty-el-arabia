@@ -443,3 +443,13 @@
     hyphens: auto;
   }
 }
+
+@media (max-width: 360px) {
+  /* German compound nouns must not leave a two-letter orphan at normal scale.
+     The rem size continues to follow the user's text scaling. */
+  .school-shell[data-persona="guardian"][data-platform="ios"] .school-content > h1:has(+ .guardian-attendance-filters) {
+    font-size: 1.3rem;
+    letter-spacing: -.025em;
+    hyphens: auto;
+  }
+}
