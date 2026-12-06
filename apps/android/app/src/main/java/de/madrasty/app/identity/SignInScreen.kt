@@ -237,13 +237,10 @@ class IdentityViewModel(application: Application) : AndroidViewModel(application
 
     fun attendanceNoticeStream(path: String, after: String?) = repository.attendanceNoticeStream(path,after)
 
-    suspend fun capabilities(): Set<String> {
-        val raw = schoolRequest("/auth/capabilities")
-        return decodeData(raw) { value ->
-            val keys = value as JSONArray
-            (0 until keys.length()).map(keys::getString).toSet()
-        }.data
-    }
+    internal suspend fun workspaceAccess(): SchoolCapabilityAccess =
+        decodeSchoolCapabilityAccess(schoolRequest("/auth/capabilities"))
+
+    suspend fun capabilities(): Set<String> = workspaceAccess().keys
     fun loadFactors() = run(R.string.auth_unavailable) {
         verifiedFactor = repository.verifiedFactor()
         factorsLoaded = true

@@ -50,6 +50,15 @@ for(const role of roles){
       if(role.supervision)await expect(page.getByRole("button",{name:new RegExp(apple.code)})).toBeVisible();
       if(role.finance&&role.route.endsWith("invoices"))await expect(page.getByText("Keine Rechnungen für diese Auswahl.",{exact:true})).toBeVisible();
       const options={token,persona:"admin" as const};
+      // Native clients use the same bearer-authenticated capability response.
+      // Keep the old data array and prove the root-only flag is independent.
+      const rootAccess=(await fixtureApi(school,"/auth/capabilities",{token:admin,persona:"admin"})).payload;
+      expect(rootAccess.data).toContain("access.manage");
+      expect(rootAccess.meta.mayManageStaffAccess).toBe(true);
+      const delegatedAccess=(await fixtureApi(school,"/auth/capabilities",options)).payload;
+      expect(Array.isArray(delegatedAccess.data)).toBe(true);
+      expect(delegatedAccess.meta.mayManageStaffAccess).toBe(false);
+      if(role.principal==="admin-two")expect(delegatedAccess.data).toContain("access.manage");
       for(const check of [
         {path:"/school/students?limit=100",allowed:role.students},
         {path:"/finance/invoices?limit=25",allowed:role.finance},
@@ -79,3 +88,20 @@ for(const role of roles){
     }finally{await school.close();}
   });
 }
+
+
+test("non-admin capability projection fails closed without changing the array contract",async()=>{
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    for(const entry of [{principal:"teacher",persona:"teacher"},{principal:"guardian-de",persona:"guardian"}] as const){
+      const token=await school.bearer(entry.principal,entry.persona);
+      const {payload}=await fixtureApi(school,"/auth/capabilities",{token,persona:entry.persona});
+      expect(payload.data).toEqual([]);
+      expect(payload.meta.mayManageStaffAccess).toBe(false);
+    }
+    const denied=await fixtureApi(school,"/auth/capabilities",{status:401});
+    expect(denied.payload.error.code).toBe("unauthenticated");
+    expect(denied.payload.data).toBeUndefined();
+  }finally{await school.close();}
+});

@@ -74,10 +74,13 @@ test("family reads coalesce only account-scoped initial GETs and keep explicit r
   const family=source("features/school/Families.tsx");
   const hook=family.slice(family.indexOf("function useRead<T>"),family.indexOf("function errorText"));
   assert.match(hook,/JSON\.stringify\(\[accountId,sessionId,persona,path\]\)/);
-  assert.match(hook,/generation===0\s*\? requestInitialRead\(scope,path,schema,persona,controller\.signal\)/);
+  assert.match(hook,/generation===0&&refresh===0\s*\? requestInitialRead\(scope,path,schema,persona,controller\.signal\)/);
   assert.match(hook,/requestApi\(path, schema, \{ signal: controller\.signal, headers:/);
   assert.match(hook,/result\?\.scope===scope/);
   assert.match(hook,/setGeneration\(value=>value\+1\)/);
+  assert.match(hook,/retainOnRefresh&&previous\?\.scope===scope&&previous\.data!==undefined/);
+  assert.match(hook,/setResult\(\{scope,error\}\)/);
+  assert.match(family,/refresh=\{available\.revision\?\?0\}/);
   // Opening a child's profile must still re-authorize the specific record.
-  assert.match(family,/useRead\(`\/me\/children\/\$\{id\}`, childSummarySchema\)/);
+  assert.match(family,/useRead\(`\/me\/children\/\$\{id\}`, childSummarySchema, true, refresh\)/);
 });

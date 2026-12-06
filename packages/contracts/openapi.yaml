@@ -293,7 +293,20 @@ paths:
           description: Accepted and scoped response
           content:
             application/json:
-              example: {"data":["school.manage"]}
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { type: string }
+                  meta:
+                    type: object
+                    properties:
+                      mayManageStaffAccess:
+                        type: boolean
+                        description: Current actor has the existing Hauptadmin authority to manage staff access. Missing is not authorized for UI purposes.
+              example: {"data":["school.manage"],"meta":{"mayManageStaffAccess":false}}
         default:
           $ref: '#/components/responses/AuthError'
   /staff/access-targets:
