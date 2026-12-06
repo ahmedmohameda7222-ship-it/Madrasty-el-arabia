@@ -70,13 +70,15 @@ jobs:
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
           QA_LAUNCH_ORIGIN=http://127.0.0.1:4300 node --test qa/identity/launch-http.test.mjs
           pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/performance/api-baseline.test.ts
-          pnpm qa:web --project=${{ matrix.browser }} ui-sign-in-errors.spec.ts ui-performance.spec.ts ui-navigation-pending.spec.ts ui-work-queues-ready.spec.ts ui-more-back.spec.ts role-pages.spec.ts
+          suite_status=0
+          pnpm qa:web --project=${{ matrix.browser }} --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/core" ui-sign-in-errors.spec.ts ui-performance.spec.ts ui-navigation-pending.spec.ts ui-work-queues-ready.spec.ts ui-more-back.spec.ts role-pages.spec.ts || suite_status=1
           if [[ "${{ matrix.browser }}" == "chromium" ]]; then
-            pnpm qa:web --project=chromium --timeout=120000 admin-mfa.spec.ts attendance-offline.spec.ts
+            pnpm qa:web --project=chromium --timeout=120000 --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/offline-and-mfa" admin-mfa.spec.ts attendance-offline.spec.ts || suite_status=1
           fi
           if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience') }}" == "true" ]]; then
-            POLISH_CAPTURE_STAGE=after pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 ui-guardian-learning-polish.spec.ts ui-parent-teacher-polish.spec.ts ui-teacher-academic-polish.spec.ts ui-teacher-attendance-polish.spec.ts ui-guardian-children.spec.ts ui-guardian-native-home.spec.ts ui-academic-empty.spec.ts
+            POLISH_CAPTURE_STAGE=after pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/expanded" ui-guardian-learning-polish.spec.ts ui-parent-teacher-polish.spec.ts ui-teacher-academic-polish.spec.ts ui-teacher-attendance-polish.spec.ts ui-guardian-children.spec.ts ui-guardian-native-home.spec.ts ui-academic-empty.spec.ts || suite_status=1
           fi
+          exit "$suite_status"
       - name: Print browser/server failure diagnostics
         if: failure()
         shell: bash

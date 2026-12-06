@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { schoolFixtures } from "../fixtures/school";
 import { localOrigin } from "../support/target";
+import { fixtureApi } from "../support/api";
 
 test("linked guardian child is explicit on first visit and switch updates the summary",async({page,context})=>{
   const school=schoolFixtures();
@@ -53,11 +54,15 @@ test("single linked child has context on German desktop",async({page,context})=>
 
 test("unlinked guardian receives an explanation and no create-child permission",async({page,context})=>{
   const school=schoolFixtures();
+  let cleanup: (()=>Promise<number>) | undefined;
   try {
     await school.seed();
-    const token=await school.bearer("guardian-de","guardian");
+    const isolated=await school.unlinkedGuardian();
+    cleanup=isolated.cleanup;
+    const token=isolated.token;
+    const {payload}=await fixtureApi(school,"/me/children?limit=100",{token,persona:"guardian"});
+    expect(payload.data).toEqual([]);
     await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
-    await page.route("**/api/v1/me/children?*",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({data:[]})}));
     await page.setViewportSize({width:320,height:700});
     await page.goto("/de/school/children");
     const empty=page.locator(".school-content [data-async-state='empty']");
@@ -66,7 +71,10 @@ test("unlinked guardian receives an explanation and no create-child permission",
     await expect(page.locator(".school-content h2 bdi")).toHaveCount(0);
     mkdirSync("qa-artifacts/ui-after",{recursive:true});
     await page.screenshot({path:"qa-artifacts/ui-after/UIX09-guardian-de-children-320-empty.png",animations:"disabled"});
-  } finally {await school.close();}
+  } finally {
+    try { await page.close(); if (cleanup) expect(await cleanup()).toBe(1); }
+    finally { await school.close(); }
+  }
 });
 
 test("invalid child deep link does not show another child's protected details",async({page,context})=>{

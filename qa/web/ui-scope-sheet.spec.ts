@@ -7,7 +7,7 @@ for(const scenario of [
   {actor:"guardian-ar",locale:"ar",route:"home",width:390},
   {actor:"guardian-de",locale:"de",route:"children",width:320},
 ] as const){
-  test(scenario.locale+" native scope sheet preserves modal, focus, repeat-open and reduced motion",async({page,context})=>{
+  test(scenario.locale+" native settings sheet preserves modal, focus, repeat-open and reduced motion",async({page,context})=>{
     const school=schoolFixtures();
     try{
       await school.seed();
@@ -15,11 +15,11 @@ for(const scenario of [
       await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
       await page.setViewportSize({width:scenario.width,height:844});
       await page.goto("/"+scenario.locale+"/school/"+scenario.route);
-      const trigger=page.locator(".school-content .auth-card > button.plain-button").first();
+      const trigger=page.getByRole("button",{name:scenario.locale==="ar"?"إعدادات التطبيق":"App-Einstellungen",exact:true});
       await expect(trigger).toBeVisible({timeout:30_000});
-      const dialog=page.locator(".school-content dialog.scope-sheet:not(.app-settings-sheet)");
+      const dialog=page.locator("dialog.scope-sheet.app-settings-sheet");
       await expect(dialog).toHaveCount(1);
-      await expect(page.locator("dialog.app-settings-sheet")).toHaveCount(1);
+      await expect(page.locator(".school-content dialog.scope-sheet")).toHaveCount(0);
       await expect(dialog).toBeAttached();
       await expect(dialog).not.toBeVisible();
       for(let attempt=0;attempt<2;attempt++){
@@ -45,19 +45,23 @@ for(const scenario of [
       await expect(dialog).toBeVisible();
       const motion=await dialog.evaluate(el=>({animation:getComputedStyle(el).animationName,transition:getComputedStyle(el).transitionDuration}));
       expect(motion.animation,"reduced motion does not force entrance animation").toBe("none");
-      const rows=dialog.locator("button.group-row");
-      await expect(rows.first()).toBeVisible();
-      await rows.last().click();
+      const active=dialog.getByRole("button",{name:scenario.locale==="ar"?"العربية":"Deutsch",exact:true});
+      await expect(active).toHaveAttribute("aria-pressed","true");
+      await active.click();
+      await expect(dialog).toBeVisible();
+      const close=dialog.getByRole("button",{name:scenario.locale==="ar"?"إغلاق":"Schließen",exact:true});
+      await close.click();
       await expect(dialog).toBeHidden();
       await expect(trigger).toBeFocused();
       mkdirSync("qa-artifacts/ui-after",{recursive:true});
       await trigger.click();
       await page.screenshot({path:"qa-artifacts/ui-after/UIX13-guardian-"+scenario.locale+"-"+scenario.route+"-"+scenario.width+"-sheet-open-reduced.png",animations:"disabled"});
       await expect(dialog).toBeVisible();
-      await dialog.locator("form[method='dialog'] button").click();
+      await close.click();
       await expect(dialog).toBeHidden();
       await expect(trigger).toBeFocused();
       await expect(page.locator("html")).toHaveAttribute("dir",scenario.locale==="ar"?"rtl":"ltr");
+      await expect(page).toHaveURL(`/${scenario.locale}/school/${scenario.route}`);
     }finally{await school.close();}
   });
 }

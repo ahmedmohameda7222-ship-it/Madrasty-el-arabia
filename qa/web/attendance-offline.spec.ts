@@ -62,3 +62,57 @@ test("desktop web reconnects one safe attendance edit and surfaces the conflicti
     await school.close();
   }
 });
+
+test("installed service worker separates Home connection failure from empty attendance and reconnects",async({page,context})=>{
+  test.setTimeout(120_000);
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    const teacher=await school.bearer("teacher","teacher");
+    await context.addCookies([
+      {name:"madrasty-session",value:teacher,url:localOrigin,httpOnly:true,sameSite:"Lax"},
+      {name:"madrasty-ui-locale",value:"de",url:localOrigin,sameSite:"Lax"},
+    ]);
+    await page.setViewportSize({width:390,height:844});
+    await page.goto("/ar/school/home");
+    await expect(page.locator(".school-nav")).toBeVisible({timeout:30_000});
+    await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller)),{timeout:30_000}).toBe(true);
+    const script=await page.evaluate(()=>navigator.serviceWorker.controller?.scriptURL);
+    expect(new URL(script!).pathname).toBe("/school-sw.js");
+    await context.setOffline(true);
+    await page.goto("/ar/school/home?qaOffline=1",{waitUntil:"domcontentloaded"});
+    await expect(page.getByRole("heading",{name:"Keine Verbindung zur Schule",exact:true})).toBeVisible();
+    await expect(page.locator("#attendance-offline")).toHaveCount(0);
+    await expect(page.locator("html")).toHaveAttribute("lang","de");
+    await expect(page.locator("html")).toHaveAttribute("dir","ltr");
+    await expect(page.getByRole("link",{name:"Zurück zur App"})).toHaveAttribute("href","/de/account/sign-in");
+    await Promise.all([page.waitForEvent("domcontentloaded"),page.getByRole("button",{name:"Erneut versuchen",exact:true}).click()]);
+    await expect(page.getByRole("heading",{name:"Keine Verbindung zur Schule",exact:true})).toBeVisible();
+    await page.goto("/de/school/attendance",{waitUntil:"domcontentloaded"});
+    await expect(page.getByRole("heading",{name:"Anwesenheitsentwürfe auf dem Gerät",exact:true})).toBeVisible();
+    await expect(page.getByText("Vor dem Anzeigen gespeicherter Listen ist eine Verbindung erforderlich.",{exact:true})).toBeVisible();
+    await expect(page.getByRole("button",{name:"Erneut versuchen",exact:true})).toBeVisible();
+    await page.getByRole("button",{name:"Zur Startseite",exact:true}).click();
+    await expect(page).toHaveURL(/\/de\/school\/home$/);
+    await expect(page.getByRole("heading",{name:"Keine Verbindung zur Schule",exact:true})).toBeVisible();
+    await context.addCookies([{name:"madrasty-ui-locale",value:"ar",url:localOrigin,sameSite:"Lax"}]);
+    await page.reload({waitUntil:"domcontentloaded"});
+    await expect(page.getByRole("heading",{name:"تعذّر الاتصال بالمدرسة",exact:true})).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("dir","rtl");
+    const cached=await page.evaluate(async()=>{
+      const names=await caches.keys();
+      const entries=await Promise.all(names.filter(n=>n.startsWith("madrasty-attendance-shell-")).map(async name=>(await (await caches.open(name)).keys()).map(request=>new URL(request.url).pathname)));
+      return entries.flat().sort();
+    });
+    expect(cached).toContain("/offline/connection.html");
+    expect(cached).toContain("/offline/attendance.html");
+    expect(cached.every(path=>path.startsWith("/offline/")||path==="/attendance-vault.mjs"||path==="/school-192.png")).toBe(true);
+    await context.setOffline(false);
+    await expect(page.locator(".school-nav")).toBeVisible({timeout:30_000});
+    await expect(page.locator("#connection-title")).toHaveCount(0);
+    await expect(page.locator("html")).toHaveAttribute("lang","ar");
+  }finally{
+    await context.setOffline(false);
+    await school.close();
+  }
+});

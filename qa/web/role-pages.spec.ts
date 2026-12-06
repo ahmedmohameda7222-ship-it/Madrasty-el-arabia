@@ -100,7 +100,7 @@ test("role switch cancellation preserves the current session; confirmation switc
     await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"},{name:"madrasty-csrf",value:"a".repeat(64),url:localOrigin,sameSite:"Lax"}]);
     await page.goto("/de/school/more");
     await page.locator("summary").getByText("Konto und Gerät",{exact:true}).click();
-    const selector=page.getByLabel("Rolle wechseln",{exact:true});
+    const selector=page.getByRole("combobox",{name:"Rolle wechseln",exact:true});
     await expect(selector).toHaveValue("guardian");
     let requests=0;
     page.on("request",request=>{if(new URL(request.url()).pathname==="/api/v1/auth/persona")requests++;});

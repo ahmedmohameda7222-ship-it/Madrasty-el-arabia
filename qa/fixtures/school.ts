@@ -87,11 +87,12 @@ export function schoolFixtures() {
     return removed.length;
   }
 
-  async function bearer(principal: Principal, persona: Persona) {
-    let tokens = await auth<Token>("/token?grant_type=password", "POST", { email: fixtureEmail(run, principal), password });
+  async function bearer(principal: Principal, persona: Persona, id = run) {
+    if (id !== run && id !== collisionRun) throw new Error("Session must belong to this isolated fixture.");
+    let tokens = await auth<Token>("/token?grant_type=password", "POST", { email: fixtureEmail(id, principal), password });
     if (persona === "admin") {
       // This enrolls only the synthetic local account; its secret stays in ignored local QA state.
-      const setupKey = new URL(`../.env.totp-${run}-${principal}`, import.meta.url);
+      const setupKey = new URL(`../.env.totp-${id}-${principal}`, import.meta.url);
       type Factor = { id: string; secret: string };
       const saved = await readFile(setupKey, "utf8").catch((error: NodeJS.ErrnoException) => {
         if (error.code !== "ENOENT") throw error;
@@ -123,6 +124,27 @@ export function schoolFixtures() {
     return tokens.access_token;
   }
 
+  // A genuinely unlinked guardian, in the disposable collision namespace only.
+  // Avoid a browser-intercepted list response that may be bypassed by a worker.
+  async function unlinkedGuardian() {
+    assert.deepEqual(await references(collisionRun), {}, "Expected unused collision namespace");
+    const principal = "guardian-de";
+    const user = await auth<{ id: string }>("/admin/users", "POST", {
+      email: fixtureEmail(collisionRun, principal), password, email_confirm: true,
+    }, service, true);
+    let seeded = false;
+    try {
+      await sql`select qa.seed_actor(${collisionRun}, ${principal}, ${user.id}::uuid)`;
+      seeded = true;
+      const token = await bearer(principal, "guardian", collisionRun);
+      return { token, cleanup: () => purgeUnused(collisionRun) };
+    } catch (error) {
+      if (seeded) await purgeUnused(collisionRun);
+      else await auth(`/admin/users/${user.id}`, "DELETE", undefined, service, true);
+      throw error;
+    }
+  }
+
   async function localMfa(principal: Principal) {
     const setupKey = new URL(`../.env.totp-${run}-${principal}`, import.meta.url);
     const { id, secret } = JSON.parse(await readFile(setupKey, "utf8")) as { id: string; secret: string };
@@ -140,7 +162,7 @@ export function schoolFixtures() {
     assert.match(row.start,/^\d{4}-\d{2}$/);
     return row.start;
   }
-  return { origin: target.origin, run, collisionRun, references, seed, purgeUnused, bearer, localMfa, expireSession, seedHistoricalBillingStart, password,
+  return { origin: target.origin, run, collisionRun, references, seed, purgeUnused, bearer, localMfa, expireSession, seedHistoricalBillingStart, unlinkedGuardian, password,
     close: () => sql.end() };
 }
 
