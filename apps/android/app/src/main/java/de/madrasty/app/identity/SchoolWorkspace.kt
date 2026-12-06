@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
 import de.madrasty.app.academics.CurriculumScreen
+import de.madrasty.app.academics.AdminClassMonitorScreen
 import de.madrasty.app.academics.AcademicReportScreen
 import de.madrasty.app.academics.ReportTarget
 import de.madrasty.app.academics.EvaluationScreen
@@ -140,6 +141,7 @@ internal sealed interface WorkspacePage {
     data class AttendanceHistory(val child:String?=null,val classId:String?=null,val rowId:String?=null) : WorkspacePage
     data object OfflineAttendance : WorkspacePage
     data class Excuse(val child: String,val date:String?=null) : WorkspacePage
+    data object AcademicMonitor : WorkspacePage
     data class Curriculum(val child:String?=null,val lesson:String?=null) : WorkspacePage
     data class Homework(val child:String?=null,val work:String?=null) : WorkspacePage
     data class Gradebook(val work:String?=null) : WorkspacePage
@@ -154,6 +156,12 @@ internal sealed interface WorkspacePage {
     data class Family(val student: String? = null,val guardian: String? = null,val link: String? = null,val addGuardian:Boolean = false) : WorkspacePage
     data object AdminTasks : WorkspacePage
     data class Queue(val selection: WorkQueueSelection) : WorkspacePage
+}
+
+private fun WorkspacePage.isLegacyAcademicPage()=when(this){
+    is WorkspacePage.Gradebook,is WorkspacePage.Homework,is WorkspacePage.Report,
+    is WorkspacePage.Exams,is WorkspacePage.Evaluations,is WorkspacePage.AcademicWork,is WorkspacePage.Curriculum->true
+    else->false
 }
 
 @Stable
@@ -243,6 +251,7 @@ private data class SchoolRights(val persona: Persona,val capabilities: SchoolCap
     val teacherInvites = "staff.invite" in keys
     val academic = "academics.supervise" in keys
     val attendance = "attendance.supervise" in keys
+    val monitor = persona==Persona.Admin && academic && attendance
     val access = persona == Persona.Admin && capabilities.mayManageStaffAccess
     val bank = "bank.configure" in keys
     val billing = "finance.issue" in keys
@@ -269,13 +278,14 @@ private data class SchoolRights(val persona: Persona,val capabilities: SchoolCap
         is WorkspacePage.Import,is WorkspacePage.Family -> students
         is WorkspacePage.Invitations -> students || teacherInvites
         WorkspacePage.AdminTasks, is WorkspacePage.Queue -> persona == Persona.Admin
-        is WorkspacePage.Gradebook -> persona==Persona.Teacher||academic
-        is WorkspacePage.Homework -> if(page.child!=null)persona==Persona.Guardian else persona!=Persona.Admin||academic
-        is WorkspacePage.Exams -> if(page.child!=null)persona==Persona.Guardian else persona!=Persona.Admin||academic
-        is WorkspacePage.Evaluations -> if(page.child!=null)persona==Persona.Guardian else persona!=Persona.Admin||academic
-        is WorkspacePage.Report -> persona!=Persona.Admin||academic
-        is WorkspacePage.AcademicWork -> if(page.child!=null)persona==Persona.Guardian else persona!=Persona.Admin||academic
-        is WorkspacePage.Curriculum -> if(page.child!=null)persona==Persona.Guardian else persona!=Persona.Admin||academic
+        WorkspacePage.AcademicMonitor -> monitor
+        is WorkspacePage.Gradebook -> persona==Persona.Teacher||monitor
+        is WorkspacePage.Homework -> if(page.child!=null)persona==Persona.Guardian else persona!=Persona.Admin||monitor
+        is WorkspacePage.Exams -> if(page.child!=null)persona==Persona.Guardian else persona!=Persona.Admin||monitor
+        is WorkspacePage.Evaluations -> if(page.child!=null)persona==Persona.Guardian else persona!=Persona.Admin||monitor
+        is WorkspacePage.Report -> persona!=Persona.Admin||monitor
+        is WorkspacePage.AcademicWork -> if(page.child!=null)persona==Persona.Guardian else persona!=Persona.Admin||monitor
+        is WorkspacePage.Curriculum -> if(page.child!=null)persona==Persona.Guardian else persona!=Persona.Admin||monitor
         is WorkspacePage.Timetable -> persona != Persona.Admin || school || academic
         is WorkspacePage.Excuse -> persona == Persona.Guardian
         else -> true
@@ -356,7 +366,10 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
             model.routeSchoolResource(null)
         }
     }
-    val page=state.page
+    val requestedPage=state.page
+    // Legacy administrative academic links use the same published-only monitor
+    // as the web application. Never mount a teacher mutation surface for Admin.
+    val page=if(session.actor.persona==Persona.Admin && requestedPage.isLegacyAcademicPage())WorkspacePage.AcademicMonitor else requestedPage
     if(!rights.allows(page)){
         BackHandler(onBack=state::back)
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp)) {
@@ -433,6 +446,7 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
             {child,date->state.open(WorkspacePage.Excuse(child,date))},state::openThread,state::back)
         WorkspacePage.OfflineAttendance -> OfflineAttendanceScreen(model,session,state::back)
         is WorkspacePage.Excuse -> FamilyExcuseScreen(model,page.child,page.date,state::back)
+        WorkspacePage.AcademicMonitor -> AdminClassMonitorScreen(model,close=state::back)
         is WorkspacePage.Exams -> ExamScreen(model,session.actor.persona,page.child,page.entry,state::back)
         is WorkspacePage.Evaluations -> EvaluationScreen(model,session.actor.persona,page.child,page.entry,state::back)
         is WorkspacePage.AcademicWork -> TeachingActivityScreen(model,session.actor.persona,page.child,page.activity,state::back)
@@ -542,6 +556,8 @@ private fun SchoolSettings(model:IdentityViewModel,session:SchoolSession,state:S
     }
     if(rights.persona!=Persona.Admin||rights.school||rights.students||rights.academic||rights.teacherInvites||rights.attendance){
         SettingsGroup(R.string.settings_group_school, polished) {
+            if(rights.monitor)OpenPage(state,WorkspacePage.AcademicMonitor,R.string.monitor_title,polished)
+            if(rights.persona!=Persona.Admin){
             if(rights.allows(WorkspacePage.Gradebook()))OpenPage(state,WorkspacePage.Gradebook(),R.string.gradebook_title,polished)
             if(rights.allows(WorkspacePage.Homework()))OpenPage(state,WorkspacePage.Homework(),R.string.homework_title,polished)
             if(rights.allows(WorkspacePage.Report()))OpenPage(state,WorkspacePage.Report(),R.string.report_title,polished)
@@ -549,6 +565,7 @@ private fun SchoolSettings(model:IdentityViewModel,session:SchoolSession,state:S
             if(rights.allows(WorkspacePage.Evaluations()))OpenPage(state,WorkspacePage.Evaluations(),R.string.evaluation_title,polished)
             if(rights.allows(WorkspacePage.AcademicWork()))OpenPage(state,WorkspacePage.AcademicWork(),R.string.academic_work,polished)
             if(rights.allows(WorkspacePage.Curriculum()))OpenPage(state,WorkspacePage.Curriculum(),R.string.curriculum_title,polished)
+            }
             if(rights.allows(WorkspacePage.Timetable()))OpenPage(state,WorkspacePage.Timetable(),R.string.timetable_title,polished)
             if(rights.school||rights.academic)OpenPage(state,WorkspacePage.Assignments(),R.string.staff_assignments,polished)
             if(rights.attendance)OpenPage(state,WorkspacePage.AttendanceReview(),R.string.attendance_review,polished)

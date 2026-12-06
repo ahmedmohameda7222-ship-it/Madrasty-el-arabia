@@ -1,0 +1,26 @@
+<resources>
+    <string name="monitor_title">متابعة الفصول</string>
+    <string name="monitor_read_only">عرض فقط · بيانات المدرسة الرسمية</string>
+    <string name="monitor_students">الطلبة</string>
+    <string name="monitor_attendance">الحضور</string>
+    <string name="monitor_exams">الامتحانات والدرجات</string>
+    <string name="monitor_homework">الواجبات</string>
+    <string name="monitor_activities">الأنشطة</string>
+    <string name="monitor_evaluations">التقييمات</string>
+    <string name="monitor_teaching">سجل الحصص</string>
+    <string name="monitor_student_profile">ملف الطالب</string>
+    <string name="monitor_teacher">المدرس</string>
+    <string name="monitor_no_teacher">لم يُعين مدرس</string>
+    <string name="monitor_student_count">الطلبة: %1$d</string>
+    <string name="monitor_year">السنة الدراسية</string>
+    <string name="monitor_search">ابحث عن فصل</string>
+    <string name="monitor_no_content">لا توجد معلومات منشورة</string>
+    <string name="monitor_no_result">لم تُنشر النتيجة</string>
+    <string name="monitor_published_count">نتائج منشورة: %1$d</string>
+    <string name="monitor_refresh">تحديث</string>
+    <string name="monitor_participation">المشاركة: %1$d/5</string>
+    <string name="monitor_understanding">الفهم: %1$d/5</string>
+    <string name="monitor_preparation">التحضير: %1$d/5</string>
+    <string name="monitor_strengths">نقاط القوة</string>
+    <string name="monitor_improvements">نقاط للتحسين</string>
+</resources>
