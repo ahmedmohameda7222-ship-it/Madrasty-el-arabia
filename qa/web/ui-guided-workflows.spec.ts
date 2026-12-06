@@ -1,3 +1,4 @@
+import {fixtureApi} from "../support/api";
 import { expect, test } from "@playwright/test";
 import { setUpCalendar } from "../fixtures/calendar";
 import { schoolFixtures } from "../fixtures/school";
@@ -131,8 +132,12 @@ test("the team workspace uses a dark compact directory and offers permanent-pass
         {timeout:20_000}));
       await classPage.goto(`/de/school/more/classes?year=${year.id}&class=${classroom.id}`);
       const [assignments,...otherReads]=await Promise.all(reads);
-      expect(assignments.status(),await assignments.text()).toBe(200);
-      expect((await assignments.json()).data.map((entry:{staffName:string})=>entry.staffName)).toContain(teacherName);
+      expect(assignments.status(),assignments.url()).toBe(200);
+      // WebKit can release the DevTools response body during a document reload.
+      // Assert the browser GET status, then independently read the persisted
+      // assignment through the same actual authorized application endpoint.
+      const persisted=await fixtureApi(school,`/school/classes/${classroom.id}/assignments`,{token,persona:"admin",status:200});
+      expect(persisted.payload.data.map((entry:{staffName:string})=>entry.staffName)).toContain(teacherName);
       for(const response of otherReads) expect(response.status(),response.url()).toBe(200);
       await expect(classPage.getByRole("heading",{name:"Lehrkräfte dieser Klasse"})).toBeVisible();
       await expect(classPage.getByRole("region",{name:"Lehrkräfte dieser Klasse"}).getByText(teacherName,{exact:true})).toBeVisible();
