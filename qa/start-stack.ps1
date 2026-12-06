@@ -58,6 +58,11 @@ if ($NativeAuthHttps) {
 }
 $config | Set-Content -LiteralPath (Join-Path $qaSupabase 'config.toml') -Encoding utf8NoBOM
 
+$hostedQa = $env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted' -and $env:RUNNER_OS -eq 'Linux' -and $env:LOCALAPPDATA -eq $env:RUNNER_TEMP
+if ($hostedQa) {
+  & node (Join-Path $PSScriptRoot 'readiness/runner-ports.mjs') diagnose
+  if ($LASTEXITCODE -ne 0) { throw 'Hosted fixture port diagnostic failed before startup.' }
+}
 $startLog = Join-Path $qaRoot 'start.log'
 supabase start --workdir $qaRoot --exclude 'studio,realtime,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta' *> $startLog
 if ($LASTEXITCODE -ne 0) {
@@ -74,6 +79,9 @@ if ($LASTEXITCODE -ne 0) {
   $found = @($categories.Keys | Where-Object { $raw -match $categories[$_] })
   if ($found.Count -gt 0) { Write-Warning ("Local QA startup category: " + ($found -join "; ")) }
   else { Write-Warning 'Local QA startup category: unclassified CLI failure' }
+  if ($hostedQa -and $found -contains 'port conflict') {
+    & node (Join-Path $PSScriptRoot 'readiness/runner-ports.mjs') diagnose $startLog
+  }
   throw "Local QA startup failed. Inspect $startLog privately."
 }
 

@@ -51,6 +51,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+      - name: Reserve isolated QA fixture ports before dependency and image downloads
+        env:
+          LOCALAPPDATA: ${{ runner.temp }}
+        run: node qa/readiness/runner-ports.mjs reserve
       - uses: supabase/setup-cli@v1
         with:
           version: "2.121.0"
@@ -112,6 +116,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Reserve isolated QA fixture ports before dependency and image downloads
+        env:
+          LOCALAPPDATA: ${{ runner.temp }}
+        run: node qa/readiness/runner-ports.mjs reserve
       - uses: supabase/setup-cli@v1
         with:
           version: '2.121.0'
@@ -146,6 +154,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+      - name: Reserve isolated QA fixture ports before dependency and image downloads
+        env:
+          LOCALAPPDATA: ${{ runner.temp }}
+        run: node qa/readiness/runner-ports.mjs reserve
       - uses: supabase/setup-cli@v1
         with:
           version: "2.121.0"

@@ -54,6 +54,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+      - name: Reserve isolated QA fixture ports before dependency and image downloads
+        env:
+          LOCALAPPDATA: ${{ runner.temp }}
+        run: node qa/readiness/runner-ports.mjs reserve
       - uses: supabase/setup-cli@v1
         with:
           version: "2.121.0"
@@ -107,6 +111,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+      - name: Reserve isolated QA fixture ports before dependency and image downloads
+        env:
+          LOCALAPPDATA: ${{ runner.temp }}
+        run: node qa/readiness/runner-ports.mjs reserve
       - uses: supabase/setup-cli@v1
         with:
           version: "2.121.0"
@@ -154,11 +162,18 @@ jobs:
           cp comparison-harness/qa/performance/navigation-probe.mjs qa/performance/navigation-probe.mjs
           cp comparison-harness/qa/performance/api-baseline.test.ts qa/performance/api-baseline.test.ts
           cp comparison-harness/qa/support/target.ts qa/support/target.ts
+          cp comparison-harness/qa/start-stack.ps1 qa/start-stack.ps1
+          mkdir -p qa/readiness
+          cp comparison-harness/qa/readiness/runner-ports.mjs qa/readiness/runner-ports.mjs
           rm -rf comparison-harness
           echo "Target application SHA: $(git rev-parse HEAD)"
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+      - name: Reserve isolated QA fixture ports before dependency and image downloads
+        env:
+          LOCALAPPDATA: ${{ runner.temp }}
+        run: node qa/readiness/runner-ports.mjs reserve
       - uses: supabase/setup-cli@v1
         with:
           version: "2.121.0"
@@ -201,6 +216,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+      - name: Reserve isolated QA fixture ports before dependency and image downloads
+        env:
+          LOCALAPPDATA: ${{ runner.temp }}
+        run: node qa/readiness/runner-ports.mjs reserve
       - uses: supabase/setup-cli@v1
         with:
           version: "2.121.0"
@@ -263,11 +282,18 @@ jobs:
           for file in qa/performance/production-bindings.mjs qa/performance/production-transport.mjs qa/performance/run-production.mjs qa/performance/api-baseline.test.ts qa/performance/navigation-probe.mjs qa/web/ui-performance.spec.ts qa/web/ui-production-session.spec.ts qa/web/ui-navigation-pending.spec.ts qa/web/ui-more-back.spec.ts qa/web/ui-family-management.spec.ts qa/web/ui-guardian-native-home.spec.ts qa/web/ui-guardian-children.spec.ts qa/support/target.ts qa/fixtures/school.ts qa/playwright.config.ts; do
             cp "comparison-harness/$file" "$file"
           done
+          cp comparison-harness/qa/start-stack.ps1 qa/start-stack.ps1
+          mkdir -p qa/readiness
+          cp comparison-harness/qa/readiness/runner-ports.mjs qa/readiness/runner-ports.mjs
           rm -rf comparison-harness
           echo "Target application SHA: $(git rev-parse HEAD)"
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+      - name: Reserve isolated QA fixture ports before dependency and image downloads
+        env:
+          LOCALAPPDATA: ${{ runner.temp }}
+        run: node qa/readiness/runner-ports.mjs reserve
       - uses: supabase/setup-cli@v1
         with:
           version: "2.121.0"

@@ -1,5 +1,5 @@
 import {expect,test} from "@playwright/test";
-import {mkdirSync} from "node:fs";
+import {mkdirSync,writeFileSync} from "node:fs";
 import {schoolFixtures} from "../fixtures/school";
 import {localOrigin,performanceProduction} from "../support/target";
 import {fixtureApi} from "../support/api";
@@ -41,14 +41,25 @@ for(const locale of ["de","ar"] as const)for(const width of [320,390,430])for(co
    await expect(page.locator(".family-step-track li[aria-current=step] span")).toHaveText("5");
    await expect(page.locator(".family-review-card")).toContainText("QA Student");
    await expect(page.locator(".family-wizard .family-wizard-actions .primary-button")).toBeDisabled();
-   // Registration review above and import below are independent admin workflows.
-   // Do not force a hard navigation away from an unsaved form while WebKit is
-   // completing its final form event. The guided-workflows test exercises save.
-   const importPage=await context.newPage();
+  }finally{await school.close();}
+ });
+ // Import has its own page, context and isolated fixture; an unsaved wizard
+ // in another tab cannot own focus or obscure the failing page snapshot.
+ test(`family mobile ${locale} ${width} ${colorScheme} — import`,async({page:importPage,context})=>{
+  test.setTimeout(120_000);
+  const school=schoolFixtures();try{
+   await school.seed();const token=await school.bearer("admin","admin");
+   const cookiePrefix=performanceProduction?"__Host-madrasty-":"madrasty-";
+   await context.addCookies([{name:cookiePrefix+"session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},{name:cookiePrefix+"csrf",value:"a".repeat(64),url:localOrigin,secure:performanceProduction,sameSite:"Lax"}]);
+   mkdirSync("qa-artifacts/family",{recursive:true});const prefix=`qa-artifacts/family/${locale}-${width}-${colorScheme}`;
+   const importApi="/api/v1/school/family-imports";
    const importEvents:{event:string;time:number;detail?:string|number}[]=[];
    const record=(event:string,detail?:string|number)=>{if(importEvents.length<200)importEvents.push({event,time:Date.now(),detail});};
    importPage.on("framenavigated",frame=>{if(frame===importPage.mainFrame())record("navigation",new URL(frame.url()).pathname);});
    importPage.on("websocket",socket=>{if(!socket.url().includes("webpack-hmr"))return;socket.on("framereceived",({payload})=>{try{const message=JSON.parse(String(payload));const type=message.action??message.type;if(typeof type==="string"&&/^[a-zA-Z-]{1,40}$/.test(type))record("hmr",type);}catch{/* Ignore non-JSON development frames. */}});});
+   importPage.on("request",request=>{if(new URL(request.url()).pathname===importApi)record("request-"+request.method());});
+   importPage.on("response",response=>{if(new URL(response.url()).pathname===importApi)record("response-"+response.request().method(),response.status());});
+   importPage.on("requestfailed",request=>{if(new URL(request.url()).pathname===importApi)record("request-failed-"+request.method());});
    await importPage.exposeFunction("qaImportFileEvent",(event:string,count:number)=>record(event,count));
    await importPage.addInitScript(()=>{for(const event of ["input","change"])document.addEventListener(event,e=>{if(e.target instanceof HTMLInputElement&&e.target.type==="file")void (window as unknown as {qaImportFileEvent:(event:string,count:number)=>Promise<void>}).qaImportFileEvent(event,e.target.files?.length??0);},true);});
    try{
@@ -56,7 +67,6 @@ for(const locale of ["de","ar"] as const)for(const width of [320,390,430])for(co
    const importNoOverflow=async()=>expect(await importPage.locator(".family-workspace").evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBeTruthy();
    // Wait for the client effect and initial API compilation rather than treating
    // the server-rendered upload screen as a ready interactive workflow.
-   const importApi="/api/v1/school/family-imports";
    await Promise.all([
     importPage.waitForResponse(response=>new URL(response.url()).pathname===importApi&&response.request().method()==="GET"&&response.ok(),{timeout:30000}),
     importPage.goto(`/${locale}/school/students/import`,{waitUntil:"domcontentloaded"}),
@@ -72,6 +82,10 @@ for(const locale of ["de","ar"] as const)for(const width of [320,390,430])for(co
    record("selection-visible");
    const upload=importPage.getByRole("button",{name:locale==="ar"?"رفع الملف":"Datei hochladen",exact:true});
    await expect(upload).toBeEnabled();
+   const selected=await importPage.locator('input[type="file"]').evaluate(el=>{const file=(el as HTMLInputElement).files?.[0];return file?{name:file.name,size:file.size}:null;});
+   record("before-upload-file-size",selected?.size??0);
+   expect(selected).toEqual({name:"family.csv",size:Buffer.byteLength(csv)});
+   record("upload-click");
    const [uploaded]=await Promise.all([
     importPage.waitForResponse(response=>new URL(response.url()).pathname===importApi&&response.request().method()==="POST",{timeout:30000}),
     upload.click(),
@@ -90,7 +104,16 @@ for(const locale of ["de","ar"] as const)for(const width of [320,390,430])for(co
    await importPage.getByRole("button",{name:locale==="ar"?"اعتماد الصفوف":"Zeilen übernehmen",exact:true}).click();
    await expect(importPage.locator(".family-import h2")).toHaveText(locale==="ar"?"نتيجة الاستيراد":"Importergebnis",{timeout:30000});await importNoOverflow();await expect(importPage.locator(".family-import-receipt dd")).toHaveText(["1","1","1"]);await importPage.screenshot({path:prefix+"-import-receipt.png",animations:"disabled"});
    await importPage.reload({waitUntil:"domcontentloaded"});await expect(importPage.locator(".family-import h2")).toHaveText(locale==="ar"?"نتيجة الاستيراد":"Importergebnis",{timeout:30000});
-   }finally{await test.info().attach("import-lifecycle",{body:JSON.stringify(importEvents),contentType:"application/json"});await importPage.close();}
+   }catch(error){
+    if(!importPage.isClosed())await importPage.screenshot({path:prefix+"-import-failed.png",animations:"disabled",timeout:5000}).catch(()=>{});
+    throw error;
+   }finally{
+    const lifecycle=JSON.stringify(importEvents,null,2);
+    // Persist outside the temporary Playwright output directory, which the
+    // workflow previously uploaded only for error-context.md.
+    writeFileSync(prefix+"-import-lifecycle.json",lifecycle);
+    await test.info().attach("import-lifecycle",{body:lifecycle,contentType:"application/json"});
+   }
   }finally{await school.close();}
  });
 }
