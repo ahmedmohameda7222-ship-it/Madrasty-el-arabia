@@ -153,7 +153,10 @@ test("guardian report link remains usable during a focus revalidation",async({pa
     release();
     await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/reports"&&url.searchParams.get("child")===ids.ahmed&&url.searchParams.get("returnChild")===ids.ahmed);
     await expect(page.locator(".assessment-child-scope select")).toHaveValue(ids.ahmed);
-    await page.locator(".school-header-context").getByRole("link",{name:"Zurück zum Kinderprofil",exact:true}).click();
+    const back=page.getByRole("main").getByRole("link",{name:"Zurück zum Kinderprofil",exact:true});
+    await expect(back).toBeVisible();
+    await expect(back).toHaveAttribute("href",`/de/school/children?child=${ids.ahmed}`);
+    await back.click({timeout:10_000});
     await expect(page).toHaveURL(url=>url.pathname==="/de/school/children"&&url.searchParams.get("child")===ids.ahmed);
     await expect(report).toBeVisible();
   }finally{release();await school.close();}
