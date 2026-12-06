@@ -91,3 +91,32 @@ for (const locale of ["ar", "de"]) {
     expect((await response.json()).display).toBe("standalone");
   });
 }
+
+test("role switch cancellation preserves the current session; confirmation switches to the authorized role",async({page,context})=>{
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    const token=await school.bearer("dual-role","guardian");
+    await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"},{name:"madrasty-csrf",value:"a".repeat(64),url:localOrigin,sameSite:"Lax"}]);
+    await page.goto("/de/school/more");
+    await page.locator("summary").getByText("Konto und Gerät",{exact:true}).click();
+    const selector=page.getByLabel("Rolle wechseln",{exact:true});
+    await expect(selector).toHaveValue("guardian");
+    let requests=0;
+    page.on("request",request=>{if(new URL(request.url()).pathname==="/api/v1/auth/persona")requests++;});
+    page.once("dialog",async dialog=>{
+      expect(dialog.message()).toContain("Entwürfe");
+      await dialog.dismiss();
+    });
+    await selector.selectOption("teacher");
+    await expect(selector).toHaveValue("guardian");
+    expect(requests).toBe(0);
+    page.once("dialog",dialog=>dialog.accept());
+    const switched=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/auth/persona"&&response.request().method()==="POST");
+    await selector.selectOption("teacher");
+    expect((await switched).status()).toBe(200);
+    await expect(page).toHaveURL("/de/school/home",{timeout:20_000});
+    await expect(page.locator('.school-nav > a[href*="/school/attendance"]')).toBeVisible();
+    expect(requests).toBe(1);
+  }finally{await school.close();}
+});
