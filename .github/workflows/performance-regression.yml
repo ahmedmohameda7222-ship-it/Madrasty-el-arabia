@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "24"
       - name: Run performance contract regressions
-        run: node --test qa/performance/*.test.mjs qa/offline-navigation.test.mjs
+        run: node --test qa/performance/*.test.mjs qa/offline-navigation.test.mjs qa/offline-recovery.test.mjs
       - name: Install pinned dependencies
         run: |
           npm install --global pnpm@11.25.0

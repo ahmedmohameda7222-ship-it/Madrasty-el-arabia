@@ -1,4 +1,4 @@
-import {offlineLocale,offlineHome,offlineReturnPath} from "./recovery.mjs";
+import {offlineLocale,offlineHome,offlineReturnPath,installOfflineRecovery} from "./recovery.mjs";
 
 const copy={
   ar:{school:"مدرستي العربية",title:"تعذّر الاتصال بالمدرسة",detail:"تحقّق من الاتصال وحاول مرة أخرى.",retry:"إعادة المحاولة",back:"العودة إلى التطبيق"},
@@ -20,5 +20,4 @@ function reconnect(){
   if(location.pathname==="/offline/connection.html")location.replace(offlineHome(locale));
   else location.reload();
 }
-retry.addEventListener("click",reconnect);
-window.addEventListener("online",reconnect);
+retry.addEventListener("click",installOfflineRecovery(reconnect));

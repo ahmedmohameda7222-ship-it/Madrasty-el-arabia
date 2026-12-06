@@ -23,9 +23,9 @@ export default async function AttendanceReviewPage({params,searchParams}:{
   if(session.activePersona!=="admin")notFound();
   const [attendance,academic]=await mayUseMany(session,["attendance.supervise","academics.supervise"]);
   if(!attendance||!academic)notFound();
-  const params=new URLSearchParams();
-  if(selected)params.set("class",selected);
+  const redirectQuery=new URLSearchParams();
+  if(selected)redirectQuery.set("class",selected);
   const date=schoolDateSchema.safeParse(query.date).data;
-  if(date)params.set("date",date);
-  redirect(`/${locale}/school/more/oversight${params.size?"?"+params.toString():""}`);
+  if(date)redirectQuery.set("date",date);
+  redirect(`/${locale}/school/more/oversight${redirectQuery.size?"?"+redirectQuery.toString():""}`);
 }
