@@ -105,6 +105,9 @@ try{
   const names=[...xml.matchAll(/<testcase\b[^>]*name="([^"]+)" classname="de\.madrasty\.app\.qa\.AuthenticatedJourneyTest"/g)].map(match=>match[1]).sort();
   assert.deepEqual(names,["encryptedRestoreAndConcealedChildScope","germanLoginChildReportBackAndLogoutUseRealApis","rootAndDelegatedAdminRequireRealMfaAndDifferentManagementAuthority","teacherAndDualPersonaUseActualScopedSessions","nativeAttendanceExcuseAndApprovalPersistAcrossRoles","supervisorAttendanceShowsOnlyApprovedRecordsAndNoPrivateActions"].sort());
   console.log("Verified 6/6 real authenticated Android journeys");
+  // Reuse the already trusted isolated Auth/Storage proxy. The six native
+  // instrumented journeys and their exact XML gate remain independent.
+  await run("pnpm",["exec","tsx","--test","qa/native/private-media.test.ts"],{...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca});
 }finally{
   for(const port of forwarded){try{command("adb",["reverse","--remove","tcp:"+port]);}catch{/* Disconnected emulator. */}}
   if(next?.pid){try{process.kill(-next.pid,"SIGTERM");}catch{/* Already stopped. */}}

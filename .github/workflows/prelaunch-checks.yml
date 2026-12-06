@@ -277,7 +277,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: native-authenticated-results
-          path: apps/android/app/build/outputs/androidTest-results/connected/**/*.xml
+          path: |
+            apps/android/app/build/outputs/androidTest-results/connected/**/*.xml
+            qa-artifacts/native-media/acceptance.json
           if-no-files-found: warn
           retention-days: 7
 
