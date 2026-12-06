@@ -7,20 +7,24 @@ for (const viewport of [
   { locale: "de", dir: "ltr", width: 390, principal: "guardian-de", colorScheme: "light" },
   { locale: "de", dir: "ltr", width: 1280, principal: "teacher", colorScheme: "light" },
 ] as const) {
-  test(`${viewport.locale} ${viewport.width}px ${viewport.principal} can sign in and reach the correct school home`, async ({ page }) => {
+  test(`${viewport.locale} ${viewport.width}px ${viewport.principal} can sign in and reach the correct school home`, async ({ page, context }) => {
     const school = schoolFixtures();
     try {
       await school.seed();
       await page.setViewportSize({ width: viewport.width, height: 820 });
       await page.emulateMedia({ colorScheme: viewport.colorScheme, reducedMotion: "reduce" });
-      await page.route("**/*", (route) => new URL(route.request().url()).origin === localOrigin ? route.continue() : route.abort());
+      // Block external requests without intercepting local auth/cookie delivery.
+      await page.route(url => url.origin !== localOrigin, route => route.abort());
       await page.goto(`/${viewport.locale}/account/sign-in`);
       await expect(page.locator("html")).toHaveAttribute("dir", viewport.dir);
       await expect(page.locator("html")).toHaveAttribute("lang", viewport.locale);
       await page.locator('input[name="email"]').fill(fixtureEmail(school.run, viewport.principal));
       await page.locator('input[name="password"]').fill(school.password);
+      const signedIn=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/auth/sign-in"&&response.request().method()==="POST");
       await page.locator("form button[type=submit],form button:not([type])").first().click();
-      await expect(page).toHaveURL(new RegExp(`/${viewport.locale}/school/home(?:\\?.*)?$`));
+      expect((await signedIn).status()).toBe(200);
+      await expect.poll(async()=>(await context.cookies(localOrigin)).some(cookie=>cookie.name==="madrasty-session"||cookie.name==="__Host-madrasty-session"),{timeout:15_000}).toBe(true);
+      await expect(page).toHaveURL(new RegExp(`/${viewport.locale}/school/home(?:\\?.*)?$`),{timeout:20_000});
       await expect(page.getByRole("main")).toBeVisible();
       const overflow = await page.locator("html").evaluate((element) => element.scrollWidth - element.clientWidth);
       expect(overflow).toBeLessThanOrEqual(2);
@@ -71,9 +75,13 @@ test("first-run administration exposes school setup and keeps the route while sw
 });
 
 for (const locale of ["ar", "de"]) {
-  test(`${locale} isolated install page links to the school APK and exposes standalone PWA metadata`, async ({ page }) => {
+  test(`${locale} isolated install page exposes standalone metadata and does not advertise an unconfigured APK`, async ({ page }) => {
     await page.goto(`${localOrigin}/${locale}/install`);
-    await expect(page.locator("a[href='/download/android']")).toBeVisible();
+    // Isolated QA uses HTTP localhost; androidRelease deliberately requires
+    // HTTPS release configuration. Never advertise an unavailable download.
+    await expect(page.locator("a[href='/download/android']")).toHaveCount(0);
+    await expect(page.getByText(locale==="ar"?"النسخة الموقّعة لسه مش متاحة للتنزيل.":"Die signierte APK steht noch nicht zum Download bereit.",{exact:true})).toBeVisible();
+    await expect(page.getByRole("link",{name:locale==="ar"?"تسجيل الدخول من الويب":"Im Browser anmelden"})).toHaveAttribute("href",`/${locale}/account/sign-in`);
     const manifestHref = await page.locator('link[rel="manifest"]').first().getAttribute("href");
     expect(manifestHref).toBeTruthy();
     const manifest = new URL(manifestHref!, localOrigin);

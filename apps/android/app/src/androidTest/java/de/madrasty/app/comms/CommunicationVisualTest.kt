@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -190,8 +191,11 @@ class CommunicationVisualTest {
         val message=JSONObject().put("id","qa-message").put("own",true).put("body",body)
             .put("source","human").put("createdAt","2026-01-01T10:00:00Z").put("replyable",true)
             .put("attachments",JSONArray()).put("reactions",JSONArray().put(JSONObject().put("emoji","👍").put("count",1).put("mine",false)))
+        lateinit var hostView:android.view.View
         try{
             compose.setContent{
+                val view=LocalView.current
+                SideEffect{hostView=view}
                 val context=LocalContext.current
                 val localized=remember(context){context.createConfigurationContext(Configuration(context.resources.configuration).apply{setLocale(Locale.GERMAN)})}
                 CompositionLocalProvider(LocalContext provides localized,LocalConfiguration provides localized.resources.configuration,
@@ -211,9 +215,15 @@ class CommunicationVisualTest {
             compose.onNodeWithText("Antworten").assertIsDisplayed()
             val clipboard=app.getSystemService(ClipboardManager::class.java)
             compose.runOnIdle { clipboard.clearPrimaryClip() }
+            compose.waitUntil(timeoutMillis=10_000){compose.runOnIdle{hostView.hasWindowFocus()}}
             compose.onNodeWithText("Text kopieren").performClick()
-            // Clipboard delivery and system window focus are asynchronous on the emulator.
-            compose.waitUntil(timeoutMillis=5_000) { clipboard.primaryClip?.getItemAt(0)?.text?.toString()==body }
+            // Android restricts clipboard reads to the focused application.
+            // Verify the UI action completed and read on the main thread only
+            // while the actual Compose host owns window focus.
+            compose.onNodeWithText("Text kopieren").assertDoesNotExist()
+            compose.waitUntil(timeoutMillis=10_000) {
+                compose.runOnIdle{hostView.hasWindowFocus()&&clipboard.primaryClip?.getItemAt(0)?.text?.toString()==body}
+            }
             compose.runOnIdle{
                 assertTrue("Copied message must equal the complete original", clipboard.primaryClip?.getItemAt(0)?.text?.toString()==body)
                 clipboard.clearPrimaryClip()

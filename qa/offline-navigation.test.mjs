@@ -70,3 +70,12 @@ test("online event retries attendance even without a selected draft",async()=>{
   await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(ui.transitions,["reload"]);
 });
+
+test("every authenticated standalone school shell receives the verified session expiry for draft binding",()=>{
+  for(const path of ["account/preferences/page.tsx","account/profile/page.tsx","directory/page.tsx","school/layout.tsx"]){
+    const page=readFileSync(new URL("../apps/web/src/app/[locale]/"+path,import.meta.url),"utf8");
+    assert.match(page,/expiresAt\s*:\s*session\.expiresAt/,path);
+  }
+  const shell=readFileSync(new URL("../apps/web/src/ui/Shell.tsx",import.meta.url),"utf8");
+  assert.match(shell,/actor:\s*AccountPartition\s*&\s*\{\s*expiresAt:\s*string\s*\}/);
+});

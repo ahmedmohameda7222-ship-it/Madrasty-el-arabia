@@ -56,11 +56,20 @@ test("German More navigation works on mobile", async ({ page, context }) => {
     await back.click();
     await expect(page).toHaveURL("/de/school/more");
 
-    await page.goto("/de/directory");
-    const contactBack = page.getByRole("link", { name: "Zurück zu Kontakt", exact: true });
-    await expect(contactBack).toHaveAttribute("href", "/de/school/messages?section=chat");
-    await contactBack.click();
-    await expect(page).toHaveURL("/de/school/messages?section=chat");
+    await expect(page.getByRole("heading",{name:"Mehr",exact:true})).toBeVisible();
+
+    // A direct-entry fallback is a separate document, not a navigation
+    // racing the preceding history restoration in WebKit.
+    const direct=await context.newPage();
+    try{
+      await direct.setViewportSize({width:320,height:844});
+      await direct.goto("/de/directory");
+      const contactBack = direct.getByRole("link", { name: "Zurück zu Kontakt", exact: true });
+      await expect(contactBack).toHaveAttribute("href", "/de/school/messages?section=chat");
+      await contactBack.click();
+      await expect(direct).toHaveURL("/de/school/messages?section=chat");
+      await expect(direct.locator(".school-content")).toBeVisible();
+    }finally{await direct.close();}
 
   } finally {
     await school.close();

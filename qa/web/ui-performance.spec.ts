@@ -14,6 +14,8 @@ for(const scenario of [
     test.setTimeout(240_000);
     const school=schoolFixtures();
     const samples:{tab:string;iteration:number;navigationMs:number;urlMs:number;feedbackMs:number|null;resourceCount:number|null;longTasks:{count:number;durationMs:number}|null;requests:number;apiRequests:number;duplicateReads:number}[]=[];
+    const baselineDiagnostic=process.env.QA_PERFORMANCE_BASELINE==="1";
+    const failedNavigation:{tab:string;iteration:number;elapsedMs:number;actualPath:string;reason:string}[]=[];
     const network=process.env.QA_PERFORMANCE_NETWORK==="throttled"?"throttled":"normal";
     let initial:Record<string,number>|null=null;
     const requests=new Map<string,number>();
@@ -89,7 +91,20 @@ for(const scenario of [
         requests.clear();counting=true;
         const started=performance.now();
         await link.click({timeout:10_000});
-        await expect(page).toHaveURL(new RegExp("/school/"+tab+"(?:\\?.*)?$"),{timeout:30_000});
+        try{
+          await expect(page).toHaveURL(new RegExp("/school/"+tab+"(?:\\?.*)?$"),{timeout:30_000});
+        }catch(error){
+          // The original main revision has a reproduced Students -> Messages
+          // dead navigation under network throttling. Record it as a failed
+          // observation, not a latency sample. Candidate assertions remain strict.
+          if(!baselineDiagnostic||scenario.persona!=="admin"||tab!=="messages"||
+             !new URL(page.url()).pathname.endsWith("/school/students"))throw error;
+          failedNavigation.push({tab,iteration,elapsedMs:Math.round(performance.now()-started),
+            actualPath:new URL(page.url()).pathname,reason:"Expected Messages; remained on Students"});
+          console.warn("Historical baseline navigation failed; remaining samples for this role not attempted",failedNavigation[0]);
+          expect(errors,"uncaught browser errors").toEqual([]);
+          return;
+        }
         const urlMs=Math.round(performance.now()-started);
         await expect(link).toHaveAttribute("aria-current","page");
         await expect(main).toBeVisible();
@@ -114,7 +129,7 @@ for(const scenario of [
     }finally{
       mkdirSync("qa-artifacts/performance",{recursive:true});
       writeFileSync("qa-artifacts/performance/navigation-"+scenario.persona+"-"+testInfo.project.name+"-"+network+".json",JSON.stringify({
-        head:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),eventSha:process.env.GITHUB_SHA??null,harnessSha:process.env.QA_PERFORMANCE_HARNESS_SHA??null,network,initial,environment:"isolated synthetic QA (Next dev)",viewport:390,scenario,samples,api,errors
+        head:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),eventSha:process.env.GITHUB_SHA??null,harnessSha:process.env.QA_PERFORMANCE_HARNESS_SHA??null,network,initial,environment:"isolated synthetic QA (Next dev)",viewport:390,scenario,baselineDiagnostic,samples,failedNavigation,api,errors
       },null,2)+"\n");
       await school.close();
     }

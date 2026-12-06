@@ -54,3 +54,45 @@ One first-pass and one repeat sample per route, not independent cold starts. Bot
 ## Findings and outstanding measurements
 
 Admin Students repeat remained about 1.5s, guardian Children first pass about 1.45s, admin Calendar first pass >2.4s; teacher More first pass increased from 120 to 413ms. Investigate with repeat sampling and traces rather than attribute all differences to product edits. Candidate WebKit comparison unavailable after superseding cancellation; WebKit before archive 15956692861 available. No p95 claim with these sample sizes. Full initial-main comparison, tap feedback, separate hydration/render/main-thread cost, request waterfalls/duplicates, scrolling/animation, physical network/device evidence and exact-final-HEAD rerun remain open. No production SLA or backend optimization implied.
+
+
+## Original-main paired comparison — c83564e, 6 December 2026
+
+[Run 47584992213](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/actions/runs/47584992213), artifacts baseline 15960386448 and candidate 15960635661. Verified JSON checkout SHA baseline 36bd7ba7266796cd5ca765b22e24f76a0581ec41, candidate c83564e94f6df8e75b2ce6258942275a0b0e47d2, identical harness c83564e. Separate isolated Next dev CI runners, Chromium 390px. Throttling starts after initial document: 100ms latency, 5Mbps download and 2Mbps upload. First/repeat refer to route order, not statistically independent cold/warm distributions. Candidate 60/60 completed navigation samples; baseline 51/60. Baseline admin Students -> Messages under throttling never left Students within 30 seconds; later baseline admin samples not attempted. No imputations.
+
+| Role | Network | Route | Main first/repeat ms | Candidate first/repeat ms |
+|---|---|---|---:|---:|
+| Admin | Normal | Students | 2669 / 1203 | 3261 / 286 |
+| Admin | Normal | Messages | 903 / 278 | 1018 / 163 |
+| Admin | Normal | Calendar | 1191 / 185 | 1414 / 203 |
+| Admin | Normal | More | 1000 / 429 | 521 / 448 |
+| Admin | Normal | Home | 431 / 492 | 1183 / 216 |
+| Admin | Throttled | Students | 611 / — | 320 / 304 |
+| Admin | Throttled | Messages | failed / — | 326 / 287 |
+| Admin | Throttled | Calendar | — / — | 405 / 401 |
+| Admin | Throttled | More | — / — | 239 / 511 |
+| Admin | Throttled | Home | — / — | 310 / 290 |
+| Teacher | Normal | Attendance | 145 / 127 | 488 / 157 |
+| Teacher | Normal | Messages | 145 / 120 | 119 / 135 |
+| Teacher | Normal | Calendar | 155 / 154 | 322 / 868 |
+| Teacher | Normal | More | 416 / 863 | 132 / 107 |
+| Teacher | Normal | Home | 415 / 477 | 173 / 864 |
+| Teacher | Throttled | Attendance | 285 / 280 | 297 / 294 |
+| Teacher | Throttled | Messages | 299 / 298 | 291 / 286 |
+| Teacher | Throttled | Calendar | 416 / 385 | 410 / 401 |
+| Teacher | Throttled | More | 215 / 218 | 229 / 219 |
+| Teacher | Throttled | Home | 412 / 398 | 406 / 408 |
+| Guardian | Normal | Children | 1924 / 180 | 2435 / 200 |
+| Guardian | Normal | Messages | 158 / 143 | 511 / 442 |
+| Guardian | Normal | Calendar | 221 / 215 | 325 / 179 |
+| Guardian | Normal | More | 124 / 127 | 134 / 137 |
+| Guardian | Normal | Home | 481 / 852 | 1193 / 164 |
+| Guardian | Throttled | Children | 392 / 401 | 415 / 421 |
+| Guardian | Throttled | Messages | 283 / 301 | 337 / 284 |
+| Guardian | Throttled | Calendar | 397 / 399 | 401 / 414 |
+| Guardian | Throttled | More | 218 / 225 | 227 / 215 |
+| Guardian | Throttled | Home | 497 / 494 | 516 / 1293 |
+
+API 54 samples per revision: median first 263 -> 311.5ms; repeat 10.5 -> 12ms (36 repeat samples). Server-Timing repeat medians app 6.4 -> 7.85ms, database span 5.45 -> 6.65ms, auth 2.4 -> 3.1ms. Spans may overlap; not additive or exclusive CPU time. Browser click-to-DOM-feedback proxy median 14ms on both (51 and 60 observations); not physical display latency. Normal-route aggregate same-origin request counts admin 45 -> 47, teacher 26 -> 26, guardian 35 -> 35. Duplicate GET counts 4 -> 4, 0 -> 0, 4 -> 4 respectively.
+
+Observed repeat Admin Students 1203 -> 286ms (76.2% lower in this sample), Teacher More 863 -> 107ms (87.6% lower); baseline failure vs completed candidate admin throttled navigation is meaningful functional evidence. But first Students, Calendar, Children and several Home/communication samples are slower; no general speedup or causal attribution. Next dev compilation and runner variability remain confounders. Prioritize repeated measurements/traces of teacher Calendar and guardian Home/Children; evaluate production build in isolated QA without deployment. No p95 or release approval. Native recomposition, actual scrolling/animation, physical device/network and separate hydration/render/main-thread profiling remain open.

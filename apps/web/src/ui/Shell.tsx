@@ -38,7 +38,7 @@ export function SchoolHeader({ locale, children, brandHref, notificationSettings
 }
 
 export function SchoolShell(props: {
-  actor: AccountPartition;
+  actor: AccountPartition & {expiresAt: string};
   locale: Locale;
   children: ReactNode;
   theme?: Preferences["theme"];

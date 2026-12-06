@@ -170,6 +170,7 @@ jobs:
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
           pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/performance/api-baseline.test.ts
+          export QA_PERFORMANCE_BASELINE="${{ matrix.revision == 'baseline' && '1' || '0' }}"
           QA_PERFORMANCE_NETWORK=normal pnpm qa:web --project=chromium ui-performance.spec.ts
           QA_PERFORMANCE_NETWORK=throttled pnpm qa:web --project=chromium ui-performance.spec.ts
       - name: Preserve paired measurements and failure evidence
