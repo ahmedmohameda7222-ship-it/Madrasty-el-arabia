@@ -30,4 +30,6 @@
     <string name="attendance_refresh">تحديث الكشف</string>
     <string name="attendance_conflicts">بعض الحالات تحتاج مراجعة.</string>
     <string name="attendance_skipped">صفوف مقفولة لم تتغيّر: %1$d</string>
+    <string name="attendance_approved_only">عرض الحضور المعتمد فقط · للقراءة فقط</string>
+    <string name="history_no_approved">لا يوجد حضور معتمد حتى الآن</string>
 </resources>

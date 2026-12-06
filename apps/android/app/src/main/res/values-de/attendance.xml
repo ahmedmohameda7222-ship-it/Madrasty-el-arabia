@@ -30,4 +30,6 @@
     <string name="attendance_refresh">Liste aktualisieren</string>
     <string name="attendance_conflicts">Einige Einträge müssen geprüft werden.</string>
     <string name="attendance_skipped">Gesperrte Einträge blieben unverändert: %1$d</string>
+    <string name="attendance_approved_only">Nur bestätigte Anwesenheit · Schreibgeschützt</string>
+    <string name="history_no_approved">Noch keine bestätigte Anwesenheit</string>
 </resources>

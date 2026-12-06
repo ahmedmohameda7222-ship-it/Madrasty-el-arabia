@@ -428,9 +428,7 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         WorkspacePage.Access -> StaffAccessScreen(model,session,state::back)
         WorkspacePage.Calendar -> CalendarScreen(model,state::back)
         is WorkspacePage.Enrollment -> EnrollmentScreen(model,rights.school,rights.students,state::back,page.student)
-        is WorkspacePage.AttendanceReview -> SupervisorAttendanceScreen(model,page.classId,page.date,
-            openOffline={state.open(WorkspacePage.OfflineAttendance)},openHistory={classId,rowId->
-                state.open(WorkspacePage.AttendanceHistory(classId=classId,rowId=rowId))},close=state::back)
+        is WorkspacePage.AttendanceReview -> SupervisorAttendanceScreen(model,page.classId,page.date,close=state::back)
         is WorkspacePage.AttendanceHistory -> AttendanceHistoryScreen(model,page.child,page.classId,page.rowId,
             {child,date->state.open(WorkspacePage.Excuse(child,date))},state::openThread,state::back)
         WorkspacePage.OfflineAttendance -> OfflineAttendanceScreen(model,session,state::back)

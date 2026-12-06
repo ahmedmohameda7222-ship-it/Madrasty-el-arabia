@@ -1,13 +1,10 @@
 package de.madrasty.app.attendance
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -34,8 +31,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import de.madrasty.app.R
-import de.madrasty.app.api.WirePage
-import de.madrasty.app.api.decodeData
 import de.madrasty.app.identity.HttpFailure
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.identity.loadAccountSurface
@@ -74,20 +69,7 @@ private val conflictLabels = mapOf(
 private data class Confirmation(val approval:Boolean,val rows:JSONArray,val approvalRevision:Int?=null)
 
 @Composable
-fun SupervisorAttendanceScreen(model:IdentityViewModel,initialClass:String?=null,initialDate:String?=null,openOffline:()->Unit={},openHistory:(String?,String?)->Unit,close:()->Unit) {
-    BackHandler(onBack=close)
-    Column(
-        Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement=Arrangement.spacedBy(8.dp),
-    ) {
-        TextButton(onClick=close) { Text(stringResource(R.string.back)) }
-        Text(stringResource(R.string.attendance_review),style=MaterialTheme.typography.headlineMedium)
-        DailySheetScreen(model,supervisor=true,initialClass=initialClass,initialDate=initialDate,openOffline=openOffline,openHistory=openHistory)
-    }
-}
-
-@Composable
-fun DailySheetScreen(model:IdentityViewModel,supervisor:Boolean=false,initialClass:String?=null,initialDate:String?=null,openOffline:()->Unit={},openHistory:(String?,String?)->Unit) {
+fun DailySheetScreen(model:IdentityViewModel,initialClass:String?=null,initialDate:String?=null,openOffline:()->Unit={},openHistory:(String?,String?)->Unit) {
     val language=if (LocalConfiguration.current.locales[0].language=="de") "de" else "ar"
     var chosen by remember(initialClass) { mutableStateOf(initialClass.orEmpty()) }
     var day by remember(initialDate) { mutableStateOf(initialDate.orEmpty()) }
@@ -106,7 +88,7 @@ fun DailySheetScreen(model:IdentityViewModel,supervisor:Boolean=false,initialCla
         classes=loadAccountSurface({retry++}) {model.timetableObject(path)}
     }
     val known=(classes as? AsyncState.Ready)?.content?.getString("date")
-    val polished = model.session?.actor?.persona == Persona.Teacher && !supervisor
+    val polished = model.session?.actor?.persona == Persona.Teacher
     val controls: @Composable () -> Unit = {
         if (polished) {
             PolishDateField(R.string.attendance_date, input) { input = it }
@@ -145,7 +127,6 @@ fun DailySheetScreen(model:IdentityViewModel,supervisor:Boolean=false,initialCla
                     FilterChip(chosen==id,onClick={chosen=id},label={Text(classLabel(row,language))})
                 }
             }
-            if (supervisor) PendingSheets(model,date,refresh,language) { chosen=it }
             if (!polished && options.any { it.getString("id")==chosen }) key(chosen,date) {
                 ActiveSheet(model,chosen,date,language,refresh,{row->openHistory(chosen,row)}) {refresh++}
             }
@@ -171,35 +152,6 @@ fun DailySheetScreen(model:IdentityViewModel,supervisor:Boolean=false,initialCla
     }
 }
 
-
-@Composable
-private fun PendingSheets(model:IdentityViewModel,day:String,refresh:Int,language:String,open:(String)->Unit) {
-    val path="/attendance/sheets?date=$day"
-    var retry by remember(day) { mutableStateOf(0) }
-    var results by remember(day,refresh) { mutableStateOf<AsyncState<WirePage<JSONObject>>>(AsyncState.InitialLoading()) }
-    LaunchedEffect(day,refresh,retry,model.attendanceNetworkRevision) { results=loadAccountSurface({retry++}) {model.attendancePage(path)} }
-    Text(stringResource(R.string.attendance_pending_sheets),style=MaterialTheme.typography.titleLarge)
-    AsyncSurface(results) { page ->
-        val rows=page.data.getJSONArray("items").tableRows()
-        if (rows.isEmpty()) Text(stringResource(R.string.attendance_no_pending))
-        rows.forEach { row ->
-            TextButton(onClick={open(row.getString("classId"))}) {
-                Text(isolate(row.getString("classCode"))+" · "+isolate(row.getString(if(language=="de")"nameDe" else "nameAr")))
-            }
-        }
-        page.nextCursor?.let { cursor ->
-            Submit(true,R.string.staff_more,success=null) {
-                val next=model.attendancePage("$path&cursor=$cursor")
-                if ((results as? AsyncState.Ready)?.content==page) {
-                    val merged=JSONArray(rows+next.data.getJSONArray("items").tableRows())
-                    results=AsyncState.Ready(WirePage(JSONObject().put("date",day).put("items",merged),next.nextCursor))
-                }
-            }
-        }
-    }
-}
-
-private suspend fun IdentityViewModel.attendancePage(path:String)=decodeData(schoolRequest(path)) { it as JSONObject }
 
 @Composable
 private fun ActiveSheet(

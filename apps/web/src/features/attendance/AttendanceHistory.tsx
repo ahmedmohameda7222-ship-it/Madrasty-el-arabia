@@ -60,6 +60,7 @@ export function AttendanceHistory({locale,childId,classId,rowId}:{
   const [filter,setFilter]=useState(()=>readAttendanceHistoryFilters(routeParams));
   const [validation,setValidation]=useState("");
   const guardian=persona==="guardian";
+  const teacher=persona==="teacher";
   const [refresh,setRefresh]=useState(0);
   useEffect(()=>{
     const restored=readAttendanceHistoryFilters(routeParams);
@@ -81,7 +82,8 @@ export function AttendanceHistory({locale,childId,classId,rowId}:{
 
   return <>
     <h1>{text.title}</h1>
-    {row&&!guardian?<><button className="plain-button" onClick={()=>setRow(undefined)}>{text.back}</button>
+    {persona==="admin"&&<p>{locale==="de"?"Nur bestätigte Anwesenheit · Schreibgeschützt":"عرض الحضور المعتمد فقط · للقراءة فقط"}</p>}
+    {row&&teacher?<><button className="plain-button" onClick={()=>setRow(undefined)}>{text.back}</button>
       <RecordHistory key={row} locale={locale} id={row} revision={refresh} />
     </>:<>
       <form className={guardian ? "auth-card auth-form guardian-learning-form guardian-attendance-filters" : "auth-card auth-form"} onSubmit={(event)=>{
@@ -111,7 +113,7 @@ export function AttendanceHistory({locale,childId,classId,rowId}:{
         {validation&&<p role="alert">{validation}</p>}
       </form>
       {guardian&&child&&childOptions.value?.data&&!current&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
-      {(!guardian||current)&&<HistoryRows locale={locale} child={current} params={params.toString()} refresh={refresh} open={guardian?undefined:setRow}/>}
+      {(!guardian||current)&&<HistoryRows locale={locale} child={current} params={params.toString()} refresh={refresh} open={teacher?setRow:undefined}/>}
     </>}
   </>;
 }
@@ -174,7 +176,7 @@ function HistoryRows({locale,child,params,refresh,open}:{locale:Locale;child?:st
         {!page.entries.length&&<p>{text.empty}</p>}
         {page.entries.length > 0 && <ul className="group-list">{page.entries.map((entry)=><li className="timetable-day" key={entry.id}>
           <bdi dir="ltr">{entry.schoolDate}</bdi> · <bdi>{locale==="ar"?entry.classNameAr:entry.classNameDe}</bdi>
-          {open&&<p><bdi>{entry.studentName}</bdi> · <bdi dir="ltr">{entry.studentNumber}</bdi></p>}
+          {!child&&<p><bdi>{entry.studentName}</bdi> · <bdi dir="ltr">{entry.studentNumber}</bdi></p>}
           <p>{entry.status?text[entry.status]:text.cancelled}</p>
           {child&&(entry.status==="absent_excused"||entry.status==="absent_unexcused")&&<StartConversation locale={locale}
             target={{kind:"office",id:"student_affairs"}} context={{kind:"attendance",id:entry.id}}/>}

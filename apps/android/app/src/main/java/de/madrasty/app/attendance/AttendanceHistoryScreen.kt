@@ -34,6 +34,8 @@ import de.madrasty.app.comms.StartConversation
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.identity.loadAccountSurface
 import de.madrasty.app.school.Field
+import de.madrasty.app.school.classLabel
+import de.madrasty.app.school.tableRows
 import de.madrasty.app.school.Submit
 import de.madrasty.app.school.records
 import de.madrasty.app.school.schoolCommand
@@ -42,6 +44,7 @@ import de.madrasty.app.school.timetableObject
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.PolishDateField
+import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.isolate
 import org.json.JSONArray
 import org.json.JSONObject
@@ -71,12 +74,64 @@ private data class HistoryFilters(val from:String="",val to:String="",val status
 }
 private data class HistoryItems(val entries:List<JSONObject>,val preliminary:List<JSONObject>)
 
+/** Administrators may see only teacher-approved attendance summaries.
+ * The teacher editing workspace and pending-sheet endpoints are never mounted here. */
+@Composable
+fun SupervisorAttendanceScreen(model:IdentityViewModel,initialClass:String?=null,initialDate:String?=null,close:()->Unit) {
+    var day by remember(initialDate){mutableStateOf(initialDate?.takeIf(::timetableDate).orEmpty())}
+    var input by remember(initialDate){mutableStateOf(initialDate?.takeIf(::timetableDate).orEmpty())}
+    var selected by remember(initialClass){mutableStateOf(initialClass)}
+    var retry by remember(day){mutableStateOf(0)}
+    var classes by remember(day){mutableStateOf<AsyncState<JSONObject>>(AsyncState.InitialLoading())}
+    val language=LocalConfiguration.current.locales[0].language
+    LaunchedEffect(day,retry,model.attendanceNetworkRevision){
+        classes=loadAccountSurface({retry++}){
+            model.timetableObject("/attendance/classes"+if(day.isEmpty())"" else "?date=$day")
+        }
+    }
+    val collection=(classes as? AsyncState.Ready)?.content
+    val option=collection?.getJSONArray("classes")?.tableRows()?.find{it.getString("id")==selected}
+    if(collection!=null&&option!=null){
+        val date=collection.getString("date")
+        val id=option.getString("id")
+        key(id,date){
+            AttendanceHistoryScreen(model,null,id,null,{_,_->},{},{selected=null},
+                initialDate=date,classTitle=classLabel(option,language))
+        }
+        return
+    }
+    BackHandler(onBack=close)
+    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement=Arrangement.spacedBy(8.dp)){
+        TextButton(onClick=close){Text(stringResource(R.string.back))}
+        Text(stringResource(R.string.attendance_review),style=MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.attendance_approved_only))
+        PolishDateField(R.string.attendance_date,input){input=it}
+        TextButton(enabled=timetableDate(input)&&input!=day,onClick={day=input;selected=null}){
+            Text(stringResource(R.string.attendance_day_action))
+        }
+        AsyncSurface(classes){data->
+            Text(isolate(data.getString("date")))
+            if(selected!=null)AsyncSurface<Unit>(AsyncState.Forbidden()){ }
+            val options=data.getJSONArray("classes").tableRows()
+            if(options.isEmpty())Text(stringResource(R.string.empty))
+            else Text(stringResource(R.string.choose_class))
+            options.forEach{item->
+                TextButton(onClick={selected=item.getString("id")}){Text(classLabel(item,language))}
+            }
+        }
+    }
+}
+
 @Composable
 fun AttendanceHistoryScreen(
     model:IdentityViewModel,initialChild:String?,classId:String?,initialRow:String?,
     openExcuse:(String,String)->Unit,openThread:(String)->Unit,close:()->Unit,
+    initialDate:String?=null,classTitle:String?=null,
 ) {
-    var row by remember(initialRow){mutableStateOf(initialRow)}
+    val persona=model.session?.actor?.persona
+    val canReadPrivateHistory=persona==Persona.Teacher
+    var row by remember(initialRow,persona){mutableStateOf(initialRow.takeIf{canReadPrivateHistory})}
     var child by remember(initialChild){mutableStateOf(initialChild)}
     val back={if(row!=null)row=null else close()}
     BackHandler(onBack=back)
@@ -84,13 +139,15 @@ fun AttendanceHistoryScreen(
         verticalArrangement=Arrangement.spacedBy(8.dp)){
         TextButton(onClick=back){Text(stringResource(R.string.back))}
         Text(stringResource(R.string.history_title),style=MaterialTheme.typography.headlineMedium)
+        classTitle?.let{Text(isolate(it),style=MaterialTheme.typography.titleMedium)}
+        if(persona==Persona.Admin)Text(stringResource(R.string.attendance_approved_only))
         val entry=row
         when {
             entry!=null -> key(entry){AttendanceRecordHistory(model,entry)}
             initialChild!=null -> HistoryChildren(model,child,{child=it}){linked->
-                key(linked){AttendanceHistoryList(model,linked,null,{},{date->openExcuse(linked,date)},openThread)}
+                key(linked){AttendanceHistoryList(model,linked,null,null,{date->openExcuse(linked,date)},openThread)}
             }
-            else -> AttendanceHistoryList(model,null,classId,{row=it},{},openThread)
+            else -> AttendanceHistoryList(model,null,classId,if(canReadPrivateHistory)({id->row=id})else null,{},openThread,initialDate)
         }
     }
 }
@@ -113,9 +170,10 @@ private fun HistoryChildren(model:IdentityViewModel,child:String?,pick:(String)-
 }
 
 @Composable
-private fun AttendanceHistoryList(model:IdentityViewModel,child:String?,classId:String?,openRow:(String)->Unit,openExcuse:(String)->Unit,openThread:(String)->Unit){
-    var draft by remember{mutableStateOf(HistoryFilters())}
-    var active by remember{mutableStateOf(HistoryFilters())}
+private fun AttendanceHistoryList(model:IdentityViewModel,child:String?,classId:String?,openRow:((String)->Unit)?,openExcuse:(String)->Unit,openThread:(String)->Unit,initialDate:String?=null){
+    val date=initialDate?.takeIf(::timetableDate).orEmpty()
+    var draft by remember(date){mutableStateOf(HistoryFilters(from=date,to=date))}
+    var active by remember(date){mutableStateOf(HistoryFilters(from=date,to=date))}
     val path=(if(child==null)"/attendance/history" else "/children/$child/attendance")+"?"+active.query(classId)
     var retry by remember{mutableStateOf(0)}
     var state by remember(path,model.attendanceNetworkRevision){
@@ -145,7 +203,7 @@ private fun AttendanceHistoryList(model:IdentityViewModel,child:String?,classId:
                 TextButton(onClick={openExcuse(date)}){Text(isolate(date))}
             }
         }
-        if(page.data.entries.isEmpty())Text(stringResource(R.string.empty))
+        if(page.data.entries.isEmpty())Text(stringResource(R.string.history_no_approved))
         page.data.entries.forEach{value->
             HorizontalDivider()
             val title=isolate(value.getString("studentName"))+" · "+isolate(value.getString("schoolDate"))
@@ -158,7 +216,7 @@ private fun AttendanceHistoryList(model:IdentityViewModel,child:String?,classId:
             if(child!=null&&status in setOf("absent_excused","absent_unexcused")){
                 StartConversation(model,"office","student_affairs","attendance",value.getString("id"),R.string.conversation_attendance,openThread)
             }
-            if(child==null)TextButton(onClick={openRow(value.getString("id"))}){Text(stringResource(R.string.history_detail))}
+            openRow?.let{open->TextButton(onClick={open(value.getString("id"))}){Text(stringResource(R.string.history_detail))}}
         }
         page.nextCursor?.let{cursor->
             Submit(true,R.string.staff_more,success=null){
