@@ -228,12 +228,41 @@ class AuthenticatedJourneyTest {
             assertNull(model.session)
         }
         fun read(path:String)=runBlocking{JSONObject(model.schoolRequest(path)).getJSONObject("data")}
-        fun click(label:String){
+        fun click(label:String,dialog:Boolean=false,opensDialog:Boolean=false){
             val enabled=hasClickAction() and hasText(label,substring=false) and isEnabled()
-            compose.waitUntil(30_000){compose.onAllNodes(enabled).fetchSemanticsNodes().size==1}
-            val control=compose.onNode(enabled)
-            if(!control.isDisplayed())control.performScrollTo()
-            control.assertIsDisplayed().assertIsEnabled().performClick()
+            val target=if(dialog)enabled and hasAnyAncestor(isDialog()) else enabled
+            fun diagnostics():String {
+                val matches=compose.onAllNodes(hasText(label,substring=false)).fetchSemanticsNodes()
+                val dialogs=compose.onAllNodes(isDialog()).fetchSemanticsNodes()
+                val windows=compose.runOnIdle {
+                    if(android.os.Build.VERSION.SDK_INT>=29)
+                        android.view.inspector.WindowInspector.getGlobalWindowViews().joinToString { view ->
+                            view.javaClass.simpleName+":focus="+view.hasWindowFocus()+":shown="+view.isShown
+                        }
+                    else "unavailable"
+                }
+                return "label=$label matches="+matches.map{it.boundsInRoot}+
+                    " dialogCount="+dialogs.size+" enabledCount="+compose.onAllNodes(target).fetchSemanticsNodes().size+
+                    " windows="+windows
+            }
+            try{
+                if(dialog)compose.waitUntil(30_000){compose.onAllNodes(isDialog()).fetchSemanticsNodes().size==1}
+                compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
+                val control=compose.onNode(target)
+                // isDisplayed() also accepts partial visibility. Scroll list
+                // controls fully into view before input; dialogs are not list rows.
+                if(!dialog)control.performScrollTo()
+                control.assertIsDisplayed().assertIsEnabled()
+                val before=diagnostics()
+                control.performClick()
+                if(opensDialog){
+                    try{compose.waitUntil(5_000){compose.onAllNodes(isDialog()).fetchSemanticsNodes().size==1}}
+                    catch(error:AssertionError){throw AssertionError("Expected confirmation after one click; before: "+before,error)}
+                    catch(error:Exception){throw AssertionError("Expected confirmation after one click; before: "+before,error)}
+                }
+            }catch(error:Throwable){
+                throw AssertionError("Attendance input diagnostic: "+diagnostics(),error)
+            }
         }
         fun row(sheet:JSONObject,student:String):JSONObject{
             val rows=sheet.getJSONArray("rows")
@@ -287,15 +316,15 @@ class AuthenticatedJourneyTest {
             val locked=row(read(path),child)
             assertTrue(locked.getBoolean("locked"))
             assertEquals("absent_excused",locked.getString("status"))
-            click("Alle ohne Eintrag als anwesend markieren")
-            click("Sammelerfassung bestätigen")
+            click("Alle ohne Eintrag als anwesend markieren",opensDialog=true)
+            click("Sammelerfassung bestätigen",dialog=true)
             waitForText("Anwesend · 1")
             val marked=read(path)
             assertEquals("absent_excused",row(marked,child).getString("status"))
             assertEquals(locked.getInt("revision"),row(marked,child).getInt("revision"))
             assertEquals("present",row(marked,id("omar")).getString("status"))
-            click("Anwesenheit freigeben")
-            click("Endgültige Anwesenheit bestätigen")
+            click("Anwesenheit freigeben",opensDialog=true)
+            click("Endgültige Anwesenheit bestätigen",dialog=true)
             waitForText("Liste bestätigt")
             val approved=read(path)
             assertEquals(opened.getString("id"),approved.getString("id"))
