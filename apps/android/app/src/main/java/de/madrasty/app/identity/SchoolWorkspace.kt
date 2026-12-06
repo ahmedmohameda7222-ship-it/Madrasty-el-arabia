@@ -12,7 +12,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -32,9 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
@@ -610,8 +607,6 @@ private fun SchoolSettings(model:IdentityViewModel,session:SchoolSession,state:S
 
 @Composable
 private fun SettingsGroup(label:Int, polished: Boolean, content:@Composable () -> Unit) {
-    var expanded by rememberSaveable(label) { mutableStateOf(false) }
-    val groupState=stringResource(if(expanded) R.string.school_section_expanded else R.string.school_section_collapsed)
     val sectionIcon = when (label) {
         R.string.settings_group_account -> R.drawable.ic_settings
         R.string.settings_group_school -> R.drawable.ic_home
@@ -619,24 +614,24 @@ private fun SettingsGroup(label:Int, polished: Boolean, content:@Composable () -
         else -> R.drawable.ic_more
     }
     val header: @Composable () -> Unit = {
-        ListItem(headlineContent={Text(stringResource(label),style=MaterialTheme.typography.titleMedium)},
+        ListItem(
+            headlineContent = {
+                Text(stringResource(label), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+            },
             leadingContent = if (polished) ({
                 Icon(painterResource(sectionIcon), null, tint = MaterialTheme.colorScheme.primary)
             }) else null,
-            trailingContent={Text(if(expanded) "−" else "+",Modifier.clearAndSetSemantics {})},
-            modifier=Modifier.fillMaxWidth().semantics { stateDescription=groupState }.clickable { expanded=!expanded })
+        )
     }
     if (polished) {
         PolishGroup {
             header()
-            if (expanded) {
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                content()
-            }
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+            content()
         }
     } else {
         header()
-        if (expanded) content()
+        content()
         HorizontalDivider()
     }
 }

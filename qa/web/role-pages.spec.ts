@@ -41,9 +41,7 @@ test("the desktop administrator can reach calendar and finances from the adminis
     const token = await school.bearer("admin", "admin");
     await context.addCookies([{ name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" }]);
     await page.setViewportSize({width:1280,height:820});
-    // Native disclosure must work even before the client runtime loads.
-    // Hold Next scripts, click the server-rendered summary, then release them
-    // and await a real protected client read before checking the open state.
+    // Keep Next scripts paused to verify that the server-rendered links are visible.
     let releaseScripts!:()=>void;
     const scriptGate=new Promise<void>(resolve=>{releaseScripts=resolve;});
     let heldScripts=0;
@@ -52,25 +50,28 @@ test("the desktop administrator can reach calendar and finances from the adminis
       await route.continue();
     });
     const hydratedRead=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/threads/count"&&response.request().method()==="GET");
-    const financeGroup=page.locator("details.more-group").filter({has:page.locator("summary").getByText("Buchhaltung",{exact:true})});
+    const financeGroup=page.getByRole("region",{name:"Buchhaltung",exact:true});
+    const invoices=financeGroup.getByRole("link",{name:"Rechnungen",exact:true});
     try{
       await page.goto("/de/school/more",{waitUntil:"commit"});
       await expect.poll(()=>heldScripts).toBeGreaterThan(0);
-      await financeGroup.locator("summary").click();
-      await expect(financeGroup).toHaveAttribute("open","");
+      await expect(invoices).toBeVisible();
     }finally{releaseScripts();}
     expect((await hydratedRead).status()).toBe(200);
-    await expect(financeGroup).toHaveAttribute("open","");
-    const invoices=financeGroup.getByRole("link",{name:"Rechnungen",exact:true});
     await expect(invoices).toBeVisible();
     const invoiceRead=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/finance/invoices"&&response.request().method()==="GET");
     await invoices.click();
     await expect(page).toHaveURL(/\/de\/school\/more\/invoices$/);
     expect((await invoiceRead).status()).toBe(200);
     await expect(page.getByRole("heading",{name:"Rechnungen",exact:true})).toBeVisible();
-    await page.locator(".school-nav").getByRole("link",{name:"Mehr",exact:true}).click();
-    await expect(page).toHaveURL(/\/de\/school\/more$/);
-    await page.locator("summary").getByText("Aufnahme und Schulverwaltung", { exact: true }).click();
+    const nav=page.locator(".school-nav");
+    await nav.locator('a[href="/de/school/home"]').click();
+    await expect(page).toHaveURL("/de/school/home");
+    const more=nav.getByRole("link",{name:"Mehr",exact:true});
+    await expect(more).toHaveAttribute("href","/de/school/more");
+    await more.click();
+    await expect(page).toHaveURL("/de/school/more");
+    await expect(invoices).toBeVisible();
     await page.getByRole("link", { name: "Schuljahr und Kalender" }).click();
     await expect(page).toHaveURL(/\/de\/school\/more\/calendar$/);
     await expect(page.getByRole("main")).toBeVisible();
@@ -126,7 +127,6 @@ test("role switch cancellation preserves the current session; confirmation switc
     const token=await school.bearer("dual-role","guardian");
     await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"},{name:"madrasty-csrf",value:"a".repeat(64),url:localOrigin,sameSite:"Lax"}]);
     await page.goto("/de/school/more");
-    await page.locator("summary").getByText("Konto und Gerät",{exact:true}).click();
     const selector=page.getByRole("combobox",{name:"Rolle wechseln",exact:true});
     await expect(selector).toHaveValue("guardian");
     let requests=0;

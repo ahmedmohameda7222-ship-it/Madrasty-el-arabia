@@ -67,9 +67,6 @@ for(const role of roles){
         await discovery.goto(root+"/more");
         await expect(discovery.locator(".more-index")).toBeVisible({timeout:30_000});
         await expect(discovery.locator(".school-shell")).toHaveAttribute("data-persona",role.persona);
-        for(const group of await discovery.locator(".more-index details").all()){
-          if(await group.getAttribute("open")===null)await group.locator("summary").click();
-        }
         targets.push(...await linkTargets(discovery,".school-nav > a","primary navigation"));
         targets.push(...await linkTargets(discovery,".more-index a.more-row","More menu"));
         targets.push(...await linkTargets(discovery,".school-secondary a[href]","secondary navigation"));

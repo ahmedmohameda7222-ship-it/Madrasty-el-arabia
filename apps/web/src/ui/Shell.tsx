@@ -104,7 +104,7 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
     const area = main.current;
     if (!area) return;
     const route = search ? routePathname + "?" + search : routePathname;
-    if(!commSection)tabs.current.set(active, route);
+    if(active !== "more" && !commSection)tabs.current.set(active, route);
     const previous = positions.current.get(route);
     area.scrollTop = previous?.top ?? 0;
     const restoreFocus = () => {

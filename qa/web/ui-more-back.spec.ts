@@ -14,7 +14,8 @@ test("Arabic More pages return to the menu from a link or direct visit: linked e
     const back = page.getByRole("link", { name: "رجوع للمزيد", exact: true });
     await page.goto("/ar/school/more");
     await expect(back).toHaveCount(0);
-    await page.locator("summary").getByText("التعليم والحضور", { exact: true }).click();
+    const learning = page.getByRole("region", { name: "التعليم والحضور", exact: true });
+    await expect(learning.getByRole("link", { name: "متابعة الفصول", exact: true })).toBeVisible();
     await page.getByRole("link", { name: "متابعة الفصول", exact: true }).click();
     await expect(page).toHaveURL("/ar/school/more/oversight");
     await expect(back).toBeVisible();
@@ -22,7 +23,7 @@ test("Arabic More pages return to the menu from a link or direct visit: linked e
     await expect(page).toHaveURL("/ar/school/more");
     const menuHeading = page.getByRole("heading", { name: "المزيد", exact: true });
     await expect(menuHeading).toBeVisible();
-    await expect(page.locator("details").filter({hasText:"التعليم والحضور"})).toHaveAttribute("open","");
+    await expect(learning.getByRole("link", { name: "متابعة الفصول", exact: true })).toBeVisible();
 
 
   } finally {

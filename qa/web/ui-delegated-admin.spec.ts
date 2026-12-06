@@ -40,9 +40,8 @@ for(const role of roles){
       await expect(page.locator('.more-index a[href="/de/school/more/oversight"]')).toHaveCount(role.supervision?1:0);
 
       const allowedLink=page.locator('.more-index a[href="/de'+role.route+'"]');
-      const group=page.locator(".more-index details").filter({has:page.locator('a[href="/de'+role.route+'"]')});
+      const group=page.locator(".more-index .more-group").filter({has:page.locator('a[href="/de'+role.route+'"]')});
       await expect(group).toHaveCount(1);
-      if(await group.getAttribute("open")===null)await group.locator("summary").click();
       await expect(allowedLink).toBeVisible();
       await allowedLink.click();
       await expect(page).toHaveURL("/de"+role.route,{timeout:30_000});
