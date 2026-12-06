@@ -1,5 +1,6 @@
 export type BackContext = {
   locale: "ar" | "de";
+  guardianFallback?: boolean;
   child?: string;
   schoolClass?: { year: string; id: string };
   communication?: "chat" | "feed" | "calendar";
@@ -21,6 +22,7 @@ export function contextualBack(context: BackContext, search: Pick<URLSearchParam
     return {kind:communication==="calendar"?"calendar" as const:"communication" as const,href:`${base}/${communication==="calendar"?"calendar":"messages"}${params.size?"?"+params:""}`};
   }
   if(schoolClass)return {kind:"class" as const,href:`${base}/more/classes?year=${schoolClass.year}&class=${schoolClass.id}`};
+  if(context.guardianFallback)return {kind:"family" as const,href:`${base}/children`};
   return {kind:"more" as const,href:`${base}/more`};
 }
 

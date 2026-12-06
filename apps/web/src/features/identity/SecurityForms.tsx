@@ -110,7 +110,7 @@ export function EmailAction({ locale, action, token }: {
   );
 }
 
-export function AccountSecurity({ locale, persona, assured, action }: { locale: Locale; persona: Persona; assured: boolean; action?: "email" | "password" }) {
+export function AccountSecurity({ locale, persona, assured, action, returnTo }: { locale: Locale; persona: Persona; assured: boolean; action?: "email" | "password";returnTo?:string }) {
   const text = labels[locale];
   const [factors, setFactors] = useState<z.infer<typeof factor>[] | null>(null);
   const [setup, setSetup] = useState<z.infer<typeof enrollment> | null>(null);
@@ -143,7 +143,7 @@ export function AccountSecurity({ locale, persona, assured, action }: { locale: 
     await run(async () => {
       const { data } = await requestApi("/auth/mfa/challenge", challenge, requestBody({ factorId: candidate }));
       await requestApi("/auth/mfa/verify", sessionSchema, requestBody({ challengeId: data.challengeId, code }));
-      window.location.replace(action ? `/${locale}/account/security?action=${action}` : `/${locale}/school/home`);
+      window.location.replace(action ? `/${locale}/account/security?action=${action}${returnTo?"&returnTo="+encodeURIComponent(returnTo):""}` : returnTo?`/${locale}/account/profile?returnTo=${encodeURIComponent(returnTo)}`:`/${locale}/school/home`);
     });
   }
 

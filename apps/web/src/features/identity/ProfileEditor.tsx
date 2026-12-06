@@ -1,6 +1,8 @@
 "use client";
 import {useEffect,useState,type FormEvent} from "react";
 import Link from "next/link";
+import {useSearchParams} from "next/navigation";
+import {profileReturn} from "@/ui/contextual-back";
 import {z} from "zod";
 import {accountProfilePatch,accountProfileSchema,profileSavedSchema,childSummarySchema,type AccountProfile,type AccountProfilePatch,type Locale,type SchoolSession} from "@madrasty/contracts";
 import {useAccountScope} from "@/ui/AccountScope";
@@ -19,6 +21,7 @@ type Child=AccountProfile["children"][number];
 const optional=(f:FormData,key:string)=>String(f.get(key)??"").trim()||null;
 export function ProfileEditor({locale,initial,session}:{locale:Locale;initial:AccountProfile;session:SchoolSession}){
  const t=copy[locale],actor=useAccountScope(),command=useSchoolCommand(actor.persona);
+ const returnTo=encodeURIComponent(profileReturn(locale,useSearchParams().get("returnTo")));
  const [profile,setProfile]=useState(initial),[busy,setBusy]=useState(false),[editing,setEditing]=useState<string|null>(null),[selected,setSelected]=useState<string|null>(null),[refreshKey,setRefreshKey]=useState(0);
  const [feedback,setFeedback]=useState<{error:boolean;message:string}>();
  const [classes,setClasses]=useState<Record<string,string>>({});
@@ -72,9 +75,9 @@ export function ProfileEditor({locale,initial,session}:{locale:Locale;initial:Ac
   </form>:<dl>{row(t.name,profile.displayName)}{row(t.email,profile.loginEmail,true)}{row(t.birth,personal?.birthDate,true)}{row(t.phone,personal?.phone,true)}{row(t.address,addr)}</dl>}</section>
   {profile.guardian&&<section className="auth-card profile-card">{child?childDetails(child):<><h2>{t.children}</h2>{profile.children.length===0?<p>{dictionary(locale).empty}</p>:<ul className="group-list">{profile.children.map(c=><li key={c.id}><button className="group-row profile-child-row" onClick={()=>{setSelected(c.id);setEditing(null)}}><span><bdi>{c.displayName}</bdi>{classes[c.id]&&<small>{classes[c.id]}</small>}</span><Icon name="chevron"/></button></li>)}</ul>}</>}</section>}
   <section className="auth-card profile-card"><h2>{t.security}</h2><div className="profile-security-links">
-   <Link href={`/${locale}/account/security?action=email`} className="group-row">{t.changeEmail}<Icon name="chevron"/></Link>
-   <Link href={`/${locale}/account/security?action=password`} className="group-row">{t.changePassword}<Icon name="chevron"/></Link>
-   {actor.persona==="admin"&&<Link href={`/${locale}/account/security`} className="group-row">{t.mfa}<Icon name="chevron"/></Link>}
+   <Link href={`/${locale}/account/security?action=email&returnTo=${returnTo}`} className="group-row">{t.changeEmail}<Icon name="chevron"/></Link>
+   <Link href={`/${locale}/account/security?action=password&returnTo=${returnTo}`} className="group-row">{t.changePassword}<Icon name="chevron"/></Link>
+   {actor.persona==="admin"&&<Link href={`/${locale}/account/security?returnTo=${returnTo}`} className="group-row">{t.mfa}<Icon name="chevron"/></Link>}
   </div></section>
   <section className="auth-card profile-card"><SessionControls locale={locale} session={session}/></section>
   {feedback&&<p role={feedback.error?"alert":"status"}>{feedback.message}</p>}

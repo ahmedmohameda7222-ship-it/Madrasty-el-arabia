@@ -152,7 +152,6 @@ private fun AdminHome(
         fun date(value:String)=runCatching{LocalDate.parse(value).format(dateFormatter)}.getOrDefault(value)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
             Text(date(today),style=MaterialTheme.typography.bodySmall)
-            TextButton(onClick=profile){Text(stringResource(R.string.profile_title))}
         }
         val detail=when{
             total>0->stringResource(R.string.admin_start_task_count,numbers.format(total))

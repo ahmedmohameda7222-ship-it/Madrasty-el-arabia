@@ -124,7 +124,7 @@ fun SchoolShell(
                                 Text(stringResource(R.string.choose_scope))
                             }
                         }
-                        if(profileAction!=null)IconButton(onClick=profileAction){Icon(painterResource(R.drawable.ic_account_profile),stringResource(R.string.profile_title))}
+                        if(profileAction!=null)IconButton(onClick=profileAction){Icon(painterResource(R.drawable.ic_profile),stringResource(R.string.profile_title))}
                     },
                 )
             },
