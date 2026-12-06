@@ -103,3 +103,25 @@ Observed repeat Admin Students 1203 -> 286ms (76.2% lower in this sample), Teach
 Run 47586476745; artifacts baseline 15960887255 and candidate 15961071801. Verified both checkout SHAs. Candidate again completed 60/60 navigation samples and recorded zero uncaught browser errors. Baseline completed 47/60; Students -> Messages failed in normal repeat (30,054ms) and first throttled trial (30,027ms); these are explicit failedNavigation records, not successful timing values. Diagnostic baseline job success indicates collection completed, not application acceptance.
 
 Repeat Admin Students normal main 978ms vs candidate 1747ms (earlier pair 1203 vs 286ms); therefore the earlier 76.2% observed improvement is not robust. Teacher More normal repeat 876 -> 163ms (earlier 863 -> 107ms); consistent direction but small sample and independent runner variability. Guardian Children first normal 1433 -> 2481ms (earlier 1924 -> 2435ms); candidate consistently slower first visit. API median first 209.5 -> 374.5ms and repeat 9 -> 14.5ms (54 samples per revision). Candidate normal first Admin Students 3720ms and Calendar 1530ms; further investigate cold/first-pass compilation vs production rendering with traces and isolated production-build measurements. P3 remains partial. No percentile or generalized performance claim.
+
+
+### Third original-main pair — 2cdebb93
+
+Run 47594412139, baseline artifact 15964137415, candidate 15963234907. All JSON files confirm exact baseline 36bd7ba7266796cd5ca765b22e24f76a0581ec41, candidate and harness 2cdebb93c2148a45bbb1b925350104c7d3cc338b. Separate Chromium 390px isolated Next dev runs, normal and throttled as above. Candidate 60/60 observed navigation samples, baseline 47/60; baseline Students -> Messages fails again in normal repeat (30,034 ms) and first throttled trial (30,027 ms), subsequent baseline samples unattempted. Both record zero uncaught browser errors. All timings below are click-to-usable-content, ms.
+
+| Route / network | Main first / repeat | Candidate first / repeat |
+|---|---:|---:|
+| Admin Students normal | 3203 / 1641 | 3812 / 484 |
+| Admin Students throttled | 338 / — | 620 / 249 |
+| Admin Calendar normal | 1019 / — | 1007 / 232 |
+| Admin Home normal | 508 / — | 435 / 475 |
+| Guardian Children normal | 2484 / 196 | 1937 / 201 |
+| Guardian Children throttled | 425 / 417 | 406 / 410 |
+| Guardian Calendar normal | 245 / 225 | 230 / 205 |
+| Guardian Home normal | 604 / 152 | 593 / 220 |
+| Guardian Home throttled | 512 / 518 | 517 / 501 |
+| Teacher Calendar normal | 188 / 186 | 215 / 211 |
+| Teacher Home normal | 464 / 914 | 447 / 205 |
+| Teacher More normal | 264 / 449 | 142 / 143 |
+
+54 protected API samples each: median first 341.5 -> 284 ms, median repeat 14 -> 11 ms. Guardian Children duplicate GET counts per normal and throttled visit 2 -> 0 (four visits per revision); admin Students normal both visits 2 -> 1. This supports the targeted in-flight sharing change, not a general latency claim. Guardian first normal Children now lower in this pair, contrary to previous two pairs; repeat normal stable. Admin Students first normal still slower (3812 vs 3203), repeat improved in this pair but not all prior pairs. Admin initial normal document usable 8506 -> 8757 ms, consistent with substantial dev cold cost. Candidate normal Admin Calendar first 1007ms, while normal repeat 232ms; teacher Calendar slight regression in this sample. Actual request timing, production build with trusted TLS and secure cookies, cold/warm distributions, main-thread trace and native recomposition remain open. No production SLA or p95 claim.

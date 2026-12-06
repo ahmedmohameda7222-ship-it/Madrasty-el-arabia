@@ -8,52 +8,52 @@ This is a source manifest, not runtime acceptance. Dynamic route values, HTTP me
 
 | ID | Source path | Runtime status |
 |---|---|---|
-| Next.js-1 | `apps/web/src/app/[locale]/account/preferences/page.tsx` | Untested |
-| Next.js-2 | `apps/web/src/app/[locale]/account/profile/page.tsx` | Untested |
+| Next.js-1 | `apps/web/src/app/[locale]/account/preferences/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
+| Next.js-2 | `apps/web/src/app/[locale]/account/profile/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
 | Next.js-3 | `apps/web/src/app/[locale]/account/security/[action]/page.tsx` | Untested |
-| Next.js-4 | `apps/web/src/app/[locale]/account/security/page.tsx` | Untested |
+| Next.js-4 | `apps/web/src/app/[locale]/account/security/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
 | Next.js-5 | `apps/web/src/app/[locale]/account/sign-in/page.tsx` | Untested |
-| Next.js-6 | `apps/web/src/app/[locale]/directory/page.tsx` | Untested |
+| Next.js-6 | `apps/web/src/app/[locale]/directory/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
 | Next.js-7 | `apps/web/src/app/[locale]/install/page.tsx` | Untested |
 | Next.js-8 | `apps/web/src/app/[locale]/invite/page.tsx` | Untested |
 | Next.js-9 | `apps/web/src/app/[locale]/open-notice/[id]/page.tsx` | Untested |
 | Next.js-10 | `apps/web/src/app/[locale]/open/[kind]/[id]/page.tsx` | Untested |
 | Next.js-11 | `apps/web/src/app/[locale]/page.tsx` | Untested |
-| Next.js-12 | `apps/web/src/app/[locale]/school/[tab]/page.tsx` | Untested |
-| Next.js-13 | `apps/web/src/app/[locale]/school/children/[childId]/attendance/page.tsx` | Untested |
-| Next.js-14 | `apps/web/src/app/[locale]/school/children/[childId]/excuse/page.tsx` | Untested |
+| Next.js-12 | `apps/web/src/app/[locale]/school/[tab]/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
+| Next.js-13 | `apps/web/src/app/[locale]/school/children/[childId]/attendance/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
+| Next.js-14 | `apps/web/src/app/[locale]/school/children/[childId]/excuse/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
 | Next.js-15 | `apps/web/src/app/[locale]/school/home/queues/[key]/page.tsx` | Untested |
 | Next.js-16 | `apps/web/src/app/[locale]/school/home/tasks/page.tsx` | Untested |
-| Next.js-17 | `apps/web/src/app/[locale]/school/more/academics/page.tsx` | Untested |
-| Next.js-18 | `apps/web/src/app/[locale]/school/more/assignments/page.tsx` | Untested |
+| Next.js-17 | `apps/web/src/app/[locale]/school/more/academics/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
+| Next.js-18 | `apps/web/src/app/[locale]/school/more/assignments/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
 | Next.js-19 | `apps/web/src/app/[locale]/school/more/attendance/history/page.tsx` | Untested |
 | Next.js-20 | `apps/web/src/app/[locale]/school/more/attendance/page.tsx` | Untested |
 | Next.js-21 | `apps/web/src/app/[locale]/school/more/bank/page.tsx` | Untested |
 | Next.js-22 | `apps/web/src/app/[locale]/school/more/broadcasts/page.tsx` | Untested |
-| Next.js-23 | `apps/web/src/app/[locale]/school/more/calendar/page.tsx` | Untested |
-| Next.js-24 | `apps/web/src/app/[locale]/school/more/classes/page.tsx` | Untested |
-| Next.js-25 | `apps/web/src/app/[locale]/school/more/curriculum/page.tsx` | Untested |
-| Next.js-26 | `apps/web/src/app/[locale]/school/more/enrollment-stops/page.tsx` | Untested |
-| Next.js-27 | `apps/web/src/app/[locale]/school/more/evaluations/page.tsx` | Untested |
+| Next.js-23 | `apps/web/src/app/[locale]/school/more/calendar/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
+| Next.js-24 | `apps/web/src/app/[locale]/school/more/classes/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
+| Next.js-25 | `apps/web/src/app/[locale]/school/more/curriculum/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
+| Next.js-26 | `apps/web/src/app/[locale]/school/more/enrollment-stops/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
+| Next.js-27 | `apps/web/src/app/[locale]/school/more/evaluations/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
 | Next.js-28 | `apps/web/src/app/[locale]/school/more/events/page.tsx` | Untested |
-| Next.js-29 | `apps/web/src/app/[locale]/school/more/exams/page.tsx` | Untested |
-| Next.js-30 | `apps/web/src/app/[locale]/school/more/fee-settings/page.tsx` | Untested |
-| Next.js-31 | `apps/web/src/app/[locale]/school/more/finance-reports/page.tsx` | Untested |
-| Next.js-32 | `apps/web/src/app/[locale]/school/more/grading/page.tsx` | Untested |
-| Next.js-33 | `apps/web/src/app/[locale]/school/more/homework/page.tsx` | Untested |
-| Next.js-34 | `apps/web/src/app/[locale]/school/more/invoices/page.tsx` | Untested |
+| Next.js-29 | `apps/web/src/app/[locale]/school/more/exams/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
+| Next.js-30 | `apps/web/src/app/[locale]/school/more/fee-settings/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
+| Next.js-31 | `apps/web/src/app/[locale]/school/more/finance-reports/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
+| Next.js-32 | `apps/web/src/app/[locale]/school/more/grading/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
+| Next.js-33 | `apps/web/src/app/[locale]/school/more/homework/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
+| Next.js-34 | `apps/web/src/app/[locale]/school/more/invoices/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
 | Next.js-35 | `apps/web/src/app/[locale]/school/more/issue-invoices/page.tsx` | Untested |
 | Next.js-36 | `apps/web/src/app/[locale]/school/more/message-reports/page.tsx` | Untested |
-| Next.js-37 | `apps/web/src/app/[locale]/school/more/news/page.tsx` | Untested |
-| Next.js-38 | `apps/web/src/app/[locale]/school/more/notifications/page.tsx` | Untested |
-| Next.js-39 | `apps/web/src/app/[locale]/school/more/oversight/page.tsx` | Untested |
-| Next.js-40 | `apps/web/src/app/[locale]/school/more/receipts/page.tsx` | Untested |
+| Next.js-37 | `apps/web/src/app/[locale]/school/more/news/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
+| Next.js-38 | `apps/web/src/app/[locale]/school/more/notifications/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
+| Next.js-39 | `apps/web/src/app/[locale]/school/more/oversight/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
+| Next.js-40 | `apps/web/src/app/[locale]/school/more/receipts/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
 | Next.js-41 | `apps/web/src/app/[locale]/school/more/record-payment/page.tsx` | Untested |
-| Next.js-42 | `apps/web/src/app/[locale]/school/more/reports/page.tsx` | Untested |
+| Next.js-42 | `apps/web/src/app/[locale]/school/more/reports/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
 | Next.js-43 | `apps/web/src/app/[locale]/school/more/stop-reviews/page.tsx` | Untested |
-| Next.js-44 | `apps/web/src/app/[locale]/school/more/timetable/page.tsx` | Untested |
+| Next.js-44 | `apps/web/src/app/[locale]/school/more/timetable/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
 | Next.js-45 | `apps/web/src/app/[locale]/school/students/import/page.tsx` | Untested |
-| Next.js-46 | `apps/web/src/app/[locale]/staff/access/page.tsx` | Untested |
+| Next.js-46 | `apps/web/src/app/[locale]/staff/access/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
 | Next.js-47 | `apps/web/src/app/[locale]/staff/invitations/page.tsx` | Untested |
 
 ## API route handler files (216)
@@ -63,13 +63,13 @@ This is a source manifest, not runtime acceptance. Dynamic route values, HTTP me
 | API-1 | `apps/web/src/app/api/v1/academics/activities/[id]/marks/[studentId]/route.ts` | Untested |
 | API-2 | `apps/web/src/app/api/v1/academics/activities/[id]/marks/route.ts` | Untested |
 | API-3 | `apps/web/src/app/api/v1/academics/activities/[id]/route.ts` | Untested |
-| API-4 | `apps/web/src/app/api/v1/academics/activities/route.ts` | Untested |
+| API-4 | `apps/web/src/app/api/v1/academics/activities/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-5 | `apps/web/src/app/api/v1/academics/evaluations/[id]/correct/route.ts` | Untested |
 | API-6 | `apps/web/src/app/api/v1/academics/evaluations/[id]/history/route.ts` | Untested |
 | API-7 | `apps/web/src/app/api/v1/academics/evaluations/[id]/publish/route.ts` | Untested |
 | API-8 | `apps/web/src/app/api/v1/academics/evaluations/[id]/route.ts` | Untested |
 | API-9 | `apps/web/src/app/api/v1/academics/evaluations/roster/route.ts` | Untested |
-| API-10 | `apps/web/src/app/api/v1/academics/evaluations/route.ts` | Untested |
+| API-10 | `apps/web/src/app/api/v1/academics/evaluations/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-11 | `apps/web/src/app/api/v1/academics/exams/[id]/announce/route.ts` | Untested |
 | API-12 | `apps/web/src/app/api/v1/academics/exams/[id]/marks/[studentId]/route.ts` | Untested |
 | API-13 | `apps/web/src/app/api/v1/academics/exams/[id]/marks/route.ts` | Untested |
@@ -77,31 +77,31 @@ This is a source manifest, not runtime acceptance. Dynamic route values, HTTP me
 | API-15 | `apps/web/src/app/api/v1/academics/exams/[id]/results/[studentId]/history/route.ts` | Untested |
 | API-16 | `apps/web/src/app/api/v1/academics/exams/[id]/results/publish/route.ts` | Untested |
 | API-17 | `apps/web/src/app/api/v1/academics/exams/[id]/route.ts` | Untested |
-| API-18 | `apps/web/src/app/api/v1/academics/exams/route.ts` | Untested |
-| API-19 | `apps/web/src/app/api/v1/academics/grading/route.ts` | Untested |
+| API-18 | `apps/web/src/app/api/v1/academics/exams/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
+| API-19 | `apps/web/src/app/api/v1/academics/grading/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-20 | `apps/web/src/app/api/v1/academics/homework/[id]/grades/[studentId]/route.ts` | Untested |
 | API-21 | `apps/web/src/app/api/v1/academics/homework/[id]/grades/bulk/route.ts` | Untested |
 | API-22 | `apps/web/src/app/api/v1/academics/homework/[id]/grades/route.ts` | Untested |
 | API-23 | `apps/web/src/app/api/v1/academics/homework/[id]/route.ts` | Untested |
 | API-24 | `apps/web/src/app/api/v1/academics/homework/[id]/thread-targets/route.ts` | Untested |
-| API-25 | `apps/web/src/app/api/v1/academics/homework/route.ts` | Untested |
+| API-25 | `apps/web/src/app/api/v1/academics/homework/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-26 | `apps/web/src/app/api/v1/academics/lessons/[id]/publish/route.ts` | Untested |
 | API-27 | `apps/web/src/app/api/v1/academics/lessons/[id]/route.ts` | Untested |
-| API-28 | `apps/web/src/app/api/v1/academics/lessons/route.ts` | Untested |
-| API-29 | `apps/web/src/app/api/v1/academics/offerings/route.ts` | Untested |
+| API-28 | `apps/web/src/app/api/v1/academics/lessons/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
+| API-29 | `apps/web/src/app/api/v1/academics/offerings/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-30 | `apps/web/src/app/api/v1/academics/reports/students/[id]/route.ts` | Untested |
 | API-31 | `apps/web/src/app/api/v1/academics/reports/students/route.ts` | Untested |
-| API-32 | `apps/web/src/app/api/v1/academics/subjects/[id]/route.ts` | Untested |
-| API-33 | `apps/web/src/app/api/v1/academics/subjects/route.ts` | Untested |
+| API-32 | `apps/web/src/app/api/v1/academics/subjects/[id]/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
+| API-33 | `apps/web/src/app/api/v1/academics/subjects/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-34 | `apps/web/src/app/api/v1/academics/teaching-log/[id]/route.ts` | Untested |
 | API-35 | `apps/web/src/app/api/v1/academics/teaching-log/assignments/route.ts` | Untested |
-| API-36 | `apps/web/src/app/api/v1/academics/teaching-log/route.ts` | Untested |
+| API-36 | `apps/web/src/app/api/v1/academics/teaching-log/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-37 | `apps/web/src/app/api/v1/account/preferences/route.ts` | Untested |
 | API-38 | `apps/web/src/app/api/v1/account/profile/route.ts` | Untested |
 | API-39 | `apps/web/src/app/api/v1/attendance/classes/[classId]/days/[date]/changes/route.ts` | Untested |
 | API-40 | `apps/web/src/app/api/v1/attendance/classes/[classId]/days/[date]/open/route.ts` | Untested |
 | API-41 | `apps/web/src/app/api/v1/attendance/classes/[classId]/days/[date]/route.ts` | Untested |
-| API-42 | `apps/web/src/app/api/v1/attendance/classes/route.ts` | Untested |
+| API-42 | `apps/web/src/app/api/v1/attendance/classes/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-43 | `apps/web/src/app/api/v1/attendance/history/route.ts` | Untested |
 | API-44 | `apps/web/src/app/api/v1/attendance/rows/[id]/confirm-arrival/route.ts` | Untested |
 | API-45 | `apps/web/src/app/api/v1/attendance/rows/[id]/corrections/route.ts` | Untested |
@@ -119,7 +119,7 @@ This is a source manifest, not runtime acceptance. Dynamic route values, HTTP me
 | API-57 | `apps/web/src/app/api/v1/auth/email-change/route.ts` | Untested |
 | API-58 | `apps/web/src/app/api/v1/auth/mfa/challenge/route.ts` | Untested |
 | API-59 | `apps/web/src/app/api/v1/auth/mfa/enroll/route.ts` | Untested |
-| API-60 | `apps/web/src/app/api/v1/auth/mfa/factors/route.ts` | Untested |
+| API-60 | `apps/web/src/app/api/v1/auth/mfa/factors/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-61 | `apps/web/src/app/api/v1/auth/mfa/verify/route.ts` | Untested |
 | API-62 | `apps/web/src/app/api/v1/auth/persona/route.ts` | Untested |
 | API-63 | `apps/web/src/app/api/v1/auth/recovery/complete/route.ts` | Untested |
@@ -135,37 +135,37 @@ This is a source manifest, not runtime acceptance. Dynamic route values, HTTP me
 | API-73 | `apps/web/src/app/api/v1/broadcasts/preview/route.ts` | Untested |
 | API-74 | `apps/web/src/app/api/v1/broadcasts/route.ts` | Untested |
 | API-75 | `apps/web/src/app/api/v1/children/[childId]/attendance/excuses/[id]/withdraw/route.ts` | Untested |
-| API-76 | `apps/web/src/app/api/v1/children/[childId]/attendance/excuses/route.ts` | Untested |
-| API-77 | `apps/web/src/app/api/v1/children/[childId]/attendance/route.ts` | Untested |
+| API-76 | `apps/web/src/app/api/v1/children/[childId]/attendance/excuses/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
+| API-77 | `apps/web/src/app/api/v1/children/[childId]/attendance/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-78 | `apps/web/src/app/api/v1/client-versions/route.ts` | Untested |
-| API-79 | `apps/web/src/app/api/v1/comms/calendar/route.ts` | Untested |
+| API-79 | `apps/web/src/app/api/v1/comms/calendar/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-80 | `apps/web/src/app/api/v1/comms/feed/route.ts` | Untested |
 | API-81 | `apps/web/src/app/api/v1/directory/[id]/route.ts` | Untested |
-| API-82 | `apps/web/src/app/api/v1/directory/route.ts` | Untested |
+| API-82 | `apps/web/src/app/api/v1/directory/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-83 | `apps/web/src/app/api/v1/enrollment-stops/[id]/decision/route.ts` | Untested |
 | API-84 | `apps/web/src/app/api/v1/enrollment-stops/[id]/route.ts` | Untested |
-| API-85 | `apps/web/src/app/api/v1/enrollment-stops/options/route.ts` | Untested |
-| API-86 | `apps/web/src/app/api/v1/enrollment-stops/route.ts` | Untested |
+| API-85 | `apps/web/src/app/api/v1/enrollment-stops/options/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
+| API-86 | `apps/web/src/app/api/v1/enrollment-stops/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-87 | `apps/web/src/app/api/v1/events/[id]/route.ts` | Untested |
-| API-88 | `apps/web/src/app/api/v1/events/route.ts` | Untested |
-| API-89 | `apps/web/src/app/api/v1/finance/automatic-billing/route.ts` | Untested |
+| API-88 | `apps/web/src/app/api/v1/events/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
+| API-89 | `apps/web/src/app/api/v1/finance/automatic-billing/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-90 | `apps/web/src/app/api/v1/finance/bank/preview/route.ts` | Untested |
 | API-91 | `apps/web/src/app/api/v1/finance/bank/route.ts` | Untested |
 | API-92 | `apps/web/src/app/api/v1/finance/bank/step-up/route.ts` | Untested |
-| API-93 | `apps/web/src/app/api/v1/finance/billing-options/route.ts` | Untested |
+| API-93 | `apps/web/src/app/api/v1/finance/billing-options/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-94 | `apps/web/src/app/api/v1/finance/cashbook/export/route.ts` | Untested |
 | API-95 | `apps/web/src/app/api/v1/finance/cashbook/pdf/route.ts` | Untested |
 | API-96 | `apps/web/src/app/api/v1/finance/cashbook/reversals/route.ts` | Untested |
-| API-97 | `apps/web/src/app/api/v1/finance/cashbook/route.ts` | Untested |
+| API-97 | `apps/web/src/app/api/v1/finance/cashbook/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-98 | `apps/web/src/app/api/v1/finance/children/[id]/payer/route.ts` | Untested |
 | API-99 | `apps/web/src/app/api/v1/finance/invoice-batches/route.ts` | Untested |
 | API-100 | `apps/web/src/app/api/v1/finance/invoice-previews/route.ts` | Untested |
 | API-101 | `apps/web/src/app/api/v1/finance/invoices/[id]/corrections/route.ts` | Untested |
 | API-102 | `apps/web/src/app/api/v1/finance/invoices/[id]/pdf/route.ts` | Untested |
 | API-103 | `apps/web/src/app/api/v1/finance/invoices/[id]/route.ts` | Untested |
-| API-104 | `apps/web/src/app/api/v1/finance/invoices/route.ts` | Untested |
-| API-105 | `apps/web/src/app/api/v1/finance/ledger/route.ts` | Untested |
-| API-106 | `apps/web/src/app/api/v1/finance/overview/route.ts` | Untested |
+| API-104 | `apps/web/src/app/api/v1/finance/invoices/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
+| API-105 | `apps/web/src/app/api/v1/finance/ledger/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
+| API-106 | `apps/web/src/app/api/v1/finance/overview/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-107 | `apps/web/src/app/api/v1/finance/pupils/route.ts` | Untested |
 | API-108 | `apps/web/src/app/api/v1/finance/receipt-options/route.ts` | Untested |
 | API-109 | `apps/web/src/app/api/v1/finance/receipts/[id]/allocations/route.ts` | Untested |
@@ -175,12 +175,12 @@ This is a source manifest, not runtime acceptance. Dynamic route values, HTTP me
 | API-113 | `apps/web/src/app/api/v1/finance/receipts/[id]/route.ts` | Untested |
 | API-114 | `apps/web/src/app/api/v1/finance/receipts/route.ts` | Untested |
 | API-115 | `apps/web/src/app/api/v1/finance/reports/export/route.ts` | Untested |
-| API-116 | `apps/web/src/app/api/v1/finance/reports/statement/route.ts` | Untested |
-| API-117 | `apps/web/src/app/api/v1/finance/reports/summary/route.ts` | Untested |
+| API-116 | `apps/web/src/app/api/v1/finance/reports/statement/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
+| API-117 | `apps/web/src/app/api/v1/finance/reports/summary/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-118 | `apps/web/src/app/api/v1/finance/stop-reviews/[id]/refunds/route.ts` | Untested |
 | API-119 | `apps/web/src/app/api/v1/finance/stop-reviews/[id]/route.ts` | Untested |
 | API-120 | `apps/web/src/app/api/v1/finance/stop-reviews/route.ts` | Untested |
-| API-121 | `apps/web/src/app/api/v1/finance/tariffs/route.ts` | Untested |
+| API-121 | `apps/web/src/app/api/v1/finance/tariffs/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-122 | `apps/web/src/app/api/v1/health/route.ts` | Untested |
 | API-123 | `apps/web/src/app/api/v1/internal/chat-media/cleanup/route.ts` | Untested |
 | API-124 | `apps/web/src/app/api/v1/internal/dispatch/route.ts` | Untested |
@@ -192,20 +192,20 @@ This is a source manifest, not runtime acceptance. Dynamic route values, HTTP me
 | API-130 | `apps/web/src/app/api/v1/invitations/existing/route.ts` | Untested |
 | API-131 | `apps/web/src/app/api/v1/invitations/redeem/route.ts` | Untested |
 | API-132 | `apps/web/src/app/api/v1/invitations/route.ts` | Untested |
-| API-133 | `apps/web/src/app/api/v1/me/children/[id]/route.ts` | Untested |
-| API-134 | `apps/web/src/app/api/v1/me/children/route.ts` | Untested |
+| API-133 | `apps/web/src/app/api/v1/me/children/[id]/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
+| API-134 | `apps/web/src/app/api/v1/me/children/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-135 | `apps/web/src/app/api/v1/me/push-subscriptions/route.ts` | Untested |
-| API-136 | `apps/web/src/app/api/v1/me/teaching/route.ts` | Untested |
+| API-136 | `apps/web/src/app/api/v1/me/teaching/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-137 | `apps/web/src/app/api/v1/message-reports/[id]/media/[mediaId]/route.ts` | Untested |
 | API-138 | `apps/web/src/app/api/v1/message-reports/[id]/route.ts` | Untested |
 | API-139 | `apps/web/src/app/api/v1/message-reports/access/route.ts` | Untested |
 | API-140 | `apps/web/src/app/api/v1/message-reports/route.ts` | Untested |
 | API-141 | `apps/web/src/app/api/v1/news/[id]/route.ts` | Untested |
-| API-142 | `apps/web/src/app/api/v1/news/route.ts` | Untested |
+| API-142 | `apps/web/src/app/api/v1/news/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-143 | `apps/web/src/app/api/v1/notifications/[id]/route.ts` | Untested |
-| API-144 | `apps/web/src/app/api/v1/notifications/count/route.ts` | Untested |
+| API-144 | `apps/web/src/app/api/v1/notifications/count/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-145 | `apps/web/src/app/api/v1/notifications/read-all/route.ts` | Untested |
-| API-146 | `apps/web/src/app/api/v1/notifications/route.ts` | Untested |
+| API-146 | `apps/web/src/app/api/v1/notifications/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-147 | `apps/web/src/app/api/v1/office-cases/[id]/route.ts` | Untested |
 | API-148 | `apps/web/src/app/api/v1/resource-links/[kind]/[id]/route.ts` | Untested |
 | API-149 | `apps/web/src/app/api/v1/school/assignments/[id]/route.ts` | Untested |
@@ -214,7 +214,7 @@ This is a source manifest, not runtime acceptance. Dynamic route values, HTTP me
 | API-152 | `apps/web/src/app/api/v1/school/classes/[id]/enrollments/route.ts` | Untested |
 | API-153 | `apps/web/src/app/api/v1/school/classes/[id]/roster/route.ts` | Untested |
 | API-154 | `apps/web/src/app/api/v1/school/classes/[id]/route.ts` | Untested |
-| API-155 | `apps/web/src/app/api/v1/school/classes/route.ts` | Untested |
+| API-155 | `apps/web/src/app/api/v1/school/classes/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-156 | `apps/web/src/app/api/v1/school/enrollments/[id]/[action]/route.ts` | Untested |
 | API-157 | `apps/web/src/app/api/v1/school/families/[id]/children/route.ts` | Untested |
 | API-158 | `apps/web/src/app/api/v1/school/families/[id]/members/route.ts` | Untested |
@@ -222,7 +222,7 @@ This is a source manifest, not runtime acceptance. Dynamic route values, HTTP me
 | API-160 | `apps/web/src/app/api/v1/school/families/[id]/new-guardian/route.ts` | Untested |
 | API-161 | `apps/web/src/app/api/v1/school/families/[id]/route.ts` | Untested |
 | API-162 | `apps/web/src/app/api/v1/school/families/route.ts` | Untested |
-| API-163 | `apps/web/src/app/api/v1/school/families/summary/route.ts` | Untested |
+| API-163 | `apps/web/src/app/api/v1/school/families/summary/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-164 | `apps/web/src/app/api/v1/school/family-imports/[id]/commit/route.ts` | Untested |
 | API-165 | `apps/web/src/app/api/v1/school/family-imports/[id]/decisions/route.ts` | Untested |
 | API-166 | `apps/web/src/app/api/v1/school/family-imports/[id]/mapping/route.ts` | Untested |
@@ -238,34 +238,34 @@ This is a source manifest, not runtime acceptance. Dynamic route values, HTTP me
 | API-176 | `apps/web/src/app/api/v1/school/guardians/route.ts` | Untested |
 | API-177 | `apps/web/src/app/api/v1/school/monitor/classes/[classId]/route.ts` | Untested |
 | API-178 | `apps/web/src/app/api/v1/school/monitor/classes/[classId]/students/[studentId]/route.ts` | Untested |
-| API-179 | `apps/web/src/app/api/v1/school/monitor/classes/route.ts` | Untested |
+| API-179 | `apps/web/src/app/api/v1/school/monitor/classes/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-180 | `apps/web/src/app/api/v1/school/oversight/route.ts` | Untested |
-| API-181 | `apps/web/src/app/api/v1/school/publishing-options/route.ts` | Untested |
+| API-181 | `apps/web/src/app/api/v1/school/publishing-options/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-182 | `apps/web/src/app/api/v1/school/rollovers/[id]/confirm/route.ts` | Untested |
 | API-183 | `apps/web/src/app/api/v1/school/rollovers/[id]/route.ts` | Untested |
 | API-184 | `apps/web/src/app/api/v1/school/rooms/[id]/route.ts` | Untested |
 | API-185 | `apps/web/src/app/api/v1/school/rooms/route.ts` | Untested |
-| API-186 | `apps/web/src/app/api/v1/school/settings/route.ts` | Untested |
+| API-186 | `apps/web/src/app/api/v1/school/settings/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-187 | `apps/web/src/app/api/v1/school/staff/[id]/route.ts` | Untested |
 | API-188 | `apps/web/src/app/api/v1/school/staff/accounts/route.ts` | Untested |
-| API-189 | `apps/web/src/app/api/v1/school/staff/route.ts` | Untested |
+| API-189 | `apps/web/src/app/api/v1/school/staff/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-190 | `apps/web/src/app/api/v1/school/students/[id]/enrollments/route.ts` | Untested |
 | API-191 | `apps/web/src/app/api/v1/school/students/[id]/route.ts` | Untested |
-| API-192 | `apps/web/src/app/api/v1/school/students/route.ts` | Untested |
+| API-192 | `apps/web/src/app/api/v1/school/students/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-193 | `apps/web/src/app/api/v1/school/subjects/route.ts` | Untested |
 | API-194 | `apps/web/src/app/api/v1/school/timetable/[id]/route.ts` | Untested |
 | API-195 | `apps/web/src/app/api/v1/school/timetable/preview/route.ts` | Untested |
-| API-196 | `apps/web/src/app/api/v1/school/timetable/route.ts` | Untested |
+| API-196 | `apps/web/src/app/api/v1/school/timetable/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-197 | `apps/web/src/app/api/v1/school/work-queues/[key]/route.ts` | Untested |
-| API-198 | `apps/web/src/app/api/v1/school/work-queues/route.ts` | Untested |
+| API-198 | `apps/web/src/app/api/v1/school/work-queues/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-199 | `apps/web/src/app/api/v1/school/years/[id]/days/[date]/route.ts` | Untested |
-| API-200 | `apps/web/src/app/api/v1/school/years/[id]/days/route.ts` | Untested |
+| API-200 | `apps/web/src/app/api/v1/school/years/[id]/days/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-201 | `apps/web/src/app/api/v1/school/years/[id]/rollovers/preview/route.ts` | Untested |
 | API-202 | `apps/web/src/app/api/v1/school/years/[id]/route.ts` | Untested |
-| API-203 | `apps/web/src/app/api/v1/school/years/route.ts` | Untested |
+| API-203 | `apps/web/src/app/api/v1/school/years/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-204 | `apps/web/src/app/api/v1/staff/[id]/deactivate/route.ts` | Untested |
 | API-205 | `apps/web/src/app/api/v1/staff/[id]/grants/route.ts` | Untested |
-| API-206 | `apps/web/src/app/api/v1/staff/access-targets/route.ts` | Untested |
+| API-206 | `apps/web/src/app/api/v1/staff/access-targets/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-207 | `apps/web/src/app/api/v1/staff/provision/route.ts` | Untested |
 | API-208 | `apps/web/src/app/api/v1/threads/[id]/media/[mediaId]/route.ts` | Untested |
 | API-209 | `apps/web/src/app/api/v1/threads/[id]/messages/[messageId]/reaction/route.ts` | Untested |
@@ -274,8 +274,8 @@ This is a source manifest, not runtime acceptance. Dynamic route values, HTTP me
 | API-212 | `apps/web/src/app/api/v1/threads/[id]/state/route.ts` | Untested |
 | API-213 | `apps/web/src/app/api/v1/threads/[id]/uploads/[uploadId]/route.ts` | Untested |
 | API-214 | `apps/web/src/app/api/v1/threads/[id]/uploads/route.ts` | Untested |
-| API-215 | `apps/web/src/app/api/v1/threads/count/route.ts` | Untested |
-| API-216 | `apps/web/src/app/api/v1/threads/route.ts` | Untested |
+| API-215 | `apps/web/src/app/api/v1/threads/count/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
+| API-216 | `apps/web/src/app/api/v1/threads/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 
 ## Android Kotlin production files (80)
 
@@ -466,3 +466,7 @@ This is a source manifest, not runtime acceptance. Dynamic route values, HTTP me
 | CI-2 | `.github/workflows/performance-regression.yml` | Untested |
 | CI-3 | `.github/workflows/prelaunch-checks.yml` | Untested |
 | CI-4 | `.github/workflows/ui-remediation-checks.yml` | Untested |
+
+## Runtime source reconciliation — 2cdebb93
+
+Artifact [15964955023](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/actions/runs/47594412139/artifacts/15964955023), exact checkout in all three JSON files. 81 route observations (admin Arabic 21, teacher German 18, guardian German 42); 678 visible control sightings and 290 API response sightings, all GET 200. Normalized against the source manifest: 27 of 47 page-file patterns and 48 of 281 path/method operations have read-only observations from this specific artifact; remaining 20 page patterns and 233 operations are not evidenced by this artifact (other suites may cover a subset). Dynamic tab routes collapse to one page file, two children are separate scope observations, duplicate controls/requests are not unique coverage. No row implies a successful mutation. The observer visits direct documents, not every transition or state, and excludes native Android, additional personas and locale permutations. See functional-evidence for coverage limits.

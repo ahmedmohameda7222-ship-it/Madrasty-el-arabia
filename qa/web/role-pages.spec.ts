@@ -40,10 +40,37 @@ test("the desktop administrator can reach calendar and finances from the adminis
     await school.seed();
     const token = await school.bearer("admin", "admin");
     await context.addCookies([{ name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" }]);
-    await page.goto("/de/school/more");
-    await page.getByText("Buchhaltung", { exact: true }).click();
-    await expect(page.getByRole("link", { name: "Rechnungen", exact: true })).toBeVisible();
-    await page.getByText("Aufnahme und Schulverwaltung", { exact: true }).click();
+    await page.setViewportSize({width:1280,height:820});
+    // Native disclosure must work even before the client runtime loads.
+    // Hold Next scripts, click the server-rendered summary, then release them
+    // and await a real protected client read before checking the open state.
+    let releaseScripts!:()=>void;
+    const scriptGate=new Promise<void>(resolve=>{releaseScripts=resolve;});
+    let heldScripts=0;
+    await page.route("**/_next/static/**",async route=>{
+      if(route.request().resourceType()==="script"){heldScripts++;await scriptGate;}
+      await route.continue();
+    });
+    const hydratedRead=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/threads/count"&&response.request().method()==="GET");
+    const financeGroup=page.locator("details.more-group").filter({has:page.locator("summary").getByText("Buchhaltung",{exact:true})});
+    try{
+      await page.goto("/de/school/more",{waitUntil:"commit"});
+      await expect.poll(()=>heldScripts).toBeGreaterThan(0);
+      await financeGroup.locator("summary").click();
+      await expect(financeGroup).toHaveAttribute("open","");
+    }finally{releaseScripts();}
+    expect((await hydratedRead).status()).toBe(200);
+    await expect(financeGroup).toHaveAttribute("open","");
+    const invoices=financeGroup.getByRole("link",{name:"Rechnungen",exact:true});
+    await expect(invoices).toBeVisible();
+    const invoiceRead=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/finance/invoices"&&response.request().method()==="GET");
+    await invoices.click();
+    await expect(page).toHaveURL(/\/de\/school\/more\/invoices$/);
+    expect((await invoiceRead).status()).toBe(200);
+    await expect(page.getByRole("heading",{name:"Rechnungen",exact:true})).toBeVisible();
+    await page.locator(".school-nav").getByRole("link",{name:"Mehr",exact:true}).click();
+    await expect(page).toHaveURL(/\/de\/school\/more$/);
+    await page.locator("summary").getByText("Aufnahme und Schulverwaltung", { exact: true }).click();
     await page.getByRole("link", { name: "Schuljahr und Kalender" }).click();
     await expect(page).toHaveURL(/\/de\/school\/more\/calendar$/);
     await expect(page.getByRole("main")).toBeVisible();

@@ -79,8 +79,19 @@ test("installed service worker separates Home connection failure from empty atte
     await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller)),{timeout:30_000}).toBe(true);
     const script=await page.evaluate(()=>navigator.serviceWorker.controller?.scriptURL);
     expect(new URL(script!).pathname).toBe("/school-sw.js");
+    // Use independent controlled documents for the retry and attendance
+    // scenarios. A location.reload() in the first must not cancel the
+    // attendance navigation in the second.
+    const attendancePage=await context.newPage();
+    await attendancePage.setViewportSize({width:390,height:844});
+    await attendancePage.goto("/ar/school/home");
+    await expect(attendancePage.locator(".school-nav")).toBeVisible();
+    await expect.poll(()=>attendancePage.evaluate(()=>Boolean(navigator.serviceWorker.controller)),{timeout:30_000}).toBe(true);
     await context.setOffline(true);
-    await page.goto("/ar/school/home?qaOffline=1",{waitUntil:"domcontentloaded"});
+    await expect.poll(()=>page.evaluate(()=>navigator.onLine)).toBe(false);
+    await expect.poll(()=>attendancePage.evaluate(()=>navigator.onLine)).toBe(false);
+    const home=await page.goto("/ar/school/home?qaOffline=1",{waitUntil:"domcontentloaded"});
+    expect(home?.fromServiceWorker(),"Home navigation must be served by installed worker").toBe(true);
     await expect(page.getByRole("heading",{name:"Keine Verbindung zur Schule",exact:true})).toBeVisible();
     await expect(page.locator("#attendance-offline")).toHaveCount(0);
     await expect(page.locator("html")).toHaveAttribute("lang","de");
@@ -92,21 +103,23 @@ test("installed service worker separates Home connection failure from empty atte
     ]);
     expect(retried?.fromServiceWorker(),"retry must complete a worker-served navigation").toBe(true);
     await expect(page.getByRole("heading",{name:"Keine Verbindung zur Schule",exact:true})).toBeVisible();
-    const attendance=await page.goto("/de/school/attendance?qaOffline=1",{waitUntil:"load"});
+    await page.close();
+    const attendance=await attendancePage.goto("/de/school/attendance?qaOffline=1",{waitUntil:"load"});
     expect(attendance?.fromServiceWorker(),"attendance navigation must be served by installed worker").toBe(true);
-    await expect(page).toHaveURL(/\/de\/school\/attendance\?qaOffline=1$/);
-    await expect(page.locator("#attendance-offline")).toBeAttached();
-    await expect(page.getByRole("heading",{name:"Anwesenheitsentwürfe auf dem Gerät",exact:true})).toBeVisible();
-    await expect(page.getByText("Vor dem Anzeigen gespeicherter Listen ist eine Verbindung erforderlich.",{exact:true})).toBeVisible();
-    await expect(page.getByRole("button",{name:"Erneut versuchen",exact:true})).toBeVisible();
-    await page.getByRole("button",{name:"Zur Startseite",exact:true}).click();
-    await expect(page).toHaveURL(/\/de\/school\/home$/);
-    await expect(page.getByRole("heading",{name:"Keine Verbindung zur Schule",exact:true})).toBeVisible();
+    await expect.poll(()=>attendancePage.evaluate(()=>navigator.onLine)).toBe(false);
+    await expect(attendancePage).toHaveURL(/\/de\/school\/attendance\?qaOffline=1$/);
+    await expect(attendancePage.locator("#attendance-offline")).toBeAttached();
+    await expect(attendancePage.getByRole("heading",{name:"Anwesenheitsentwürfe auf dem Gerät",exact:true})).toBeVisible();
+    await expect(attendancePage.getByText("Vor dem Anzeigen gespeicherter Listen ist eine Verbindung erforderlich.",{exact:true})).toBeVisible();
+    await expect(attendancePage.getByRole("button",{name:"Erneut versuchen",exact:true})).toBeVisible();
+    await attendancePage.getByRole("button",{name:"Zur Startseite",exact:true}).click();
+    await expect(attendancePage).toHaveURL(/\/de\/school\/home$/);
+    await expect(attendancePage.getByRole("heading",{name:"Keine Verbindung zur Schule",exact:true})).toBeVisible();
     await context.addCookies([{name:"madrasty-ui-locale",value:"ar",url:localOrigin,sameSite:"Lax"}]);
-    await page.reload({waitUntil:"domcontentloaded"});
-    await expect(page.getByRole("heading",{name:"تعذّر الاتصال بالمدرسة",exact:true})).toBeVisible();
-    await expect(page.locator("html")).toHaveAttribute("dir","rtl");
-    const cached=await page.evaluate(async()=>{
+    await attendancePage.reload({waitUntil:"domcontentloaded"});
+    await expect(attendancePage.getByRole("heading",{name:"تعذّر الاتصال بالمدرسة",exact:true})).toBeVisible();
+    await expect(attendancePage.locator("html")).toHaveAttribute("dir","rtl");
+    const cached=await attendancePage.evaluate(async()=>{
       const names=await caches.keys();
       const entries=await Promise.all(names.filter(n=>n.startsWith("madrasty-attendance-shell-")).map(async name=>(await (await caches.open(name)).keys()).map(request=>new URL(request.url).pathname)));
       return entries.flat().sort();
@@ -115,9 +128,9 @@ test("installed service worker separates Home connection failure from empty atte
     expect(cached).toContain("/offline/attendance.html");
     expect(cached.every(path=>path.startsWith("/offline/")||path==="/attendance-vault.mjs"||path==="/school-192.png")).toBe(true);
     await context.setOffline(false);
-    await expect(page.locator(".school-nav")).toBeVisible({timeout:30_000});
-    await expect(page.locator("#connection-title")).toHaveCount(0);
-    await expect(page.locator("html")).toHaveAttribute("lang","ar");
+    await expect(attendancePage.locator(".school-nav")).toBeVisible({timeout:30_000});
+    await expect(attendancePage.locator("#connection-title")).toHaveCount(0);
+    await expect(attendancePage.locator("html")).toHaveAttribute("lang","ar");
   }finally{
     await context.setOffline(false);
     await school.close();

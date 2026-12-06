@@ -81,6 +81,11 @@ for(const role of roles){
       }finally{await discovery.close();}
 
       const unique=new Map(targets.map(target=>[target.href,target]));
+      const queuedPaths=new Set([...unique.keys()].map(href=>new URL(href,localOrigin).pathname));
+      // Keep every initially discovered child scope, then also follow new
+      // protected page paths advertised by actual nested UI (Home shortcuts,
+      // finance navigation, work queues, etc.). Do not follow API/download,
+      // external, sign-in or account-security action URLs here.
       for(const target of unique.values()){
         await test.step(target.href,async()=>{
           const page=await context.newPage();
@@ -129,6 +134,17 @@ for(const role of roles){
             }
             expect(row.api.filter(read=>read.status>=500),"server errors while opening destination").toEqual([]);
             expect(errors,"uncaught client errors").toEqual([]);
+            const nested=await main.locator("a[href]:visible").evaluateAll(nodes=>nodes.map(node=>(node as HTMLAnchorElement).href));
+            for(const href of nested){
+              const url=new URL(href);
+              if(url.origin!==localOrigin||queuedPaths.has(url.pathname))continue;
+              if(!url.pathname.startsWith(root+"/")&&!url.pathname.startsWith("/"+role.locale+"/staff/")&&
+                ![ "/"+role.locale+"/directory","/"+role.locale+"/account/profile","/"+role.locale+"/account/preferences","/"+role.locale+"/account/security"].includes(url.pathname))continue;
+              expect(unique.size,"unexpected growth of route traversal").toBeLessThan(150);
+              queuedPaths.add(url.pathname);
+              const next=relative(href);
+              unique.set(next,{href:next,source:"visible nested link from "+requested.pathname});
+            }
             row.outcome="observed";
           }catch(error){
             row.error=error instanceof Error?error.message.slice(0,800):String(error).slice(0,800);

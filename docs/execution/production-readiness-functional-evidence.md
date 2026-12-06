@@ -65,3 +65,8 @@ Opened communication WebKit artifact 15959112668 (thread and 320px German calend
 | Regression coverage | Listed exact-head CI and new regressions | Partial: final HEAD and full UI/compatibility run pending |
 
 No subjective completion percentage. No phase accepted solely from compilation, screenshots, or an earlier green SHA.
+
+
+## Exact 2cdebb93 continuation checkpoint
+
+Prelaunch 47594412162: 18/18 jobs reported successful; UI remediation 47594412126: 4/4; performance 47594412139: 5/7. Browser integration logs independently inspected: WebKit core 21/23 and expanded 27/27; Chromium core 23/23, MFA/offline 3/4 and expanded 27/27. Failed tests named in ledger; no all-green claim. Artifact 15964955023 independently inspected: 81/81 read-only route observations, 27 normalized page file patterns, 48 normalized protected GET operations, 678 visible control sightings, 290 GET responses all HTTP 200. No blocking loading/error states reported; empty states present in fixtures. Child profile scope checks included for both authorized children. Source inventory rows reconciled as observations, not acceptance. Missing artifact coverage includes nested Home work queues/tasks, admin attendance/history, bank, broadcasts, events, issue/payment forms, message reports, stop reviews, student import, invitations, public/auth/deep-link pages. Some are covered by prior independent suites; all still require action-specific evidence. New traversal follows visible nested protected links without replacing the initial child-context inventory. Native authenticated API journeys, additional roles, both languages, lifecycle and accessibility remain separate gates.
