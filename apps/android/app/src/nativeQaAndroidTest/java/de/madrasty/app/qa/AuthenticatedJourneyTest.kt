@@ -111,8 +111,6 @@ class AuthenticatedJourneyTest {
             compose.onNodeWithText("Lernbericht",substring=false).performScrollTo().assertIsDisplayed()
             compose.onNode(hasClickAction() and hasText("Mehr",substring=false)).performClick()
             waitForText("Konto und Gerät")
-            compose.onNodeWithText("Abmelden",substring=false).assertDoesNotExist()
-            compose.onNodeWithText("Konto und Gerät",substring=false).performScrollTo().assertIsDisplayed().performClick()
             waitForText("Abmelden")
             compose.onNodeWithText("Abmelden",substring=false).performScrollTo().performClick()
             compose.onNodeWithText("Fortfahren",substring=false).performClick()
@@ -690,9 +688,6 @@ class AuthenticatedJourneyTest {
                 navigation.choose(SchoolTab.More)
                 academicMonitor.value=true
             }
-            val group=compose.onNode(hasClickAction() and hasText(context.createConfigurationContext(android.content.res.Configuration(context.resources.configuration).apply{setLocale(java.util.Locale.GERMAN)}).getString(R.string.settings_group_school)))
-            compose.waitUntil(30_000){runCatching{group.fetchSemanticsNode();true}.getOrDefault(false)}
-            group.performScrollTo().performClick()
             waitForText("Klassenübersicht")
             compose.onNode(hasClickAction() and hasText("Klassenübersicht",substring=false)).performScrollTo().performClick()
             fun clickMonitor(label:String,substring:Boolean=false){
