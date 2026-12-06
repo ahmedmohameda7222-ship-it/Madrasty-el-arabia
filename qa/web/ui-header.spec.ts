@@ -19,7 +19,8 @@ test("school header stays in one row at normal mobile text size in both locales"
         return { text: el.textContent?.trim() || el.tagName, centerY: box.y + box.height / 2,
           x: box.x, right: box.right, width: box.width, height: box.height };
       }));
-      await expect(header.locator(".app-settings-trigger")).toBeVisible();
+      await expect(header.locator(".account-profile-action")).toBeVisible();
+      await expect(header.locator(".app-settings-trigger")).toHaveCount(0);
       expect(visible.length).toBeGreaterThanOrEqual(4);
       const centers = visible.map(item => item.centerY);
       expect(Math.max(...centers) - Math.min(...centers), `${locale} header unexpectedly wraps at ${width}px: ${JSON.stringify(visible)}`).toBeLessThanOrEqual(20);

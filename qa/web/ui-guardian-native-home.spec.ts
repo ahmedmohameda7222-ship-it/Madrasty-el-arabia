@@ -101,10 +101,10 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
       await profilePage.goto("/de/account/profile");
       const profileBack=profilePage.locator(".school-header-context .more-back-link");
       await expect(profileBack).toBeVisible();
-      await expect(profileBack).toHaveAttribute("href","/de/school/more");
+      await expect(profileBack).toHaveAttribute("href","/de/school/home");
       await profileBack.click();
-      await expect(profilePage).toHaveURL(/\/de\/school\/more$/);
-      await expect(profilePage.getByRole("heading",{name:"Mehr",exact:true})).toBeVisible();
+      await expect(profilePage).toHaveURL(/\/de\/school\/home$/);
+      await expect(profilePage.getByRole("heading",{name:"Hallo",exact:true})).toBeVisible();
     }finally{await profilePage.close();}
   } finally {
     console.log("Guardian navigation diagnostics",trace);

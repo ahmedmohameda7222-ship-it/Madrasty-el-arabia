@@ -58,8 +58,9 @@ test("guardian settings contain only app preferences and preserve family-wide fi
   await page.goto("/de/school/more");
   const main=page.locator("#school-content");
   await expect(main.getByRole("heading",{name:"Einstellungen",exact:true})).toBeVisible();
-  for(const label of ["App-Sprache","Sprache für Schulmitteilungen","Darstellung","Gerätebenachrichtigungen"])
-    await expect(main.getByText(label,{exact:true}).first()).toBeVisible();
+  await expect(main.getByRole("heading",{name:"App-Sprache",exact:true})).toBeVisible();
+  for(const label of ["Sprache für Schulmitteilungen","Darstellung"])await expect(main.getByLabel(label,{exact:true})).toBeVisible();
+  await expect(main.getByRole("heading",{name:"Gerätebenachrichtigungen",exact:true})).toBeVisible();
   await expect(main.locator('a[href*="/school/more/invoices"]')).toHaveCount(0);
   await page.goto("/de/school/children");
   const family=main.locator(".guardian-family-actions");

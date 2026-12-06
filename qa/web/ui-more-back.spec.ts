@@ -78,8 +78,9 @@ for (const route of ["/ar/school/more/calendar", "/ar/staff/access", "/ar/accoun
       await page.setViewportSize({width:390,height:844});
       await page.goto(route,{waitUntil:"domcontentloaded",timeout:30_000});
       await expect(page).toHaveURL(route);
-      const back=page.getByRole("link",{name:"رجوع للمزيد",exact:true});
-      await expect(back).toHaveAttribute("href","/ar/school/more");
+      const security=route==="/ar/account/security";
+      const back=security?page.locator("main.public-page .more-back-link"):page.getByRole("link",{name:"رجوع للمزيد",exact:true});
+      await expect(back).toHaveAttribute("href",security?"/ar/account/profile?returnTo=%2Far%2Fschool%2Fhome":"/ar/school/more");
       await expect(back).toBeVisible();
       // Cold development compilation can reload the document after the
       // server-rendered anchor appears (observed HMR sync then reload).
@@ -90,9 +91,9 @@ for (const route of ["/ar/school/more/calendar", "/ar/staff/access", "/ar/accoun
       }
       stamp("click Back");
       await back.click();
-      await expect(page,"Direct return from "+route).toHaveURL("/ar/school/more",{timeout:20_000});
-      await expect(page.getByRole("heading",{name:"المزيد",exact:true})).toBeVisible();
-      await expect(page.locator(".more-index")).toBeVisible();
+      await expect(page,"Direct return from "+route).toHaveURL(security?"/ar/account/profile?returnTo=%2Far%2Fschool%2Fhome":"/ar/school/more",{timeout:20_000});
+      if(security)await expect(page.getByRole("heading",{name:"الملف الشخصي",exact:true})).toBeVisible();
+      else {await expect(page.getByRole("heading",{name:"المزيد",exact:true})).toBeVisible();await expect(page.locator(".more-index")).toBeVisible();}
       stamp("More ready");
     }finally{
       console.log("Direct Back diagnostics",route,trace);
@@ -109,11 +110,11 @@ test("German More navigation works on mobile", async ({ page, context }) => {
     await context.addCookies([{ name: performanceProduction?"__Host-madrasty-session":"madrasty-session", value: token, url: localOrigin, httpOnly: true, secure:performanceProduction, sameSite: "Lax" }]);
     await page.setViewportSize({ width: 320, height: 844 });
 
-    const back = page.getByRole("link", { name: "Zurück zu „Mehr“", exact: true });
+    const back = page.getByRole("link", { name: "Zurück zu den Kindern", exact: true });
     await page.goto("/de/school/more/homework");
     await expect(back).toBeVisible();
     expect((await back.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-    await expect(back).toHaveAttribute("href","/de/school/more");
+    await expect(back).toHaveAttribute("href","/de/school/children");
     // In dev, wait for the real child's scope and homework request to
     // settle. The production variant still exercises Back during loading.
     if(!performanceProduction){
@@ -122,9 +123,9 @@ test("German More navigation works on mobile", async ({ page, context }) => {
       await expect(page.locator(".school-content [data-async-state='loading']")).toHaveCount(0,{timeout:30_000});
     }
     await back.click();
-    await expect(page).toHaveURL("/de/school/more");
+    await expect(page).toHaveURL("/de/school/children");
 
-    await expect(page.getByRole("heading",{name:"Mehr",exact:true})).toBeVisible();
+    await expect(page.getByRole("heading",{name:"Kinder",exact:true})).toBeVisible();
 
     // A direct-entry fallback is a separate document, not a navigation
     // racing the preceding history restoration in WebKit.
