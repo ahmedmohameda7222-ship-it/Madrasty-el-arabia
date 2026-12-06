@@ -13,6 +13,15 @@ test.use({
 
 test("Parent home keeps the whole identity and the child hub presents all scoped actions once", async ({ page, context, browserName }) => {
   const school = schoolFixtures();
+  const started=performance.now();
+  const trace:string[]=[];
+  const stamp=(event:string)=>{if(trace.length<200)trace.push(`${Math.round(performance.now()-started)}ms ${event}`);};
+  const relevant=(value:string)=>{const url=new URL(value);return url.origin===localOrigin&&/\/(?:school\/(?:children|home|more\/(?:reports|news))|api\/v1\/me\/children)(?:\/|$)/.test(url.pathname);};
+  page.on("request",request=>{if(relevant(request.url()))stamp(`request ${request.resourceType()} ${new URL(request.url()).pathname}`);});
+  page.on("response",response=>{if(relevant(response.url()))stamp(`response ${response.status()} ${new URL(response.url()).pathname}`);});
+  page.on("requestfailed",request=>{if(relevant(request.url()))stamp(`failed ${new URL(request.url()).pathname} ${request.failure()?.errorText}`);});
+  page.on("framenavigated",frame=>{if(frame===page.mainFrame())stamp(`frame ${new URL(frame.url()).pathname}`);});
+  page.on("console",message=>{if(/Fast Refresh.*full reload/i.test(message.text()))stamp("dev Fast Refresh full reload");});
   try {
     await school.seed();
     const token = await school.bearer("guardian-de", "guardian");
@@ -58,8 +67,11 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
     for (const group of ["Lernen", "Anwesenheit", "Zahlungen und Teilnahme", "Schule"]) {
       await expect(main.getByRole("heading", { name: group, exact: true })).toBeVisible();
     }
+    stamp("click Lernbericht");
     await actions.getByText("Lernbericht", { exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/more/reports\\?returnChild=${id}&child=${id}$`));
+    await expect(main.getByRole("heading",{name:"Lernbericht",exact:true})).toBeVisible();
+    await expect(main.locator(".assessment-child-scope select")).toHaveValue(id!);
     const back = page.locator(".school-header-context").getByRole("link", { name: "Zurück zum Kinderprofil", exact: true });
     await expect(back).toBeVisible();
     await expect(main.getByRole("link", { name: "Zurück zum Kinderprofil", exact: true })).toBeHidden();
@@ -95,6 +107,7 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
       await expect(profilePage.getByRole("heading",{name:"Mehr",exact:true})).toBeVisible();
     }finally{await profilePage.close();}
   } finally {
+    console.log("Guardian navigation diagnostics",trace);
     await school.close();
   }
 });

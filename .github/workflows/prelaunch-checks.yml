@@ -194,7 +194,20 @@ jobs:
         shell: bash
         run: |
           chmod +x apps/android/gradlew
-          ./apps/android/gradlew -p apps/android :app:testDebugUnitTest :app:assembleDebug --no-daemon --stacktrace
+          ./apps/android/gradlew -p apps/android :app:testDebugUnitTest :app:assembleDebug --no-daemon --stacktrace --info
+
+      - name: Diagnose official Kotlin plugin resolution on failure
+        if: failure()
+        shell: bash
+        run: |
+          version=$(sed -n 's/^kotlin = "\(.*\)"$/\1/p' apps/android/gradle/libs.versions.toml)
+          test -n "$version"
+          marker="org/jetbrains/kotlin/plugin/compose/org.jetbrains.kotlin.plugin.compose.gradle.plugin/$version/org.jetbrains.kotlin.plugin.compose.gradle.plugin-$version.pom"
+          compiler="org/jetbrains/kotlin/compose-compiler-gradle-plugin/$version/compose-compiler-gradle-plugin-$version.pom"
+          for url in "https://repo.maven.apache.org/maven2/$marker" "https://plugins.gradle.org/m2/$marker" "https://repo.maven.apache.org/maven2/$compiler"; do
+            printf '%s\n' "$url"
+            curl --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 15 --output /dev/null --write-out 'HTTP %{http_code} total=%{time_total}s\n' "$url" || true
+          done
 
   finance-native-visual:
     if: ${{ (github.ref == 'refs/heads/fix/finance-mobile-ux-2026-11-24') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience') || github.head_ref == 'fix/finance-end-to-end-audit-2026-11-27' || github.head_ref == 'fix/finance-invoice-first-2026-11-27' || github.head_ref == 'fix/pause-next-month-simple' || github.head_ref == 'feat/finance-v2-workspace-2026-11-27')) }}

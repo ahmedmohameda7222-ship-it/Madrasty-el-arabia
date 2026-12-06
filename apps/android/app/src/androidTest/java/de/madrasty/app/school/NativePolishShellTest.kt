@@ -38,6 +38,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import de.madrasty.app.R
+import de.madrasty.app.qa.withWindowDiagnostics
 import de.madrasty.app.academics.EvaluationScale
 import de.madrasty.app.academics.ScoreField
 import de.madrasty.app.academics.TeacherGradeIdentity
@@ -181,14 +182,16 @@ class NativePolishShellTest {
 
         // The emulator can expose semantics before the modal owns window focus.
         // Do not inject a system Back into an unfocused window (stale input).
-        if (android.os.Build.VERSION.SDK_INT >= 29) {
-            compose.waitUntil(timeoutMillis = 10_000) {
-                compose.runOnIdle { android.view.inspector.WindowInspector.getGlobalWindowViews().any { it.hasWindowFocus() } }
+        withWindowDiagnostics("guardian sheet system Back") {
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                compose.waitUntil(timeoutMillis = 10_000) {
+                    compose.runOnIdle { android.view.inspector.WindowInspector.getGlobalWindowViews().any { it.hasWindowFocus() } }
+                }
             }
-        }
-        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-        compose.waitUntil(timeoutMillis = 5_000) {
-            compose.onAllNodesWithText("QA Child Two", substring = true).fetchSemanticsNodes().isEmpty()
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            compose.waitUntil(timeoutMillis = 5_000) {
+                compose.onAllNodesWithText("QA Child Two", substring = true).fetchSemanticsNodes().isEmpty()
+            }
         }
         secondOption.assertDoesNotExist()
         compose.onNodeWithText("QA Child One", substring = true).assertIsDisplayed()

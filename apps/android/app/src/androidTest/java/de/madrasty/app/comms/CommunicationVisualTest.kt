@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.testTag
 import org.json.JSONArray
 import org.json.JSONObject
 import de.madrasty.app.R
+import de.madrasty.app.qa.withWindowDiagnostics
 import de.madrasty.app.ui.SchoolTheme
 import de.madrasty.app.ui.MobileRoleTheme
 import de.madrasty.app.ui.SchoolShell
@@ -214,15 +215,19 @@ class CommunicationVisualTest {
             compose.onNodeWithText(body,substring=true).performTouchInput{longClick()}
             compose.onNodeWithText("Antworten").assertIsDisplayed()
             val clipboard=app.getSystemService(ClipboardManager::class.java)
-            compose.runOnIdle { clipboard.clearPrimaryClip() }
-            compose.waitUntil(timeoutMillis=10_000){compose.runOnIdle{hostView.hasWindowFocus()}}
+            withWindowDiagnostics("clipboard before copy") {
+                compose.waitUntil(timeoutMillis=10_000){compose.runOnIdle{hostView.hasWindowFocus()}}
+                compose.runOnIdle { clipboard.clearPrimaryClip() }
+            }
             compose.onNodeWithText("Text kopieren").performClick()
             // Android restricts clipboard reads to the focused application.
             // Verify the UI action completed and read on the main thread only
             // while the actual Compose host owns window focus.
             compose.onNodeWithText("Text kopieren").assertDoesNotExist()
-            compose.waitUntil(timeoutMillis=10_000) {
-                compose.runOnIdle{hostView.hasWindowFocus()&&clipboard.primaryClip?.getItemAt(0)?.text?.toString()==body}
+            withWindowDiagnostics("clipboard after copy") {
+                compose.waitUntil(timeoutMillis=10_000) {
+                    compose.runOnIdle{hostView.hasWindowFocus()&&clipboard.primaryClip?.getItemAt(0)?.text?.toString()==body}
+                }
             }
             compose.runOnIdle{
                 assertTrue("Copied message must equal the complete original", clipboard.primaryClip?.getItemAt(0)?.text?.toString()==body)

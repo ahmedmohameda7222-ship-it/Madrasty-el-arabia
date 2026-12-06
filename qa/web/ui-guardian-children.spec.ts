@@ -124,3 +124,37 @@ test("initial child reads do not send duplicate GETs and focus refresh re-author
     expect(reads.filter(path=>path===`/api/v1/me/children/${ids.omar}`)).toHaveLength(2);
   }finally{await school.close();}
 });
+
+// Hold only the first real list revalidation: the already authorized child
+// links must remain usable while this same-scope read is in flight.
+test("guardian report link remains usable during a focus revalidation",async({page,context})=>{
+  const school=schoolFixtures();
+  let release!:()=>void;
+  const barrier=new Promise<void>(resolve=>{release=resolve;});
+  let started!:()=>void;
+  const intercepted=new Promise<void>(resolve=>{started=resolve;});
+  try{
+    const ids=await school.seed();
+    const token=await school.bearer("guardian-de","guardian");
+    await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await page.setViewportSize({width:390,height:844});
+    await page.goto(`/de/school/children?child=${ids.ahmed}`);
+    const report=page.getByRole("link",{name:"Lernbericht",exact:true});
+    await expect(report).toBeVisible({timeout:30_000});
+    await page.route(url=>url.origin===localOrigin&&url.pathname==="/api/v1/me/children",async route=>{
+      started();
+      await barrier;
+      await route.continue();
+    },{times:1});
+    await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+    await intercepted;
+    await expect(report).toBeVisible({timeout:2_000});
+    await report.click();
+    release();
+    await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/reports"&&url.searchParams.get("child")===ids.ahmed&&url.searchParams.get("returnChild")===ids.ahmed);
+    await expect(page.locator(".assessment-child-scope select")).toHaveValue(ids.ahmed);
+    await page.locator(".school-header-context").getByRole("link",{name:"Zurück zum Kinderprofil",exact:true}).click();
+    await expect(page).toHaveURL(url=>url.pathname==="/de/school/children"&&url.searchParams.get("child")===ids.ahmed);
+    await expect(report).toBeVisible();
+  }finally{release();await school.close();}
+});

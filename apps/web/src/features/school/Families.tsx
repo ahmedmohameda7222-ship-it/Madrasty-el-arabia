@@ -45,24 +45,26 @@ const copy = {
 } as const;
 
 type Mode = "students" | "guardians";
-type Resource<T> = { scope: string; data?: T; error?: unknown };
-function useRead<T>(path: `/${string}` | null, schema: z.ZodType<T>) {
+type Resource<T> = { scope: string; data?: T; error?: unknown; revision?: number };
+function useRead<T>(path: `/${string}` | null, schema: z.ZodType<T>, retainOnRefresh = false, refresh = 0) {
   const {accountId,sessionId,persona}=useAccountScope();
   const scope=JSON.stringify([accountId,sessionId,persona,path]);
   const [result, setResult] = useState<Resource<T>>();
   const [generation, setGeneration] = useState(0);
   useEffect(() => {
-    setResult(undefined);
+    // A same-account, same-path revalidation must not destroy the currently
+    // mounted child links. Scope changes and failed reads still discard data.
+    setResult(previous=>retainOnRefresh&&previous?.scope===scope&&previous.data!==undefined?previous:undefined);
     if (!path) return;
     const controller = new AbortController();
-    const read=generation===0
+    const read=generation===0&&refresh===0
       ? requestInitialRead(scope,path,schema,persona,controller.signal)
       : requestApi(path, schema, { signal: controller.signal, headers:{"X-School-Persona":persona} });
-    read.then(({ data }) => {if(!controller.signal.aborted)setResult({scope,data});})
+    read.then(({ data }) => {if(!controller.signal.aborted)setResult({scope,data,revision:generation});})
       .catch((error) => { if (!controller.signal.aborted) setResult({scope,error}); });
     return () => controller.abort();
-  }, [path, schema, generation, persona, scope]);
-  const retry=useCallback(()=>{setResult(undefined);setGeneration(value=>value+1);},[]);
+  }, [path, schema, generation, persona, scope, retainOnRefresh, refresh]);
+  const retry=useCallback(()=>{if(!retainOnRefresh)setResult(undefined);setGeneration(value=>value+1);},[retainOnRefresh]);
   const visible=result?.scope===scope?result:undefined;
   return { ...visible, retry };
 }
@@ -324,7 +326,7 @@ export function Children({ locale, initialChild }: { locale: Locale; initialChil
     url.searchParams.set("child",id);
     window.history.replaceState(null,"",url);
   }
-  const available = useRead("/me/children?limit=100", childrenSchema);
+  const available = useRead("/me/children?limit=100", childrenSchema, true);
   useEffect(() => {
     const onFocus = () => available.retry();
     window.addEventListener("focus", onFocus);
@@ -345,14 +347,14 @@ export function Children({ locale, initialChild }: { locale: Locale; initialChil
             </button>
           </li>)}
         </ul>}
-        {selected ? <ChildDetail key={selected.id} locale={locale} id={selected.id} />
+        {selected ? <ChildDetail key={selected.id} locale={locale} id={selected.id} refresh={available.revision??0} />
           : chosen && <AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
       </section>
     ) }} />;
 }
 
-function ChildDetail({ locale, id }: { locale: Locale; id: string }) {
-  const record = useRead(`/me/children/${id}`, childSummarySchema);
+function ChildDetail({ locale, id, refresh }: { locale: Locale; id: string; refresh:number }) {
+  const record = useRead(`/me/children/${id}`, childSummarySchema, true, refresh);
   const school = `/${locale}/school`;
   const ar = locale === "ar";
   function childLink(path: string, scope?: "child" | "student") {
