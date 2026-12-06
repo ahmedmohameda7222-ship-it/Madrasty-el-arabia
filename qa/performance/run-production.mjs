@@ -100,7 +100,9 @@ try{
   // Preserve identical benchmark measurements; candidate-only functional
   // diagnostic compares the exact failing WebKit direct Security interaction.
   if(process.env.QA_PERFORMANCE_BASELINE!=="1"){
-    await run("pnpm",["qa:web","--project=webkit","ui-more-back.spec.ts","--grep","direct visit: /ar/account/security"]);
+    for(const browser of ["webkit","chromium"]){
+      await run("pnpm",["qa:web","--project="+browser,"ui-more-back.spec.ts","--grep","direct visit: /ar/account/security|German More navigation works on mobile"]);
+    }
     verifyApplicationTls();
   }
 }finally{

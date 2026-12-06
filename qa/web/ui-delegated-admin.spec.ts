@@ -46,7 +46,7 @@ for(const role of roles){
       await expect(allowedLink).toBeVisible();
       await allowedLink.click();
       await expect(page).toHaveURL("/de"+role.route,{timeout:30_000});
-      await expect(page.getByRole("heading",{name:role.heading,exact:true})).toBeVisible();
+      await expect(page.getByRole("heading",{name:role.heading,exact:true,level:1})).toBeVisible();
       if(role.supervision)await expect(page.getByRole("button",{name:new RegExp(apple.code)})).toBeVisible();
       if(role.finance&&role.route.endsWith("invoices"))await expect(page.getByText("Keine Rechnungen für diese Auswahl.",{exact:true})).toBeVisible();
       const options={token,persona:"admin" as const};

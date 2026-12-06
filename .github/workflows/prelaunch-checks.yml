@@ -318,6 +318,17 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Prepare checksum-pinned Gradle distribution before emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x apps/android/gradlew
+          # Bootstrap transport only; never retry a failed instrumentation test.
+          for attempt in 1 2 3; do
+            if ./apps/android/gradlew -p apps/android --version; then exit 0; fi
+            if [[ "$attempt" == 3 ]]; then exit 1; fi
+            sleep "$((attempt * 5))"
+          done
       - name: Capture production Compose communication bubbles
         uses: reactivecircus/android-emulator-runner@v2
         with:

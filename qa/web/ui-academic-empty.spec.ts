@@ -10,10 +10,27 @@ for (const scenario of [
   { actor:"teacher-other", persona:"teacher", locale:"de", path:"evaluations", expected:"Für Sie sind derzeit keine Klassen zur Beurteilung verfügbar." },
 ] as const) {
   test(scenario.persona + " " + scenario.locale + " " + scenario.path + " explains missing academic records without unauthorized action", async ({page,context}) => {
+    test.setTimeout(120_000);
     const school=schoolFixtures();
+    let isolated=false;
     try {
+      // The main fixture is intentionally shared by the populated workflow
+      // suite. Reserve the existing unused collision namespace for this
+      // read-only case, rather than assuming that a previous test never
+      // announced an exam or assigned a teacher.
       await school.seed();
-      const token=await school.bearer(scenario.actor,scenario.persona);
+      expect(await school.references(school.collisionRun)).toEqual({});
+      const ids=await school.seed(school.collisionRun);
+      isolated=true;
+      const token=await school.bearer(scenario.actor,scenario.persona,school.collisionRun);
+      let childQuery="";
+      if(scenario.persona==="guardian"){
+        const {payload}=await fixtureApi(school,"/me/children?limit=100",{token,persona:"guardian"});
+        expect(payload.data.some((child:{id:string})=>child.id===ids.ahmed)).toBe(true);
+        childQuery="?child="+ids.ahmed;
+        const read=await fixtureApi(school,"/academics/"+scenario.path+"?limit=25&childId="+ids.ahmed,{token,persona:"guardian"});
+        expect(read.payload.data,"empty-state fixture must have no records for the exact authorized child").toHaveLength(0);
+      }
       if(scenario.persona==="teacher"){
         const {payload}=await fixtureApi(school,"/academics/offerings",{token,persona:"teacher"});
         expect(payload.data.filter((offering:{canGrade:boolean;canPublish:boolean})=>offering.canGrade||offering.canPublish),"empty-offering fixture must have no grading/publishing assignment").toHaveLength(0);
@@ -21,7 +38,7 @@ for (const scenario of [
       await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
       await page.route("**/*",route=>new URL(route.request().url()).origin===localOrigin?route.continue():route.abort());
       await page.setViewportSize({width:390,height:844});
-      await page.goto("/"+scenario.locale+"/school/more/"+scenario.path);
+      await page.goto("/"+scenario.locale+"/school/more/"+scenario.path+childQuery);
       const message=page.locator(".school-content [data-async-state='empty']").filter({hasText:scenario.expected}).first();
       await expect(message).toBeVisible({timeout:30_000});
       await expect(message).toHaveAttribute("role","status");
@@ -29,7 +46,14 @@ for (const scenario of [
       await expect(page.locator("html")).toHaveAttribute("dir",scenario.locale==="ar"?"rtl":"ltr");
       mkdirSync("qa-artifacts/ui-after",{recursive:true});
       await page.screenshot({path:"qa-artifacts/ui-after/UIX08-"+scenario.persona+"-"+scenario.locale+"-"+scenario.path+"-390-empty.png",animations:"disabled"});
-    } finally { await school.close(); }
+    } finally {
+      try {
+        await page.close();
+        // Existing restricted fixture procedure refuses business-used data;
+        // never purge the populated main run or another namespace.
+        if(isolated)expect(await school.purgeUnused(school.collisionRun)).toBe(12);
+      }finally{await school.close();}
+    }
   });
 }
 

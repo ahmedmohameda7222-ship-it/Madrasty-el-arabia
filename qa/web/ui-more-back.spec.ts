@@ -80,6 +80,13 @@ for (const route of ["/ar/school/more/calendar", "/ar/staff/access", "/ar/accoun
       const back=page.getByRole("link",{name:"رجوع للمزيد",exact:true});
       await expect(back).toHaveAttribute("href","/ar/school/more");
       await expect(back).toBeVisible();
+      // Cold development compilation can reload the document after the
+      // server-rendered anchor appears (observed HMR sync then reload).
+      // Exercise the ready form in dev; production retains the early click.
+      if(!performanceProduction && route==="/ar/account/security"){
+        await expect(page.locator('input[name="code"]')).toBeVisible({timeout:30_000});
+        stamp("MFA factor UI ready");
+      }
       stamp("click Back");
       await back.click();
       await expect(page,"Direct return from "+route).toHaveURL("/ar/school/more",{timeout:20_000});
@@ -98,13 +105,21 @@ test("German More navigation works on mobile", async ({ page, context }) => {
   try {
     await school.seed();
     const token = await school.bearer("guardian-de", "guardian");
-    await context.addCookies([{ name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" }]);
+    await context.addCookies([{ name: performanceProduction?"__Host-madrasty-session":"madrasty-session", value: token, url: localOrigin, httpOnly: true, secure:performanceProduction, sameSite: "Lax" }]);
     await page.setViewportSize({ width: 320, height: 844 });
 
     const back = page.getByRole("link", { name: "Zurück zu „Mehr“", exact: true });
     await page.goto("/de/school/more/homework");
     await expect(back).toBeVisible();
     expect((await back.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await expect(back).toHaveAttribute("href","/de/school/more");
+    // In dev, wait for the real child's scope and homework request to
+    // settle. The production variant still exercises Back during loading.
+    if(!performanceProduction){
+      const ids=await school.references();
+      await expect(page.locator(".assessment-child-scope select")).toHaveValue(ids.ahmed,{timeout:30_000});
+      await expect(page.locator(".school-content [data-async-state='loading']")).toHaveCount(0,{timeout:30_000});
+    }
     await back.click();
     await expect(page).toHaveURL("/de/school/more");
 
