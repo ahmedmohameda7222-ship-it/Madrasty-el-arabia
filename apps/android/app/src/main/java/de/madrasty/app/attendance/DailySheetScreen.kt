@@ -355,11 +355,11 @@ private fun ActiveSheet(
                     }) {Text(stringResource(R.string.attendance_approve))}
                 }
                 confirmation?.let { request ->
-                    val label=if(request.approval)R.string.attendance_confirm_approval else R.string.attendance_confirm_bulk
-                    AlertDialog(
-                        onDismissRequest={confirmation=null},
-                        title={Text(stringResource(label))},
-                        confirmButton={Submit(!busy,label,success=null){
+                    AttendanceConfirmationDialog(
+                        approval=request.approval,
+                        busy=busy,
+                        onDismiss={confirmation=null},
+                        onConfirm={coroutine.launch {
                             submit {
                                 if(request.approval){
                                     val payload=JSONObject().put("approvalRevision",request.approvalRevision).put("expectedRows",request.rows)
@@ -372,7 +372,6 @@ private fun ActiveSheet(
                                 }
                             }
                         }},
-                        dismissButton={TextButton(enabled=!busy,onClick={confirmation=null}) {Text(stringResource(R.string.cancel))}},
                     )
                 }
             }
@@ -404,3 +403,23 @@ private fun reviewedRows(rows:List<JSONObject>)=JSONArray(rows.map{
     JSONObject().put("rowId",it.getString("id")).put("revision",it.getInt("revision"))
 })
 private fun JSONObject.status()=if(isNull("status"))null else getString("status")
+
+
+/** Resolve resources in the active interface locale before entering the dialog window. */
+@Composable
+internal fun AttendanceConfirmationDialog(
+    approval:Boolean,
+    busy:Boolean,
+    onDismiss:()->Unit,
+    onConfirm:()->Unit,
+){
+    val label=stringResource(if(approval)R.string.attendance_confirm_approval else R.string.attendance_confirm_bulk)
+    val cancel=stringResource(R.string.cancel)
+    val pending=stringResource(R.string.pending)
+    AlertDialog(
+        onDismissRequest=onDismiss,
+        title={Text(label)},
+        confirmButton={Button(enabled=!busy,onClick=onConfirm){Text(if(busy)pending else label)}},
+        dismissButton={TextButton(enabled=!busy,onClick=onDismiss){Text(cancel)}},
+    )
+}

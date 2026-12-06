@@ -244,7 +244,10 @@ class AuthenticatedJourneyTest {
                 }
                 return "label=$label matches="+matches.map{it.boundsInRoot}+
                     " dialogCount="+dialogs.size+" enabledCount="+compose.onAllNodes(target).fetchSemanticsNodes().size+
-                    " windows="+windows
+                    " windows="+windows+
+                    " dialogSemantics="+compose.onAllNodes(hasAnyAncestor(isDialog()),useUnmergedTree=true).fetchSemanticsNodes().map{
+                        it.config.toString().take(250)
+                    }.take(12)
             }
             try{
                 if(dialog)compose.waitUntil(30_000){compose.onAllNodes(isDialog()).fetchSemanticsNodes().size==1}
