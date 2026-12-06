@@ -11,7 +11,12 @@ export function MoreGroup({ group, children }: { group: string; children: ReactN
   useLayoutEffect(() => {
     const element = details.current;
     if (!element) return;
-    try { element.open = sessionStorage.getItem(key) === "open"; } catch { /* Storage is optional. */ }
+    // Native details can be opened before React hydrates. Do not overwrite that
+    // interaction with the default closed state of an absent storage entry.
+    try {
+      if (element.open) sessionStorage.setItem(key,"open");
+      else if (sessionStorage.getItem(key) === "open") element.open = true;
+    } catch { /* Storage is optional. */ }
   }, [key]);
 
   return <details ref={details} className="more-group" data-menu-section={group} onToggle={event => {

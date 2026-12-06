@@ -64,8 +64,8 @@ internal fun MobileRoleTheme(persona: Persona, content: @Composable () -> Unit) 
             surfaceVariant = Color(0xFF282828), outlineVariant = Color(0xFF3B3B3B),
         )
         else -> colors.copy(
-            background = Color(0xFFF7F5EF), surfaceVariant = Color(0xFFEEEAE2),
-            outlineVariant = Color(0xFFE2DDD3),
+            background = Color(0xFFF7F8FA), surfaceVariant = Color(0xFFF0F2F4),
+            outlineVariant = Color(0xFFE1E4E8),
         )
     }
     MaterialTheme(colorScheme = scoped, shapes = shapes.copy(extraSmall = shapes.medium), content = content)

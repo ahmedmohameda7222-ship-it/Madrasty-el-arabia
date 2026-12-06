@@ -6,7 +6,7 @@ import { z } from "zod";
 import { SchoolHome } from "@/features/school/SchoolHome";
 import { schoolProfile } from "@/server/identity/profile";
 import { webSchoolSession } from "@/server/identity/web-session";
-import { schoolMenuAccess } from "@/server/access/capabilities";
+import { schoolMenuAccess, schoolMenuKeys } from "@/server/access/capabilities";
 import { DailyAttendance } from "@/features/attendance/DailySheet";
 import { Children, Families } from "@/features/school/Families";
 import { InviteWorkspace } from "@/features/identity/Invitations";
@@ -36,11 +36,10 @@ export default async function SchoolPage({ params, searchParams }: {
     redirect(`/${locale}/school/calendar${query.size?"?"+query:""}`);
   }
   const text = dictionary(locale);
-  const menuKeys = ["access.manage","school.manage","students.manage","staff.invite","academics.supervise","attendance.supervise","bank.configure","finance.issue","finance.read","finance.post"] as const;
-  const { capabilities, moderation, stopManager } = tab === "more" || tab === "students"
-    ? await schoolMenuAccess(session, menuKeys)
-    : { capabilities: [], moderation: false, stopManager: false };
-  const [access, calendar, placement, teacherInvites, academic, attendance, bank, billing, finance, posting] = menuKeys.map(key => capabilities.includes(key));
+  const { capabilities, moderation, stopManager, mayManageStaffAccess } = tab === "more" || tab === "students"
+    ? await schoolMenuAccess(session)
+    : { capabilities: [], moderation: false, stopManager: false, mayManageStaffAccess: false };
+  const [, calendar, placement, teacherInvites, academic, attendance, bank, billing, finance, posting] = schoolMenuKeys.map(key => capabilities.includes(key));
   const invites = teacherInvites || placement;
   const families = tab === "students" && placement;
   if (tab === "students" && !families) notFound();
@@ -70,10 +69,10 @@ export default async function SchoolPage({ params, searchParams }: {
       {tab === "children" && <Children locale={locale} initialChild={z.uuid().safeParse(search.child).data} />}
       {tab === "attendance" && session.activePersona === "teacher" && <DailyAttendance locale={locale} initialClass={z.uuid().safeParse(search.class).data} initialDate={schoolDateSchema.safeParse(search.date).data} />}
       {tab === "more" && <div className="more-index">
-        {(session.activePersona !== "admin" || calendar || academic || attendance) && <MoreGroup group="learning">
+        {(session.activePersona !== "admin" || calendar || academic || teacherInvites) && <MoreGroup group="learning">
           <summary>{groupedMenu && <Icon name="school"/>}{locale === "ar" ? "التعليم والحضور" : "Unterricht und Anwesenheit"}</summary>
           <div className="more-rows">
-            {session.activePersona==="admin" && (academic || attendance) &&
+            {session.activePersona==="admin" && (academic && attendance) &&
               <Link className="more-row" href={`/${locale}/school/more/oversight`}>
                 {locale==="ar"?"متابعة الفصول":"Klassen im Blick"}
               </Link>}
@@ -87,7 +86,7 @@ export default async function SchoolPage({ params, searchParams }: {
             {(calendar || academic || teacherInvites) && <Link className="more-row" href={`/${locale}/school/more/assignments`}>{locale === "ar" ? "المدرسون والإدارة" : "Lehrkräfte und Verwaltung"}</Link>}
             {(session.activePersona !== "admin" || calendar || academic) && <Link className="more-row"
               href={`/${locale}/school/more/timetable`}>{locale === "ar" ? "الجدول الأسبوعي" : "Wochenplan"}</Link>}
-            {session.activePersona==="teacher" && <Link className="more-row" href={`/${locale}/school/more/attendance`}>{locale === "ar" ? "مراجعة الحضور" : "Anwesenheit prüfen"}</Link>}
+            {session.activePersona==="teacher" && <Link className="more-row" href={`/${locale}/school/attendance`}>{locale === "ar" ? "مراجعة الحضور" : "Anwesenheit prüfen"}</Link>}
           </div></MoreGroup>}
         {(placement || calendar || academic || stopManager || session.activePersona==="guardian") && <MoreGroup group="admissions"><summary>{groupedMenu && <Icon name="students"/>}{locale==="ar"?"القيد وشؤون الطلبة":"Aufnahme und Schulverwaltung"}</summary><div className="more-rows">
             {(calendar || placement || academic) && <Link className="more-row" href={`/${locale}/school/more/classes`}>{locale === "ar" ? "الفصول وقيد الطلبة" : "Klassen und Einschreibungen"}</Link>}
@@ -104,10 +103,10 @@ export default async function SchoolPage({ params, searchParams }: {
             {(billing||bank)&&<Link className="more-row" href={`/${locale}/school/more/fee-settings`}>{locale==="ar"?"إعدادات الحسابات":"Einstellungen"}</Link>}
           </div>
         </MoreGroup>}
-        {(access || moderation) && <MoreGroup group="permissions">
+        {(mayManageStaffAccess || moderation) && <MoreGroup group="permissions">
           <summary>{groupedMenu && <Icon name="lock"/>}{locale === "ar" ? "الصلاحيات" : "Berechtigungen"}</summary>
           <div className="more-rows">
-            {access && <Link className="more-row" href={`/${locale}/staff/access`}>{locale === "ar" ? "إدارة الصلاحيات" : "Berechtigungen verwalten"}</Link>}
+            {mayManageStaffAccess && <Link className="more-row" href={`/${locale}/staff/access`}>{locale === "ar" ? "إدارة الصلاحيات" : "Berechtigungen verwalten"}</Link>}
             {moderation&&<Link className="more-row" href={`/${locale}/school/more/message-reports`}>{locale==="ar"?"بلاغات الرسائل":"Gemeldete Nachrichten"}</Link>}
           </div>
         </MoreGroup>}

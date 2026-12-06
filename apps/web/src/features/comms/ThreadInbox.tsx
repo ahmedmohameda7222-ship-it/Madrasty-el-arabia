@@ -80,11 +80,11 @@ export function ThreadInbox({locale,thread}:{locale:Locale;thread?:string}){
   const screen=thread?<>
     {!detail.value?.data&&<Link className="comms-icon-button" href={backHref} aria-label={text.back}><Icon name="back"/></Link>}
     <TimetableRead locale={locale} result={detail}>{(value)=><section className="auth-card auth-form comms-thread-screen">
-      <header className="comms-thread-toolbar">
+      <Conversation key={value.id} locale={locale} thread={value} changed={reload} toolbar={<>
         <Link className="comms-icon-button" href={backHref} aria-label={text.back}><Icon name="back"/></Link>
         <span className="comms-avatar" aria-hidden="true">{title(locale,value).trim().slice(0,1).toUpperCase()}</span>
         <ContactProfile key={value.id} locale={locale} name={title(locale,value)} contact={value.contact}/>
-      </header>
+      </>} context={<>
       {value.inbox&&value.contactName&&<p>{text[value.inbox]}</p>}
       {(value.caseStatus||value.references.length>0||value.canManageCase)&&<details className="comms-legacy-details"><summary>{text.references}</summary>
       {value.caseStatus&&<p>{text.status} · {text[value.caseStatus]}</p>}
@@ -93,7 +93,7 @@ export function ThreadInbox({locale,thread}:{locale:Locale;thread?:string}){
       </li>)}</ul>}
       {value.canManageCase&&value.caseId&&<CaseEditor key={value.caseId} locale={locale} id={value.caseId} version={version} changed={reload}/>}
       </details>}
-      <Conversation key={value.id} locale={locale} thread={value} changed={reload}/>
+      </>}/>
     </section>}</TimetableRead>
   </>:null;
   const inbox=<section className="auth-card auth-form inbox-panel" onTouchStart={pullStart} onTouchEnd={pullEnd} onTouchCancel={()=>{pull.current=null;}}>

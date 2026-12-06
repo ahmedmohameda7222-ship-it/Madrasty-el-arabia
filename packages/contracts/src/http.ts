@@ -18,7 +18,7 @@ export const pageQuerySchema = z.object({
   cursor: z.string().min(1).max(2048).optional(),
 });
 
-export const pageMetaSchema = z.object({ nextCursor: z.string().min(1).optional() });
+export const pageMetaSchema = z.object({ nextCursor: z.string().min(1).optional(), mayManageStaffAccess: z.boolean().optional() });
 
 export function successEnvelope<T extends z.ZodType>(data: T) {
   return z.object({ data, meta: pageMetaSchema.optional() });

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -30,6 +31,7 @@ import androidx.compose.ui.platform.testTag
 import org.json.JSONArray
 import org.json.JSONObject
 import de.madrasty.app.R
+import de.madrasty.app.qa.withWindowDiagnostics
 import de.madrasty.app.ui.SchoolTheme
 import de.madrasty.app.ui.MobileRoleTheme
 import de.madrasty.app.ui.SchoolShell
@@ -42,6 +44,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.util.Locale
+import java.time.LocalDate
+import java.time.YearMonth
 
 /** On-device production bubble layout evidence; no network or real school data. */
 class CommunicationVisualTest {
@@ -83,6 +87,21 @@ class CommunicationVisualTest {
         compose.onNodeWithText("QA destination: Calendar").assertIsDisplayed()
         compose.onNode(hasText("Kontakt",substring=false) and hasClickAction()).performClick()
         compose.onNodeWithText("QA destination: Messages").assertIsDisplayed()
+    }
+    @Test fun calendarDatesRemainSelectableWithoutSummary(){
+        val month=YearMonth.of(2028,2)
+        val today=month.atDay(10)
+        compose.setContent{
+            var selected by remember{mutableStateOf<LocalDate?>(null)}
+            SchoolTheme(darkMode=false){
+                Column(Modifier.fillMaxWidth()){
+                    MonthGrid(Locale.GERMAN,month,selected,today,null){selected=it}
+                    Text("Selected: "+selected)
+                }
+            }
+        }
+        compose.onNodeWithText("29",substring=false).assertIsDisplayed().performClick()
+        compose.onNodeWithText("Selected: 2028-02-29").assertIsDisplayed()
     }
     @Test fun inboxRowsAreLazyAndOpenTheCorrectThread(){
         val rows=(1..100).map{JSONObject().put("id","qa-$it").put("contactName","QA Person $it").put("latestPreview","QA Preview $it").put("unread",if(it==1)2 else 0)}
@@ -173,8 +192,11 @@ class CommunicationVisualTest {
         val message=JSONObject().put("id","qa-message").put("own",true).put("body",body)
             .put("source","human").put("createdAt","2026-01-01T10:00:00Z").put("replyable",true)
             .put("attachments",JSONArray()).put("reactions",JSONArray().put(JSONObject().put("emoji","👍").put("count",1).put("mine",false)))
+        lateinit var hostView:android.view.View
         try{
             compose.setContent{
+                val view=LocalView.current
+                SideEffect{hostView=view}
                 val context=LocalContext.current
                 val localized=remember(context){context.createConfigurationContext(Configuration(context.resources.configuration).apply{setLocale(Locale.GERMAN)})}
                 CompositionLocalProvider(LocalContext provides localized,LocalConfiguration provides localized.resources.configuration,
@@ -193,10 +215,20 @@ class CommunicationVisualTest {
             compose.onNodeWithText(body,substring=true).performTouchInput{longClick()}
             compose.onNodeWithText("Antworten").assertIsDisplayed()
             val clipboard=app.getSystemService(ClipboardManager::class.java)
-            compose.runOnIdle { clipboard.clearPrimaryClip() }
+            withWindowDiagnostics("clipboard before copy") {
+                compose.waitUntil(timeoutMillis=10_000){compose.runOnIdle{hostView.hasWindowFocus()}}
+                compose.runOnIdle { clipboard.clearPrimaryClip() }
+            }
             compose.onNodeWithText("Text kopieren").performClick()
-            // Clipboard delivery and system window focus are asynchronous on the emulator.
-            compose.waitUntil(timeoutMillis=5_000) { clipboard.primaryClip?.getItemAt(0)?.text?.toString()==body }
+            // Android restricts clipboard reads to the focused application.
+            // Verify the UI action completed and read on the main thread only
+            // while the actual Compose host owns window focus.
+            compose.onNodeWithText("Text kopieren").assertDoesNotExist()
+            withWindowDiagnostics("clipboard after copy") {
+                compose.waitUntil(timeoutMillis=10_000) {
+                    compose.runOnIdle{hostView.hasWindowFocus()&&clipboard.primaryClip?.getItemAt(0)?.text?.toString()==body}
+                }
+            }
             compose.runOnIdle{
                 assertTrue("Copied message must equal the complete original", clipboard.primaryClip?.getItemAt(0)?.text?.toString()==body)
                 clipboard.clearPrimaryClip()
@@ -298,7 +330,7 @@ class CommunicationVisualTest {
         compose.waitForIdle()
         val bitmap=compose.onRoot().captureToImage().asAndroidBitmap()
         assertTrue(bitmap.width>=640&&bitmap.height>=1000)
-        val expectedBackground=if(dark) 0xFF121212.toInt() else 0xFFF7F5EF.toInt()
+        val expectedBackground=if(dark) 0xFF121212.toInt() else 0xFFF7F8FA.toInt()
         assertTrue("Role-themed chat background must match the Parent/Teacher workspace",bitmap.getPixel(2,bitmap.height/2)==expectedBackground)
         val resolver=InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
         val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{

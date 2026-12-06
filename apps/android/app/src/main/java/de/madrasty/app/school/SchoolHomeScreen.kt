@@ -56,10 +56,8 @@ import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.PolishRow
-import de.madrasty.app.ui.PolishScopeSelector
 import de.madrasty.app.ui.RoleHero
 import de.madrasty.app.ui.AdminRoleHero
-import de.madrasty.app.ui.ScopeOption
 import de.madrasty.app.ui.isolate
 import org.json.JSONArray
 import org.json.JSONObject
@@ -388,14 +386,17 @@ private fun GuardianHome(
         if (child == null) Text(stringResource(R.string.empty))
         else {
             val id = child.getString("id")
-            PolishScopeSelector(rows.map { row -> ScopeOption(
-                row.getString("id"), row.getString("displayName"),
-                row.optJSONObject("currentClass")?.optString("code") ?: row.getString("studentNumber"),
-            ) }, id, pick)
-            val classroom = child.optJSONObject("currentClass")
-            val detail = classroom?.getString(if (language == "de") "nameDe" else "nameAr") ?: stringResource(R.string.nav_children)
-            RoleHero(Persona.Guardian,child.getString("displayName"),detail,stringResource(R.string.home_child_action)) { profile(id) }
-            HomeSchedule(model,id,schedule,language,refresh)
+            rows.forEach { row ->
+                val rowId = row.getString("id")
+                val classroom = row.optJSONObject("currentClass")
+                val detail = classroom?.getString(if (language == "de") "nameDe" else "nameAr") ?: stringResource(R.string.nav_children)
+                RoleHero(Persona.Guardian,row.getString("displayName"),detail,stringResource(R.string.home_child_action)) { profile(rowId) }
+                if (rows.size > 1) TextButton(onClick = { pick(rowId) }) {
+                    Text(if (language == "de") "Unterricht heute" else "دروس اليوم")
+                }
+            }
+            if (rows.size > 1) Text(isolate(child.getString("displayName")), style = MaterialTheme.typography.titleLarge)
+            androidx.compose.runtime.key(id) { HomeSchedule(model,id,schedule,language,refresh) }
         }
     }
 }

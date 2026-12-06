@@ -1,0 +1,116 @@
+import {execFileSync,spawn} from "node:child_process";
+import {existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync} from "node:fs";
+import {join} from "node:path";
+import {homedir} from "node:os";
+import {parseEnv} from "node:util";
+import {get} from "node:https";
+import {setTimeout as delay} from "node:timers/promises";
+import assert from "node:assert/strict";
+import postgres from "postgres";
+import {productionBindings,productionOrigin} from "./production-bindings.mjs";
+import {localCertificates,loopbackProxy} from "./production-transport.mjs";
+
+// Deliberately refuse developer machines, self-hosted runners and nonlocal
+// bindings: this job configures certificates on a disposable fixture DB only.
+assert.equal(process.env.GITHUB_ACTIONS,"true");
+assert.equal(process.env.RUNNER_ENVIRONMENT,"github-hosted");
+assert.equal(process.env.RUNNER_OS,"Linux");
+assert.ok(process.env.RUNNER_TEMP&&process.env.LOCALAPPDATA);
+assert.notEqual(process.env.NODE_TLS_REJECT_UNAUTHORIZED,"0");
+const container="supabase_db_madrasty_final_qa";
+const workdir=join(process.env.LOCALAPPDATA,"MadrastyBuild/qa-supabase");
+const command=(file,args,options={})=>execFileSync(file,args,{encoding:"utf8",...options});
+const identity=command("docker",["inspect","--format",'{{ index .Config.Labels "com.supabase.cli.project" }}|{{ index .Config.Labels "com.supabase.cli.workdir" }}',container]).trim();
+assert.equal(identity,`madrasty_final_qa|${workdir}`,"refuse to modify any other database container");
+const bindings=productionBindings(parseEnv(readFileSync("qa/.env.local","utf8")));
+const dir=mkdtempSync(join(process.env.RUNNER_TEMP,"madrasty-production-"));
+const env={...process.env,...bindings};
+for(const name of ["BREVO_API_KEY","RESEND_API_KEY","FCM_SERVICE_ACCOUNT_B64","WEB_PUSH_PRIVATE_KEY","WEB_PUSH_PUBLIC_KEY","SCHOOL_EMAIL_PROVIDER","NODE_TLS_REJECT_UNAUTHORIZED"])delete env[name];
+const dbCommand=sql=>command("docker",["exec",container,"psql","-X","-v","ON_ERROR_STOP=1","-U","supabase_admin","-d","postgres","-Atqc",sql]).trim();
+const run=(file,args,childEnv=env)=>new Promise((resolve,reject)=>{
+  const child=spawn(file,args,{stdio:"inherit",env:childEnv});child.once("error",reject);
+  child.once("exit",(code,signal)=>code===0?resolve():reject(Error(`${file} exited ${code??signal}`)));
+});
+const health=ca=>new Promise((resolve,reject)=>{
+  const req=get(productionOrigin+"/api/v1/health",{ca,timeout:5000},res=>{res.resume();resolve(res.statusCode===200);});
+  req.on("error",reject);req.on("timeout",()=>req.destroy(Error("health timeout")));
+});
+function verifyApplicationTls(){
+  const [total,encrypted]=dbCommand("select count(*)::text || ':' || count(*) filter (where s.ssl)::text from pg_stat_activity a join pg_stat_ssl s using(pid) where a.usename = 'madrasty_qa_runtime'").split(":").map(Number);
+  assert.ok(total>0&&total===encrypted,"actual app runtime connections must all use TLS");
+  console.log(`Verified ${encrypted}/${total} actual application database connections use TLS`);
+}
+let next,proxy;
+const trustFile="/usr/local/share/ca-certificates/madrasty-isolated-qa.crt";
+let trusted=false,nssTrusted=false;
+const nss=join(homedir(),".pki/nssdb");
+try{
+  const certificates=localCertificates(dir);
+  const ca=readFileSync(certificates.ca,"utf8");
+  env.DATABASE_TLS_CA_PEM=ca;env.NODE_EXTRA_CA_CERTS=certificates.ca;
+  // Establish trust on the ephemeral runner, including Chromium's NSS store.
+  command("sudo",["install","-m","0644",certificates.ca,trustFile]);trusted=true;
+  command("sudo",["update-ca-certificates"],{stdio:"ignore"});
+  mkdirSync(nss,{recursive:true});
+  if(!existsSync(join(nss,"cert9.db")))command("certutil",["-N","-d","sql:"+nss,"--empty-password"]);
+  command("certutil",["-A","-d","sql:"+nss,"-n","Madrasty isolated QA CA","-t","C,,","-i",certificates.ca]);nssTrusted=true;
+  const dbCert="/tmp/madrasty-readiness-db.pem",dbKey="/tmp/madrasty-readiness-db.key";
+  command("docker",["cp",certificates.db.cert,`${container}:${dbCert}`]);
+  command("docker",["cp",certificates.db.key,`${container}:${dbKey}`]);
+  command("docker",["exec","--user","root",container,"chown","postgres:postgres",dbCert,dbKey]);
+  command("docker",["exec","--user","root",container,"chmod","0600",dbKey]);
+  dbCommand(`alter system set ssl_cert_file = '${dbCert}'`);
+  dbCommand(`alter system set ssl_key_file = '${dbKey}'`);
+  dbCommand("alter system set ssl = 'on'");
+  assert.equal(dbCommand("select pg_reload_conf()"),"t");
+  let tlsReady=false,lastTlsCode="not_connected";
+  for(let attempt=0;attempt<10&&!tlsReady;attempt++){
+    const sql=postgres(bindings.DATABASE_URL,{ssl:{ca,rejectUnauthorized:true},max:1,prepare:false,connect_timeout:5});
+    try{const [row]=await sql`select ssl from pg_stat_ssl where pid=pg_backend_pid()`;tlsReady=row?.ssl===true;lastTlsCode=tlsReady?"verified":"unencrypted";}
+    catch(error){
+      // Report only a restricted error code: driver diagnostics can contain credentials.
+      const code=String(error?.code??"");
+      lastTlsCode=/^[A-Z0-9_]{1,60}$/.test(code)?code:"unknown_error";
+    }
+    finally{await sql.end({timeout:5});}
+    if(!tlsReady)await delay(1000);
+  }
+  if(!tlsReady)console.error(`Database TLS probe: ${lastTlsCode}; PostgreSQL ssl=${dbCommand("show ssl")}`);
+  assert.ok(tlsReady,"restricted runtime login must establish verified database TLS");
+  // Distinct certificates for the browser-facing HTTPS proxy and PostgreSQL.
+  // The actual application runs with its normal production cookie/DB checks.
+  const appEnv={...env,NODE_ENV:"production"};
+  await run("pnpm",["build:web"],appEnv);
+  next=spawn("pnpm",["--filter","@madrasty/web","exec","next","start","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
+  proxy=loopbackProxy({...certificates.web,origin:productionOrigin,upstreamPort:4300});
+  await new Promise((resolve,reject)=>proxy.once("error",reject).listen(4301,"127.0.0.1",resolve));
+  let ready=false;
+  for(let attempt=0;attempt<30&&!ready;attempt++){
+    if(next.exitCode!==null)throw Error("Production Next server exited");
+    ready=await health(ca).catch(()=>false);if(!ready)await delay(2000);
+  }
+  assert.ok(ready,"production HTTPS health endpoint unavailable");
+  await run("pnpm",["qa:web","--project=chromium","ui-production-session.spec.ts"]);
+  await run("pnpm",["exec","tsx","--env-file-if-exists=qa/.env.local","--test","qa/performance/api-baseline.test.ts"]);
+  verifyApplicationTls();
+  for(const network of ["normal","throttled"]){
+    await run("pnpm",["qa:web","--project=chromium","ui-performance.spec.ts"],{...env,QA_PERFORMANCE_NETWORK:network});
+    verifyApplicationTls();
+  }
+  // Preserve identical benchmark measurements; candidate-only functional
+  // diagnostic compares the exact failing WebKit direct Security interaction.
+  if(process.env.QA_PERFORMANCE_BASELINE!=="1"){
+    for(const browser of ["webkit","chromium"]){
+      await run("pnpm",["qa:web","--project="+browser,"ui-navigation-pending.spec.ts","--grep","school navigation shows feedback while the next page is still loading"]);
+      await run("pnpm",["qa:web","--project="+browser,"ui-more-back.spec.ts","--grep","direct visit: /ar/account/security|German More navigation works on mobile"]);
+      await run("pnpm",["qa:web","--project="+browser,"--timeout=120000","ui-guardian-native-home.spec.ts","ui-guardian-children.spec.ts","--grep","Parent home keeps the whole identity|Multi-child parent Home|guardian report link remains usable"]);
+    }
+    verifyApplicationTls();
+  }
+}finally{
+  if(next?.pid){try{process.kill(-next.pid,"SIGTERM");}catch{ /* Already stopped. */ }}
+  if(proxy){proxy.closeAllConnections();await new Promise(resolve=>proxy.close(resolve));}
+  if(nssTrusted)command("certutil",["-D","-d","sql:"+nss,"-n","Madrasty isolated QA CA"]);
+  if(trusted){command("sudo",["rm","-f",trustFile]);command("sudo",["update-ca-certificates","--fresh"],{stdio:"ignore"});}
+  rmSync(dir,{recursive:true,force:true});
+}

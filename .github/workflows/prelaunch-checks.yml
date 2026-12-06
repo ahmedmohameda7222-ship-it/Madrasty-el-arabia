@@ -13,13 +13,13 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/feat/communication-center-2026-11-25' }}
 jobs:
   build-web:
-    if: ${{ github.event_name != 'pull_request' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'fix/finance-end-to-end-audit-2026-11-27' || github.head_ref == 'fix/finance-invoice-first-2026-11-27' || github.head_ref == 'fix/pause-next-month-simple' || github.head_ref == 'feat/finance-v2-workspace-2026-11-27' || github.head_ref == 'feat/professional-invoice-pdf-2026-11-27')) }}
+    if: ${{ github.event_name != 'pull_request' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience') || github.head_ref == 'fix/finance-end-to-end-audit-2026-11-27' || github.head_ref == 'fix/finance-invoice-first-2026-11-27' || github.head_ref == 'fix/pause-next-month-simple' || github.head_ref == 'feat/finance-v2-workspace-2026-11-27' || github.head_ref == 'feat/professional-invoice-pdf-2026-11-27')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.head_ref == 'feat/parent-teacher-native-ui-polish' && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience') && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -46,7 +46,7 @@ jobs:
       - name: Build web application
         run: pnpm build:web
   dashboard-integration:
-    if: ${{ github.event_name != 'pull_request' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'fix/finance-end-to-end-audit-2026-11-27' || github.head_ref == 'fix/finance-invoice-first-2026-11-27' || github.head_ref == 'fix/pause-next-month-simple' || github.head_ref == 'feat/finance-v2-workspace-2026-11-27')) }}
+    if: ${{ github.event_name != 'pull_request' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience') || github.head_ref == 'fix/finance-end-to-end-audit-2026-11-27' || github.head_ref == 'fix/finance-invoice-first-2026-11-27' || github.head_ref == 'fix/pause-next-month-simple' || github.head_ref == 'feat/finance-v2-workspace-2026-11-27')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -54,7 +54,7 @@ jobs:
         run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.head_ref == 'feat/parent-teacher-native-ui-polish' && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience') && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -82,7 +82,7 @@ jobs:
         shell: bash
         run: grep -E 'Finance PDF stage|API request failed' "$RUNNER_TEMP/madrasty-qa-web.log" || true
   admin-start-verification:
-    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/parent-teacher-native-ui-polish') || github.ref == 'refs/heads/feat/admin-start-redesign-2026-11-24' || github.ref == 'refs/heads/main'
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience')) || github.ref == 'refs/heads/feat/admin-start-redesign-2026-11-24' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -90,7 +90,7 @@ jobs:
         run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.head_ref == 'feat/parent-teacher-native-ui-polish' && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience') && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -123,7 +123,7 @@ jobs:
           path: qa-artifacts/admin-start/
           if-no-files-found: warn
   domain-acceptance:
-    if: ${{ (contains(fromJSON('["refs/heads/fix/workflow-remediation-2026-11-22","refs/heads/fix/admin-managed-teachers-only-2026-11-22","refs/heads/feat/calendar-preview-to-app-2026-11-22","refs/heads/feat/family-first-direct-staff-accounts-2026-11-23","refs/heads/feat/staff-dark-workflow-class-subject-2026-11-23","refs/heads/feat/admin-supervision-readonly-2026-11-23","refs/heads/fix/volunteer-teacher-single-role-2026-11-23","refs/heads/feat/admin-class-monitoring-2026-11-23","refs/heads/feat/wochenplan-class-first-multiteacher-2026-11-23","refs/heads/feat/finance-simple-monthly-workflow-2026-11-24","refs/heads/fix/finance-mobile-ux-2026-11-24","refs/heads/remove/audit-and-delivery-status-2026-11-24","refs/heads/feat/admin-start-redesign-2026-11-24","refs/heads/feat/communication-center-2026-11-25","refs/heads/feat/family-management-2026-11-25","refs/heads/fix/preserve-state-language-2026-11-26","refs/heads/feat/communication-native-redesign-2026-11-26","refs/heads/feat/chat-direct-microphone-2026-11-26","refs/heads/fix/finance-end-to-end-audit-2026-11-27"]'), github.ref)) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'fix/finance-end-to-end-audit-2026-11-27' || github.head_ref == 'fix/finance-invoice-first-2026-11-27' || github.head_ref == 'fix/pause-next-month-simple' || github.head_ref == 'feat/finance-v2-workspace-2026-11-27')) }}
+    if: ${{ (contains(fromJSON('["refs/heads/fix/workflow-remediation-2026-11-22","refs/heads/fix/admin-managed-teachers-only-2026-11-22","refs/heads/feat/calendar-preview-to-app-2026-11-22","refs/heads/feat/family-first-direct-staff-accounts-2026-11-23","refs/heads/feat/staff-dark-workflow-class-subject-2026-11-23","refs/heads/feat/admin-supervision-readonly-2026-11-23","refs/heads/fix/volunteer-teacher-single-role-2026-11-23","refs/heads/feat/admin-class-monitoring-2026-11-23","refs/heads/feat/wochenplan-class-first-multiteacher-2026-11-23","refs/heads/feat/finance-simple-monthly-workflow-2026-11-24","refs/heads/fix/finance-mobile-ux-2026-11-24","refs/heads/remove/audit-and-delivery-status-2026-11-24","refs/heads/feat/admin-start-redesign-2026-11-24","refs/heads/feat/communication-center-2026-11-25","refs/heads/feat/family-management-2026-11-25","refs/heads/fix/preserve-state-language-2026-11-26","refs/heads/feat/communication-native-redesign-2026-11-26","refs/heads/feat/chat-direct-microphone-2026-11-26","refs/heads/fix/finance-end-to-end-audit-2026-11-27"]'), github.ref)) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience') || github.head_ref == 'fix/finance-end-to-end-audit-2026-11-27' || github.head_ref == 'fix/finance-invoice-first-2026-11-27' || github.head_ref == 'fix/pause-next-month-simple' || github.head_ref == 'feat/finance-v2-workspace-2026-11-27')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
@@ -131,7 +131,7 @@ jobs:
         run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.head_ref == 'feat/parent-teacher-native-ui-polish' && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience') && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -170,13 +170,13 @@ jobs:
         shell: bash
         run: grep -E 'API request failed|Finance PDF stage' "$RUNNER_TEMP/madrasty-acceptance-web.log" || true
   android-debug:
-    if: ${{ (contains(fromJSON('["refs/heads/fix/workflow-remediation-2026-11-22","refs/heads/fix/admin-managed-teachers-only-2026-11-22","refs/heads/feat/calendar-preview-to-app-2026-11-22","refs/heads/feat/family-first-direct-staff-accounts-2026-11-23","refs/heads/feat/staff-dark-workflow-class-subject-2026-11-23","refs/heads/feat/admin-supervision-readonly-2026-11-23","refs/heads/fix/volunteer-teacher-single-role-2026-11-23","refs/heads/feat/admin-class-monitoring-2026-11-23","refs/heads/feat/wochenplan-class-first-multiteacher-2026-11-23","refs/heads/feat/finance-simple-monthly-workflow-2026-11-24","refs/heads/fix/finance-mobile-ux-2026-11-24","refs/heads/remove/audit-and-delivery-status-2026-11-24","refs/heads/feat/admin-start-redesign-2026-11-24","refs/heads/feat/communication-center-2026-11-25","refs/heads/feat/family-management-2026-11-25","refs/heads/fix/preserve-state-language-2026-11-26","refs/heads/feat/communication-native-redesign-2026-11-26","refs/heads/feat/chat-direct-microphone-2026-11-26","refs/heads/fix/finance-end-to-end-audit-2026-11-27"]'), github.ref)) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'fix/finance-end-to-end-audit-2026-11-27' || github.head_ref == 'fix/finance-invoice-first-2026-11-27' || github.head_ref == 'fix/pause-next-month-simple' || github.head_ref == 'feat/finance-v2-workspace-2026-11-27')) }}
+    if: ${{ (contains(fromJSON('["refs/heads/fix/workflow-remediation-2026-11-22","refs/heads/fix/admin-managed-teachers-only-2026-11-22","refs/heads/feat/calendar-preview-to-app-2026-11-22","refs/heads/feat/family-first-direct-staff-accounts-2026-11-23","refs/heads/feat/staff-dark-workflow-class-subject-2026-11-23","refs/heads/feat/admin-supervision-readonly-2026-11-23","refs/heads/fix/volunteer-teacher-single-role-2026-11-23","refs/heads/feat/admin-class-monitoring-2026-11-23","refs/heads/feat/wochenplan-class-first-multiteacher-2026-11-23","refs/heads/feat/finance-simple-monthly-workflow-2026-11-24","refs/heads/fix/finance-mobile-ux-2026-11-24","refs/heads/remove/audit-and-delivery-status-2026-11-24","refs/heads/feat/admin-start-redesign-2026-11-24","refs/heads/feat/communication-center-2026-11-25","refs/heads/feat/family-management-2026-11-25","refs/heads/fix/preserve-state-language-2026-11-26","refs/heads/feat/communication-native-redesign-2026-11-26","refs/heads/feat/chat-direct-microphone-2026-11-26","refs/heads/fix/finance-end-to-end-audit-2026-11-27"]'), github.ref)) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience') || github.head_ref == 'fix/finance-end-to-end-audit-2026-11-27' || github.head_ref == 'fix/finance-invoice-first-2026-11-27' || github.head_ref == 'fix/pause-next-month-simple' || github.head_ref == 'feat/finance-v2-workspace-2026-11-27')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.head_ref == 'feat/parent-teacher-native-ui-polish' && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience') && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -194,10 +194,79 @@ jobs:
         shell: bash
         run: |
           chmod +x apps/android/gradlew
-          ./apps/android/gradlew -p apps/android :app:testDebugUnitTest :app:assembleDebug --no-daemon --stacktrace
+          ./apps/android/gradlew -p apps/android :app:testDebugUnitTest :app:assembleDebug --no-daemon --stacktrace --info
+
+      - name: Diagnose official Kotlin plugin resolution on failure
+        if: failure()
+        shell: bash
+        run: |
+          version=$(sed -n 's/^kotlin = "\(.*\)"$/\1/p' apps/android/gradle/libs.versions.toml)
+          test -n "$version"
+          marker="org/jetbrains/kotlin/plugin/compose/org.jetbrains.kotlin.plugin.compose.gradle.plugin/$version/org.jetbrains.kotlin.plugin.compose.gradle.plugin-$version.pom"
+          compiler="org/jetbrains/kotlin/compose-compiler-gradle-plugin/$version/compose-compiler-gradle-plugin-$version.pom"
+          for url in "https://repo.maven.apache.org/maven2/$marker" "https://plugins.gradle.org/m2/$marker" "https://repo.maven.apache.org/maven2/$compiler"; do
+            printf '%s\n' "$url"
+            curl --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 15 --output /dev/null --write-out 'HTTP %{http_code} total=%{time_total}s\n' "$url" || true
+          done
+
+  native-authenticated-journeys:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/production-readiness-native-experience'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Install pinned workspace and Android SDK
+        run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+      - name: Provision isolated provider with exact HTTPS token issuer
+        run: pwsh -NoProfile -File qa/start-stack.ps1 -NativeAuthHttps
+      - name: Enable KVM for disposable emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Real native authentication, child navigation and persona authorization
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            adb shell wm size 780x1688
+            adb shell wm density 320
+            node qa/native/run-authenticated.mjs
+      - name: Preserve instrumentation result summary (no APKs or fixture credentials)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-authenticated-results
+          path: apps/android/app/build/outputs/androidTest-results/connected/**/*.xml
+          if-no-files-found: warn
+          retention-days: 7
 
   finance-native-visual:
-    if: ${{ (github.ref == 'refs/heads/fix/finance-mobile-ux-2026-11-24') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'fix/finance-end-to-end-audit-2026-11-27' || github.head_ref == 'fix/finance-invoice-first-2026-11-27' || github.head_ref == 'fix/pause-next-month-simple' || github.head_ref == 'feat/finance-v2-workspace-2026-11-27')) }}
+    if: ${{ (github.ref == 'refs/heads/fix/finance-mobile-ux-2026-11-24') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience') || github.head_ref == 'fix/finance-end-to-end-audit-2026-11-27' || github.head_ref == 'fix/finance-invoice-first-2026-11-27' || github.head_ref == 'fix/pause-next-month-simple' || github.head_ref == 'feat/finance-v2-workspace-2026-11-27')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -207,7 +276,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.head_ref == 'feat/parent-teacher-native-ui-polish' && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience') && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -229,12 +298,16 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          target: google_apis
+          # The 320dp Google launcher repeatedly raised an ANR and owned input.
+          # Keep the identical real Android tests at 320dp on the AOSP image;
+          # Google APIs remain covered at 390dp and in the communication matrix.
+          target: ${{ matrix.width == 320 && 'default' || 'google_apis' }}
           profile: pixel_2
           disable-animations: true
           script: |
             adb shell wm size $((${{ matrix.width }} * 2))x1688
             adb shell wm density 320
+            adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME
             chmod +x apps/android/gradlew
             ./apps/android/gradlew -p apps/android :app:connectedDebugAndroidTest --no-daemon --stacktrace
             mkdir -p qa-artifacts/native-finance-${{ matrix.width }}
@@ -252,14 +325,14 @@ jobs:
           retention-days: 7
 
   communication-webkit:
-    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/parent-teacher-native-ui-polish') || github.ref == 'refs/heads/feat/communication-center-2026-11-25' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26'
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience')) || github.ref == 'refs/heads/feat/communication-center-2026-11-25' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.head_ref == 'feat/parent-teacher-native-ui-polish' && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience') && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -291,7 +364,7 @@ jobs:
           if-no-files-found: warn
 
   communication-native-visual:
-    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/parent-teacher-native-ui-polish') || github.ref == 'refs/heads/feat/communication-center-2026-11-25' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26'
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience')) || github.ref == 'refs/heads/feat/communication-center-2026-11-25' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -301,7 +374,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.head_ref == 'feat/parent-teacher-native-ui-polish' && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience') && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -318,12 +391,24 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Prepare checksum-pinned Gradle distribution before emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x apps/android/gradlew
+          # Bootstrap transport only; never retry a failed instrumentation test.
+          for attempt in 1 2 3; do
+            if ./apps/android/gradlew -p apps/android --version; then exit 0; fi
+            if [[ "$attempt" == 3 ]]; then exit 1; fi
+            sleep "$((attempt * 5))"
+          done
       - name: Capture production Compose communication bubbles
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           arch: x86_64
-          target: google_apis
+          # NexusLauncher ANR intercepted real clipboard input at 320dp; keep Google APIs at 390dp.
+          target: ${{ matrix.width == 320 && 'default' || 'google_apis' }}
           profile: pixel_2
           disable-animations: true
           script: |
@@ -347,7 +432,7 @@ jobs:
 
 
   family-browser:
-    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/parent-teacher-native-ui-polish') || github.ref == 'refs/heads/feat/family-management-2026-11-25'
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience')) || github.ref == 'refs/heads/feat/family-management-2026-11-25'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -358,7 +443,7 @@ jobs:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.head_ref == 'feat/parent-teacher-native-ui-polish' && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience') && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -398,7 +483,7 @@ jobs:
           if-no-files-found: warn
 
   family-native-visual:
-    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/parent-teacher-native-ui-polish') || github.ref == 'refs/heads/feat/family-management-2026-11-25'
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience')) || github.ref == 'refs/heads/feat/family-management-2026-11-25'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -408,7 +493,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.head_ref == 'feat/parent-teacher-native-ui-polish' && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience') && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -451,7 +536,7 @@ jobs:
           if-no-files-found: warn
 
   language-regression:
-    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/parent-teacher-native-ui-polish') || github.ref == 'refs/heads/fix/preserve-state-language-2026-11-26' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26'
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience')) || github.ref == 'refs/heads/fix/preserve-state-language-2026-11-26' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -462,7 +547,7 @@ jobs:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.head_ref == 'feat/parent-teacher-native-ui-polish' && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience') && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -485,13 +570,13 @@ jobs:
           pnpm qa:web --project=${{ matrix.browser }} ui-language-state.spec.ts
 
   language-native-regression:
-    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/parent-teacher-native-ui-polish') || github.ref == 'refs/heads/fix/preserve-state-language-2026-11-26' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26'
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience')) || github.ref == 'refs/heads/fix/preserve-state-language-2026-11-26' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.head_ref == 'feat/parent-teacher-native-ui-polish' && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience') && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

@@ -1,0 +1,115 @@
+import assert from "node:assert/strict";
+import {execFileSync,spawn} from "node:child_process";
+import {copyFileSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from "node:fs";
+import {join} from "node:path";
+import {parseEnv} from "node:util";
+import {get} from "node:https";
+import {setTimeout as delay} from "node:timers/promises";
+import {productionBindings,productionOrigin as webOrigin} from "../performance/production-bindings.mjs";
+import {localCertificates,loopbackProxy} from "../performance/production-transport.mjs";
+
+const authOrigin="https://127.0.0.1:55425";
+assert.equal(process.env.GITHUB_ACTIONS,"true");
+assert.equal(process.env.RUNNER_ENVIRONMENT,"github-hosted");
+assert.equal(process.env.RUNNER_OS,"Linux");
+assert.ok(process.env.RUNNER_TEMP);
+assert.equal(process.env.LOCALAPPDATA,process.env.RUNNER_TEMP);
+assert.notEqual(process.env.NODE_TLS_REJECT_UNAUTHORIZED,"0");
+const workdir=join(process.env.RUNNER_TEMP,"MadrastyBuild/qa-supabase");
+const command=(file,args)=>{
+  try{return execFileSync(file,args,{encoding:"utf8",stdio:["ignore","pipe","pipe"]}).trim();}
+  catch{throw Error("Local native fixture command failed: "+file+" "+args[0]);}
+};
+const container="supabase_db_madrasty_final_qa";
+assert.equal(command("docker",["inspect","--format",'{{ index .Config.Labels "com.supabase.cli.project" }}|{{ index .Config.Labels "com.supabase.cli.workdir" }}',container]),"madrasty_final_qa|"+workdir);
+const local=parseEnv(readFileSync("qa/.env.local","utf8"));
+const checked=productionBindings(local);
+let status;
+try{status=JSON.parse(command("supabase",["status","--workdir",workdir,"-o","json"]));}
+catch{throw Error("Could not read the isolated CLI status");}
+assert.ok(status.API_URL==="http://127.0.0.1:55421","Unexpected local Auth address");
+assert.ok(typeof status.PUBLISHABLE_KEY==="string"&&status.PUBLISHABLE_KEY.startsWith("sb_publishable_"),"Local CLI must provide an actual publishable key");
+const root=mkdtempSync(join(process.env.RUNNER_TEMP,"madrasty-native-auth-"));
+const seedEnv={...process.env,...local};
+const appEnv={...process.env,...checked,APP_ORIGIN:webOrigin,SUPABASE_URL:authOrigin,SUPABASE_PUBLISHABLE_KEY:status.PUBLISHABLE_KEY};
+for(const env of [seedEnv,appEnv]){
+  for(const name of ["QA_PERFORMANCE_MODE","NODE_ENV","DATABASE_TLS_CA_PEM","BREVO_API_KEY","RESEND_API_KEY","FCM_SERVICE_ACCOUNT_B64","WEB_PUSH_PRIVATE_KEY","WEB_PUSH_PUBLIC_KEY","SCHOOL_EMAIL_PROVIDER","NODE_TLS_REJECT_UNAUTHORIZED"])delete env[name];
+}
+const run=(file,args,env=process.env)=>new Promise((resolve,reject)=>{
+  const child=spawn(file,args,{stdio:"inherit",env});
+  child.once("error",()=>reject(Error("Could not run "+file)));
+  child.once("exit",(code,signal)=>code===0?resolve():reject(Error(file+" exited "+(code??signal))));
+});
+const listen=(proxy,port)=>new Promise((resolve,reject)=>proxy.once("error",reject).listen(port,"127.0.0.1",resolve));
+const read=(url,ca)=>new Promise((resolve,reject)=>{
+  const request=get(url,{ca,timeout:5000},response=>{
+    let body="";
+    response.setEncoding("utf8");
+    response.on("data",chunk=>{body+=chunk;if(body.length>128_000)response.destroy(Error("Oversized response"));});
+    response.on("end",()=>resolve({status:response.statusCode,body}));
+    response.on("error",reject);
+  });
+  request.on("error",reject);
+  request.on("timeout",()=>request.destroy(Error("Local request timeout")));
+});
+let next,webProxy,authProxy;
+const forwarded=[];
+try{
+  const certificates=localCertificates(root);
+  const ca=readFileSync(certificates.ca,"utf8");
+  appEnv.NODE_EXTRA_CA_CERTS=certificates.ca;
+  mkdirSync(join(root,"res/raw"),{recursive:true});
+  mkdirSync(join(root,"res/xml"),{recursive:true});
+  mkdirSync(join(root,"assets"),{recursive:true});
+  copyFileSync(certificates.ca,join(root,"res/raw/qa_loopback_ca.pem"));
+  writeFileSync(join(root,"AndroidManifest.xml"),'<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:networkSecurityConfig="@xml/qa_network_security" /></manifest>');
+  writeFileSync(join(root,"res/xml/qa_network_security.xml"),'<network-security-config><domain-config cleartextTrafficPermitted="false"><domain includeSubdomains="false">127.0.0.1</domain><trust-anchors><certificates src="@raw/qa_loopback_ca" /></trust-anchors></domain-config></network-security-config>');
+  // Actual CLI Auth and actual Next API; TLS terminates only on runner loopback.
+  // The backend verifies the provider's real issuer and signature normally.
+  authProxy=loopbackProxy({...certificates.web,origin:authOrigin,upstreamPort:55421});
+  await listen(authProxy,55425);
+  next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
+  next.once("error",()=>{console.error("Native fixture web process failed to start");});
+  webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300});
+  await listen(webProxy,4301);
+  let ready=false;
+  for(let attempt=0;attempt<30&&!ready;attempt++){
+    if(next.exitCode!==null)throw Error("Native fixture web process exited");
+    ready=await read(webOrigin+"/api/v1/health",ca).then(r=>r.status===200).catch(()=>false);
+    if(!ready)await delay(2000);
+  }
+  assert.ok(ready,"Native HTTPS application unavailable");
+  const config=await read(webOrigin+"/api/v1/auth/config",ca);
+  assert.equal(config.status,200);
+  const payload=JSON.parse(config.body).data;
+  assert.ok(payload.origin===authOrigin&&payload.publishableKey===status.PUBLISHABLE_KEY,"Actual auth/config does not advertise the isolated TLS provider");
+  await run("pnpm",["exec","tsx","qa/native/seed.ts",join(root,"assets/native-fixture.json")],seedEnv);
+  for(const port of [4301,55425]){
+    command("adb",["reverse","tcp:"+port,"tcp:"+port]);forwarded.push(port);
+  }
+  console.log("Verified native HTTPS configuration; running real Android Auth and Compose tests");
+  await run("bash",["apps/android/gradlew","-p","apps/android",":app:connectedDebugAndroidTest",
+    "-Pmadrasty.apiOrigin="+webOrigin,"-Pmadrasty.applicationId=de.madrasty.app.nativeqa",
+    "-Pmadrasty.nativeQaDir="+root,
+    "-Pandroid.testInstrumentationRunnerArguments.class=de.madrasty.app.qa.AuthenticatedJourneyTest",
+    "--no-daemon","--stacktrace"]);
+  // A successful Gradle exit alone does not establish that the selected tests ran.
+  const reports="apps/android/app/build/outputs/androidTest-results/connected/debug";
+  const xmlFiles=readdirSync(reports).filter(name=>name.startsWith("TEST-")&&name.endsWith(".xml"));
+  assert.equal(xmlFiles.length,1,"Expected one connected emulator result");
+  const xml=readFileSync(join(reports,xmlFiles[0]),"utf8");
+  const suite=xml.match(/<testsuites\b[^>]*>/)?.[0]??"";
+  const attr=(name)=>suite.match(new RegExp(name+'="(\\d+)"'))?.[1];
+  assert.equal(attr("tests"),"5","All five native journeys must execute");
+  for(const name of ["failures","errors","skipped"])assert.equal(attr(name),"0",name);
+  const names=[...xml.matchAll(/<testcase\b[^>]*name="([^"]+)" classname="de\.madrasty\.app\.qa\.AuthenticatedJourneyTest"/g)].map(match=>match[1]).sort();
+  assert.deepEqual(names,["encryptedRestoreAndConcealedChildScope","germanLoginChildReportBackAndLogoutUseRealApis","rootAndDelegatedAdminRequireRealMfaAndDifferentManagementAuthority","teacherAndDualPersonaUseActualScopedSessions","nativeAttendanceExcuseAndApprovalPersistAcrossRoles"].sort());
+  console.log("Verified 5/5 real authenticated Android journeys");
+}finally{
+  for(const port of forwarded){try{command("adb",["reverse","--remove","tcp:"+port]);}catch{/* Disconnected emulator. */}}
+  if(next?.pid){try{process.kill(-next.pid,"SIGTERM");}catch{/* Already stopped. */}}
+  for(const proxy of [webProxy,authProxy])if(proxy?.listening){
+    proxy.closeAllConnections();await new Promise(resolve=>proxy.close(resolve));
+  }
+  rmSync(root,{recursive:true,force:true});
+}

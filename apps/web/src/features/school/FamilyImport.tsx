@@ -79,6 +79,8 @@ function encode(bytes: Uint8Array) {
 export function FamilyImport({ locale, job }: { locale: Locale; job?:string }) {
   const text = copy[locale], translated = dictionary(locale), command = useAdminCommand();
   const [file, setFile] = useState<File>();
+  const [filePickerReady,setFilePickerReady]=useState(false);
+  useEffect(()=>setFilePickerReady(true),[]);
   const [history,setHistory]=useState<z.infer<typeof importVersionSchema>[]>([]);
   const [filter,setFilter]=useState("all");
   const [stage,setStage]=useState(1);
@@ -149,13 +151,14 @@ export function FamilyImport({ locale, job }: { locale: Locale; job?:string }) {
 
   const upload = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!file || file.size > maxFamilyUploadBytes || !/\.(csv|xlsx)$/i.test(file.name)) {
+    const selected = fileInput.current?.files?.[0] ?? file;
+    if (!selected || selected.size > maxFamilyUploadBytes || !/\.(csv|xlsx)$/i.test(selected.name)) {
       setError(text.invalidFile); return;
     }
     void run(async () => {
-      const mime = /\.csv$/i.test(file.name) ? "text/csv" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+      const mime = /\.csv$/i.test(selected.name) ? "text/csv" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
       const result = await command(base, "POST", {
-        fileName: file.name, mime, bytesBase64: encode(new Uint8Array(await file.arrayBuffer())),
+        fileName: selected.name, mime, bytesBase64: encode(new Uint8Array(await selected.arrayBuffer())),
       }, importVersionSchema);
       setReceipt(undefined);
       rememberJob(result.id);
@@ -203,8 +206,13 @@ export function FamilyImport({ locale, job }: { locale: Locale; job?:string }) {
         <a className="plain-button" href="/templates/family-import.xlsx" download>XLSX · {locale==="ar"?"قالب":"Vorlage"}</a>
       </div>
       <form className="auth-form" onSubmit={upload}>
-        <p>{text.file} · 2.5 MB max.</p><input ref={fileInput} type="file" hidden accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={event=>setFile(event.target.files?.[0])}/>
-        <button type="button" className="plain-button" disabled={pending} onClick={()=>fileInput.current?.click()}>{file?.name??tr("Datei auswählen","اختيار الملف")}</button>
+        <p>{text.file} · 2.5 MB max.</p>
+        <label className="plain-button family-file-picker">
+          <span className="family-file-name" aria-live="polite">{file?.name??tr("Datei auswählen","اختيار الملف")}</span>
+          <input ref={fileInput} type="file" aria-label={tr("Datei auswählen","اختيار الملف")} disabled={pending||!filePickerReady}
+            accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            onInput={event=>setFile(event.currentTarget.files?.[0])} onChange={event=>setFile(event.currentTarget.files?.[0])}/>
+        </label>
         <button disabled={pending || !file} className="primary-button">{text.upload}</button>
       </form>
     </section>}

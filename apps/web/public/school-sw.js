@@ -1,6 +1,7 @@
-const attendanceShellCache = "madrasty-attendance-shell-v1";
-const shell = "/offline/attendance.html";
-const publicAssets = [shell,"/offline/attendance.css","/offline/attendance.mjs","/attendance-vault.mjs","/school-192.png"];
+const attendanceShellCache = "madrasty-attendance-shell-v3";
+const attendanceShell = "/offline/attendance.html";
+const connectionShell = "/offline/connection.html";
+const publicAssets = [attendanceShell,connectionShell,"/offline/connection.mjs","/offline/recovery.mjs","/offline/attendance.css","/offline/attendance.mjs","/attendance-vault.mjs","/school-192.png"];
 
 self.addEventListener("install",(event)=>{
   event.waitUntil(caches.open(attendanceShellCache).then((cache)=>cache.addAll(publicAssets)));
@@ -23,8 +24,9 @@ self.addEventListener("fetch",(event)=>{
     event.respondWith(caches.open(attendanceShellCache).then(async(cache)=>await cache.match(url.pathname)??fetch(event.request)));
     return;
   }
-  const protectedScreen=/^\/(ar|de)\/school\/(home|attendance|more\/attendance|children\/[^/]+\/excuse)\/?$/;
-  if(event.request.mode==="navigate"&&(url.pathname==="/"||/^\/(ar|de)\/?$/.test(url.pathname)||protectedScreen.test(url.pathname))){
+  const attendanceScreen=/^\/(ar|de)\/school\/(attendance|more\/attendance|children\/[^/]+\/excuse)\/?$/;
+  if(event.request.mode==="navigate"&&(url.pathname==="/"||/^\/(ar|de)(?:\/|$)/.test(url.pathname))){
+    const shell=attendanceScreen.test(url.pathname)?attendanceShell:connectionShell;
     event.respondWith(fetch(event.request).catch(async()=>{
       const cached=await caches.open(attendanceShellCache).then((cache)=>cache.match(shell));
       return cached??new Response(null,{status:503});

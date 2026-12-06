@@ -7,6 +7,7 @@ import { SchoolHeader } from "@/ui/Shell";
 import { RecoveryLink } from "@/features/identity/SecurityForms";
 import {safeSchoolResourceReturn} from "@/features/school/resourceDestination";
 import { SignInForm } from "@/features/identity/SessionControls";
+import { OptionalInstallLink } from "@/features/identity/OptionalInstallLink";
 
 export default async function SignIn({ params, searchParams }: {
   params: Promise<{ locale: Locale }>;
@@ -14,7 +15,7 @@ export default async function SignIn({ params, searchParams }: {
 }) {
   const [{ locale }, { next, android }, jar] = await Promise.all([presentationParams(params), searchParams, cookies()]);
   const home = `/${locale}/school/home`;
-  const safePaths = ["home", "students", "attendance", "children", "messages", "more"];
+  const safePaths = ["home", "students", "attendance", "children", "messages", "calendar", "more"];
   const candidate = typeof next === "string" ? displayPath(next,locale) : undefined;
   const noticeInbox = `/${locale}/school/more/notifications`;
   const noticePrefix = noticeInbox + "?notice=";
@@ -30,6 +31,7 @@ export default async function SignIn({ params, searchParams }: {
         : "Öffnen Sie den Link in der App auf dem ursprünglichen Gerät oder melden Sie sich hier an."}</p>}
       <SignInForm locale={locale} destination={destination} refreshable={refreshable} />
       <RecoveryLink locale={locale} />
+      <OptionalInstallLink locale={locale} />
     </main>
   );
 }

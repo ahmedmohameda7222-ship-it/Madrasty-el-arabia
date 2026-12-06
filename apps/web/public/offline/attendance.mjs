@@ -1,14 +1,15 @@
 import {
   activeAttendanceScope, clearAttendanceVault, listAttendanceVaultRecords, readAttendanceVault, removeAttendanceVaultRecord, writeAttendanceVault,
 } from "/attendance-vault.mjs";
+import {offlineLocale,offlineHome} from "./recovery.mjs";
 
 const copy={
-  ar:{title:"مسودات الحضور على الجهاز",offline:"النسخة المحفوظة على الجهاز للاستخدام بدون اتصال.",empty:"فيه اتصال مطلوب قبل عرض أي كشف محفوظ.",
+  ar:{school:"مدرستي العربية",retry:"إعادة المحاولة",home:"الصفحة الرئيسية",title:"مسودات الحضور على الجهاز",offline:"النسخة المحفوظة على الجهاز للاستخدام بدون اتصال.",empty:"فيه اتصال مطلوب قبل عرض أي كشف محفوظ.",
     last:"آخر تأكيد من المدرسة",back:"رجوع",unsent:"تعديلات غير مُرسلة",reason:"سبب الغياب",kept:"المسودة محفوظة على الجهاز.",
     error:"تعذّر حفظ المسودة على هذا الجهاز.",lock:"إزالة المسودات من الجهاز",warning:"إزالة المسودات والتسجيل المحفوظ من هذا الجهاز؟",
     reconnect:"افتح النسخة المتصلة",locked:"الحالة مقفولة",readonly:"الكشف للعرض فقط.",arrival:"حضور فعلي مؤكد.",
     marks:{"":"بدون تسجيل",present:"حاضر",late:"متأخر",absent_unexcused:"غائب بدون عذر",absent_excused:"غائب بعذر"}},
-  de:{title:"Anwesenheitsentwürfe auf dem Gerät",offline:"Auf diesem Gerät gespeicherte Daten für die Nutzung ohne Verbindung.",empty:"Vor dem Anzeigen gespeicherter Listen ist eine Verbindung erforderlich.",
+  de:{school:"Madrasty El Arabia",retry:"Erneut versuchen",home:"Zur Startseite",title:"Anwesenheitsentwürfe auf dem Gerät",offline:"Auf diesem Gerät gespeicherte Daten für die Nutzung ohne Verbindung.",empty:"Vor dem Anzeigen gespeicherter Listen ist eine Verbindung erforderlich.",
     last:"Zuletzt von der Schule bestätigt",back:"Zurück",unsent:"Ungesendete Änderungen",reason:"Grund der Abwesenheit",kept:"Der Entwurf wurde auf dem Gerät gespeichert.",
     error:"Der Entwurf konnte auf diesem Gerät nicht gespeichert werden.",lock:"Entwürfe vom Gerät entfernen",warning:"Entwürfe und gespeicherte Anwesenheit von diesem Gerät entfernen?",
     reconnect:"Verbundene Ansicht öffnen",locked:"Status gesperrt",readonly:"Die Liste kann nur gelesen werden.",arrival:"Ankunft bestätigt.",
@@ -87,11 +88,13 @@ async function render(){
   if(version!==generation)return;
   workspace=found;
   const scope=found;
-  const locale=scope?.locale??(location.pathname.startsWith("/de/")?"de":"ar");
+  const locale=offlineLocale(document.cookie,location.pathname,scope?.locale);
   const text=copy[locale];
   document.documentElement.lang=locale;
   document.documentElement.dir=locale==="ar"?"rtl":"ltr";
-  container.replaceChildren(node("h1",text.title),node("p",text.offline));
+  const header=document.querySelector("header strong");
+  if(header)header.textContent=text.school;
+  container.replaceChildren(node("h1",text.title),node("p",text.offline),button(text.retry,reconnect),button(text.home,()=>{void saveTail.finally(()=>location.replace(offlineHome(locale)));}));
   armExpiration(scope);
   if(!scope){selected=null;container.append(node("p",text.empty));return;}
 
@@ -167,11 +170,15 @@ async function render(){
   }));
 }
 
-window.addEventListener("online",()=>{
-  if(!workspace||!selected)return;
-  const route=pathFor(workspace,selected);
-  void saveTail.finally(()=>location.replace(route));
-});
+function reconnect(){
+  const route=workspace&&selected?pathFor(workspace,selected):null;
+  void saveTail.finally(()=>{
+    if(route)location.replace(route);
+    else if(location.pathname==="/offline/attendance.html")location.replace(offlineHome(offlineLocale(document.cookie,location.pathname,workspace?.locale)));
+    else location.reload();
+  });
+}
+window.addEventListener("online",reconnect);
 window.addEventListener("pageshow",()=>void render());
 document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState==="visible")void render();

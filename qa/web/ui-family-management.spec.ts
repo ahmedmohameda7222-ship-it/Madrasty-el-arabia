@@ -57,8 +57,9 @@ for(const locale of ["de","ar"] as const)for(const width of [320,390,430])for(co
    await expect(importPage.locator(".family-import")).toBeVisible();await importNoOverflow();await importPage.screenshot({path:prefix+"-import.png",animations:"disabled"});
    const id=crypto.randomUUID();
    const csv="familyKey,familyName,childKey,childName,guardianKey,guardianName,email,communicationLocale\n"+[id,"QA Import "+id.slice(0,6),id+"-c","QA Imported Child",id+"-g","QA Imported Parent",id+"@madrasty.invalid",locale].join(",");
-   await importPage.locator('input[type="file"]').setInputFiles({name:"family.csv",mimeType:"text/csv",buffer:Buffer.from(csv)});
-   await expect(importPage.getByRole("button",{name:"family.csv",exact:true})).toBeVisible();
+   await expect(importPage.locator('input[type="file"]')).toBeEnabled();
+    await importPage.locator('input[type="file"]').setInputFiles({name:"family.csv",mimeType:"text/csv",buffer:Buffer.from(csv)});
+   await expect(importPage.locator(".family-file-name").filter({hasText:"family.csv"})).toBeVisible();
    const upload=importPage.getByRole("button",{name:locale==="ar"?"رفع الملف":"Datei hochladen",exact:true});
    await expect(upload).toBeEnabled();
    const [uploaded]=await Promise.all([

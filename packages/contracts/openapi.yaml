@@ -293,7 +293,20 @@ paths:
           description: Accepted and scoped response
           content:
             application/json:
-              example: {"data":["school.manage"]}
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { type: string }
+                  meta:
+                    type: object
+                    properties:
+                      mayManageStaffAccess:
+                        type: boolean
+                        description: Current actor has the existing Hauptadmin authority to manage staff access. Missing is not authorized for UI purposes.
+              example: {"data":["school.manage"],"meta":{"mayManageStaffAccess":false}}
         default:
           $ref: '#/components/responses/AuthError'
   /staff/access-targets:
@@ -589,6 +602,55 @@ paths:
           description: Same idempotent request replayed
         default:
           $ref: '#/components/responses/AuthError'
+    get:
+      operationId: listFamilyGroups
+      summary: List family groups
+      description: Requires the existing students.manage capability.
+      security:
+        - webSession: []
+        - nativeBearer: []
+      parameters:
+        - name: query
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 120
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        "200":
+          description: Authorized result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/FamilyGroupSummaryWire"
+                  meta:
+                    type: object
+                    properties:
+                      nextCursor:
+                        type: string
+        default:
+          $ref: "#/components/responses/AuthError"
   /school/families/{id}/children:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1117,6 +1179,29 @@ paths:
               example: {"data":{"id":"07f9999d-5dc2-479d-9c18-bf524b0fd11e","fileName":"families.csv","mime":"text/csv","state":"uploaded","revision":1,"expiresAt":"2026-11-20T22:00:00.000Z"}}
         default:
           $ref: '#/components/responses/AuthError'
+    get:
+      operationId: listFamilyImports
+      summary: List family imports
+      description: Requires the existing students.manage capability.
+      security:
+        - webSession: []
+        - nativeBearer: []
+      responses:
+        "200":
+          description: Authorized result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/FamilyImportVersionWire"
+        default:
+          $ref: "#/components/responses/AuthError"
   /school/family-imports/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -4729,6 +4814,669 @@ paths:
               schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/AndroidClientVersions"}}}
         default:
           $ref: '#/components/responses/AuthError'
+  /finance/automatic-billing:
+    get:
+      operationId: readAutomaticBilling
+      summary: Read automatic billing settings
+      description: Requires the existing finance.issue capability.
+      security:
+        - webSession: []
+        - nativeBearer: []
+      responses:
+        "200":
+          description: Authorized result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AutomaticBillingSettingsWire"
+        default:
+          $ref: "#/components/responses/AuthError"
+    put:
+      operationId: saveAutomaticBilling
+      summary: Update automatic billing settings
+      description: Requires the existing finance.issue capability.
+      security:
+        - webSession: []
+        - nativeBearer: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AutomaticBillingInputWire"
+      responses:
+        "200":
+          description: Authorized result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AutomaticBillingSettingsWire"
+        default:
+          $ref: "#/components/responses/AuthError"
+  /finance/cashbook:
+    get:
+      operationId: readCashbook
+      summary: Read monthly cashbook
+      description: Requires the existing finance receipt-staff policy.
+      security:
+        - webSession: []
+        - nativeBearer: []
+      parameters:
+        - name: month
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^\d{4}-(0[1-9]|1[0-2])$
+      responses:
+        "200":
+          description: Authorized result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: "#/components/schemas/CashbookMonthWire"
+        default:
+          $ref: "#/components/responses/AuthError"
+    post:
+      operationId: postCashMovement
+      summary: Post a cash movement
+      description: Requires finance.post.
+      security:
+        - webSession: []
+        - nativeBearer: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CashMovementInputWire"
+      responses:
+        "201":
+          description: Authorized result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                      - id
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+        default:
+          $ref: "#/components/responses/AuthError"
+  /finance/cashbook/export:
+    get:
+      operationId: exportCashbookCsv
+      summary: Download cashbook CSV
+      description: Requires the existing finance receipt-staff policy. Export is rejected when the returned entries are incomplete.
+      security:
+        - webSession: []
+        - nativeBearer: []
+      parameters:
+        - name: month
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^\d{4}-(0[1-9]|1[0-2])$
+      responses:
+        "200":
+          description: Authorized document download; private, no-store
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            text/csv:
+              schema:
+                type: string
+        default:
+          $ref: "#/components/responses/AuthError"
+  /finance/cashbook/pdf:
+    get:
+      operationId: downloadCashbookPdf
+      summary: Download cashbook PDF
+      description: Requires the existing finance receipt-staff policy. Export is rejected when entries are incomplete or exceed 100.
+      security:
+        - webSession: []
+        - nativeBearer: []
+      parameters:
+        - name: month
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^\d{4}-(0[1-9]|1[0-2])$
+        - name: locale
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - ar
+              - de
+            default: de
+      responses:
+        "200":
+          description: Authorized document download; private, no-store
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/pdf:
+              schema:
+                type: string
+                contentMediaType: application/pdf
+        default:
+          $ref: "#/components/responses/AuthError"
+  /finance/invoices/{id}/pdf:
+    get:
+      operationId: downloadInvoicePdf
+      summary: Download invoice PDF
+      description: Uses the existing invoice or receipt read policy for the requested resource; no new access is granted.
+      security:
+        - webSession: []
+        - nativeBearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: locale
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - ar
+              - de
+            default: de
+      responses:
+        "200":
+          description: Authorized document download; private, no-store
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/pdf:
+              schema:
+                type: string
+                contentMediaType: application/pdf
+        default:
+          $ref: "#/components/responses/AuthError"
+  /finance/receipts/{id}/pdf:
+    get:
+      operationId: downloadReceiptPdf
+      summary: Download receipt PDF
+      description: Uses the existing invoice or receipt read policy for the requested resource; no new access is granted.
+      security:
+        - webSession: []
+        - nativeBearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: locale
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - ar
+              - de
+            default: de
+      responses:
+        "200":
+          description: Authorized document download; private, no-store
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/pdf:
+              schema:
+                type: string
+                contentMediaType: application/pdf
+        default:
+          $ref: "#/components/responses/AuthError"
+  /finance/overview:
+    get:
+      operationId: readFinanceOverview
+      summary: Read finance overview
+      description: Requires the existing finance receipt-staff policy.
+      security:
+        - webSession: []
+        - nativeBearer: []
+      parameters:
+        - name: month
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^\d{4}-(0[1-9]|1[0-2])$
+      responses:
+        "200":
+          description: Authorized result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: "#/components/schemas/FinanceOverviewWire"
+        default:
+          $ref: "#/components/responses/AuthError"
+  /school/families/summary:
+    get:
+      operationId: readFamilyOverview
+      summary: Read family overview
+      description: Requires the existing students.manage capability.
+      security:
+        - webSession: []
+        - nativeBearer: []
+      responses:
+        "200":
+          description: Authorized result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: "#/components/schemas/FamilyOverviewWire"
+        default:
+          $ref: "#/components/responses/AuthError"
+  /school/families/{id}:
+    get:
+      operationId: readFamilyGroup
+      summary: Read family group
+      description: Requires the existing students.manage capability.
+      security:
+        - webSession: []
+        - nativeBearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Authorized result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: "#/components/schemas/FamilyGroupDetailWire"
+        default:
+          $ref: "#/components/responses/AuthError"
+    patch:
+      operationId: editFamilyGroup
+      summary: Edit family group
+      description: Requires the existing students.manage capability.
+      security:
+        - webSession: []
+        - nativeBearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FamilyGroupEditWire"
+      responses:
+        "200":
+          description: Authorized result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: "#/components/schemas/FamilyGroupDetailWire"
+        default:
+          $ref: "#/components/responses/AuthError"
+  /school/families/{id}/members:
+    post:
+      operationId: attachFamilyMember
+      summary: Attach existing family member
+      description: Requires the existing students.manage capability.
+      security:
+        - webSession: []
+        - nativeBearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FamilyGroupAttachWire"
+      responses:
+        "200":
+          description: Authorized result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: "#/components/schemas/FamilyGroupDetailWire"
+        default:
+          $ref: "#/components/responses/AuthError"
+  /school/families/{id}/new-child:
+    post:
+      operationId: createGroupChild
+      summary: Create child in family
+      description: Requires the existing students.manage capability. At least one guardian link must be approved and guardian IDs must be unique.
+      security:
+        - webSession: []
+        - nativeBearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FamilyGroupChildInputWire"
+      responses:
+        "200":
+          description: Authorized result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data: &a1
+                    $ref: "#/components/schemas/FamilyGroupStudentWire"
+        "201":
+          description: Authorized result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data: *a1
+        default:
+          $ref: "#/components/responses/AuthError"
+  /school/families/{id}/new-guardian:
+    post:
+      operationId: createGroupGuardian
+      summary: Create guardian in family
+      description: Requires the existing students.manage capability.
+      security:
+        - webSession: []
+        - nativeBearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FamilyGroupGuardianInputWire"
+      responses:
+        "200":
+          description: Authorized result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data: &a1
+                    $ref: "#/components/schemas/FamilyGroupGuardianWire"
+        "201":
+          description: Authorized result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data: *a1
+        default:
+          $ref: "#/components/responses/AuthError"
+  /school/family-imports/{id}/status:
+    get:
+      operationId: readFamilyImportStatus
+      summary: Read family import status
+      description: Requires the existing students.manage capability.
+      security:
+        - webSession: []
+        - nativeBearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Authorized result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: "#/components/schemas/FamilyImportVersionWire"
+        default:
+          $ref: "#/components/responses/AuthError"
+  /school/family-imports/{id}/receipt:
+    get:
+      operationId: readFamilyImportReceipt
+      summary: Read committed family import receipt
+      description: Requires the existing students.manage capability. Returns conflict when the import is not committed.
+      security:
+        - webSession: []
+        - nativeBearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Authorized result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: "#/components/schemas/FamilyImportReceiptWire"
+        default:
+          $ref: "#/components/responses/AuthError"
+  /school/monitor/classes:
+    get:
+      operationId: listMonitorClasses
+      summary: List supervised classes for school year
+      description: Requires admin persona with academics.supervise and attendance.supervise.
+      security:
+        - webSession: []
+        - nativeBearer: []
+      parameters:
+        - name: yearId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Authorized result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AdminMonitorClassWire"
+        default:
+          $ref: "#/components/responses/AuthError"
+  /school/monitor/classes/{classId}:
+    get:
+      operationId: readMonitorClass
+      summary: Read supervised class dashboard
+      description: Requires admin persona with academics.supervise and attendance.supervise.
+      security:
+        - webSession: []
+        - nativeBearer: []
+      parameters:
+        - name: classId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Authorized result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AdminMonitorDashboardWire"
+        default:
+          $ref: "#/components/responses/AuthError"
+  /school/monitor/classes/{classId}/students/{studentId}:
+    get:
+      operationId: readMonitorStudent
+      summary: Read supervised student dashboard
+      description: Requires admin persona with academics.supervise and attendance.supervise.
+      security:
+        - webSession: []
+        - nativeBearer: []
+      parameters:
+        - name: classId
+          in: path
+          required: true
+          schema: &a1
+            type: string
+            format: uuid
+        - name: studentId
+          in: path
+          required: true
+          schema: *a1
+      responses:
+        "200":
+          description: Authorized result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AdminMonitorStudentWire"
+        default:
+          $ref: "#/components/responses/AuthError"
 components:
   securitySchemes:
     schoolWorker:
@@ -4757,6 +5505,25 @@ components:
       in: query
       schema: { type: string, minLength: 1, maxLength: 2048 }
   schemas:
+    AutomaticBillingSettingsWire: {"type":"object","properties":{"enabled":{"type":"boolean"},"startMonth":{"type":"string","pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$"},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},"schoolMonth":{"type":"string","pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$"},"missingPayers":{"type":"integer","minimum":0,"maximum":9007199254740991},"payerIssues":{"type":"array","items":{"type":"object","properties":{"studentId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"studentName":{"type":"string"},"studentNumber":{"type":"string"},"reason":{"type":"string","enum":["payer_missing","payer_unreachable"]}},"required":["studentId","studentName","studentNumber","reason"],"additionalProperties":false}}},"required":["enabled","startMonth","revision","schoolMonth","missingPayers","payerIssues"],"additionalProperties":false}
+    AutomaticBillingInputWire: {"type":"object","properties":{"enabled":{"type":"boolean"},"startMonth":{"type":"string","pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$"},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}},"required":["enabled","startMonth","revision"],"additionalProperties":false}
+    CashbookMonthWire: {"type":"object","properties":{"month":{"type":"string","pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$"},"currency":{"type":"string","pattern":"^[A-Z]{3}$"},"schoolDate":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"openingMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"balanceMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"incomeMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"expenseMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"depositsMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"refundsMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"correctionsMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"closingMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"entries":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"kind":{"type":"string","enum":["fee","void","refund","income","donation","expense","bank_deposit"]},"signedMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"description":{"type":"string"},"actorId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"recordedAt":{"type":"string","format":"date-time","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"},"receiptId":{"anyOf":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"null"}]},"reversalOf":{"anyOf":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"null"}]},"canReverse":{"type":"boolean"}},"required":["id","date","kind","signedMinor","description","actorId","recordedAt","receiptId"],"additionalProperties":false}},"entryCount":{"type":"integer","minimum":0,"maximum":9007199254740991},"canPost":{"type":"boolean"}},"required":["month","currency","schoolDate","openingMinor","balanceMinor","incomeMinor","expenseMinor","depositsMinor","refundsMinor","correctionsMinor","closingMinor","entries","entryCount","canPost"],"additionalProperties":false}
+    CashMovementInputWire: {"type":"object","properties":{"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"kind":{"type":"string","enum":["income","donation","expense","bank_deposit"]},"amountMinor":{"type":"integer","minimum":1,"maximum":100000000000000},"description":{"type":"string","minLength":3,"maxLength":500}},"required":["date","kind","amountMinor","description"],"additionalProperties":false}
+    FamilyGroupDetailWire: {"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"displayName":{"type":"string","minLength":1,"maxLength":200},"guardianCount":{"type":"integer","minimum":0,"maximum":9007199254740991},"childCount":{"type":"integer","minimum":0,"maximum":9007199254740991},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},"situation":{"type":"string","enum":["unknown","together","separated","divorced","single","other"]},"guardians":{"type":"array","items":{"type":"object","properties":{"displayName":{"type":"string","minLength":1,"maxLength":200},"contactEmail":{"anyOf":[{"type":"string","maxLength":254,"format":"email","pattern":"^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"},{"type":"null"}]},"contactPhone":{"anyOf":[{"type":"string","minLength":1,"maxLength":48},{"type":"null"}]},"correspondenceLocale":{"type":"string","enum":["ar","de"]},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"linkedAccount":{"type":"boolean"},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},"birthDate":{"anyOf":[{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},{"type":"null"}]},"emergencyAddress":{"type":["string","null"]}},"required":["displayName","contactEmail","contactPhone","correspondenceLocale","id","linkedAccount","revision"]}},"children":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"studentNumber":{"type":"string","pattern":"^MA-\\d{6,}$"},"displayName":{"type":"string","minLength":1,"maxLength":200},"state":{"type":"string","enum":["active","inactive"]},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},"birthDate":{"anyOf":[{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},{"type":"null"}]},"currentClass":{"anyOf":[{"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"code":{"type":"string"},"nameAr":{"type":"string"},"nameDe":{"type":"string"}},"required":["id","code","nameAr","nameDe"]},{"type":"null"}]}},"required":["id","studentNumber","displayName","state","revision"]}},"links":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"guardianId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"studentId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"state":{"type":"string","enum":["pending","approved","revoked"]},"studentName":{"type":"string","minLength":1,"maxLength":200},"studentNumber":{"type":"string"},"reason":{"type":"string"},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},"relationship":{"type":"string","enum":["unspecified","father","mother","legal","other"]}},"required":["id","guardianId","studentId","state","studentName","studentNumber","reason","revision"]}}},"required":["id","displayName","guardianCount","childCount","revision","situation","guardians","children","links"]}
+    FamilyGroupSummaryWire: {"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"displayName":{"type":"string","minLength":1,"maxLength":200},"guardianCount":{"type":"integer","minimum":0,"maximum":9007199254740991},"childCount":{"type":"integer","minimum":0,"maximum":9007199254740991},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}},"required":["id","displayName","guardianCount","childCount","revision"],"additionalProperties":false}
+    FamilyGroupEditWire: {"type":"object","properties":{"displayName":{"type":"string","minLength":1,"maxLength":200},"situation":{"type":"string","enum":["unknown","together","separated","divorced","single","other"]},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}},"required":["displayName","situation","revision"]}
+    FamilyGroupAttachWire: {"type":"object","properties":{"kind":{"type":"string","enum":["guardian","student"]},"personId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}},"required":["kind","personId","revision"]}
+    FamilyGroupChildInputWire: {"type":"object","properties":{"displayName":{"type":"string","minLength":1,"maxLength":200},"classId":{"anyOf":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"null"}]},"birthDate":{"anyOf":[{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},{"type":"null"}]},"guardianLinks":{"minItems":1,"maxItems":8,"type":"array","items":{"type":"object","properties":{"guardianId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"relationship":{"type":"string","enum":["unspecified","father","mother","legal","other"]},"approved":{"type":"boolean"}},"required":["guardianId","relationship","approved"]}},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}},"required":["displayName","guardianLinks","revision"]}
+    FamilyGroupGuardianInputWire: {"type":"object","properties":{"displayName":{"type":"string","minLength":1,"maxLength":200},"contactEmail":{"anyOf":[{"type":"string","maxLength":254,"format":"email","pattern":"^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"},{"type":"null"}]},"contactPhone":{"anyOf":[{"type":"string","minLength":1,"maxLength":48},{"type":"null"}]},"correspondenceLocale":{"type":"string","enum":["ar","de"]},"source":{"type":"object","properties":{"namespace":{"type":"string","minLength":1,"maxLength":80},"key":{"type":"string","minLength":1,"maxLength":160}},"required":["namespace","key"]},"birthDate":{"anyOf":[{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},{"type":"null"}]},"emergencyAddress":{"anyOf":[{"type":"string","minLength":1,"maxLength":500},{"type":"null"}]},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}},"required":["displayName","contactEmail","contactPhone","correspondenceLocale","revision"]}
+    FamilyGroupStudentWire: {"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"studentNumber":{"type":"string","pattern":"^MA-\\d{6,}$"},"displayName":{"type":"string","minLength":1,"maxLength":200},"state":{"type":"string","enum":["active","inactive"]},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},"birthDate":{"anyOf":[{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},{"type":"null"}]},"currentClass":{"anyOf":[{"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"code":{"type":"string"},"nameAr":{"type":"string"},"nameDe":{"type":"string"}},"required":["id","code","nameAr","nameDe"],"additionalProperties":false},{"type":"null"}]}},"required":["id","studentNumber","displayName","state","revision"],"additionalProperties":false}
+    FamilyGroupGuardianWire: {"type":"object","properties":{"displayName":{"type":"string","minLength":1,"maxLength":200},"contactEmail":{"anyOf":[{"type":"string","maxLength":254,"format":"email","pattern":"^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"},{"type":"null"}]},"contactPhone":{"anyOf":[{"type":"string","minLength":1,"maxLength":48},{"type":"null"}]},"correspondenceLocale":{"type":"string","enum":["ar","de"]},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"linkedAccount":{"type":"boolean"},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},"birthDate":{"anyOf":[{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},{"type":"null"}]},"emergencyAddress":{"type":["string","null"]}},"required":["displayName","contactEmail","contactPhone","correspondenceLocale","id","linkedAccount","revision"]}
+    FamilyOverviewWire: {"type":"object","properties":{"activeStudents":{"type":"integer","minimum":0,"maximum":9007199254740991},"families":{"type":"integer","minimum":0,"maximum":9007199254740991},"ungroupedGuardians":{"type":"integer","minimum":0,"maximum":9007199254740991}},"required":["activeStudents","families","ungroupedGuardians"],"additionalProperties":false}
+    FamilyImportVersionWire: {"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"fileName":{"type":"string"},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},"state":{"type":"string","enum":["uploaded","review","committed"]},"expiresAt":{"type":"string","format":"date-time","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"},"mime":{"type":"string","enum":["text/csv","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"]}},"required":["id","fileName","revision","state","expiresAt","mime"],"additionalProperties":false}
+    FamilyImportReceiptWire: {"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},"rowsCommitted":{"type":"integer","minimum":0,"maximum":9007199254740991},"linksCreated":{"type":"integer","minimum":0,"maximum":9007199254740991},"eligibleGuardians":{"type":"integer","minimum":0,"maximum":9007199254740991}},"required":["id","revision","rowsCommitted","linksCreated","eligibleGuardians"],"additionalProperties":false}
+    AdminMonitorClassWire: {"type":"object","properties":{"classId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"yearId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"code":{"type":"string"},"nameAr":{"type":"string"},"nameDe":{"type":"string"},"teacherName":{"type":["string","null"]},"studentCount":{"type":"integer","minimum":0,"maximum":9007199254740991},"lastAttendanceDate":{"anyOf":[{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},{"type":"null"}]}},"required":["classId","yearId","code","nameAr","nameDe","teacherName","studentCount","lastAttendanceDate"],"additionalProperties":false}
+    AdminMonitorDashboardWire: {"type":"object","properties":{"classroom":{"type":"object","properties":{"classId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"yearId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"code":{"type":"string"},"nameAr":{"type":"string"},"nameDe":{"type":"string"},"teacherName":{"type":["string","null"]}},"required":["classId","yearId","code","nameAr","nameDe","teacherName"],"additionalProperties":false},"students":{"type":"array","items":{"type":"object","properties":{"studentId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"name":{"type":"string"},"number":{"type":"string"}},"required":["studentId","name","number"],"additionalProperties":false}},"lastAttendance":{"anyOf":[{"type":"object","properties":{"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"present":{"type":"integer","minimum":0,"maximum":9007199254740991},"late":{"type":"integer","minimum":0,"maximum":9007199254740991},"absentUnexcused":{"type":"integer","minimum":0,"maximum":9007199254740991},"absentExcused":{"type":"integer","minimum":0,"maximum":9007199254740991}},"required":["date","present","late","absentUnexcused","absentExcused"],"additionalProperties":false},{"type":"null"}]},"attendance":{"type":"array","items":{"type":"object","properties":{"studentId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"status":{"anyOf":[{"type":"string","enum":["present","late","absent_unexcused","absent_excused"]},{"type":"null"}]}},"required":["studentId","date","status"],"additionalProperties":false}},"exams":{"type":"array","items":{"type":"object","properties":{"subjectAr":{"type":"string"},"subjectDe":{"type":"string"},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"title":{"type":"string"},"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"time":{"type":["string","null"]},"kind":{"type":"string","enum":["oral","written"]},"maxScore":{"type":"number"},"publishedCount":{"type":"integer","minimum":0,"maximum":9007199254740991},"publishedResults":{"type":"array","items":{"type":"object","properties":{"studentId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"studentName":{"type":"string"},"score":{"type":["number","null"]},"maxScore":{"type":"number"},"feedback":{"type":["string","null"]}},"required":["studentId","studentName","score","maxScore","feedback"],"additionalProperties":false}}},"required":["subjectAr","subjectDe","id","title","date","time","kind","maxScore","publishedCount","publishedResults"],"additionalProperties":false}},"homework":{"type":"array","items":{"type":"object","properties":{"subjectAr":{"type":"string"},"subjectDe":{"type":"string"},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"title":{"type":"string"},"instructions":{"type":"string"},"issuedOn":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"dueOn":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"publishedCount":{"type":"integer","minimum":0,"maximum":9007199254740991},"publishedResults":{"type":"array","items":{"type":"object","properties":{"studentId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"studentName":{"type":"string"},"score":{"type":["number","null"]},"maxScore":{"type":"number"},"feedback":{"type":["string","null"]}},"required":["studentId","studentName","score","maxScore","feedback"],"additionalProperties":false}}},"required":["subjectAr","subjectDe","id","title","instructions","issuedOn","dueOn","publishedCount","publishedResults"],"additionalProperties":false}},"activities":{"type":"array","items":{"type":"object","properties":{"subjectAr":{"type":"string"},"subjectDe":{"type":"string"},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"title":{"type":"string"},"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"maxScore":{"type":"number"},"publishedCount":{"type":"integer","minimum":0,"maximum":9007199254740991},"publishedResults":{"type":"array","items":{"type":"object","properties":{"studentId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"studentName":{"type":"string"},"score":{"type":["number","null"]},"maxScore":{"type":"number"},"feedback":{"type":["string","null"]}},"required":["studentId","studentName","score","maxScore","feedback"],"additionalProperties":false}}},"required":["subjectAr","subjectDe","id","title","date","maxScore","publishedCount","publishedResults"],"additionalProperties":false}},"evaluations":{"type":"array","items":{"type":"object","properties":{"subjectAr":{"type":"string"},"subjectDe":{"type":"string"},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"title":{"type":"string"},"periodStart":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"periodEnd":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"publishedAt":{"type":"string"},"participation":{"type":"integer","minimum":1,"maximum":5},"understanding":{"type":"integer","minimum":1,"maximum":5},"preparation":{"type":"integer","minimum":1,"maximum":5},"strengths":{"type":"string"},"improvements":{"type":"string"},"studentId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"studentName":{"type":"string"}},"required":["subjectAr","subjectDe","id","title","periodStart","periodEnd","publishedAt","participation","understanding","preparation","strengths","improvements","studentId","studentName"],"additionalProperties":false}},"teaching":{"type":"array","items":{"type":"object","properties":{"subjectAr":{"type":"string"},"subjectDe":{"type":"string"},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"notes":{"type":"string"},"recordedAt":{"type":"string"},"teacher":{"type":["string","null"]}},"required":["subjectAr","subjectDe","id","date","notes","recordedAt","teacher"],"additionalProperties":false}}},"required":["classroom","students","lastAttendance","attendance","exams","homework","activities","evaluations","teaching"],"additionalProperties":false}
+    AdminMonitorStudentWire: {"type":"object","properties":{"student":{"type":"object","properties":{"studentId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"name":{"type":"string"},"number":{"type":"string"},"classId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"classCode":{"type":"string"},"classNameAr":{"type":"string"},"classNameDe":{"type":"string"},"yearId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}},"required":["studentId","name","number","classId","classCode","classNameAr","classNameDe","yearId"],"additionalProperties":false},"attendance":{"type":"array","items":{"type":"object","properties":{"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"status":{"anyOf":[{"type":"string","enum":["present","late","absent_unexcused","absent_excused"]},{"type":"null"}]}},"required":["date","status"],"additionalProperties":false}},"exams":{"type":"array","items":{"type":"object","properties":{"subjectAr":{"type":"string"},"subjectDe":{"type":"string"},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"title":{"type":"string"},"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"score":{"type":"number"},"maxScore":{"type":"number"},"feedback":{"type":["string","null"]},"publishedAt":{"type":"string"}},"required":["subjectAr","subjectDe","id","title","date","score","maxScore","feedback","publishedAt"],"additionalProperties":false}},"homework":{"type":"array","items":{"type":"object","properties":{"subjectAr":{"type":"string"},"subjectDe":{"type":"string"},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"title":{"type":"string"},"issuedOn":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"dueOn":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"score":{"type":["number","null"]},"feedback":{"type":["string","null"]}},"required":["subjectAr","subjectDe","id","title","issuedOn","dueOn","score","feedback"],"additionalProperties":false}},"activities":{"type":"array","items":{"type":"object","properties":{"subjectAr":{"type":"string"},"subjectDe":{"type":"string"},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"title":{"type":"string"},"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"maxScore":{"type":"number"},"score":{"type":["number","null"]}},"required":["subjectAr","subjectDe","id","title","date","maxScore","score"],"additionalProperties":false}},"evaluations":{"type":"array","items":{"type":"object","properties":{"subjectAr":{"type":"string"},"subjectDe":{"type":"string"},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"title":{"type":"string"},"periodStart":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"periodEnd":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"publishedAt":{"type":"string"},"participation":{"type":"integer","minimum":1,"maximum":5},"understanding":{"type":"integer","minimum":1,"maximum":5},"preparation":{"type":"integer","minimum":1,"maximum":5},"strengths":{"type":"string"},"improvements":{"type":"string"}},"required":["subjectAr","subjectDe","id","title","periodStart","periodEnd","publishedAt","participation","understanding","preparation","strengths","improvements"],"additionalProperties":false}}},"required":["student","attendance","exams","homework","activities","evaluations"],"additionalProperties":false}
+    FinanceOverviewWire: {"type":"object","properties":{"month":{"type":"string","pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$"},"schoolMonth":{"type":"string","pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$"},"currency":{"type":"string","pattern":"^[A-Z]{3}$"},"active":{"type":"integer","minimum":0,"maximum":9007199254740991},"paused":{"type":"integer","minimum":0,"maximum":9007199254740991},"months":{"type":"array","items":{"type":"object","properties":{"month":{"type":"string","pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$"},"cash":{"type":"integer","minimum":0,"maximum":9007199254740991},"bank":{"type":"integer","minimum":0,"maximum":9007199254740991}},"required":["month","cash","bank"],"additionalProperties":false}}},"required":["month","schoolMonth","currency","active","paused","months"],"additionalProperties":false}
     FinanceLedgerEntry: {type: object, required: [id, date, kind, channel, currency, signedMinor, description, actorId, recordedAt, receiptId], properties: {id: {type: string, format: uuid}, date: {type: string, format: date}, kind: {type: string, enum: [fee, void, refund, income, donation, expense, bank_deposit]}, channel: {type: string, enum: [cash, bank, transfer]}, currency: {type: string}, signedMinor: {type: integer}, description: {type: string}, actorId: {type: string, format: uuid}, recordedAt: {type: string, format: date-time}, receiptId: {type: [string, 'null'], format: uuid}, reversalOf: {type: [string, 'null'], format: uuid}, canReverse: {type: boolean}}}
     AccountProfile:
       type: object

@@ -236,13 +236,14 @@ internal class SchoolNavigation {
     }
 }
 
-private data class SchoolRights(val persona: Persona,val keys: Set<String>,val moderation:Boolean,val stopManager:Boolean) {
+private data class SchoolRights(val persona: Persona,val capabilities: SchoolCapabilityAccess,val moderation:Boolean,val stopManager:Boolean) {
+    private val keys = capabilities.keys
     val school = "school.manage" in keys
     val students = "students.manage" in keys
     val teacherInvites = "staff.invite" in keys
     val academic = "academics.supervise" in keys
     val attendance = "attendance.supervise" in keys
-    val access = "access.manage" in keys
+    val access = persona == Persona.Admin && capabilities.mayManageStaffAccess
     val bank = "bank.configure" in keys
     val billing = "finance.issue" in keys
     val posting = "finance.post" in keys
@@ -296,14 +297,14 @@ internal fun SchoolWorkspace(model: IdentityViewModel, session: SchoolSession, s
 
 @Composable
 private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSession,state: SchoolNavigation) {
-    var capabilities by remember(session.actor) { mutableStateOf(emptySet<String>()) }
-    var moderation by remember(session.actor) { mutableStateOf(false) }
-    var stopManager by remember(session.actor) { mutableStateOf(false) }
+    var capabilities by remember(session.actor,session.assurance) { mutableStateOf(SchoolCapabilityAccess()) }
+    var moderation by remember(session.actor,session.assurance) { mutableStateOf(false) }
+    var stopManager by remember(session.actor,session.assurance) { mutableStateOf(false) }
     LaunchedEffect(session.actor,session.assurance) {
         if (session.actor.persona == Persona.Admin && session.assurance == "aal2") {
-            capabilities = try { model.capabilities() }
+            capabilities = try { model.workspaceAccess() }
             catch (error: CancellationException) { throw error }
-            catch (_: Exception) { emptySet() }
+            catch (_: Exception) { SchoolCapabilityAccess() }
             moderation=try{model.mayReviewChatReports()}
             catch(error:CancellationException){throw error}
             catch(_:Exception){false}

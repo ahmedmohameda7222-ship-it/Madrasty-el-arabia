@@ -12,7 +12,7 @@ export default async function PreferencesPage({ params }: { params: Promise<{ lo
   if (!session) redirect(`/${locale}/account/sign-in`);
   if (session.activePersona === "admin" && session.assurance !== "aal2") redirect(`/${locale}/account/security`);
   const [settings,mayManageStudents] = await Promise.all([schoolPreferences(session,locale),mayUse(session,"students.manage")]);
-  return <SchoolShell actor={{accountId:session.accountId,sessionId:session.sessionId,persona:session.activePersona}} locale={locale}
+  return <SchoolShell actor={{accountId:session.accountId,sessionId:session.sessionId,persona:session.activePersona,expiresAt:session.expiresAt}} locale={locale}
     theme={settings.theme} mayManageStudents={mayManageStudents}>
     <AccountPreferences locale={locale} initial={{...settings,uiLocale:locale}} />
   </SchoolShell>;

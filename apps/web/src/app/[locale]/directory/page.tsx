@@ -15,7 +15,7 @@ export default async function DirectoryPage({ params, searchParams }: {
   if (session.activePersona === "admin" && session.assurance !== "aal2") redirect(`/${locale}/account/security`);
   const [settings,mayManageStudents] = await Promise.all([schoolPreferences(session,locale),mayUse(session,"students.manage")]);
   const selected = directoryIdSchema.safeParse(contact);
-  return <SchoolShell actor={{accountId:session.accountId,sessionId:session.sessionId,persona:session.activePersona}} locale={locale}
+  return <SchoolShell actor={{accountId:session.accountId,sessionId:session.sessionId,persona:session.activePersona,expiresAt:session.expiresAt}} locale={locale}
     theme={settings.theme} mayManageStudents={mayManageStudents}>
     <ContactDirectory locale={locale} contact={selected.data} />
   </SchoolShell>;

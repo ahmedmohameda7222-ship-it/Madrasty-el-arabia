@@ -344,13 +344,13 @@ private suspend fun IdentityViewModel.curriculumPage(path:String)=decodeData(sch
 }
 @Composable
 internal fun academicPages(
-    model:IdentityViewModel,path:String,refresh:Int,render:@Composable (List<JSONObject>)->Unit,
+    model:IdentityViewModel,path:String,refresh:Int,emptyMessage:String?=null,render:@Composable (List<JSONObject>)->Unit,
 ):List<JSONObject>?{
     var retry by remember{mutableStateOf(0)}
     var state by remember(path){mutableStateOf<AsyncState<WirePage<List<JSONObject>>>>(AsyncState.InitialLoading())}
     LaunchedEffect(path,refresh,retry){state=loadAccountSurface({retry++}){model.curriculumPage(path)}}
     AsyncSurface(state){page->
-        if(page.data.isEmpty())Text(stringResource(R.string.empty))
+        if(page.data.isEmpty())Text(emptyMessage?:stringResource(R.string.empty))
         render(page.data)
         page.nextCursor?.let{cursor->
             Submit(true,R.string.staff_more,success=null){

@@ -55,6 +55,7 @@ import de.madrasty.app.api.decodeData
 import de.madrasty.app.identity.HttpFailure
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.ui.AsyncSurface
+import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.isolate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -177,9 +178,19 @@ private fun PublicationFeed(
         val summary=academicRead("/comms/calendar?month=$month&view="+(if(managed)"managed" else "feed")+(if(classId.isEmpty())"" else "&classId=${Uri.encode(classId)}"),version){path->
             decodeData(model.schoolRequest(path)){it as org.json.JSONArray}.data
         }
-        AsyncSurface(summary){days->MonthGrid(locale,month,day,days){day=it}}
+        val confirmed = (summary as? AsyncState.Ready)?.content
+        // Day cells and navigation stay available while the month summary is loading.
+        // Never show stale event counts from a different month or scope.
+        MonthGrid(locale,month,day,options.date,confirmed){day=it}
+        when(summary){
+            is AsyncState.Ready -> Unit
+            is AsyncState.InitialLoading -> Text(stringResource(R.string.loading),style=MaterialTheme.typography.bodySmall)
+            else -> AsyncSurface(summary){}
+        }
+        Text(day?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale))
+            ?: stringResource(R.string.publish_this_month), style=MaterialTheme.typography.titleMedium)
     }
-    academicPages(model,page,version){items->
+    academicPages(model,page,version,emptyMessage=if(section==PublicationSection.Events) stringResource(if(day==null)R.string.publish_empty_month else R.string.publish_empty_day) else null){items->
         val selected=day
         val visible=if(selected==null)items else items.filter{eventOn(it,selected)}
         if(selected!=null&&items.isNotEmpty()&&visible.isEmpty())Text(stringResource(R.string.publish_empty_day))
@@ -192,11 +203,12 @@ private fun PublicationFeed(
 }
 
 @Composable
-private fun MonthGrid(locale:Locale,month:YearMonth,day:LocalDate?,days:org.json.JSONArray,pick:(LocalDate)->Unit){
+internal fun MonthGrid(locale:Locale,month:YearMonth,day:LocalDate?,today:LocalDate,days:org.json.JSONArray?,pick:(LocalDate)->Unit){
     val calendar=DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
     val numbers=NumberFormat.getIntegerInstance(locale)
     val offset=month.atDay(1).dayOfWeek.value-1
     val weeks=(offset+month.lengthOfMonth()+6)/7
+    val byDate=remember(days){ (0 until (days?.length()?:0)).mapNotNull{days?.optJSONObject(it)}.associateBy{it.getString("date")} }
     Row(Modifier.fillMaxWidth()){
         for(weekday in DayOfWeek.entries)Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally){
             Text(weekday.getDisplayName(DayNameStyle.NARROW,locale),style=MaterialTheme.typography.labelSmall)
@@ -209,16 +221,16 @@ private fun MonthGrid(locale:Locale,month:YearMonth,day:LocalDate?,days:org.json
                 if(index !in 1..month.lengthOfMonth())Spacer(Modifier.weight(1f))
                 else {
                     val date=month.atDay(index)
-                    val info=(0 until days.length()).map{days.getJSONObject(it)}.firstOrNull{it.getString("date")==date.toString()}
+                    val info=byDate[date.toString()]
                     val amount=info?.optInt("events")?:0
                     val teaching=info?.let{if(it.isNull("teaching"))null else it.getBoolean("teaching")}
-                    val description=date.format(calendar)+(if(teaching==null)"" else " · "+stringResource(if(teaching)R.string.comms_teaching_day else R.string.comms_free_day))+(if(amount>0)" · "+numbers.format(amount) else "")
+                    val description=date.format(calendar)+(if(date==today)" · "+stringResource(R.string.publish_today) else "")+(if(teaching==null)"" else " · "+stringResource(if(teaching)R.string.comms_teaching_day else R.string.comms_free_day))+(if(amount>0)" · "+numbers.format(amount) else "")
                     TextButton(modifier=Modifier.weight(1f).semantics{
                         contentDescription=description
                         selected=day==date
                     }.heightIn(min=48.dp),onClick={pick(date)},contentPadding=PaddingValues(0.dp),colors=ButtonDefaults.textButtonColors(containerColor=if(day==date)MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)){
                         Column(horizontalAlignment=Alignment.CenterHorizontally){
-                            Text(numbers.format(index),color=if(day==date)MaterialTheme.colorScheme.onPrimaryContainer else if(teaching==true)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,fontWeight=if(day==date)androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal)
+                            Text(numbers.format(index),color=if(day==date)MaterialTheme.colorScheme.onPrimaryContainer else if(teaching==true||date==today)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,fontWeight=if(day==date||date==today)androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal)
                             if(amount>0)Text("●",style=MaterialTheme.typography.labelSmall)
                         }
                     }

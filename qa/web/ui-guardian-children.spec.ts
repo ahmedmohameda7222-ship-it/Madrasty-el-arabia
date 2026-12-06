@@ -1,7 +1,8 @@
 import { mkdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { schoolFixtures } from "../fixtures/school";
-import { localOrigin } from "../support/target";
+import { localOrigin, performanceProduction } from "../support/target";
+import { fixtureApi } from "../support/api";
 
 test("linked guardian child is explicit on first visit and switch updates the summary",async({page,context})=>{
   const school=schoolFixtures();
@@ -17,12 +18,16 @@ test("linked guardian child is explicit on first visit and switch updates the su
     await expect(page.locator(".school-content .auth-card p").filter({hasText:"رقم الطالب"})).toBeVisible();
     mkdirSync("qa-artifacts/ui-after",{recursive:true});
     await page.screenshot({path:"qa-artifacts/ui-after/UIX09-guardian-ar-children-390-initial.png",animations:"disabled"});
-    const trigger=page.locator(".school-content .auth-card button.plain-button").first();
-    await trigger.click();
-    const row=page.locator(".scope-sheet:not(.app-settings-sheet) .group-row").filter({hasText:"نور"});
+    const rows=page.locator(".guardian-child-directory .guardian-child-choice");
+    await expect(rows).toHaveCount(2);
+    const row=rows.filter({hasText:"نور"});
     await expect(row).toBeVisible();
     await row.click();
     await expect(heading).toHaveText("نور");
+    await expect(row).toHaveAttribute("aria-pressed","true");
+    const id=new URL(page.url()).searchParams.get("child");
+    expect(id).toBeTruthy();
+    await expect(page.getByRole("link",{name:"الواجبات",exact:true})).toHaveAttribute("href",new RegExp("returnChild="+id+"&child="+id+"$"));
     await expect(page.locator(".school-content dialog.scope-sheet:not(.app-settings-sheet)")).not.toBeVisible();
     await page.screenshot({path:"qa-artifacts/ui-after/UIX09-guardian-ar-children-390-switched.png",animations:"disabled"});
   } finally {await school.close();}
@@ -39,6 +44,8 @@ test("single linked child has context on German desktop",async({page,context})=>
     const heading=page.locator(".school-content .auth-card h2 bdi").first();
     await expect(heading).toBeVisible({timeout:30_000});
     expect([...(await heading.textContent()??"")].length).toBeGreaterThan(80);
+    await expect(page.locator(".guardian-child-directory")).toHaveCount(0);
+    await expect(page.getByRole("link",{name:"Hausaufgaben",exact:true})).toBeVisible();
     await expect(page.locator(".school-content .auth-card p").filter({hasText:"Schülernummer"})).toBeVisible();
     mkdirSync("qa-artifacts/ui-after",{recursive:true});
     await page.screenshot({path:"qa-artifacts/ui-after/UIX09-guardian-de-children-1280-initial.png",animations:"disabled"});
@@ -47,11 +54,15 @@ test("single linked child has context on German desktop",async({page,context})=>
 
 test("unlinked guardian receives an explanation and no create-child permission",async({page,context})=>{
   const school=schoolFixtures();
+  let cleanup: (()=>Promise<number>) | undefined;
   try {
     await school.seed();
-    const token=await school.bearer("guardian-de","guardian");
+    const isolated=await school.unlinkedGuardian();
+    cleanup=isolated.cleanup;
+    const token=isolated.token;
+    const {payload}=await fixtureApi(school,"/me/children?limit=100",{token,persona:"guardian"});
+    expect(payload.data).toEqual([]);
     await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
-    await page.route("**/api/v1/me/children?*",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({data:[]})}));
     await page.setViewportSize({width:320,height:700});
     await page.goto("/de/school/children");
     const empty=page.locator(".school-content [data-async-state='empty']");
@@ -60,7 +71,10 @@ test("unlinked guardian receives an explanation and no create-child permission",
     await expect(page.locator(".school-content h2 bdi")).toHaveCount(0);
     mkdirSync("qa-artifacts/ui-after",{recursive:true});
     await page.screenshot({path:"qa-artifacts/ui-after/UIX09-guardian-de-children-320-empty.png",animations:"disabled"});
-  } finally {await school.close();}
+  } finally {
+    try { await page.close(); if (cleanup) expect(await cleanup()).toBe(1); }
+    finally { await school.close(); }
+  }
 });
 
 test("invalid child deep link does not show another child's protected details",async({page,context})=>{
@@ -74,6 +88,104 @@ test("invalid child deep link does not show another child's protected details",a
     const forbidden=page.locator(".school-content [data-async-state='forbidden']");
     await expect(forbidden).toBeVisible({timeout:30_000});
     await expect(page.locator(".school-content .auth-card h2 bdi")).toHaveCount(0);
-    await expect(page.locator(".school-content dialog.scope-sheet:not(.app-settings-sheet)")).toBeAttached();
+    await expect(page.locator(".guardian-child-directory .guardian-child-choice")).toHaveCount(1);
+    await expect(page.locator(".guardian-child-action")).toHaveCount(0);
   } finally {await school.close();}
+});
+
+test("initial child reads do not send duplicate GETs and focus refresh re-authorizes the selected record",async({page,context})=>{
+  const school=schoolFixtures();
+  try{
+    const ids=await school.seed();
+    const token=await school.bearer("guardian-ar","guardian");
+    await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    const reads:string[]=[];
+    page.on("request",request=>{
+      const url=new URL(request.url());
+      if(request.method()==="GET"&&url.origin===localOrigin&&url.pathname.startsWith("/api/v1/me/children"))reads.push(url.pathname);
+    });
+    await page.goto(`/de/school/children?child=${ids.ahmed}`);
+    const identity=page.locator(".guardian-child-identity h2");
+    await expect(identity).toBeVisible({timeout:30_000});
+    const firstName=await identity.innerText();
+    expect([...firstName].length).toBeGreaterThanOrEqual(90);
+    expect(reads.filter(path=>path==="/api/v1/me/children")).toHaveLength(1);
+    expect(reads.filter(path=>path===`/api/v1/me/children/${ids.ahmed}`)).toHaveLength(1);
+    const second=page.locator(".guardian-child-choice").filter({hasText:"نور"});
+    await second.click();
+    await expect(identity).toHaveText("نور");
+    expect(reads.filter(path=>path===`/api/v1/me/children/${ids.omar}`)).toHaveLength(1);
+    const listRefresh=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/me/children"&&response.status()===200);
+    const detailRefresh=page.waitForResponse(response=>new URL(response.url()).pathname===`/api/v1/me/children/${ids.omar}`&&response.status()===200);
+    await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+    await Promise.all([listRefresh,detailRefresh]);
+    await expect(identity).toHaveText("نور");
+    expect(reads.filter(path=>path==="/api/v1/me/children")).toHaveLength(2);
+    expect(reads.filter(path=>path===`/api/v1/me/children/${ids.omar}`)).toHaveLength(2);
+  }finally{await school.close();}
+});
+
+// Hold only the first real list revalidation: the already authorized child
+// links must remain usable while this same-scope read is in flight.
+test.describe("guardian focus navigation with controlled real HTTP",()=>{
+  // The installed-worker lifecycle is covered separately. Here the actual
+  // request must cross Playwright's routing boundary in either browser.
+  test.use({serviceWorkers:"block"});
+  test("guardian report link remains usable during a focus revalidation",async({page,context})=>{
+  const school=schoolFixtures();
+  let release!:()=>void;
+  const barrier=new Promise<void>(resolve=>{release=resolve;});
+  let armed=false, intercepted=false;
+  const trace:string[]=[];
+  const started=performance.now();
+  const stamp=(message:string)=>{if(trace.length<80)trace.push(Math.round(performance.now()-started)+"ms "+message);};
+  const relevant=(value:string)=>{const u=new URL(value);return u.origin===localOrigin&&(/\/api\/v1\/me\/children(?:\/|$)/.test(u.pathname)||/\/school\/(?:children|more\/reports)$/.test(u.pathname));};
+  page.on("request",r=>{if(relevant(r.url()))stamp("request "+new URL(r.url()).pathname);});
+  page.on("response",r=>{if(relevant(r.url()))stamp("response "+r.status()+" "+new URL(r.url()).pathname);});
+  page.on("requestfailed",r=>{if(relevant(r.url()))stamp("failed "+new URL(r.url()).pathname+" "+r.failure()?.errorText);});
+  page.on("framenavigated",frame=>{if(frame===page.mainFrame())stamp("frame "+new URL(frame.url()).pathname);});
+  try{
+    const ids=await school.seed();
+    const token=await school.bearer("guardian-de","guardian");
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+    await page.setViewportSize({width:390,height:844});
+    // Register before the document starts, pass through initial reads, and
+    // hold precisely the first list request after the focus event is armed.
+    await page.route(url=>url.origin===localOrigin&&url.pathname==="/api/v1/me/children",async route=>{
+      if(armed&&!intercepted&&route.request().method()==="GET"){
+        intercepted=true;stamp("focus list held");
+        await barrier;
+      }
+      await route.continue();
+    });
+    await page.goto(`/de/school/children?child=${ids.ahmed}`);
+    const report=page.getByRole("link",{name:"Lernbericht",exact:true});
+    await expect(report).toBeVisible({timeout:30_000});
+    armed=true;
+    await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+    await expect.poll(()=>intercepted,{timeout:10_000,message:"actual focus revalidation reached routing barrier"}).toBe(true);
+    await expect(report).toBeVisible({timeout:2_000});
+    // Observe the genuine trusted click before releasing the held response,
+    // without waiting for WebKit's navigation completion inside click().
+    await report.evaluate(node=>node.addEventListener("click",event=>{
+      if(event.isTrusted)document.documentElement.dataset.qaReportClicked="true";
+    },{once:true}));
+    const clicked=report.click({timeout:10_000});
+    void clicked.catch(()=>undefined);
+    // A very fast commit can replace the old document before the marker is read.
+    await expect.poll(async()=>new URL(page.url()).pathname.endsWith("/more/reports")||
+      await page.locator("html").getAttribute("data-qa-report-clicked")==="true",
+      {timeout:10_000,message:"report activated while focus request is held"}).toBe(true);
+    release();stamp("focus list released after click");
+    await clicked;
+    await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/reports"&&url.searchParams.get("child")===ids.ahmed&&url.searchParams.get("returnChild")===ids.ahmed,{timeout:performanceProduction?5_000:20_000});
+    await expect(page.locator(".assessment-child-scope select")).toHaveValue(ids.ahmed);
+    const back=page.getByRole("main").getByRole("link",{name:"Zurück zum Kinderprofil",exact:true});
+    await expect(back).toBeVisible();
+    await expect(back).toHaveAttribute("href",`/de/school/children?child=${ids.ahmed}`);
+    await back.click({timeout:10_000});
+    await expect(page).toHaveURL(url=>url.pathname==="/de/school/children"&&url.searchParams.get("child")===ids.ahmed);
+    await expect(report).toBeVisible();
+  }finally{release();console.log("Guardian focus navigation diagnostics",trace);await school.close();}
+  });
 });

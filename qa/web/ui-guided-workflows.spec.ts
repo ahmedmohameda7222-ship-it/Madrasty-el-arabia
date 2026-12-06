@@ -77,6 +77,7 @@ test("an invitation-only administrator can provision teachers without school adm
 });
 
 test("the team workspace uses a dark compact directory and offers permanent-password classroom onboarding",async({page,context})=>{
+  test.setTimeout(75_000);
   const school=schoolFixtures();
   try{
     await school.seed();
@@ -121,9 +122,20 @@ test("the team workspace uses a dark compact directory and offers permanent-pass
     // Use a separate tab for the persisted-state check so the source page refresh cannot interrupt navigation.
     const classPage=await context.newPage();
     try {
+      const reads=[
+        `/api/v1/school/classes/${classroom.id}/assignments`,
+        "/api/v1/school/staff",
+        "/api/v1/school/publishing-options",
+      ].map(path=>classPage.waitForResponse(response=>
+        new URL(response.url()).pathname===path&&response.request().method()==="GET",
+        {timeout:20_000}));
       await classPage.goto(`/de/school/more/classes?year=${year.id}&class=${classroom.id}`);
+      const [assignments,...otherReads]=await Promise.all(reads);
+      expect(assignments.status(),await assignments.text()).toBe(200);
+      expect((await assignments.json()).data.map((entry:{staffName:string})=>entry.staffName)).toContain(teacherName);
+      for(const response of otherReads) expect(response.status(),response.url()).toBe(200);
       await expect(classPage.getByRole("heading",{name:"Lehrkräfte dieser Klasse"})).toBeVisible();
-      await expect(classPage.getByText(teacherName)).toBeVisible();
+      await expect(classPage.getByRole("region",{name:"Lehrkräfte dieser Klasse"}).getByText(teacherName,{exact:true})).toBeVisible();
       await expect(classPage.getByRole("button",{name:"Lehrkraft zuweisen"})).toBeEnabled();
     }finally{await classPage.close();}
   }finally{await school.close();}
