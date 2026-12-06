@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test";
 import { schoolFixtures } from "../fixtures/school";
 import { localOrigin } from "../support/target";
 
-test("Arabic More pages return to the menu from a link or direct visit", async ({ page, context }) => {
+test("Arabic More pages return to the menu from a link or direct visit: linked entry", async ({ page, context }) => {
+  test.setTimeout(60_000);
   const school = schoolFixtures();
   try {
     await school.seed();
@@ -23,27 +24,52 @@ test("Arabic More pages return to the menu from a link or direct visit", async (
     await expect(menuHeading).toBeVisible();
     await expect(page.locator("details").filter({hasText:"التعليم والحضور"})).toHaveAttribute("open","");
 
-    for (const route of ["/ar/school/more/calendar", "/ar/staff/access", "/ar/account/security", "/ar/account/preferences"]) {
-      const direct = await context.newPage();
-      try {
-        await direct.goto(route);
-        const directBack = direct.getByRole("link", { name: "رجوع للمزيد", exact: true });
-        await expect(directBack).toHaveAttribute("href", "/ar/school/more");
-        // WebKit can deliver the final document while the navigation-event
-        // waiter tracks a superseded load. Verify the actual destination and
-        // rendered menu, regardless of how the browser reports its transition.
-        await expect(directBack).toBeVisible();
-        await directBack.click();
-        await expect(direct, `Direct return from ${route}`).toHaveURL("/ar/school/more", {timeout:20_000});
-        await expect(direct.getByRole("heading", { name: "المزيد", exact: true })).toBeVisible();
-      } finally {
-        await direct.close();
-      }
-    }
+
   } finally {
     await school.close();
   }
 });
+
+// Each direct entry gets a fresh browser context and a separate test budget.
+// The previous 40s aggregate test expired while WebKit completed the actual
+// Security -> More document transition. Keep strict visible destination checks
+// and capture safe navigation timing if any individual transition still fails.
+for (const route of ["/ar/school/more/calendar", "/ar/staff/access", "/ar/account/security", "/ar/account/preferences"]) {
+  test("Arabic More pages return to the menu from a link or direct visit: "+route, async ({page,context})=>{
+    test.setTimeout(75_000);
+    const school=schoolFixtures();
+    const started=performance.now();
+    const trace:string[]=[];
+    const stamp=(message:string)=>trace.push(Math.round(performance.now()-started)+"ms "+message);
+    page.on("framenavigated",frame=>{if(frame===page.mainFrame())stamp("document "+new URL(frame.url()).pathname);});
+    page.on("response",response=>{
+      if(response.request().isNavigationRequest())stamp("navigation response "+response.status()+" "+new URL(response.url()).pathname);
+    });
+    page.on("requestfailed",request=>{
+      if(request.isNavigationRequest())stamp("navigation failed "+new URL(request.url()).pathname+" "+request.failure()?.errorText);
+    });
+    try {
+      await school.seed();
+      const token=await school.bearer("admin","admin");
+      await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+      await page.setViewportSize({width:390,height:844});
+      await page.goto(route,{waitUntil:"domcontentloaded",timeout:30_000});
+      await expect(page).toHaveURL(route);
+      const back=page.getByRole("link",{name:"رجوع للمزيد",exact:true});
+      await expect(back).toHaveAttribute("href","/ar/school/more");
+      await expect(back).toBeVisible();
+      stamp("click Back");
+      await back.click();
+      await expect(page,"Direct return from "+route).toHaveURL("/ar/school/more",{timeout:20_000});
+      await expect(page.getByRole("heading",{name:"المزيد",exact:true})).toBeVisible();
+      await expect(page.locator(".more-index")).toBeVisible();
+      stamp("More ready");
+    }finally{
+      console.log("Direct Back diagnostics",route,trace);
+      await school.close();
+    }
+  });
+}
 
 test("German More navigation works on mobile", async ({ page, context }) => {
   const school = schoolFixtures();

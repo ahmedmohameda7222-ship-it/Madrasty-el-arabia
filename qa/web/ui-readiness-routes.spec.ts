@@ -19,7 +19,7 @@ type Observation={
   role:string; locale:string; href:string; source:string; finalUrl?:string;
   status?:number; headings?:string[]; controls?:{kind:string;label:string;href:string|null;disabled:boolean}[];
   api:{method:string;path:string;status:number}[]; asyncStates?:string[];
-  outcome:"observed"|"failed"; error?:string;
+  outcome:"observed"|"failed"; error?:string; elapsedMs?:number;
 };
 const relative=(href:string)=>{const u=new URL(href,localOrigin);if(u.origin!==localOrigin)throw Error("Non-local audit destination");return u.pathname+u.search;};
 
@@ -30,13 +30,17 @@ async function linkTargets(page:Page,selector:string,source:string):Promise<Targ
 
 for(const role of roles){
   test("readiness route inventory follows advertised "+role.persona+" destinations with real school data",async({context},testInfo)=>{
-    test.setTimeout(300_000);
+    // Expanded nested routes and two independent child scopes need a bounded
+    // role-level budget beyond the original 5 minute read-only discovery.
+    test.setTimeout(role.persona==="guardian"?600_000:420_000);
     const school=schoolFixtures(), rows:Observation[]=[];
+    const unique=new Map<string,Target>();
     const head=execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim();
     mkdirSync("qa-artifacts/readiness",{recursive:true});
     const report=`qa-artifacts/readiness/routes-${role.persona}-${testInfo.project.name}.json`;
     const save=()=>writeFileSync(report,JSON.stringify({head,persona:role.persona,locale:role.locale,
-      limitation:"Read-only route observations. Controls enumerated, not all executed. Mutation and authorization tests remain separate.",rows},null,2)+"\n");
+      limitation:"Read-only route observations. Controls enumerated, not all executed. Mutation and authorization tests remain separate.",
+      discovered:unique.size,pending:[...unique.values()].filter(target=>!rows.some(row=>row.href===target.href)),rows},null,2)+"\n");
     try{
       await school.seed();
       const admin=await school.bearer("admin","admin");
@@ -80,7 +84,8 @@ for(const role of roles){
         targets.push({href:`/${role.locale}/directory`,source:"communication directory"});
       }finally{await discovery.close();}
 
-      const unique=new Map(targets.map(target=>[target.href,target]));
+      for(const target of targets)unique.set(target.href,target);
+      save();
       const queuedPaths=new Set([...unique.keys()].map(href=>new URL(href,localOrigin).pathname));
       // Keep every initially discovered child scope, then also follow new
       // protected page paths advertised by actual nested UI (Home shortcuts,
@@ -88,7 +93,9 @@ for(const role of roles){
       // external, sign-in or account-security action URLs here.
       for(const target of unique.values()){
         await test.step(target.href,async()=>{
+          const started=performance.now();
           const page=await context.newPage();
+          page.setDefaultTimeout(30_000);
           const row:Observation={role:role.persona,locale:role.locale,...target,api:[],outcome:"failed"};
           rows.push(row);
           const errors:string[]=[];
@@ -105,7 +112,7 @@ for(const role of roles){
           });
           try{
             await page.setViewportSize({width:390,height:844});
-            const response=await page.goto(target.href);
+            const response=await page.goto(target.href,{waitUntil:"load",timeout:30_000});
             row.status=response?.status();
             expect(row.status,"advertised route must return a real document").toBe(200);
             const requested=new URL(target.href,localOrigin);
@@ -149,8 +156,10 @@ for(const role of roles){
           }catch(error){
             row.error=error instanceof Error?error.message.slice(0,800):String(error).slice(0,800);
           }finally{
-            await page.close();
+            row.elapsedMs=Math.round(performance.now()-started);
+            console.log("Observed route",target.href.split("?")[0],row.outcome,row.elapsedMs+"ms");
             save();
+            await page.close();
           }
         });
       }

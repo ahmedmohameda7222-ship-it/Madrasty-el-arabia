@@ -125,3 +125,21 @@ Run 47594412139, baseline artifact 15964137415, candidate 15963234907. All JSON 
 | Teacher More normal | 264 / 449 | 142 / 143 |
 
 54 protected API samples each: median first 341.5 -> 284 ms, median repeat 14 -> 11 ms. Guardian Children duplicate GET counts per normal and throttled visit 2 -> 0 (four visits per revision); admin Students normal both visits 2 -> 1. This supports the targeted in-flight sharing change, not a general latency claim. Guardian first normal Children now lower in this pair, contrary to previous two pairs; repeat normal stable. Admin Students first normal still slower (3812 vs 3203), repeat improved in this pair but not all prior pairs. Admin initial normal document usable 8506 -> 8757 ms, consistent with substantial dev cold cost. Candidate normal Admin Calendar first 1007ms, while normal repeat 232ms; teacher Calendar slight regression in this sample. Actual request timing, production build with trusted TLS and secure cookies, cold/warm distributions, main-thread trace and native recomposition remain open. No production SLA or p95 claim.
+
+
+### Fourth original-main pair — 3b4fe0d
+
+Run 47600278927; baseline artifact 15966496987 and candidate 15966856594. Actual checkout and identical harness SHAs independently checked in each JSON. Baseline 51/60 navigation observations, one reproduced Students -> Messages failure under throttling (30,044ms); candidate 60/60. API median first 348.5 -> 335ms, repeat 14 -> 14ms. Conditions remain separate Next dev runners, same fixture strategy and Chromium 390px. First/repeat milliseconds:
+
+| Route / normal network | Main | Candidate |
+|---|---:|---:|
+| Admin Students | 3560 / 507 | 3243 / 310 |
+| Admin Calendar | 1537 / 276 | 1025 / 281 |
+| Admin Home | 478 / 473 | 1717 / 501 |
+| Guardian Children | 1944 / 210 | 2463 / 217 |
+| Guardian Calendar | 321 / 307 | 233 / 252 |
+| Guardian Home | 323 / 488 | 336 / 494 |
+| Teacher Calendar | 210 / 191 | 219 / 195 |
+| Teacher More | 153 / 438 | 158 / 158 |
+
+Duplicate GET per Guardian Children navigation remains 2 -> 0 on all four normal/throttled visits; Admin Students remains 2 -> 1. Guardian Children first normal visit is again slower, Admin Home first normal visit 3.59x slower in this sample. Admin cold Home initial document usable 9148 -> 9228ms. No broad speedup claim. Added separate paired production-build CI harness: fixed loopback HTTPS terminator with generated trusted root and independent DB/web leaf certificates; existing production secure-cookie checks, actual restricted runtime DB TLS, actual browser sign-in, and protected APIs retained. Local binding and HTTPS transport tests passed 4/4; actual production-mode database/Next/browser execution awaits CI. Supabase Auth remains the existing local loopback fixture service, not a public endpoint; no production traffic or deployment. 

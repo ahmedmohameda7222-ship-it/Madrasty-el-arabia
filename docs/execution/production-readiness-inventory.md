@@ -22,14 +22,14 @@ This is a source manifest, not runtime acceptance. Dynamic route values, HTTP me
 | Next.js-12 | `apps/web/src/app/[locale]/school/[tab]/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
 | Next.js-13 | `apps/web/src/app/[locale]/school/children/[childId]/attendance/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
 | Next.js-14 | `apps/web/src/app/[locale]/school/children/[childId]/excuse/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
-| Next.js-15 | `apps/web/src/app/[locale]/school/home/queues/[key]/page.tsx` | Untested |
-| Next.js-16 | `apps/web/src/app/[locale]/school/home/tasks/page.tsx` | Untested |
+| Next.js-15 | `apps/web/src/app/[locale]/school/home/queues/[key]/page.tsx` | Read-only observed on 3b4fe0d; action acceptance open |
+| Next.js-16 | `apps/web/src/app/[locale]/school/home/tasks/page.tsx` | Read-only observed on 3b4fe0d; action acceptance open |
 | Next.js-17 | `apps/web/src/app/[locale]/school/more/academics/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
 | Next.js-18 | `apps/web/src/app/[locale]/school/more/assignments/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
-| Next.js-19 | `apps/web/src/app/[locale]/school/more/attendance/history/page.tsx` | Untested |
-| Next.js-20 | `apps/web/src/app/[locale]/school/more/attendance/page.tsx` | Untested |
-| Next.js-21 | `apps/web/src/app/[locale]/school/more/bank/page.tsx` | Untested |
-| Next.js-22 | `apps/web/src/app/[locale]/school/more/broadcasts/page.tsx` | Untested |
+| Next.js-19 | `apps/web/src/app/[locale]/school/more/attendance/history/page.tsx` | Read-only observed on 3b4fe0d; action acceptance open |
+| Next.js-20 | `apps/web/src/app/[locale]/school/more/attendance/page.tsx` | Read-only observed on 3b4fe0d; action acceptance open |
+| Next.js-21 | `apps/web/src/app/[locale]/school/more/bank/page.tsx` | Read-only observed on 3b4fe0d; action acceptance open |
+| Next.js-22 | `apps/web/src/app/[locale]/school/more/broadcasts/page.tsx` | Read-only observed on 3b4fe0d; action acceptance open |
 | Next.js-23 | `apps/web/src/app/[locale]/school/more/calendar/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
 | Next.js-24 | `apps/web/src/app/[locale]/school/more/classes/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
 | Next.js-25 | `apps/web/src/app/[locale]/school/more/curriculum/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
@@ -42,7 +42,7 @@ This is a source manifest, not runtime acceptance. Dynamic route values, HTTP me
 | Next.js-32 | `apps/web/src/app/[locale]/school/more/grading/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
 | Next.js-33 | `apps/web/src/app/[locale]/school/more/homework/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
 | Next.js-34 | `apps/web/src/app/[locale]/school/more/invoices/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
-| Next.js-35 | `apps/web/src/app/[locale]/school/more/issue-invoices/page.tsx` | Untested |
+| Next.js-35 | `apps/web/src/app/[locale]/school/more/issue-invoices/page.tsx` | Read-only observed on 3b4fe0d; action acceptance open |
 | Next.js-36 | `apps/web/src/app/[locale]/school/more/message-reports/page.tsx` | Untested |
 | Next.js-37 | `apps/web/src/app/[locale]/school/more/news/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
 | Next.js-38 | `apps/web/src/app/[locale]/school/more/notifications/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
@@ -52,7 +52,7 @@ This is a source manifest, not runtime acceptance. Dynamic route values, HTTP me
 | Next.js-42 | `apps/web/src/app/[locale]/school/more/reports/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
 | Next.js-43 | `apps/web/src/app/[locale]/school/more/stop-reviews/page.tsx` | Untested |
 | Next.js-44 | `apps/web/src/app/[locale]/school/more/timetable/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
-| Next.js-45 | `apps/web/src/app/[locale]/school/students/import/page.tsx` | Untested |
+| Next.js-45 | `apps/web/src/app/[locale]/school/students/import/page.tsx` | Read-only observed on 3b4fe0d; action acceptance open |
 | Next.js-46 | `apps/web/src/app/[locale]/staff/access/page.tsx` | Read-only observed on 2cdebb93; action acceptance open |
 | Next.js-47 | `apps/web/src/app/[locale]/staff/invitations/page.tsx` | Untested |
 
@@ -96,13 +96,13 @@ This is a source manifest, not runtime acceptance. Dynamic route values, HTTP me
 | API-34 | `apps/web/src/app/api/v1/academics/teaching-log/[id]/route.ts` | Untested |
 | API-35 | `apps/web/src/app/api/v1/academics/teaching-log/assignments/route.ts` | Untested |
 | API-36 | `apps/web/src/app/api/v1/academics/teaching-log/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
-| API-37 | `apps/web/src/app/api/v1/account/preferences/route.ts` | Untested |
+| API-37 | `apps/web/src/app/api/v1/account/preferences/route.ts` | GET 200 observed on 3b4fe0d; other methods and integrity open |
 | API-38 | `apps/web/src/app/api/v1/account/profile/route.ts` | Untested |
 | API-39 | `apps/web/src/app/api/v1/attendance/classes/[classId]/days/[date]/changes/route.ts` | Untested |
 | API-40 | `apps/web/src/app/api/v1/attendance/classes/[classId]/days/[date]/open/route.ts` | Untested |
 | API-41 | `apps/web/src/app/api/v1/attendance/classes/[classId]/days/[date]/route.ts` | Untested |
 | API-42 | `apps/web/src/app/api/v1/attendance/classes/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
-| API-43 | `apps/web/src/app/api/v1/attendance/history/route.ts` | Untested |
+| API-43 | `apps/web/src/app/api/v1/attendance/history/route.ts` | GET 200 observed on 3b4fe0d; other methods and integrity open |
 | API-44 | `apps/web/src/app/api/v1/attendance/rows/[id]/confirm-arrival/route.ts` | Untested |
 | API-45 | `apps/web/src/app/api/v1/attendance/rows/[id]/corrections/route.ts` | Untested |
 | API-46 | `apps/web/src/app/api/v1/attendance/rows/[id]/history/route.ts` | Untested |
@@ -131,7 +131,7 @@ This is a source manifest, not runtime acceptance. Dynamic route values, HTTP me
 | API-69 | `apps/web/src/app/api/v1/auth/sign-out/route.ts` | Untested |
 | API-70 | `apps/web/src/app/api/v1/broadcasts/inbox/[id]/route.ts` | Untested |
 | API-71 | `apps/web/src/app/api/v1/broadcasts/inbox/route.ts` | Untested |
-| API-72 | `apps/web/src/app/api/v1/broadcasts/options/route.ts` | Untested |
+| API-72 | `apps/web/src/app/api/v1/broadcasts/options/route.ts` | GET 200 observed on 3b4fe0d; other methods and integrity open |
 | API-73 | `apps/web/src/app/api/v1/broadcasts/preview/route.ts` | Untested |
 | API-74 | `apps/web/src/app/api/v1/broadcasts/route.ts` | Untested |
 | API-75 | `apps/web/src/app/api/v1/children/[childId]/attendance/excuses/[id]/withdraw/route.ts` | Untested |
@@ -150,7 +150,7 @@ This is a source manifest, not runtime acceptance. Dynamic route values, HTTP me
 | API-88 | `apps/web/src/app/api/v1/events/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-89 | `apps/web/src/app/api/v1/finance/automatic-billing/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-90 | `apps/web/src/app/api/v1/finance/bank/preview/route.ts` | Untested |
-| API-91 | `apps/web/src/app/api/v1/finance/bank/route.ts` | Untested |
+| API-91 | `apps/web/src/app/api/v1/finance/bank/route.ts` | GET 200 observed on 3b4fe0d; other methods and integrity open |
 | API-92 | `apps/web/src/app/api/v1/finance/bank/step-up/route.ts` | Untested |
 | API-93 | `apps/web/src/app/api/v1/finance/billing-options/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-94 | `apps/web/src/app/api/v1/finance/cashbook/export/route.ts` | Untested |
@@ -166,7 +166,7 @@ This is a source manifest, not runtime acceptance. Dynamic route values, HTTP me
 | API-104 | `apps/web/src/app/api/v1/finance/invoices/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-105 | `apps/web/src/app/api/v1/finance/ledger/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-106 | `apps/web/src/app/api/v1/finance/overview/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
-| API-107 | `apps/web/src/app/api/v1/finance/pupils/route.ts` | Untested |
+| API-107 | `apps/web/src/app/api/v1/finance/pupils/route.ts` | GET 200 observed on 3b4fe0d; other methods and integrity open |
 | API-108 | `apps/web/src/app/api/v1/finance/receipt-options/route.ts` | Untested |
 | API-109 | `apps/web/src/app/api/v1/finance/receipts/[id]/allocations/route.ts` | Untested |
 | API-110 | `apps/web/src/app/api/v1/finance/receipts/[id]/pdf/route.ts` | Untested |
@@ -194,7 +194,7 @@ This is a source manifest, not runtime acceptance. Dynamic route values, HTTP me
 | API-132 | `apps/web/src/app/api/v1/invitations/route.ts` | Untested |
 | API-133 | `apps/web/src/app/api/v1/me/children/[id]/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-134 | `apps/web/src/app/api/v1/me/children/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
-| API-135 | `apps/web/src/app/api/v1/me/push-subscriptions/route.ts` | Untested |
+| API-135 | `apps/web/src/app/api/v1/me/push-subscriptions/route.ts` | GET 200 observed on 3b4fe0d; other methods and integrity open |
 | API-136 | `apps/web/src/app/api/v1/me/teaching/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-137 | `apps/web/src/app/api/v1/message-reports/[id]/media/[mediaId]/route.ts` | Untested |
 | API-138 | `apps/web/src/app/api/v1/message-reports/[id]/route.ts` | Untested |
@@ -256,7 +256,7 @@ This is a source manifest, not runtime acceptance. Dynamic route values, HTTP me
 | API-194 | `apps/web/src/app/api/v1/school/timetable/[id]/route.ts` | Untested |
 | API-195 | `apps/web/src/app/api/v1/school/timetable/preview/route.ts` | Untested |
 | API-196 | `apps/web/src/app/api/v1/school/timetable/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
-| API-197 | `apps/web/src/app/api/v1/school/work-queues/[key]/route.ts` | Untested |
+| API-197 | `apps/web/src/app/api/v1/school/work-queues/[key]/route.ts` | GET 200 observed on 3b4fe0d; other methods and integrity open |
 | API-198 | `apps/web/src/app/api/v1/school/work-queues/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
 | API-199 | `apps/web/src/app/api/v1/school/years/[id]/days/[date]/route.ts` | Untested |
 | API-200 | `apps/web/src/app/api/v1/school/years/[id]/days/route.ts` | GET 200 observed on 2cdebb93; other methods and integrity open |
@@ -470,3 +470,8 @@ This is a source manifest, not runtime acceptance. Dynamic route values, HTTP me
 ## Runtime source reconciliation — 2cdebb93
 
 Artifact [15964955023](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/actions/runs/47594412139/artifacts/15964955023), exact checkout in all three JSON files. 81 route observations (admin Arabic 21, teacher German 18, guardian German 42); 678 visible control sightings and 290 API response sightings, all GET 200. Normalized against the source manifest: 27 of 47 page-file patterns and 48 of 281 path/method operations have read-only observations from this specific artifact; remaining 20 page patterns and 233 operations are not evidenced by this artifact (other suites may cover a subset). Dynamic tab routes collapse to one page file, two children are separate scope observations, duplicate controls/requests are not unique coverage. No row implies a successful mutation. The observer visits direct documents, not every transition or state, and excludes native Android, additional personas and locale permutations. See functional-evidence for coverage limits.
+
+
+### Expanded nested route observation — 3b4fe0d
+
+Artifact 15966597729: 83 completed observations (29 admin, 19 teacher, 35 guardian), one guardian route interrupted by the 300s aggregate test deadline. 696 control sightings and 284 GET 200 response sightings. 35/47 normalized page-file patterns and 54/281 API path/method patterns observed in this artifact. Seven newly observed GET operations include account preferences, attendance history, broadcast options, bank, finance pupils, push subscriptions and the dynamic work-queue detail. Historical rows retain their earlier observation provenance; counts for an individual artifact are not a cumulative coverage claim. No mutation acceptance, no claim of completion for interrupted guardian routes. Eight new page patterns reconciled above; explicit pending-target manifest and per-route timing added to the next observer.

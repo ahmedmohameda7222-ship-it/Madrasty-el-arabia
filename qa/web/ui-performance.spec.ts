@@ -3,7 +3,7 @@ import {mkdirSync,writeFileSync} from "node:fs";
 import {expect,test,type Request} from "@playwright/test";
 import {schoolFixtures} from "../fixtures/school";
 import {setUpCalendar} from "../fixtures/calendar";
-import {localOrigin} from "../support/target";
+import {localOrigin,performanceProduction} from "../support/target";
 
 for(const scenario of [
   {principal:"admin",persona:"admin",tab:"students",locale:"ar"},
@@ -37,7 +37,12 @@ for(const scenario of [
       const admin=await school.bearer("admin","admin");
       await setUpCalendar(school,admin);
       const token=scenario.persona==="admin"?admin:await school.bearer(scenario.principal,scenario.persona);
-      await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+      const cookieName=performanceProduction?"__Host-madrasty-session":"madrasty-session";
+      await context.addCookies([{name:cookieName,value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+      if(performanceProduction){
+        const secure=(await context.cookies(localOrigin)).find(cookie=>cookie.name===cookieName);
+        expect(Boolean(secure?.secure&&secure.httpOnly&&secure.path==="/")).toBe(true);
+      }
       await page.setViewportSize({width:390,height:844});
       page.on("response",response=>{
         const url=new URL(response.url());
@@ -129,7 +134,7 @@ for(const scenario of [
     }finally{
       mkdirSync("qa-artifacts/performance",{recursive:true});
       writeFileSync("qa-artifacts/performance/navigation-"+scenario.persona+"-"+testInfo.project.name+"-"+network+".json",JSON.stringify({
-        head:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),eventSha:process.env.GITHUB_SHA??null,harnessSha:process.env.QA_PERFORMANCE_HARNESS_SHA??null,network,initial,environment:"isolated synthetic QA (Next dev)",viewport:390,scenario,baselineDiagnostic,samples,failedNavigation,api,errors
+        head:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),eventSha:process.env.GITHUB_SHA??null,harnessSha:process.env.QA_PERFORMANCE_HARNESS_SHA??null,network,initial,environment:performanceProduction?"isolated synthetic QA (Next production, verified TLS)":"isolated synthetic QA (Next dev)",viewport:390,scenario,baselineDiagnostic,samples,failedNavigation,api,errors
       },null,2)+"\n");
       await school.close();
     }

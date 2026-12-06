@@ -150,6 +150,7 @@ jobs:
           echo "QA_PERFORMANCE_HARNESS_SHA=$(git -C comparison-harness rev-parse HEAD)" >> "$GITHUB_ENV"
           cp comparison-harness/qa/web/ui-performance.spec.ts qa/web/ui-performance.spec.ts
           cp comparison-harness/qa/performance/api-baseline.test.ts qa/performance/api-baseline.test.ts
+          cp comparison-harness/qa/support/target.ts qa/support/target.ts
           rm -rf comparison-harness
           echo "Target application SHA: $(git rev-parse HEAD)"
       - uses: actions/setup-node@v4
@@ -220,5 +221,61 @@ jobs:
           name: readiness-observed-role-routes
           path: |
             qa-artifacts/readiness/routes-*.json
+            ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/**/error-context.md
+          if-no-files-found: warn
+
+  readiness-production-comparison:
+    # Private disposable hosted-runner stack only; no preview or deployment.
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/production-readiness-native-experience' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: [baseline, candidate]
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.revision == 'baseline' && github.event.pull_request.base.sha || github.event.pull_request.head.sha }}
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: comparison-harness
+          persist-credentials: false
+      - name: Install identical production measurement harness
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "QA_PERFORMANCE_HARNESS_SHA=$(git -C comparison-harness rev-parse HEAD)" >> "$GITHUB_ENV"
+          for file in qa/performance/production-bindings.mjs qa/performance/production-transport.mjs qa/performance/run-production.mjs qa/performance/api-baseline.test.ts qa/web/ui-performance.spec.ts qa/web/ui-production-session.spec.ts qa/support/target.ts qa/fixtures/school.ts qa/playwright.config.ts; do
+            cp "comparison-harness/$file" "$file"
+          done
+          rm -rf comparison-harness
+          echo "Target application SHA: $(git rev-parse HEAD)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - name: Install browser and certificate tooling
+        run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+          sudo apt-get update
+          sudo apt-get install -y libnss3-tools
+      - run: pwsh -NoProfile -File qa/start-stack.ps1
+      - name: Measure real production build over trusted HTTPS and database TLS
+        env:
+          QA_PERFORMANCE_BASELINE: ${{ matrix.revision == 'baseline' && '1' || '0' }}
+        run: node qa/performance/run-production.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: readiness-production-comparison-${{ matrix.revision }}
+          path: |
+            qa-artifacts/performance/
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/**/error-context.md
           if-no-files-found: warn

@@ -1,0 +1,56 @@
+import {execFileSync} from "node:child_process";
+import {readFileSync,writeFileSync} from "node:fs";
+import {join} from "node:path";
+import {createServer} from "node:https";
+import {request} from "node:http";
+
+export function localCertificates(directory){
+  const ca=join(directory,"ca.pem"),caKey=join(directory,"ca.key");
+  const openssl=args=>execFileSync("openssl",args,{stdio:"ignore"});
+  openssl(["req","-x509","-newkey","rsa:2048","-nodes","-days","2","-subj","/CN=Madrasty isolated QA CA",
+    "-addext","basicConstraints=critical,CA:TRUE","-addext","keyUsage=critical,keyCertSign,cRLSign","-keyout",caKey,"-out",ca]);
+  const extensions=join(directory,"server.ext");
+  writeFileSync(extensions,"basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=IP:127.0.0.1\n");
+  const leaf=name=>{
+    const key=join(directory,name+".key"),cert=join(directory,name+".pem"),csr=join(directory,name+".csr");
+    openssl(["req","-newkey","rsa:2048","-nodes","-subj","/CN=127.0.0.1","-keyout",key,"-out",csr]);
+    openssl(["x509","-req","-in",csr,"-CA",ca,"-CAkey",caKey,"-CAcreateserial","-days","2","-sha256","-extfile",extensions,"-out",cert]);
+    return {key,cert};
+  };
+  return {ca,web:leaf("web"),db:leaf("db")};
+}
+
+const stripHopHeaders=headers=>{
+  const clean={...headers};
+  const connection=String(clean.connection??"").split(",").map(name=>name.trim().toLowerCase());
+  for(const name of [...connection,"connection","keep-alive","proxy-authenticate","proxy-authorization","te","trailer","transfer-encoding","upgrade"])delete clean[name];
+  return clean;
+};
+
+// The TLS terminator is only for the disposable runner. No public listen
+// address, arbitrary upstream, trust bypass, or remote request forwarding.
+export function loopbackProxy({key,cert,origin,upstreamPort}){
+  const target=new URL(origin);
+  if(target.protocol!=="https:"||target.hostname!=="127.0.0.1"||target.username||target.password||
+    target.pathname!=="/"||target.search||target.hash||!Number.isInteger(upstreamPort)||upstreamPort<1024||upstreamPort>65535){
+    throw Error("Invalid loopback proxy target");
+  }
+  return createServer({key:readFileSync(key),cert:readFileSync(cert)},(req,res)=>{
+    if(req.headers.host!==target.host||!req.url?.startsWith("/")||req.url.startsWith("//")){
+      res.writeHead(400);res.end();return;
+    }
+    const headers=stripHopHeaders(req.headers);
+    delete headers.forwarded;
+    for(const name of Object.keys(headers))if(name.startsWith("x-forwarded-"))delete headers[name];
+    Object.assign(headers,{host:target.host,"x-forwarded-host":target.host,"x-forwarded-proto":"https",
+      "x-forwarded-port":target.port,"x-forwarded-for":"127.0.0.1"});
+    const upstream=request({hostname:"127.0.0.1",port:upstreamPort,path:req.url,method:req.method,headers},response=>{
+      res.writeHead(response.statusCode??502,stripHopHeaders(response.headers));response.pipe(res);
+      response.on("error",()=>res.destroy());
+    });
+    upstream.on("error",()=>{if(res.headersSent)res.destroy();else{res.writeHead(502);res.end();}});
+    req.on("aborted",()=>upstream.destroy());
+    res.on("close",()=>{if(!res.writableEnded)upstream.destroy();});
+    req.pipe(upstream);
+  });
+}

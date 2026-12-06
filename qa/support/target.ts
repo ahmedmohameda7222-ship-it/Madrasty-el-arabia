@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 
 export const schoolOrigin = "https://madrastyelarabia.vercel.app";
-export const localOrigin = "http://127.0.0.1:4300";
+// Production measurement is explicitly enabled by the isolated runner only.
+export const performanceProduction = process.env.QA_PERFORMANCE_MODE === "production";
+export const localOrigin = performanceProduction ? "https://127.0.0.1:4301" : "http://127.0.0.1:4300";
 export const localAuth = "http://127.0.0.1:55421";
 export const localProject = "madrasty_final_qa";
 const schoolProject = "ycsyghyigkadtugluugm";

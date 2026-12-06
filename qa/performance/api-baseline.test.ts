@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { schoolFixtures } from "../fixtures/school";
 import { setUpCalendar } from "../fixtures/calendar";
 import { fixtureApi } from "../support/api";
+import { performanceProduction } from "../support/target";
 
 test("measure protected API paths with synthetic admin, teacher and guardian sessions", {timeout:300_000}, async()=>{
   const school=schoolFixtures();
@@ -32,7 +33,7 @@ test("measure protected API paths with synthetic admin, teacher and guardian ses
     }
     mkdirSync("qa-artifacts/performance",{recursive:true});
     writeFileSync("qa-artifacts/performance/api-samples.json",JSON.stringify({
-      head:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),eventSha:process.env.GITHUB_SHA??null,harnessSha:process.env.QA_PERFORMANCE_HARNESS_SHA??null,environment:"isolated synthetic QA (Next dev)",samples
+      head:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),eventSha:process.env.GITHUB_SHA??null,harnessSha:process.env.QA_PERFORMANCE_HARNESS_SHA??null,environment:performanceProduction?"isolated synthetic QA (Next production, verified TLS)":"isolated synthetic QA (Next dev)",samples
     },null,2)+"\n");
     console.log("Collected",samples.length,"protected API samples. Timing is diagnostic, not a production SLA.");
   }finally{await school.close();}

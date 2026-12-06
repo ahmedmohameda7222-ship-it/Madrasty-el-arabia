@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import postgres from "postgres";
-import { fixtureEmail, requireFixtureTarget } from "../support/target";
+import { fixtureEmail, requireFixtureTarget, performanceProduction } from "../support/target";
 
 export const principals = [
   "admin", "admin-two", "office", "finance", "supervisor", "teacher", "teacher-other",
@@ -32,7 +32,10 @@ export function totp(secret: string) {
 
 export function schoolFixtures() {
   const target = requireFixtureTarget(process.env);
-  const sql = postgres(target.dbUrl, { max: 1, prepare: false, connect_timeout: 5 });
+  const ca=process.env.DATABASE_TLS_CA_PEM;
+  if(performanceProduction&&!ca)throw Error("Production QA requires a verified database CA");
+  const sql = postgres(target.dbUrl, { max: 1, prepare: false, connect_timeout: 5,
+    ssl:performanceProduction?{ca,rejectUnauthorized:true}:undefined });
   const run = binding("QA_RUN_ID");
   const collisionRun = binding("QA_COLLISION_RUN_ID");
   const anon = binding("QA_ANON_KEY");
