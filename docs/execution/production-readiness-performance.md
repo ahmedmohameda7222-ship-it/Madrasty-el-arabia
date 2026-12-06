@@ -143,3 +143,22 @@ Run 47600278927; baseline artifact 15966496987 and candidate 15966856594. Actual
 | Teacher More | 153 / 438 | 158 / 158 |
 
 Duplicate GET per Guardian Children navigation remains 2 -> 0 on all four normal/throttled visits; Admin Students remains 2 -> 1. Guardian Children first normal visit is again slower, Admin Home first normal visit 3.59x slower in this sample. Admin cold Home initial document usable 9148 -> 9228ms. No broad speedup claim. Added separate paired production-build CI harness: fixed loopback HTTPS terminator with generated trusted root and independent DB/web leaf certificates; existing production secure-cookie checks, actual restricted runtime DB TLS, actual browser sign-in, and protected APIs retained. Local binding and HTTPS transport tests passed 4/4; actual production-mode database/Next/browser execution awaits CI. Supabase Auth remains the existing local loopback fixture service, not a public endpoint; no production traffic or deployment. 
+
+
+### First verified paired production build — dda5127
+
+Run 47605508432: exact baseline 36bd7ba7266796cd5ca765b22e24f76a0581ec41, candidate/harness dda5127902e3c25fb45171d754e552042f4c2f57 verified in all seven JSON files per artifact (15969161922 / 15969620753). Both jobs passed real production builds, two HTTPS browser sign-in/session reload tests each, three API test cases and two sets of three persona navigation tests. Both measured 60/60 navigation samples; zero uncaught browser errors. Normal and throttled Chromium at 390px. API median first 11.5 -> 15 ms, repeat 9 -> 13 ms (54 samples per revision). Sample click-to-usable milliseconds:
+
+| Route / normal network | Main first / repeat | Candidate first / repeat |
+|---|---:|---:|
+| Admin Students | 874 / 51 | 195 / 837 |
+| Admin Calendar | 115 / 103 | 168 / 102 |
+| Admin Home | 851 / 112 | 848 / 848 |
+| Guardian Children | 239 / 138 | 91 / 93 |
+| Guardian Calendar | 143 / 70 | 108 / 92 |
+| Guardian Home | 149 / 151 | 271 / 841 |
+| Teacher Attendance | 826 / 59 | 105 / 79 |
+| Teacher Calendar | 141 / 100 | 153 / 104 |
+| Teacher Home | 839 / 81 | 99 / 843 |
+
+Throttled Admin Students 896/828 -> 556/542 ms, Guardian Children 834/822 -> 850/828 ms. Initial normal Admin Home 498 -> 482 ms. Both production revisions completed all navigation; historical dead transition only observed in dev. Distinct hosted runners, one pair/two observations per route/network; no broad improvement or meaningful p95 claim. Many 820–850 ms values suggest readiness/automation timing or network pacing; additional instrumentation and repeated distributions are required. No physical-device performance claim. The production WebKit Security Back diagnostic is added after measurements to distinguish development reload behavior and must pass independently.

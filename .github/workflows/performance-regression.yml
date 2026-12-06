@@ -71,7 +71,7 @@ jobs:
           QA_LAUNCH_ORIGIN=http://127.0.0.1:4300 node --test qa/identity/launch-http.test.mjs
           pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/performance/api-baseline.test.ts
           suite_status=0
-          pnpm qa:web --project=${{ matrix.browser }} --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/core" ui-sign-in-errors.spec.ts ui-performance.spec.ts ui-navigation-pending.spec.ts ui-work-queues-ready.spec.ts ui-more-back.spec.ts role-pages.spec.ts || suite_status=1
+          pnpm qa:web --project=${{ matrix.browser }} --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/core" ui-sign-in-errors.spec.ts ui-performance.spec.ts ui-navigation-pending.spec.ts ui-work-queues-ready.spec.ts ui-more-back.spec.ts ui-admin-oversight.spec.ts role-pages.spec.ts || suite_status=1
           if [[ "${{ matrix.browser }}" == "chromium" ]]; then
             pnpm qa:web --project=chromium --timeout=120000 --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/offline-and-mfa" admin-mfa.spec.ts attendance-offline.spec.ts || suite_status=1
           fi
@@ -248,7 +248,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "QA_PERFORMANCE_HARNESS_SHA=$(git -C comparison-harness rev-parse HEAD)" >> "$GITHUB_ENV"
-          for file in qa/performance/production-bindings.mjs qa/performance/production-transport.mjs qa/performance/run-production.mjs qa/performance/api-baseline.test.ts qa/web/ui-performance.spec.ts qa/web/ui-production-session.spec.ts qa/support/target.ts qa/fixtures/school.ts qa/playwright.config.ts; do
+          for file in qa/performance/production-bindings.mjs qa/performance/production-transport.mjs qa/performance/run-production.mjs qa/performance/api-baseline.test.ts qa/web/ui-performance.spec.ts qa/web/ui-production-session.spec.ts qa/web/ui-more-back.spec.ts qa/support/target.ts qa/fixtures/school.ts qa/playwright.config.ts; do
             cp "comparison-harness/$file" "$file"
           done
           rm -rf comparison-harness
@@ -263,7 +263,7 @@ jobs:
         run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps chromium
+          pnpm exec playwright install --with-deps chromium webkit
           sudo apt-get update
           sudo apt-get install -y libnss3-tools
       - run: pwsh -NoProfile -File qa/start-stack.ps1

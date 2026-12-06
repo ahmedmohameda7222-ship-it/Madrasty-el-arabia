@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { schoolFixtures } from "../fixtures/school";
-import { localOrigin } from "../support/target";
+import { localOrigin, performanceProduction } from "../support/target";
 
 test("Arabic More pages return to the menu from a link or direct visit: linked entry", async ({ page, context }) => {
   test.setTimeout(60_000);
@@ -31,9 +31,9 @@ test("Arabic More pages return to the menu from a link or direct visit: linked e
 });
 
 // Each direct entry gets a fresh browser context and a separate test budget.
-// The previous 40s aggregate test expired while WebKit completed the actual
-// Security -> More document transition. Keep strict visible destination checks
-// and capture safe navigation timing if any individual transition still fails.
+// The separate WebKit Security case still reproduced a cancelled navigation.
+// Compare the identical click in production and record only safe dev HMR
+// event names, not payloads, to distinguish a development reload.
 for (const route of ["/ar/school/more/calendar", "/ar/staff/access", "/ar/account/security", "/ar/account/preferences"]) {
   test("Arabic More pages return to the menu from a link or direct visit: "+route, async ({page,context})=>{
     test.setTimeout(75_000);
@@ -42,6 +42,28 @@ for (const route of ["/ar/school/more/calendar", "/ar/staff/access", "/ar/accoun
     const trace:string[]=[];
     const stamp=(message:string)=>trace.push(Math.round(performance.now()-started)+"ms "+message);
     page.on("framenavigated",frame=>{if(frame===page.mainFrame())stamp("document "+new URL(frame.url()).pathname);});
+    const hmrEvents=new Set(["built","building","reloadPage","serverComponentChanges","serverOnlyChanges","clientChanges","sync","connected","turbopack-message"]);
+    page.on("websocket",socket=>{
+      if(!new URL(socket.url()).pathname.includes("/_next/")||!socket.url().includes("hmr"))return;
+      socket.on("framereceived",({payload})=>{
+        try{
+          const message=JSON.parse(typeof payload==="string"?payload:payload.toString());
+          const action=message.action??message.type;
+          if(hmrEvents.has(action))stamp("dev HMR "+action);
+        }catch{/* Non-JSON frames do not contain a useful event label. */}
+      });
+    });
+    page.on("console",message=>{
+      if(/Fast Refresh.*full reload/i.test(message.text()))stamp("dev Fast Refresh full reload");
+      if(message.text().startsWith("QA document navigation:")){
+        const kind=message.text().split(":").at(-1);
+        if(["navigate","reload","back_forward","prerender"].includes(kind??""))stamp("navigation type "+kind);
+      }
+    });
+    await page.addInitScript(()=>{
+      const entry=performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming|undefined;
+      if(entry)console.debug("QA document navigation:"+entry.type);
+    });
     page.on("response",response=>{
       if(response.request().isNavigationRequest())stamp("navigation response "+response.status()+" "+new URL(response.url()).pathname);
     });
@@ -51,7 +73,7 @@ for (const route of ["/ar/school/more/calendar", "/ar/staff/access", "/ar/accoun
     try {
       await school.seed();
       const token=await school.bearer("admin","admin");
-      await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+      await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
       await page.setViewportSize({width:390,height:844});
       await page.goto(route,{waitUntil:"domcontentloaded",timeout:30_000});
       await expect(page).toHaveURL(route);

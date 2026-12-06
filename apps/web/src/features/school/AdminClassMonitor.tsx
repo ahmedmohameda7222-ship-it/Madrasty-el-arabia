@@ -1,8 +1,10 @@
 "use client";
 
 import {useEffect,useMemo,useState,type ReactNode} from "react";
+import {useSearchParams} from "next/navigation";
+import {monitorNavigation,monitorAttendanceRows,monitorDefaultYear} from "./monitor-context";
 import {
-  yearSchema,adminMonitorClass,adminMonitorDashboard,adminMonitorStudent,
+  yearSchema,schoolDateSchema,adminMonitorClass,adminMonitorDashboard,adminMonitorStudent,
   type Locale,type AdminMonitorDashboard,type AdminMonitorStudent,
 } from "@madrasty/contracts";
 import {useTimetableRead,TimetableRead} from "@/features/school/timetable/shared";
@@ -20,7 +22,7 @@ const copy={
   evaluations:"التقييمات",teaching:"سجل الحصص",
   dashboard:"متابعة الفصل",readonly:"عرض فقط",backClasses:"الرجوع للفصول",
   recentAttendance:"آخر حضور معتمد",published:"نتائج منشورة",upcoming:"امتحانات معلنة",
-  noAttendance:"لا يوجد كشف حضور معتمد",attendanceHelp:"السجل المعتمد من المدرس فقط",
+  noAttendance:"لا يوجد كشف حضور معتمد",allDates:"كل الأيام",attendanceHelp:"السجل المعتمد من المدرس فقط",
   present:"حاضر",late:"متأخر",absent_unexcused:"غائب",absent_excused:"غائب بعذر",
   unmarked:"غير مسجل",noData:"لا توجد بيانات رسمية لعرضها",
   noOfficial:"لم تُنشر النتيجة",noGrades:"لم تُنشر نتائج بعد",
@@ -41,7 +43,7 @@ const copy={
   evaluations:"Beurteilungen",teaching:"Unterrichtsverlauf",
   dashboard:"Klassenübersicht",readonly:"Nur ansehen",backClasses:"Zurück zu Klassen",
   recentAttendance:"Letzte bestätigte Anwesenheit",published:"Veröffentlichte Ergebnisse",
-  upcoming:"Angekündigte Prüfungen",noAttendance:"Noch keine bestätigte Anwesenheit",
+  upcoming:"Angekündigte Prüfungen",noAttendance:"Noch keine bestätigte Anwesenheit",allDates:"Alle Tage",
   attendanceHelp:"Nur bestätigte Einträge der Lehrkraft",present:"Anwesend",late:"Verspätet",
   absent_unexcused:"Fehlt",absent_excused:"Entschuldigt",unmarked:"Nicht erfasst",
   noData:"Noch keine offiziellen Daten",noOfficial:"Noch kein veröffentlichtes Ergebnis",
@@ -99,14 +101,15 @@ function PublishedResults({locale,rows,openStudent}:{
  </details>;
 }
 
-function ClassDetails({locale,report,section,setSection,openStudent,goBack}:{
+function ClassDetails({locale,report,section,setSection,openStudent,goBack,attendanceDate,clearAttendanceDate}:{
  locale:Locale;report:AdminMonitorDashboard;section:Section;setSection:(value:Section)=>void;
- openStudent:(id:string)=>void;goBack:()=>void;
+ openStudent:(id:string)=>void;goBack:()=>void;attendanceDate?:string;clearAttendanceDate:()=>void;
 }){
  const t=copy[locale],pupilNames=new Map(report.students.map(row=>[row.studentId,row.name]));
  const [filter,setFilter]=useState("");
  const shownStudents=report.students.filter(row=>[row.name,row.number].join(" ").toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()));
  const resultCount=report.exams.reduce((sum,row)=>sum+row.publishedCount,0);
+ const attendance=monitorAttendanceRows(report.attendance,attendanceDate);
  return <>
   <div className={styles.toolbar}>
    <button type="button" className={styles.back} onClick={goBack}>{t.backClasses}</button>
@@ -150,8 +153,9 @@ function ClassDetails({locale,report,section,setSection,openStudent,goBack}:{
    </>}
    {section==="attendance"&&<>
     <p className={styles.muted}>{t.attendanceHelp}</p>
-    {report.attendance.length===0?<Empty message={t.noAttendance}/>:<div className={styles.list}>
-      {report.attendance.map((row,index)=><Topic key={row.studentId+"-"+row.date+"-"+index}
+    {attendanceDate&&<div className={styles.toolbar}><p>{t.date}: <bdi>{dateLabel(attendanceDate,locale)}</bdi></p><button className={styles.back} type="button" onClick={clearAttendanceDate}>{t.allDates}</button></div>}
+    {attendance.length===0?<Empty message={t.noAttendance}/>:<div className={styles.list}>
+      {attendance.map((row,index)=><Topic key={row.studentId+"-"+row.date+"-"+index}
        title={pupilNames.get(row.studentId)??t.name} meta={dateLabel(row.date,locale)}>
        <span className={styles.status}>{labelStatus(row.status,t)}</span>
       </Topic>)}
@@ -255,28 +259,34 @@ function StudentDetails({locale,report,goBack}:{locale:Locale;report:AdminMonito
 }
 export function AdminClassMonitor({locale}:{locale:Locale}){
  const t=copy[locale],years=useTimetableRead("/school/years",yearsSchema);
- const [yearId,setYearId]=useState(""),[classId,setClassId]=useState(""),[studentId,setStudentId]=useState("");
- const [query,setQuery]=useState(""),[section,setSection]=useState<Section>("students");
+ const routeParams=useSearchParams();
+ const attendanceDate=schoolDateSchema.safeParse(routeParams.get("date")).data;
+ const [yearId,setYearId]=useState(()=>routeParams.get("year")??""),[classId,setClassId]=useState(()=>routeParams.get("class")??""),[studentId,setStudentId]=useState(()=>routeParams.get("student")??"");
+ const [query,setQuery]=useState(""),[section,setSection]=useState<Section>(attendanceDate?"attendance":"students");
  const classList=useTimetableRead(yearId?`/school/monitor/classes?yearId=${yearId}`:null,classesSchema);
  const classRead=useTimetableRead(classId?`/school/monitor/classes/${classId}`:null,adminMonitorDashboard);
  const studentRead=useTimetableRead(classId&&studentId?`/school/monitor/classes/${classId}/students/${studentId}`:null,adminMonitorStudent);
  useEffect(()=>{
   const restore=()=>{const params=new URLSearchParams(window.location.search);
-   setYearId(params.get("year")??"");setClassId(params.get("class")??"");setStudentId(params.get("student")??"");};
+   setYearId(params.get("year")??"");setClassId(params.get("class")??"");setStudentId(params.get("student")??"");
+   if(schoolDateSchema.safeParse(params.get("date")).success)setSection("attendance");};
   restore();window.addEventListener("popstate",restore);
   return()=>window.removeEventListener("popstate",restore);
  },[]);
  useEffect(()=>{
   if(yearId||!years.value?.data?.length)return;
-  const selected=years.value.data.find(value=>value.state==="active")??years.value.data[0];
-  setYearId(selected.id);
- },[yearId,years.value?.data]);
+  const selected=monitorDefaultYear(years.value.data,attendanceDate);
+  if(selected)setYearId(selected.id);
+ },[yearId,years.value?.data,attendanceDate]);
  function navigate(year:string,schoolClass="",student=""){
   setYearId(year);setClassId(schoolClass);setStudentId(student);
-  const params=new URLSearchParams();
-  if(year)params.set("year",year);if(schoolClass)params.set("class",schoolClass);
-  if(student)params.set("student",student);
+  const params=monitorNavigation(new URLSearchParams(window.location.search),year,schoolClass,student);
+  if(schoolClass&&!classId&&attendanceDate)setSection("attendance");
   window.history.pushState(null,"",window.location.pathname+(params.size?"?"+params:""));
+ }
+ function clearAttendanceDate(){
+  const params=new URLSearchParams(window.location.search);params.delete("date");
+  window.history.replaceState(null,"",window.location.pathname+(params.size?"?"+params:""));
  }
  const visible=useMemo(()=>classList.value?.data?.filter(row=>{
   const text=[row.code,row.nameAr,row.nameDe,row.teacherName??""].join(" ").toLocaleLowerCase();
@@ -285,6 +295,7 @@ export function AdminClassMonitor({locale}:{locale:Locale}){
  return <main className={styles.root} dir={locale==="ar"?"rtl":"ltr"}>
   {!classId?<><header className={styles.header}><span className={styles.eyebrow}>{t.refresh}</span>
    <h1>{t.classes}</h1></header>
+   {attendanceDate&&<div className={styles.toolbar}><p>{t.attendance} · <bdi>{dateLabel(attendanceDate,locale)}</bdi></p><button className={styles.back} type="button" onClick={clearAttendanceDate}>{t.allDates}</button></div>}
    <TimetableRead locale={locale} result={years}>{(items)=><label className={styles.field}>
     {t.year}<select value={yearId} onChange={e=>navigate(e.target.value)}>
      {items.map(y=><option key={y.id} value={y.id}>{y.startsOn} – {y.endsExclusive}</option>)}
@@ -303,9 +314,10 @@ export function AdminClassMonitor({locale}:{locale:Locale}){
       </button>)}</div>;
    }}</TimetableRead>}
   </>:studentId?<TimetableRead locale={locale} result={studentRead}>{(profile)=>
-    <StudentDetails locale={locale} report={profile} goBack={()=>navigate(yearId,classId)}/>}</TimetableRead>
+    <StudentDetails locale={locale} report={profile} goBack={()=>navigate(profile.student.yearId,classId)}/>}</TimetableRead>
   :<TimetableRead locale={locale} result={classRead}>{(report)=>
     <ClassDetails locale={locale} report={report} section={section} setSection={setSection}
-      goBack={()=>navigate(yearId)} openStudent={id=>navigate(yearId,classId,id)}/>}</TimetableRead>}
+      attendanceDate={attendanceDate} clearAttendanceDate={clearAttendanceDate}
+      goBack={()=>navigate(report.classroom.yearId)} openStudent={id=>navigate(report.classroom.yearId,classId,id)}/>}</TimetableRead>}
  </main>;
 }

@@ -116,10 +116,21 @@ for(const role of roles){
             row.status=response?.status();
             expect(row.status,"advertised route must return a real document").toBe(200);
             const requested=new URL(target.href,localOrigin);
-            await expect(page).toHaveURL(url=>url.pathname===requested.pathname,{timeout:20_000});
+            // The legacy administrator attendance route intentionally redirects to
+            // the read-only class monitor. Wait for its actual destination, not
+            // the transient streamed redirect document.
+            const attendanceAlias=role.persona==="admin"&&requested.pathname===root+"/more/attendance";
+            const finalPath=attendanceAlias?root+"/more/oversight":requested.pathname;
+            await expect(page).toHaveURL(url=>url.pathname===finalPath,{timeout:30_000});
             const main=page.locator("main.school-content,main.public-page");
             await expect(main).toBeVisible({timeout:30_000});
-            await expect(main.locator('[data-async-state="loading"]')).toHaveCount(0,{timeout:30_000});
+            if(finalPath===root+"/more/oversight"&&!requested.searchParams.has("class")){
+              // Fixtures have real classes. This proves the dependent years ->
+              // classes reads finished, even when the loading shell briefly clears.
+              await expect(main.getByRole("button",{name:/QA_A/})).toBeVisible({timeout:30_000});
+              expect(row.api.some(read=>read.path==="/api/v1/school/monitor/classes"&&read.status===200)).toBe(true);
+            }
+            await expect(main.locator('.school-route-loading,[data-async-state="loading"]')).toHaveCount(0,{timeout:30_000});
             await expect.poll(()=>pending.size,{timeout:30_000,message:"await in-flight protected API requests"}).toBe(0);
             const snapshot=await main.evaluate(el=>{
               const visible=(node:Element)=>node.getClientRects().length>0&&getComputedStyle(node).visibility!=="hidden";
@@ -136,8 +147,9 @@ for(const role of roles){
             row.finalUrl=relative(page.url());
             expect(snapshot.headings.length+snapshot.controls.length+snapshot.asyncStates.length,"destination must expose meaningful content").toBeGreaterThan(0);
             expect(snapshot.asyncStates.filter(state=>["error","forbidden","offline","loading"].includes(state)),"advertised destination has a blocking error").toEqual([]);
+            expect(new URL(page.url()).pathname,"settled destination").toBe(finalPath);
             for(const [key,value] of requested.searchParams){
-              if(["returnChild","child","student"].includes(key))expect(new URL(page.url()).searchParams.get(key),key+" context").toBe(value);
+              if(["returnChild","child","student"].includes(key)||(attendanceAlias&&["class","date"].includes(key)))expect(new URL(page.url()).searchParams.get(key),key+" context").toBe(value);
             }
             expect(row.api.filter(read=>read.status>=500),"server errors while opening destination").toEqual([]);
             expect(errors,"uncaught client errors").toEqual([]);

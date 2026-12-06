@@ -97,6 +97,12 @@ try{
     await run("pnpm",["qa:web","--project=chromium","ui-performance.spec.ts"],{...env,QA_PERFORMANCE_NETWORK:network});
     verifyApplicationTls();
   }
+  // Preserve identical benchmark measurements; candidate-only functional
+  // diagnostic compares the exact failing WebKit direct Security interaction.
+  if(process.env.QA_PERFORMANCE_BASELINE!=="1"){
+    await run("pnpm",["qa:web","--project=webkit","ui-more-back.spec.ts","--grep","direct visit: /ar/account/security"]);
+    verifyApplicationTls();
+  }
 }finally{
   if(next?.pid){try{process.kill(-next.pid,"SIGTERM");}catch{ /* Already stopped. */ }}
   if(proxy){proxy.closeAllConnections();await new Promise(resolve=>proxy.close(resolve));}

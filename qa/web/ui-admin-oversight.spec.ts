@@ -91,3 +91,46 @@ test("Admin sees only announced exams for selected class; another class and teac
   await expect(page.getByRole("button",{name:"Prüfung hinzufügen"})).toHaveCount(0);
  }finally{await school.close();}
 });
+
+
+test("Administrator attendance shortcut keeps its day through class selection, reload and return",async({page,context})=>{
+ test.setTimeout(120_000);
+ const school=schoolFixtures();
+ try{
+  await school.seed();
+  const admin=await school.bearer("admin","admin"),teacher=await school.bearer("teacher","teacher");
+  const {apple}=await setUpCalendar(school,admin);
+  const day=clock.nextMonth+"-11",otherDay=clock.nextMonth+"-12";
+  for(const date of [day,otherDay]){
+   const path=`/attendance/classes/${apple.id}/days/${date}`;
+   const command=(name:string)=>({method:"POST" as const,token:teacher,persona:"teacher" as const,key:school.run+".monitor."+date+"."+name});
+   const sheet=(await fixtureApi(school,path+"/open",{...command("open"),body:{},status:[200,201]})).payload.data;
+   if(sheet.state!=="approved"){
+    await fixtureApi(school,`/attendance/sheets/${sheet.id}/mark-present`,{...command("mark"),body:{rows:sheet.rows.map((row:{id:string;revision:number})=>({rowId:row.id,revision:row.revision}))}});
+    const fresh=(await fixtureApi(school,path,{token:teacher})).payload.data;
+    await fixtureApi(school,`/attendance/sheets/${sheet.id}/approve`,{...command("approve"),body:{approvalRevision:fresh.approvalRevision,expectedRows:fresh.rows.map((row:{id:string;revision:number})=>({rowId:row.id,revision:row.revision}))}});
+   }
+  }
+  await signInAdmin(context,admin);
+  await page.goto("/de/school/more/attendance?date="+day);
+  await expect(page).toHaveURL("/de/school/more/oversight?date="+day);
+  await page.getByRole("button",{name:new RegExp(apple.code)}).click();
+  const dateLabel=(date:string)=>new Intl.DateTimeFormat("de-DE",{day:"2-digit",month:"short",year:"numeric",timeZone:"UTC"}).format(new Date(date+"T12:00:00Z"));
+  const section=page.locator('section[aria-live="polite"]').filter({has:page.getByRole("heading",{name:"Anwesenheit",exact:true})});
+  await expect(section).toBeVisible();
+  await expect(section.locator("article").filter({hasText:dateLabel(day)})).toHaveCount(2);
+  await expect(section.locator("article").filter({hasText:dateLabel(otherDay)})).toHaveCount(0);
+  expect(new URL(page.url()).searchParams.get("class")).toBe(apple.id);
+  expect(new URL(page.url()).searchParams.get("date")).toBe(day);
+  await page.reload();
+  await expect(section.locator("article").filter({hasText:dateLabel(day)})).toHaveCount(2);
+  await expect(section.locator("article").filter({hasText:dateLabel(otherDay)})).toHaveCount(0);
+  await page.getByRole("button",{name:"Zurück zu Klassen"}).click();
+  expect(new URL(page.url()).searchParams.get("date")).toBe(day);
+  await page.getByRole("button",{name:new RegExp(apple.code)}).click();
+  await expect(section.locator("article").filter({hasText:dateLabel(day)})).toHaveCount(2);
+  await section.getByRole("button",{name:"Alle Tage"}).click();
+  await expect(section.locator("article").filter({hasText:dateLabel(otherDay)})).toHaveCount(2);
+  await expect(page).toHaveURL(url=>!url.searchParams.has("date")&&url.searchParams.get("class")===apple.id);
+ }finally{await school.close();}
+});
