@@ -4,6 +4,7 @@ import {resolve,relative} from "node:path";
 import {schoolFixtures} from "../fixtures/school";
 import {setUpCalendar} from "../fixtures/calendar";
 import {schoolClock} from "../fixtures/clock";
+import {fixtureApi} from "../support/api";
 import {fixtureEmail} from "../support/target";
 
 // Only synthetic credentials for the disposable test APK. Never include a
@@ -21,21 +22,36 @@ async function main(){
 const school=schoolFixtures();
 try{
   const ids=await school.seed();
-  for(const name of ["ahmed","omar","other","revoked","admin","admin-two","teacher","dual-role","guardian-de","guardian-ar"]){
+  for(const name of ["ahmed","omar","other","revoked","admin","admin-two","supervisor","teacher","dual-role","guardian-de","guardian-ar"]){
     assert.match(ids[name]??"",/^[0-9a-f-]{36}$/);
   }
-  const emails=Object.fromEntries(["admin","admin-two","teacher","dual-role","guardian-de","guardian-ar"].map(name=>[name,fixtureEmail(school.run,name)]));
+  const emails=Object.fromEntries(["admin","admin-two","supervisor","teacher","dual-role","guardian-de","guardian-ar"].map(name=>[name,fixtureEmail(school.run,name)]));
   // Configure the calendar using the normal authorized application commands.
   // This executes after the actual local web API and Auth proxy are healthy.
   const admin=await school.bearer("admin","admin");
-  const {apple}=await setUpCalendar(school,admin);
+  const {apple,berry}=await setUpCalendar(school,admin);
   assert.match(apple.id,/^[0-9a-f-]{36}$/);
   const factor=JSON.parse(await readFile(new URL(`../.env.totp-${school.run}-admin`,import.meta.url),"utf8"));
   const expected=await school.localMfa("admin");
   assert.equal(factor.id,expected.factorId);
   assert.ok(typeof factor.secret==="string"&&/^[A-Z2-7]+$/.test(factor.secret),"Invalid synthetic TOTP seed");
+  // A separate day leaves the live teacher/guardian mutation journey untouched.
+  const day=schoolClock.holiday;
+  const teacher=await school.bearer("teacher","teacher"),otherTeacher=await school.bearer("teacher-other","teacher");
+  const command=(name:string,token=teacher)=>({method:"POST" as const,token,persona:"teacher" as const,key:school.run+".native-monitor."+name});
+  const path=`/attendance/classes/${apple.id}/days/${day}`;
+  const opened=(await fixtureApi(school,path+"/open",{...command("open"),body:{},status:[200,201]})).payload.data;
+  assert.equal(opened.state,"open");
+  await fixtureApi(school,`/attendance/sheets/${opened.id}/mark-present`,{...command("mark"),body:{rows:opened.rows.map((row:{id:string;revision:number})=>({rowId:row.id,revision:row.revision}))}});
+  const fresh=(await fixtureApi(school,path,{token:teacher})).payload.data;
+  const approved=(await fixtureApi(school,`/attendance/sheets/${opened.id}/approve`,{...command("approve"),body:{approvalRevision:fresh.approvalRevision,expectedRows:fresh.rows.map((row:{id:string;revision:number})=>({rowId:row.id,revision:row.revision}))}})).payload.data;
+  assert.equal(approved.state,"approved");
+  assert.equal(approved.rows.length,2);
+  const draft=(await fixtureApi(school,`/attendance/classes/${berry.id}/days/${day}/open`,{...command("other-open",otherTeacher),body:{},status:[200,201]})).payload.data;
+  assert.equal(draft.state,"open");
   await writeFile(output,JSON.stringify({emails,password:school.password,ids,
-    rootMfa:{id:factor.id,secret:factor.secret},attendance:{classId:apple.id,date:schoolClock.day}}),{flag:"wx",mode:0o600});
+    rootMfa:{id:factor.id,secret:factor.secret},attendance:{classId:apple.id,date:schoolClock.day},
+    monitorAttendance:{date:day,classId:apple.id,otherClassId:berry.id,rowId:approved.rows[0].id,names:approved.rows.map((row:{displayName:string})=>row.displayName)}}),{flag:"wx",mode:0o600});
   console.log("Seeded native synthetic identities, assigned class and teaching day");
 }finally{await school.close();}
 }

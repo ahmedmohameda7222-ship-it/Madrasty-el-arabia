@@ -14,6 +14,7 @@ import de.madrasty.app.attendance.AttendanceDraftStore
 import de.madrasty.app.attendance.DailySheetScreen
 import de.madrasty.app.attendance.FamilyExcuseScreen
 import de.madrasty.app.attendance.AttendanceHistoryScreen
+import de.madrasty.app.attendance.SupervisorAttendanceScreen
 import de.madrasty.app.identity.AuthRepository
 import de.madrasty.app.identity.HttpFailure
 import de.madrasty.app.identity.IdentityScreen
@@ -347,6 +348,82 @@ class AuthenticatedJourneyTest {
             assertEquals(date,entries.getJSONObject(0).getString("schoolDate"))
             assertEquals("absent_excused",entries.getJSONObject(0).getString("status"))
             signOut()
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(45_000){!model.pending}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
+    @Test fun supervisorAttendanceShowsOnlyApprovedRecordsAndNoPrivateActions(){
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        val fixtureData=fixture.getJSONObject("monitorAttendance")
+        val classroom=fixtureData.getString("classId")
+        val other=fixtureData.getString("otherClassId")
+        val date=fixtureData.getString("date")
+        val row=fixtureData.getString("rowId")
+        val names=fixtureData.getJSONArray("names")
+        val direct=mutableStateOf(false)
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        try{
+            compose.setContent {
+                InterfaceLanguageProvider("de",{}) {
+                    SchoolTheme(darkMode=false) {
+                        Surface {
+                            if(model.session?.assurance=="aal2"){
+                                if(direct.value)AttendanceHistoryScreen(model,null,classroom,row,{_,_->},{},{},initialDate=date)
+                                else SupervisorAttendanceScreen(model,initialClass=classroom,initialDate=date,close={})
+                            }
+                        }
+                    }
+                }
+            }
+            instrumentation.runOnMainSync{model.signIn(email("supervisor"),password)}
+            compose.waitUntil(45_000){!model.pending}
+            assertEquals(Persona.Admin,model.session?.actor?.persona)
+            assertEquals("aal1",model.session?.assurance)
+            instrumentation.runOnMainSync{model.enrollFactor()}
+            compose.waitUntil(45_000){!model.pending}
+            val factor=checkNotNull(model.enrollment)
+            instrumentation.runOnMainSync{model.verifyFactor(factor.id,totp(factor.secret))}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure)
+            assertEquals("aal2",model.session?.assurance)
+            fun assertApprovedOnly(){
+                waitForText("Anwesenheitsverlauf")
+                for(i in 0 until names.length()){
+                    val name=names.getString(i)
+                    compose.waitUntil(30_000){compose.onAllNodesWithText(name,substring=true).fetchSemanticsNodes().isNotEmpty()}
+                    compose.onNodeWithText(name,substring=true).performScrollTo().assertIsDisplayed()
+                }
+                compose.onNodeWithText("Bestätigung und Korrekturen").assertDoesNotExist()
+                compose.onNodeWithText("Listen zur Freigabe").assertDoesNotExist()
+                compose.onNodeWithText("Anwesenheit freigeben").assertDoesNotExist()
+                compose.onNodeWithText("Anwesenheitsliste öffnen").assertDoesNotExist()
+            }
+            assertApprovedOnly()
+            runBlocking{
+                denied(403){model.schoolRequest("/attendance/rows/$row/history")}
+                denied(403){model.schoolRequest("/attendance/sheets?date=$date")}
+                denied(403){model.schoolRequest("/attendance/classes/$other/days/$date")}
+                assertEquals(0,array(model.schoolRequest("/attendance/history?classId=$other&from=$date&to=$date")).length())
+            }
+            compose.onNode(hasClickAction() and hasText("Zurück",substring=false)).performScrollTo().performClick()
+            waitForText("Anwesenheit prüfen")
+            val otherClass=compose.onNode(hasClickAction() and hasText("Klasse B",substring=true))
+            otherClass.performScrollTo().assertIsDisplayed().performClick()
+            waitForText("Noch keine bestätigte Anwesenheit")
+            compose.onNodeWithText("Noch keine bestätigte Anwesenheit").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Listen zur Freigabe").assertDoesNotExist()
+            compose.onNodeWithText("Anwesenheitsentwurf").assertDoesNotExist()
+            instrumentation.runOnMainSync{direct.value=true}
+            assertApprovedOnly()
         }finally{
             if(model.session!=null){
                 instrumentation.runOnMainSync{model.signOut(false)}

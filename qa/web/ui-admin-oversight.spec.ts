@@ -134,3 +134,46 @@ test("Administrator attendance shortcut keeps its day through class selection, r
   await expect(page).toHaveURL(url=>!url.searchParams.has("date")&&url.searchParams.get("class")===apple.id);
  }finally{await school.close();}
 });
+
+
+test("Approved attendance history is read-only for a supervisor, including a direct row URL",async({page,context})=>{
+ test.setTimeout(120_000);
+ const school=schoolFixtures();
+ try{
+  await school.seed();
+  const admin=await school.bearer("admin","admin"),teacher=await school.bearer("teacher","teacher");
+  const supervisor=await school.bearer("supervisor","admin");
+  const {apple}=await setUpCalendar(school,admin);
+  const day=clock.nextMonth+"-13",path=`/attendance/classes/${apple.id}/days/${day}`;
+  const command=(name:string)=>({method:"POST" as const,token:teacher,persona:"teacher" as const,key:school.run+".history-supervision."+name});
+  const sheet=(await fixtureApi(school,path+"/open",{...command("open"),body:{},status:[200,201]})).payload.data;
+  if(sheet.state!=="approved"){
+   await fixtureApi(school,`/attendance/sheets/${sheet.id}/mark-present`,{...command("mark"),body:{rows:sheet.rows.map((row:{id:string;revision:number})=>({rowId:row.id,revision:row.revision}))}});
+   const fresh=(await fixtureApi(school,path,{token:teacher})).payload.data;
+   await fixtureApi(school,`/attendance/sheets/${sheet.id}/approve`,{...command("approve"),body:{approvalRevision:fresh.approvalRevision,expectedRows:fresh.rows.map((row:{id:string;revision:number})=>({rowId:row.id,revision:row.revision}))}});
+  }
+  const history=(await fixtureApi(school,`/attendance/history?classId=${apple.id}&from=${day}&to=${day}`,{token:supervisor,persona:"admin"})).payload.data;
+  expect(history).toHaveLength(2);
+  const row=history[0];
+  await fixtureApi(school,`/attendance/rows/${row.id}/history`,{token:supervisor,persona:"admin",status:403});
+  await signInAdmin(context,supervisor);
+  const url=`/de/school/more/attendance/history?class=${apple.id}&from=${day}&to=${day}`;
+  const privateReads:string[]=[];
+  page.on("request",request=>{if(/\/api\/v1\/attendance\/rows\//.test(new URL(request.url()).pathname))privateReads.push(new URL(request.url()).pathname);});
+  for(const entry of [url,url+"&row="+row.id]){
+   await page.goto(entry);
+   await expect(page.getByRole("heading",{name:"Anwesenheitsverlauf"})).toBeVisible();
+   for(const record of history)await expect(page.getByText(record.studentName,{exact:true})).toBeVisible({timeout:30_000});
+   await expect(page.getByRole("button",{name:"Bestätigung und Korrekturen"})).toHaveCount(0);
+   await expect(page.getByRole("button",{name:"Anwesenheitsstatus korrigieren"})).toHaveCount(0);
+  }
+  expect(privateReads).toEqual([]);
+  // The actual assigned teacher still has the permitted detail workflow.
+  await signInAdmin(context,teacher);
+  await page.goto(url);
+  const details=page.getByRole("button",{name:"Bestätigung und Korrekturen"});
+  await expect(details).toHaveCount(2,{timeout:30_000});
+  await details.first().click();
+  await expect(page.getByText("Ursprüngliche Bestätigung",{exact:true})).toBeVisible({timeout:30_000});
+ }finally{await school.close();}
+});
