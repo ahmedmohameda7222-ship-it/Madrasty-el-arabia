@@ -119,10 +119,24 @@ test("private photo and voice: actual signed HTTPS upload, finalization, message
       if(entry.kind==="voice")assert.equal(digest(bytes),digest(entry.bytes));
       else {assert.equal(bytes[0],255);assert.equal(bytes[1],216);assert.equal(bytes.at(-2),255);assert.equal(bytes.at(-1),217);}
       const head=await privateRead(media.id,teacher,"teacher","HEAD");
-      assert.equal(head.status,200);assert.equal(head.headers.get("content-length"),String(bytes.length));
+      assert.equal(head.status,200);
+      assert.equal(head.headers.get("media-content-length"),String(bytes.length));
+      const headLength=head.headers.get("content-length");
+      if(headLength!==null)assert.equal(headLength,String(bytes.length));
       assert.equal((await head.arrayBuffer()).byteLength,0);
+      assert.equal(head.headers.get("cache-control"),"private, no-store");
+      assert.equal(head.headers.get("content-type"),entry.mime);
+      const rangedHead=await privateRead(media.id,teacher,"teacher","HEAD","bytes=0-15");
+      assert.equal(rangedHead.status,206);
+      assert.equal(rangedHead.headers.get("content-range"),"bytes 0-15/"+bytes.length);
+      assert.equal(rangedHead.headers.get("media-content-length"),"16");
+      assert.equal((await rangedHead.arrayBuffer()).byteLength,0);
+      const deniedHead=await privateRead(media.id,outsider,"guardian","HEAD");
+      assert.equal(deniedHead.status,404);
+      assert.equal(deniedHead.headers.get("media-content-length"),null);
       const range=await privateRead(media.id,teacher,"teacher","GET","bytes=0-15");
       assert.equal(range.status,206);assert.equal(range.headers.get("content-range"),"bytes 0-15/"+bytes.length);
+      assert.equal(range.headers.get("media-content-length"),"16");
       assert.deepEqual(Buffer.from(await range.arrayBuffer()),bytes.subarray(0,16));
       const outside=await privateRead(media.id,teacher,"teacher","GET","bytes="+bytes.length+"-");
       assert.equal(outside.status,416);await outside.body?.cancel();

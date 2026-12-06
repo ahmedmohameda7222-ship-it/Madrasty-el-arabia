@@ -14,12 +14,14 @@ test("all fixture principals and both dual-role personas have separate obligatio
   assert.equal(routeAuditCases.length,13);
   assert.equal(new Set(routeAuditCases.map(routeCaseKey)).size,13);
   assert.deepEqual(routeAuditCases.filter(entry=>entry.actor==="dual-role").map(entry=>entry.persona).sort(),["guardian","teacher"]);
-  const batches=["primary","delegated","teachers","guardians"].flatMap(routeCasesForBatch);
+  const batches=["primary","delegated","teachers","guardians","guardian-two-children"].flatMap(routeCasesForBatch);
+  assert.deepEqual(routeCasesForBatch("guardian-two-children").map(routeCaseKey),["guardian-ar:guardian:de"]);
   assert.deepEqual(batches.map(routeCaseKey).sort(),routeAuditCases.map(routeCaseKey).sort());
   assert.throws(()=>routeCasesForBatch("wrong"),/Unknown route audit batch/);
 });
 test("primary roles alone never close principal coverage and header scope is retained",()=>{
-  const result=observedAudit(routeCasesForBatch("primary").map(evidence),head);
+  const principalCases=["primary","guardian-two-children"].flatMap(routeCasesForBatch);
+  const result=observedAudit(principalCases.map(evidence),head);
   assert.equal(result.summary.completeCases.length,3);
   assert.equal(result.summary.missingCases.length,10);
   assert.equal(result.summary.principalCoverageComplete,false);

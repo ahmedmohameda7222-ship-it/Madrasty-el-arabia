@@ -1,6 +1,15 @@
 # Production readiness execution ledger — 2026-12-05
 
-Status: IN PROGRESS; P0 ACTIVE; P1–P9 PARKED; NOT MERGE READY. Owner-supplied IMPLEMENTATION_PLAN.md is the governing plan; this is evidence, not a replacement plan.
+Status: Reduced-scope final delivery. The owner's reduced scope supersedes the earlier phase gates. Exact-candidate CI is recorded in [PR #36 checks](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/pull/36/checks). Squash merge requires owner approval.
+
+## Reduced-scope delivery checkpoint
+
+- Starting revision `db57219bb45651d9e1bf631bd82e6468c1e15a3a`: [Prelaunch](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/actions/runs/47691270109) 18/19, [Performance](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/actions/runs/47691270116) 11/13 and [UI Remediation](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/actions/runs/47691270150) 4/4. The native runner verified 8/8 real authenticated Android journeys before media acceptance failed. The route aggregate recorded 305 successful observations across a run with 12/13 complete principal cases.
+- Private-media acceptance exposed Next.js 16.4.6 stripping the handler-supplied framing header. The shared thread/report handler now publishes the exact authorized length as `Media-Content-Length`. Hosted checks verify full and ranged HEAD metadata and no body, real byte integrity, range responses and authorization. The private cache policy and storage flow are unchanged.
+- The two-child guardian runs on a dedicated hosted runner with the existing 600-second case budget. All 13 principal obligations, both child scopes, each advertised action and exact-HEAD aggregation remain required.
+- Bounded acceptance uses the existing [functional evidence](production-readiness-functional-evidence.md) and [performance report](production-readiness-performance.md). Evidence includes authenticated sessions and contextual Back; guardian relationship access and revocation; academic publication, attendance and excuses; scoped payments and receipts; chat; calendar publishing and guardian readback; Chromium installed-worker recovery; and browser/Compose layout fixtures. Results apply to the roles, platforms and revisions recorded in those reports. Passing performance regression checks and successful paired production fixture runs cover measured scenarios.
+- Post-merge backlog: physical iPhone and Android smoke tests, including media picker and audio playback, offline/background restoration and theme in real device settings. Follow up on less-used moderation, enrollment-stop and payment variants and device/network performance beyond the measured samples. Route observations cover visible destinations and controls. Mutation evidence is listed separately in the functional report.
+
 
 - Baseline main verified: 36bd7ba7266796cd5ca765b22e24f76a0581ec41.
 - Branch: feat/production-readiness-native-experience. No merge or production deployment authorized.

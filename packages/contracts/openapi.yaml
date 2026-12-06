@@ -3507,6 +3507,9 @@ paths:
         '200':
           description: Whole media object
           headers:
+            Media-Content-Length:
+              description: Number of bytes in the selected response content, or in the equivalent GET for HEAD.
+              schema: { type: integer, minimum: 1 }
             Cache-Control:
               schema: { type: string, const: 'private, no-store' }
             Accept-Ranges:
@@ -3519,6 +3522,9 @@ paths:
         '206':
           description: Single byte range
           headers:
+            Media-Content-Length:
+              description: Number of bytes in the selected response content, or in the equivalent GET for HEAD.
+              schema: { type: integer, minimum: 1 }
             Cache-Control:
               schema: { type: string, const: 'private, no-store' }
             Accept-Ranges:
@@ -3553,6 +3559,9 @@ paths:
         '200':
           description: Whole media object
           headers:
+            Media-Content-Length:
+              description: Number of bytes in the selected response content, or in the equivalent GET for HEAD.
+              schema: { type: integer, minimum: 1 }
             Cache-Control:
               schema: { type: string, const: 'private, no-store' }
             Accept-Ranges:
@@ -3560,6 +3569,9 @@ paths:
         '206':
           description: Single byte range
           headers:
+            Media-Content-Length:
+              description: Number of bytes in the selected response content, or in the equivalent GET for HEAD.
+              schema: { type: integer, minimum: 1 }
             Cache-Control:
               schema: { type: string, const: 'private, no-store' }
             Accept-Ranges:
@@ -3590,6 +3602,9 @@ paths:
         '200':
           description: Whole media object
           headers:
+            Media-Content-Length:
+              description: Number of bytes in the selected response content, or in the equivalent GET for HEAD.
+              schema: { type: integer, minimum: 1 }
             Cache-Control:
               schema: { type: string, const: 'private, no-store' }
             Accept-Ranges:
@@ -3602,6 +3617,9 @@ paths:
         '206':
           description: Single byte range
           headers:
+            Media-Content-Length:
+              description: Number of bytes in the selected response content, or in the equivalent GET for HEAD.
+              schema: { type: integer, minimum: 1 }
             Cache-Control:
               schema: { type: string, const: 'private, no-store' }
             Accept-Ranges:
@@ -3636,6 +3654,9 @@ paths:
         '200':
           description: Whole media object
           headers:
+            Media-Content-Length:
+              description: Number of bytes in the selected response content, or in the equivalent GET for HEAD.
+              schema: { type: integer, minimum: 1 }
             Cache-Control:
               schema: { type: string, const: 'private, no-store' }
             Accept-Ranges:
@@ -3643,6 +3664,9 @@ paths:
         '206':
           description: Single byte range
           headers:
+            Media-Content-Length:
+              description: Number of bytes in the selected response content, or in the equivalent GET for HEAD.
+              schema: { type: integer, minimum: 1 }
             Cache-Control:
               schema: { type: string, const: 'private, no-store' }
             Accept-Ranges:

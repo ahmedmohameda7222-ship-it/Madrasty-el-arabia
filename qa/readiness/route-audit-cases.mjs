@@ -3,7 +3,7 @@
 export const routeAuditCases=Object.freeze([
   {actor:"admin",persona:"admin",locale:"ar",batch:"primary",navCount:5},
   {actor:"teacher",persona:"teacher",locale:"de",batch:"primary",navCount:5},
-  {actor:"guardian-ar",persona:"guardian",locale:"de",batch:"primary",navCount:5,children:2},
+  {actor:"guardian-ar",persona:"guardian",locale:"de",batch:"guardian-two-children",navCount:5,children:2},
   {actor:"admin-two",persona:"admin",locale:"de",batch:"delegated",navCount:5},
   {actor:"office",persona:"admin",locale:"de",batch:"delegated",navCount:5},
   {actor:"finance",persona:"admin",locale:"de",batch:"delegated",navCount:4},
