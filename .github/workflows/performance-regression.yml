@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "24"
       - name: Run performance contract regressions
-        run: node --test qa/performance/*.test.mjs qa/offline-navigation.test.mjs qa/offline-recovery.test.mjs
+        run: node --test qa/performance/*.test.mjs qa/readiness/*.test.mjs qa/offline-navigation.test.mjs qa/offline-recovery.test.mjs
       - name: Install pinned dependencies
         run: |
           npm install --global pnpm@11.25.0
@@ -217,12 +217,21 @@ jobs:
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
           pnpm qa:web --project=chromium ui-readiness-routes.spec.ts ui-delegated-admin.spec.ts
+      - name: Export observed action matrix without inferring acceptance
+        if: always()
+        shell: bash
+        run: |
+          if compgen -G 'qa-artifacts/readiness/routes-*.json' > /dev/null; then
+            node qa/readiness/observed-audit.mjs
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: readiness-observed-role-routes
           path: |
             qa-artifacts/readiness/routes-*.json
+            qa-artifacts/readiness/observed-actions.tsv
+            qa-artifacts/readiness/observed-summary.json
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/**/error-context.md
           if-no-files-found: warn
 
