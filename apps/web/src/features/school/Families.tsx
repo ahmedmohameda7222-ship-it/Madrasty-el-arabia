@@ -19,7 +19,7 @@ import { GuardianInviteManager } from "@/features/identity/GuardianInviteManager
 import { NewFamilyForm, AddFamilyChildForm, relationNames } from "./NewFamily";
 import { FamilyGroupList, FamilyGroupProfile } from "./FamilyGroups";
 import { Icon } from "@/ui/Icon";
-import { readDirectorySearch, writeDirectorySearch } from "./directory-filter-state";
+import { readDirectorySearch, writeDirectorySearch, directoryDestination, guardianRelationshipDestination, directoryBackTarget } from "./directory-filter-state";
 
 const copy = {
   ar: {
@@ -87,6 +87,7 @@ export function Families({locale,access}:{locale:Locale;access:FamilyAccess}){
  const guardian=recordId.safeParse(search.get("guardian")).data,student=recordId.safeParse(search.get("student")).data;
  const group=recordId.safeParse(search.get("family")).data,fromFamily=recordId.safeParse(search.get("fromFamily")).data;
  const initialLink=recordId.safeParse(search.get("link")).data,forStudent=recordId.safeParse(search.get("forStudent")).data;
+ const returnStudent=recordId.safeParse(search.get("returnStudent")).data;
  const creating=["family","guardian","student"].includes(search.get("add")??"");
  const mode:Mode=guardian||group||forStudent||["guardians","legacy"].includes(search.get("view")??"")?"guardians":"students";
  const target=creating?undefined:mode==="students"?student:guardian;
@@ -96,20 +97,20 @@ export function Families({locale,access}:{locale:Locale;access:FamilyAccess}){
  const [menu,setMenu]=useState(false);
  function go(patch:Record<string,string|undefined>,replace=false){
    const url=new URL(window.location.href);
-   for(const key of ["guardian","student","family","link","add","view","forStudent","fromFamily","familyAction"])url.searchParams.delete(key);
-   for(const [key,value] of Object.entries(patch))if(value)url.searchParams.set(key,value);
+   url.search=directoryDestination(url.searchParams,patch).toString();
    (replace?window.history.replaceState:window.history.pushState).call(window.history,null,"",url);
    setMenu(false);
    document.querySelector(".school-content")?.scrollTo(0,0);
  }
  const list=(next:Mode,legacyView=false)=>go({view:next==="students"?"students":legacyView?"legacy":"guardians"});
  const openGroup=(id:string)=>go({view:"guardians",family:id,familyAction:action==="student"?"child":action});
- const openPerson=(kind:Mode,id:string,replace=false)=>go({view:kind,guardian:kind==="guardians"?id:undefined,student:kind==="students"?id:undefined,forStudent:kind==="guardians"?forStudent:undefined,fromFamily:group??fromFamily},replace);
- const back=()=>fromFamily?openGroup(fromFamily):list(mode,legacy||Boolean(guardian&&!group));
+ const openPerson=(kind:Mode,id:string,replace=false)=>go({view:kind,guardian:kind==="guardians"?id:undefined,student:kind==="students"?id:undefined,forStudent:kind==="guardians"?forStudent:undefined,fromFamily:group??fromFamily,returnStudent:kind==="guardians"&&id===guardian?returnStudent:undefined},replace);
+ const back=()=>go(directoryBackTarget({mode,legacy,guardian,group,fromFamily,returnStudent}));
+ const relationshipHref=(studentId:string,guardianId:string,linkId:string)=>`/${locale}/school/students?${guardianRelationshipDestination(new URLSearchParams(search.toString()),studentId,guardianId,linkId,fromFamily)}`;
  const backButton=<button type="button" className="family-back plain-button" onClick={back}><Icon name="back"/>{ar?"رجوع":"Zurück"}</button>;
  if(creating)return <div className="family-workspace">{backButton}<NewFamilyForm locale={locale} financeIssue={access.financeIssue} cancel={()=>list("guardians")} saved={(id,familyId)=>{overview.retry();if(familyId)go({view:"guardians",family:familyId},true);else openPerson("guardians",id,true);}}/></div>;
  if(group&&!target)return <div className="family-workspace">{backButton}<FamilyGroupProfile key={group} locale={locale} id={group} financeIssue={access.financeIssue} initialAction={action} openPerson={(kind,id)=>openPerson(kind,id)}/></div>;
- if(target)return <div className="family-workspace">{backButton}<RecordEditor locale={locale} mode={mode} target={target} key={mode+":"+target+":"+(forStudent??"")} initialLink={initialLink} forStudent={forStudent} access={access} saved={id=>{openPerson(mode,id,true);overview.retry();}}/></div>;
+ if(target)return <div className="family-workspace">{backButton}<RecordEditor locale={locale} mode={mode} target={target} key={mode+":"+target+":"+(forStudent??"")} initialLink={initialLink} forStudent={forStudent} access={access} relationshipHref={relationshipHref} saved={id=>{openPerson(mode,id,true);overview.retry();}}/></div>;
  return <div className="family-workspace">
    <header className="family-workspace-heading"><h1>{ar?"الطلاب والأسر":"Schüler und Familien"}</h1>
      <button className="family-primary-icon" type="button" aria-label={ar?"إضافة":"Hinzufügen"} aria-expanded={menu} onClick={()=>setMenu(v=>!v)}><Icon name={menu?"close":"plus"}/></button>
@@ -155,8 +156,9 @@ function RecordPicker({locale,mode,select,persistSearch=false,ungrouped=false}:{
 }
 
 const recordSchema = z.union([studentDetailSchema, guardianDetailSchema]);
-function RecordEditor({ locale, mode, target, initialLink, forStudent, saved,access }: {
+function RecordEditor({ locale, mode, target, initialLink, forStudent, saved,access,relationshipHref }: {
   locale: Locale; mode: Mode; target: string; initialLink?:string; forStudent?:string; saved: (id: string) => void; access:FamilyAccess;
+  relationshipHref:(studentId:string,guardianId:string,linkId:string)=>string;
 }) {
   const reload = useRead(target === "new" ? null : `/school/${mode}/${target}`, recordSchema);
   const text = copy[locale];
@@ -171,7 +173,7 @@ function RecordEditor({ locale, mode, target, initialLink, forStudent, saved,acc
       {reload.data?.familyGroups?.length?<section className="auth-form"><h2>{text.family}</h2><ul className="group-list family-list">{reload.data.familyGroups.map(f=><li key={f.id}><Link className="family-list-row" href={`/${locale}/school/students?view=guardians&family=${f.id}`}><span><bdi>{f.displayName}</bdi></span><Icon name="chevron"/></Link></li>)}</ul></section>:null}
       {reload.data && "studentNumber" in reload.data && <section className="auth-form">
         <h2>{text.adult}</h2>
-        <ul className="group-list family-list">{reload.data.guardianRelationships?.map(l=><li key={l.id}><Link className="family-list-row" href={`/${locale}/school/students?view=guardians&guardian=${l.guardianId}&link=${l.id}`}><span className="family-row-label"><strong><bdi>{l.guardianName}</bdi></strong><small>{relationNames[locale][l.relationship??"unspecified"]} · {text[l.state]}</small></span><Icon name="chevron"/></Link></li>)}</ul>
+        <ul className="group-list family-list">{reload.data.guardianRelationships?.map(l=><li key={l.id}><Link className="family-list-row" href={relationshipHref(target,l.guardianId,l.id)}><span className="family-row-label"><strong><bdi>{l.guardianName}</bdi></strong><small>{relationNames[locale][l.relationship??"unspecified"]} · {text[l.state]}</small></span><Icon name="chevron"/></Link></li>)}</ul>
         <div className="family-profile-actions">
         <Link className="plain-button" href={`/${locale}/school/students?view=guardians&forStudent=${target}`}>
           {locale === "ar" ? "اربط بولي أمر" : "Sorgeberechtigte zuordnen"}

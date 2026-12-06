@@ -193,3 +193,22 @@ Actual downloaded artifacts 15998333376 (baseline 36bd7ba7) and 15998314567 (can
 | Third API median (18 each) | 12.5 ms | 10 ms |
 
 The candidate is more reliable in this sample; ordinary median and API latency improved, but throttled median worsened. Many candidate samples cluster around 820–850 ms even for More with zero API requests and URL commit in 36–57 ms. This suggests polling quantization, but does not prove that the underlying route is ready sooner. Add parallel browser-monotonic frame measurements: observed active link, first unblocked DOM frame, final unblocked frame, number of blocking transitions, collection time. These remain DOM proxies, not actual paint/physical touch latency. Retain the host-clock navigation measurements, test assertions, API counts, and old baseline-comparison rules. Use the same probe on both revisions. No performance acceptance claim.
+
+
+## Exact e6bf6a939f441d95dee53503b3669a4659a6bbcc paired production comparison
+
+Performance run 47682599370, jobs 146186860637 (baseline) and 146186860344 (candidate), both successful. Downloaded artifacts 16001647076 and 16001747689: all seven JSON files per archive confirm the expected checkout (baseline 36bd7ba7266796cd5ca765b22e24f76a0581ec41, candidate e6bf6a9) and identical e6bf6a9 measurement harness. Environment: isolated synthetic QA (Next production, verified TLS), Chromium 390px. Baseline 51/60 navigation samples; Admin Students → Messages under throttling failed after 30,048 ms, remaining nine samples in that role/network sequence not attempted. Candidate 60/60, zero failed navigation; neither reports uncaught browser errors. Both have 54 API samples.
+
+| Metric | Baseline | Candidate |
+|---|---:|---:|
+| Normal matched host navigation p50 (30 pairs) | 106 ms | 87 ms |
+| Normal matched host navigation empirical nearest-rank p95 (30 pairs) | 846 ms | 118 ms |
+| Throttled matched host navigation p50 (21 pairs) | 832 ms | 827 ms |
+| Throttled matched host navigation empirical nearest-rank p95 (21 pairs) | 862 ms | 844 ms |
+| Normal final-ready-frame p50 (16 valid paired observations) | 65.5 ms | 48 ms |
+| Throttled final-ready-frame p50 (19 valid paired observations) | 528 ms | 528 ms |
+| Normal/throttled matched visible-feedback p50 | 14 / 14 ms | 14 / 14 ms |
+| API wall time p50 (54 each) | 12 ms | 9 ms |
+| API wall time empirical nearest-rank p95 (54 each) | 47 ms | 31 ms |
+
+Matched by network, role, tab and iteration; no imputation for failed or missing samples. Frame metrics are DOM-readiness proxies with incomplete normal observations, not paint/physical touch latency. Small heterogeneous samples, separate runners and historical variability preclude broad route-specific p95 guarantees or causal general-speed claims. This exact candidate demonstrates a complete measured transition set, improved normal/API sample medians, but negligible throttled median change. Both report zero long-task duration for matched navigation observations; this does not establish smooth scrolling or absence of expensive rendering elsewhere. P3 remains open for all important nested routes, real hydration/render and Android recomposition/scroll, plus repeated distributions and physical follow-up. Hosted reservation successfully prevented startup blockage on this run; historical port owner remains unproven.

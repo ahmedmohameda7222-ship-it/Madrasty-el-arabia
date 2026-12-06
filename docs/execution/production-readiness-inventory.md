@@ -475,3 +475,8 @@ Artifact [15964955023](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-
 ### Expanded nested route observation — 3b4fe0d
 
 Artifact 15966597729: 83 completed observations (29 admin, 19 teacher, 35 guardian), one guardian route interrupted by the 300s aggregate test deadline. 696 control sightings and 284 GET 200 response sightings. 35/47 normalized page-file patterns and 54/281 API path/method patterns observed in this artifact. Seven newly observed GET operations include account preferences, attendance history, broadcast options, bank, finance pupils, push subscriptions and the dynamic work-queue detail. Historical rows retain their earlier observation provenance; counts for an individual artifact are not a cumulative coverage claim. No mutation acceptance, no claim of completion for interrupted guardian routes. Eight new page patterns reconciled above; explicit pending-target manifest and per-route timing added to the next observer.
+
+
+### Exact e6bf6a9 observation refresh
+
+Run 47682599370, role job 146186860745, downloaded artifact 16002500341: 90 observed routes, zero failed/pending, 747 visible control sightings and 337 API response sightings across admin Arabic, guardian German and teacher German. The summary explicitly disclaims action/mutation acceptance. Keep the durable observed-actions.tsv as runtime observation evidence, not an exhaustive acceptance matrix. Actual new native six-journey acceptance and family browser results are recorded separately in functional-evidence; no unsupported blanket conversion of source rows to accepted.

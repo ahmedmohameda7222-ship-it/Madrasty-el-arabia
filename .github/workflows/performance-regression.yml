@@ -315,5 +315,7 @@ jobs:
           name: readiness-production-comparison-${{ matrix.revision }}
           path: |
             qa-artifacts/performance/
+            qa-artifacts/family/**/*-import-lifecycle.json
+            qa-artifacts/family/**/*-import-failed.png
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/**/error-context.md
           if-no-files-found: warn

@@ -87,3 +87,21 @@ Prelaunch 18/18; domain regression and both production comparison jobs successfu
 - Downloaded and parsed source inventory 15995440150 on 237035c: 47 page files, 466 web and 81 Android production source files; 1,635 web and 835 native lexical action candidates. These are not verified action counts.
 - Downloaded route inventory 15994749871 on 237035c: admin 29/29, teacher 19/19, guardian 42/42, zero pending/failed; 747 control sightings and 334 successful API responses. The observation audit is read-only and does not prove that the controls have been exercised or that every intended route is discoverable.
 - Exact 78cc4b5 native authenticated job 146158012846: 4/4 actual local HTTPS Auth, Compose and API journeys passed, including German login failure/success, child report navigation and logout; encrypted refresh restore and concealed child scope; teacher/dual-persona switch; root/delegated real TOTP and distinct staff management authority. Native mutations across attendance, academics, finance, calendar and communication still need dedicated end-to-end coverage. No physical-device acceptance claim.
+
+
+## Exact e6bf6a939f441d95dee53503b3669a4659a6bbcc — runtime verification
+
+| Gate | Actual evidence |
+|---|---|
+| Prelaunch | 47682599439, 19/19 jobs successful |
+| Native authenticated | 146186860438; downloaded XML artifact 16001758620, 6/6, zero failures/errors/skips |
+| 320dp native instrumentation | 146186860675; downloaded XML artifact 16002181191, 32/32, zero failures/errors/skips; exact clipboard-content and system Back tests passed |
+| Family browsers | Chromium 146186860881 and WebKit 146186860860, each 30/30; actual file selection/upload/mapping/review/commit/reload and guided assignment readback retained |
+| Production comparison | 146186860344 / 146186860637, actual HTTPS production build and restricted DB TLS; see performance |
+| Performance workflow | 47682599370, 9/9 jobs successful |
+| Role route observations | 146186860745, downloaded artifact 16002500341, 90/90, 747 control sightings and 337 API responses; no failed/pending route |
+| UI remediation | 47682599329, two successful jobs at inspection, browser-fixture still active; no complete success claim |
+
+The six XML test cases are germanLoginChildReportBackAndLogoutUseRealApis, encryptedRestoreAndConcealedChildScope, teacherAndDualPersonaUseActualScopedSessions, rootAndDelegatedAdminRequireRealMfaAndDifferentManagementAuthority, nativeAttendanceExcuseAndApprovalPersistAcrossRoles and supervisorAttendanceShowsOnlyApprovedRecordsAndNoPrivateActions. The latter covers published-only academic class/student supervision as well as approved-only attendance, draft/private-action exclusion and Back. These are isolated actual integration results, not a physical-device or all-native-action acceptance.
+
+New student-to-guardian contextual Back and cross-role approval/cancellation/revocation regression is pending runtime on the subsequent revision. Existing all-role observation counts remain read-only coverage. W01–W10 remain partially accepted; native finance/media/calendar mutations, full per-action API evidence, broad localization/accessibility/conflict checks and the final exact-head gate remain open.

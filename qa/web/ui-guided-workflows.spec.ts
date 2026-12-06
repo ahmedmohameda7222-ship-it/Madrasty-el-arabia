@@ -201,3 +201,103 @@ test("legacy primary and subject assignments render the volunteer only once",asy
     await expect(page.getByRole("button",{name:"Lehrkraft zuweisen"})).toBeEnabled();
   }finally{await school.close();}
 });
+
+
+test("student relationship Back preserves family context and guardian access changes persist across roles",async({page,context,browser})=>{
+  test.setTimeout(120_000);
+  const school=schoolFixtures();
+  const guardianContext=await browser.newContext({baseURL:localOrigin,viewport:{width:390,height:844}});
+  try{
+    const ids=await school.seed();
+    const admin=await school.bearer("admin","admin"),guardian=await school.bearer("guardian-de","guardian");
+    const suffix=crypto.randomUUID();
+    const familyName="QA Relationship Family "+suffix,childName="QA Relationship Child "+suffix;
+    // Create a separate synthetic child; never revoke the shared seed child's link.
+    const created=(await fixtureApi(school,"/school/families",{token:admin,persona:"admin",method:"POST",
+      key:school.run+".ui-relationship."+suffix,status:201,body:{displayName:familyName,situation:"unknown",
+        guardians:[{displayName:"QA Relationship Adult",contactEmail:null,contactPhone:null,correspondenceLocale:"de"}],
+        children:[{displayName:childName,guardianLinks:[{guardianIndex:0,relationship:"legal",approved:true}]}]}})).payload.data;
+    const child=created.children[0].id,family=created.familyId;
+    const seeded=(await fixtureApi(school,"/school/students/"+ids.ahmed,{token:admin,persona:"admin"})).payload.data;
+    const existing=seeded.guardianRelationships.find((link:{guardianName:string})=>link.guardianName==="Johanna Marie Sophie von Hohenlohe-Langenburg-Wiśniewska-Kowalczyk");
+    expect(existing).toBeTruthy();
+    const pending=(await fixtureApi(school,"/school/guardian-links",{token:admin,persona:"admin",method:"POST",status:201,
+      key:school.run+".ui-relationship.pending."+suffix,body:{guardianId:existing.guardianId,studentId:child}})).payload.data;
+    expect(pending.state).toBe("pending");
+    const readLink=async()=>(await fixtureApi(school,"/school/guardians/"+existing.guardianId,{token:admin,persona:"admin"})).payload.data.links.find((link:{id:string})=>link.id===pending.id);
+    const childPath="/me/children/"+child;
+    await fixtureApi(school,childPath,{token:guardian,persona:"guardian",status:404});
+    await context.addCookies([
+      {name:"madrasty-session",value:admin,url:localOrigin,httpOnly:true,sameSite:"Lax"},
+      {name:"madrasty-csrf",value:"a".repeat(64),url:localOrigin,sameSite:"Lax"},
+    ]);
+    await guardianContext.addCookies([{name:"madrasty-session",value:guardian,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    const guardianPage=await guardianContext.newPage();
+    await guardianPage.goto("/de/school/children?child="+child);
+    const forbidden=guardianPage.locator(".school-content [data-async-state='forbidden']");
+    await expect(forbidden).toBeVisible({timeout:30_000});
+    await expect(guardianPage.locator(".guardian-child-identity")).toHaveCount(0);
+
+    await page.setViewportSize({width:390,height:844});
+    const filters=new URLSearchParams({view:"guardians",family,studentQuery:"QA Relationship",guardianQuery:"Johanna"});
+    await page.goto("/de/school/students?"+filters);
+    await expect(page.getByRole("heading",{name:familyName,exact:true})).toBeVisible();
+    await page.getByRole("button",{name:new RegExp(childName)}).click();
+    await expect(page.getByRole("heading",{name:childName,exact:true})).toBeVisible();
+    const relationship=page.locator('a.family-list-row').filter({hasText:existing.guardianName});
+    await relationship.click();
+    await expect(page).toHaveURL(url=>url.searchParams.get("guardian")===existing.guardianId&&url.searchParams.get("returnStudent")===child&&url.searchParams.get("fromFamily")===family);
+    const row=page.locator("#guardian-link-"+pending.id);
+    await expect(row).toContainText("Zur Prüfung");
+    const approval="Verknüpfung bestätigen",revocation="Verknüpfung widerrufen";
+    await row.getByRole("button",{name:approval,exact:true}).click();
+    const approvalForm=page.locator("form").filter({has:page.getByRole("textbox",{name:"Grund",exact:true})});
+    await approvalForm.getByRole("textbox",{name:"Grund",exact:true}).fill("QA reviewed access");
+    const approvedResponse=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/school/guardian-links/"+pending.id+"/approve"&&response.request().method()==="POST");
+    await approvalForm.getByRole("button",{name:approval,exact:true}).click();
+    expect((await approvedResponse).status()).toBe(200);
+    await expect(row).toContainText("Bestätigt");
+    const approved=await readLink();
+    expect(approved.state).toBe("approved");
+    expect(approved.revision).toBe(pending.revision+1);
+    expect((await fixtureApi(school,childPath,{token:guardian,persona:"guardian"})).payload.data.id).toBe(child);
+    await guardianPage.reload();
+    await expect(guardianPage.locator(".guardian-child-identity h2")).toHaveText(childName,{timeout:30_000});
+    await expect(guardianPage.getByRole("link",{name:"Lernbericht",exact:true})).toBeVisible();
+
+    await row.getByRole("button",{name:revocation,exact:true}).click();
+    const revokeForm=page.locator("form").filter({has:page.getByRole("textbox",{name:"Grund",exact:true})});
+    await revokeForm.getByRole("textbox",{name:"Grund",exact:true}).fill("QA cancelled revocation");
+    await revokeForm.getByRole("button",{name:"Schließen",exact:true}).click();
+    await expect(revokeForm).toHaveCount(0);
+    expect(await readLink()).toEqual(approved);
+    await row.getByRole("button",{name:revocation,exact:true}).click();
+    await revokeForm.getByRole("textbox",{name:"Grund",exact:true}).fill("QA reviewed revocation");
+    const revokedResponse=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/school/guardian-links/"+pending.id+"/revoke"&&response.request().method()==="POST");
+    await revokeForm.getByRole("button",{name:revocation,exact:true}).click();
+    expect((await revokedResponse).status()).toBe(200);
+    await expect(row).toContainText("Widerrufen");
+    const revoked=await readLink();
+    expect(revoked.state).toBe("revoked");
+    expect(revoked.revision).toBe(approved.revision+1);
+    await fixtureApi(school,childPath,{token:guardian,persona:"guardian",status:404});
+    // Revalidate the already-open child's UI after an actual revocation.
+    await guardianPage.evaluate(()=>window.dispatchEvent(new Event("focus")));
+    await expect(forbidden).toBeVisible({timeout:30_000});
+    await expect(guardianPage.locator(".guardian-child-identity")).toHaveCount(0);
+    await expect(guardianPage.locator(".guardian-child-action")).toHaveCount(0);
+    await guardianPage.reload();
+    await expect(forbidden).toBeVisible({timeout:30_000});
+    await expect(guardianPage.locator(".guardian-child-directory .guardian-child-choice")).toHaveCount(1);
+
+    await page.reload();
+    await expect(row).toContainText("Widerrufen");
+    await expect(row.getByRole("button",{name:revocation,exact:true})).toHaveCount(0);
+    await page.locator(".family-workspace > .family-back").click();
+    await expect(page).toHaveURL(url=>url.searchParams.get("student")===child&&url.searchParams.get("fromFamily")===family&&url.searchParams.get("studentQuery")==="QA Relationship"&&url.searchParams.get("guardianQuery")==="Johanna"&&!url.searchParams.has("returnStudent"));
+    await expect(page.getByRole("heading",{name:childName,exact:true})).toBeVisible();
+    await page.locator(".family-workspace > .family-back").click();
+    await expect(page).toHaveURL(url=>url.searchParams.get("family")===family&&!url.searchParams.has("student"));
+    await expect(page.getByRole("heading",{name:familyName,exact:true})).toBeVisible();
+  }finally{await guardianContext.close();await school.close();}
+});
