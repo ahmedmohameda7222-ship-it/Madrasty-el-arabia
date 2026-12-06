@@ -179,6 +179,13 @@ class NativePolishShellTest {
         secondOption.assertIsDisplayed()
         capture("scope-sheet")
 
+        // The emulator can expose semantics before the modal owns window focus.
+        // Do not inject a system Back into an unfocused window (stale input).
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            compose.waitUntil(timeoutMillis = 10_000) {
+                compose.runOnIdle { android.view.inspector.WindowInspector.getGlobalWindowViews().any { it.hasWindowFocus() } }
+            }
+        }
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         compose.waitUntil(timeoutMillis = 5_000) {
             compose.onAllNodesWithText("QA Child Two", substring = true).fetchSemanticsNodes().isEmpty()

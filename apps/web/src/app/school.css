@@ -676,9 +676,12 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 
 /* Application settings stay above the current live workspace. */
 .app-settings-trigger{display:inline-flex;align-items:center;justify-content:center;inline-size:44px;min-block-size:44px;padding:0;flex:none}
-.app-settings-sheet{overflow:auto;overscroll-behavior:contain}
-.app-settings-sheet .sheet-header h2{margin:0;font-size:1.15rem;line-height:1.35;min-inline-size:0}
-.app-settings-sheet .sheet-header button{flex:none;min-block-size:44px}
+.app-settings-sheet{overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;hyphens:auto}
+.app-settings-sheet > section,.app-settings-sheet h2,.app-settings-sheet h3,.app-settings-sheet p{min-inline-size:0;max-inline-size:100%}
+.app-settings-sheet .sheet-header{flex-wrap:wrap}
+.app-settings-sheet .sheet-header h2{margin:0;font-size:1.15rem;line-height:1.35;min-inline-size:0;flex:1 1 9rem}
+.app-settings-sheet .sheet-header button{flex:none;min-block-size:44px;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere}
+.app-settings-sheet .auth-form button{min-inline-size:0;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere}
 .app-language-settings{display:grid;gap:8px;margin-block:8px 16px}
 .app-language-settings h3{margin:0;font-size:1rem}
 .app-language-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}

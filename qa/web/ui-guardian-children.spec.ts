@@ -92,3 +92,35 @@ test("invalid child deep link does not show another child's protected details",a
     await expect(page.locator(".guardian-child-action")).toHaveCount(0);
   } finally {await school.close();}
 });
+
+test("initial child reads do not send duplicate GETs and focus refresh re-authorizes the selected record",async({page,context})=>{
+  const school=schoolFixtures();
+  try{
+    const ids=await school.seed();
+    const token=await school.bearer("guardian-ar","guardian");
+    await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    const reads:string[]=[];
+    page.on("request",request=>{
+      const url=new URL(request.url());
+      if(request.method()==="GET"&&url.origin===localOrigin&&url.pathname.startsWith("/api/v1/me/children"))reads.push(url.pathname);
+    });
+    await page.goto(`/de/school/children?child=${ids.ahmed}`);
+    const identity=page.locator(".guardian-child-identity h2");
+    await expect(identity).toBeVisible({timeout:30_000});
+    const firstName=await identity.innerText();
+    expect([...firstName].length).toBeGreaterThanOrEqual(90);
+    expect(reads.filter(path=>path==="/api/v1/me/children")).toHaveLength(1);
+    expect(reads.filter(path=>path===`/api/v1/me/children/${ids.ahmed}`)).toHaveLength(1);
+    const second=page.locator(".guardian-child-choice").filter({hasText:"نور"});
+    await second.click();
+    await expect(identity).toHaveText("نور");
+    expect(reads.filter(path=>path===`/api/v1/me/children/${ids.omar}`)).toHaveLength(1);
+    const listRefresh=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/me/children"&&response.status()===200);
+    const detailRefresh=page.waitForResponse(response=>new URL(response.url()).pathname===`/api/v1/me/children/${ids.omar}`&&response.status()===200);
+    await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+    await Promise.all([listRefresh,detailRefresh]);
+    await expect(identity).toHaveText("نور");
+    expect(reads.filter(path=>path==="/api/v1/me/children")).toHaveLength(2);
+    expect(reads.filter(path=>path===`/api/v1/me/children/${ids.omar}`)).toHaveLength(2);
+  }finally{await school.close();}
+});

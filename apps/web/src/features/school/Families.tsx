@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
 import {
   childLinkSchema, childSummarySchema, createGuardianInput, createStudentInput, guardianDetailSchema,
   guardianSchema, studentSchema, studentDetailSchema, familyOverviewSchema, schoolClassSchema, updateGuardianInput, updateStudentInput,
   type ChildLink, type Guardian, type Locale, type Student,
 } from "@madrasty/contracts";
-import { ApiResponseError, requestApi } from "@/api/client";
+import { ApiResponseError, requestApi, requestInitialRead } from "@/api/client";
+import { useAccountScope } from "@/ui/AccountScope";
 import { useAdminCommand } from "@/api/commands";
 import { dictionary, localizedError } from "@/i18n";
 import { AsyncSurface } from "@/ui/AsyncSurface";
@@ -44,19 +45,26 @@ const copy = {
 } as const;
 
 type Mode = "students" | "guardians";
-type Resource<T> = { data?: T; error?: unknown };
+type Resource<T> = { scope: string; data?: T; error?: unknown };
 function useRead<T>(path: `/${string}` | null, schema: z.ZodType<T>) {
-  const [result, setResult] = useState<Resource<T>>({});
+  const {accountId,sessionId,persona}=useAccountScope();
+  const scope=JSON.stringify([accountId,sessionId,persona,path]);
+  const [result, setResult] = useState<Resource<T>>();
   const [generation, setGeneration] = useState(0);
   useEffect(() => {
-    setResult({});
+    setResult(undefined);
     if (!path) return;
     const controller = new AbortController();
-    requestApi(path, schema, { signal: controller.signal }).then(({ data }) => {if(!controller.signal.aborted)setResult({data});})
-      .catch((error) => { if (!controller.signal.aborted) setResult({ error }); });
+    const read=generation===0
+      ? requestInitialRead(scope,path,schema,persona,controller.signal)
+      : requestApi(path, schema, { signal: controller.signal, headers:{"X-School-Persona":persona} });
+    read.then(({ data }) => {if(!controller.signal.aborted)setResult({scope,data});})
+      .catch((error) => { if (!controller.signal.aborted) setResult({scope,error}); });
     return () => controller.abort();
-  }, [path, schema, generation]);
-  return { ...result, retry: () => { setResult({}); setGeneration(generation + 1); } };
+  }, [path, schema, generation, persona, scope]);
+  const retry=useCallback(()=>{setResult(undefined);setGeneration(value=>value+1);},[]);
+  const visible=result?.scope===scope?result:undefined;
+  return { ...visible, retry };
 }
 function errorText(locale: Locale, error: unknown) {
   return error instanceof ApiResponseError ? localizedError(locale, error.messageKey) : dictionary(locale)["error.unavailable"];
@@ -321,7 +329,7 @@ export function Children({ locale, initialChild }: { locale: Locale; initialChil
     const onFocus = () => available.retry();
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
-  }, [available]);
+  }, [available.retry]);
   const selected = available.data?.find(({ id }) => id === chosen) ?? (!chosen ? available.data?.[0] : undefined);
   return <AsyncSurface locale={locale} state={available.error
     ? { kind: "error", retry: available.retry, message: errorText(locale, available.error) }

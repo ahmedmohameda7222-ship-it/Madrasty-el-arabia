@@ -70,11 +70,19 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
     await expect(back).toBeVisible();
     await back.click();
     await expect(page).toHaveURL(url=>url.pathname==="/de/school/children"&&url.searchParams.get("child")===id);
+    await expect(actions).toHaveCount(14,{timeout:20_000});
+    // Each direct entry is its own document, independent of the preceding
+    // router.replace transition. Verify that the destination actually renders.
     for(const detail of ["attendance","excuse"]){
-      await page.goto(`/de/school/children/${id}/${detail}`);
-      await expect(back).toBeVisible();
-      await back.click();
-      await expect(page).toHaveURL(url=>url.pathname==="/de/school/children"&&url.searchParams.get("child")===id);
+      const direct=await context.newPage();
+      try{
+        await direct.goto(`/de/school/children/${id}/${detail}`);
+        const directBack=direct.locator(".school-header-context").getByRole("link",{name:"Zurück zum Kinderprofil",exact:true});
+        await expect(directBack).toBeVisible();
+        await directBack.click();
+        await expect(direct).toHaveURL(url=>url.pathname==="/de/school/children"&&url.searchParams.get("child")===id,{timeout:20_000});
+        await expect(direct.locator(".guardian-child-panel a")).toHaveCount(14,{timeout:20_000});
+      }finally{await direct.close();}
     }
     await page.goto("/de/account/profile");
     const profileBack=page.locator(".school-header-context .more-back-link");

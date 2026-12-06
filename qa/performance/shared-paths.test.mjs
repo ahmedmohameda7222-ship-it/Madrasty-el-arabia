@@ -69,3 +69,15 @@ test("school layout and menu consume one request-scoped permission snapshot",()=
   assert.match(tabs,/schoolMenuAccess\(session\)/);
   assert.doesNotMatch(service.slice(service.indexOf("export const schoolMenuAccess"),service.indexOf("export const mayManageAccess")),/unstable_cache|new Map/);
 });
+
+test("family reads coalesce only account-scoped initial GETs and keep explicit refreshes fresh",()=>{
+  const family=source("features/school/Families.tsx");
+  const hook=family.slice(family.indexOf("function useRead<T>"),family.indexOf("function errorText"));
+  assert.match(hook,/JSON\.stringify\(\[accountId,sessionId,persona,path\]\)/);
+  assert.match(hook,/generation===0\s*\? requestInitialRead\(scope,path,schema,persona,controller\.signal\)/);
+  assert.match(hook,/requestApi\(path, schema, \{ signal: controller\.signal, headers:/);
+  assert.match(hook,/result\?\.scope===scope/);
+  assert.match(hook,/setGeneration\(value=>value\+1\)/);
+  // Opening a child's profile must still re-authorize the specific record.
+  assert.match(family,/useRead\(`\/me\/children\/\$\{id\}`, childSummarySchema\)/);
+});
