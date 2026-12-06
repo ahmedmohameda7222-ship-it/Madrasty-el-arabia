@@ -56,3 +56,49 @@ test("admin without AAL2 cannot change credentials",async()=>{
    body:{currentPassword:school.password,newPassword:randomBytes(24).toString("base64url")}});
  }finally{await school.close();}
 });
+
+
+test("email change requires both isolated mailbox confirmations and preserves school account identity",async()=>{
+ const school=schoolFixtures(),target=requireFixtureTarget(process.env);
+ const local=await school.unlinkedGuardian();
+ const oldEmail=fixtureEmail(school.collisionRun,"guardian-de"),newEmail=fixtureEmail(school.collisionRun,"guardian-ar");
+ const request=(body:unknown,status:number)=>fixtureApi(school,"/auth/email-change",{method:"POST",token:local.token,persona:"guardian",body,status});
+ const login=(email:string)=>fetch(target.auth+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:process.env.QA_ANON_KEY!,"content-type":"application/json"},body:JSON.stringify({email,password:school.password}),signal:AbortSignal.timeout(20000),redirect:"error"});
+ const confirm=(challenge:string)=>fetch(target.origin+"/api/v1/auth/email-change/confirm",{method:"POST",headers:{origin:target.origin,"content-type":"application/json"},body:JSON.stringify({challenge}),signal:AbortSignal.timeout(20000),redirect:"error"});
+ async function challengeFor(email:string){
+  type Mail={ID:string;Subject:string;To:{Address:string}[]};
+  let message:Mail|undefined;
+  for(let i=0;i<30&&!message;i++){
+   const response=await fetch("http://127.0.0.1:55424/api/v1/messages",{signal:AbortSignal.timeout(4000)});
+   assert.ok(response.ok);
+   const inbox=await response.json() as {messages:Mail[]};
+   message=inbox.messages.find(m=>m.Subject.includes("E-Mail-Adresse ändern")&&m.To.some(t=>t.Address===email));
+   if(!message)await new Promise(resolve=>setTimeout(resolve,300));
+  }
+  assert.ok(message,"Expected isolated email change confirmation");
+  const response=await fetch("http://127.0.0.1:55424/api/v1/message/"+encodeURIComponent(message.ID),{signal:AbortSignal.timeout(4000)});
+  assert.ok(response.ok);
+  const {HTML}=await response.json() as {HTML:string};
+  const href=HTML.match(/href="([^"]+)"/)?.[1];assert.ok(href);
+  const url=new URL(href);assert.equal(url.origin,target.origin);assert.equal(url.pathname,"/de/account/security/email");
+  const token=url.searchParams.get("token_hash");assert.ok(token);return token;
+ }
+ try{
+  const before=await fixtureApi(school,"/auth/session",{token:local.token});
+  await request({newEmail,reauthProof:school.password+"-wrong",locale:"de"},401);
+  await request({newEmail,reauthProof:school.password,locale:"de"},202);
+  const old=await challengeFor(oldEmail),next=await challengeFor(newEmail);
+  assert.notEqual(old,next);
+  assert.equal((await confirm(old)).status,204);
+  assert.equal((await login(newEmail)).ok,false);
+  assert.equal((await confirm(next)).status,204);
+  assert.equal((await confirm(next)).status,401);
+  assert.equal((await login(oldEmail)).ok,false);
+  const fresh=await login(newEmail);assert.ok(fresh.ok);
+  const {access_token}=await fresh.json() as {access_token:string};
+  const after=await fixtureApi(school,"/auth/session",{token:access_token});
+  assert.equal(after.payload.data.accountId,before.payload.data.accountId);
+  const profile=await fixtureApi(school,"/account/profile",{token:access_token});
+  assert.equal(profile.payload.data.loginEmail,newEmail);
+ }finally{await local.cleanup();await school.close()}
+});

@@ -89,6 +89,9 @@ class AuthenticatedJourneyTest {
             val fields=compose.onAllNodes(hasSetTextAction())
             fields[0].performTextInput(email("guardian-de"))
             fields[1].performTextInput("incorrect-qa-password")
+            compose.onNodeWithContentDescription("Passwort anzeigen").performClick()
+            compose.onNodeWithContentDescription("Passwort verbergen").assertIsDisplayed().performClick()
+            compose.onNodeWithContentDescription("Passwort anzeigen").assertIsDisplayed()
             compose.onNode(hasClickAction() and hasText("Anmelden",substring=false)).performScrollTo().performClick()
             compose.waitUntil(30_000){!model.pending&&model.failure!=null}
             assertEquals(R.string.sign_in_failed,model.failure)

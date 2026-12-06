@@ -1,3 +1,4 @@
+import { mkdirSync } from "node:fs";
 import { expect,test } from "@playwright/test";
 import { schoolFixtures } from "../fixtures/school";
 import { localOrigin,performanceProduction } from "../support/target";
@@ -74,3 +75,28 @@ test("guardian settings contain only app preferences and preserve family-wide fi
   await expect(main.locator(".guardian-child-panel a")).toHaveCount(14);
  }finally{await school.close();}
 });
+
+
+for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher"],["admin","admin"]] as const){
+ test(persona+" mobile profile visual matrix",async({page,context,browserName})=>{
+  test.setTimeout(120000);
+  const school=schoolFixtures();
+  try{
+   await school.seed();
+   const token=await school.bearer(principal,persona);
+   await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+   const directory="qa-artifacts/unified-profile/"+browserName+"/"+persona;
+   mkdirSync(directory,{recursive:true});
+   for(const locale of ["de","ar"] as const)for(const mode of ["light","dark"] as const){
+    await page.emulateMedia({colorScheme:mode});
+    await page.setViewportSize({width:320,height:844});
+    await page.goto("/"+locale+"/account/profile");
+    const profile=page.locator(".account-profile");
+    await expect(profile.getByRole("heading",{name:locale==="de"?"Profil":"الملف الشخصي",exact:true})).toBeVisible();
+    await expect(profile.getByText(/@madrasty\.invalid/)).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({path:directory+"/"+locale+"-"+mode+".png",fullPage:true,animations:"disabled"});
+   }
+  }finally{await school.close()}
+ });
+}

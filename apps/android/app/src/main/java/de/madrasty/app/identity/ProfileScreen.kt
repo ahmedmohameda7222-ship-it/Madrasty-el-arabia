@@ -76,12 +76,20 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
     var state by remember { mutableStateOf<AsyncState<JSONObject>>(AsyncState.InitialLoading()) }
     var editing by remember { mutableStateOf(false) }
     var childId by remember { mutableStateOf<String?>(null) }
+    var classes by remember(session.actor) { mutableStateOf<Map<String,String>>(emptyMap()) }
     val attempts=remember { mutableMapOf<String,Pair<String,String>>() }
     val back:()->Unit={ if(editing) editing=false else if(childId!=null) childId=null else close() }
     BackHandler(onBack=back)
     LaunchedEffect(reload,session.actor) {
         state=AsyncState.InitialLoading()
         state=loadAccountSurface({reload++}) { model.readOwnProfile() }
+        if(session.actor.persona==Persona.Guardian){
+            val result=loadAccountSurface({reload++}) {
+                val rows=JSONObject(model.schoolRequest("/me/children?limit=100")).getJSONArray("data")
+                (0 until rows.length()).mapNotNull{index->val row=rows.getJSONObject(index);row.optJSONObject("currentClass")?.optString("code")?.takeIf{it.isNotBlank()}?.let{row.getString("id") to it}}.toMap()
+            }
+            classes=(result as? AsyncState.Ready)?.content ?: emptyMap()
+        }
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement=Arrangement.spacedBy(16.dp)) {
@@ -106,6 +114,7 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
                     PolishGroup {
                         ProfileValue(R.string.profile_birth,child.profileString("birthDate"))
                         if(!child.isNull("age"))Text(stringResource(R.string.profile_age,child.getInt("age")),Modifier.padding(16.dp))
+                        classes[child.getString("id")]?.let{ProfileValue(R.string.profile_class,it)}
                     }
                     TextButton(onClick={editing=true}){Text(stringResource(R.string.profile_edit))}
                 }
@@ -136,7 +145,7 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
                             for(i in 0 until (children?.length() ?: 0)){
                                 val item=children!!.getJSONObject(i)
                                 if(i>0)HorizontalDivider()
-                                PolishRow(title=isolate(item.getString("displayName")),subtitle=item.profileString("birthDate").ifBlank{null},onClick={childId=item.getString("id")})
+                                PolishRow(title=isolate(item.getString("displayName")),subtitle=classes[item.getString("id")]?:item.profileString("birthDate").ifBlank{null},onClick={childId=item.getString("id")})
                             }
                         }
                     }

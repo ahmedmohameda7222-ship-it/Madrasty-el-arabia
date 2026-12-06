@@ -14,4 +14,5 @@
     <string name="profile_address">عنوان المنزل للطوارئ (اختياري)</string>
     <string name="profile_save">حفظ</string>
     <string name="profile_reload">تحديث البيانات</string>
+    <string name="profile_class">الفصل</string>
 </resources>

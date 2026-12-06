@@ -33,3 +33,7 @@ P2–P8 pending. Merge prohibited until verified.
 - `2c08080`: Android profile read/edit, child details, account actions, separate credentials, guardian settings and family-wide finance entry implemented; exact HEAD acceptance pending.
 - Ruling: preserve ability to switch language during unsaved edits via language-only action in affected authenticated web workspaces outside the header (no push/settings duplication). Guardian legacy academic detail Back returns to Kinder rather than app settings. Public login and MFA gateway retain language access.
 - Scope: no live data migration or deployment, no merge. P7/P8 pending exact-head CI, visual artifacts, email confirmation and end-to-end native verification.
+
+## Additional P7/P8 coverage
+- Exact-head domain regression revealed the expected OpenAPI operation count changed 281→282; corrected count and explicitly asserted the new operation. No uniqueness check removed.
+- Added double-confirmation isolated Mailpit email-change test, provider config parity, password reset visibility, Android child class display and eye checks, Arabic/German light/dark screenshot matrix. These additions require fresh CI evidence; no merge claimed.

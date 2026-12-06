@@ -14,4 +14,5 @@
     <string name="profile_address">Wohnadresse für Notfälle (optional)</string>
     <string name="profile_save">Speichern</string>
     <string name="profile_reload">Daten aktualisieren</string>
+    <string name="profile_class">Klasse</string>
 </resources>

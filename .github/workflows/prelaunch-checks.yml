@@ -177,6 +177,13 @@ jobs:
           done
           echo "Domain suite failures: $failures"
           test "$failures" -eq 0
+      - name: Upload unified profile visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unified-profile-visual-evidence
+          path: qa-artifacts/unified-profile
+          if-no-files-found: warn
       - name: Show sanitized domain API diagnostics on failure
         if: failure()
         shell: bash

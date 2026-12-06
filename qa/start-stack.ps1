@@ -45,6 +45,12 @@ uri = "pg-functions://postgres/app/block_revoked_auth_refresh"
 [auth.mfa.totp]
 enroll_enabled = true
 verify_enabled = true
+[auth.email]
+double_confirm_changes = true
+secure_password_change = true
+[auth.email.template.email_change]
+subject = "Madrasty El Arabia — تأكيد تغيير البريد / E-Mail-Adresse ändern"
+content_path = "./supabase/templates/email-change.html"
 [auth.email.template.recovery]
 subject = "Madrasty El Arabia — استرجاع كلمة المرور / Passwort zurücksetzen"
 content_path = "./supabase/templates/recovery.html"
