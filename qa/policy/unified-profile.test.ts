@@ -14,12 +14,13 @@ test("teacher and admin can save private self-profile data without changing anot
       const before = (await fixtureApi(school, path, { token })).payload.data;
       assert.ok(before.staff, persona + " must have an editable self record");
       assert.ok(before.loginEmail, "login email must come from the authenticated identity");
-      const body = { kind: "staff", revision: before.staff.revision, displayName: before.displayName,
+      const body = { kind: "staff", revision: before.staff.revision, displayName: before.displayName ?? "Synthetic admin",
         birthDate: "1985-04-15", phone: "+491700000001", address: "Synthetic address" };
       const patch = (input: unknown, key: string, status = 200) =>
         fixtureApi(school, path, { token, persona, method: "PATCH", key: school.run + "." + persona + "." + key, body: input, status });
       await patch(body, "self");
       const after = (await fixtureApi(school, path, { token })).payload.data;
+      assert.equal(after.displayName, body.displayName);
       assert.equal(after.staff.phone, body.phone);
       assert.equal(after.staff.address, body.address);
       assert.equal(after.staff.birthDate, body.birthDate);
@@ -46,5 +47,6 @@ test("guardian can edit own display name without modifying children or login ema
     assert.equal(after.displayName,body.displayName);
     assert.deepEqual(after.children,before.children);
     assert.equal(after.loginEmail,before.loginEmail);
+    await fixtureApi(school, path, {token,persona:"guardian",method:"PATCH",key:school.run+".guardian-name-restore",body:{...body,revision:after.guardian.revision,displayName:before.displayName}});
   } finally { await school.close(); }
 });

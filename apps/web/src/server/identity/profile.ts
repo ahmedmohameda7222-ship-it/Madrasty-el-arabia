@@ -18,7 +18,7 @@ export function schoolProfile(session:SchoolSession) {
 export function saveProfile(actor:ActorContext,key:string|null,input:AccountProfilePatch) {
   return commitCommand(actor,"account.profile",key,hashCommand(input),{
     authorize:async tx=>{
-      if(actor.persona!=="guardian")throw new ApiError("forbidden");
+      if((input.kind==="staff") !== (actor.persona!=="guardian"))throw new ApiError("forbidden");
       if(input.kind==="child"){
         const [row]=await tx<{allowed:boolean}[]>`select app.has_child_link(${input.id}::uuid) and exists(select 1 from app.student where id=${input.id} and state='active') as allowed`;
         if(!row?.allowed)throw new ApiError("not_found");
@@ -26,8 +26,8 @@ export function saveProfile(actor:ActorContext,key:string|null,input:AccountProf
     },
     mutate:async tx=>{
       const [row]=await tx<{revision:number|null}[]>`select app.update_self_profile(${input.kind},${input.kind==="child"?input.id:null}::uuid,
-        ${input.revision},${input.birthDate}::date,${input.kind==="child"?input.displayName:null},
-        ${input.kind==="guardian"?input.phone:null},${input.kind==="guardian"?input.emergencyAddress:null}) as revision`;
+        ${input.revision},${input.birthDate}::date,${input.displayName??null},
+        ${input.kind!=="child"?input.phone:null},${input.kind==="guardian"?input.emergencyAddress:input.kind==="staff"?input.address:null}) as revision`;
       if(row?.revision==null)throw new ApiError("stale_revision");
       return {revision:row.revision};
     },

@@ -15,3 +15,9 @@ Pending RED test for staff self profile and guardian name. No production code or
 
 ## Remaining
 P2–P8 pending. Merge prohibited until verified.
+
+## P1 RED / implementation
+- RED verified: https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/actions/runs/47713514268/job/146284457095 — 5 old policy tests passed; new staff record missing and guardian name PATCH 422 failed as intended.
+- Ruling: fixture and original Hauptadmin may lack a staff row. Add private account fallback fields only for authenticated admin, not fabricated staff records; cost if wrong is inconsistent personal data if later provisioned as staff. Existing active staff row retains its own name/revision; institutional grants unchanged.
+- Implemented additive migration, self-profile schema, API and provider login email. Green pending.
+- CI runner port conflict in guardians route job 146284457388; not a product-code failure; rerun on candidate.

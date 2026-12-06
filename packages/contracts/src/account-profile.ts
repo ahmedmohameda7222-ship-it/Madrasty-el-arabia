@@ -9,10 +9,13 @@ const emergencyAddress = z.string().trim().min(1).max(500).nullable();
 export const accountProfileSchema = z.object({
   displayName: displayName.nullable(),
   guardian: z.object({revision:revisionSchema,birthDate,phone,emergencyAddress}).nullable(),
+  staff: z.object({revision:revisionSchema,birthDate,phone,address:emergencyAddress}).nullable(),
+  loginEmail: z.email().optional(),
   children: z.array(z.object({id:z.uuid(),displayName,birthDate,age:z.int().nonnegative().nullable(),revision:revisionSchema})),
 });
 export const accountProfilePatch = z.discriminatedUnion("kind",[
-  z.strictObject({kind:z.literal("guardian"),revision:revisionSchema,birthDate,phone,emergencyAddress}),
+  z.strictObject({kind:z.literal("guardian"),revision:revisionSchema,displayName:displayName.optional(),birthDate,phone,emergencyAddress}),
+  z.strictObject({kind:z.literal("staff"),revision:revisionSchema,displayName,birthDate,phone,address:emergencyAddress}),
   z.strictObject({kind:z.literal("child"),id:z.uuid(),revision:revisionSchema,displayName,birthDate}),
 ]);
 export const profileSavedSchema=z.object({revision:revisionSchema});
