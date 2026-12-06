@@ -50,7 +50,7 @@ fun RecoveryLink() {
 }
 
 @Composable
-fun SecurityScreen(model: IdentityViewModel, session: SchoolSession, close: () -> Unit) {
+fun SecurityScreen(model: IdentityViewModel, session: SchoolSession, action:String?=null, close: () -> Unit) {
     val isAdmin = session.actor.persona == Persona.Admin
     val unverified = isAdmin && session.assurance != "aal2"
     var code by remember { mutableStateOf("") }
@@ -66,7 +66,7 @@ fun SecurityScreen(model: IdentityViewModel, session: SchoolSession, close: () -
         Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(stringResource(R.string.security), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(when(action){"email"->R.string.email_change;"password"->R.string.password_change;else->R.string.security}), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
         if (!unverified) TextButton(onClick = close) { Text(stringResource(R.string.back)) }
         if (isAdmin) {
             Text(stringResource(if (unverified) R.string.mfa_required else R.string.verified),
@@ -97,7 +97,7 @@ fun SecurityScreen(model: IdentityViewModel, session: SchoolSession, close: () -
                 }) { Text(stringResource(R.string.confirm)) }
             }
         }
-        if (!unverified) {
+        if (!unverified&&action!="password") {
             Text(stringResource(R.string.email_change), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             OutlinedTextField(email, { email = it }, modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.new_email)) }, singleLine = true,
@@ -109,7 +109,7 @@ fun SecurityScreen(model: IdentityViewModel, session: SchoolSession, close: () -
             }
             if (model.sentEmail) Text(stringResource(R.string.email_sent), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
-        if (!unverified) {
+        if (!unverified&&action!="email") {
             Text(stringResource(R.string.password_change),style=MaterialTheme.typography.titleLarge)
             PasswordField(current,{current=it},R.string.password_current,!model.pending)
             PasswordField(next,{next=it},R.string.password_new,!model.pending)

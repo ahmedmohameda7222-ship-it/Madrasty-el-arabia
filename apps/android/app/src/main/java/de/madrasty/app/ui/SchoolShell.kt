@@ -19,6 +19,8 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -83,6 +85,7 @@ fun SchoolShell(
     scrollContent: Boolean = true,
     floatingAction: @Composable () -> Unit = {},
     unreadMessages: Int = 0,
+    profileAction: (() -> Unit)? = null,
     content: @Composable (SchoolTab) -> Unit,
 ) {
     key(actor.accountId, actor.sessionId, actor.persona) {
@@ -113,7 +116,7 @@ fun SchoolShell(
                     },
                     actions = {
                         notificationAction()
-                        InterfaceSettingsAction()
+                        if(profileAction==null)InterfaceSettingsAction()
                         if (choices.isNotEmpty()) {
                             if (polished) FilledTonalButton(onClick = { pickerVisible = true }) {
                                 Text(stringResource(R.string.choose_scope))
@@ -121,16 +124,18 @@ fun SchoolShell(
                                 Text(stringResource(R.string.choose_scope))
                             }
                         }
+                        if(profileAction!=null)IconButton(onClick=profileAction){Icon(painterResource(R.drawable.ic_account_profile),stringResource(R.string.profile_title))}
                     },
                 )
             },
             bottomBar = {
                 NavigationBar(containerColor = if (polished) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface) {
                     tabs.forEach { tab ->
-                        val fullLabel = stringResource(tab.label)
+                        val settings=tab==SchoolTab.More&&actor.persona==Persona.Guardian
+                        val fullLabel = stringResource(if(settings) R.string.nav_settings else tab.label)
                         val visibleLabel = if (polished && tab == SchoolTab.Attendance) {
                             stringResource(R.string.nav_attendance_compact)
-                        } else fullLabel
+                        } else if(settings) stringResource(R.string.nav_settings_compact) else fullLabel
                         val abbreviated = visibleLabel != fullLabel
                         NavigationBarItem(
                             selected = active == tab,
@@ -140,7 +145,7 @@ fun SchoolShell(
                                 if(tab==SchoolTab.Messages&&unreadMessages>0){
                                     val unreadLabel=stringResource(R.string.comms_unread_badge,unreadMessages)
                                     BadgedBox(badge={Badge(Modifier.semantics{contentDescription=unreadLabel}){Text(if(unreadMessages>99)"99+" else unreadMessages.toString())}}){SchoolIcon(tab.icon)}
-                                }else SchoolIcon(tab.icon)
+                                }else SchoolIcon(if(settings) R.drawable.ic_account_settings else tab.icon)
                             },
                             label = {
                                 Text(visibleLabel, modifier = if (abbreviated) Modifier.clearAndSetSemantics {} else Modifier)

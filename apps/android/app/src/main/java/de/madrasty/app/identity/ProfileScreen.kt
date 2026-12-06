@@ -34,20 +34,23 @@ import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.PolishGroup
+import de.madrasty.app.ui.PolishRow
+import de.madrasty.app.ui.PolishDetailHeader
 import de.madrasty.app.ui.isolate
 import org.json.JSONObject
 import java.time.LocalDate
 import java.util.Calendar
 
-internal suspend fun IdentityViewModel.readOwnProfile() =
-    decodeData(schoolRequest("/account/profile")) { it as JSONObject }.data
+internal suspend fun IdentityViewModel.readOwnProfile(summary:Boolean=false) =
+    decodeData(schoolRequest(if(summary) "/account/profile?summary=1" else "/account/profile")) { it as JSONObject }.data
 
 @Composable
 internal fun ProfileGreeting(model: IdentityViewModel, refresh: Int) {
     val account = model.session?.actor
     var name by remember(account) { mutableStateOf("") }
     LaunchedEffect(account,refresh) {
-        when(val result=loadAccountSurface({}) { model.readOwnProfile() }) {
+        when(val result=loadAccountSurface({}) { model.readOwnProfile(summary=true) }) {
             is AsyncState.Ready -> name = if(result.content.isNull("displayName")) "" else result.content.getString("displayName")
             else -> name = ""
         }
@@ -67,50 +70,103 @@ internal fun ProfileGreeting(model: IdentityViewModel, refresh: Int) {
 }
 
 @Composable
-internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit) {
+internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecurity:(String?)->Unit) {
+    val session=model.session ?: return
     var reload by remember { mutableStateOf(0) }
     var state by remember { mutableStateOf<AsyncState<JSONObject>>(AsyncState.InitialLoading()) }
+    var editing by remember { mutableStateOf(false) }
+    var childId by remember { mutableStateOf<String?>(null) }
     val attempts=remember { mutableMapOf<String,Pair<String,String>>() }
-    BackHandler(onBack=close)
-    LaunchedEffect(reload) {
+    val back:()->Unit={ if(editing) editing=false else if(childId!=null) childId=null else close() }
+    BackHandler(onBack=back)
+    LaunchedEffect(reload,session.actor) {
         state=AsyncState.InitialLoading()
         state=loadAccountSurface({reload++}) { model.readOwnProfile() }
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        TextButton(onClick=close){Text(stringResource(R.string.back))}
-        Text(stringResource(R.string.profile_title),style=MaterialTheme.typography.headlineMedium)
+        verticalArrangement=Arrangement.spacedBy(16.dp)) {
+        PolishDetailHeader(R.string.profile_title,back)
         AsyncSurface(state){profile->
-            Text(stringResource(R.string.profile_mine),style=MaterialTheme.typography.titleLarge)
-            if(!profile.isNull("displayName"))Text(isolate(profile.getString("displayName")))
-            val guardian=profile.optJSONObject("guardian")
-            if(guardian!=null){
-                key(guardian.getInt("revision"),reload){
-                    PersonalProfileForm(guardian){body->
-                        model.schoolCommand(attempts,"/account/profile","PATCH",body)
-                        reload++
-                    }
-                }
-                HorizontalDivider()
-                Text(stringResource(R.string.profile_children),style=MaterialTheme.typography.titleLarge)
-                val children=profile.getJSONArray("children")
-                for(i in 0 until children.length()){
-                    val child=children.getJSONObject(i)
-                    key(child.getString("id"),child.getInt("revision"),reload){
+            val personal=profile.optJSONObject("guardian") ?: profile.optJSONObject("staff")
+            val guardian=profile.optJSONObject("guardian")!=null
+            val addressKey=if(guardian)"emergencyAddress" else "address"
+            val children=profile.optJSONArray("children")
+            val child=(0 until (children?.length() ?: 0)).mapNotNull{children?.optJSONObject(it)}.firstOrNull{it.optString("id")==childId}
+            if(childId!=null&&child!=null){
+                Text(isolate(child.getString("displayName")),style=MaterialTheme.typography.headlineSmall)
+                if(editing) {
+                    key(child.getInt("revision"),childId,reload) {
                         ChildProfileForm(child){body->
                             model.schoolCommand(attempts,"/account/profile","PATCH",body)
-                            reload++
+                            editing=false;reload++
                         }
                     }
-                    HorizontalDivider()
+                    TextButton(onClick={editing=false}){Text(stringResource(R.string.cancel))}
+                } else {
+                    PolishGroup {
+                        ProfileValue(R.string.profile_birth,child.profileString("birthDate"))
+                        if(!child.isNull("age"))Text(stringResource(R.string.profile_age,child.getInt("age")),Modifier.padding(16.dp))
+                    }
+                    TextButton(onClick={editing=true}){Text(stringResource(R.string.profile_edit))}
+                }
+            }else{
+                Text(isolate(profile.profileString("displayName").ifBlank{stringResource(R.string.profile_missing)}),style=MaterialTheme.typography.headlineSmall)
+                Text(stringResource(when(session.actor.persona){Persona.Admin->R.string.persona_admin;Persona.Teacher->R.string.persona_teacher;Persona.Guardian->R.string.persona_guardian}))
+                Text(stringResource(R.string.profile_mine),style=MaterialTheme.typography.titleMedium)
+                if(editing&&personal!=null){
+                    key(personal.getInt("revision"),reload){
+                        PersonalProfileForm(personal,profile.profileString("displayName"),if(guardian)"guardian" else "staff",addressKey){body->
+                            model.schoolCommand(attempts,"/account/profile","PATCH",body)
+                            editing=false;reload++
+                        }
+                    }
+                    TextButton(onClick={editing=false}){Text(stringResource(R.string.cancel))}
+                }else{
+                    PolishGroup {
+                        ProfileValue(R.string.email,profile.profileString("loginEmail"))
+                        ProfileValue(R.string.profile_birth,personal?.profileString("birthDate").orEmpty())
+                        ProfileValue(R.string.profile_phone,personal?.profileString("phone").orEmpty())
+                        ProfileValue(R.string.profile_address,personal?.profileString(addressKey).orEmpty())
+                    }
+                    if(personal!=null)TextButton(onClick={editing=true}){Text(stringResource(R.string.profile_edit))}
+                    if(guardian){
+                        Text(stringResource(R.string.profile_children),style=MaterialTheme.typography.titleMedium)
+                        PolishGroup {
+                            if(children==null||children.length()==0)Text(stringResource(R.string.empty),Modifier.padding(16.dp))
+                            for(i in 0 until (children?.length() ?: 0)){
+                                val item=children!!.getJSONObject(i)
+                                if(i>0)HorizontalDivider()
+                                PolishRow(title=isolate(item.getString("displayName")),subtitle=item.profileString("birthDate").ifBlank{null},onClick={childId=item.getString("id")})
+                            }
+                        }
+                    }
+                    Text(stringResource(R.string.security),style=MaterialTheme.typography.titleMedium)
+                    PolishGroup {
+                        PolishRow(title=stringResource(R.string.email_change),onClick={openSecurity("email")})
+                        HorizontalDivider()
+                        PolishRow(title=stringResource(R.string.password_change),onClick={openSecurity("password")})
+                        if(session.actor.persona==Persona.Admin){
+                            HorizontalDivider()
+                            PolishRow(title=stringResource(R.string.security),onClick={openSecurity(null)})
+                        }
+                    }
+                    AccountActions(model,session)
                 }
             }
         }
-        TextButton(onClick={reload++}){Text(stringResource(R.string.profile_reload))}
+        if(!editing)TextButton(onClick={reload++}){Text(stringResource(R.string.profile_reload))}
     }
 }
 
-private fun JSONObject.profileString(key:String)=if(isNull(key))"" else getString(key)
+@Composable
+private fun ProfileValue(label:Int,value:String){
+    Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+        Text(stringResource(label),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(isolate(value.ifBlank{stringResource(R.string.profile_missing)}),style=MaterialTheme.typography.bodyLarge)
+    }
+}
+
+private fun JSONObject.profileString(key:String)=if(isNull(key))"" else optString(key)
 private fun nullable(value:String):Any=value.trim().takeIf{it.isNotEmpty()} ?: JSONObject.NULL
 
 @Composable
@@ -129,16 +185,18 @@ private fun ProfileDate(value:String, change:(String)->Unit){
 }
 
 @Composable
-private fun PersonalProfileForm(row:JSONObject,save:suspend(JSONObject)->Unit){
+private fun PersonalProfileForm(row:JSONObject,displayName:String,kind:String,addressKey:String,save:suspend(JSONObject)->Unit){
+    var name by remember { mutableStateOf(displayName) }
     var birth by remember { mutableStateOf(row.profileString("birthDate")) }
     var phone by remember { mutableStateOf(row.profileString("phone")) }
-    var address by remember { mutableStateOf(row.profileString("emergencyAddress")) }
+    var address by remember { mutableStateOf(row.profileString(addressKey)) }
+    OutlinedTextField(name,{name=it},label={Text(stringResource(R.string.profile_name))},modifier=Modifier.fillMaxWidth(),singleLine=true)
     ProfileDate(birth){birth=it}
     OutlinedTextField(phone,{phone=it},label={Text(stringResource(R.string.profile_phone))},modifier=Modifier.fillMaxWidth(),singleLine=true)
     OutlinedTextField(address,{address=it},label={Text(stringResource(R.string.profile_address))},modifier=Modifier.fillMaxWidth())
-    Submit(phone.trim().length<=48&&address.trim().length<=500,R.string.profile_save){
-        save(JSONObject().put("kind","guardian").put("revision",row.getInt("revision"))
-            .put("birthDate",nullable(birth)).put("phone",nullable(phone)).put("emergencyAddress",nullable(address)))
+    Submit(name.trim().length in 1..200&&phone.trim().length<=48&&address.trim().length<=500,R.string.profile_save){
+        save(JSONObject().put("kind",kind).put("displayName",name.trim()).put("revision",row.getInt("revision"))
+            .put("birthDate",nullable(birth)).put("phone",nullable(phone)).put(addressKey,nullable(address)))
     }
 }
 

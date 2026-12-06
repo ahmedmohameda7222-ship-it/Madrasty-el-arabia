@@ -115,6 +115,7 @@ internal sealed interface WorkspacePage {
     data object Account : WorkspacePage
     data object Profile : WorkspacePage
     data object Security : WorkspacePage
+    data class Credential(val action:String):WorkspacePage
     data object Directory : WorkspacePage
     data class Thread(val id:String) : WorkspacePage
     data object MessageReports : WorkspacePage
@@ -176,6 +177,7 @@ internal class SchoolNavigation {
     var workDate by mutableStateOf("")
 
     fun open(next: WorkspacePage) {
+        if(page==next)return
         previous.add(page)
         page = next
     }
@@ -388,12 +390,13 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         }else key(page.id){ThreadScreen(model,page.id,state.chatDrafts,state::openReportSource,state::back)}
         return
     }
-    InterfaceLanguageWorkspace {
+    InterfaceLanguageWorkspace(action=null) {
     when(page){
         WorkspacePage.Tabs -> SchoolTabs(model,session,state,rights)
-        WorkspacePage.Profile -> ProfileScreen(model,state::back)
-        WorkspacePage.Account -> AccountScreen(model,state::back) { state.open(WorkspacePage.Security) }
-        WorkspacePage.Security -> SecurityScreen(model,session,state::back)
+        WorkspacePage.Profile -> ProfileScreen(model,state::back){action->state.open(if(action==null)WorkspacePage.Security else WorkspacePage.Credential(action))}
+        WorkspacePage.Account -> AccountScreen(model,state::back)
+        WorkspacePage.Security -> SecurityScreen(model,session,close=state::back)
+        is WorkspacePage.Credential -> SecurityScreen(model,session,page.action,state::back)
         WorkspacePage.Directory -> DirectoryScreen(model,state::openThread,state::openThreadWithDraft,state::back)
         is WorkspacePage.Thread -> ThreadScreen(model,page.id,state.chatDrafts,state::openReportSource,state::back)
         WorkspacePage.MessageReports -> ReportQueue(model,state::back)
@@ -476,13 +479,13 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
 @Composable
 private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:SchoolNavigation,rights:SchoolRights){
     val inboxActive=state.tab==SchoolTab.Messages&&state.communicationSection=="chat"
-    SchoolShell(session.actor,state.tab,state::choose,mayManageStudents=rights.students,scrollContent=!inboxActive && state.tab != SchoolTab.Attendance,unreadMessages=ChatUnreadCount(model),
+    SchoolShell(session.actor,state.tab,state::choose,mayManageStudents=rights.students,scrollContent=!inboxActive && state.tab != SchoolTab.Attendance,unreadMessages=ChatUnreadCount(model),profileAction={state.open(WorkspacePage.Profile)},
         floatingAction={if(inboxActive)FloatingActionButton(onClick={state.open(WorkspacePage.Directory)}){
             Icon(painterResource(R.drawable.ic_comms_compose),contentDescription=stringResource(R.string.comms_new_message))
         }},notificationAction={
         NotificationAction(model){state.open(WorkspacePage.Notifications())}
     }){tab->
-        if(tab!=SchoolTab.Home&&tab!=SchoolTab.Messages&&tab!=SchoolTab.Calendar)Text(stringResource(tab.label),Modifier.semantics{heading()},style=MaterialTheme.typography.headlineMedium)
+        if(tab!=SchoolTab.Home&&tab!=SchoolTab.Messages&&tab!=SchoolTab.Calendar)Text(stringResource(if(tab==SchoolTab.More&&session.actor.persona==Persona.Guardian)R.string.nav_settings else tab.label),Modifier.semantics{heading()},style=MaterialTheme.typography.headlineMedium)
         when(tab){
             SchoolTab.Home -> SchoolHomeScreen(
                 model,session.actor.persona,state.workDate,{state.workDate=it},
@@ -519,12 +522,14 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                 openFinance={state.open(WorkspacePage.FinanceReport(it))},
                 openStop={state.open(WorkspacePage.Stops(student=it))},
                 openNews={state.open(WorkspacePage.Publication(PublicationSection.News))},
-                openEvents={state.choose(SchoolTab.Calendar)})
+                openEvents={state.choose(SchoolTab.Calendar)},
+                openFamilyInvoices={state.open(WorkspacePage.Invoices())},openFamilyFinance={state.open(WorkspacePage.FinanceReport())},
+                openFamilyStops={state.open(WorkspacePage.Stops())},openOffline={state.open(WorkspacePage.OfflineAttendance)})
             SchoolTab.Students -> if(rights.students){
                 FamiliesScreen(model,openEnrollment={state.open(WorkspacePage.Enrollment(it))},openImport={state.open(WorkspacePage.Import())},openPayer=if(rights.billing)({state.open(WorkspacePage.FeeSettings(it))})else null,openInvoices=if(rights.invoiceViewer)({state.open(WorkspacePage.Invoices(student=it))})else null,openStops=if(rights.stopManager)({state.open(WorkspacePage.Stops(student=it))})else null)
             }
             SchoolTab.Calendar -> SchoolPublicationScreen(model,PublicationSection.Events,null,{state.choose(SchoolTab.Home)},embedded=true)
-            SchoolTab.More -> SchoolSettings(model,session,state,rights)
+            SchoolTab.More -> if(session.actor.persona==Persona.Guardian)AccountPreferencesContent(model) else SchoolSettings(model,session,state,rights)
             SchoolTab.Messages -> {
                 TabRow(selectedTabIndex=if(state.communicationSection=="feed")1 else 0){
                     for((section,label) in listOf("chat" to R.string.comms_chats,"feed" to R.string.comms_feed)){
@@ -555,11 +560,8 @@ private fun FamilyWorkspace(model:IdentityViewModel,page:WorkspacePage.Family,cl
 private fun SchoolSettings(model:IdentityViewModel,session:SchoolSession,state:SchoolNavigation,rights:SchoolRights){
     val polished = rights.persona != Persona.Admin
     SettingsGroup(R.string.settings_group_account, polished) {
-        OpenPage(state,WorkspacePage.Profile,R.string.profile_title,polished)
-        OpenPage(state,WorkspacePage.Security,R.string.security,polished)
         OpenPage(state,WorkspacePage.Account,R.string.app_settings,polished)
         OpenPage(state,WorkspacePage.OfflineAttendance,R.string.drafts_on_device,polished)
-        AccountActions(model,session)
     }
     if(rights.persona!=Persona.Admin||rights.school||rights.students||rights.academic||rights.teacherInvites||rights.attendance){
         SettingsGroup(R.string.settings_group_school, polished) {

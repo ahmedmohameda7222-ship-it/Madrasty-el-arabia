@@ -96,10 +96,11 @@ internal fun InterfaceSettingsAction(){
 }
 /** Detail screens keep their existing content and state while exposing the app settings shortcut. */
 @Composable
-internal fun InterfaceLanguageWorkspace(content:@Composable ()->Unit){
+internal fun InterfaceLanguageWorkspace(action:(@Composable ()->Unit)?={InterfaceSettingsAction()},content:@Composable ()->Unit){
+    if(action==null){content();return}
     if(LocalChangeInterfaceLanguage.current==null){content();return}
     Column(Modifier.fillMaxSize().statusBarsPadding()){
-        Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.End){InterfaceSettingsAction()}
+        Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.End){action()}
         Box(Modifier.weight(1f).fillMaxWidth()){content()}
     }
 }

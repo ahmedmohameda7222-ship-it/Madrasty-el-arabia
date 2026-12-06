@@ -63,29 +63,30 @@ internal suspend fun IdentityViewModel.readPreferences(locale: String) =
     decodeData(schoolRequest("/account/preferences?locale=$locale")) { AccountPreference.read(it as JSONObject) }.data
 
 @Composable
-fun AccountScreen(model: IdentityViewModel, close: () -> Unit, security: () -> Unit) {
+fun AccountScreen(model: IdentityViewModel, close: () -> Unit) {
+    BackHandler(onBack=close)
+    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        TextButton(onClick=close){Text(stringResource(R.string.back))}
+        Text(stringResource(R.string.app_settings),style=MaterialTheme.typography.headlineMedium)
+        AccountPreferencesContent(model)
+    }
+}
+
+@Composable
+internal fun AccountPreferencesContent(model:IdentityViewModel){
     val fallback = if (LocalConfiguration.current.locales[0].language == "de") "de" else "ar"
     var reload by remember { mutableStateOf(0) }
     var state by remember { mutableStateOf<AsyncState<AccountPreference>>(AsyncState.InitialLoading()) }
-    BackHandler(onBack = close)
     LaunchedEffect(reload) {
         state = AsyncState.InitialLoading()
         state = loadAccountSurface({ reload++ }) { model.readPreferences(fallback).copy(uiLocale=fallback) }
     }
-    Column(
-        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        TextButton(onClick = close) { Text(stringResource(R.string.back)) }
-        Text(stringResource(R.string.app_settings), style = MaterialTheme.typography.headlineMedium)
         AsyncSurface(state) { preferences ->
             key(preferences.revision,reload) {
                 PreferencesEditor(model, preferences, save = { state = AsyncState.Ready(it) }, reload = { reload++ })
             }
         }
         AppDeviceNotificationPreferences(model,fallback)
-        TextButton(onClick = security) { Text(stringResource(R.string.security)) }
-    }
 }
 
 @Composable
