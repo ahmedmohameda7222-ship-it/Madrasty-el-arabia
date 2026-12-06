@@ -100,12 +100,12 @@ try{
   const xml=readFileSync(join(reports,xmlFiles[0]),"utf8");
   const suite=xml.match(/<testsuites\b[^>]*>/)?.[0]??"";
   const attr=(name)=>suite.match(new RegExp(name+'="(\\d+)"'))?.[1];
-  assert.equal(attr("tests"),"6","All six native journeys must execute");
+  assert.equal(attr("tests"),"7","All seven native journeys must execute");
   for(const name of ["failures","errors","skipped"])assert.equal(attr(name),"0",name);
   const names=[...xml.matchAll(/<testcase\b[^>]*name="([^"]+)" classname="de\.madrasty\.app\.qa\.AuthenticatedJourneyTest"/g)].map(match=>match[1]).sort();
-  assert.deepEqual(names,["encryptedRestoreAndConcealedChildScope","germanLoginChildReportBackAndLogoutUseRealApis","rootAndDelegatedAdminRequireRealMfaAndDifferentManagementAuthority","teacherAndDualPersonaUseActualScopedSessions","nativeAttendanceExcuseAndApprovalPersistAcrossRoles","supervisorAttendanceShowsOnlyApprovedRecordsAndNoPrivateActions"].sort());
-  console.log("Verified 6/6 real authenticated Android journeys");
-  // Reuse the already trusted isolated Auth/Storage proxy. The six native
+  assert.deepEqual(names,["encryptedRestoreAndConcealedChildScope","germanLoginChildReportBackAndLogoutUseRealApis","rootAndDelegatedAdminRequireRealMfaAndDifferentManagementAuthority","teacherAndDualPersonaUseActualScopedSessions","nativeAttendanceExcuseAndApprovalPersistAcrossRoles","nativeFinancePaymentPersistsAndPayerReadsReceipt","supervisorAttendanceShowsOnlyApprovedRecordsAndNoPrivateActions"].sort());
+  console.log("Verified 7/7 real authenticated Android journeys");
+  // Reuse the already trusted isolated Auth/Storage proxy. The seven native
   // instrumented journeys and their exact XML gate remain independent.
   await run("pnpm",["exec","tsx","--test","qa/native/private-media.test.ts"],{...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca});
 }finally{

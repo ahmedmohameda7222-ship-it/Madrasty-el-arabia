@@ -10,6 +10,9 @@ import androidx.lifecycle.ViewModelStore
 import androidx.test.platform.app.InstrumentationRegistry
 import de.madrasty.app.BuildConfig
 import de.madrasty.app.R
+import de.madrasty.app.finance.RecordPayment
+import de.madrasty.app.finance.ReceiptDetails
+import de.madrasty.app.finance.InvoiceDetails
 import de.madrasty.app.attendance.AttendanceDraftStore
 import de.madrasty.app.attendance.DailySheetScreen
 import de.madrasty.app.attendance.FamilyExcuseScreen
@@ -354,6 +357,129 @@ class AuthenticatedJourneyTest {
             assertEquals(child,entries.getJSONObject(0).getString("studentId"))
             assertEquals(date,entries.getJSONObject(0).getString("schoolDate"))
             assertEquals("absent_excused",entries.getJSONObject(0).getString("status"))
+            signOut()
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(45_000){!model.pending}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
+
+    // Actual delegated finance authorization, native form validation and
+    // mutation, followed by a fresh payer session and unauthorized read.
+    @Test fun nativeFinancePaymentPersistsAndPayerReadsReceipt(){
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        val data=fixture.getJSONObject("finance")
+        val invoiceId=data.getString("invoiceId")
+        val original=data.getLong("amountMinor")
+        val payment=data.getLong("paymentMinor")
+        val invoicePath="/finance/invoices/$invoiceId"
+        val receiptId=mutableStateOf<String?>(null)
+        val showInvoice=mutableStateOf(false)
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        fun signIn(principal:String,persona:Persona){
+            instrumentation.runOnMainSync{model.signIn(email(principal),password)}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure);assertEquals(persona,model.session?.actor?.persona)
+        }
+        fun signOut(){
+            instrumentation.runOnMainSync{model.signOut(false)}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure);assertNull(model.session)
+        }
+        fun read(path:String)=runBlocking{JSONObject(model.schoolRequest(path)).getJSONObject("data")}
+        fun click(label:String){
+            val target=hasClickAction() and hasText(label,substring=false) and isEnabled()
+            compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
+            compose.onNode(target).performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
+        }
+        try{
+            compose.setContent {
+                InterfaceLanguageProvider("de",{}) {
+                    SchoolTheme(darkMode=false) {
+                        Surface {
+                            val session=model.session
+                            val receipt=receiptId.value
+                            if(session?.actor?.persona==Persona.Admin&&session.assurance=="aal2" ||
+                                session?.actor?.persona==Persona.Guardian){
+                                if(showInvoice.value) InvoiceDetails(model,invoiceId,null,null,{}, {},{receiptId.value=it;showInvoice.value=false},null,{})
+                                else if(receipt!=null) ReceiptDetails(model,receipt,{showInvoice.value=true},{showInvoice.value=true})
+                                else if(session?.actor?.persona==Persona.Admin) RecordPayment(model,invoiceId,{receiptId.value=it},{},{})
+                            }
+                        }
+                    }
+                }
+            }
+            signIn("finance",Persona.Admin)
+            assertEquals("aal1",model.session?.assurance)
+            instrumentation.runOnMainSync{model.enrollFactor()}
+            compose.waitUntil(45_000){!model.pending}
+            val factor=checkNotNull(model.enrollment)
+            instrumentation.runOnMainSync{model.verifyFactor(factor.id,totp(factor.secret))}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure);assertEquals("aal2",model.session?.assurance)
+            val access=decodeSchoolCapabilityAccess(runBlocking{model.schoolRequest("/auth/capabilities")})
+            assertTrue(access.keys.containsAll(listOf("finance.read","finance.post")))
+            assertFalse(access.mayManageStaffAccess)
+            val initial=read(invoicePath)
+            assertEquals(original,initial.getLong("balanceMinor"))
+            assertEquals(0,initial.getJSONArray("receiptIds").length())
+            waitForText("Erhaltener Betrag")
+            val amount=compose.onNode(hasSetTextAction() and hasText("Erhaltener Betrag",substring=false))
+            amount.performScrollTo().performTextReplacement("0")
+            compose.onNode(hasClickAction() and hasText("Zahlung bestätigen",substring=false)).assertIsNotEnabled()
+            assertEquals(original,read(invoicePath).getLong("balanceMinor"))
+            amount.performScrollTo().performTextReplacement("17.00")
+            click("Zahlung bestätigen")
+            waitForText("Beleg erfasst")
+            val after=read(invoicePath)
+            assertEquals("partial",after.getString("state"))
+            assertEquals(original-payment,after.getLong("balanceMinor"))
+            assertEquals(payment,after.getLong("allocatedMinor"))
+            assertEquals(1,after.getJSONArray("receiptIds").length())
+            val storedId=after.getJSONArray("receiptIds").getString(0)
+            click("Beleg öffnen")
+            compose.waitUntil(30_000){receiptId.value==storedId}
+            val receipt=read("/finance/receipts/$storedId")
+            assertEquals("staff",receipt.getString("scope"))
+            assertEquals(payment,receipt.getLong("amountMinor"))
+            assertEquals(payment,receipt.getLong("appliedMinor"))
+            assertEquals(invoiceId,receipt.getJSONArray("allocations").getJSONObject(0).getString("invoiceId"))
+            compose.waitUntil(30_000){compose.onAllNodesWithText(receipt.getString("receiptNumber"),substring=true).fetchSemanticsNodes().isNotEmpty()}
+            signOut()
+
+            instrumentation.runOnMainSync{showInvoice.value=true;receiptId.value=null}
+            signIn("guardian-de",Persona.Guardian)
+            waitForText("Teilbezahlt")
+            compose.onNodeWithText("Teilbezahlt",substring=false).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Zahlung bestätigen",substring=false).assertDoesNotExist()
+            val payerInvoice=read(invoicePath)
+            assertEquals(original-payment,payerInvoice.getLong("balanceMinor"))
+            assertEquals(storedId,payerInvoice.getJSONArray("receiptIds").getString(0))
+            click("Beleg öffnen 1")
+            compose.waitUntil(30_000){receiptId.value==storedId}
+            val payerReceipt=read("/finance/receipts/$storedId")
+            assertEquals("payer",payerReceipt.getString("scope"))
+            assertEquals(payment,payerReceipt.getLong("appliedMinor"))
+            assertFalse(payerReceipt.has("externalReceiptRef"))
+            assertFalse(payerReceipt.has("history"))
+            compose.waitUntil(30_000){compose.onAllNodesWithText(receipt.getString("receiptNumber"),substring=true).fetchSemanticsNodes().isNotEmpty()}
+            signOut()
+
+            // The unrelated guardian receives neither document, even with IDs.
+            instrumentation.runOnMainSync{receiptId.value=null;showInvoice.value=false}
+            signIn("guardian-other",Persona.Guardian)
+            runBlocking{
+                denied(404){model.schoolRequest(invoicePath)}
+                denied(404){model.schoolRequest("/finance/receipts/$storedId")}
+            }
             signOut()
         }finally{
             if(model.session!=null){

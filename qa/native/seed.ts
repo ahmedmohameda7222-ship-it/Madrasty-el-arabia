@@ -25,7 +25,7 @@ try{
   for(const name of ["ahmed","omar","other","revoked","admin","admin-two","supervisor","teacher","dual-role","guardian-de","guardian-ar"]){
     assert.match(ids[name]??"",/^[0-9a-f-]{36}$/);
   }
-  const emails=Object.fromEntries(["admin","admin-two","supervisor","teacher","dual-role","guardian-de","guardian-ar"].map(name=>[name,fixtureEmail(school.run,name)]));
+  const emails=Object.fromEntries(["admin","admin-two","supervisor","finance","teacher","dual-role","guardian-de","guardian-ar","guardian-other"].map(name=>[name,fixtureEmail(school.run,name)]));
   // Configure the calendar using the normal authorized application commands.
   // This executes after the actual local web API and Auth proxy are healthy.
   const admin=await school.bearer("admin","admin");
@@ -62,7 +62,28 @@ try{
   await fixtureApi(school,`/academics/exams/${exam.id}/results/publish`,{...command("publish-exam"),body:{revision:announced.revision,reviewedRows:[{studentId:ids.ahmed,revision:mark.revision}]},status:200});
   const report=(await fixtureApi(school,`/school/monitor/classes/${apple.id}/students/${ids.ahmed}`,{token:admin,persona:"admin"})).payload.data;
   assert.equal(report.exams.find((record:{id:string})=>record.id===exam.id)?.score,16.5);
-  await writeFile(output,JSON.stringify({emails,password:school.password,ids,
+  // Seed the invoice with normal administrative commands, leaving the
+  // payment itself to the authenticated delegated finance Compose journey.
+  const financeCommand=async(path:string,name:string,body:unknown,method:"POST"|"PUT"="POST")=>
+    (await fixtureApi(school,path,{token:admin,persona:"admin",method,key:school.run+".native-finance."+name,body,status:[200,201]})).payload.data;
+  const payerPath="/finance/children/"+ids.ahmed+"/payer";
+  const payer=(await fixtureApi(school,payerPath,{token:admin,persona:"admin"})).payload.data;
+  const designated=payer.choices.find((choice:{displayName:string})=>choice.displayName==="Johanna Marie Sophie von Hohenlohe-Langenburg-Wiśniewska-Kowalczyk");
+  assert.ok(designated,"native QA payer must be a linked guardian");
+  const active=[...payer.designations].filter((entry:{effectiveFromMonth:string})=>entry.effectiveFromMonth<=schoolClock.month)
+    .sort((a:{effectiveFromMonth:string},b:{effectiveFromMonth:string})=>b.effectiveFromMonth.localeCompare(a.effectiveFromMonth))[0];
+  if(active?.guardianId!==designated.id)await financeCommand(payerPath,"payer",{guardianId:designated.id,effectiveFromMonth:schoolClock.month,revision:payer.revision},"PUT");
+  const preview=await financeCommand("/finance/invoice-previews","preview",{kind:"manual",period:schoolClock.month,studentIds:[ids.ahmed],chargeSourceId:crypto.randomUUID(),
+    lineItems:[{titleAr:"مواد الاختبار",titleDe:"Native QA Lernmaterial",amountMinor:5100}]});
+  assert.equal(preview.rows[0]?.outcome,"ready");
+  const batch=await financeCommand("/finance/invoice-batches","issue",{previewId:preview.previewId,revision:preview.revision});
+  assert.equal(batch.issuedIds.length,1);
+  const invoiceId=batch.issuedIds[0];
+  const invoice=(await fixtureApi(school,"/finance/invoices/"+invoiceId,{token:admin,persona:"admin"})).payload.data;
+  assert.equal(invoice.balanceMinor,5100);assert.equal(invoice.state,"unpaid");assert.equal(invoice.receiptIds.length,0);
+  const options=(await fixtureApi(school,"/finance/receipt-options",{token:admin,persona:"admin"})).payload.data;
+  assert.equal(options.cashEnabled,true,"isolated native payment fixture requires cash enabled");
+  await writeFile(output,JSON.stringify({emails,password:school.password,ids,finance:{invoiceId,amountMinor:5100,paymentMinor:1700},
     monitorStudent:report.student.name,
     rootMfa:{id:factor.id,secret:factor.secret},attendance:{classId:apple.id,date:schoolClock.day},
     monitorAttendance:{date:day,classId:apple.id,otherClassId:berry.id,rowId:approved.rows[0].id,names:approved.rows.map((row:{displayName:string})=>row.displayName)}}),{flag:"wx",mode:0o600});
