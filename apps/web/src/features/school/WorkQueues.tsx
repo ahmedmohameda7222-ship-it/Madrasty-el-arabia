@@ -124,7 +124,7 @@ export function AdminWork({locale,initialDay,tasksOnly=false}:{locale:Locale;ini
     const currency=(minor:number)=>new Intl.NumberFormat(locale,{style:"currency",currency:finance!.currency}).format(minor/100);
     const detail=total>0?`${number(total)} ${t.tasks}`:unavailable?t.partial:t.done;
     return <div className="admin-start">
-      <div className="admin-start-date">{dateLabel(summary.today,locale)} <Link href={`/${locale}/account/profile`}>{t.profile}</Link></div>
+      <div className="admin-start-date">{dateLabel(summary.today,locale)}</div>
       <div className="admin-start-hero">
         <RoleHero persona="admin" title={text.work} detail={detail} emphasizeDetail highlights={active.slice(0,2).map(row=>`${number(row.state==="ready"?row.count:0)} ${queueLabels[locale][row.key]}`)} action={{href:tasksHref,label:text.open}}/>
         {unavailable&&total>0&&<p className="admin-start-muted">{t.partial}</p>}

@@ -13,7 +13,8 @@ import { InviteWorkspace } from "@/features/identity/Invitations";
 import { dictionary } from "@/i18n";
 import { CommunicationHub } from "@/features/comms/CommunicationHub";
 import { SchoolPublishing } from "@/features/comms/SchoolPublishing";
-import { SessionControls } from "@/features/identity/SessionControls";
+import { AccountPreferences } from "@/features/identity/AccountPreferences";
+import { schoolPreferences } from "@/server/identity/preferences";
 import { MoreGroup } from "@/ui/MoreGroup";
 import { Icon } from "@/ui/Icon";
 
@@ -46,6 +47,7 @@ export default async function SchoolPage({ params, searchParams }: {
   const familyAccess = families ? [billing, finance, posting, attendance, academic, stopManager] : [false,false,false,false,false,false];
   const welcome=tab==="home"?await schoolProfile(session).catch(()=>null):null;
   const greeting = locale === "ar" ? "مرحبًا" : "Hallo";
+  const guardianSettings=tab==="more"&&session.activePersona==="guardian"?await schoolPreferences(session,locale):null;
   const groupedMenu = session.activePersona !== "admin";
   return (
     <>
@@ -57,7 +59,7 @@ export default async function SchoolPage({ params, searchParams }: {
           {welcome?.displayName && <p><bdi>{welcome.displayName}</bdi></p>}
         </header>
       ) : tab !== "messages" && tab !== "students" && (
-        <h1>{tab === "calendar" ? (locale === "ar" ? "التقويم" : "Kalender") : text[tab as Exclude<Tab, "calendar">]}</h1>
+        <h1>{tab === "calendar" ? (locale === "ar" ? "التقويم" : "Kalender") : guardianSettings?(locale==="ar"?"الإعدادات":"Einstellungen"):text[tab as Exclude<Tab, "calendar">]}</h1>
       )}
       {tab==="messages"&&<CommunicationHub locale={locale} thread={z.uuid().safeParse(search.thread).data} section={search.section}/>}
       {tab==="calendar"&&<SchoolPublishing locale={locale} kind="event" embedded selected={z.uuid().safeParse(search.item).data} create={search.add==="1"}/>}
@@ -68,7 +70,8 @@ export default async function SchoolPage({ params, searchParams }: {
       </>}
       {tab === "children" && <Children locale={locale} initialChild={z.uuid().safeParse(search.child).data} />}
       {tab === "attendance" && session.activePersona === "teacher" && <DailyAttendance locale={locale} initialClass={z.uuid().safeParse(search.class).data} initialDate={schoolDateSchema.safeParse(search.date).data} />}
-      {tab === "more" && <div className="more-index">
+      {guardianSettings&&<AccountPreferences locale={locale} initial={{...guardianSettings,uiLocale:locale}} embedded/>}
+      {tab === "more" && !guardianSettings && <div className="more-index">
         {(session.activePersona !== "admin" || calendar || academic || teacherInvites) && <MoreGroup group="learning" title={<>{groupedMenu && <Icon name="school"/>}{locale === "ar" ? "التعليم والحضور" : "Unterricht und Anwesenheit"}</>}>
           <div className="more-rows">
             {session.activePersona==="admin" && (academic && attendance) &&
@@ -109,11 +112,8 @@ export default async function SchoolPage({ params, searchParams }: {
         </MoreGroup>}
         <MoreGroup group="account" title={<>{groupedMenu && <Icon name="settings"/>}{locale === "ar" ? "الحساب والجهاز" : "Konto und Gerät"}</>}>
           <div className="more-rows">
-            <Link className="more-row" href={`/${locale}/account/profile`}>{locale==="ar"?"الملف الشخصي":"Profil"}</Link>
             <Link className="more-row" href={`/${locale}/account/preferences`}>{locale === "ar" ? "إعدادات التطبيق والإشعارات" : "App-Einstellungen und Benachrichtigungen"}</Link>
-            <Link className="more-row" href={`/${locale}/account/security`}>{locale === "ar" ? "الأمان والاسترجاع" : "Sicherheit und Wiederherstellung"}</Link>
           </div>
-          <SessionControls locale={locale} session={session} />
         </MoreGroup>
       </div>}
     </>

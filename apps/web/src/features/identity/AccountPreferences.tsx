@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { appearanceSchema, preferencesSchema, type Locale, type Preferences } from "@madrasty/contracts";
 import { ApiResponseError, requestApi } from "@/api/client";
@@ -25,7 +24,7 @@ const words = {
   },
 } as const;
 
-export function AccountPreferences({ locale, initial }: { locale: Locale; initial: Preferences }) {
+export function AccountPreferences({ locale, initial, embedded=false }: { locale: Locale; initial: Preferences; embedded?:boolean }) {
   const labels = words[locale], text = dictionary(locale), actor = useAccountScope();
   const {select:selectLanguage}=usePresentationLanguage();
   const [value, setValue] = useState(initial);
@@ -61,7 +60,7 @@ export function AccountPreferences({ locale, initial }: { locale: Locale; initia
   }
 
   return <>
-    <h1>{labels.title}</h1>
+    {!embedded&&<h1>{labels.title}</h1>}
     <div className="calendar-layout">
       <section className="auth-card">
         <LanguageSettings locale={locale}/>
@@ -87,7 +86,6 @@ export function AccountPreferences({ locale, initial }: { locale: Locale; initia
       </section>
       <section className="auth-card">
         <PushPreferences locale={locale}/>
-        <Link className="plain-button" href={`/${locale}/account/security`}>{labels.security}</Link>
       </section>
     </div>
   </>;

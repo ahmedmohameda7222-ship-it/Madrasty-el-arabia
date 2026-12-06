@@ -13,10 +13,12 @@ export function MoreBackLink({ locale, child, schoolClass, communication, compac
   const label = kind==="calendar"?(locale==="ar"?"رجوع للتقويم":"Zurück zum Kalender")
     :kind==="communication"?(locale==="ar"?"رجوع للتواصل":"Zurück zu Kontakt")
     :kind==="child"?(locale==="ar"?"رجوع لملف الطفل":"Zurück zum Kinderprofil")
+    :kind==="family"?(locale==="ar"?"رجوع للأبناء":"Zurück zu Kinder")
     :kind==="class"?(locale==="ar"?"رجوع للفصل":"Zurück zur Klasse"):dictionary(locale).backToMore;
   const shortLabel = kind==="calendar"?(locale==="ar"?"التقويم":"Kalender")
     :kind==="communication"?(locale==="ar"?"التواصل":"Kontakt")
     :kind==="child"?(locale==="ar"?"ملف الطفل":"Kinderprofil")
+    :kind==="family"?(locale==="ar"?"الأبناء":"Kinder")
     :kind==="class"?(locale==="ar"?"الفصل":"Klasse"):(locale==="ar"?"المزيد":"Mehr");
   return (
     <SchoolLink className={["plain-button", "more-back-link", className].filter(Boolean).join(" ")} href={href} aria-label={compact ? label : undefined} replace>
