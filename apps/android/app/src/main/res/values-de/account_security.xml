@@ -1,0 +1,8 @@
+<resources>
+    <string name="password_current">Aktuelles Passwort</string>
+    <string name="password_new">Neues Passwort</string>
+    <string name="password_repeat">Neues Passwort bestätigen</string>
+    <string name="password_change">Passwort ändern</string>
+    <string name="password_change_notice">Nach der Änderung melden Sie sich erneut an.</string>
+    <string name="password_change_failed">Passwort konnte nicht geändert werden. Prüfen Sie die Angaben und versuchen Sie es erneut.</string>
+</resources>

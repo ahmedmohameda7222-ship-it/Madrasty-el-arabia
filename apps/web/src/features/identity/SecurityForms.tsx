@@ -8,6 +8,10 @@ import { sessionSchema, type Persona, type Locale } from "@madrasty/contracts";
 import { ApiResponseError, requestApi } from "@/api/client";
 import { dictionary, localizedError } from "@/i18n";
 import { webHeaders } from "./SessionControls";
+import { PasswordField } from "./PasswordField";
+import { chatDrafts } from "@/features/comms/chat-drafts";
+import { discardAttendanceDrafts } from "@/features/attendance/draft-store";
+import { detachBrowserPush } from "@/features/comms/push-device";
 
 const labels = {
   ar: {
@@ -17,7 +21,7 @@ const labels = {
     authApp: "امسح رمز QR بتطبيق المصادقة، ثم أدخل الرمز من ٦ أرقام.", code: "رمز تطبيق المصادقة",
     qrLabel: "رمز QR لإعداد التحقق بخطوتين", manualKey: "إدخال مفتاح الإعداد يدويًا",
     enroll: "إعداد تطبيق المصادقة", confirm: "تأكيد", signin: "تسجيل الدخول", verified: "تم التحقق",
-    address: "تغيير البريد الإلكتروني", activated: "الحساب جاهز لتسجيل الدخول", expired: "الرابط غير متاح. اطلب رابطًا جديدًا.",
+    passwordChange: "تغيير كلمة السر", repeat: "تأكيد كلمة السر الجديدة", mismatch: "كلمتا السر غير متطابقتين.", passwordNotice: "بعد التغيير ستحتاج لتسجيل الدخول من جديد.", address: "تغيير البريد الإلكتروني", activated: "الحساب جاهز لتسجيل الدخول", expired: "الرابط غير متاح. اطلب رابطًا جديدًا.",
   },
   de: {
     security: "Kontosicherheit", reset: "Passwort zurücksetzen", activate: "Verwaltungskonto aktivieren", verify: "Zwei-Faktor-Verifizierung",
@@ -26,7 +30,7 @@ const labels = {
     authApp: "Scannen Sie den QR-Code mit Ihrer Authenticator-App und geben Sie den sechsstelligen Code ein.", code: "Authenticator-Code",
     qrLabel: "QR-Code für die Zwei-Faktor-Verifizierung", manualKey: "Einrichtungsschlüssel manuell eingeben",
     enroll: "Authenticator einrichten", confirm: "Bestätigen", signin: "Anmelden", verified: "Verifiziert",
-    address: "E-Mail-Adresse ändern", activated: "Sie können sich jetzt anmelden", expired: "Der Link ist ungültig. Fordern Sie einen neuen Link an.",
+    passwordChange: "Passwort ändern", repeat: "Neues Passwort bestätigen", mismatch: "Die Passwörter stimmen nicht überein.", passwordNotice: "Nach der Änderung melden Sie sich erneut an.", address: "E-Mail-Adresse ändern", activated: "Sie können sich jetzt anmelden", expired: "Der Link ist ungültig. Fordern Sie einen neuen Link an.",
   },
 } as const;
 
@@ -97,8 +101,7 @@ export function EmailAction({ locale, action, token }: {
       ) : (token || requesting) ? (
         <form className="auth-form" method="post" onSubmit={submit} aria-busy={pending}>
           {requesting && <label>{text.email}<input name="email" type="email" autoComplete="email" required /></label>}
-          {token && action !== "email" && <label>{text.newPassword}<input name="password" type="password"
-            autoComplete="new-password" minLength={12} maxLength={128} required /></label>}
+          {token && action !== "email" && <label>{text.newPassword}<PasswordField locale={locale} name="password" autoComplete="new-password" minLength={12} maxLength={128} required /></label>}
           {failure && <p role="alert">{failure}</p>}
           <button className="primary-button" disabled={pending}>{requesting ? text.send : text.confirm}</button>
         </form>
@@ -107,7 +110,7 @@ export function EmailAction({ locale, action, token }: {
   );
 }
 
-export function AccountSecurity({ locale, persona, assured }: { locale: Locale; persona: Persona; assured: boolean }) {
+export function AccountSecurity({ locale, persona, assured, action }: { locale: Locale; persona: Persona; assured: boolean; action?: "email" | "password" }) {
   const text = labels[locale];
   const [factors, setFactors] = useState<z.infer<typeof factor>[] | null>(null);
   const [setup, setSetup] = useState<z.infer<typeof enrollment> | null>(null);
@@ -140,24 +143,43 @@ export function AccountSecurity({ locale, persona, assured }: { locale: Locale; 
     await run(async () => {
       const { data } = await requestApi("/auth/mfa/challenge", challenge, requestBody({ factorId: candidate }));
       await requestApi("/auth/mfa/verify", sessionSchema, requestBody({ challengeId: data.challengeId, code }));
-      window.location.replace(`/${locale}/school/home`);
+      window.location.replace(action ? `/${locale}/account/security?action=${action}` : `/${locale}/school/home`);
     });
   }
 
   async function changeEmail(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const input = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const input = new FormData(form);
     await run(async () => {
       await requestApi("/auth/email-change", accepted, requestBody({
-        newEmail: input.get("email"), reauthProof: input.get("password"),
+        newEmail: input.get("email"), reauthProof: input.get("password"), locale,
       }, persona));
+      form.reset();
       setSent(true);
+    });
+  }
+
+  async function changePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form=event.currentTarget, input=new FormData(form);
+    if(input.get("newPassword")!==input.get("confirmPassword")){setFailure(text.mismatch);return}
+    await run(async()=>{
+      const response=await fetch("/api/v1/auth/password-change",{...requestBody({currentPassword:input.get("currentPassword"),newPassword:input.get("newPassword")},persona),cache:"no-store"});
+      if(!response.ok){
+        const body=await response.json().catch(()=>null);
+        throw new ApiResponseError(response.status,body?.error?.code??"unavailable",body?.error?.messageKey??"error.unavailable");
+      }
+      form.reset();
+      chatDrafts.clear();
+      await Promise.allSettled([discardAttendanceDrafts(),detachBrowserPush(false)]);
+      window.location.replace(`/${locale}/account/sign-in`);
     });
   }
 
   return (
     <section className="auth-card">
-      <h1>{text.security}</h1>
+      <h1>{action==="email"?text.address:action==="password"?text.passwordChange:text.security}</h1>
       {persona === "admin" && (
         <section className="auth-form">
           <h2>{text.verify}</h2>
@@ -177,12 +199,20 @@ export function AccountSecurity({ locale, persona, assured }: { locale: Locale; 
           </form>}
         </section>
       )}
-      {(persona !== "admin" || assured) && <form className="auth-form" method="post" onSubmit={changeEmail}>
+      {(persona !== "admin" || assured) && action!=="password" && <form className="auth-form" method="post" onSubmit={changeEmail}>
         <h2>{text.address}</h2>
         <label>{text.newEmail}<input name="email" type="email" dir="ltr" autoComplete="email" required /></label>
-        <label>{text.currentPassword}<input name="password" type="password" autoComplete="current-password" required /></label>
+        <label>{text.currentPassword}<PasswordField locale={locale} name="password" autoComplete="current-password" required maxLength={1024}/></label>
         <button className="primary-button" disabled={pending || sent}>{text.send}</button>
         {sent && <p role="status">{text.sent}</p>}
+      </form>}
+      {(persona !== "admin" || assured) && action!=="email" && <form className="auth-form" method="post" onSubmit={changePassword}>
+        <h2>{text.passwordChange}</h2>
+        <label>{text.currentPassword}<PasswordField locale={locale} name="currentPassword" autoComplete="current-password" maxLength={1024} required/></label>
+        <label>{text.newPassword}<PasswordField locale={locale} name="newPassword" autoComplete="new-password" minLength={12} maxLength={128} required/></label>
+        <label>{text.repeat}<PasswordField locale={locale} name="confirmPassword" autoComplete="new-password" minLength={12} maxLength={128} required/></label>
+        <p>{text.passwordNotice}</p>
+        <button className="primary-button" disabled={pending}>{text.passwordChange}</button>
       </form>}
       {failure && <p role="alert">{failure}</p>}
     </section>

@@ -9,6 +9,8 @@ import { chatDrafts } from "@/features/comms/chat-drafts";
 import { discardAttendanceDrafts } from "@/features/attendance/draft-store";
 import { detachBrowserPush } from "@/features/comms/push-device";
 import { webHeaders } from "@/api/client-headers";
+import { PasswordField } from "./PasswordField";
+import { AccountIcon } from "@/ui/AccountIcon";
 export { webHeaders } from "@/api/client-headers";
 
 const labels = {
@@ -50,7 +52,6 @@ async function preferredDestination(locale: Locale, destination: string) {
 export function SignInForm({ locale, destination, refreshable }: { locale: Locale; destination: string; refreshable: boolean }) {
   const text = labels[locale];
   const router = useRouter();
-  const [passwordVisible, setPasswordVisible] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [pending, setPending] = useState(refreshable);
   const [failure, setFailure] = useState("");
@@ -104,12 +105,7 @@ export function SignInForm({ locale, destination, refreshable }: { locale: Local
         <label htmlFor="email">{text.email}</label>
         <input id="email" name="email" dir="ltr" inputMode="email" type="email" autoComplete="username" required maxLength={254} />
         <label htmlFor="password">{text.password}</label>
-        <div className="password-controls">
-          <input id="password" name="password" dir="ltr" type={passwordVisible ? "text" : "password"}
-            autoComplete="current-password" required maxLength={1024} aria-describedby={failure ? "sign-in-error" : undefined} />
-          <button type="button" className="plain-button" aria-pressed={passwordVisible}
-            onClick={() => setPasswordVisible(!passwordVisible)}>{passwordVisible ? text.hide : text.show}</button>
-        </div>
+        <PasswordField locale={locale} id="password" name="password" autoComplete="current-password" required maxLength={1024} aria-describedby={failure ? "sign-in-error" : undefined}/>
         {failure && <p id="sign-in-error" role="alert">{failure}</p>}
         <button className="primary-button" type="submit" disabled={!hydrated || pending}>
           {pending ? dictionary(locale).loading : text.signIn}
@@ -182,7 +178,7 @@ export function SessionControls({ locale, session }: { locale: Locale; session: 
       )}
       {!signingOut && (
         <div className="header-actions">
-          <button type="button" className="plain-button" disabled={pending} onClick={() => signOut(false)}>{text.signOut}</button>
+          <button type="button" className="plain-button" disabled={pending} onClick={() => signOut(false)}><AccountIcon name="logout"/> {text.signOut}</button>
           <button type="button" className="plain-button" disabled={pending} onClick={() => signOut(true)}>{text.all}</button>
         </div>
       )}

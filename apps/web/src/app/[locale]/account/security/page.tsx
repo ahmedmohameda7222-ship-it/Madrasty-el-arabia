@@ -7,8 +7,10 @@ import { dictionary } from "@/i18n";
 import { Icon } from "@/ui/Icon";
 import { AccountSecurity } from "@/features/identity/SecurityForms";
 
-export default async function SecurityPage({ params }: { params: Promise<{ locale: Locale }> }) {
+export default async function SecurityPage({ params, searchParams }: { params: Promise<{ locale: Locale }>; searchParams: Promise<{action?: string}> }) {
   const [{ locale }, session] = await Promise.all([presentationParams(params), webSchoolSession()]);
+  const selected=(await searchParams).action;
+  const action=selected==="email"||selected==="password"?selected:undefined;
   if (!session) redirect(`/${locale}/account/sign-in`);
   return (
     <main className="public-page"><SchoolHeader locale={locale} />
@@ -17,7 +19,7 @@ export default async function SecurityPage({ params }: { params: Promise<{ local
           The destination still performs its full server-side session and MFA checks. */}
       {(session.activePersona !== "admin" || session.assurance === "aal2") &&
         <a className="plain-button more-back-link" href={`/${locale}/school/more`}><Icon name="back" />{dictionary(locale).backToMore}</a>}
-      <AccountSecurity locale={locale} persona={session.activePersona} assured={session.assurance === "aal2"} />
+      <AccountSecurity locale={locale} persona={session.activePersona} assured={session.assurance === "aal2"} action={action} />
     </main>
   );
 }

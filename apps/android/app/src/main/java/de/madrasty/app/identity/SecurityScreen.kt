@@ -56,6 +56,10 @@ fun SecurityScreen(model: IdentityViewModel, session: SchoolSession, close: () -
     var code by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var current by remember { mutableStateOf("") }
+    var next by remember { mutableStateOf("") }
+    var repeated by remember { mutableStateOf("") }
+    val locale=if(LocalConfiguration.current.locales[0].language=="de") "de" else "ar"
     LaunchedEffect(session.actor) { if (isAdmin) model.loadFactors() }
 
     Column(
@@ -98,15 +102,22 @@ fun SecurityScreen(model: IdentityViewModel, session: SchoolSession, close: () -
             OutlinedTextField(email, { email = it }, modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.new_email)) }, singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
-            OutlinedTextField(password, { password = it }, modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.password)) }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                visualTransformation = PasswordVisualTransformation())
-            Button(onClick = { model.requestEmailChange(email, password); password = "" },
+            PasswordField(password,{password=it},R.string.password_current,!model.pending)
+            Button(onClick = { model.requestEmailChange(email, password, locale); password = "" },
                 enabled = !model.pending && email.isNotBlank() && password.isNotEmpty()) {
                 Text(stringResource(R.string.send_link))
             }
             if (model.sentEmail) Text(stringResource(R.string.email_sent), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        }
+        if (!unverified) {
+            Text(stringResource(R.string.password_change),style=MaterialTheme.typography.titleLarge)
+            PasswordField(current,{current=it},R.string.password_current,!model.pending)
+            PasswordField(next,{next=it},R.string.password_new,!model.pending)
+            PasswordField(repeated,{repeated=it},R.string.password_repeat,!model.pending)
+            Text(stringResource(R.string.password_change_notice),style=MaterialTheme.typography.bodySmall)
+            Button(onClick={model.changePassword(current,next);current="";next="";repeated=""},
+                enabled=!model.pending&&current.isNotEmpty()&&next.length in 12..128&&next==repeated&&next!=current,
+                modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.password_change))}
         }
         if (unverified) TextButton(onClick = { model.signOut(false) }, enabled = !model.pending) {
             Text(stringResource(R.string.sign_out))

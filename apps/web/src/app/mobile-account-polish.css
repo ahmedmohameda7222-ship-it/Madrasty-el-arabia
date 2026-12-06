@@ -39,3 +39,8 @@
 @media (display-mode: standalone) {
   .optional-install-link { display: none; }
 }
+
+.password-field { position:relative; min-inline-size:0; display:block; }
+.password-field > input { inline-size:100%; min-inline-size:0; padding-inline-end:52px; }
+.password-field > .password-eye { position:absolute; inset-inline-end:2px; inset-block-start:50%; transform:translateY(-50%); display:grid; place-items:center; background:transparent; color:var(--muted); border:0; min-inline-size:44px; min-block-size:44px; border-radius:12px; }
+.password-field > .password-eye svg { width:22px; height:22px; }
