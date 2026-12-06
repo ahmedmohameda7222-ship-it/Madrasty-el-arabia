@@ -650,3 +650,44 @@ jobs:
           name: language-native-results
           path: apps/android/app/build/outputs/androidTest-results/
           if-no-files-found: warn
+
+  unified-profile-acceptance:
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/unified-profile-account-management' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Reserve isolated QA fixture ports
+        run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - name: Install pinned dependencies
+        run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium webkit
+      - name: Provision isolated synthetic school
+        run: pwsh -NoProfile -File qa/start-stack.ps1 || (sleep 5; pwsh -NoProfile -File qa/start-stack.ps1)
+      - name: Verify own profile, credentials and native web entry points
+        shell: bash
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/local.ps1 -Serve > "$RUNNER_TEMP/madrasty-profile-web.log" 2>&1 &
+          web_pid=$!
+          trap 'kill "$web_pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
+          failures=0
+          for spec in qa/policy/unified-profile.test.ts qa/policy/account-security.test.ts; do
+            pnpm exec tsx --env-file-if-exists=qa/.env.local --test "$spec" || failures=$((failures+1))
+          done
+          for browser in chromium webkit; do
+            pnpm qa:web --project="$browser" ui-account-profile.spec.ts || failures=$((failures+1))
+          done
+          test "$failures" -eq 0
