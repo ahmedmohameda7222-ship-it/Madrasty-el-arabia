@@ -19,6 +19,10 @@ import de.madrasty.app.identity.AuthRepository
 import de.madrasty.app.identity.HttpFailure
 import de.madrasty.app.identity.IdentityScreen
 import de.madrasty.app.identity.IdentityViewModel
+import de.madrasty.app.identity.SchoolNavigation
+import de.madrasty.app.identity.SchoolWorkspace
+import de.madrasty.app.identity.WorkspacePage
+import de.madrasty.app.ui.SchoolTab
 import de.madrasty.app.identity.decodeSchoolCapabilityAccess
 import de.madrasty.app.ui.InterfaceLanguageProvider
 import de.madrasty.app.ui.Persona
@@ -370,6 +374,8 @@ class AuthenticatedJourneyTest {
         val row=fixtureData.getString("rowId")
         val names=fixtureData.getJSONArray("names")
         val direct=mutableStateOf(false)
+        val academicMonitor=mutableStateOf(false)
+        val navigation=SchoolNavigation()
         instrumentation.runOnMainSync{
             val app=context.applicationContext as Application
             model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
@@ -380,7 +386,8 @@ class AuthenticatedJourneyTest {
                     SchoolTheme(darkMode=false) {
                         Surface {
                             if(model.session?.assurance=="aal2"){
-                                if(direct.value)AttendanceHistoryScreen(model,null,classroom,row,{_,_->},{},{},initialDate=date)
+                                if(academicMonitor.value)SchoolWorkspace(model,checkNotNull(model.session),navigation)
+                                else if(direct.value)AttendanceHistoryScreen(model,null,classroom,row,{_,_->},{},{},initialDate=date)
                                 else SupervisorAttendanceScreen(model,initialClass=classroom,initialDate=date,close={})
                             }
                         }
@@ -427,6 +434,47 @@ class AuthenticatedJourneyTest {
             compose.onNodeWithText("Anwesenheitsentwurf").assertDoesNotExist()
             instrumentation.runOnMainSync{direct.value=true}
             assertApprovedOnly()
+            // Enter the actual administrative workspace, not a separately mocked
+            // monitor. The More menu must expose one permitted monitor entry.
+            instrumentation.runOnMainSync{
+                navigation.choose(SchoolTab.More)
+                academicMonitor.value=true
+            }
+            val group=compose.onNode(hasClickAction() and hasText(context.createConfigurationContext(android.content.res.Configuration(context.resources.configuration).apply{setLocale(java.util.Locale.GERMAN)}).getString(R.string.settings_group_school)))
+            compose.waitUntil(30_000){runCatching{group.fetchSemanticsNode();true}.getOrDefault(false)}
+            group.performScrollTo().performClick()
+            waitForText("Klassenübersicht")
+            compose.onNode(hasClickAction() and hasText("Klassenübersicht",substring=false)).performScrollTo().performClick()
+            fun clickMonitor(label:String,substring:Boolean=false){
+                val matcher=hasClickAction() and hasText(label,substring=substring)
+                compose.waitUntil(30_000){compose.onAllNodes(matcher).fetchSemanticsNodes().size==1}
+                compose.onNode(matcher).performScrollTo().assertIsDisplayed().performClick()
+            }
+            clickMonitor("Klasse A",true)
+            clickMonitor("Prüfungen und Noten")
+            waitForText("Native official exam")
+            compose.onNodeWithText("Native official exam").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Native private draft exam").assertDoesNotExist()
+            compose.onNodeWithText("16,5 / 20",substring=true).performScrollTo().assertIsDisplayed()
+            clickMonitor("Schüler",false)
+            clickMonitor(fixture.getString("monitorStudent"),true)
+            clickMonitor("Prüfungen und Noten")
+            compose.onNodeWithText("Native official exam").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("16,5 / 20",substring=true).performScrollTo().assertIsDisplayed()
+            clickMonitor("Zurück")
+            compose.waitUntil(30_000){compose.onAllNodesWithText("Klasse A",substring=true).fetchSemanticsNodes().isNotEmpty()}
+            clickMonitor("Zurück")
+            clickMonitor("Klasse B",true)
+            clickMonitor("Prüfungen und Noten")
+            waitForText("Noch nichts veröffentlicht")
+            compose.onNodeWithText("Native official exam").assertDoesNotExist()
+            compose.onNodeWithText("Native private draft exam").assertDoesNotExist()
+            // A legacy academic link must use the same authorized class-first
+            // monitor instead of opening a teacher-only exam form.
+            instrumentation.runOnMainSync{navigation.open(WorkspacePage.Exams())}
+            waitForText("Klassenübersicht")
+            clickMonitor("Klasse A",true)
+            compose.onNodeWithText("Native official exam").performScrollTo().assertIsDisplayed()
         }finally{
             if(model.session!=null){
                 instrumentation.runOnMainSync{model.signOut(false)}

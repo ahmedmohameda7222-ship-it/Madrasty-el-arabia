@@ -29,7 +29,7 @@ try{
   // Configure the calendar using the normal authorized application commands.
   // This executes after the actual local web API and Auth proxy are healthy.
   const admin=await school.bearer("admin","admin");
-  const {apple,berry}=await setUpCalendar(school,admin);
+  const {apple,berry,offering}=await setUpCalendar(school,admin);
   assert.match(apple.id,/^[0-9a-f-]{36}$/);
   const factor=JSON.parse(await readFile(new URL(`../.env.totp-${school.run}-admin`,import.meta.url),"utf8"));
   const expected=await school.localMfa("admin");
@@ -49,7 +49,21 @@ try{
   assert.equal(approved.rows.length,2);
   const draft=(await fixtureApi(school,`/attendance/classes/${berry.id}/days/${day}/open`,{...command("other-open",otherTeacher),body:{},status:[200,201]})).payload.data;
   assert.equal(draft.state,"open");
+  // Real teacher-created and published academic evidence, alongside a draft
+  // whose title must not be visible to administrative monitoring.
+  const examBody={offeringId:offering.offeringId,date:schoolClock.day,time:"11:00",kind:"oral",maxScore:20};
+  const exam=(await fixtureApi(school,"/academics/exams",{...command("exam"),body:{...examBody,title:"Native official exam"},status:201})).payload.data;
+  await fixtureApi(school,"/academics/exams",{...command("draft-exam"),body:{...examBody,title:"Native private draft exam"},status:201});
+  const announced=(await fixtureApi(school,`/academics/exams/${exam.id}/announce`,{...command("announce-exam"),body:{revision:exam.revision,date:schoolClock.day,time:"11:00"},status:200})).payload.data;
+  const roster=(await fixtureApi(school,`/academics/exams/${exam.id}/marks`,{token:teacher,persona:"teacher"})).payload.data;
+  const pupil=roster.find((record:{studentId:string})=>record.studentId===ids.ahmed);
+  assert.ok(pupil);
+  const mark=(await fixtureApi(school,`/academics/exams/${exam.id}/marks/${ids.ahmed}`,{...command("mark-exam"),method:"PUT",body:{revision:pupil.revision,score:16.5,feedback:"Native published feedback"},status:200})).payload.data;
+  await fixtureApi(school,`/academics/exams/${exam.id}/results/publish`,{...command("publish-exam"),body:{revision:announced.revision,reviewedRows:[{studentId:ids.ahmed,revision:mark.revision}]},status:200});
+  const report=(await fixtureApi(school,`/school/monitor/classes/${apple.id}/students/${ids.ahmed}`,{token:admin,persona:"admin"})).payload.data;
+  assert.equal(report.exams.find((record:{id:string})=>record.id===exam.id)?.score,16.5);
   await writeFile(output,JSON.stringify({emails,password:school.password,ids,
+    monitorStudent:report.student.name,
     rootMfa:{id:factor.id,secret:factor.secret},attendance:{classId:apple.id,date:schoolClock.day},
     monitorAttendance:{date:day,classId:apple.id,otherClassId:berry.id,rowId:approved.rows[0].id,names:approved.rows.map((row:{displayName:string})=>row.displayName)}}),{flag:"wx",mode:0o600});
   console.log("Seeded native synthetic identities, assigned class and teaching day");
