@@ -21,3 +21,9 @@ P2–P8 pending. Merge prohibited until verified.
 - Ruling: fixture and original Hauptadmin may lack a staff row. Add private account fallback fields only for authenticated admin, not fabricated staff records; cost if wrong is inconsistent personal data if later provisioned as staff. Existing active staff row retains its own name/revision; institutional grants unchanged.
 - Implemented additive migration, self-profile schema, API and provider login email. Green pending.
 - CI runner port conflict in guardians route job 146284457388; not a product-code failure; rerun on candidate.
+
+## P1 GREEN
+- Prelaunch domain acceptance on 4ec786d: https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/actions/runs/47714084024/job/146286279946 — 7 policy tests passed, including both new profile tests; all domain suites passed. Web build and Android debug passed on same commit.
+## P2 and P3 RED
+- Test-only d6b1070: https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/actions/runs/47714687789/job/146288193660 — password endpoint 404 instead of 401; missing eye icon in Chromium and WebKit. New isolated job also lacked main synthetic actor seeding; fixed by explicit school.seed() in applicable test cases. Do not treat unseeded profile UI tests as valid RED.
+- P2 implementation prepared in 0a57055: strict password contract, fresh proof, rate limit, original MFA gate, session cutoff before and after password update, global logout, localized email callback; isolated acceptance pending. Older AAL2 provider sessions may need a fresh sign-in (secure_password_change is enabled). No live auth settings or user data touched.

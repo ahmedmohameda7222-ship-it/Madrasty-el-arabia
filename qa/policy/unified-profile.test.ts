@@ -6,6 +6,7 @@ import { fixtureApi } from "../support/api";
 test("teacher and admin can save private self-profile data without changing another account", async () => {
   const school = schoolFixtures();
   try {
+    await school.seed();
     const path = "/account/profile";
     const other = await school.bearer("teacher-other", "teacher");
     const beforeOther = (await fixtureApi(school, path, { token: other })).payload.data;
@@ -37,7 +38,8 @@ test("teacher and admin can save private self-profile data without changing anot
 test("guardian can edit own display name without modifying children or login email", async () => {
   const school = schoolFixtures();
   try {
-    const token = await school.bearer("guardian-ar", "guardian");
+    await school.seed();
+    const token = await school.bearer("guardian-de", "guardian");
     const path = "/account/profile";
     const before = (await fixtureApi(school, path, { token })).payload.data;
     const body = {kind:"guardian",revision:before.guardian.revision,displayName:before.displayName + " QA",

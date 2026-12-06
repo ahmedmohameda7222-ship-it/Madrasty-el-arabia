@@ -45,6 +45,7 @@ test("authenticated password change verifies current password, rejects stale ses
 test("admin without AAL2 cannot change credentials",async()=>{
  const school=schoolFixtures(),target=requireFixtureTarget(process.env);
  try{
+  await school.seed();
   const response=await fetch(target.auth+"/auth/v1/token?grant_type=password",{
    method:"POST",headers:{apikey:process.env.QA_ANON_KEY!,"content-type":"application/json"},
    body:JSON.stringify({email:fixtureEmail(school.run,"admin"),password:school.password}),signal:AbortSignal.timeout(20_000)});

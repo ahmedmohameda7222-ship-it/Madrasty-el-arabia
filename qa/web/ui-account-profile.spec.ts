@@ -24,6 +24,7 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
   test.setTimeout(90000);
   const school=schoolFixtures();
   try{
+   await school.seed();
    const token=await school.bearer(principal,persona);
    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
    await page.goto("/de/school/home");
@@ -51,6 +52,7 @@ test("guardian settings contain only app preferences and preserve family-wide fi
  test.setTimeout(90000);
  const school=schoolFixtures();
  try{
+  await school.seed();
   const token=await school.bearer("guardian-de","guardian");
   await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
   await page.goto("/de/school/more");
