@@ -229,9 +229,11 @@ class AuthenticatedJourneyTest {
         }
         fun read(path:String)=runBlocking{JSONObject(model.schoolRequest(path)).getJSONObject("data")}
         fun click(label:String){
-            waitForText(label)
-            compose.onNode(hasClickAction() and hasText(label,substring=false))
-                .performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
+            val enabled=hasClickAction() and hasText(label,substring=false) and isEnabled()
+            compose.waitUntil(30_000){compose.onAllNodes(enabled).fetchSemanticsNodes().size==1}
+            val control=compose.onNode(enabled)
+            if(!control.isDisplayed())control.performScrollTo()
+            control.assertIsDisplayed().assertIsEnabled().performClick()
         }
         fun row(sheet:JSONObject,student:String):JSONObject{
             val rows=sheet.getJSONArray("rows")
