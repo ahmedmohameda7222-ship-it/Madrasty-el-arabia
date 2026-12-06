@@ -30,6 +30,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -94,6 +96,7 @@ internal fun SchoolPublicationScreen(model:IdentityViewModel,section:Publication
     var editing by remember{mutableStateOf(false)}
     var creating by remember(initialCreate){mutableStateOf(initialCreate)}
     var refresh by remember{mutableIntStateOf(0)}
+    var editorExit by remember{mutableStateOf<(() -> Unit)?>(null)}
     val version=refresh+model.attendanceNetworkRevision
     val calendar=academicRead("/school/publishing-options",version){path->
         val data=model.publishingObject(path)
@@ -105,8 +108,9 @@ internal fun SchoolPublicationScreen(model:IdentityViewModel,section:Publication
                     isolate(record.getString(if(language=="de")"nameDe" else "nameAr")),record.getBoolean("canWrite"))
             })
     }
+    fun finishEditor(){editing=false;creating=false;editorExit=null;refresh++}
     fun back(){
-        if(editing||creating){editing=false;creating=false;refresh++}
+        if(editing||creating){editorExit?.invoke()?:finishEditor()}
         else if(selected!=null&&initial==null){selected=null;refresh++}
         else close()
     }
@@ -123,14 +127,14 @@ internal fun SchoolPublicationScreen(model:IdentityViewModel,section:Publication
                 id!=null->{
                     val detail=academicRead("${section.endpoint}/$id",version){model.publishingObject(it)}
                     AsyncSurface(detail){entry->
-                        if(editing)key(id){PublicationEditor(model,section,options,language,entry,::back)}
+                        if(editing)key(id){PublicationEditor(model,section,options,language,entry,{editorExit=it}){finishEditor()}}
                         else{
                             PublicationCard(entry,language,detail=true)
                             if(entry.getBoolean("canEdit"))TextButton(onClick={editing=true}){Text(stringResource(R.string.publish_edit))}
                         }
                     }
                 }
-                creating&&options.canCompose->PublicationEditor(model,section,options,language,null){filter.managed=true;back()}
+                creating&&options.canCompose->PublicationEditor(model,section,options,language,null,{editorExit=it}){persisted->if(persisted)filter.managed=true;finishEditor()}
                 else->PublicationFeed(model,section,options,locale,version,filter,open={selected=it},compose={creating=true})
             }
         }
@@ -297,7 +301,8 @@ private fun nextDate(value:String)=localDate(value)?.plusDays(1)?.toString().orE
 
 @Composable
 private fun PublicationEditor(
-    model:IdentityViewModel,section:PublicationSection,calendar:PublishingCalendar,language:String,record:JSONObject?,dismiss:()->Unit,
+    model:IdentityViewModel,section:PublicationSection,calendar:PublishingCalendar,language:String,record:JSONObject?,
+    registerExit:((() -> Unit)?)->Unit,dismiss:(Boolean)->Unit,
 ){
     val scope=rememberCoroutineScope()
     val options=calendar.classes.filter{it.canWrite}
@@ -325,6 +330,22 @@ private fun PublicationEditor(
     var alert by remember{mutableStateOf<Int?>(null)}
     var confirmation by remember{mutableStateOf(false)}
     var busy by remember{mutableStateOf(false)}
+    var confirmDiscard by remember{mutableStateOf(false)}
+    fun snapshot()=PublicationDraftSnapshot(classKey,original,ar.title,ar.body,de.title,de.body,allDay,hasEnd,startDate,startTime,endDate,endTime)
+    val exitGuard=remember{PublicationDraftExit(snapshot())}
+    val requestExit=rememberUpdatedState<()->Unit>({
+        when(exitGuard.request(snapshot(),busy)){
+            PublicationExit.Stay->Unit
+            PublicationExit.ConfirmDiscard->confirmDiscard=true
+            PublicationExit.Leave->dismiss(saved!=null)
+        }
+    })
+    // The single header Back and Android system Back use the same live guard.
+    // Deregister when this editor leaves composition, never retain a stale draft.
+    DisposableEffect(Unit){
+        registerExit{requestExit.value()}
+        onDispose{registerExit(null)}
+    }
     val timingAllowed=section==PublicationSection.News||
         localDate(startDate)!=null&&(allDay||localTime(startTime)!=null)&&(!hasEnd||
             localDate(endDate)!=null&&(allDay||localTime(endTime)!=null)&&
@@ -354,12 +375,14 @@ private fun PublicationEditor(
         val path=current?.let{"${section.endpoint}/${it.getString("id")}"}?:section.endpoint
         if(current!=null)body.put("revision",current.getInt("revision")).put("action",action)
         val encoded=body.toString()
+        val submitted=snapshot()
         val key=request?.takeIf{it.path==path&&it.body==encoded}?.id?:UUID.randomUUID().toString()
         request=SavedCommand(path,encoded,key)
         busy=true;status=null;alert=null
         scope.launch{
             try{
                 saved=model.publishingObject(path,body,if(current==null)"POST" else "PATCH",key)
+                if(action=="save")exitGuard.saved(submitted)
                 request=null
                 reviewedSaved=true
                 status=when(action){
@@ -432,7 +455,17 @@ private fun PublicationEditor(
     if(saved?.optString("state")=="published")TextButton(enabled=!busy,onClick={confirmation=true}){
         Text(stringResource(R.string.publish_withdraw))
     }
-    TextButton(enabled=!busy,onClick=dismiss){Text(stringResource(R.string.back))}
+    if(confirmDiscard){
+        val title=stringResource(R.string.publish_unsaved_changes)
+        val discard=stringResource(R.string.publish_discard_changes)
+        val keep=stringResource(R.string.publish_keep_editing)
+        AlertDialog(
+            onDismissRequest={confirmDiscard=false},
+            title={Text(title)},
+            confirmButton={TextButton(onClick={confirmDiscard=false;dismiss(saved!=null)}){Text(discard)}},
+            dismissButton={TextButton(onClick={confirmDiscard=false}){Text(keep)}},
+        )
+    }
     if(confirmation)AlertDialog(
         onDismissRequest={confirmation=false},
         title={Text(stringResource(R.string.publish_confirm_withdraw))},

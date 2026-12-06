@@ -10,6 +10,8 @@ import androidx.lifecycle.ViewModelStore
 import androidx.test.platform.app.InstrumentationRegistry
 import de.madrasty.app.BuildConfig
 import de.madrasty.app.R
+import de.madrasty.app.comms.SchoolPublicationScreen
+import de.madrasty.app.comms.PublicationSection
 import de.madrasty.app.finance.RecordPayment
 import de.madrasty.app.finance.ReceiptDetails
 import de.madrasty.app.finance.InvoiceDetails
@@ -462,15 +464,21 @@ class AuthenticatedJourneyTest {
             compose.onNodeWithText("Zahlung bestätigen",substring=false).assertDoesNotExist()
             val payerInvoice=read(invoicePath)
             assertEquals(original-payment,payerInvoice.getLong("balanceMinor"))
-            assertEquals(storedId,payerInvoice.getJSONArray("receiptIds").getString(0))
+            assertEquals(1,payerInvoice.getJSONArray("receiptIds").length())
+            val payerReceiptId=payerInvoice.getJSONArray("receiptIds").getString(0)
+            assertNotEquals(storedId,payerReceiptId)
+            runBlocking{denied(404){model.schoolRequest("/finance/receipts/$storedId")}}
             click("Beleg öffnen 1")
-            compose.waitUntil(30_000){receiptId.value==storedId}
-            val payerReceipt=read("/finance/receipts/$storedId")
+            compose.waitUntil(30_000){receiptId.value==payerReceiptId}
+            val payerReceipt=read("/finance/receipts/$payerReceiptId")
             assertEquals("payer",payerReceipt.getString("scope"))
             assertEquals(payment,payerReceipt.getLong("appliedMinor"))
             assertFalse(payerReceipt.has("externalReceiptRef"))
             assertFalse(payerReceipt.has("history"))
-            compose.waitUntil(30_000){compose.onAllNodesWithText(receipt.getString("receiptNumber"),substring=true).fetchSemanticsNodes().isNotEmpty()}
+            assertEquals(payerReceiptId,payerReceipt.getString("id"))
+            assertEquals(invoiceId,payerReceipt.getJSONArray("allocations").getJSONObject(0).getString("invoiceId"))
+            assertEquals(payment,payerReceipt.getJSONArray("allocations").getJSONObject(0).getLong("amountMinor"))
+            compose.waitUntil(30_000){compose.onAllNodesWithText(payerReceipt.getString("receiptNumber"),substring=true).fetchSemanticsNodes().isNotEmpty()}
             signOut()
 
             // The unrelated guardian receives neither document, even with IDs.
@@ -479,7 +487,123 @@ class AuthenticatedJourneyTest {
             runBlocking{
                 denied(404){model.schoolRequest(invoicePath)}
                 denied(404){model.schoolRequest("/finance/receipts/$storedId")}
+                denied(404){model.schoolRequest("/finance/receipts/$payerReceiptId")}
             }
+            signOut()
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(45_000){!model.pending}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
+
+    @Test fun nativeCalendarDraftExitAndPublicationPersistAcrossRoles(){
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        val classroom=fixture.getJSONObject("attendance").getString("classId")
+        val title="Native QA Elternabend "+classroom.take(8)
+        val discarded="Native QA unsaved "+classroom.take(8)
+        val message="Synthetische Veranstaltung für die berechtigte Klasse."
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        fun signIn(principal:String,persona:Persona){
+            instrumentation.runOnMainSync{model.signIn(email(principal),password)}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure);assertEquals(persona,model.session?.actor?.persona)
+        }
+        fun signOut(){
+            instrumentation.runOnMainSync{model.signOut(false)}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure);assertNull(model.session)
+        }
+        fun read(path:String)=runBlocking{JSONObject(model.schoolRequest(path)).getJSONObject("data")}
+        fun rows(path:String)=runBlocking{array(model.schoolRequest(path))}.let{value->(0 until value.length()).map(value::getJSONObject)}
+        fun click(label:String,dialog:Boolean=false){
+            val target=hasClickAction() and hasText(label,substring=false) and isEnabled()
+            val selector=if(dialog)target and hasAnyAncestor(isDialog()) else target
+            compose.waitUntil(30_000){compose.onAllNodes(selector).fetchSemanticsNodes().size==1}
+            val node=compose.onNode(selector)
+            if(!dialog)node.performScrollTo()
+            node.assertIsDisplayed().assertIsEnabled().performClick()
+        }
+        fun field(label:String)=compose.onNode(hasSetTextAction() and hasText(label,substring=false))
+        try{
+            compose.setContent {
+                InterfaceLanguageProvider("de",{}) {
+                    SchoolTheme(darkMode=false) {
+                        Surface {
+                            if(model.session!=null)SchoolPublicationScreen(model,PublicationSection.Events,null,{})
+                        }
+                    }
+                }
+            }
+            signIn("teacher",Persona.Teacher)
+            val options=read("/school/publishing-options")
+            val choices=options.getJSONArray("classes")
+            assertTrue((0 until choices.length()).map(choices::getJSONObject).any{it.getString("id")==classroom&&it.getBoolean("canWrite")})
+            val day=options.getString("schoolDate")
+            val month=day.take(7)
+            val managed="/events?view=managed&month=$month&classId=$classroom&limit=100"
+            fun matches(value:JSONObject,label:String)=value.getJSONObject("copy").optJSONObject("de")?.optString("title")==label
+            click("Neue Veranstaltung")
+            waitForText("Titel")
+            compose.onAllNodes(hasText("Zurück",substring=false) and hasClickAction()).assertCountEquals(1)
+            field("Titel").performScrollTo().performTextInput(discarded)
+            click("Zurück")
+            waitForText("Ungespeicherte Änderungen verwerfen?")
+            click("Weiter bearbeiten",dialog=true)
+            field("Titel").assertTextContains(discarded)
+            // The real Android Back action must use the same guard as the header.
+            androidx.test.espresso.Espresso.closeSoftKeyboard()
+            androidx.test.espresso.Espresso.pressBack()
+            waitForText("Ungespeicherte Änderungen verwerfen?")
+            click("Änderungen verwerfen",dialog=true)
+            waitForText("Neue Veranstaltung")
+            assertFalse(rows(managed).any{matches(it,discarded)})
+            compose.onNodeWithText("Ungespeicherte Änderungen verwerfen?").assertDoesNotExist()
+
+            click("Neue Veranstaltung")
+            waitForText("Titel")
+            val classChoice=hasClickAction() and hasText("Klasse A",substring=true)
+            compose.waitUntil(30_000){compose.onAllNodes(classChoice).fetchSemanticsNodes().size==1}
+            compose.onNode(classChoice).performScrollTo().performClick()
+            field("Titel").performScrollTo().performTextInput(title)
+            field("Text der Mitteilung").performScrollTo().performTextInput(message)
+            click("Vorschau")
+            click("Speichern")
+            waitForText("Gespeichert")
+            val draft=rows(managed).single{matches(it,title)}
+            val eventId=draft.getString("id")
+            assertEquals("draft",draft.getString("state"))
+            assertEquals(classroom,draft.getJSONObject("audience").getString("classId"))
+            assertEquals(day,draft.getJSONObject("timing").getJSONObject("start").getString("date"))
+            click("Veröffentlichen")
+            waitForText("Veröffentlicht.")
+            val published=read("/events/$eventId")
+            assertEquals("published",published.getString("state"))
+            assertTrue(published.getInt("revision")>draft.getInt("revision"))
+            assertEquals(message,published.getJSONObject("copy").getJSONObject("de").getString("body"))
+            click("Zurück")
+            waitForText("Neue Veranstaltung")
+            compose.onNodeWithText("Ungespeicherte Änderungen verwerfen?").assertDoesNotExist()
+            signOut()
+
+            signIn("guardian-de",Persona.Guardian)
+            val actual=read("/events/$eventId")
+            assertEquals("published",actual.getString("state"))
+            assertFalse(actual.getBoolean("canEdit"))
+            assertTrue(rows("/events?view=feed&month=$month&classId=$classroom&limit=100").any{it.getString("id")==eventId})
+            compose.waitUntil(30_000){compose.onAllNodesWithText(title,substring=true).fetchSemanticsNodes().isNotEmpty()}
+            compose.onNodeWithText(title,substring=true).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Neue Veranstaltung",substring=false).assertDoesNotExist()
+            signOut()
+            signIn("guardian-other",Persona.Guardian)
+            runBlocking{denied(404){model.schoolRequest("/events/$eventId")}}
             signOut()
         }finally{
             if(model.session!=null){

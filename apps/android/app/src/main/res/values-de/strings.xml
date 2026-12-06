@@ -681,4 +681,7 @@
     <string name="finance_ledger_cash">Kasse</string>
     <string name="finance_ledger_bank">Bank</string>
     <string name="finance_ledger_transfer">Umbuchung</string>
+    <string name="publish_unsaved_changes">Ungespeicherte Änderungen verwerfen?</string>
+    <string name="publish_discard_changes">Änderungen verwerfen</string>
+    <string name="publish_keep_editing">Weiter bearbeiten</string>
 </resources>

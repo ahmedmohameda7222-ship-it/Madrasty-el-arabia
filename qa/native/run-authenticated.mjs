@@ -88,6 +88,8 @@ try{
     command("adb",["reverse","tcp:"+port,"tcp:"+port]);forwarded.push(port);
   }
   console.log("Verified native HTTPS configuration; running real Android Auth and Compose tests");
+  let instrumentationFailure;
+  try {
   await run("bash",["apps/android/gradlew","-p","apps/android",":app:connectedDebugAndroidTest",
     "-Pmadrasty.apiOrigin="+webOrigin,"-Pmadrasty.applicationId=de.madrasty.app.nativeqa",
     "-Pmadrasty.nativeQaDir="+root,
@@ -100,14 +102,22 @@ try{
   const xml=readFileSync(join(reports,xmlFiles[0]),"utf8");
   const suite=xml.match(/<testsuites\b[^>]*>/)?.[0]??"";
   const attr=(name)=>suite.match(new RegExp(name+'="(\\d+)"'))?.[1];
-  assert.equal(attr("tests"),"7","All seven native journeys must execute");
+  assert.equal(attr("tests"),"8","All eight native journeys must execute");
   for(const name of ["failures","errors","skipped"])assert.equal(attr(name),"0",name);
   const names=[...xml.matchAll(/<testcase\b[^>]*name="([^"]+)" classname="de\.madrasty\.app\.qa\.AuthenticatedJourneyTest"/g)].map(match=>match[1]).sort();
-  assert.deepEqual(names,["encryptedRestoreAndConcealedChildScope","germanLoginChildReportBackAndLogoutUseRealApis","rootAndDelegatedAdminRequireRealMfaAndDifferentManagementAuthority","teacherAndDualPersonaUseActualScopedSessions","nativeAttendanceExcuseAndApprovalPersistAcrossRoles","nativeFinancePaymentPersistsAndPayerReadsReceipt","supervisorAttendanceShowsOnlyApprovedRecordsAndNoPrivateActions"].sort());
-  console.log("Verified 7/7 real authenticated Android journeys");
-  // Reuse the already trusted isolated Auth/Storage proxy. The seven native
-  // instrumented journeys and their exact XML gate remain independent.
-  await run("pnpm",["exec","tsx","--test","qa/native/private-media.test.ts"],{...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca});
+  assert.deepEqual(names,["encryptedRestoreAndConcealedChildScope","germanLoginChildReportBackAndLogoutUseRealApis","rootAndDelegatedAdminRequireRealMfaAndDifferentManagementAuthority","teacherAndDualPersonaUseActualScopedSessions","nativeAttendanceExcuseAndApprovalPersistAcrossRoles","nativeFinancePaymentPersistsAndPayerReadsReceipt","nativeCalendarDraftExitAndPublicationPersistAcrossRoles","supervisorAttendanceShowsOnlyApprovedRecordsAndNoPrivateActions"].sort());
+  console.log("Verified 8/8 real authenticated Android journeys");
+  } catch(error) {
+    instrumentationFailure=error;
+    console.error("Native instrumentation or exact result gate failed; independent media acceptance will still execute.");
+  }
+  // Both independent acceptance gates must execute and both must pass.
+  let mediaFailure;
+  try {
+    await run("pnpm",["exec","tsx","--test","qa/native/private-media.test.ts"],{...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca});
+  } catch(error) {mediaFailure=error;}
+  const failures=[instrumentationFailure,mediaFailure].filter(Boolean);
+  if(failures.length)throw new AggregateError(failures,"Native authenticated or private media acceptance failed");
 }finally{
   for(const port of forwarded){try{command("adb",["reverse","--remove","tcp:"+port]);}catch{/* Disconnected emulator. */}}
   if(next?.pid){try{process.kill(-next.pid,"SIGTERM");}catch{/* Already stopped. */}}

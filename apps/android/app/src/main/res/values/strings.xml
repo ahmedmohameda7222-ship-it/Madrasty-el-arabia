@@ -681,4 +681,7 @@
     <string name="finance_ledger_cash">الخزنة</string>
     <string name="finance_ledger_bank">البنك</string>
     <string name="finance_ledger_transfer">تحويل داخلي</string>
+    <string name="publish_unsaved_changes">تجاهل التغييرات غير المحفوظة؟</string>
+    <string name="publish_discard_changes">تجاهل التغييرات</string>
+    <string name="publish_keep_editing">متابعة التعديل</string>
 </resources>
