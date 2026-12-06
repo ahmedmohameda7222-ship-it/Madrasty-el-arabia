@@ -209,6 +209,62 @@ jobs:
             curl --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 15 --output /dev/null --write-out 'HTTP %{http_code} total=%{time_total}s\n' "$url" || true
           done
 
+  native-authenticated-journeys:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/production-readiness-native-experience'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Install pinned workspace and Android SDK
+        run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+      - name: Provision isolated provider with exact HTTPS token issuer
+        run: pwsh -NoProfile -File qa/start-stack.ps1 -NativeAuthHttps
+      - name: Enable KVM for disposable emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Real native authentication, child navigation and persona authorization
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            adb shell wm size 780x1688
+            adb shell wm density 320
+            node qa/native/run-authenticated.mjs
+      - name: Preserve instrumentation result summary (no APKs or fixture credentials)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-authenticated-results
+          path: apps/android/app/build/outputs/androidTest-results/connected/**/*.xml
+          if-no-files-found: warn
+          retention-days: 7
+
   finance-native-visual:
     if: ${{ (github.ref == 'refs/heads/fix/finance-mobile-ux-2026-11-24') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience') || github.head_ref == 'fix/finance-end-to-end-audit-2026-11-27' || github.head_ref == 'fix/finance-invoice-first-2026-11-27' || github.head_ref == 'fix/pause-next-month-simple' || github.head_ref == 'feat/finance-v2-workspace-2026-11-27')) }}
     runs-on: ubuntu-latest
