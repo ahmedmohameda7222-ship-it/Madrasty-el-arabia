@@ -134,7 +134,8 @@ test("German More navigation works on mobile", async ({ page, context }) => {
       const contactBack = direct.getByRole("link", { name: "Zurück zu Kontakt", exact: true });
       await expect(contactBack).toHaveAttribute("href", "/de/school/messages?section=chat");
       await contactBack.click();
-      await expect(direct).toHaveURL("/de/school/messages?section=chat");
+      // Keep the production bound; a cold dev destination may compile for >5s.
+      await expect(direct).toHaveURL("/de/school/messages?section=chat",{timeout:performanceProduction?5_000:20_000});
       await expect(direct.locator(".school-content")).toBeVisible();
     }finally{await direct.close();}
 
