@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience') && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -31,10 +31,10 @@ jobs:
       - run: pnpm check:types
       - run: pnpm build:web
       - name: Generate readiness source action inventory
-        if: ${{ github.event_name == 'pull_request' && github.head_ref == 'feat/production-readiness-native-experience' }}
+        if: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management') }}
         run: node qa/readiness/source-inventory.mjs
       - uses: actions/upload-artifact@v4
-        if: ${{ github.event_name == 'pull_request' && github.head_ref == 'feat/production-readiness-native-experience' }}
+        if: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management') }}
         with:
           name: readiness-source-inventory
           path: qa-artifacts/readiness/
@@ -50,7 +50,7 @@ jobs:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience') && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -81,7 +81,7 @@ jobs:
           if [[ "${{ matrix.browser }}" == "chromium" ]]; then
             pnpm qa:web --project=chromium --timeout=120000 --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/offline-and-mfa" admin-mfa.spec.ts attendance-offline.spec.ts || suite_status=1
           fi
-          if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience') }}" == "true" ]]; then
+          if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) }}" == "true" ]]; then
             POLISH_CAPTURE_STAGE=after pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/expanded" ui-guardian-learning-polish.spec.ts ui-parent-teacher-polish.spec.ts ui-teacher-academic-polish.spec.ts ui-teacher-attendance-polish.spec.ts ui-guardian-children.spec.ts ui-guardian-native-home.spec.ts ui-academic-empty.spec.ts || suite_status=1
           fi
           exit "$suite_status"
@@ -107,7 +107,7 @@ jobs:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience') && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -136,7 +136,7 @@ jobs:
 
   readiness-comparison:
     # Only the owner-authorized readiness initiative needs this extra paired run.
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/production-readiness-native-experience' }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management') }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -205,7 +205,7 @@ jobs:
           if-no-files-found: warn
 
   readiness-role-routes:
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/production-readiness-native-experience' }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management') }}
     runs-on: ubuntu-latest
     timeout-minutes: 50
     strategy:
@@ -271,7 +271,7 @@ jobs:
           if-no-files-found: warn
 
   readiness-role-coverage:
-    if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/production-readiness-native-experience' }}
+    if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management') }}
     needs: readiness-role-routes
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -298,7 +298,7 @@ jobs:
 
   readiness-production-comparison:
     # Private disposable hosted-runner stack only; no preview or deployment.
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/production-readiness-native-experience' }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
