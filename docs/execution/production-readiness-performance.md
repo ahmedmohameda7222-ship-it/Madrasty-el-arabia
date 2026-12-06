@@ -178,3 +178,18 @@ Downloaded and inspected actual artifact 15994629595 (baseline 36bd7ba7266796cd5
 | API repeat read median | 9 ms | 12.5 ms |
 
 Normal-network latency is higher in this sample, throttled median essentially unchanged. No general improvement demonstrated; no causal claim from one paired run. Navigation measures host clock plus Playwright polling, not frame-accurate physical perception. Repeated approximately 840 ms measurements require separating actual DOM readiness from polling intervals before attributing cost to application rendering. P3 remains open, including all-route cold/warm, actual render/hydration, scroll and Android performance coverage.
+
+
+## Exact 50ba8ed5 paired production comparison
+
+Actual downloaded artifacts 15998333376 (baseline 36bd7ba7) and 15998314567 (candidate 50ba8ed5), both using harness 50ba8ed5 and verified TLS. Baseline completed 51/60 navigation samples and recorded one failed admin Students → Messages transition at 30,029 ms, then stopped that role/network sequence; candidate completed 60/60 with no failed navigation or uncaught errors. The successful baseline workflow is a diagnostic result, not a fully passing baseline application. Compare only matching role/network/iteration/tab samples for latency.
+
+| Metric | Baseline | Candidate |
+|---|---:|---:|
+| Matched normal median (30 each) | 118 ms | 98.5 ms |
+| Matched throttled median (21 each) | 618 ms | 828 ms |
+| Initial API median (18 each) | 15 ms | 11.5 ms |
+| Second API median (18 each) | 13 ms | 9.5 ms |
+| Third API median (18 each) | 12.5 ms | 10 ms |
+
+The candidate is more reliable in this sample; ordinary median and API latency improved, but throttled median worsened. Many candidate samples cluster around 820–850 ms even for More with zero API requests and URL commit in 36–57 ms. This suggests polling quantization, but does not prove that the underlying route is ready sooner. Add parallel browser-monotonic frame measurements: observed active link, first unblocked DOM frame, final unblocked frame, number of blocking transitions, collection time. These remain DOM proxies, not actual paint/physical touch latency. Retain the host-clock navigation measurements, test assertions, API counts, and old baseline-comparison rules. Use the same probe on both revisions. No performance acceptance claim.

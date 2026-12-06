@@ -4,6 +4,7 @@ import {expect,test,type Request} from "@playwright/test";
 import {schoolFixtures} from "../fixtures/school";
 import {setUpCalendar} from "../fixtures/calendar";
 import {localOrigin,performanceProduction} from "../support/target";
+import {installNavigationProbe,collectNavigationProbe} from "../performance/navigation-probe.mjs";
 
 for(const scenario of [
   {principal:"admin",persona:"admin",tab:"students",locale:"ar"},
@@ -13,7 +14,7 @@ for(const scenario of [
   test("record mobile navigation timings: "+scenario.persona,async({page,context},testInfo)=>{
     test.setTimeout(240_000);
     const school=schoolFixtures();
-    const samples:{tab:string;iteration:number;navigationMs:number;urlMs:number;feedbackMs:number|null;resourceCount:number|null;longTasks:{count:number;durationMs:number}|null;requests:number;apiRequests:number;duplicateReads:number}[]=[];
+    const samples:{tab:string;iteration:number;navigationMs:number;urlMs:number;feedbackMs:number|null;resourceCount:number|null;longTasks:{count:number;durationMs:number}|null;requests:number;apiRequests:number;duplicateReads:number;routeCommitMs:number|null;firstReadyFrameMs:number|null;finalReadyFrameMs:number|null;observedAtMs:number|null;blockedTransitions:number|null}[]=[];
     const baselineDiagnostic=process.env.QA_PERFORMANCE_BASELINE==="1";
     const failedNavigation:{tab:string;iteration:number;elapsedMs:number;actualPath:string;reason:string}[]=[];
     const network=process.env.QA_PERFORMANCE_NETWORK==="throttled"?"throttled":"normal";
@@ -75,24 +76,7 @@ for(const scenario of [
         await expect(link).toBeVisible();
         console.log(`Navigation ${scenario.persona} ${iteration} ${tab}`);
         // Browser-monotonic click-to-DOM-feedback proxy (not physical display latency).
-        await link.evaluate(target=>{
-          const win=window as Window & {qaNavProbe?:{start:number|null;feedback:number|null;longTasks:PerformanceEntry[]|null;dispose:()=>void}};
-          win.qaNavProbe?.dispose();
-          const tasks:PerformanceEntry[]|null=typeof PerformanceObserver!=="undefined"&&PerformanceObserver.supportedEntryTypes.includes("longtask")?[]:null;
-          const observer=tasks?new PerformanceObserver(list=>tasks.push(...list.getEntries())):null;
-          observer?.observe({entryTypes:["longtask"]});
-          const probe={start:null as number|null,feedback:null as number|null,longTasks:tasks,dispose:()=>{mutations.disconnect();observer?.disconnect();target.removeEventListener("click",start,true);}};
-          const update=()=>{
-            if(probe.start!==null&&probe.feedback===null&&(target.getAttribute("aria-current")==="page"||target.querySelector(".school-link-pending"))){
-              requestAnimationFrame(()=>{if(probe.feedback===null)probe.feedback=performance.now();});
-            }
-          };
-          const mutations=new MutationObserver(update);
-          mutations.observe(document.querySelector(".school-nav")??target,{attributes:true,childList:true,subtree:true});
-          function start(){probe.start=performance.now();update();}
-          target.addEventListener("click",start,{capture:true,once:true});
-          win.qaNavProbe=probe;
-        });
+        await link.evaluate(installNavigationProbe);
         requests.clear();counting=true;
         const started=performance.now();
         await link.click({timeout:10_000});
@@ -117,15 +101,7 @@ for(const scenario of [
         await expect(main.locator('[data-async-state="loading"]')).toHaveCount(0,{timeout:30_000});
         const navigationMs=Math.round(performance.now()-started);
         counting=false;
-        const probe=await page.evaluate(()=>{
-          const win=window as Window & {qaNavProbe?:{start:number|null;feedback:number|null;longTasks:PerformanceEntry[]|null;dispose:()=>void}};
-          const p=win.qaNavProbe;
-          if(!p||p.start===null)return {feedbackMs:null,resourceCount:null,longTasks:null};
-          const start=p.start;
-          const tasks=p.longTasks?.filter(entry=>entry.startTime>=start);
-          const result={feedbackMs:p.feedback===null?null:Math.round(p.feedback-start),resourceCount:performance.getEntriesByType("resource").filter(entry=>entry.startTime>=start).length,longTasks:tasks?{count:tasks.length,durationMs:Math.round(tasks.reduce((sum,entry)=>sum+entry.duration,0))}:null};
-          p.dispose();delete win.qaNavProbe;return result;
-        });
+        const probe=await page.evaluate(collectNavigationProbe);
         const entries=[...requests.entries()];
         samples.push({tab,iteration,navigationMs,urlMs,...probe,requests:entries.reduce((sum,[,count])=>sum+count,0),apiRequests:entries.filter(([key])=>new URL(key.slice(key.indexOf(" ")+1)).pathname.startsWith("/api/v1/")).reduce((sum,[,count])=>sum+count,0),duplicateReads:entries.filter(([key])=>key.startsWith("GET ")).reduce((sum,[,count])=>sum+Math.max(0,count-1),0)});
         await expect(main.locator('[data-async-state="error"],[data-async-state="forbidden"]')).toHaveCount(0);
