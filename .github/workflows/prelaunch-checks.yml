@@ -298,12 +298,16 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          target: google_apis
+          # The 320dp Google launcher repeatedly raised an ANR and owned input.
+          # Keep the identical real Android tests at 320dp on the AOSP image;
+          # Google APIs remain covered at 390dp and in the communication matrix.
+          target: ${{ matrix.width == 320 && 'default' || 'google_apis' }}
           profile: pixel_2
           disable-animations: true
           script: |
             adb shell wm size $((${{ matrix.width }} * 2))x1688
             adb shell wm density 320
+            adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME
             chmod +x apps/android/gradlew
             ./apps/android/gradlew -p apps/android :app:connectedDebugAndroidTest --no-daemon --stacktrace
             mkdir -p qa-artifacts/native-finance-${{ matrix.width }}

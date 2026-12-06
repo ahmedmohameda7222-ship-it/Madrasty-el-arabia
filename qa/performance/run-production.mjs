@@ -102,6 +102,7 @@ try{
   if(process.env.QA_PERFORMANCE_BASELINE!=="1"){
     for(const browser of ["webkit","chromium"]){
       await run("pnpm",["qa:web","--project="+browser,"ui-more-back.spec.ts","--grep","direct visit: /ar/account/security|German More navigation works on mobile"]);
+      await run("pnpm",["qa:web","--project="+browser,"--timeout=120000","ui-guardian-native-home.spec.ts","ui-guardian-children.spec.ts","--grep","Parent home keeps the whole identity|Multi-child parent Home|guardian report link remains usable"]);
     }
     verifyApplicationTls();
   }

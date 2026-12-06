@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { schoolFixtures } from "../fixtures/school";
-import { localOrigin } from "../support/target";
+import { localOrigin, performanceProduction } from "../support/target";
 import { fixtureApi } from "../support/api";
 
 test("linked guardian child is explicit on first visit and switch updates the summary",async({page,context})=>{
@@ -127,31 +127,58 @@ test("initial child reads do not send duplicate GETs and focus refresh re-author
 
 // Hold only the first real list revalidation: the already authorized child
 // links must remain usable while this same-scope read is in flight.
-test("guardian report link remains usable during a focus revalidation",async({page,context})=>{
+test.describe("guardian focus navigation with controlled real HTTP",()=>{
+  // The installed-worker lifecycle is covered separately. Here the actual
+  // request must cross Playwright's routing boundary in either browser.
+  test.use({serviceWorkers:"block"});
+  test("guardian report link remains usable during a focus revalidation",async({page,context})=>{
   const school=schoolFixtures();
   let release!:()=>void;
   const barrier=new Promise<void>(resolve=>{release=resolve;});
-  let started!:()=>void;
-  const intercepted=new Promise<void>(resolve=>{started=resolve;});
+  let armed=false, intercepted=false;
+  const trace:string[]=[];
+  const started=performance.now();
+  const stamp=(message:string)=>{if(trace.length<80)trace.push(Math.round(performance.now()-started)+"ms "+message);};
+  const relevant=(value:string)=>{const u=new URL(value);return u.origin===localOrigin&&(/\/api\/v1\/me\/children(?:\/|$)/.test(u.pathname)||/\/school\/(?:children|more\/reports)$/.test(u.pathname));};
+  page.on("request",r=>{if(relevant(r.url()))stamp("request "+new URL(r.url()).pathname);});
+  page.on("response",r=>{if(relevant(r.url()))stamp("response "+r.status()+" "+new URL(r.url()).pathname);});
+  page.on("requestfailed",r=>{if(relevant(r.url()))stamp("failed "+new URL(r.url()).pathname+" "+r.failure()?.errorText);});
+  page.on("framenavigated",frame=>{if(frame===page.mainFrame())stamp("frame "+new URL(frame.url()).pathname);});
   try{
     const ids=await school.seed();
     const token=await school.bearer("guardian-de","guardian");
-    await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     await page.setViewportSize({width:390,height:844});
+    // Register before the document starts, pass through initial reads, and
+    // hold precisely the first list request after the focus event is armed.
+    await page.route(url=>url.origin===localOrigin&&url.pathname==="/api/v1/me/children",async route=>{
+      if(armed&&!intercepted&&route.request().method()==="GET"){
+        intercepted=true;stamp("focus list held");
+        await barrier;
+      }
+      await route.continue();
+    });
     await page.goto(`/de/school/children?child=${ids.ahmed}`);
     const report=page.getByRole("link",{name:"Lernbericht",exact:true});
     await expect(report).toBeVisible({timeout:30_000});
-    await page.route(url=>url.origin===localOrigin&&url.pathname==="/api/v1/me/children",async route=>{
-      started();
-      await barrier;
-      await route.continue();
-    },{times:1});
+    armed=true;
     await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
-    await intercepted;
+    await expect.poll(()=>intercepted,{timeout:10_000,message:"actual focus revalidation reached routing barrier"}).toBe(true);
     await expect(report).toBeVisible({timeout:2_000});
-    await report.click();
-    release();
-    await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/reports"&&url.searchParams.get("child")===ids.ahmed&&url.searchParams.get("returnChild")===ids.ahmed);
+    // Observe the genuine trusted click before releasing the held response,
+    // without waiting for WebKit's navigation completion inside click().
+    await report.evaluate(node=>node.addEventListener("click",event=>{
+      if(event.isTrusted)document.documentElement.dataset.qaReportClicked="true";
+    },{once:true}));
+    const clicked=report.click({timeout:10_000});
+    void clicked.catch(()=>undefined);
+    // A very fast commit can replace the old document before the marker is read.
+    await expect.poll(async()=>new URL(page.url()).pathname.endsWith("/more/reports")||
+      await page.locator("html").getAttribute("data-qa-report-clicked")==="true",
+      {timeout:10_000,message:"report activated while focus request is held"}).toBe(true);
+    release();stamp("focus list released after click");
+    await clicked;
+    await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/reports"&&url.searchParams.get("child")===ids.ahmed&&url.searchParams.get("returnChild")===ids.ahmed,{timeout:performanceProduction?5_000:20_000});
     await expect(page.locator(".assessment-child-scope select")).toHaveValue(ids.ahmed);
     const back=page.getByRole("main").getByRole("link",{name:"Zurück zum Kinderprofil",exact:true});
     await expect(back).toBeVisible();
@@ -159,5 +186,6 @@ test("guardian report link remains usable during a focus revalidation",async({pa
     await back.click({timeout:10_000});
     await expect(page).toHaveURL(url=>url.pathname==="/de/school/children"&&url.searchParams.get("child")===ids.ahmed);
     await expect(report).toBeVisible();
-  }finally{release();await school.close();}
+  }finally{release();console.log("Guardian focus navigation diagnostics",trace);await school.close();}
+  });
 });
