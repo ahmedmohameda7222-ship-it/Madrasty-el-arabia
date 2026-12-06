@@ -64,6 +64,8 @@ class IdentityViewModel(application: Application) : AndroidViewModel(application
     private val repository = AuthRepository(application,attendanceDrafts)
     var session by mutableStateOf<SchoolSession?>(null)
         private set
+    var passwordChanged by mutableStateOf(false)
+        private set
     var pending by mutableStateOf(true)
         private set
     var failure by mutableStateOf<Int?>(null)
@@ -136,6 +138,7 @@ class IdentityViewModel(application: Application) : AndroidViewModel(application
 
     fun signIn(email: String, password: String) = run(R.string.sign_in_failed) {
         session = repository.signIn(email, password)
+        passwordChanged=false
     }
 
     fun switch(persona: Persona) = run(R.string.auth_unavailable) {
@@ -261,6 +264,7 @@ class IdentityViewModel(application: Application) : AndroidViewModel(application
 
     fun changePassword(current:String, next:String) = run(R.string.password_change_failed) {
         repository.changePassword(current,next)
+        passwordChanged=true
         clearSecurity()
         session=null
         attendanceResume=null
@@ -349,6 +353,7 @@ private fun SignInScreen(model: IdentityViewModel) {
             modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !model.pending,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
         PasswordField(password,{password=it},R.string.password,!model.pending)
+        if(model.passwordChanged)Text(stringResource(R.string.password_changed_signin),Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         model.failure?.let { Text(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         Button(
             onClick = { model.signIn(email, password); password = "" },

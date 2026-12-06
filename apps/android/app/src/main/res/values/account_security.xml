@@ -3,11 +3,14 @@
     <string name="password_new">كلمة السر الجديدة</string>
     <string name="password_repeat">تأكيد كلمة السر الجديدة</string>
     <string name="password_change">تغيير كلمة السر</string>
-    <string name="password_change_notice">بعد التغيير ستحتاج لتسجيل الدخول من جديد.</string>
+    <string name="password_change_notice">بعد التغيير ستحتاج لتسجيل الدخول من جديد. قد تُحذف المسودات غير المرسلة.</string>
     <string name="password_change_failed">تعذّر تغيير كلمة السر. تحقّق من البيانات وحاول مجددًا.</string>
     <string name="nav_settings">الإعدادات</string>
     <string name="nav_settings_compact">الإعدادات</string>
     <string name="profile_edit">تعديل</string>
     <string name="profile_missing">غير محدد</string>
     <string name="profile_family_finance">شؤون الأسرة</string>
+    <string name="email_change_notice">أكّد العنوان القديم والجديد لإكمال التغيير.</string>
+    <string name="email_change_pending">أُرسل طلب التغيير. أكّد الرابط في كل من البريد القديم والجديد.</string>
+    <string name="password_changed_signin">سجّل الدخول بكلمة السر الجديدة.</string>
 </resources>

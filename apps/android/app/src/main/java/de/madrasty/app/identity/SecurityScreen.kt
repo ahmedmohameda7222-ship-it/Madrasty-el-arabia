@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -59,6 +60,7 @@ fun SecurityScreen(model: IdentityViewModel, session: SchoolSession, action:Stri
     var current by remember { mutableStateOf("") }
     var next by remember { mutableStateOf("") }
     var repeated by remember { mutableStateOf("") }
+    var confirmPasswordChange by remember { mutableStateOf(false) }
     val locale=if(LocalConfiguration.current.locales[0].language=="de") "de" else "ar"
     LaunchedEffect(session.actor) { if (isAdmin) model.loadFactors() }
 
@@ -107,7 +109,8 @@ fun SecurityScreen(model: IdentityViewModel, session: SchoolSession, action:Stri
                 enabled = !model.pending && email.isNotBlank() && password.isNotEmpty()) {
                 Text(stringResource(R.string.send_link))
             }
-            if (model.sentEmail) Text(stringResource(R.string.email_sent), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            Text(stringResource(R.string.email_change_notice),style=MaterialTheme.typography.bodySmall)
+            if (model.sentEmail) Text(stringResource(R.string.email_change_pending), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
         if (!unverified&&action!="email") {
             Text(stringResource(R.string.password_change),style=MaterialTheme.typography.titleLarge)
@@ -115,10 +118,16 @@ fun SecurityScreen(model: IdentityViewModel, session: SchoolSession, action:Stri
             PasswordField(next,{next=it},R.string.password_new,!model.pending)
             PasswordField(repeated,{repeated=it},R.string.password_repeat,!model.pending)
             Text(stringResource(R.string.password_change_notice),style=MaterialTheme.typography.bodySmall)
-            Button(onClick={model.changePassword(current,next);current="";next="";repeated=""},
+            Button(onClick={confirmPasswordChange=true},
                 enabled=!model.pending&&current.isNotEmpty()&&next.length in 12..128&&next==repeated&&next!=current,
                 modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.password_change))}
         }
+        if(confirmPasswordChange) AlertDialog(
+            onDismissRequest={confirmPasswordChange=false},
+            text={Text(stringResource(R.string.password_change_notice))},
+            confirmButton={TextButton(onClick={confirmPasswordChange=false;model.changePassword(current,next);current="";next="";repeated=""}){Text(stringResource(R.string.confirm))}},
+            dismissButton={TextButton(onClick={confirmPasswordChange=false}){Text(stringResource(R.string.cancel))}}
+        )
         if (unverified) TextButton(onClick = { model.signOut(false) }, enabled = !model.pending) {
             Text(stringResource(R.string.sign_out))
         }

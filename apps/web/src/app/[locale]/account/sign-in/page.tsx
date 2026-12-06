@@ -11,9 +11,9 @@ import { OptionalInstallLink } from "@/features/identity/OptionalInstallLink";
 
 export default async function SignIn({ params, searchParams }: {
   params: Promise<{ locale: Locale }>;
-  searchParams: Promise<{ next?: string; android?: string }>;
+  searchParams: Promise<{ next?: string; android?: string; passwordChanged?: string }>;
 }) {
-  const [{ locale }, { next, android }, jar] = await Promise.all([presentationParams(params), searchParams, cookies()]);
+  const [{ locale }, { next, android, passwordChanged }, jar] = await Promise.all([presentationParams(params), searchParams, cookies()]);
   const home = `/${locale}/school/home`;
   const safePaths = ["home", "students", "attendance", "children", "messages", "calendar", "more"];
   const candidate = typeof next === "string" ? displayPath(next,locale) : undefined;
@@ -29,6 +29,7 @@ export default async function SignIn({ params, searchParams }: {
       {android === "1" && <p className="notice">{locale === "ar"
         ? "افتح رابط المتابعة في التطبيق على الجهاز اللي بدأت منه، أو سجّل الدخول هنا."
         : "Öffnen Sie den Link in der App auf dem ursprünglichen Gerät oder melden Sie sich hier an."}</p>}
+      {passwordChanged === "1" && <p className="notice" role="status">{locale === "ar" ? "سجّل الدخول بكلمة السر الجديدة." : "Bitte melden Sie sich mit Ihrem neuen Passwort an."}</p>}
       <SignInForm locale={locale} destination={destination} refreshable={refreshable} />
       <RecoveryLink locale={locale} />
       <OptionalInstallLink locale={locale} />

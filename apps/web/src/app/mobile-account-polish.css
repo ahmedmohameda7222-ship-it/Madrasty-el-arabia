@@ -72,3 +72,10 @@
 .account-preference-field { display:grid; gap:6px; min-inline-size:0; }
 .account-preference-field select { inline-size:100%; min-inline-size:0; }
 .guardian-family-action { min-block-size:48px; }
+
+/* Keep the title/action in one row even at 320px and align the LTR password
+   padding with the logical trailing eye in Arabic. */
+.profile-card .profile-section-title { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; }
+.profile-card .profile-section-title h2 { margin:0; min-inline-size:0; overflow-wrap:anywhere; }
+.profile-card .profile-section-title .plain-button { inline-size:auto; min-inline-size:0; padding-inline:10px; white-space:nowrap; font-size:.875rem; }
+.password-field:dir(rtl)>input { padding-left:52px; padding-right:12px; }

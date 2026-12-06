@@ -27,3 +27,7 @@ test("family finance returns to unfiltered children and profile returns are rest
  assert.equal(profileReturn("de","/ar/school/more/invoices?student=child&returnChild=child&token=secret"),"/de/school/more/invoices?student=child&returnChild=child");
  for(const bad of ["https://evil.invalid","//evil.invalid","/de/account/sign-in","/de/school/../account/sign-in","/de/school/home#token"])assert.equal(profileReturn("de",bad),"/de/school/home");
 });
+
+test("profile back preserves family selection without accepting credential queries",()=>{
+ assert.equal(profileReturn("de","/ar/school/more/families?family=f&studentQuery=Ali&token=secret"),"/de/school/more/families?family=f&studentQuery=Ali");
+});
