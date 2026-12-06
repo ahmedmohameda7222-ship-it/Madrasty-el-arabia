@@ -64,7 +64,6 @@ try{
   copyFileSync(certificates.ca,join(root,"res/raw/qa_loopback_ca.pem"));
   writeFileSync(join(root,"AndroidManifest.xml"),'<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:networkSecurityConfig="@xml/qa_network_security" /></manifest>');
   writeFileSync(join(root,"res/xml/qa_network_security.xml"),'<network-security-config><domain-config cleartextTrafficPermitted="false"><domain includeSubdomains="false">127.0.0.1</domain><trust-anchors><certificates src="@raw/qa_loopback_ca" /></trust-anchors></domain-config></network-security-config>');
-  await run("pnpm",["exec","tsx","qa/native/seed.ts",join(root,"assets/native-fixture.json")],seedEnv);
   // Actual CLI Auth and actual Next API; TLS terminates only on runner loopback.
   // The backend verifies the provider's real issuer and signature normally.
   authProxy=loopbackProxy({...certificates.web,origin:authOrigin,upstreamPort:55421});
@@ -84,6 +83,7 @@ try{
   assert.equal(config.status,200);
   const payload=JSON.parse(config.body).data;
   assert.ok(payload.origin===authOrigin&&payload.publishableKey===status.PUBLISHABLE_KEY,"Actual auth/config does not advertise the isolated TLS provider");
+  await run("pnpm",["exec","tsx","qa/native/seed.ts",join(root,"assets/native-fixture.json")],seedEnv);
   for(const port of [4301,55425]){
     command("adb",["reverse","tcp:"+port,"tcp:"+port]);forwarded.push(port);
   }
@@ -100,11 +100,11 @@ try{
   const xml=readFileSync(join(reports,xmlFiles[0]),"utf8");
   const suite=xml.match(/<testsuites\b[^>]*>/)?.[0]??"";
   const attr=(name)=>suite.match(new RegExp(name+'="(\\d+)"'))?.[1];
-  assert.equal(attr("tests"),"4","All four native journeys must execute");
+  assert.equal(attr("tests"),"5","All five native journeys must execute");
   for(const name of ["failures","errors","skipped"])assert.equal(attr(name),"0",name);
   const names=[...xml.matchAll(/<testcase\b[^>]*name="([^"]+)" classname="de\.madrasty\.app\.qa\.AuthenticatedJourneyTest"/g)].map(match=>match[1]).sort();
-  assert.deepEqual(names,["encryptedRestoreAndConcealedChildScope","germanLoginChildReportBackAndLogoutUseRealApis","rootAndDelegatedAdminRequireRealMfaAndDifferentManagementAuthority","teacherAndDualPersonaUseActualScopedSessions"].sort());
-  console.log("Verified 4/4 real authenticated Android journeys");
+  assert.deepEqual(names,["encryptedRestoreAndConcealedChildScope","germanLoginChildReportBackAndLogoutUseRealApis","rootAndDelegatedAdminRequireRealMfaAndDifferentManagementAuthority","teacherAndDualPersonaUseActualScopedSessions","nativeAttendanceExcuseAndApprovalPersistAcrossRoles"].sort());
+  console.log("Verified 5/5 real authenticated Android journeys");
 }finally{
   for(const port of forwarded){try{command("adb",["reverse","--remove","tcp:"+port]);}catch{/* Disconnected emulator. */}}
   if(next?.pid){try{process.kill(-next.pid,"SIGTERM");}catch{/* Already stopped. */}}

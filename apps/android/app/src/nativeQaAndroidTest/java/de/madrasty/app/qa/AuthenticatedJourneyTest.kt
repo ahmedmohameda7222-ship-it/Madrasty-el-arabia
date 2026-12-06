@@ -2,6 +2,7 @@ package de.madrasty.app.qa
 
 import android.app.Application
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.lifecycle.ViewModelProvider
@@ -10,6 +11,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import de.madrasty.app.BuildConfig
 import de.madrasty.app.R
 import de.madrasty.app.attendance.AttendanceDraftStore
+import de.madrasty.app.attendance.DailySheetScreen
+import de.madrasty.app.attendance.FamilyExcuseScreen
+import de.madrasty.app.attendance.AttendanceHistoryScreen
 import de.madrasty.app.identity.AuthRepository
 import de.madrasty.app.identity.HttpFailure
 import de.madrasty.app.identity.IdentityScreen
@@ -170,8 +174,17 @@ class AuthenticatedJourneyTest {
                 val before=decodeSchoolCapabilityAccess(repository.request("/auth/capabilities"))
                 assertFalse(before.mayManageStaffAccess)
                 assertTrue(before.keys.isEmpty())
-                val enrollment=repository.enrollFactor()
-                val assured=repository.verifyFactor(enrollment.id,totp(enrollment.secret))
+                val assured=if(principal=="admin"){
+                    // Fixture setup enrolled this synthetic root before creating
+                    // the assigned class. Prove normal returning-admin MFA.
+                    val factor=fixture.getJSONObject("rootMfa")
+                    assertEquals(factor.getString("id"),repository.verifiedFactor())
+                    repository.verifyFactor(factor.getString("id"),totp(factor.getString("secret")))
+                }else{
+                    // The separate delegated administrator still exercises fresh enrollment.
+                    val enrollment=repository.enrollFactor()
+                    repository.verifyFactor(enrollment.id,totp(enrollment.secret))
+                }
                 assertEquals("aal2",assured.assurance)
                 val access=decodeSchoolCapabilityAccess(repository.request("/auth/capabilities"))
                 assertTrue(access.keys.contains("access.manage"))
@@ -180,6 +193,135 @@ class AuthenticatedJourneyTest {
             }
         }finally{
             try{repository.signOut(false)}finally{drafts.close()}
+        }
+    }
+
+    // Exercise the actual production Compose write controls and authenticated
+    // API client. Direct component entry supplies a deterministic class/date;
+    // shell tab navigation is covered separately by native visual and login tests.
+    @Test fun nativeAttendanceExcuseAndApprovalPersistAcrossRoles(){
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        val attendance=fixture.getJSONObject("attendance")
+        val classroom=attendance.getString("classId")
+        val date=attendance.getString("date")
+        val path="/attendance/classes/$classroom/days/$date"
+        val child=id("ahmed")
+        val excuse="/children/$child/attendance/excuses"
+        val history="/children/$child/attendance?from=$date&to=$date"
+        val reason="Synthetische QA-Entschuldigung"
+        val showHistory=mutableStateOf(false)
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        fun signIn(principal:String,persona:Persona){
+            instrumentation.runOnMainSync{model.signIn(email(principal),password)}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure)
+            assertEquals(persona,model.session?.actor?.persona)
+        }
+        fun signOut(){
+            instrumentation.runOnMainSync{model.signOut(false)}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure)
+            assertNull(model.session)
+        }
+        fun read(path:String)=runBlocking{JSONObject(model.schoolRequest(path)).getJSONObject("data")}
+        fun click(label:String){
+            waitForText(label)
+            compose.onNode(hasClickAction() and hasText(label,substring=false))
+                .performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
+        }
+        fun row(sheet:JSONObject,student:String):JSONObject{
+            val rows=sheet.getJSONArray("rows")
+            return (0 until rows.length()).map(rows::getJSONObject).single{it.getString("studentId")==student}
+        }
+        try{
+            compose.setContent {
+                InterfaceLanguageProvider("de",{}) {
+                    SchoolTheme(darkMode=false) {
+                        Surface {
+                            when(model.session?.actor?.persona){
+                                Persona.Teacher -> DailySheetScreen(model,initialClass=classroom,initialDate=date,openHistory={_,_->})
+                                Persona.Guardian -> if(showHistory.value) AttendanceHistoryScreen(model,child,null,null,{_,_->},{},{})
+                                    else FamilyExcuseScreen(model,child,date,{})
+                                else -> Unit
+                            }
+                        }
+                    }
+                }
+            }
+            signIn("teacher",Persona.Teacher)
+            click("Anwesenheitsliste öffnen")
+            waitForText("Anwesenheitsentwurf")
+            val opened=read(path)
+            assertEquals("open",opened.getString("state"))
+            assertEquals(2,opened.getJSONArray("rows").length())
+            assertEquals(2,opened.getJSONObject("counts").getInt("unmarked"))
+            signOut()
+
+            signIn("guardian-de",Persona.Guardian)
+            waitForText("Grund der Abwesenheit")
+            compose.onNode(hasSetTextAction() and hasText("Grund der Abwesenheit",substring=false))
+                .performScrollTo().performTextInput(reason)
+            click("Entschuldigung an die Schule senden")
+            waitForText("Entschuldigung eingegangen")
+            compose.onNodeWithText("Entschuldigung eingegangen").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Entschuldigung an die Schule senden").assertDoesNotExist()
+            val receipt=read("$excuse?date=$date").getJSONArray("receipts")
+            assertEquals(1,receipt.length())
+            assertEquals("pending",receipt.getJSONObject(0).getString("state"))
+            assertEquals(reason,receipt.getJSONObject(0).getString("reason"))
+            val preliminary=read(history)
+            assertEquals(0,preliminary.getJSONArray("entries").length())
+            assertEquals(1,preliminary.getJSONArray("ownPreliminary").length())
+            runBlocking{denied(404){model.schoolRequest("/children/"+id("other")+"/attendance?from=$date&to=$date")}}
+            signOut()
+
+            signIn("teacher",Persona.Teacher)
+            waitForText("Der Status ist durch eine Entschuldigung gesperrt.")
+            compose.onNodeWithText("Der Status ist durch eine Entschuldigung gesperrt.").performScrollTo().assertIsDisplayed()
+            val locked=row(read(path),child)
+            assertTrue(locked.getBoolean("locked"))
+            assertEquals("absent_excused",locked.getString("status"))
+            click("Alle ohne Eintrag als anwesend markieren")
+            click("Sammelerfassung bestätigen")
+            waitForText("Anwesend · 1")
+            val marked=read(path)
+            assertEquals("absent_excused",row(marked,child).getString("status"))
+            assertEquals(locked.getInt("revision"),row(marked,child).getInt("revision"))
+            assertEquals("present",row(marked,id("omar")).getString("status"))
+            click("Anwesenheit freigeben")
+            click("Endgültige Anwesenheit bestätigen")
+            waitForText("Liste bestätigt")
+            val approved=read(path)
+            assertEquals(opened.getString("id"),approved.getString("id"))
+            assertEquals("approved",approved.getString("state"))
+            assertEquals(1,approved.getJSONObject("counts").getInt("present"))
+            assertEquals(1,approved.getJSONObject("counts").getInt("absent_excused"))
+            signOut()
+
+            // A fresh authenticated guardian session reads the actual approved
+            // history, not data retained from the earlier excuse screen.
+            instrumentation.runOnMainSync{showHistory.value=true}
+            signIn("guardian-de",Persona.Guardian)
+            waitForText("Entschuldigt abwesend")
+            compose.onNodeWithText("Entschuldigt abwesend",substring=false).performScrollTo().assertIsDisplayed()
+            val persisted=read(history)
+            assertEquals(0,persisted.getJSONArray("ownPreliminary").length())
+            val entries=persisted.getJSONArray("entries")
+            assertEquals(1,entries.length())
+            assertEquals(child,entries.getJSONObject(0).getString("studentId"))
+            assertEquals(date,entries.getJSONObject(0).getString("schoolDate"))
+            assertEquals("absent_excused",entries.getJSONObject(0).getString("status"))
+            signOut()
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(45_000){!model.pending}
+            }
+            instrumentation.runOnMainSync{store.clear()}
         }
     }
 
