@@ -41,3 +41,29 @@ test("trusted loopback HTTPS forwards the real request and secure cookies, rejec
     if(proxy)await close(proxy);await close(backend);rmSync(dir,{recursive:true,force:true});
   }
 });
+
+// Postgres.js v3.4.9 wraps an existing net.Socket and omits SNI for an IP
+// address. Node validates localhost when the IP socket has no _host.
+test("database certificate validates the Postgres.js IP socket without disabling hostname verification",async()=>{
+  const {createServer:tlsServer,connect:tlsConnect}=await import("node:tls");
+  const {connect:tcpConnect}=await import("node:net");
+  const dir=mkdtempSync(join(tmpdir(),"madrasty-db-tls-"));
+  let server;
+  try{
+    const certificates=localCertificates(dir);
+    server=tlsServer({key:readFileSync(certificates.db.key),cert:readFileSync(certificates.db.cert)},socket=>socket.end());
+    const port=await listen(server);
+    const dial=async(options={})=>{
+      const socket=tcpConnect({host:"127.0.0.1",port});
+      await new Promise((resolve,reject)=>socket.once("connect",resolve).once("error",reject));
+      return new Promise((resolve,reject)=>{
+        const secured=tlsConnect({socket,ca:readFileSync(certificates.ca),rejectUnauthorized:true,...options},()=>{
+          const authorized=secured.authorized;secured.end();resolve(authorized);
+        });
+        secured.once("error",reject);
+      });
+    };
+    assert.equal(await dial(),true);
+    await assert.rejects(dial({servername:"wrong.example"}),{code:"ERR_TLS_CERT_ALTNAME_INVALID"});
+  }finally{if(server)await close(server);rmSync(dir,{recursive:true,force:true});}
+});

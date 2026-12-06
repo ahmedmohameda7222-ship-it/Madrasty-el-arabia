@@ -10,7 +10,7 @@ export function localCertificates(directory){
   openssl(["req","-x509","-newkey","rsa:2048","-nodes","-days","2","-subj","/CN=Madrasty isolated QA CA",
     "-addext","basicConstraints=critical,CA:TRUE","-addext","keyUsage=critical,keyCertSign,cRLSign","-keyout",caKey,"-out",ca]);
   const extensions=join(directory,"server.ext");
-  writeFileSync(extensions,"basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=IP:127.0.0.1\n");
+  writeFileSync(extensions,"basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=IP:127.0.0.1,DNS:localhost\n");
   const leaf=name=>{
     const key=join(directory,name+".key"),cert=join(directory,name+".pem"),csr=join(directory,name+".csr");
     openssl(["req","-newkey","rsa:2048","-nodes","-subj","/CN=127.0.0.1","-keyout",key,"-out",csr]);

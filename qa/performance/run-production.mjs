@@ -63,14 +63,19 @@ try{
   dbCommand(`alter system set ssl_key_file = '${dbKey}'`);
   dbCommand("alter system set ssl = 'on'");
   assert.equal(dbCommand("select pg_reload_conf()"),"t");
-  let tlsReady=false;
+  let tlsReady=false,lastTlsCode="not_connected";
   for(let attempt=0;attempt<10&&!tlsReady;attempt++){
     const sql=postgres(bindings.DATABASE_URL,{ssl:{ca,rejectUnauthorized:true},max:1,prepare:false,connect_timeout:5});
-    try{const [row]=await sql`select ssl from pg_stat_ssl where pid=pg_backend_pid()`;tlsReady=row?.ssl===true;}
-    catch{ /* PostgreSQL may still be reloading its certificate. */ }
+    try{const [row]=await sql`select ssl from pg_stat_ssl where pid=pg_backend_pid()`;tlsReady=row?.ssl===true;lastTlsCode=tlsReady?"verified":"unencrypted";}
+    catch(error){
+      // Report only a restricted error code: driver diagnostics can contain credentials.
+      const code=String(error?.code??"");
+      lastTlsCode=/^[A-Z0-9_]{1,60}$/.test(code)?code:"unknown_error";
+    }
     finally{await sql.end({timeout:5});}
     if(!tlsReady)await delay(1000);
   }
+  if(!tlsReady)console.error(`Database TLS probe: ${lastTlsCode}; PostgreSQL ssl=${dbCommand("show ssl")}`);
   assert.ok(tlsReady,"restricted runtime login must establish verified database TLS");
   // Distinct certificates for the browser-facing HTTPS proxy and PostgreSQL.
   // The actual application runs with its normal production cookie/DB checks.
