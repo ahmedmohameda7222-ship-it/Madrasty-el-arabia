@@ -27,6 +27,23 @@ if (requireSchoolSignature) {
     }
 }
 
+// The native QA app is a separate, unsigned debug-only package. Its generated
+// certificate is trusted only for the loopback host and never enters a release.
+val nativeQaDir = providers.gradleProperty("madrasty.nativeQaDir").orNull?.let { supplied ->
+    require(System.getenv("GITHUB_ACTIONS") == "true" &&
+        System.getenv("RUNNER_ENVIRONMENT") == "github-hosted" && System.getenv("RUNNER_OS") == "Linux")
+    require(schoolApiOrigin == "https://127.0.0.1:4301" &&
+        schoolPackage.orNull == "de.madrasty.app.nativeqa" && !requireSchoolSignature)
+    val temporary = file(requireNotNull(System.getenv("RUNNER_TEMP"))).canonicalFile
+    val root = file(supplied).canonicalFile
+    require(root != temporary && root.toPath().startsWith(temporary.toPath()))
+    require(root.resolve("AndroidManifest.xml").isFile &&
+        root.resolve("res/raw/qa_loopback_ca.pem").isFile &&
+        root.resolve("res/xml/qa_network_security.xml").isFile &&
+        root.resolve("assets/native-fixture.json").isFile)
+    root
+}
+
 android {
     namespace = "de.madrasty.app"
     compileSdk = 37
@@ -52,6 +69,17 @@ android {
         buildTypes.named("release") { signingConfig = schoolRelease }
     }
 
+    if (nativeQaDir != null) {
+        sourceSets.named("debug") {
+            manifest.srcFile(nativeQaDir.resolve("AndroidManifest.xml"))
+            res.srcDir(nativeQaDir.resolve("res"))
+        }
+        sourceSets.named("androidTest") {
+            kotlin.directories += "src/nativeQaAndroidTest/java"
+            assets.srcDir(nativeQaDir.resolve("assets"))
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -60,6 +88,12 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { variant ->
+        if (nativeQaDir != null) variant.enable = false
     }
 }
 
@@ -73,6 +107,8 @@ dependencies {
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.test:runner:1.7.0")
+    // Real keyboard dismissal/system Back in the isolated authenticated audit.
+    if (nativeQaDir != null) androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")

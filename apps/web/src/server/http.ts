@@ -16,7 +16,7 @@ export class ApiError extends Error {
 
 export type RequestContext = Readonly<{ requestId: string }>;
 
-export function data<T>(value: T, status: 200 | 201 | 202 = 200, meta?: { nextCursor?: string }) {
+export function data<T>(value: T, status: 200 | 201 | 202 = 200, meta?: { nextCursor?: string; mayManageStaffAccess?: boolean }) {
   return Response.json({ data: value, ...(meta && { meta }) }, { status });
 }
 

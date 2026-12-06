@@ -30,6 +30,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -55,6 +57,7 @@ import de.madrasty.app.api.decodeData
 import de.madrasty.app.identity.HttpFailure
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.ui.AsyncSurface
+import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.isolate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -93,6 +96,7 @@ internal fun SchoolPublicationScreen(model:IdentityViewModel,section:Publication
     var editing by remember{mutableStateOf(false)}
     var creating by remember(initialCreate){mutableStateOf(initialCreate)}
     var refresh by remember{mutableIntStateOf(0)}
+    var editorExit by remember{mutableStateOf<(() -> Unit)?>(null)}
     val version=refresh+model.attendanceNetworkRevision
     val calendar=academicRead("/school/publishing-options",version){path->
         val data=model.publishingObject(path)
@@ -104,8 +108,9 @@ internal fun SchoolPublicationScreen(model:IdentityViewModel,section:Publication
                     isolate(record.getString(if(language=="de")"nameDe" else "nameAr")),record.getBoolean("canWrite"))
             })
     }
+    fun finishEditor(){editing=false;creating=false;editorExit=null;refresh++}
     fun back(){
-        if(editing||creating){editing=false;creating=false;refresh++}
+        if(editing||creating){editorExit?.invoke()?:finishEditor()}
         else if(selected!=null&&initial==null){selected=null;refresh++}
         else close()
     }
@@ -122,14 +127,14 @@ internal fun SchoolPublicationScreen(model:IdentityViewModel,section:Publication
                 id!=null->{
                     val detail=academicRead("${section.endpoint}/$id",version){model.publishingObject(it)}
                     AsyncSurface(detail){entry->
-                        if(editing)key(id){PublicationEditor(model,section,options,language,entry,::back)}
+                        if(editing)key(id){PublicationEditor(model,section,options,language,entry,{editorExit=it}){finishEditor()}}
                         else{
                             PublicationCard(entry,language,detail=true)
                             if(entry.getBoolean("canEdit"))TextButton(onClick={editing=true}){Text(stringResource(R.string.publish_edit))}
                         }
                     }
                 }
-                creating&&options.canCompose->PublicationEditor(model,section,options,language,null){filter.managed=true;back()}
+                creating&&options.canCompose->PublicationEditor(model,section,options,language,null,{editorExit=it}){persisted->if(persisted)filter.managed=true;finishEditor()}
                 else->PublicationFeed(model,section,options,locale,version,filter,open={selected=it},compose={creating=true})
             }
         }
@@ -177,9 +182,19 @@ private fun PublicationFeed(
         val summary=academicRead("/comms/calendar?month=$month&view="+(if(managed)"managed" else "feed")+(if(classId.isEmpty())"" else "&classId=${Uri.encode(classId)}"),version){path->
             decodeData(model.schoolRequest(path)){it as org.json.JSONArray}.data
         }
-        AsyncSurface(summary){days->MonthGrid(locale,month,day,days){day=it}}
+        val confirmed = (summary as? AsyncState.Ready)?.content
+        // Day cells and navigation stay available while the month summary is loading.
+        // Never show stale event counts from a different month or scope.
+        MonthGrid(locale,month,day,options.date,confirmed){day=it}
+        when(summary){
+            is AsyncState.Ready -> Unit
+            is AsyncState.InitialLoading -> Text(stringResource(R.string.loading),style=MaterialTheme.typography.bodySmall)
+            else -> AsyncSurface(summary){}
+        }
+        Text(day?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale))
+            ?: stringResource(R.string.publish_this_month), style=MaterialTheme.typography.titleMedium)
     }
-    academicPages(model,page,version){items->
+    academicPages(model,page,version,emptyMessage=if(section==PublicationSection.Events) stringResource(if(day==null)R.string.publish_empty_month else R.string.publish_empty_day) else null){items->
         val selected=day
         val visible=if(selected==null)items else items.filter{eventOn(it,selected)}
         if(selected!=null&&items.isNotEmpty()&&visible.isEmpty())Text(stringResource(R.string.publish_empty_day))
@@ -192,11 +207,12 @@ private fun PublicationFeed(
 }
 
 @Composable
-private fun MonthGrid(locale:Locale,month:YearMonth,day:LocalDate?,days:org.json.JSONArray,pick:(LocalDate)->Unit){
+internal fun MonthGrid(locale:Locale,month:YearMonth,day:LocalDate?,today:LocalDate,days:org.json.JSONArray?,pick:(LocalDate)->Unit){
     val calendar=DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
     val numbers=NumberFormat.getIntegerInstance(locale)
     val offset=month.atDay(1).dayOfWeek.value-1
     val weeks=(offset+month.lengthOfMonth()+6)/7
+    val byDate=remember(days){ (0 until (days?.length()?:0)).mapNotNull{days?.optJSONObject(it)}.associateBy{it.getString("date")} }
     Row(Modifier.fillMaxWidth()){
         for(weekday in DayOfWeek.entries)Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally){
             Text(weekday.getDisplayName(DayNameStyle.NARROW,locale),style=MaterialTheme.typography.labelSmall)
@@ -209,16 +225,16 @@ private fun MonthGrid(locale:Locale,month:YearMonth,day:LocalDate?,days:org.json
                 if(index !in 1..month.lengthOfMonth())Spacer(Modifier.weight(1f))
                 else {
                     val date=month.atDay(index)
-                    val info=(0 until days.length()).map{days.getJSONObject(it)}.firstOrNull{it.getString("date")==date.toString()}
+                    val info=byDate[date.toString()]
                     val amount=info?.optInt("events")?:0
                     val teaching=info?.let{if(it.isNull("teaching"))null else it.getBoolean("teaching")}
-                    val description=date.format(calendar)+(if(teaching==null)"" else " · "+stringResource(if(teaching)R.string.comms_teaching_day else R.string.comms_free_day))+(if(amount>0)" · "+numbers.format(amount) else "")
+                    val description=date.format(calendar)+(if(date==today)" · "+stringResource(R.string.publish_today) else "")+(if(teaching==null)"" else " · "+stringResource(if(teaching)R.string.comms_teaching_day else R.string.comms_free_day))+(if(amount>0)" · "+numbers.format(amount) else "")
                     TextButton(modifier=Modifier.weight(1f).semantics{
                         contentDescription=description
                         selected=day==date
                     }.heightIn(min=48.dp),onClick={pick(date)},contentPadding=PaddingValues(0.dp),colors=ButtonDefaults.textButtonColors(containerColor=if(day==date)MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)){
                         Column(horizontalAlignment=Alignment.CenterHorizontally){
-                            Text(numbers.format(index),color=if(day==date)MaterialTheme.colorScheme.onPrimaryContainer else if(teaching==true)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,fontWeight=if(day==date)androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal)
+                            Text(numbers.format(index),color=if(day==date)MaterialTheme.colorScheme.onPrimaryContainer else if(teaching==true||date==today)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,fontWeight=if(day==date||date==today)androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal)
                             if(amount>0)Text("●",style=MaterialTheme.typography.labelSmall)
                         }
                     }
@@ -285,7 +301,8 @@ private fun nextDate(value:String)=localDate(value)?.plusDays(1)?.toString().orE
 
 @Composable
 private fun PublicationEditor(
-    model:IdentityViewModel,section:PublicationSection,calendar:PublishingCalendar,language:String,record:JSONObject?,dismiss:()->Unit,
+    model:IdentityViewModel,section:PublicationSection,calendar:PublishingCalendar,language:String,record:JSONObject?,
+    registerExit:((() -> Unit)?)->Unit,dismiss:(Boolean)->Unit,
 ){
     val scope=rememberCoroutineScope()
     val options=calendar.classes.filter{it.canWrite}
@@ -313,6 +330,22 @@ private fun PublicationEditor(
     var alert by remember{mutableStateOf<Int?>(null)}
     var confirmation by remember{mutableStateOf(false)}
     var busy by remember{mutableStateOf(false)}
+    var confirmDiscard by remember{mutableStateOf(false)}
+    fun snapshot()=PublicationDraftSnapshot(classKey,original,ar.title,ar.body,de.title,de.body,allDay,hasEnd,startDate,startTime,endDate,endTime)
+    val exitGuard=remember{PublicationDraftExit(snapshot())}
+    val requestExit=rememberUpdatedState<()->Unit>({
+        when(exitGuard.request(snapshot(),busy)){
+            PublicationExit.Stay->Unit
+            PublicationExit.ConfirmDiscard->confirmDiscard=true
+            PublicationExit.Leave->dismiss(saved!=null)
+        }
+    })
+    // The single header Back and Android system Back use the same live guard.
+    // Deregister when this editor leaves composition, never retain a stale draft.
+    DisposableEffect(Unit){
+        registerExit{requestExit.value()}
+        onDispose{registerExit(null)}
+    }
     val timingAllowed=section==PublicationSection.News||
         localDate(startDate)!=null&&(allDay||localTime(startTime)!=null)&&(!hasEnd||
             localDate(endDate)!=null&&(allDay||localTime(endTime)!=null)&&
@@ -342,12 +375,14 @@ private fun PublicationEditor(
         val path=current?.let{"${section.endpoint}/${it.getString("id")}"}?:section.endpoint
         if(current!=null)body.put("revision",current.getInt("revision")).put("action",action)
         val encoded=body.toString()
+        val submitted=snapshot()
         val key=request?.takeIf{it.path==path&&it.body==encoded}?.id?:UUID.randomUUID().toString()
         request=SavedCommand(path,encoded,key)
         busy=true;status=null;alert=null
         scope.launch{
             try{
                 saved=model.publishingObject(path,body,if(current==null)"POST" else "PATCH",key)
+                if(action=="save")exitGuard.saved(submitted)
                 request=null
                 reviewedSaved=true
                 status=when(action){
@@ -420,7 +455,17 @@ private fun PublicationEditor(
     if(saved?.optString("state")=="published")TextButton(enabled=!busy,onClick={confirmation=true}){
         Text(stringResource(R.string.publish_withdraw))
     }
-    TextButton(enabled=!busy,onClick=dismiss){Text(stringResource(R.string.back))}
+    if(confirmDiscard){
+        val title=stringResource(R.string.publish_unsaved_changes)
+        val discard=stringResource(R.string.publish_discard_changes)
+        val keep=stringResource(R.string.publish_keep_editing)
+        AlertDialog(
+            onDismissRequest={confirmDiscard=false},
+            title={Text(title)},
+            confirmButton={TextButton(onClick={confirmDiscard=false;dismiss(saved!=null)}){Text(discard)}},
+            dismissButton={TextButton(onClick={confirmDiscard=false}){Text(keep)}},
+        )
+    }
     if(confirmation)AlertDialog(
         onDismissRequest={confirmation=false},
         title={Text(stringResource(R.string.publish_confirm_withdraw))},

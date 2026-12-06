@@ -217,10 +217,10 @@
   }
 
   .school-shell:is([data-persona="guardian"], [data-persona="teacher"]):is([data-platform="ios"], [data-platform="android"]) {
-    --canvas: #f7f5ef;
+    --canvas: #f7f8fa;
     --card: white;
-    --inset: #eeeae2;
-    --rule: #e2ddd3;
+    --inset: #f0f2f4;
+    --rule: #e1e4e8;
     background: var(--canvas);
     color: var(--ink);
   }
@@ -278,7 +278,7 @@
       background: color-mix(in srgb, var(--primary) 12%, var(--card));
     }
 
-    .school-content:not(:has(> .comms-directory[data-compose="true"])) {
+    &:not([data-view="thread"]) .school-content:not(:has(> .comms-directory[data-compose="true"])) {
       padding-block-end: var(--ios-tab-clearance);
       scroll-padding-block-end: var(--ios-tab-clearance);
     }
@@ -463,3 +463,10 @@
   .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-academic-detail > dl > div + div { border-block-start: 1px solid var(--rule); }
   .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-academic-detail > dl dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 }
+
+/* Direct child entry rows, without a modal picker. */
+.guardian-child-directory { margin: 0 0 16px; }
+.guardian-child-directory .guardian-child-choice { width: 100%; text-align: start; min-block-size: 56px; }
+.guardian-child-choice > span { display: grid; min-inline-size: 0; gap: 4px; overflow-wrap: anywhere; }
+.guardian-child-choice[aria-pressed="true"] { background: var(--inset); font-weight: 600; }
+.guardian-home-scope > button[aria-pressed="true"] { font-weight: 700; }

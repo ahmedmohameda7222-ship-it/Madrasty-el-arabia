@@ -408,6 +408,7 @@
     <string name="publish_next_month">الشهر التالي</string>
     <string name="publish_today">النهارده</string>
     <string name="publish_this_month">كل أحداث الشهر</string>
+    <string name="publish_empty_month">لا توجد أحداث في هذا الشهر.</string>
     <string name="publish_empty_day">مفيش أحداث في اليوم ده.</string>
     <string name="finance_bank">حساب التحصيل</string>
     <string name="finance_bank_active">الحساب النشط</string>
@@ -680,4 +681,7 @@
     <string name="finance_ledger_cash">الخزنة</string>
     <string name="finance_ledger_bank">البنك</string>
     <string name="finance_ledger_transfer">تحويل داخلي</string>
+    <string name="publish_unsaved_changes">تجاهل التغييرات غير المحفوظة؟</string>
+    <string name="publish_discard_changes">تجاهل التغييرات</string>
+    <string name="publish_keep_editing">متابعة التعديل</string>
 </resources>

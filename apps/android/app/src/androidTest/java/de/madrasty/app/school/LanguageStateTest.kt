@@ -16,6 +16,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.test.platform.app.InstrumentationRegistry
 import de.madrasty.app.R
+import de.madrasty.app.attendance.AttendanceConfirmationDialog
 import de.madrasty.app.identity.AccountActions
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.identity.SchoolSession
@@ -29,6 +30,32 @@ import org.junit.Test
 
 class LanguageStateTest {
     @get:Rule val compose=createComposeRule()
+
+    @Test
+    fun attendanceConfirmationUsesInterfaceLanguageAndPreservesCancelAndConfirm(){
+        var confirmed=0
+        var dismissed=0
+        val language=mutableStateOf("de")
+        val approval=mutableStateOf(false)
+        val busy=mutableStateOf(false)
+        compose.setContent {
+            InterfaceLanguageProvider(language.value,{language.value=it}){
+                SchoolTheme(darkMode=false){
+                    AttendanceConfirmationDialog(approval.value,busy.value,{dismissed++},{confirmed++})
+                }
+            }
+        }
+        fun action(label:String)=compose.onNode(hasText(label,substring=false) and hasClickAction() and hasAnyAncestor(isDialog()))
+        action("Sammelerfassung bestätigen").assertIsDisplayed().assertIsEnabled()
+        action("Abbrechen").performClick()
+        compose.runOnIdle{org.junit.Assert.assertEquals(1,dismissed);org.junit.Assert.assertEquals(0,confirmed);approval.value=true}
+        action("Endgültige Anwesenheit bestätigen").performClick()
+        compose.runOnIdle{org.junit.Assert.assertEquals(1,confirmed);language.value="ar";approval.value=false}
+        action("تأكيد التسجيل الجماعي").assertIsDisplayed().assertIsEnabled()
+        compose.runOnIdle{busy.value=true}
+        compose.onNode(hasClickAction() and hasAnyAncestor(isDialog()) and hasText("تأكيد التسجيل الجماعي")).assertDoesNotExist()
+        compose.runOnIdle{org.junit.Assert.assertEquals(1,confirmed)}
+    }
 
     @Test
     fun notificationSettingsUseTheSelectedLanguageWhileTheSheetIsOpen() {

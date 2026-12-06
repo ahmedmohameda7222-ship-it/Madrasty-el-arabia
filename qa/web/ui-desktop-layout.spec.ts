@@ -83,11 +83,15 @@ test("existing data-heavy guardian home retains the full desktop rail",async({pa
     await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
     await page.setViewportSize({width:1280,height:900});
     await page.goto("/ar/school/home");
-    const hero=page.locator(".role-hero");
-    await expect(hero.locator(":scope > div > h2")).toBeVisible({timeout:30000});
-    const box=await hero.evaluate(el=>{const r=el.getBoundingClientRect();return {width:r.width,scroll:el.scrollWidth-el.clientWidth};});
-    expect(box.width,"data-heavy home remains full-width").toBeGreaterThanOrEqual(700);
-    expect(box.scroll).toBeLessThanOrEqual(1);
+    const cards=page.locator('.role-hero[data-persona="guardian"]');
+    await expect(cards).toHaveCount(2,{timeout:30000});
+    for(const card of await cards.all()){
+      await expect(card.locator(":scope > div > h2")).toBeVisible();
+      const box=await card.evaluate(el=>{const r=el.getBoundingClientRect();return {width:r.width,scroll:el.scrollWidth-el.clientWidth};});
+      expect(box.width,"each child card retains the desktop reading rail").toBeGreaterThanOrEqual(700);
+      expect(box.scroll).toBeLessThanOrEqual(1);
+    }
+    await expect(page.locator(".school-content dialog.scope-sheet")).toHaveCount(0);
     await expect(page.locator("html")).toHaveAttribute("dir","rtl");
   }finally{await school.close();}
 });

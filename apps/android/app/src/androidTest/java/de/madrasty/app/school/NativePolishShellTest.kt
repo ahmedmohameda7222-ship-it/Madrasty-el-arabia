@@ -38,6 +38,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import de.madrasty.app.R
+import de.madrasty.app.qa.withWindowDiagnostics
 import de.madrasty.app.academics.EvaluationScale
 import de.madrasty.app.academics.ScoreField
 import de.madrasty.app.academics.TeacherGradeIdentity
@@ -64,6 +65,26 @@ import org.junit.Test
 
 class NativePolishShellTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun guardianChildDirectoryExposesBothChildrenDirectlyAndChangesSelectedContext() {
+        compose.setContent {
+            var selected by remember { mutableStateOf("one") }
+            SchoolTheme(darkMode = false) {
+                Column(Modifier.width(280.dp)) {
+                    GuardianChildDirectory(listOf(
+                        ScopeOption("one", "QA Child One"),
+                        ScopeOption("two", "QA Child Two"),
+                    ), selected) { selected = it }
+                    Text("Selected: " + selected)
+                }
+            }
+        }
+        compose.onNodeWithText("QA Child One", substring = true).assertIsDisplayed().assertIsSelected()
+        compose.onNodeWithText("QA Child Two", substring = true).assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithText("QA Child Two", substring = true).performClick().assertIsSelected()
+        compose.onNodeWithText("Selected: two").assertIsDisplayed()
+    }
 
     @Test
     fun detailHeaderKeepsLocalizedBackActionAndLongTitleTogether() {
@@ -159,9 +180,18 @@ class NativePolishShellTest {
         secondOption.assertIsDisplayed()
         capture("scope-sheet")
 
-        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-        compose.waitUntil(timeoutMillis = 5_000) {
-            compose.onAllNodesWithText("QA Child Two", substring = true).fetchSemanticsNodes().isEmpty()
+        // The emulator can expose semantics before the modal owns window focus.
+        // Do not inject a system Back into an unfocused window (stale input).
+        withWindowDiagnostics("guardian sheet system Back") {
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                compose.waitUntil(timeoutMillis = 10_000) {
+                    compose.runOnIdle { android.view.inspector.WindowInspector.getGlobalWindowViews().any { it.hasWindowFocus() } }
+                }
+            }
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            compose.waitUntil(timeoutMillis = 5_000) {
+                compose.onAllNodesWithText("QA Child Two", substring = true).fetchSemanticsNodes().isEmpty()
+            }
         }
         secondOption.assertDoesNotExist()
         compose.onNodeWithText("QA Child One", substring = true).assertIsDisplayed()

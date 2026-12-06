@@ -3,7 +3,8 @@
   "regions": ["dub1"],
   "git": {
     "deploymentEnabled": {
-      "feat/parent-teacher-native-ui-polish": false
+      "feat/parent-teacher-native-ui-polish": false,
+      "feat/production-readiness-native-experience": false
     }
   }
 }

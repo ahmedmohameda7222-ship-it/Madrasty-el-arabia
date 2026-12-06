@@ -1,0 +1,93 @@
+import assert from "node:assert/strict";
+import {readFile,writeFile} from "node:fs/promises";
+import {resolve,relative} from "node:path";
+import {schoolFixtures} from "../fixtures/school";
+import {setUpCalendar} from "../fixtures/calendar";
+import {schoolClock} from "../fixtures/clock";
+import {fixtureApi} from "../support/api";
+import {fixtureEmail} from "../support/target";
+
+// Only synthetic credentials for the disposable test APK. Never include a
+// provider token, service key, database password or a real user's identity.
+// The only TOTP seed below belongs to this disposable, synthetic root account.
+assert.equal(process.env.GITHUB_ACTIONS,"true");
+assert.equal(process.env.RUNNER_ENVIRONMENT,"github-hosted");
+assert.equal(process.env.RUNNER_OS,"Linux");
+assert.ok(process.env.RUNNER_TEMP);
+const directory=resolve(process.env.RUNNER_TEMP);
+const output=resolve(process.argv[2]??"");
+const child=relative(directory,output);
+assert.ok(child&&!child.startsWith("..")&&child.endsWith("/assets/native-fixture.json"));
+async function main(){
+const school=schoolFixtures();
+try{
+  const ids=await school.seed();
+  for(const name of ["ahmed","omar","other","revoked","admin","admin-two","supervisor","teacher","dual-role","guardian-de","guardian-ar"]){
+    assert.match(ids[name]??"",/^[0-9a-f-]{36}$/);
+  }
+  const emails=Object.fromEntries(["admin","admin-two","supervisor","finance","teacher","dual-role","guardian-de","guardian-ar","guardian-other"].map(name=>[name,fixtureEmail(school.run,name)]));
+  // Configure the calendar using the normal authorized application commands.
+  // This executes after the actual local web API and Auth proxy are healthy.
+  const admin=await school.bearer("admin","admin");
+  const {apple,berry,offering}=await setUpCalendar(school,admin);
+  assert.match(apple.id,/^[0-9a-f-]{36}$/);
+  const factor=JSON.parse(await readFile(new URL(`../.env.totp-${school.run}-admin`,import.meta.url),"utf8"));
+  const expected=await school.localMfa("admin");
+  assert.equal(factor.id,expected.factorId);
+  assert.ok(typeof factor.secret==="string"&&/^[A-Z2-7]+$/.test(factor.secret),"Invalid synthetic TOTP seed");
+  // A separate day leaves the live teacher/guardian mutation journey untouched.
+  const day=schoolClock.holiday;
+  const teacher=await school.bearer("teacher","teacher"),otherTeacher=await school.bearer("teacher-other","teacher");
+  const command=(name:string,token=teacher)=>({method:"POST" as const,token,persona:"teacher" as const,key:school.run+".native-monitor."+name});
+  const path=`/attendance/classes/${apple.id}/days/${day}`;
+  const opened=(await fixtureApi(school,path+"/open",{...command("open"),body:{},status:[200,201]})).payload.data;
+  assert.equal(opened.state,"open");
+  await fixtureApi(school,`/attendance/sheets/${opened.id}/mark-present`,{...command("mark"),body:{rows:opened.rows.map((row:{id:string;revision:number})=>({rowId:row.id,revision:row.revision}))}});
+  const fresh=(await fixtureApi(school,path,{token:teacher})).payload.data;
+  const approved=(await fixtureApi(school,`/attendance/sheets/${opened.id}/approve`,{...command("approve"),body:{approvalRevision:fresh.approvalRevision,expectedRows:fresh.rows.map((row:{id:string;revision:number})=>({rowId:row.id,revision:row.revision}))}})).payload.data;
+  assert.equal(approved.state,"approved");
+  assert.equal(approved.rows.length,2);
+  const draft=(await fixtureApi(school,`/attendance/classes/${berry.id}/days/${day}/open`,{...command("other-open",otherTeacher),body:{},status:[200,201]})).payload.data;
+  assert.equal(draft.state,"open");
+  // Real teacher-created and published academic evidence, alongside a draft
+  // whose title must not be visible to administrative monitoring.
+  const examBody={offeringId:offering.offeringId,date:schoolClock.day,time:"11:00",kind:"oral",maxScore:20};
+  const exam=(await fixtureApi(school,"/academics/exams",{...command("exam"),body:{...examBody,title:"Native official exam"},status:201})).payload.data;
+  await fixtureApi(school,"/academics/exams",{...command("draft-exam"),body:{...examBody,time:"12:00",title:"Native private draft exam"},status:201});
+  const announced=(await fixtureApi(school,`/academics/exams/${exam.id}/announce`,{...command("announce-exam"),body:{revision:exam.revision,date:schoolClock.day,time:"11:00"},status:200})).payload.data;
+  const roster=(await fixtureApi(school,`/academics/exams/${exam.id}/marks`,{token:teacher,persona:"teacher"})).payload.data;
+  const pupil=roster.find((record:{studentId:string})=>record.studentId===ids.ahmed);
+  assert.ok(pupil);
+  const mark=(await fixtureApi(school,`/academics/exams/${exam.id}/marks/${ids.ahmed}`,{...command("mark-exam"),method:"PUT",body:{revision:pupil.revision,score:16.5,feedback:"Native published feedback"},status:200})).payload.data;
+  await fixtureApi(school,`/academics/exams/${exam.id}/results/publish`,{...command("publish-exam"),body:{revision:announced.revision,reviewedRows:[{studentId:ids.ahmed,revision:mark.revision}]},status:200});
+  const report=(await fixtureApi(school,`/school/monitor/classes/${apple.id}/students/${ids.ahmed}`,{token:admin,persona:"admin"})).payload.data;
+  assert.equal(report.exams.find((record:{id:string})=>record.id===exam.id)?.score,16.5);
+  // Seed the invoice with normal administrative commands, leaving the
+  // payment itself to the authenticated delegated finance Compose journey.
+  const financeCommand=async(path:string,name:string,body:unknown,method:"POST"|"PUT"="POST")=>
+    (await fixtureApi(school,path,{token:admin,persona:"admin",method,key:school.run+".native-finance."+name,body,status:[200,201]})).payload.data;
+  const payerPath="/finance/children/"+ids.ahmed+"/payer";
+  const payer=(await fixtureApi(school,payerPath,{token:admin,persona:"admin"})).payload.data;
+  const designated=payer.choices.find((choice:{displayName:string})=>choice.displayName==="Johanna Marie Sophie von Hohenlohe-Langenburg-Wiśniewska-Kowalczyk");
+  assert.ok(designated,"native QA payer must be a linked guardian");
+  const active=[...payer.designations].filter((entry:{effectiveFromMonth:string})=>entry.effectiveFromMonth<=schoolClock.month)
+    .sort((a:{effectiveFromMonth:string},b:{effectiveFromMonth:string})=>b.effectiveFromMonth.localeCompare(a.effectiveFromMonth))[0];
+  if(active?.guardianId!==designated.id)await financeCommand(payerPath,"payer",{guardianId:designated.id,effectiveFromMonth:schoolClock.month,revision:payer.revision},"PUT");
+  const preview=await financeCommand("/finance/invoice-previews","preview",{kind:"manual",period:schoolClock.month,studentIds:[ids.ahmed],chargeSourceId:crypto.randomUUID(),
+    lineItems:[{titleAr:"مواد الاختبار",titleDe:"Native QA Lernmaterial",amountMinor:5100}]});
+  assert.equal(preview.rows[0]?.outcome,"ready");
+  const batch=await financeCommand("/finance/invoice-batches","issue",{previewId:preview.previewId,revision:preview.revision});
+  assert.equal(batch.issuedIds.length,1);
+  const invoiceId=batch.issuedIds[0];
+  const invoice=(await fixtureApi(school,"/finance/invoices/"+invoiceId,{token:admin,persona:"admin"})).payload.data;
+  assert.equal(invoice.balanceMinor,5100);assert.equal(invoice.state,"unpaid");assert.equal(invoice.receiptIds.length,0);
+  const options=(await fixtureApi(school,"/finance/receipt-options",{token:admin,persona:"admin"})).payload.data;
+  assert.equal(options.cashEnabled,true,"isolated native payment fixture requires cash enabled");
+  await writeFile(output,JSON.stringify({emails,password:school.password,ids,finance:{invoiceId,amountMinor:5100,paymentMinor:1700},
+    monitorStudent:report.student.name,
+    rootMfa:{id:factor.id,secret:factor.secret},attendance:{classId:apple.id,date:schoolClock.day},
+    monitorAttendance:{date:day,classId:apple.id,otherClassId:berry.id,rowId:approved.rows[0].id,names:approved.rows.map((row:{displayName:string})=>row.displayName)}}),{flag:"wx",mode:0o600});
+  console.log("Seeded native synthetic identities, assigned class and teaching day");
+}finally{await school.close();}
+}
+void main().catch(error=>{console.error("Native seed failed ("+String(error?.name??"Error").replace(/[^a-zA-Z0-9_]/g,"")+")");process.exitCode=1;});

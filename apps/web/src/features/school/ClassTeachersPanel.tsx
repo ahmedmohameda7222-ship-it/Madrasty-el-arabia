@@ -4,12 +4,13 @@ import type {z} from "zod";
 import Link from "next/link";
 import {
   assignmentActions,assignmentSchema,assignmentWithSubstitutesSchema,
-  staffSchema,type Locale,type SchoolClass,type SchoolYear,
+  staffSchema,publishingOptions,type Locale,type SchoolClass,type SchoolYear,
 } from "@madrasty/contracts";
 import {ApiResponseError,requestApi} from "@/api/client";
 import {useAdminCommand} from "@/api/commands";
 import {dictionary,localizedError} from "@/i18n";
 import css from "./StaffWorkspace.module.css";
+import {assignmentWindow} from "./assignment-window";
 const assignmentList=assignmentWithSubstitutesSchema.array();
 const staffList=staffSchema.array();
 type Assignment=z.infer<typeof assignmentWithSubstitutesSchema>;
@@ -29,10 +30,6 @@ const copy={
 function problem(locale:Locale,error:unknown){
  return error instanceof ApiResponseError?localizedError(locale,error.messageKey):dictionary(locale)["error.unavailable"];
 }
-function defaultStart(starts:string) {
- const today=new Date().toISOString().slice(0,10);
- return today>starts?today:starts;
-}
 export function ClassTeachersPanel({locale,schoolClass,year,canManage=true}:{
  locale:Locale;schoolClass:SchoolClass;year:SchoolYear;canManage?:boolean;
 }){
@@ -40,7 +37,8 @@ export function ClassTeachersPanel({locale,schoolClass,year,canManage=true}:{
  const [assignments,setAssignments]=useState<Assignment[]>([]),[teachers,setTeachers]=useState<Teacher[]>([]);
  const [open,setOpen]=useState(false);
  const [teacherId,setTeacherId]=useState("");
- const [start,setStart]=useState(defaultStart(year.startsOn)),[end,setEnd]=useState(year.endsExclusive);
+ const [today,setToday]=useState("");
+ const [start,setStart]=useState(year.startsOn),[end,setEnd]=useState(year.endsExclusive);
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[success,setSuccess]=useState(""),[reload,setReload]=useState(0);
  const [loading,setLoading]=useState(true);
  useEffect(()=>{
@@ -49,20 +47,31 @@ export function ClassTeachersPanel({locale,schoolClass,year,canManage=true}:{
   Promise.all([
    requestApi(`/school/classes/${schoolClass.id}/assignments`,assignmentList,{signal:controller.signal}),
    requestApi("/school/staff?limit=100",staffList,{signal:controller.signal}),
-  ]).then(([a,b])=>{
+   requestApi("/school/publishing-options",publishingOptions,{signal:controller.signal}),
+  ]).then(([a,b,c])=>{
+    if(controller.signal.aborted)return;
+    setToday(c.data.schoolDate);
     setAssignments(a.data);setTeachers(b.data.filter(p=>p.role==="teacher"&&p.accountId&&!p.disabled));
     setLoading(false);
   }).catch(e=>{if(!controller.signal.aborted){setError(problem(locale,e));setLoading(false);}});
   return()=>controller.abort();
  },[schoolClass.id,locale,reload]);
- const available=assignments.filter(a=>!a.revoked&&a.untilExclusive>defaultStart(year.startsOn));
+ const available=assignments.filter(a=>!a.revoked&&a.untilExclusive>today);
  // Historic primary + subject assignments can belong to one volunteer. Display that person once.
  const visibleTeachers=available.filter((item,index,rows)=>rows.findIndex(row=>row.staffId===item.staffId)===index);
- const hasLeader=available.some(a=>a.kind==="primary"&&a.untilExclusive>defaultStart(year.startsOn));
- const assignable=teachers.filter(p=>!visibleTeachers.some(a=>a.staffId===p.id));
+ const hasLeader=available.some(a=>a.kind==="primary"&&a.untilExclusive>today);
+ const assignable=teachers.filter(p=>today&&assignmentWindow(year,p,today)&&!visibleTeachers.some(a=>a.staffId===p.id));
+ const chosen=assignable.find(p=>p.id===teacherId);
+ const bounds=chosen?assignmentWindow(year,chosen,year.startsOn):null;
+ function chooseTeacher(id:string){
+  setTeacherId(id);
+  const teacher=assignable.find(p=>p.id===id);
+  const range=teacher&&assignmentWindow(year,teacher,today);
+  if(range){setStart(range.from);setEnd(range.untilExclusive);}
+ }
  const onSubmit=(event:FormEvent<HTMLFormElement>)=>{
   event.preventDefault();
-  if(!teacherId){setError(dictionary(locale)["error.validation"]);return;}
+  if(!teacherId||!bounds||start<bounds.from||end>bounds.untilExclusive||start>=end){setError(dictionary(locale)["error.validation"]);return;}
   setBusy(true);setError("");setSuccess("");
   const permissions=hasLeader?assignmentActions.filter(a=>a!=="attendance.mark"&&a!=="attendance.approve"):[...assignmentActions];
   void cmd(`/school/classes/${schoolClass.id}/assignments`,"POST",{
@@ -91,20 +100,20 @@ export function ClassTeachersPanel({locale,schoolClass,year,canManage=true}:{
   </div>}
   {open&&<form className={css.stack} onSubmit={onSubmit}>
     <hr className={css.rule}/>
-    <label className={css.field}>{t.name}<select className={css.select} required value={teacherId} onChange={e=>setTeacherId(e.target.value)}>
+    <label className={css.field}>{t.name}<select className={css.select} required value={teacherId} onChange={e=>chooseTeacher(e.target.value)}>
       <option value="">{t.choose}</option>{assignable.map(p=><option key={p.id} value={p.id}>{p.displayName}</option>)}
     </select></label>
     {teachers.length===0&&<p className={css.muted}>{t.cannot}</p>}
     <details className={css.details}><summary>{t.advanced}</summary>
       <div className={css.twoCols}>
         <label className={css.field}>{t.start}<input className={css.input} type="date" value={start}
-          min={year.startsOn} max={year.endsExclusive} onChange={e=>setStart(e.target.value)}/></label>
+          min={bounds?.from??year.startsOn} max={bounds?.untilExclusive??year.endsExclusive} onChange={e=>setStart(e.target.value)}/></label>
         <label className={css.field}>{t.end}<input className={css.input} type="date" value={end}
-          min={start} max={year.endsExclusive} onChange={e=>setEnd(e.target.value)}/></label>
+          min={start} max={bounds?.untilExclusive??year.endsExclusive} onChange={e=>setEnd(e.target.value)}/></label>
       </div>
     </details>
     <div className={css.actions}>
-      <button className={css.primary} disabled={busy||assignable.length===0||year.state==="closed"}>{t.save}</button>
+      <button className={css.primary} disabled={busy||!bounds||start<bounds.from||end>bounds.untilExclusive||start>=end||year.state==="closed"}>{t.save}</button>
       <button className={css.secondary} type="button" onClick={()=>setOpen(false)}>{t.cancel}</button>
     </div>
   </form>}

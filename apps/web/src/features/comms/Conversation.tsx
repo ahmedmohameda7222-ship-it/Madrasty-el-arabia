@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment,useEffect,useRef,useState,type FormEvent,type PointerEvent } from "react";
+import { Fragment,useEffect,useRef,useState,type FormEvent,type PointerEvent,type ReactNode } from "react";
 import {
   chatMessage,messageReaction,postMessageInput,reactionEmoji,threadReaderState,
   type ChatMessage,type Locale,type ThreadSummary,
@@ -38,12 +38,15 @@ function merge(older:ChatMessage[],incoming:ChatMessage[]){
   return [...byId.values()].sort((a,b)=>a.sequence===b.sequence?0:newer(a.sequence,b.sequence)?1:-1);
 }
 
-export function Conversation({locale,thread,changed}:{locale:Locale;thread:ThreadSummary;changed:()=>void}){
+export function Conversation({locale,thread,changed,toolbar,context}:{locale:Locale;thread:ThreadSummary;changed:()=>void;toolbar:ReactNode;context?:ReactNode}){
   const actor=useAccountScope(),{persona}=actor,text=copy[locale],root=`/threads/${thread.id}` as const;
   const [restored]=useState(()=>chatDrafts.read(actor,thread.id));
   const consumedMediaTransfer=useRef(false);
   useEffect(()=>{if(!consumedMediaTransfer.current&&restored?.openMedia){consumedMediaTransfer.current=true;const current=chatDrafts.read(actor,thread.id);if(current?.openMedia)chatDrafts.write(actor,thread.id,{...current,openMedia:false});}},[restored,actor,thread.id]);
   const [term,setTerm]=useState(""),[query,setQuery]=useState("");
+  const optionsSheet=useRef<HTMLDialogElement>(null);
+  const optionsTrigger=useRef<HTMLButtonElement>(null);
+  const optionsLabel=locale==="ar"?"خيارات المحادثة":"Chat-Optionen";
   const messageArea=useRef<HTMLDivElement>(null);
   const followTail=useRef(true);
   const [away,setAway]=useState(false);
@@ -141,9 +144,14 @@ export function Conversation({locale,thread,changed}:{locale:Locale;thread:Threa
     }catch(error){if(unavailable(error))deny();else setNotice(timetableError(locale,error));}
     finally{setPreferenceBusy(false);}
   }
-  if(lost)return <AsyncSurface locale={locale} state={{kind:"forbidden"}}/>;
-  return <section className="comms-conversation auth-form" aria-label={text.search}>
-    <details className="comms-chat-options"><summary>{locale==="ar"?"خيارات المحادثة":"Chat-Optionen"}</summary>
+  const header=<header className="comms-thread-toolbar">{toolbar}
+    {!lost&&<button ref={optionsTrigger} type="button" className="comms-icon-button comms-thread-options-trigger" aria-label={optionsLabel} aria-haspopup="dialog"
+      onClick={()=>optionsSheet.current?.showModal()}><Icon name="more"/></button>}
+  </header>;
+  if(lost)return <>{header}<AsyncSurface locale={locale} state={{kind:"forbidden"}}/></>;
+  return <>{header}{context}<section className="comms-conversation auth-form" aria-label={text.search}>
+    <dialog ref={optionsSheet} className="scope-sheet comms-chat-options" aria-label={optionsLabel} onClose={()=>optionsTrigger.current?.focus()}>
+    <div className="sheet-header"><h2>{optionsLabel}</h2><form method="dialog"><button className="plain-button">{locale==="ar"?"إغلاق":"Schließen"}</button></form></div>
     <div className="header-actions">
       <button type="button" className="plain-button" onClick={changed}><Icon name="retry"/>{locale==="ar"?"تحديث":"Aktualisieren"}</button>
       <button type="button" className="plain-button" disabled={preferenceBusy} aria-pressed={pinned} onClick={()=>void changePreference("pinned",!pinned)}><Icon name="pin"/>{pinned?(locale==="ar"?"إلغاء التثبيت":"Nicht mehr anheften"):(locale==="ar"?"تثبيت المحادثة":"Chat anheften")}</button>
@@ -152,14 +160,14 @@ export function Conversation({locale,thread,changed}:{locale:Locale;thread:Threa
       <SharedChatMedia locale={locale} thread={thread.id} denied={deny}/>
       {archived&&<p>{text.archived}</p>}{notice&&<p role="alert">{notice}</p>}
     </div>
-    <form className="auth-form" onSubmit={(event)=>{event.preventDefault();setTerm(query.trim());}}>
+    <form className="auth-form" onSubmit={(event)=>{event.preventDefault();setTerm(query.trim());optionsSheet.current?.close();}}>
       <label>{text.search}<input type="search" maxLength={120} value={query} onChange={(event)=>setQuery(event.target.value)}/></label>
       <div className="header-actions">
         <button type="submit" className="plain-button">{text.find}</button>
-        {term&&<button type="button" className="plain-button" onClick={()=>{setTerm("");setQuery("");}}>{text.clear}</button>}
+        {term&&<button type="button" className="plain-button" onClick={()=>{setTerm("");setQuery("");optionsSheet.current?.close();}}>{text.clear}</button>}
       </div>
     </form>
-    </details>
+    </dialog>
     <div className="comms-message-area" ref={messageArea}>
     <Timeline key={term} locale={locale} thread={thread} term={term} ack={ack} reply={(message)=>{if(!sending.current){editDraft(body,message);setAttempt(undefined);inputRef.current?.focus();}}} deny={deny}
       recognize={recognize} updateArchive={setArchived} pauseFollow={()=>{followTail.current=false;}}/>
@@ -186,7 +194,7 @@ export function Conversation({locale,thread,changed}:{locale:Locale;thread:Threa
           </button>}/>
       </div>
     </form>:<p>{text.closed}</p>}
-  </section>;
+  </section></>;
 }
 
 function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pauseFollow}:{locale:Locale;thread:ThreadSummary;term:string;ack?:ChatMessage;
@@ -342,7 +350,7 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
   return <>
     {cursor&&<button type="button" className="plain-button" onClick={()=>void older()} disabled={paging}>{text.older}</button>}
     {failure&&<p role="alert">{failure}</p>}
-    {!rows.length&&<AsyncSurface locale={locale} state={{kind:"empty"}}/>}
+    {!rows.length&&<AsyncSurface locale={locale} state={{kind:"empty",filtered:!!term,message:term?(locale==="ar"?"لا توجد رسائل مطابقة":"Keine passenden Nachrichten"):(locale==="ar"?"لا توجد رسائل بعد":"Noch keine Nachrichten")}}/>}
     <ol className="comms-timeline">{rows.map((original,index)=>{const pending=Object.prototype.hasOwnProperty.call(optimistic,original.id);const message=pending?{...original,reactions:projectReaction(original.reactions,optimistic[original.id]??null)}:original;const date=new Date(message.createdAt);const newDay=index===0||new Date(rows[index-1]!.createdAt).toDateString()!==date.toDateString();return <Fragment key={message.id}>{newDay&&<li className="comms-day-divider">{date.toLocaleDateString(locale==="ar"?"ar":"de-DE",{day:"numeric",month:"long",year:"numeric"})}</li>}<li id={`message-${message.id}`} tabIndex={-1} data-own={message.own} data-highlight={highlight===message.id} className="comms-message">
       {!message.own&&<strong className="comms-message-author"><bdi>{message.authorName??text.school}</bdi></strong>}
       {message.reply&&<button type="button" className="plain-button" aria-label={text.target} onClick={()=>{

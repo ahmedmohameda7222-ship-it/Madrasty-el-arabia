@@ -60,3 +60,20 @@ test("a one-day all-day event retains inclusive user dates and exclusive wire da
   assert.equal(asExclusiveEnd("2026-11-28"),"2026-11-29");
   assert.equal(asInclusiveEnd(asExclusiveEnd("2028-02-29")),"2028-02-29");
 });
+
+test("publication Today navigates month and date together, preserving class and view", async()=>{
+  const {publicationCalendarLocation}=await import("../../apps/web/src/features/school/calendar-model");
+  const original="https://school.example/de/school/calendar?month=2026-11&day=2026-11-30&classId=class-a&view=managed";
+  const updated=publicationCalendarLocation(original,{month:"2026-12",day:"2026-12-05"});
+  assert.equal(updated?.href,"https://school.example/de/school/calendar?month=2026-12&day=2026-12-05&classId=class-a&view=managed");
+  assert.equal(publicationCalendarLocation(updated!.href,{month:"2026-12",day:"2026-12-05"}),null);
+  const next=publicationCalendarLocation(updated!.href,{month:"2027-01",day:undefined});
+  assert.equal(next?.href,"https://school.example/de/school/calendar?month=2027-01&classId=class-a&view=managed");
+});
+
+test("calendar month cells preserve four-digit years and Gregorian leap days",()=>{
+  assert.equal(calendarMonthCells(1,1)[0],"0001-01-01");
+  assert.equal(calendarMonthCells(4,2).filter(Boolean).at(-1),"0004-02-29");
+  assert.equal(calendarMonthCells(1900,2).filter(Boolean).length,28);
+  assert.equal(calendarMonthCells(2000,2).filter(Boolean).length,29);
+});

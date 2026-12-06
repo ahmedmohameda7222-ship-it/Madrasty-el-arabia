@@ -165,6 +165,9 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
     const finalize=(id:string)=>requestApi(`${root}/${id}`,mediaUploadState,{
       method:"POST",signal:abort.signal,headers:{...headers(),"Idempotency-Key":id},body:JSON.stringify({action:"finalize"}),
     });
+    const resetUpload=()=>{
+      entry.key=crypto.randomUUID();entry.uploadId=undefined;entry.sentBytes=false;token.current=undefined;
+    };
     try{
       const stillCurrent=()=>alive.current&&generation.current===version;
       if(entry.uploadId&&entry.sentBytes){
@@ -175,9 +178,7 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
         }
         if(prior.data.state==="failed"){setError("unsupported");return;}
         if(prior.data.state==="staged")entry.sentBytes=false;
-        if(prior.data.state==="cancelled"){
-          entry.key=crypto.randomUUID();entry.uploadId=undefined;entry.sentBytes=false;token.current=undefined;
-        }
+        if(prior.data.state==="cancelled")resetUpload();
       }
       if(!entry.sentBytes||!token.current){
         const result=await requestApi(root,mediaUploadGrant,{
@@ -192,11 +193,10 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
       }
       const authority=token.current;
       if(!authority||!entry.uploadId)throw new Error("upload authority");
-      if(Date.parse(authority.expiresAt)<=Date.now()){
-        token.current=undefined;entry.key=crypto.randomUUID();entry.uploadId=undefined;entry.sentBytes=false;
-        setError("failed");return;
-      }
       if(!entry.sentBytes){
+        if(Date.parse(authority.expiresAt)<=Date.now()){
+          resetUpload();setError("failed");return;
+        }
         let delivered=false;
         try{await uploadFile(authority.url,entry.file,abort.signal,setPercent);delivered=true;}
         catch{if(abort.signal.aborted)return;}
@@ -208,6 +208,9 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
           entry.sentBytes=true;updateDraft({...entry,readyId:result.data.mediaId});onReady(result.data.mediaId);return;
         }
         if(result.data.state==="failed"){setError("unsupported");return;}
+        if(result.data.state==="cancelled"){
+          resetUpload();setError("failed");return;
+        }
         entry.sentBytes=delivered||result.data.state==="processing";
         if(!entry.sentBytes){setError("failed");return;}
       }
@@ -219,9 +222,13 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
           updateDraft({...entry,readyId:result.data.mediaId});onReady(result.data.mediaId);return;
         }
         if(result.data.state==="failed"){setError("unsupported");return;}
-        if(result.data.state==="cancelled")break;
+        if(result.data.state==="cancelled"){
+          resetUpload();setError("failed");return;
+        }
+        // Processing is not a failed PUT. A subsequent retry must finalize the
+        // same immutable upload, even if its signed PUT URL has since expired.
+        entry.sentBytes=result.data.state==="processing";
       }
-      entry.sentBytes=false;
       setError("failed");
     }catch(problem){
       if(alive.current&&version===generation.current){

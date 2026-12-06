@@ -1,0 +1,28 @@
+<resources>
+    <string name="monitor_title">Klassenübersicht</string>
+    <string name="monitor_read_only">Nur ansehen · Offizielle Schulangaben</string>
+    <string name="monitor_students">Schüler</string>
+    <string name="monitor_attendance">Anwesenheit</string>
+    <string name="monitor_exams">Prüfungen und Noten</string>
+    <string name="monitor_homework">Hausaufgaben</string>
+    <string name="monitor_activities">Aktivitäten</string>
+    <string name="monitor_evaluations">Beurteilungen</string>
+    <string name="monitor_teaching">Unterrichtsverlauf</string>
+    <string name="monitor_student_profile">Schülerprofil</string>
+    <string name="monitor_teacher">Lehrkraft</string>
+    <string name="monitor_no_teacher">Keine Lehrkraft</string>
+    <string name="monitor_student_count">Schüler: %1$d</string>
+    <string name="monitor_year">Schuljahr</string>
+    <string name="monitor_search">Klasse suchen</string>
+    <string name="monitor_no_content">Noch nichts veröffentlicht</string>
+    <string name="monitor_no_result">Noch kein veröffentlichtes Ergebnis</string>
+    <string name="monitor_published_count">Veröffentlichte Ergebnisse: %1$d</string>
+    <string name="monitor_refresh">Aktualisieren</string>
+    <string name="monitor_participation">Mitarbeit: %1$d/5</string>
+    <string name="monitor_understanding">Verständnis: %1$d/5</string>
+    <string name="monitor_preparation">Vorbereitung: %1$d/5</string>
+    <string name="monitor_strengths">Stärken</string>
+    <string name="monitor_improvements">Was besser werden kann</string>
+    <string name="monitor_last_attendance">Letzte bestätigte Anwesenheit</string>
+    <string name="monitor_max_score">Höchstpunktzahl</string>
+</resources>

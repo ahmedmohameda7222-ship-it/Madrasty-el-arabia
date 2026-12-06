@@ -106,6 +106,7 @@ internal suspend fun uploadChatMedia(model:IdentityViewModel,thread:String,draft
         draft.mayHaveUploaded=true
         val result=finish(authority.id)
         ready(result)?.let{return it}
+        if(result.getString("state")=="cancelled"){draft.reset();throw IOException("Upload cancelled")}
         draft.mayHaveUploaded=delivered||result.getString("state")=="processing"
         if(!draft.mayHaveUploaded)throw IOException("Upload not received")
     }
@@ -114,8 +115,10 @@ internal suspend fun uploadChatMedia(model:IdentityViewModel,thread:String,draft
         val result=finish(authority.id)
         ready(result)?.let{return it}
         if(result.getString("state")=="cancelled"){draft.reset();throw IOException("Upload cancelled")}
+        // Only staged means another PUT may be needed. Keep the existing
+        // upload identity when the server is still processing the bytes.
+        draft.mayHaveUploaded=result.getString("state")=="processing"
     }
-    draft.mayHaveUploaded=false
     throw IOException("Upload still pending")
 }
 

@@ -9,7 +9,6 @@ import { useAccountScope } from "@/ui/AccountScope";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 import { RoleHero } from "@/ui/RoleHero";
 import { Icon } from "@/ui/Icon";
-import { ScopeSheet } from "@/ui/Shell";
 import { AdminWork } from "./WorkQueues";
 import { minutes, TimetableRead, useTimetableRead } from "./timetable/shared";
 
@@ -70,14 +69,20 @@ function GuardianHome({locale}:{locale:Locale}){
   return <TimetableRead locale={locale} result={children}>{(rows)=>{
     const child=rows.find((row)=>row.id===selection)??rows[0];
     if(!child)return <AsyncSurface locale={locale} state={{kind:"empty"}}/>;
-    const classroom=child.currentClass&&(locale==="ar"?child.currentClass.nameAr:child.currentClass.nameDe);
     return <>
-      <RoleHero persona="guardian" title={child.displayName} detail={classroom??text.children}
-        scopeControl={<section className="auth-card guardian-home-scope"><ScopeSheet locale={locale} choices={rows.map((row)=>({
-        id:row.id,label:row.displayName,detail:row.currentClass?.code??row.studentNumber,
-      }))} selectedId={child.id} select={setSelection}/></section>}
-        action={{href:`${base}/children?child=${child.id}`,label:text.profile}} />
-      <TodayLessons locale={locale} refresh={refresh} child={child.id}/>
+      {rows.map(row=>{
+        const classroom=row.currentClass&&(locale==="ar"?row.currentClass.nameAr:row.currentClass.nameDe);
+        return <RoleHero key={row.id} persona="guardian" title={row.displayName} detail={classroom??text.children}
+          scopeControl={rows.length>1?<section className="auth-card guardian-home-scope">
+            <button type="button" className="plain-button" aria-pressed={child.id===row.id}
+              onClick={()=>setSelection(row.id)}>{text.today}</button>
+          </section>:undefined}
+          action={{href:`${base}/children?child=${row.id}`,label:text.profile}} />;
+      })}
+      <section aria-label={`${text.today} · ${child.displayName}`}>
+        {rows.length>1&&<h2><bdi>{child.displayName}</bdi></h2>}
+        <TodayLessons key={child.id} locale={locale} refresh={refresh} child={child.id}/>
+      </section>
     </>;
   }}</TimetableRead>;
 }

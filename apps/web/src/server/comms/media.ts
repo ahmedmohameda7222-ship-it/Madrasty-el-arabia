@@ -97,6 +97,9 @@ export async function viewPrivateMedia(actor:ActorContext,context:{threadId:stri
   const length=range?range.last-range.first+1:item.bytes;
   const contentRange=range?`bytes ${range.first}-${range.last}/${item.bytes}`:null;
   headers.set("Content-Length",String(length));
+  // Next.js can omit Content-Length when serializing route responses. Keep the
+  // authorized byte count available as metadata independent of HTTP framing.
+  headers.set("Media-Content-Length",String(length));
   if(contentRange)headers.set("Content-Range",contentRange);
   if(request.method==="HEAD")return new Response(null,{status:range?206:200,headers});
 

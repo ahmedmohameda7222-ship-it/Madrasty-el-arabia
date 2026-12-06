@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { schoolFixtures } from "../fixtures/school";
-import { localOrigin } from "../support/target";
+import { localOrigin, performanceProduction } from "../support/target";
 
-test("Arabic More pages return to the menu from a link or direct visit", async ({ page, context }) => {
+test("Arabic More pages return to the menu from a link or direct visit: linked entry", async ({ page, context }) => {
+  test.setTimeout(60_000);
   const school = schoolFixtures();
   try {
     await school.seed();
@@ -23,44 +24,120 @@ test("Arabic More pages return to the menu from a link or direct visit", async (
     await expect(menuHeading).toBeVisible();
     await expect(page.locator("details").filter({hasText:"التعليم والحضور"})).toHaveAttribute("open","");
 
-    for (const route of ["/ar/school/more/calendar", "/ar/staff/access", "/ar/account/security", "/ar/account/preferences"]) {
-      const direct = await context.newPage();
-      try {
-        await direct.goto(route);
-        const directBack = direct.getByRole("link", { name: "رجوع للمزيد", exact: true });
-        await expect(directBack).toHaveAttribute("href", "/ar/school/more");
-        await directBack.click();
-        await expect(direct).toHaveURL("/ar/school/more");
-        await expect(direct.getByRole("heading", { name: "المزيد", exact: true })).toBeVisible();
-      } finally {
-        await direct.close();
-      }
-    }
+
   } finally {
     await school.close();
   }
 });
+
+// Each direct entry gets a fresh browser context and a separate test budget.
+// The separate WebKit Security case still reproduced a cancelled navigation.
+// Compare the identical click in production and record only safe dev HMR
+// event names, not payloads, to distinguish a development reload.
+for (const route of ["/ar/school/more/calendar", "/ar/staff/access", "/ar/account/security", "/ar/account/preferences"]) {
+  test("Arabic More pages return to the menu from a link or direct visit: "+route, async ({page,context})=>{
+    test.setTimeout(75_000);
+    const school=schoolFixtures();
+    const started=performance.now();
+    const trace:string[]=[];
+    const stamp=(message:string)=>trace.push(Math.round(performance.now()-started)+"ms "+message);
+    page.on("framenavigated",frame=>{if(frame===page.mainFrame())stamp("document "+new URL(frame.url()).pathname);});
+    const hmrEvents=new Set(["built","building","reloadPage","serverComponentChanges","serverOnlyChanges","clientChanges","sync","connected","turbopack-message"]);
+    page.on("websocket",socket=>{
+      if(!new URL(socket.url()).pathname.includes("/_next/")||!socket.url().includes("hmr"))return;
+      socket.on("framereceived",({payload})=>{
+        try{
+          const message=JSON.parse(typeof payload==="string"?payload:payload.toString());
+          const action=message.action??message.type;
+          if(hmrEvents.has(action))stamp("dev HMR "+action);
+        }catch{/* Non-JSON frames do not contain a useful event label. */}
+      });
+    });
+    page.on("console",message=>{
+      if(/Fast Refresh.*full reload/i.test(message.text()))stamp("dev Fast Refresh full reload");
+      if(message.text().startsWith("QA document navigation:")){
+        const kind=message.text().split(":").at(-1);
+        if(["navigate","reload","back_forward","prerender"].includes(kind??""))stamp("navigation type "+kind);
+      }
+    });
+    await page.addInitScript(()=>{
+      const entry=performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming|undefined;
+      if(entry)console.debug("QA document navigation:"+entry.type);
+    });
+    page.on("response",response=>{
+      if(response.request().isNavigationRequest())stamp("navigation response "+response.status()+" "+new URL(response.url()).pathname);
+    });
+    page.on("requestfailed",request=>{
+      if(request.isNavigationRequest())stamp("navigation failed "+new URL(request.url()).pathname+" "+request.failure()?.errorText);
+    });
+    try {
+      await school.seed();
+      const token=await school.bearer("admin","admin");
+      await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+      await page.setViewportSize({width:390,height:844});
+      await page.goto(route,{waitUntil:"domcontentloaded",timeout:30_000});
+      await expect(page).toHaveURL(route);
+      const back=page.getByRole("link",{name:"رجوع للمزيد",exact:true});
+      await expect(back).toHaveAttribute("href","/ar/school/more");
+      await expect(back).toBeVisible();
+      // Cold development compilation can reload the document after the
+      // server-rendered anchor appears (observed HMR sync then reload).
+      // Exercise the ready form in dev; production retains the early click.
+      if(!performanceProduction && route==="/ar/account/security"){
+        await expect(page.locator('input[name="code"]')).toBeVisible({timeout:30_000});
+        stamp("MFA factor UI ready");
+      }
+      stamp("click Back");
+      await back.click();
+      await expect(page,"Direct return from "+route).toHaveURL("/ar/school/more",{timeout:20_000});
+      await expect(page.getByRole("heading",{name:"المزيد",exact:true})).toBeVisible();
+      await expect(page.locator(".more-index")).toBeVisible();
+      stamp("More ready");
+    }finally{
+      console.log("Direct Back diagnostics",route,trace);
+      await school.close();
+    }
+  });
+}
 
 test("German More navigation works on mobile", async ({ page, context }) => {
   const school = schoolFixtures();
   try {
     await school.seed();
     const token = await school.bearer("guardian-de", "guardian");
-    await context.addCookies([{ name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" }]);
+    await context.addCookies([{ name: performanceProduction?"__Host-madrasty-session":"madrasty-session", value: token, url: localOrigin, httpOnly: true, secure:performanceProduction, sameSite: "Lax" }]);
     await page.setViewportSize({ width: 320, height: 844 });
 
     const back = page.getByRole("link", { name: "Zurück zu „Mehr“", exact: true });
     await page.goto("/de/school/more/homework");
     await expect(back).toBeVisible();
     expect((await back.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await expect(back).toHaveAttribute("href","/de/school/more");
+    // In dev, wait for the real child's scope and homework request to
+    // settle. The production variant still exercises Back during loading.
+    if(!performanceProduction){
+      const ids=await school.references();
+      await expect(page.locator(".assessment-child-scope select")).toHaveValue(ids.ahmed,{timeout:30_000});
+      await expect(page.locator(".school-content [data-async-state='loading']")).toHaveCount(0,{timeout:30_000});
+    }
     await back.click();
     await expect(page).toHaveURL("/de/school/more");
 
-    await page.goto("/de/directory");
-    const contactBack = page.getByRole("link", { name: "Zurück zu Kontakt", exact: true });
-    await expect(contactBack).toHaveAttribute("href", "/de/school/messages?section=chat");
-    await contactBack.click();
-    await expect(page).toHaveURL("/de/school/messages?section=chat");
+    await expect(page.getByRole("heading",{name:"Mehr",exact:true})).toBeVisible();
+
+    // A direct-entry fallback is a separate document, not a navigation
+    // racing the preceding history restoration in WebKit.
+    const direct=await context.newPage();
+    try{
+      await direct.setViewportSize({width:320,height:844});
+      await direct.goto("/de/directory");
+      const contactBack = direct.getByRole("link", { name: "Zurück zu Kontakt", exact: true });
+      await expect(contactBack).toHaveAttribute("href", "/de/school/messages?section=chat");
+      await contactBack.click();
+      // Keep the production bound; a cold dev destination may compile for >5s.
+      await expect(direct).toHaveURL("/de/school/messages?section=chat",{timeout:performanceProduction?5_000:20_000});
+      await expect(direct.locator(".school-content")).toBeVisible();
+    }finally{await direct.close();}
 
   } finally {
     await school.close();

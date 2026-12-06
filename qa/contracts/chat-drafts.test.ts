@@ -1,3 +1,4 @@
+import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {createChatDraftStore} from "../../apps/web/src/features/comms/chat-drafts";
@@ -24,4 +25,14 @@ test("chat drafts are isolated by account session and role; old requests cannot 
   drafts.write(b,"thread-b",{body:"Teacher only"});
   drafts.clear();
   assert.equal(drafts.read(b,"thread-b"),undefined);
+});
+
+test("role switch asks before it can discard partitioned drafts",()=>{
+  const source=readFileSync(new URL("../../apps/web/src/features/identity/SessionControls.tsx",import.meta.url),"utf8");
+  const block=source.slice(source.indexOf("async function switchPersona"),source.indexOf("async function completeSignOut"));
+  const confirm=block.indexOf("window.confirm(text.switchNotice)");
+  assert.ok(confirm>=0);
+  assert.ok(confirm<block.indexOf('requestApi("/auth/persona"'));
+  assert.ok(confirm<block.indexOf("chatDrafts.clear()"));
+  assert.ok(confirm<block.indexOf("discardAttendanceDrafts()"));
 });

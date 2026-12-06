@@ -408,6 +408,7 @@
     <string name="publish_next_month">Nächster Monat</string>
     <string name="publish_today">Heute</string>
     <string name="publish_this_month">Alle Veranstaltungen des Monats</string>
+    <string name="publish_empty_month">In diesem Monat gibt es keine Veranstaltungen.</string>
     <string name="publish_empty_day">An diesem Tag gibt es keine Veranstaltungen.</string>
     <string name="finance_bank">Zahlungskonto</string>
     <string name="finance_bank_active">Aktives Zahlungskonto</string>
@@ -680,4 +681,7 @@
     <string name="finance_ledger_cash">Kasse</string>
     <string name="finance_ledger_bank">Bank</string>
     <string name="finance_ledger_transfer">Umbuchung</string>
+    <string name="publish_unsaved_changes">Ungespeicherte Änderungen verwerfen?</string>
+    <string name="publish_discard_changes">Änderungen verwerfen</string>
+    <string name="publish_keep_editing">Weiter bearbeiten</string>
 </resources>

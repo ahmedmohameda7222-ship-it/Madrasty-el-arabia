@@ -1,11 +1,16 @@
 [CmdletBinding()]
-param([switch]$Fresh)
+param([switch]$Fresh, [switch]$NativeAuthHttps)
 
 $ErrorActionPreference = 'Stop'
 $qaRoot = Join-Path $env:LOCALAPPDATA 'MadrastyBuild/qa-supabase'
 $qaSupabase = Join-Path $qaRoot 'supabase'
 $qaContainer = 'supabase_db_madrasty_final_qa'
 $repo = Split-Path -Parent $PSScriptRoot
+if ($NativeAuthHttps) {
+  if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Linux' -or $env:LOCALAPPDATA -ne $env:RUNNER_TEMP -or (Test-Path -LiteralPath (Join-Path $PSScriptRoot '.env.local')) -or (Test-Path -LiteralPath $qaRoot)) {
+    throw 'Native Auth HTTPS fixture requires a fresh disposable hosted Linux runner.'
+  }
+}
 New-Item -ItemType Directory -Path $qaSupabase -Force | Out-Null
 foreach ($folder in @('migrations','templates')) {
   $destination = Join-Path $qaSupabase $folder
@@ -13,7 +18,7 @@ foreach ($folder in @('migrations','templates')) {
   Get-ChildItem -File -LiteralPath (Join-Path $repo "supabase/$folder") |
     ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $destination }
 }
-@'
+$config = @'
 project_id = "madrasty_final_qa"
 [api]
 port = 55421
@@ -45,8 +50,19 @@ subject = "Madrasty El Arabia — استرجاع كلمة المرور / Passwor
 content_path = "./supabase/templates/recovery.html"
 [storage]
 enabled = true
-'@ | Set-Content -LiteralPath (Join-Path $qaSupabase 'config.toml') -Encoding utf8NoBOM
+'@
+if ($NativeAuthHttps) {
+  # The pinned CLI derives the actual GoTrue issuer from auth.external_url.
+  # The native harness exposes this exact endpoint via a verified loopback TLS proxy.
+  $config = $config.Replace('[auth]', "[auth]`nexternal_url = `"https://127.0.0.1:55425/auth/v1`"")
+}
+$config | Set-Content -LiteralPath (Join-Path $qaSupabase 'config.toml') -Encoding utf8NoBOM
 
+$hostedQa = $env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted' -and $env:RUNNER_OS -eq 'Linux' -and $env:LOCALAPPDATA -eq $env:RUNNER_TEMP
+if ($hostedQa) {
+  & node (Join-Path $PSScriptRoot 'readiness/runner-ports.mjs') diagnose
+  if ($LASTEXITCODE -ne 0) { throw 'Hosted fixture port diagnostic failed before startup.' }
+}
 $startLog = Join-Path $qaRoot 'start.log'
 supabase start --workdir $qaRoot --exclude 'studio,realtime,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta' *> $startLog
 if ($LASTEXITCODE -ne 0) {
@@ -54,13 +70,18 @@ if ($LASTEXITCODE -ne 0) {
   $categories = @{
     'container image download or registry' = 'pull access denied|failed to pull|toomanyrequests|rate limit|TLS handshake timeout|manifest unknown'
     'network or service health' = 'connection refused|context deadline exceeded|i/o timeout|health check|unhealthy|network is unreachable'
-    'resource or port conflict' = 'no space left|address already in use|port is already allocated|out of memory'
+    'disk capacity exhausted' = 'no space left'
+    'port conflict' = 'address already in use|port is already allocated'
+    'memory exhausted' = 'out of memory'
     'migration or database failure' = 'SQLSTATE|migration.*failed|syntax error|permission denied'
   }
   $raw = Get-Content -LiteralPath $startLog -Raw -ErrorAction SilentlyContinue
   $found = @($categories.Keys | Where-Object { $raw -match $categories[$_] })
   if ($found.Count -gt 0) { Write-Warning ("Local QA startup category: " + ($found -join "; ")) }
   else { Write-Warning 'Local QA startup category: unclassified CLI failure' }
+  if ($hostedQa -and $found -contains 'port conflict') {
+    & node (Join-Path $PSScriptRoot 'readiness/runner-ports.mjs') diagnose $startLog
+  }
   throw "Local QA startup failed. Inspect $startLog privately."
 }
 
