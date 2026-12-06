@@ -428,6 +428,10 @@ jobs:
             if [[ "$attempt" == 3 ]]; then exit 1; fi
             sleep "$((attempt * 5))"
           done
+      - name: Compile communication app and instrumentation APK before booting the emulator
+        run: |
+          chmod +x apps/android/gradlew
+          ./apps/android/gradlew -p apps/android :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --stacktrace
       - name: Capture production Compose communication bubbles
         uses: reactivecircus/android-emulator-runner@v2
         with:

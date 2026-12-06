@@ -3,6 +3,7 @@ import {execFileSync} from "node:child_process";
 import {readdirSync,readFileSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {pathToFileURL} from "node:url";
+import {routeAuditCases,routeCaseKey} from "./route-audit-cases.mjs";
 
 const columns=["ID","Role","Platform","Route","Action","Expected behavior","API","Actual behavior","Evidence","Severity","Fix status"];
 const cell=value=>String(value??"").replace(/[\t\r\n]/g," ");
@@ -10,7 +11,8 @@ export function observedAudit(inputs,head){
   assert.match(head,/^[0-9a-f]{40}$/);
   assert.ok(inputs.length,"No route evidence files");
   const rows=[],summary={head,observedRoutes:0,failedRoutes:0,pendingRoutes:0,controls:0,apiResponses:0,personas:[],limitation:"Route and control observations only; no action or mutation acceptance inferred."};
-  const seen=new Set();
+  const seen=new Set(),cases=new Map();
+  const required=new Map(routeAuditCases.map(entry=>[routeCaseKey(entry),entry]));
   for(const {file,report} of inputs){
     assert.equal(report.head,head,"Stale route evidence: "+file);
     assert.match(report.persona,/^(admin|teacher|guardian)$/);
@@ -18,9 +20,18 @@ export function observedAudit(inputs,head){
     assert.ok(Array.isArray(report.rows)&&Array.isArray(report.pending));
     assert.ok(!seen.has(file),"Repeated route report");seen.add(file);
     summary.personas.push(report.persona+":"+report.locale);
+    const identity=report.actor===undefined?null:routeCaseKey(report);
+    if(identity!==null){
+      assert.ok(required.has(identity),"Unknown audit case: "+identity);
+      assert.equal(report.batch,required.get(identity).batch,"Incorrect audit batch: "+identity);
+      assert.ok(!cases.has(identity),"Repeated audit case: "+identity);
+      const distinctRoutes=new Set(report.rows.map(route=>route.href));
+      cases.set(identity,report.setupComplete===true&&report.rows.length>0&&report.discovered===report.rows.length&&
+        distinctRoutes.size===report.rows.length&&report.pending.length===0&&report.rows.every(route=>route.outcome==="observed"));
+    }
     const platform="Web Chromium (synthetic mobile viewport; not physical PWA)";
     function add(id,route,action,expected,api,actual,evidence,severity,status){
-      rows.push([file+":"+id,report.persona,platform,route,action,expected,api,actual,file+"#"+evidence+" @ "+head,severity,status]);
+      rows.push([file+":"+id,identity??report.persona,platform,route,action,expected,api,actual,file+"#"+evidence+" @ "+head,severity,status]);
     }
     report.rows.forEach((route,index)=>{
       assert.equal(route.role,report.persona);assert.equal(route.locale,report.locale);
@@ -29,7 +40,7 @@ export function observedAudit(inputs,head){
       add(index+":route",route.href,"Open destination","Render intended authorized destination; verify action states separately","",route.outcome+"; HTTP "+(route.status??"unknown")+"; final "+(route.finalUrl??"unknown"),prefix,observed?"UNASSESSED":"REVIEW REQUIRED",observed?"READ-ONLY OBSERVED":"OPEN");
       (route.controls??[]).forEach((control,i)=>{
         summary.controls++;
-        add(index+":control:"+i,route.href,control.kind+": "+(control.label||"[label not recorded]")+(control.href?" -> "+control.href:""),"Verify intended interaction, permissions, resulting UI and persistence where applicable","NOT MAPPED TO THIS CONTROL",control.disabled?"Rendered disabled; action not executed":"Rendered; action not executed",prefix+".controls["+i+"]","UNASSESSED","OPEN — ACTION UNVERIFIED");
+        add(index+":control:"+i,route.href,(control.scope?control.scope+": ":"")+control.kind+": "+(control.label||"[label not recorded]")+(control.href?" -> "+control.href:""),"Verify intended interaction, permissions, resulting UI and persistence where applicable","NOT MAPPED TO THIS CONTROL",control.disabled?"Rendered disabled; action not executed":"Rendered; action not executed",prefix+".controls["+i+"]","UNASSESSED","OPEN — ACTION UNVERIFIED");
       });
       (route.api??[]).forEach((api,i)=>{
         summary.apiResponses++;
@@ -42,6 +53,10 @@ export function observedAudit(inputs,head){
     });
   }
   summary.missingPrimaryPersonas=["admin","teacher","guardian"].filter(role=>!summary.personas.some(value=>value.startsWith(role+":")));
+  summary.completeCases=[...required.keys()].filter(key=>cases.get(key)===true);
+  summary.missingCases=[...required.keys()].filter(key=>!cases.has(key));
+  summary.incompleteCases=[...required.keys()].filter(key=>cases.get(key)===false);
+  summary.principalCoverageComplete=summary.completeCases.length===required.size;
   return {tsv:[columns,...rows].map(row=>row.map(cell).join("\t")).join("\n")+"\n",summary};
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
@@ -52,4 +67,5 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   writeFileSync(join(dir,"observed-actions.tsv"),result.tsv);
   writeFileSync(join(dir,"observed-summary.json"),JSON.stringify(result.summary,null,2)+"\n");
   console.log(JSON.stringify(result.summary));
+  if(process.argv.includes("--require-all"))assert.ok(result.summary.principalCoverageComplete,"Incomplete principal route observation coverage");
 }

@@ -207,7 +207,11 @@ jobs:
   readiness-role-routes:
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/production-readiness-native-experience' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        batch: [primary, delegated, teachers, guardians]
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -229,6 +233,8 @@ jobs:
       - run: pwsh -NoProfile -File qa/start-stack.ps1
       - run: pnpm exec playwright install --with-deps chromium
       - name: Observe actual role-visible routes against disposable school
+        env:
+          QA_ROUTE_AUDIT_BATCH: ${{ matrix.batch }}
         shell: bash
         run: |
           set -euo pipefail
@@ -236,7 +242,10 @@ jobs:
           web_pid=$!
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
-          pnpm qa:web --project=chromium ui-readiness-routes.spec.ts ui-delegated-admin.spec.ts
+          pnpm qa:web --project=chromium ui-readiness-routes.spec.ts
+          if [[ "$QA_ROUTE_AUDIT_BATCH" == delegated ]]; then
+            pnpm qa:web --project=chromium ui-delegated-admin.spec.ts
+          fi
       - name: Export observed action matrix without inferring acceptance
         if: always()
         shell: bash
@@ -247,12 +256,43 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: readiness-observed-role-routes
+          name: readiness-role-routes-${{ matrix.batch }}
           path: |
             qa-artifacts/readiness/routes-*.json
             qa-artifacts/readiness/observed-actions.tsv
             qa-artifacts/readiness/observed-summary.json
-            ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/**/error-context.md
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: readiness-role-route-errors-${{ matrix.batch }}
+          path: ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/**/error-context.md
+          if-no-files-found: warn
+
+  readiness-role-coverage:
+    if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/production-readiness-native-experience' }}
+    needs: readiness-role-routes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: readiness-role-routes-*
+          path: qa-artifacts/readiness
+          merge-multiple: true
+      - name: Require all distinct principal observations at exact HEAD
+        run: node qa/readiness/observed-audit.mjs qa-artifacts/readiness "$(git rev-parse HEAD)" --require-all
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: readiness-observed-role-routes
+          path: qa-artifacts/readiness/
           if-no-files-found: warn
 
   readiness-production-comparison:

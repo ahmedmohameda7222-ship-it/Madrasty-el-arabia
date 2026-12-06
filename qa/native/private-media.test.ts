@@ -99,9 +99,18 @@ test("private photo and voice: actual signed HTTPS upload, finalization, message
       const media=first.attachments[0];
       assert.equal(media.id,grant.uploadId);assert.equal(media.kind,entry.kind);assert.equal(media.contentType,entry.mime);
       assert.equal(media.durationMs,entry.kind==="voice"?100:null);
+      // Client idempotency IDs are intentionally projected only to the sender.
+      // Independently read the persisted sender and recipient views, using the
+      // shared server message ID for the recipient and checking concealment.
+      assert.equal(first.own,true);assert.equal(first.clientMessageId,clientMessageId);
+      const senderRows=chatMessage.array().parse((await fixtureApi(school,root+"/messages?mediaOnly=true&limit=100",{token:guardian,persona:"guardian"})).payload.data);
+      const ownReadback=senderRows.filter(row=>row.clientMessageId===clientMessageId);
+      assert.equal(ownReadback.length,1);assert.equal(ownReadback[0].id,first.id);
+      assert.equal(ownReadback[0].body,body);assert.deepEqual(ownReadback[0].attachments,first.attachments);
       const rows=chatMessage.array().parse((await fixtureApi(school,root+"/messages?mediaOnly=true&limit=100",{token:teacher,persona:"teacher"})).payload.data);
-      const readback=rows.filter(row=>row.clientMessageId===clientMessageId);
-      assert.equal(readback.length,1);assert.equal(readback[0].id,first.id);assert.deepEqual(readback[0].attachments,first.attachments);
+      const readback=rows.filter(row=>row.id===first.id);
+      assert.equal(readback.length,1);assert.equal(readback[0].own,false);assert.equal(readback[0].clientMessageId,null);
+      assert.equal(readback[0].body,body);assert.deepEqual(readback[0].attachments,first.attachments);
       const full=await privateRead(media.id,teacher,"teacher");
       assert.equal(full.status,200);assert.equal(full.headers.get("content-type"),entry.mime);
       assert.equal(full.headers.get("cache-control"),"private, no-store");

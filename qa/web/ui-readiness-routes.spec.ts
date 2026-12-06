@@ -1,7 +1,8 @@
 import {execFileSync} from "node:child_process";
 import {mkdirSync,writeFileSync} from "node:fs";
 import {expect,test,type Page,type Request} from "@playwright/test";
-import {schoolFixtures} from "../fixtures/school";
+import {schoolFixtures,type Principal,type Persona} from "../fixtures/school";
+import {routeCasesForBatch} from "../readiness/route-audit-cases.mjs";
 import {setUpCalendar} from "../fixtures/calendar";
 import {fixtureApi} from "../support/api";
 import {localOrigin} from "../support/target";
@@ -9,15 +10,12 @@ import {localOrigin} from "../support/target";
 // Read-only route traversal, not a substitute for workflow mutation tests.
 // All accounts and records are disposable local fixtures. Report every
 // observed destination, including failures, without guessing action coverage.
-const roles=[
-  {actor:"admin",persona:"admin",locale:"ar"},
-  {actor:"teacher",persona:"teacher",locale:"de"},
-  {actor:"guardian-ar",persona:"guardian",locale:"de"},
-] as const;
+type RouteCase={actor:Principal;persona:Persona;locale:"ar"|"de";batch:string;navCount:number;children?:number};
+const roles=routeCasesForBatch(process.env.QA_ROUTE_AUDIT_BATCH) as readonly RouteCase[];
 type Target={href:string;source:string};
 type Observation={
   role:string; locale:string; href:string; source:string; finalUrl?:string;
-  status?:number; headings?:string[]; controls?:{kind:string;label:string;href:string|null;disabled:boolean}[];
+  status?:number; headings?:string[]; controls?:{scope:string;kind:string;label:string;href:string|null;disabled:boolean}[];
   api:{method:string;path:string;status:number}[]; asyncStates?:string[];
   outcome:"observed"|"failed"; error?:string; elapsedMs?:number;
 };
@@ -29,7 +27,7 @@ async function linkTargets(page:Page,selector:string,source:string):Promise<Targ
 }
 
 for(const role of roles){
-  test("readiness route inventory follows advertised "+role.persona+" destinations with real school data",async({context},testInfo)=>{
+  test("readiness route inventory follows "+role.actor+"/"+role.persona+" destinations with real school data",async({context},testInfo)=>{
     // Expanded nested routes and two independent child scopes need a bounded
     // role-level budget beyond the original 5 minute read-only discovery.
     test.setTimeout(role.persona==="guardian"?600_000:420_000);
@@ -37,15 +35,26 @@ for(const role of roles){
     const unique=new Map<string,Target>();
     const head=execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim();
     mkdirSync("qa-artifacts/readiness",{recursive:true});
-    const report=`qa-artifacts/readiness/routes-${role.persona}-${testInfo.project.name}.json`;
-    const save=()=>writeFileSync(report,JSON.stringify({head,persona:role.persona,locale:role.locale,
+    const report=`qa-artifacts/readiness/routes-${role.actor}-${role.persona}-${role.locale}-${testInfo.project.name}.json`;
+    let setupComplete=false;
+    const save=()=>writeFileSync(report,JSON.stringify({head,actor:role.actor,persona:role.persona,locale:role.locale,batch:role.batch,setupComplete,
       limitation:"Read-only route observations. Controls enumerated, not all executed. Mutation and authorization tests remain separate.",
       discovered:unique.size,pending:[...unique.values()].filter(target=>!rows.some(row=>row.href===target.href)),rows},null,2)+"\n");
     try{
       await school.seed();
       const admin=await school.bearer("admin","admin");
-      await setUpCalendar(school,admin);
-      const token=role.persona==="admin"?admin:await school.bearer(role.actor,role.persona);
+      const {ids}=await setUpCalendar(school,admin);
+      const token=role.actor==="admin"?admin:await school.bearer(role.actor,role.persona);
+      const session=(await fixtureApi(school,"/auth/session",{token})).payload.data;
+      expect(session.accountId).toBe(ids[role.actor]);
+      expect(session.personas).toContain(role.persona);
+      if(session.activePersona!==role.persona){
+        expect(role.actor).toBe("dual-role");
+        const switched=(await fixtureApi(school,"/auth/persona",{token,persona:session.activePersona,
+          method:"POST",body:{persona:role.persona}})).payload.data;
+        expect(switched.activePersona).toBe(role.persona);
+      }
+      expect((await fixtureApi(school,"/auth/session",{token})).payload.data.activePersona).toBe(role.persona);
       await context.addCookies([
         {name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"},
         {name:"madrasty-ui-locale",value:role.locale,url:localOrigin,sameSite:"Lax"},
@@ -57,17 +66,19 @@ for(const role of roles){
         await discovery.setViewportSize({width:390,height:844});
         await discovery.goto(root+"/more");
         await expect(discovery.locator(".more-index")).toBeVisible({timeout:30_000});
+        await expect(discovery.locator(".school-shell")).toHaveAttribute("data-persona",role.persona);
         for(const group of await discovery.locator(".more-index details").all()){
           if(await group.getAttribute("open")===null)await group.locator("summary").click();
         }
         targets.push(...await linkTargets(discovery,".school-nav > a","primary navigation"));
         targets.push(...await linkTargets(discovery,".more-index a.more-row","More menu"));
+        targets.push(...await linkTargets(discovery,".school-secondary a[href]","secondary navigation"));
         targets.push(...await linkTargets(discovery,".school-header a.notice-link","notification header"));
-        expect(targets.filter(x=>x.source==="primary navigation")).toHaveLength(5);
+        expect(targets.filter(x=>x.source==="primary navigation")).toHaveLength(role.navCount);
         expect(targets.some(x=>x.source==="More menu")).toBe(true);
         if(role.persona==="guardian"){
           const {payload}=await fixtureApi(school,"/me/children?limit=100",{token,persona:"guardian"});
-          expect(payload.data).toHaveLength(2);
+          expect(payload.data).toHaveLength(role.children!);
           for(const child of payload.data as {id:string}[]){
             const href=root+"/children?child="+child.id;
             targets.push({href,source:"authorized child directory"});
@@ -85,6 +96,7 @@ for(const role of roles){
       }finally{await discovery.close();}
 
       for(const target of targets)unique.set(target.href,target);
+      setupComplete=true;
       save();
       const queuedPaths=new Set([...unique.keys()].map(href=>new URL(href,localOrigin).pathname));
       // Keep every initially discovered child scope, then also follow new
@@ -136,10 +148,14 @@ for(const role of roles){
               const visible=(node:Element)=>node.getClientRects().length>0&&getComputedStyle(node).visibility!=="hidden";
               return {
                 headings:[...el.querySelectorAll("h1,h2,h3")].filter(visible).map(node=>node.textContent?.trim()??""),
-                controls:[...el.querySelectorAll("a[href],button,input,select,textarea,summary")].filter(visible).map(node=>({
-                  kind:node.tagName.toLowerCase(),label:(node.getAttribute("aria-label")??node.textContent??"").trim().slice(0,160),
-                  href:node instanceof HTMLAnchorElement?new URL(node.href).pathname:null,disabled:node.matches(":disabled,[aria-disabled=true]"),
-                })),
+                controls:[{scope:"main",element:el},{scope:"header",element:el.ownerDocument.querySelector(".school-header")},{scope:"navigation",element:el.ownerDocument.querySelector(".school-nav")}].flatMap(({scope,element})=>
+                  [...(element?.querySelectorAll('a[href],button,input,select,textarea,summary,form,details,dialog[open],[role="dialog"],[role="button"],[role="menuitem"],[role="combobox"]')??[])].filter(visible).map(node=>{
+                    const labelledBy=node.getAttribute("aria-labelledby")?.split(/\s+/).map(id=>el.ownerDocument.getElementById(id)?.textContent??"").join(" ").trim();
+                    const labels=(node instanceof HTMLInputElement||node instanceof HTMLSelectElement||node instanceof HTMLTextAreaElement)?[...(node.labels??[])].map(label=>label.textContent??"").join(" ").trim():"";
+                    const label=node.getAttribute("aria-label")||labelledBy||labels||node.getAttribute("placeholder")||node.getAttribute("title")||node.textContent||"";
+                    return {scope,kind:node.getAttribute("role")||node.tagName.toLowerCase(),label:label.trim().slice(0,160),
+                      href:node instanceof HTMLAnchorElement?new URL(node.href).pathname:null,disabled:node.matches(":disabled,[aria-disabled=true]")};
+                  })),
                 asyncStates:[...el.querySelectorAll("[data-async-state]")].filter(visible).map(node=>node.getAttribute("data-async-state")??""),
               };
             });
@@ -153,7 +169,7 @@ for(const role of roles){
             }
             expect(row.api.filter(read=>read.status>=500),"server errors while opening destination").toEqual([]);
             expect(errors,"uncaught client errors").toEqual([]);
-            const nested=await main.locator("a[href]:visible").evaluateAll(nodes=>nodes.map(node=>(node as HTMLAnchorElement).href));
+            const nested=await page.locator("main.school-content a[href]:visible,main.public-page a[href]:visible,.school-header a[href]:visible,.school-nav a[href]:visible").evaluateAll(nodes=>nodes.map(node=>(node as HTMLAnchorElement).href));
             for(const href of nested){
               const url=new URL(href);
               if(url.origin!==localOrigin||queuedPaths.has(url.pathname))continue;
