@@ -14,6 +14,7 @@ const directory=resolve(process.env.RUNNER_TEMP);
 const output=resolve(process.argv[2]??"");
 const child=relative(directory,output);
 assert.ok(child&&!child.startsWith("..")&&child.endsWith("/assets/native-fixture.json"));
+async function main(){
 const school=schoolFixtures();
 try{
   const ids=await school.seed();
@@ -24,3 +25,5 @@ try{
   await writeFile(output,JSON.stringify({emails,password:school.password,ids}),{flag:"wx",mode:0o600});
   console.log("Seeded native synthetic identities and child references");
 }finally{await school.close();}
+}
+void main().catch(error=>{console.error("Native seed failed ("+String(error?.name??"Error").replace(/[^a-zA-Z0-9_]/g,"")+")");process.exitCode=1;});

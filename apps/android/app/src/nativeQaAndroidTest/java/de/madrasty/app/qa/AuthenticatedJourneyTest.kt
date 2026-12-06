@@ -71,7 +71,7 @@ class AuthenticatedJourneyTest {
                 }
             }
             compose.waitUntil(30_000){!model.pending}
-            compose.onNodeWithText("Passwort zurücksetzen").assertIsDisplayed()
+            compose.onNodeWithText("Passwort zurücksetzen").performScrollTo().assertIsDisplayed()
             val fields=compose.onAllNodes(hasSetTextAction())
             fields[0].performTextInput(email("guardian-de"))
             fields[1].performTextInput("incorrect-qa-password")
@@ -110,7 +110,7 @@ class AuthenticatedJourneyTest {
         }
     }
 
-    @Test fun encryptedRestoreAndConcealedChildScope()=runBlocking{
+    @Test fun encryptedRestoreAndConcealedChildScope():Unit=runBlocking{
         val drafts=AttendanceDraftStore(context)
         var repository=AuthRepository(context,drafts)
         try{
@@ -131,14 +131,14 @@ class AuthenticatedJourneyTest {
         }
     }
 
-    @Test fun teacherAndDualPersonaUseActualScopedSessions()=runBlocking{
+    @Test fun teacherAndDualPersonaUseActualScopedSessions():Unit=runBlocking{
         val drafts=AttendanceDraftStore(context)
         val repository=AuthRepository(context,drafts)
         try{
             val teacher=repository.signIn(email("teacher"),password)
             assertEquals(Persona.Teacher,teacher.actor.persona)
             array(repository.request("/me/teaching"))
-            denied(404){repository.request("/me/children/"+id("ahmed"))}
+            denied(403){repository.request("/me/children/"+id("ahmed"))}
             repository.signOut(false)
             val dual=repository.signIn(email("dual-role"),password)
             assertEquals(setOf(Persona.Teacher,Persona.Guardian),dual.personas.toSet())
@@ -155,7 +155,7 @@ class AuthenticatedJourneyTest {
         }
     }
 
-    @Test fun rootAndDelegatedAdminRequireRealMfaAndDifferentManagementAuthority()=runBlocking{
+    @Test fun rootAndDelegatedAdminRequireRealMfaAndDifferentManagementAuthority():Unit=runBlocking{
         val drafts=AttendanceDraftStore(context)
         val repository=AuthRepository(context,drafts)
         try{
