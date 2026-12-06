@@ -51,9 +51,13 @@ test("admin without AAL2 cannot change credentials",async()=>{
    body:JSON.stringify({email:fixtureEmail(school.run,"admin"),password:school.password}),signal:AbortSignal.timeout(20_000)});
   assert.ok(response.ok);
   const {access_token:token}=await response.json() as {access_token:string};
-  await fixtureApi(school,"/auth/session",{token});
-  await fixtureApi(school,"/auth/password-change",{method:"POST",token,persona:"admin",status:403,
+  const session=await fixtureApi(school,"/auth/session",{token});
+  assert.equal(session.payload.data.assurance,"aal1");
+  const denied=await fixtureApi(school,"/auth/password-change",{method:"POST",token,persona:"admin",status:[401,403],
    body:{currentPassword:school.password,newPassword:randomBytes(24).toString("base64url")}});
+  assert.ok(["unauthenticated","forbidden"].includes(denied.payload.error.code));
+  const unchanged=await fetch(target.auth+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:process.env.QA_ANON_KEY!,"content-type":"application/json"},body:JSON.stringify({email:fixtureEmail(school.run,"admin"),password:school.password}),signal:AbortSignal.timeout(20000)});
+  assert.ok(unchanged.ok,"denied change must leave original password usable");
  }finally{await school.close();}
 });
 
@@ -85,12 +89,16 @@ test("email change requires both isolated mailbox confirmations and preserves sc
  }
  try{
   const before=await fixtureApi(school,"/auth/session",{token:local.token});
+  assert.equal((await login(newEmail)).ok,false,"target mailbox must be unregistered before change");
+  const currentEmail=async()=> (await fixtureApi(school,"/account/profile",{token:local.token})).payload.data.loginEmail;
+  assert.equal(await currentEmail(),oldEmail);
   await request({newEmail,reauthProof:school.password+"-wrong",locale:"de"},401);
   await request({newEmail,reauthProof:school.password,locale:"de"},202);
   const old=await challengeFor(oldEmail),next=await challengeFor(newEmail);
   assert.notEqual(old,next);
   assert.equal((await confirm(old)).status,204);
-  assert.equal((await login(newEmail)).ok,false);
+  assert.equal(await currentEmail(),oldEmail,"old email must remain the provider identity until both confirmations");
+  assert.equal((await login(newEmail)).ok,false,"new email must not authenticate after only one confirmation");
   assert.equal((await confirm(next)).status,204);
   assert.equal((await confirm(next)).status,401);
   assert.equal((await login(oldEmail)).ok,false);

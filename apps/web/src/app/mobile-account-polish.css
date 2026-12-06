@@ -68,3 +68,7 @@
 .guardian-family-actions .group-list { margin-block-start:12px; }
 .school-nav[data-columns="5"] a { min-inline-size:0; }
 @media (max-width:390px){ .school-nav[data-columns="5"] a[aria-label="Einstellungen"] {font-size:.64rem;letter-spacing:-.02em;overflow-wrap:anywhere;} }
+
+.account-preference-field { display:grid; gap:6px; min-inline-size:0; }
+.account-preference-field select { inline-size:100%; min-inline-size:0; }
+.guardian-family-action { min-block-size:48px; }

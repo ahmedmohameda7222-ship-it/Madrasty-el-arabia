@@ -37,3 +37,10 @@ P2–P8 pending. Merge prohibited until verified.
 ## Additional P7/P8 coverage
 - Exact-head domain regression revealed the expected OpenAPI operation count changed 281→282; corrected count and explicitly asserted the new operation. No uniqueness check removed.
 - Added double-confirmation isolated Mailpit email-change test, provider config parity, password reset visibility, Android child class display and eye checks, Arabic/German light/dark screenshot matrix. These additions require fresh CI evidence; no merge claimed.
+
+## Continuation 2026-12-07
+- On 895197c, Prelaunch 15/20 jobs green, including Android debug, native authenticated journeys and both native language/visual suites; five jobs failed. [Prelaunch](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/actions/runs/47717178803).
+- Email change RED at account-security.test.ts:93 in two jobs: provider accepted new mailbox after one confirmation. Production config already sets enable_confirmations=true; disposable stack lacked it. Upstream Auth documents this coupling (https://github.com/supabase/auth/issues/2600). Ruling: align fixture enable_confirmations with checked-in configuration, strengthen provider identity assertions, and require an actual passing dual confirmation test; no live settings touched. Hosted auth config parity still needs verification.
+- Performance-domain run returned 401 instead of 403 for unassured admin. Assert AAL1, reject either authorized denial code, verify old credentials unchanged; do not allow success.
+- Guardian settings locator failed twice; explicit label association rather than loosening test. Family browser tests failed because family-wide links shared child-specific CSS selector; separate scopes, assert no revoked child IDs. Keep family-wide links even when selected child is revoked, consistent with prior More access; backend still enforces permissions.
+- Chat tests referred to removed gear; assert profile link and absence of old gear, retain all geometry and attachment checks. Move screenshot upload to actual unified acceptance job. Exact-head green pending.

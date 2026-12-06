@@ -47,6 +47,7 @@ enroll_enabled = true
 verify_enabled = true
 [auth.email]
 double_confirm_changes = true
+enable_confirmations = true
 secure_password_change = true
 [auth.email.template.email_change]
 subject = "Madrasty El Arabia — تأكيد تغيير البريد / E-Mail-Adresse ändern"

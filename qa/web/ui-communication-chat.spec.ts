@@ -51,7 +51,8 @@ test("direct chat presents sent and received bubbles and compact actions", async
     expect(layout.target).toBeGreaterThanOrEqual(44);
     await expect(page.locator(".comms-composer textarea")).toBeVisible();
     await expect(page.locator(".school-nav")).toBeHidden();
-    await expect(page.locator(".school-header").getByRole("button",{name:"App-Einstellungen"})).toBeVisible();
+    await expect(page.locator(".school-header").getByRole("link",{name:"Profil",exact:true})).toBeVisible();
+    await expect(page.locator(".school-header").getByRole("button",{name:"App-Einstellungen",exact:true})).toHaveCount(0);
     const area=page.locator(".comms-message-area");
     const composer=page.locator(".comms-composer");
     expect((await area.boundingBox())!.height,"timeline uses remaining screen").toBeGreaterThan(460);
@@ -595,7 +596,8 @@ test("first-contact attachment preserves typed text and opens the actual compose
     await expect(page.locator(".comms-first-contact")).toBeVisible();
     const firstComposer=page.locator(".comms-directory[data-compose=true] .comms-composer");
     await expect(page.locator(".school-nav")).toBeHidden();
-    await expect(page.locator(".school-header").getByRole("button",{name:"App-Einstellungen"})).toBeVisible();
+    await expect(page.locator(".school-header").getByRole("link",{name:"Profil",exact:true})).toBeVisible();
+    await expect(page.locator(".school-header").getByRole("button",{name:"App-Einstellungen",exact:true})).toHaveCount(0);
     await expect(page.getByRole("button",{name:"Zurück zu Personen",exact:true})).toBeVisible();
     for(const height of [844,480]){
       await page.setViewportSize({width:390,height});
