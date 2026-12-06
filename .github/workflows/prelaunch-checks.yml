@@ -407,7 +407,8 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          target: google_apis
+          # NexusLauncher ANR intercepted real clipboard input at 320dp; keep Google APIs at 390dp.
+          target: ${{ matrix.width == 320 && 'default' || 'google_apis' }}
           profile: pixel_2
           disable-animations: true
           script: |

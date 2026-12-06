@@ -26,6 +26,8 @@ jobs:
         run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
+      - name: Parse every tracked QA TypeScript test and harness
+        run: node qa/readiness/check-qa-syntax.mjs
       - run: pnpm check:types
       - run: pnpm build:web
       - name: Generate readiness source action inventory

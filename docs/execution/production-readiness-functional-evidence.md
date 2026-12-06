@@ -80,3 +80,10 @@ Prelaunch 47600278868 18/18, UI remediation 47600278826 4/4, performance 4760027
 ## Exact dda5127 runtime continuation
 
 Prelaunch 18/18; domain regression and both production comparison jobs successful. WebKit core 26/27, expanded 27/27; same direct Security Back cancelled. Role artifact 15969046947 completed all 90 discovered routes: admin 28/29, teacher 19/19, guardian 42/42, zero pending. Failure admin Home attendance shortcut -> streamed class-monitor redirect; final snapshot showed actual oversight heading and loading state, not a blocking application exception. Source independently proves date discarded by redirect. Added date-preserving canonical redirect, class monitor date filter/default year and clear action; exact real approved-record regression and corrected final-route audit pending CI. These route observations enumerate controls but do not execute all actions.
+
+
+## Exact 237035c and 78cc4b5 evidence
+
+- Downloaded and parsed source inventory 15995440150 on 237035c: 47 page files, 466 web and 81 Android production source files; 1,635 web and 835 native lexical action candidates. These are not verified action counts.
+- Downloaded route inventory 15994749871 on 237035c: admin 29/29, teacher 19/19, guardian 42/42, zero pending/failed; 747 control sightings and 334 successful API responses. The observation audit is read-only and does not prove that the controls have been exercised or that every intended route is discoverable.
+- Exact 78cc4b5 native authenticated job 146158012846: 4/4 actual local HTTPS Auth, Compose and API journeys passed, including German login failure/success, child report navigation and logout; encrypted refresh restore and concealed child scope; teacher/dual-persona switch; root/delegated real TOTP and distinct staff management authority. Native mutations across attendance, academics, finance, calendar and communication still need dedicated end-to-end coverage. No physical-device acceptance claim.

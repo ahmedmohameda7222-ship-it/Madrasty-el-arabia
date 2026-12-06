@@ -162,3 +162,19 @@ Run 47605508432: exact baseline 36bd7ba7266796cd5ca765b22e24f76a0581ec41, candid
 | Teacher Home | 839 / 81 | 99 / 843 |
 
 Throttled Admin Students 896/828 -> 556/542 ms, Guardian Children 834/822 -> 850/828 ms. Initial normal Admin Home 498 -> 482 ms. Both production revisions completed all navigation; historical dead transition only observed in dev. Distinct hosted runners, one pair/two observations per route/network; no broad improvement or meaningful p95 claim. Many 820–850 ms values suggest readiness/automation timing or network pacing; additional instrumentation and repeated distributions are required. No physical-device performance claim. The production WebKit Security Back diagnostic is added after measurements to distinguish development reload behavior and must pass independently.
+
+
+## Exact production comparison: 237035c versus original main
+
+Downloaded and inspected actual artifact 15994629595 (baseline 36bd7ba7266796cd5ca765b22e24f76a0581ec41) and 15994797086 (candidate 237035c2f2e36aeb28d47a5c10402a1dfe5d4f24). Both used the same 237035c harness and isolated synthetic Next production build with verified TLS; separate hosted runners. Both completed 60/60 navigation samples and 54 API samples without reported uncaught browser errors or failed navigation.
+
+| Metric | Baseline | Candidate |
+|---|---:|---:|
+| Normal navigation median | 87 ms | 129 ms |
+| Throttled navigation median | 826 ms | 824.5 ms |
+| Normal visible feedback proxy median | 14 ms | 13 ms |
+| Throttled visible feedback proxy median | 14 ms | 14 ms |
+| API first read median | 10 ms | 16.5 ms |
+| API repeat read median | 9 ms | 12.5 ms |
+
+Normal-network latency is higher in this sample, throttled median essentially unchanged. No general improvement demonstrated; no causal claim from one paired run. Navigation measures host clock plus Playwright polling, not frame-accurate physical perception. Repeated approximately 840 ms measurements require separating actual DOM readiness from polling intervals before attributing cost to application rendering. P3 remains open, including all-route cold/warm, actual render/hydration, scroll and Android performance coverage.
