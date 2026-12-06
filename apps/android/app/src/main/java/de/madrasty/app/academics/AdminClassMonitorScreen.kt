@@ -67,13 +67,13 @@ private fun <T> monitorRead(model:IdentityViewModel,path:String?,refresh:Int,rea
 
 /** Read-only, class-first administrative view using the same official endpoints as web. */
 @Composable
-fun AdminClassMonitorScreen(model:IdentityViewModel,close:()->Unit){
+fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:String="students",close:()->Unit){
     val actor=model.session?.actor
     val language=LocalConfiguration.current.locales[0].language
     var year by remember(actor){mutableStateOf<String?>(null)}
     var classroom by remember(actor){mutableStateOf<String?>(null)}
     var student by remember(actor){mutableStateOf<String?>(null)}
-    var classSection by remember(actor,classroom){mutableStateOf(MonitorSection.Students)}
+    var classSection by remember(actor,classroom,initialSection){mutableStateOf(MonitorSection.entries.firstOrNull{it.field==initialSection}?:MonitorSection.Students)}
     var pupilSection by remember(actor,student){mutableStateOf(MonitorSection.Attendance)}
     var query by remember(actor,year){mutableStateOf("")}
     var refresh by remember(actor){mutableStateOf(0)}
@@ -116,6 +116,14 @@ fun AdminClassMonitorScreen(model:IdentityViewModel,close:()->Unit){
                 Text(classLabel(room,language),style=MaterialTheme.typography.titleLarge)
                 Text(stringResource(R.string.monitor_teacher)+": "+(room.text("teacherName")?:stringResource(R.string.monitor_no_teacher)))
                 Text(stringResource(R.string.monitor_student_count,report.getJSONArray("students").length()))
+                report.optJSONObject("lastAttendance")?.let{summary->
+                    Text(stringResource(R.string.monitor_last_attendance)+": "+isolate(summary.getString("date")))
+                    FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                        listOf("present" to R.string.attendance_present,"late" to R.string.attendance_late,"absentUnexcused" to R.string.attendance_absent_unexcused,"absentExcused" to R.string.attendance_absent_excused).forEach{(field,label)->
+                            Text(stringResource(label)+": "+summary.getInt(field))
+                        }
+                    }
+                }
                 MonitorSections(MonitorSection.entries,classSection){classSection=it}
                 MonitorRows(report,classSection,language,false,{student=it})
             }
@@ -211,7 +219,12 @@ private fun MonitorRows(report:JSONObject,section:MonitorSection,language:String
                 Text(isolate(row.getString("title")),style=MaterialTheme.typography.titleMedium)
                 row.subject(language)?.let{Text(isolate(it))}
                 (row.text("date")?:row.text("dueOn")?:row.text("periodEnd"))?.let{Text(isolate(it))}
+                if(section==MonitorSection.Exams){
+                    row.text("time")?.let{Text(isolate(it))}
+                    Text(stringResource(R.string.monitor_max_score)+": "+NumberFormat.getNumberInstance(Locale.forLanguageTag(language)).format(row.getDouble("maxScore")))
+                }
                 if(section==MonitorSection.Evaluations){
+                    Text(isolate(row.getString("periodStart")+" – "+row.getString("periodEnd")))
                     row.text("studentName")?.let{Text(isolate(it))}
                     Text(stringResource(R.string.monitor_participation,row.getInt("participation")))
                     Text(stringResource(R.string.monitor_understanding,row.getInt("understanding")))

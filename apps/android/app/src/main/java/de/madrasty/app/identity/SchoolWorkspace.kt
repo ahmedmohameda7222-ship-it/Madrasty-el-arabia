@@ -446,7 +446,17 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
             {child,date->state.open(WorkspacePage.Excuse(child,date))},state::openThread,state::back)
         WorkspacePage.OfflineAttendance -> OfflineAttendanceScreen(model,session,state::back)
         is WorkspacePage.Excuse -> FamilyExcuseScreen(model,page.child,page.date,state::back)
-        WorkspacePage.AcademicMonitor -> AdminClassMonitorScreen(model,close=state::back)
+        WorkspacePage.AcademicMonitor -> key(requestedPage){
+            val section=when(requestedPage){
+                is WorkspacePage.Exams->"exams"
+                is WorkspacePage.Homework,is WorkspacePage.Gradebook->"homework"
+                is WorkspacePage.Evaluations->"evaluations"
+                is WorkspacePage.AcademicWork->"activities"
+                is WorkspacePage.Curriculum->"teaching"
+                else->"students"
+            }
+            AdminClassMonitorScreen(model,initialSection=section,close=state::back)
+        }
         is WorkspacePage.Exams -> ExamScreen(model,session.actor.persona,page.child,page.entry,state::back)
         is WorkspacePage.Evaluations -> EvaluationScreen(model,session.actor.persona,page.child,page.entry,state::back)
         is WorkspacePage.AcademicWork -> TeachingActivityScreen(model,session.actor.persona,page.child,page.activity,state::back)

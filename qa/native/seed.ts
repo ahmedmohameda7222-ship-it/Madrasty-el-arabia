@@ -53,7 +53,7 @@ try{
   // whose title must not be visible to administrative monitoring.
   const examBody={offeringId:offering.offeringId,date:schoolClock.day,time:"11:00",kind:"oral",maxScore:20};
   const exam=(await fixtureApi(school,"/academics/exams",{...command("exam"),body:{...examBody,title:"Native official exam"},status:201})).payload.data;
-  await fixtureApi(school,"/academics/exams",{...command("draft-exam"),body:{...examBody,title:"Native private draft exam"},status:201});
+  await fixtureApi(school,"/academics/exams",{...command("draft-exam"),body:{...examBody,time:"12:00",title:"Native private draft exam"},status:201});
   const announced=(await fixtureApi(school,`/academics/exams/${exam.id}/announce`,{...command("announce-exam"),body:{revision:exam.revision,date:schoolClock.day,time:"11:00"},status:200})).payload.data;
   const roster=(await fixtureApi(school,`/academics/exams/${exam.id}/marks`,{token:teacher,persona:"teacher"})).payload.data;
   const pupil=roster.find((record:{studentId:string})=>record.studentId===ids.ahmed);

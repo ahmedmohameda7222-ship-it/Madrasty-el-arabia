@@ -23,4 +23,6 @@
     <string name="monitor_preparation">التحضير: %1$d/5</string>
     <string name="monitor_strengths">نقاط القوة</string>
     <string name="monitor_improvements">نقاط للتحسين</string>
+    <string name="monitor_last_attendance">آخر حضور معتمد</string>
+    <string name="monitor_max_score">الدرجة النهائية</string>
 </resources>

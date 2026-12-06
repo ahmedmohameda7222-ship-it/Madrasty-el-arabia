@@ -452,14 +452,15 @@ class AuthenticatedJourneyTest {
             }
             clickMonitor("Klasse A",true)
             clickMonitor("Prüfungen und Noten")
-            waitForText("Native official exam")
-            compose.onNodeWithText("Native official exam").performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText("Native private draft exam").assertDoesNotExist()
+            compose.waitUntil(30_000){compose.onAllNodesWithText("Native official exam",substring=true).fetchSemanticsNodes().isNotEmpty()}
+            compose.onNodeWithText("Native official exam",substring=true).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Native private draft exam",substring=true).assertDoesNotExist()
             compose.onNodeWithText("16,5 / 20",substring=true).performScrollTo().assertIsDisplayed()
             clickMonitor("Schüler",false)
             clickMonitor(fixture.getString("monitorStudent"),true)
             clickMonitor("Prüfungen und Noten")
-            compose.onNodeWithText("Native official exam").performScrollTo().assertIsDisplayed()
+            compose.waitUntil(30_000){compose.onAllNodesWithText("Native official exam",substring=true).fetchSemanticsNodes().isNotEmpty()}
+            compose.onNodeWithText("Native official exam",substring=true).performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("16,5 / 20",substring=true).performScrollTo().assertIsDisplayed()
             clickMonitor("Zurück")
             compose.waitUntil(30_000){compose.onAllNodesWithText("Klasse A",substring=true).fetchSemanticsNodes().isNotEmpty()}
@@ -467,14 +468,15 @@ class AuthenticatedJourneyTest {
             clickMonitor("Klasse B",true)
             clickMonitor("Prüfungen und Noten")
             waitForText("Noch nichts veröffentlicht")
-            compose.onNodeWithText("Native official exam").assertDoesNotExist()
-            compose.onNodeWithText("Native private draft exam").assertDoesNotExist()
+            compose.onNodeWithText("Native official exam",substring=true).assertDoesNotExist()
+            compose.onNodeWithText("Native private draft exam",substring=true).assertDoesNotExist()
             // A legacy academic link must use the same authorized class-first
             // monitor instead of opening a teacher-only exam form.
             instrumentation.runOnMainSync{navigation.open(WorkspacePage.Exams())}
             waitForText("Klassenübersicht")
             clickMonitor("Klasse A",true)
-            compose.onNodeWithText("Native official exam").performScrollTo().assertIsDisplayed()
+            compose.waitUntil(30_000){compose.onAllNodesWithText("Native official exam",substring=true).fetchSemanticsNodes().isNotEmpty()}
+            compose.onNodeWithText("Native official exam",substring=true).performScrollTo().assertIsDisplayed()
         }finally{
             if(model.session!=null){
                 instrumentation.runOnMainSync{model.signOut(false)}

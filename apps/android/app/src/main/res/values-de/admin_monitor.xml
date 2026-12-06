@@ -23,4 +23,6 @@
     <string name="monitor_preparation">Vorbereitung: %1$d/5</string>
     <string name="monitor_strengths">Stärken</string>
     <string name="monitor_improvements">Was besser werden kann</string>
+    <string name="monitor_last_attendance">Letzte bestätigte Anwesenheit</string>
+    <string name="monitor_max_score">Höchstpunktzahl</string>
 </resources>
