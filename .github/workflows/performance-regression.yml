@@ -214,7 +214,7 @@ jobs:
           web_pid=$!
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
-          pnpm qa:web --project=chromium ui-readiness-routes.spec.ts
+          pnpm qa:web --project=chromium ui-readiness-routes.spec.ts ui-delegated-admin.spec.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:

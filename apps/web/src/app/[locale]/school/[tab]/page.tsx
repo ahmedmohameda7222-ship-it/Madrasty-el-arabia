@@ -36,10 +36,10 @@ export default async function SchoolPage({ params, searchParams }: {
     redirect(`/${locale}/school/calendar${query.size?"?"+query:""}`);
   }
   const text = dictionary(locale);
-  const { capabilities, moderation, stopManager } = tab === "more" || tab === "students"
+  const { capabilities, moderation, stopManager, mayManageStaffAccess } = tab === "more" || tab === "students"
     ? await schoolMenuAccess(session)
-    : { capabilities: [], moderation: false, stopManager: false };
-  const [access, calendar, placement, teacherInvites, academic, attendance, bank, billing, finance, posting] = schoolMenuKeys.map(key => capabilities.includes(key));
+    : { capabilities: [], moderation: false, stopManager: false, mayManageStaffAccess: false };
+  const [, calendar, placement, teacherInvites, academic, attendance, bank, billing, finance, posting] = schoolMenuKeys.map(key => capabilities.includes(key));
   const invites = teacherInvites || placement;
   const families = tab === "students" && placement;
   if (tab === "students" && !families) notFound();
@@ -103,10 +103,10 @@ export default async function SchoolPage({ params, searchParams }: {
             {(billing||bank)&&<Link className="more-row" href={`/${locale}/school/more/fee-settings`}>{locale==="ar"?"إعدادات الحسابات":"Einstellungen"}</Link>}
           </div>
         </MoreGroup>}
-        {(access || moderation) && <MoreGroup group="permissions">
+        {(mayManageStaffAccess || moderation) && <MoreGroup group="permissions">
           <summary>{groupedMenu && <Icon name="lock"/>}{locale === "ar" ? "الصلاحيات" : "Berechtigungen"}</summary>
           <div className="more-rows">
-            {access && <Link className="more-row" href={`/${locale}/staff/access`}>{locale === "ar" ? "إدارة الصلاحيات" : "Berechtigungen verwalten"}</Link>}
+            {mayManageStaffAccess && <Link className="more-row" href={`/${locale}/staff/access`}>{locale === "ar" ? "إدارة الصلاحيات" : "Berechtigungen verwalten"}</Link>}
             {moderation&&<Link className="more-row" href={`/${locale}/school/more/message-reports`}>{locale==="ar"?"بلاغات الرسائل":"Gemeldete Nachrichten"}</Link>}
           </div>
         </MoreGroup>}

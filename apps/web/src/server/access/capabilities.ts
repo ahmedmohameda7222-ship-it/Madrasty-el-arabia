@@ -88,16 +88,17 @@ export async function mayUseMany(session: SchoolSession, keys: readonly Capabili
 export const schoolMenuKeys = ["access.manage","school.manage","students.manage","staff.invite","academics.supervise","attendance.supervise","bank.configure","finance.issue","finance.read","finance.post"] as const satisfies readonly Capability[];
 export const schoolMenuAccess = cache(async (session: SchoolSession) => {
   if (session.activePersona !== "admin" || session.assurance !== "aal2") {
-    return { capabilities: [] as Capability[], moderation: false, stopManager: false };
+    return { capabilities: [] as Capability[], moderation: false, stopManager: false, mayManageStaffAccess: false };
   }
   const [access] = await withActor({
     requestId: crypto.randomUUID(), accountId: session.accountId, sessionId: session.sessionId,
     persona: session.activePersona, assurance: session.assurance,
-  }, tx => tx<{ capabilities: Capability[]; moderation: boolean; stopManager: boolean }[]>`
+  }, tx => tx<{ capabilities: Capability[]; moderation: boolean; stopManager: boolean; mayManageStaffAccess: boolean }[]>`
     select
       array(select key from unnest(${tx.array([...schoolMenuKeys])}::text[]) as item(key) where app.has_capability(key)) as capabilities,
       app.can_manage_chat_reports() as moderation,
-      app.enrollment_stop_staff() as "stopManager"
+      app.enrollment_stop_staff() as "stopManager",
+      app.is_hauptadmin() as "mayManageStaffAccess"
   `);
   return access;
 });
