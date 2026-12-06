@@ -194,6 +194,20 @@ paths:
           description: Completed
         default:
           $ref: '#/components/responses/AuthError'
+  /auth/password-change:
+    post:
+      operationId: changeOwnPassword
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","additionalProperties":false,"required":["currentPassword","newPassword"],"properties":{"currentPassword":{"type":"string","minLength":1,"maxLength":1024},"newPassword":{"type":"string","minLength":12,"maxLength":128}}}
+      responses:
+        '204':
+          description: Password changed and sessions revoked
+        default:
+          $ref: '#/components/responses/AuthError'
   /auth/email-change:
     post:
       operationId: requestEmailChange
@@ -202,7 +216,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {"type":"object","required":["newEmail","reauthProof"],"properties":{"newEmail":{"type":"string","format":"email"},"reauthProof":{"type":"string"}}}
+            schema: {"type":"object","required":["newEmail","reauthProof"],"properties":{"newEmail":{"type":"string","format":"email"},"reauthProof":{"type":"string"},"locale":{"type":"string","enum":["ar","de"]}}}
       responses:
         '202':
           description: Accepted and scoped response
