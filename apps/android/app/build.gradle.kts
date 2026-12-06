@@ -70,12 +70,12 @@ android {
     }
 
     if (nativeQaDir != null) {
-        sourceSets.getByName("debug") {
+        sourceSets.named("debug") {
             manifest.srcFile(nativeQaDir.resolve("AndroidManifest.xml"))
             res.srcDir(nativeQaDir.resolve("res"))
         }
-        sourceSets.getByName("androidTest") {
-            java.srcDir("src/nativeQaAndroidTest/java")
+        sourceSets.named("androidTest") {
+            kotlin.directories += "src/nativeQaAndroidTest/java"
             assets.srcDir(nativeQaDir.resolve("assets"))
         }
     }

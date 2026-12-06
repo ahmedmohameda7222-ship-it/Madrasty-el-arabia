@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {execFileSync,spawn} from "node:child_process";
-import {copyFileSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from "node:fs";
+import {copyFileSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {parseEnv} from "node:util";
 import {get} from "node:https";
@@ -93,6 +93,18 @@ try{
     "-Pmadrasty.nativeQaDir="+root,
     "-Pandroid.testInstrumentationRunnerArguments.class=de.madrasty.app.qa.AuthenticatedJourneyTest",
     "--no-daemon","--stacktrace"]);
+  // A successful Gradle exit alone does not establish that the selected tests ran.
+  const reports="apps/android/app/build/outputs/androidTest-results/connected/debug";
+  const xmlFiles=readdirSync(reports).filter(name=>name.startsWith("TEST-")&&name.endsWith(".xml"));
+  assert.equal(xmlFiles.length,1,"Expected one connected emulator result");
+  const xml=readFileSync(join(reports,xmlFiles[0]),"utf8");
+  const suite=xml.match(/<testsuites\b[^>]*>/)?.[0]??"";
+  const attr=(name)=>suite.match(new RegExp(name+'="(\\d+)"'))?.[1];
+  assert.equal(attr("tests"),"4","All four native journeys must execute");
+  for(const name of ["failures","errors","skipped"])assert.equal(attr(name),"0",name);
+  const names=[...xml.matchAll(/<testcase\b[^>]*name="([^"]+)" classname="de\.madrasty\.app\.qa\.AuthenticatedJourneyTest"/g)].map(match=>match[1]).sort();
+  assert.deepEqual(names,["encryptedRestoreAndConcealedChildScope","germanLoginChildReportBackAndLogoutUseRealApis","rootAndDelegatedAdminRequireRealMfaAndDifferentManagementAuthority","teacherAndDualPersonaUseActualScopedSessions"].sort());
+  console.log("Verified 4/4 real authenticated Android journeys");
 }finally{
   for(const port of forwarded){try{command("adb",["reverse","--remove","tcp:"+port]);}catch{/* Disconnected emulator. */}}
   if(next?.pid){try{process.kill(-next.pid,"SIGTERM");}catch{/* Already stopped. */}}

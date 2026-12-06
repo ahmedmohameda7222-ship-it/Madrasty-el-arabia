@@ -79,6 +79,7 @@ class AuthenticatedJourneyTest {
             compose.waitUntil(30_000){!model.pending&&model.failure!=null}
             assertEquals(R.string.sign_in_failed,model.failure)
             assertNull(model.session)
+            compose.onNodeWithText("Die Anmeldung ist fehlgeschlagen. Prüfen Sie E-Mail-Adresse und Passwort.").performScrollTo().assertIsDisplayed()
             fields[1].performTextInput(password)
             compose.onNode(hasClickAction() and hasText("Anmelden",substring=false)).performScrollTo().performClick()
             compose.waitUntil(30_000){!model.pending&&model.session!=null}
