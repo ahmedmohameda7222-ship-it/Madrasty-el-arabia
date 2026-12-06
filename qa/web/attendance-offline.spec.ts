@@ -86,9 +86,16 @@ test("installed service worker separates Home connection failure from empty atte
     await expect(page.locator("html")).toHaveAttribute("lang","de");
     await expect(page.locator("html")).toHaveAttribute("dir","ltr");
     await expect(page.getByRole("link",{name:"Zurück zur App"})).toHaveAttribute("href","/de/account/sign-in");
-    await Promise.all([page.waitForEvent("domcontentloaded"),page.getByRole("button",{name:"Erneut versuchen",exact:true}).click()]);
+    const [retried]=await Promise.all([
+      page.waitForNavigation({url:/\/ar\/school\/home\?qaOffline=1$/,waitUntil:"load"}),
+      page.getByRole("button",{name:"Erneut versuchen",exact:true}).click(),
+    ]);
+    expect(retried?.fromServiceWorker(),"retry must complete a worker-served navigation").toBe(true);
     await expect(page.getByRole("heading",{name:"Keine Verbindung zur Schule",exact:true})).toBeVisible();
-    await page.goto("/de/school/attendance",{waitUntil:"domcontentloaded"});
+    const attendance=await page.goto("/de/school/attendance?qaOffline=1",{waitUntil:"load"});
+    expect(attendance?.fromServiceWorker(),"attendance navigation must be served by installed worker").toBe(true);
+    await expect(page).toHaveURL(/\/de\/school\/attendance\?qaOffline=1$/);
+    await expect(page.locator("#attendance-offline")).toBeAttached();
     await expect(page.getByRole("heading",{name:"Anwesenheitsentwürfe auf dem Gerät",exact:true})).toBeVisible();
     await expect(page.getByText("Vor dem Anzeigen gespeicherter Listen ist eine Verbindung erforderlich.",{exact:true})).toBeVisible();
     await expect(page.getByRole("button",{name:"Erneut versuchen",exact:true})).toBeVisible();

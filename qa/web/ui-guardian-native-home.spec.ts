@@ -84,12 +84,16 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
         await expect(direct.locator(".guardian-child-panel a")).toHaveCount(14,{timeout:20_000});
       }finally{await direct.close();}
     }
-    await page.goto("/de/account/profile");
-    const profileBack=page.locator(".school-header-context .more-back-link");
-    await expect(profileBack).toBeVisible();
-    await expect(profileBack).toHaveAttribute("href","/de/school/more");
-    await profileBack.click();
-    await expect(page).toHaveURL(/\/de\/school\/more$/);
+    const profilePage=await context.newPage();
+    try{
+      await profilePage.goto("/de/account/profile");
+      const profileBack=profilePage.locator(".school-header-context .more-back-link");
+      await expect(profileBack).toBeVisible();
+      await expect(profileBack).toHaveAttribute("href","/de/school/more");
+      await profileBack.click();
+      await expect(profilePage).toHaveURL(/\/de\/school\/more$/);
+      await expect(profilePage.getByRole("heading",{name:"Mehr",exact:true})).toBeVisible();
+    }finally{await profilePage.close();}
   } finally {
     await school.close();
   }

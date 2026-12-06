@@ -47,6 +47,13 @@ for(const scenario of [
       expect(motion.animation,"reduced motion does not force entrance animation").toBe("none");
       const active=dialog.getByRole("button",{name:scenario.locale==="ar"?"العربية":"Deutsch",exact:true});
       await expect(active).toHaveAttribute("aria-pressed","true");
+      await page.evaluate(()=>document.documentElement.style.fontSize="200%");
+      try{
+        await expect.poll(()=>dialog.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+        await expect.poll(()=>dialog.locator("h2,h3").evaluateAll(nodes=>Math.max(0,...nodes.map(el=>el.scrollWidth-el.clientWidth)))).toBeLessThanOrEqual(1);
+      }finally{
+        await page.evaluate(()=>document.documentElement.style.removeProperty("font-size"));
+      }
       await active.click();
       await expect(dialog).toBeVisible();
       const close=dialog.getByRole("button",{name:scenario.locale==="ar"?"إغلاق":"Schließen",exact:true});

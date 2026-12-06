@@ -184,3 +184,41 @@ jobs:
             qa-artifacts/performance/
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/**/error-context.md
           if-no-files-found: warn
+
+  readiness-role-routes:
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/production-readiness-native-experience' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - run: pwsh -NoProfile -File qa/start-stack.ps1
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Observe actual role-visible routes against disposable school
+        shell: bash
+        run: |
+          set -euo pipefail
+          QA_SCREENSHOTS_ONLY=1 pwsh -NoProfile -File qa/local.ps1 -Serve > "$RUNNER_TEMP/madrasty-role-routes.log" 2>&1 &
+          web_pid=$!
+          trap 'kill "$web_pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
+          pnpm qa:web --project=chromium ui-readiness-routes.spec.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: readiness-observed-role-routes
+          path: |
+            qa-artifacts/readiness/routes-*.json
+            ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/**/error-context.md
+          if-no-files-found: warn

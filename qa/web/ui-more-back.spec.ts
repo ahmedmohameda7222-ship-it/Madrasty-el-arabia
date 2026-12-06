@@ -29,7 +29,12 @@ test("Arabic More pages return to the menu from a link or direct visit", async (
         await direct.goto(route);
         const directBack = direct.getByRole("link", { name: "رجوع للمزيد", exact: true });
         await expect(directBack).toHaveAttribute("href", "/ar/school/more");
-        await directBack.click();
+        if(route.endsWith("/account/security")){
+          await Promise.all([
+            direct.waitForNavigation({url:"/ar/school/more",waitUntil:"domcontentloaded"}),
+            directBack.click(),
+          ]);
+        }else await directBack.click();
         await expect(direct, `Direct return from ${route}`).toHaveURL("/ar/school/more", {timeout:20_000});
         await expect(direct.getByRole("heading", { name: "المزيد", exact: true })).toBeVisible();
       } finally {

@@ -1,0 +1,148 @@
+import {execFileSync} from "node:child_process";
+import {mkdirSync,writeFileSync} from "node:fs";
+import {expect,test,type Page,type Request} from "@playwright/test";
+import {schoolFixtures} from "../fixtures/school";
+import {setUpCalendar} from "../fixtures/calendar";
+import {fixtureApi} from "../support/api";
+import {localOrigin} from "../support/target";
+
+// Read-only route traversal, not a substitute for workflow mutation tests.
+// All accounts and records are disposable local fixtures. Report every
+// observed destination, including failures, without guessing action coverage.
+const roles=[
+  {actor:"admin",persona:"admin",locale:"ar"},
+  {actor:"teacher",persona:"teacher",locale:"de"},
+  {actor:"guardian-ar",persona:"guardian",locale:"de"},
+] as const;
+type Target={href:string;source:string};
+type Observation={
+  role:string; locale:string; href:string; source:string; finalUrl?:string;
+  status?:number; headings?:string[]; controls?:{kind:string;label:string;href:string|null;disabled:boolean}[];
+  api:{method:string;path:string;status:number}[]; asyncStates?:string[];
+  outcome:"observed"|"failed"; error?:string;
+};
+const relative=(href:string)=>{const u=new URL(href,localOrigin);if(u.origin!==localOrigin)throw Error("Non-local audit destination");return u.pathname+u.search;};
+
+async function linkTargets(page:Page,selector:string,source:string):Promise<Target[]>{
+  const hrefs=await page.locator(selector).evaluateAll(nodes=>nodes.map(node=>(node as HTMLAnchorElement).href));
+  return hrefs.map(href=>({href:relative(href),source}));
+}
+
+for(const role of roles){
+  test("readiness route inventory follows advertised "+role.persona+" destinations with real school data",async({context},testInfo)=>{
+    test.setTimeout(300_000);
+    const school=schoolFixtures(), rows:Observation[]=[];
+    const head=execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim();
+    mkdirSync("qa-artifacts/readiness",{recursive:true});
+    const report=`qa-artifacts/readiness/routes-${role.persona}-${testInfo.project.name}.json`;
+    const save=()=>writeFileSync(report,JSON.stringify({head,persona:role.persona,locale:role.locale,
+      limitation:"Read-only route observations. Controls enumerated, not all executed. Mutation and authorization tests remain separate.",rows},null,2)+"\n");
+    try{
+      await school.seed();
+      const admin=await school.bearer("admin","admin");
+      await setUpCalendar(school,admin);
+      const token=role.persona==="admin"?admin:await school.bearer(role.actor,role.persona);
+      await context.addCookies([
+        {name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"},
+        {name:"madrasty-ui-locale",value:role.locale,url:localOrigin,sameSite:"Lax"},
+      ]);
+      const root=`/${role.locale}/school`;
+      const discovery=await context.newPage();
+      const targets:Target[]=[];
+      try{
+        await discovery.setViewportSize({width:390,height:844});
+        await discovery.goto(root+"/more");
+        await expect(discovery.locator(".more-index")).toBeVisible({timeout:30_000});
+        for(const group of await discovery.locator(".more-index details").all()){
+          if(await group.getAttribute("open")===null)await group.locator("summary").click();
+        }
+        targets.push(...await linkTargets(discovery,".school-nav > a","primary navigation"));
+        targets.push(...await linkTargets(discovery,".more-index a.more-row","More menu"));
+        targets.push(...await linkTargets(discovery,".school-header a.notice-link","notification header"));
+        expect(targets.filter(x=>x.source==="primary navigation")).toHaveLength(5);
+        expect(targets.some(x=>x.source==="More menu")).toBe(true);
+        if(role.persona==="guardian"){
+          const {payload}=await fixtureApi(school,"/me/children?limit=100",{token,persona:"guardian"});
+          expect(payload.data).toHaveLength(2);
+          for(const child of payload.data as {id:string}[]){
+            const href=root+"/children?child="+child.id;
+            targets.push({href,source:"authorized child directory"});
+            const profile=await context.newPage();
+            try{
+              await profile.setViewportSize({width:390,height:844});
+              await profile.goto(href);
+              await expect(profile.locator(".guardian-child-panel a.guardian-child-action")).toHaveCount(14,{timeout:30_000});
+              targets.push(...await linkTargets(profile,".guardian-child-panel a.guardian-child-action","authorized child profile"));
+            }finally{await profile.close();}
+          }
+        }
+        // The communication directory is a secondary destination with its own Back.
+        targets.push({href:`/${role.locale}/directory`,source:"communication directory"});
+      }finally{await discovery.close();}
+
+      const unique=new Map(targets.map(target=>[target.href,target]));
+      for(const target of unique.values()){
+        await test.step(target.href,async()=>{
+          const page=await context.newPage();
+          const row:Observation={role:role.persona,locale:role.locale,...target,api:[],outcome:"failed"};
+          rows.push(row);
+          const errors:string[]=[];
+          const pending=new Set<Request>();
+          const isApi=(request:Request)=>{const u=new URL(request.url());return u.origin===localOrigin&&u.pathname.startsWith("/api/v1/");};
+          page.on("request",request=>{if(isApi(request))pending.add(request);});
+          page.on("requestfinished",request=>pending.delete(request));
+          page.on("requestfailed",request=>pending.delete(request));
+          page.on("pageerror",error=>errors.push(error.name));
+          page.on("response",response=>{
+            const url=new URL(response.url());
+            if(url.origin===localOrigin&&url.pathname.startsWith("/api/v1/"))
+              row.api.push({method:response.request().method(),path:url.pathname,status:response.status()});
+          });
+          try{
+            await page.setViewportSize({width:390,height:844});
+            const response=await page.goto(target.href);
+            row.status=response?.status();
+            expect(row.status,"advertised route must return a real document").toBe(200);
+            const requested=new URL(target.href,localOrigin);
+            await expect(page).toHaveURL(url=>url.pathname===requested.pathname,{timeout:20_000});
+            const main=page.locator("main.school-content,main.public-page");
+            await expect(main).toBeVisible({timeout:30_000});
+            await expect(main.locator('[data-async-state="loading"]')).toHaveCount(0,{timeout:30_000});
+            await expect.poll(()=>pending.size,{timeout:30_000,message:"await in-flight protected API requests"}).toBe(0);
+            const snapshot=await main.evaluate(el=>{
+              const visible=(node:Element)=>node.getClientRects().length>0&&getComputedStyle(node).visibility!=="hidden";
+              return {
+                headings:[...el.querySelectorAll("h1,h2,h3")].filter(visible).map(node=>node.textContent?.trim()??""),
+                controls:[...el.querySelectorAll("a[href],button,input,select,textarea,summary")].filter(visible).map(node=>({
+                  kind:node.tagName.toLowerCase(),label:(node.getAttribute("aria-label")??node.textContent??"").trim().slice(0,160),
+                  href:node instanceof HTMLAnchorElement?new URL(node.href).pathname:null,disabled:node.matches(":disabled,[aria-disabled=true]"),
+                })),
+                asyncStates:[...el.querySelectorAll("[data-async-state]")].filter(visible).map(node=>node.getAttribute("data-async-state")??""),
+              };
+            });
+            Object.assign(row,snapshot);
+            row.finalUrl=relative(page.url());
+            expect(snapshot.headings.length+snapshot.controls.length+snapshot.asyncStates.length,"destination must expose meaningful content").toBeGreaterThan(0);
+            expect(snapshot.asyncStates.filter(state=>["error","forbidden","offline","loading"].includes(state)),"advertised destination has a blocking error").toEqual([]);
+            for(const [key,value] of requested.searchParams){
+              if(["returnChild","child","student"].includes(key))expect(new URL(page.url()).searchParams.get(key),key+" context").toBe(value);
+            }
+            expect(row.api.filter(read=>read.status>=500),"server errors while opening destination").toEqual([]);
+            expect(errors,"uncaught client errors").toEqual([]);
+            row.outcome="observed";
+          }catch(error){
+            row.error=error instanceof Error?error.message.slice(0,800):String(error).slice(0,800);
+          }finally{
+            await page.close();
+            save();
+          }
+        });
+      }
+      expect(rows.length).toBe(unique.size);
+      expect(rows.filter(row=>row.outcome==="failed").map(row=>({href:row.href,error:row.error}))).toEqual([]);
+    }finally{
+      save();
+      await school.close();
+    }
+  });
+}
