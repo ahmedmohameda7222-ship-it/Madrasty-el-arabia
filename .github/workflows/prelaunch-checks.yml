@@ -225,6 +225,10 @@ jobs:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        width: ${{ fromJSON(github.head_ref == 'feat/unified-profile-account-management' && '[320,390]' || '[390]') }}
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -265,18 +269,18 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          target: google_apis
+          target: ${{ matrix.width == 320 && 'default' || 'google_apis' }}
           profile: pixel_2
           disable-animations: true
           script: |
-            adb shell wm size 780x1688
+            adb shell wm size $((${{ matrix.width }} * 2))x1688
             adb shell wm density 320
-            node qa/native/run-authenticated.mjs
+            QA_NATIVE_WIDTH_DP=${{ matrix.width }} node qa/native/run-authenticated.mjs
       - name: Preserve instrumentation result summary (no APKs or fixture credentials)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: native-authenticated-results
+          name: ${{ matrix.width == 390 && 'native-authenticated-results' || 'native-authenticated-results-320' }}
           path: |
             apps/android/app/build/outputs/androidTest-results/connected/**/*.xml
             qa-artifacts/native-media/acceptance.json
