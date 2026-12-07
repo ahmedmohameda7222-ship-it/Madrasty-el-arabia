@@ -388,6 +388,19 @@ test("mobile chat composer keeps media actions collapsed until requested",async(
       await expect(input).toHaveValue("QA unsent draft");
       for(const action of scenario.actions)await expect(composer.getByRole("button",{name:action,exact:true})).toBeHidden();
       expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+      const threadPath="/"+scenario.locale+"/school/messages?thread="+thread;
+      const profileEntry=page.locator(".school-header .account-profile-action");
+      await expect(profileEntry).toHaveCount(1);
+      expect(new URL((await profileEntry.getAttribute("href"))!,localOrigin).searchParams.get("returnTo")).toBe(threadPath);
+      await page.evaluate(()=>Object.defineProperty(window,"__qaProfileDraftDocument",{value:"same-document",configurable:true}));
+      await profileEntry.click();
+      await expect(page).toHaveURL(/\/account\/profile\?/, {timeout:30000});
+      expect(await page.evaluate(()=>(window as Window & {__qaProfileDraftDocument?:string}).__qaProfileDraftDocument)).toBe("same-document");
+      const back=page.locator(".school-header a.more-back-link:visible, #school-content a.more-back-link:visible").first();
+      await expect(back).toHaveAttribute("href",threadPath);
+      await back.click();
+      await expect(page).toHaveURL(new URL(threadPath,localOrigin).href,{timeout:30000});
+      await expect(input).toHaveValue("QA unsent draft");
       } finally { await page.close(); }
     }
   }finally{await school.close();}
