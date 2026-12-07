@@ -379,22 +379,22 @@ function ChildDetail({ locale, id, refresh, choices, onSelect }: { locale: Local
     { title: ar ? "التعلّم" : "Lernen", rows: [
       [ar ? "الجدول الأسبوعي" : "Wochenplan", childLink("more/timetable", "child"), "calendar"],
       [ar ? "التقرير الأكاديمي" : "Lernbericht", childLink("more/reports", "child"), "receipt"],
-      [ar ? "الامتحانات" : "Prüfungen", childLink("more/exams", "child"), "attendance"],
+      [ar ? "الاختبارات" : "Prüfungen", childLink("more/exams", "child"), "calendar"],
       [ar ? "التقييمات الدورية" : "Regelmäßige Beurteilungen", childLink("more/evaluations", "child"), "check"],
-      [ar ? "الواجبات" : "Hausaufgaben", childLink("more/homework", "child"), "compose"],
-      [ar ? "الأنشطة والتقييم" : "Bewertete Aktivitäten", childLink("more/academics", "child"), "teacher"],
-      [ar ? "المواد والدروس" : "Fächer und Unterricht", childLink("more/curriculum", "child"), "school"],
+      [ar ? "الواجبات" : "Hausaufgaben", childLink("more/homework", "child"), "file"],
+      [ar ? "الأنشطة المقيمة" : "Bewertete Aktivitäten", childLink("more/academics", "child"), "star"],
+      [ar ? "المواد والدروس" : "Fächer und Unterricht", childLink("more/curriculum", "child"), "book"],
     ] },
     { title: ar ? "الحضور" : "Anwesenheit", rows: [
       [ar ? "تاريخ الحضور" : "Anwesenheitsverlauf", childLink(`children/${id}/attendance`), "clock"],
-      [ar ? "عذر الغياب" : "Abwesenheit entschuldigen", childLink(`children/${id}/excuse`), "compose"],
+      [ar ? "تبرير الغياب" : "Abwesenheit entschuldigen", childLink(`children/${id}/excuse`), "file"],
     ] },
     { title: ar ? "الرسوم والقيد" : "Zahlungen und Teilnahme", rows: [
       [ar ? "الرسوم والمدفوعات" : "Finanzen", childLink("more/finance-reports"), "receipt"],
-      [ar ? "وقف القيد" : "Teilnahmepause", childLink("more/enrollment-stops", "student"), "clock"],
+      [ar ? "تعليق المشاركة" : "Teilnahmepause", childLink("more/enrollment-stops", "student"), "pause"],
     ] },
     { title: ar ? "المدرسة" : "Schule", rows: [
-      [ar ? "أخبار المدرسة" : "Schulnachrichten", childLink("more/news"), "messages"],
+      [ar ? "أخبار المدرسة" : "Schulnachrichten", childLink("more/news"), "bell"],
       [ar ? "تقويم الأحداث" : "Veranstaltungskalender", childLink("calendar"), "calendar"],
     ] },
   ] as const;
@@ -405,7 +405,7 @@ function ChildDetail({ locale, id, refresh, choices, onSelect }: { locale: Local
       <header className="guardian-child-identity">
         <h2><GuardianChildMenu locale={locale} choices={choices} selected={record.data} onSelect={onSelect}/></h2>
         <p>{copy[locale].number} <bdi dir="ltr">{record.data.studentNumber}</bdi></p>
-        {record.data.currentClass && <p><bdi dir="ltr">{record.data.currentClass.code}</bdi> · <bdi>{ar ? record.data.currentClass.nameAr : record.data.currentClass.nameDe}</bdi></p>}
+        {record.data.currentClass && <p><bdi>{(ar ? record.data.currentClass.nameAr : record.data.currentClass.nameDe)||record.data.currentClass.code}</bdi></p>}
       </header>
       {groups.map(({ title, rows }) => <section key={title} className="guardian-child-group">
         <h3>{title}</h3>

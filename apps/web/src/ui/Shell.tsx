@@ -175,7 +175,7 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
   const scrollHeader = guardian && !chatViewport;
   const header = <SchoolHeader locale={locale} brandHref={`${root}/home`} profileHref={profileHref} contextualBack={compactBack ? onProfile?profileBack:invoiceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&pathname.startsWith(`${root}/more/`)} compact/> : undefined}>{scopePicker}<NotificationLink locale={locale}/></SchoolHeader>;
   return (
-    <div ref={shell} className="school-shell" data-persona={actor.persona} data-scroll-header={scrollHeader ? "true" : undefined} data-contextual-back={compactBack ? "true" : undefined} data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>
+    <div ref={shell} className="school-shell" data-persona={actor.persona} data-reference-kinder={guardian&&pathname===`${root}/children`?"true":undefined} data-scroll-header={scrollHeader ? "true" : undefined} data-contextual-back={compactBack ? "true" : undefined} data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>
       <a className="skip-link" href="#school-content">{text.skip}</a>
       {!scrollHeader && header}
       <div className="school-body">

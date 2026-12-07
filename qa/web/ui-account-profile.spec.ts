@@ -151,7 +151,7 @@ test("guardian settings contain only app preferences and Kinder omits redundant 
   await savePreferences(selectedMail,selectedTheme);
   try{await page.reload();await expect(mail).toHaveValue(selectedMail);await expect(theme).toHaveValue(selectedTheme)}finally{await savePreferences(originalMail,originalTheme)}
   await page.goto("/de/school/children");
-  await expect(main.locator(".guardian-child-panel a")).toHaveCount(14);
+  await expect(main.locator(".guardian-child-panel a")).toHaveCount(13);
   await expect(main.locator(".guardian-family-actions")).toHaveCount(0);
   await expect(main.getByRole("heading",{name:"Familienübersicht",exact:true})).toHaveCount(0);
   const header=page.locator(".school-header");
