@@ -10,7 +10,7 @@ import {
 } from "@madrasty/contracts";
 import { ApiResponseError,requestApi } from "@/api/client";
 import { StartConversation } from "@/features/comms/StartConversation";
-import { AcademicScopeValue } from "@/features/academics/shared";
+import { Icon } from "@/ui/Icon";
 import { useAdminCommand } from "@/api/commands";
 import { dictionary,localizedError } from "@/i18n";
 import { useAccountScope } from "@/ui/AccountScope";
@@ -110,14 +110,14 @@ export function AttendanceHistory({locale,childId,classId,rowId}:{
         else setValidation(dictionary(locale)["error.validation"]);
       }}>
         {guardian&&<TimetableRead locale={locale} result={childOptions}>{(values)=>values.length?<div className="guardian-inline-scope"><GuardianChildMenu locale={locale} choices={values} selected={selectedChild} onSelect={childScope.choose}/></div>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</TimetableRead>}
-        {guardian&&<label>{locale==="ar"?"الفترة":"Zeitraum"}<select value={period} onChange={event=>{
+        {guardian&&<label className="attendance-period-row"><Icon name="calendar"/><span>{locale==="ar"?"الفترة":"Zeitraum"}</span><select value={period} onChange={event=>{
           const mode=event.target.value;applyGuardian({...draft,from:"",to:""},mode);
         }}>
           <option value="current_month">{locale==="ar"?"هذا الشهر":"Dieser Monat"}</option>
           <option value="month">{locale==="ar"?"اختيار شهر":"Monat wählen"}</option>
           <option value="all">{locale==="ar"?"الكل":"Alle"}</option>
           <option value="custom">{locale==="ar"?"فترة مخصصة":"Benutzerdefiniert"}</option>
-        </select></label>}
+        </select><Icon name="chevron"/></label>}
         {guardian&&period==="month"&&<label>{locale==="ar"?"الشهر":"Monat"}<input type="month" value={draft.from.slice(0,7)} onChange={event=>{
           const month=event.target.value;if(!/^\d{4}-\d{2}$/.test(month))return;
           const [year,m]=month.split("-").map(Number);const last=new Date(Date.UTC(year,m,0)).getUTCDate();
@@ -191,11 +191,12 @@ function HistoryRows({locale,child,params,refresh,open,selectedStatus,changeStat
       {child&&page.ownPreliminary.length>0&&<section className="auth-card">
         <h2>{text.preliminary}</h2>
         <ul className="group-list">{page.ownPreliminary.map((entry)=><li className="group-row" key={entry.id}>
-          <bdi dir="ltr">{entry.schoolDate}</bdi>
+          <bdi>{new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeZone:"UTC"}).format(new Date(entry.schoolDate+"T12:00:00Z"))}</bdi>
           <Link className="plain-button" href={`/${locale}/school/children/${child}/excuse?date=${entry.schoolDate}`}>{text.seeExcuse}</Link>
         </li>)}</ul>
       </section>}
       <section className={child ? "auth-card guardian-attendance-history" : "auth-card"}>
+        {child&&<h2 className="attendance-history-heading">{locale==="ar"?"السجل":"Verlauf"}</h2>}
         {!page.entries.length&&<p>{text.empty}</p>}
         {page.entries.length > 0 && <ul className="group-list">{page.entries.map((entry)=><li className="timetable-day" key={entry.id}>
           {(entry.schoolDate.slice(0,7)!==page.entries[page.entries.indexOf(entry)-1]?.schoolDate.slice(0,7))&&child&&<h3>{new Intl.DateTimeFormat(locale,{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(entry.schoolDate+"T12:00:00Z"))}</h3>}
@@ -216,19 +217,19 @@ function AttendanceSummary({locale,summary,selected,change}:{locale:Locale;summa
   const statuses=["present","late","absent_excused","absent_unexcused"] as const;
   const total=statuses.reduce((sum,key)=>sum+summary[key],0);
   const ratio=total?(summary.present+summary.late)/total:0;
-  let start=0;
   const colors=["#25834a","#b7791f","#3475bb","#b84646"];
-  const segments=statuses.map((key,i)=>{const end=start+(total?summary[key]/total*100:0);const part=colors[i]+" "+start+"% "+end+"%";start=end;return part;});
-  return <section className="attendance-summary">
-    <div className="attendance-ring" style={{background:total?"conic-gradient("+segments.join(",")+")":"var(--inset)"}}>
-      <div><strong>{total?new Intl.NumberFormat(locale,{style:"percent",maximumFractionDigits:0}).format(ratio):"–"}</strong><small>{locale==="ar"?"الحضور":"Anwesenheit"}</small></div>
+  return <>
+    <section className="attendance-summary">
+    <div className="attendance-ring">
+      <small>{locale==="ar"?"الحضور":"Anwesenheit"}</small><strong>{total?new Intl.NumberFormat(locale,{style:"percent",maximumFractionDigits:0}).format(ratio):"—"}</strong><small>{new Intl.NumberFormat(locale).format(total)} {locale==="ar"?"أيام مؤكدة":"bestätigte Tage"}</small>
     </div>
     <div className="attendance-summary-counts">
       {statuses.map((status,i)=><button type="button" key={status} aria-pressed={selected===status} onClick={()=>change(selected===status?"":status)}><span className="attendance-dot" style={{background:colors[i]}} aria-hidden="true"/><span>{copy[locale][status]}</span><strong>{new Intl.NumberFormat(locale).format(summary[status])}</strong></button>)}
-      <button type="button" aria-pressed={!selected} onClick={()=>change("")}>{copy[locale].all}</button>
     </div>
     {!total&&<p>{copy[locale].empty}</p>}
-  </section>;
+    </section>
+    <label className="attendance-period-row attendance-status-row"><span>{locale==="ar"?"الحالة":"Status"}</span><select aria-label={copy[locale].status} value={selected} onChange={event=>change(event.target.value)}><option value="">{copy[locale].all}</option>{[...statuses,"cancelled" as const].map(status=><option key={status} value={status}>{copy[locale][status]}</option>)}</select><Icon name="chevron"/></label>
+  </>;
 }
 
 export function RecordHistory({locale,id,revision=0}:{locale:Locale;id:string;revision?:number}){
