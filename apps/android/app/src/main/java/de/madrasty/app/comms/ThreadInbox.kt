@@ -206,18 +206,19 @@ internal fun ThreadScreen(model:IdentityViewModel,id:String,drafts:NativeChatDra
     var changed by remember{mutableStateOf(0)}
     var showDetails by remember(id){mutableStateOf(false)}
     var showContact by remember(id){mutableStateOf(false)}
+    var optionsOpen by remember(id){mutableStateOf(false)}
     val revision=threadRefreshVersion()+changed
     val thread=academicRead("/threads/$id",revision){model.timetableObject(it)}
     BackHandler(onBack=close)
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(12.dp),
         verticalArrangement=Arrangement.spacedBy(8.dp)){
-        if(thread is AsyncState.InitialLoading||thread is AsyncState.Error||thread is AsyncState.Offline||thread is AsyncState.Forbidden)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){ThreadBack(close);InterfaceSettingsAction()}
+        if(thread is AsyncState.InitialLoading||thread is AsyncState.Error||thread is AsyncState.Offline||thread is AsyncState.Forbidden)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){ThreadBack(close)}
         AsyncSurface(thread){value->
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 ThreadBack(close)
                 ThreadAvatar(value)
                 TextButton(onClick={showContact=true},modifier=Modifier.weight(1f)){Column{Text(threadTitle(value),style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=TextOverflow.Ellipsis);Text(stringResource(R.string.chat_contact_view),style=MaterialTheme.typography.labelSmall)}}
-                InterfaceSettingsAction()
+                IconButton(onClick={optionsOpen=!optionsOpen}){Text("⋯",style=MaterialTheme.typography.titleLarge)}
             }
             value.string("inbox")?.let{officeTitles[it]}?.let{
                 if(value.string("contactName")!=null)Text(stringResource(it))
@@ -234,7 +235,7 @@ internal fun ThreadScreen(model:IdentityViewModel,id:String,drafts:NativeChatDra
                     }
                 }
             }
-            Conversation(model,value,Modifier.weight(1f),drafts){changed++}
+            Conversation(model,value,Modifier.weight(1f),drafts,optionsOpen=optionsOpen,closeOptions={optionsOpen=false}){changed++}
         }
     }
 }

@@ -100,10 +100,13 @@ export function ThreadInbox({locale,thread}:{locale:Locale;thread?:string}){
     <div className="comms-inbox-searchbar"><form className="auth-form inbox-search" role="search" onSubmit={(event)=>{event.preventDefault();patch({search});}}>
       <Icon name="search"/>
       <input aria-label={text.search} placeholder={locale==="ar"?"ابحث عن محادثة":"Chats suchen"} type="search" disabled={!interactive} value={search} maxLength={120} onChange={(event)=>setSearch(event.target.value)}/>
-    </form><button type="button" className="comms-icon-button" aria-label={text.refresh} onClick={reload}><Icon name="retry"/></button></div>
+    </form></div>
     <div className="inbox-filter-strip" role="group" aria-label={locale==="ar"?"تصفية المحادثات":"Unterhaltungen filtern"}>
-      {filters.map(filter=><button className="plain-button" type="button" key={filter} aria-pressed={!archived&&selected===filter} onClick={()=>patch({filter,archived:false})}>{filter==="unread"?(locale==="ar"?"غير مقروءة":"Ungelesen"):text.all}</button>)}
       <button className="plain-button" type="button" aria-pressed={archived} onClick={()=>patch({archived:!archived,filter:"all"})}>{text.archived}</button>
+      <details className="comms-publish-menu"><summary className="comms-icon-button" aria-label={locale==="ar"?"تصفية المحادثات":"Unterhaltungen filtern"}><Icon name="more"/></summary><div className="comms-publish-menu-items">
+        {filters.map(filter=><button className="plain-button" type="button" key={filter} aria-pressed={!archived&&selected===filter} onClick={event=>{patch({filter,archived:false});event.currentTarget.closest("details")?.removeAttribute("open");}}>{filter==="unread"?(locale==="ar"?"غير مقروءة":"Ungelesen"):text.all}</button>)}
+        <button type="button" className="plain-button" onClick={event=>{reload();event.currentTarget.closest("details")?.removeAttribute("open");}}>{text.refresh}</button>
+      </div></details>
     </div>
     <AcademicPageItems locale={locale} page={list} emptyMessage={term ? undefined : archived ? (locale==="ar"?"مفيش محادثات في الأرشيف.":"Keine archivierten Unterhaltungen.") : (locale==="ar"?"مفيش محادثات هنا. افتح دليل التواصل لبدء محادثة.":"Keine Unterhaltungen hier. Öffnen Sie das Kontaktverzeichnis, um eine zu beginnen.")}>{(rows)=><ul className="group-list">{rows.map(item=><ThreadRow key={item.id} locale={locale} item={item} current={thread===item.id} href={`${root}?${withInboxThread(routeParams,item.id).toString()}`} changed={reload}/>)}</ul>}</AcademicPageItems>
   </section>;

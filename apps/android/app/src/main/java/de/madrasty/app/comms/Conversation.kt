@@ -98,7 +98,7 @@ internal class NativeChatDrafts {
     fun acknowledge(id:String,requestId:String){if(drafts[id]?.requestId==requestId)drafts.remove(id)}
 }
 @Composable
-internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Modifier=Modifier,drafts:NativeChatDrafts,changed:()->Unit){
+internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Modifier=Modifier,drafts:NativeChatDrafts,optionsOpen:Boolean=false,closeOptions:()->Unit={},changed:()->Unit){
     val id=thread.getString("id")
     val path="/threads/$id"
     val restored=remember(id){drafts.read(id)}
@@ -158,11 +158,9 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
         return
     }
     val failed=outgoing?.pending==false
-    var optionsOpen by remember(id){mutableStateOf(false)}
     var mediaOpen by remember(id){mutableStateOf(false)}
     if(mediaOpen)SharedChatMediaDialog(model,id,{mediaOpen=false},{mediaOpen=false;deny()})
     Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
-    TextButton(onClick={optionsOpen=!optionsOpen}){Text(stringResource(R.string.chat_search_thread)+" · ⋯")}
     if(optionsOpen){
     Column(Modifier.heightIn(max=150.dp).verticalScroll(rememberScrollState())){
     Submit(true,if(archived)R.string.chat_restore else R.string.chat_archive,success=null){
@@ -187,7 +185,7 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
             pinned=result.getBoolean("pinned");muted=result.getBoolean("muted");changed()
         }catch(error:HttpFailure){if(error.denied)deny();throw error}
     }
-    TextButton(onClick={mediaOpen=true;optionsOpen=false}){Text(stringResource(R.string.chat_shared_media))}
+    TextButton(onClick={mediaOpen=true;closeOptions()}){Text(stringResource(R.string.chat_shared_media))}
     if(archived)Text(stringResource(R.string.chat_archived))
     Field(R.string.chat_search_thread,search){search=it.take(120)}
     TextButton(onClick={term=search.trim()}){Text(stringResource(R.string.staff_search))}
