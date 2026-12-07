@@ -965,8 +965,14 @@ class AuthenticatedJourneyTest {
             assertEquals(media.getString("id"),voice.getJSONArray("attachments").getJSONObject(0).getString("id"))
             val name=read(root).getString("contactName")
             openContact(name)
+            val bytes=runBlocking(Dispatchers.Main.immediate){model.schoolPrivateMedia(root+"/media/"+media.getString("id"),"audio/wav",10*1024*1024)}
+            assertEquals(media.getInt("bytes"),bytes.size)
+            assertEquals("RIFF",String(bytes.copyOfRange(0,4),Charsets.US_ASCII))
             clickText("Sprachnachricht öffnen")
-            textNode("Audio abspielen").assertIsDisplayed()
+            try{textNode("Audio abspielen").assertIsDisplayed()}catch(problem:Throwable){
+                captureProfile("teacher-de-dark-voice-read-failure")
+                throw problem
+            }
             captureProfile("teacher-de-dark-voice-received")
             clickText("Audio abspielen")
             textNode("Audio stoppen").assertIsDisplayed()

@@ -168,7 +168,15 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
   }
   function resumeRecording(){if(mic!=="paused"||!capture.current)return;clearPausedPreview();capture.current.resume();setMic("recording");}
   function cancelRecording(){
-    clearPausedPreview();setWave([]);generation.current++;capture.current?.close();capture.current=undefined;finishing.current=false;setMic("idle");onBusy(false);
+    clearPausedPreview();setWave([]);
+    const version=++generation.current,recorder=capture.current;
+    finishing.current=true;setMic("finishing");
+    // WebKit can reject a new AudioContext while the prior one is still closing.
+    // Keep the new microphone action unavailable until real teardown resolves.
+    void (recorder?.close()??Promise.resolve()).finally(()=>{
+      if(capture.current===recorder){capture.current=undefined;finishing.current=false;}
+      if(alive.current&&generation.current===version){setMic("idle");onBusy(false);}
+    });
   }
   function discard(){
     generation.current++;upload.current?.abort();upload.current=undefined;

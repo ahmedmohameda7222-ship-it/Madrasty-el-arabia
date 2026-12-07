@@ -199,22 +199,25 @@ test("guardian finance starts in Kinder and retains canonical tab through direct
     await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     await page.setViewportSize({width:393,height:852});
     const selected=page.locator(".school-nav [aria-current=page]");
+    if(!performanceProduction){
+      // Warm all real destinations before opening the source page. Cold dev
+      // HMR has independently interrupted this initial tab click; production
+      // retains its cold 5s navigation gate.
+      for(const path of ["/de/school/children","/de/school/more/finance-reports","/de/school/more/invoices"]){
+        const warm=await context.newPage();
+        try{await warm.goto(path,{waitUntil:"domcontentloaded"});await expect(warm.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/,{timeout:20000});}finally{await warm.close();}
+      }
+    }
     await page.goto("/de/school/more");
     await expect(page.getByRole("heading",{name:"Einstellungen",exact:true})).toBeVisible();
     await expect(page.getByRole("link",{name:"Finanzen",exact:true})).toHaveCount(0);
     await expect(selected).toHaveAttribute("aria-label","Einstellungen");
-    await page.locator(".school-nav").getByRole("link",{name:"Kinder",exact:true}).click();
+    const kinder=page.locator(".school-nav").getByRole("link",{name:"Kinder",exact:true});
+    await expect(kinder).toHaveAttribute("href","/de/school/children");
+    if(!performanceProduction)await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/);
+    await kinder.click();
     await expect(page).toHaveURL(/\/de\/school\/children(?:\?|$)/);
     const entry=page.getByRole("link",{name:"Finanzen",exact:true});
-    if(!performanceProduction){
-      // Compile the actual destination routes before measuring a real single tap.
-      // Production acceptance retains cold navigation and the five-second bound.
-      for(const path of ["/de/school/more/finance-reports","/de/school/more/invoices"]){
-        const warm=await context.newPage();
-        try{await warm.goto(path,{waitUntil:"domcontentloaded"});await expect(warm.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/,{timeout:20000});}finally{await warm.close();}
-      }
-      await page.reload();
-    }
     await expect(entry).toHaveCount(1,{timeout:30_000});
     await expect(entry).toHaveAttribute("href",/\/more\/finance-reports\?returnChild=[^&]+$/);
     const area=page.locator(".school-content");

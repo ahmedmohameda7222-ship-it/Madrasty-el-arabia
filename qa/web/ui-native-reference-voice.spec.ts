@@ -66,20 +66,27 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
       await page.evaluate(()=>{
         const state={opened:0,stopped:0};
         const trace:string[]=[];
+        let sourceClosing:Promise<void>=Promise.resolve();
         Object.defineProperty(window,"__qaVoiceTrace",{value:trace,configurable:true});
         const note=(stage:string,problem:unknown)=>trace.push(stage+":"+(problem instanceof Error?problem.name+" "+problem.message:String(problem)));
         Object.defineProperty(window,"__qaControlledMic",{value:state,configurable:true});
         Object.defineProperty(navigator.mediaDevices,"getUserMedia",{configurable:true,value:async()=>{
           try{
           const source=new AudioContext(),oscillator=source.createOscillator(),gain=source.createGain(),sink=source.createMediaStreamDestination();
+          trace.push("controlled source created:"+source.state);
           oscillator.frequency.value=440;gain.gain.value=.18;
           oscillator.connect(gain).connect(sink);oscillator.start();await source.resume();state.opened++;
           for(const track of sink.stream.getTracks()){
-            const stop=track.stop.bind(track);track.stop=()=>{stop();state.stopped++;oscillator.stop();void source.close();};
+            const stop=track.stop.bind(track);track.stop=()=>{stop();state.stopped++;oscillator.stop();sourceClosing=source.close().then(()=>{trace.push("controlled source closed");},problem=>note("controlled source close",problem));};
           }
           trace.push("controlled microphone opened");return sink.stream;
           }catch(problem){note("controlled microphone",problem);throw problem;}
         }});
+        Object.defineProperty(window,"__qaVoiceSourceClosed",{value:()=>sourceClosing,configurable:true});
+        // Trace the real browser pipeline; do not mock AudioContext/worklet behavior.
+        const resume=AudioContext.prototype.resume,addModule=AudioWorklet.prototype.addModule;
+        AudioContext.prototype.resume=async function(){try{await resume.call(this);trace.push("context resumed");}catch(problem){note("context resume",problem);throw problem;}};
+        AudioWorklet.prototype.addModule=async function(...args:Parameters<AudioWorklet["addModule"]>){try{await addModule.apply(this,args);trace.push("worklet module loaded");}catch(problem){note("worklet module",problem);throw problem;}};
       });
       await mic.click();
       const recorder=composer.locator(".comms-recording-panel");
@@ -114,8 +121,9 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
       await expect.poll(()=>page.evaluate(()=>Reflect.get(window,"__qaControlledMic"))).toEqual({opened:1,stopped:1});
       if(httpsDelivery&&recipientToken){
         const prior=chatMessage.array().parse((await fixtureApi(apiSchool,root+"/messages?mediaOnly=true&limit=100",{token,persona:"guardian"})).payload.data);
+        await page.evaluate(()=>Reflect.get(window,"__qaVoiceSourceClosed")());
         await mic.click();
-        await expect(recorder).toHaveAttribute("data-recording-state","recording",{timeout:30000});
+        try{await expect(recorder).toHaveAttribute("data-recording-state","recording",{timeout:30000});}catch(problem){console.error("VOICE_RESTART_DIAGNOSTICS",await page.evaluate(()=>({trace:Reflect.get(window,"__qaVoiceTrace"),state:Reflect.get(window,"__qaControlledMic"),alert:document.querySelector(".comms-composer [role=alert]")?.textContent})));throw problem;}
         await expect.poll(()=>recorder.locator(".chat-voice-wave span").count()).toBeGreaterThan(0);
         await page.waitForTimeout(1200);
         await recorder.getByRole("button",{name:"Pause",exact:true}).click();

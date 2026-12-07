@@ -57,8 +57,9 @@ export function voiceCapture(onLimit:()=>void){
   let frames:Float32Array[]=[];
   const peaks:number[]=[];
   const limit=Math.floor(context.sampleRate*voiceMaxMilliseconds/1000);
-  const close=()=>{
-    if(stopped)return;
+  let closing:Promise<void>|undefined;
+  const close=():Promise<void>=>{
+    if(closing)return closing;
     stopped=true;
     stream?.getTracks().forEach((track)=>track.stop());
     source?.disconnect();
@@ -66,7 +67,8 @@ export function voiceCapture(onLimit:()=>void){
     worklet?.port.close();
     frames=[];
     acks.cancel();
-    void context.close().catch(()=>undefined);
+    closing=context.close().catch(()=>undefined);
+    return closing;
   };
   const start=async()=>{
     const resume=context.resume();
@@ -94,7 +96,7 @@ export function voiceCapture(onLimit:()=>void){
       };
       source.connect(worklet).connect(mute).connect(context.destination);
       for(const track of stream.getAudioTracks())track.addEventListener("ended",()=>{if(!stopped)onLimit();},{once:true});
-    }catch(error){close();throw error;}
+    }catch(error){await close();throw error;}
   };
   const finish=async()=>{
     if(!worklet||stopped)throw new Error("recording unavailable");
@@ -102,7 +104,7 @@ export function voiceCapture(onLimit:()=>void){
       if(!limitReached)await acks.wait("finished",()=>worklet!.port.postMessage("finish"));
       if(stopped)throw new Error("recording cancelled");
       return encodeVoice(frames,count,context.sampleRate);
-    }finally{close();}
+    }finally{await close();}
   };
   const pause=async()=>{
     if(stopped||!worklet)throw new Error("recording unavailable");
