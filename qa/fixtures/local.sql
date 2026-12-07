@@ -125,6 +125,7 @@ begin
   delete from app.inbox_grant where account_id in (select account_id from qa.actor where run_id = run);
   delete from app.mfa_challenge where session_id in (select provider_session_id from app.session_binding
     where account_id in (select account_id from qa.actor where run_id = run));
+  delete from app.session_cutoff where account_id in (select account_id from qa.actor where run_id = run);
   delete from app.session_binding where account_id in (select account_id from qa.actor where run_id = run);
   delete from app.persona_grant where account_id in (select account_id from qa.actor where run_id = run);
   return query with fixtures as (delete from qa.actor where run_id = run returning account_id)

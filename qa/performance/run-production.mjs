@@ -107,6 +107,21 @@ try{
       await run("pnpm",["qa:web","--project="+browser,"--timeout=120000","ui-guardian-native-home.spec.ts","ui-guardian-children.spec.ts","--grep","Parent home keeps the whole identity|Multi-child parent Home|guardian report link remains usable"]);
     }
     verifyApplicationTls();
+    // Real production-mode account acceptance is additional, never a
+    // replacement for the development suite or the baseline benchmarks.
+    if(process.env.QA_UNIFIED_PROFILE_ACCEPTANCE==="1"){
+      const failures=[];
+      for(const browser of ["chromium","webkit"]){
+        try{
+          await run("pnpm",["qa:web","--project="+browser,"ui-account-profile.spec.ts","--grep","header opens read-only own profile|server rendered profile never offers|guardian edits the selected second child"]);
+        }catch(error){failures.push(new Error(browser+" production profile acceptance failed",{cause:error}));}
+        try{
+          await run("pnpm",["qa:web","--project="+browser,"ui-admin-oversight.spec.ts","ui-work-queues-ready.spec.ts","--grep","Admin can open the monitoring dashboard directly|configured administrator sees scoped queue counts"]);
+        }catch(error){failures.push(new Error(browser+" production admin navigation failed",{cause:error}));}
+      }
+      verifyApplicationTls();
+      if(failures.length)throw new AggregateError(failures,"Production profile acceptance failed");
+    }
   }
 }finally{
   if(next?.pid){try{process.kill(-next.pid,"SIGTERM");}catch{ /* Already stopped. */ }}

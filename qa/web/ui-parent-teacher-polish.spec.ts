@@ -58,8 +58,8 @@ test("Parent iPhone nav floats clear of the last action and keeps all tabs opera
       expect(bounds.height).toBeGreaterThanOrEqual(44);
     }
 
-    await navigation.getByRole("link", { name: "Mehr" }).click();
-    await expect(page.getByRole("heading", { name: "Mehr", exact: true })).toBeVisible();
+    await navigation.getByRole("link", { name: "Einstellungen" }).click();
+    await expect(page.getByRole("heading", { name: "Einstellungen", exact: true })).toBeVisible();
     await navigation.getByRole("link", { name: "Kinder" }).click();
     await expect(page).toHaveURL(/\/de\/school\/children(?:\?|$)/, { timeout: 20_000 });
     await expect(actions.last()).toBeInViewport({ timeout: 15_000 });
@@ -135,7 +135,7 @@ test("Parent iPhone integrates child scope and uses a contextual back control", 
       await expect(page.locator(".guardian-academic-list :is(.group-list, [data-async-state=empty])")).toBeVisible({ timeout: 25_000 });
       const back = page.locator(".school-header-context .more-back-link");
       await expect(back).toBeVisible();
-      await expect(back).toHaveAttribute("href", "/de/school/more");
+      await expect(back).toHaveAttribute("href", "/de/school/children");
       await expect(page.locator(".school-content > .shell-context-back")).toBeHidden();
       const bounds = (await back.boundingBox())!;
       expect(bounds.height).toBeGreaterThanOrEqual(44);
@@ -146,7 +146,7 @@ test("Parent iPhone integrates child scope and uses a contextual back control", 
         await page.screenshot({ path: `${directory}/homework-context-${width}-after.png`, animations: "disabled" });
       }
       await back.click();
-      await expect(page).toHaveURL(/\/de\/school\/more(?:\?|$)/);
+      await expect(page).toHaveURL(/\/de\/school\/children(?:\?|$)/);
     }
   } finally { await school.close(); }
 });

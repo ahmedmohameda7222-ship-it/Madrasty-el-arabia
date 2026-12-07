@@ -47,7 +47,7 @@ const attendanceSource=readFileSync(new URL("../apps/web/public/offline/attendan
 async function renderWithoutScope(){
   const children=[], handlers=new Map(), transitions=[];
   const root={replaceChildren(...nodes){children.splice(0,children.length,...nodes);},append(...nodes){children.push(...nodes);}};
-  const makeNode=tag=>({tag,textContent:"",addEventListener(name,fn){this[name]=fn;}});
+  const makeNode=tag=>({tag,textContent:"",children:[],addEventListener(name,fn){this[name]=fn;},replaceChildren(...nodes){this.children=nodes;},append(...nodes){this.children.push(...nodes);}});
   const document={cookie:"madrasty-ui-locale=de",documentElement:{},getElementById:()=>root,querySelector:()=>null,createElement:makeNode,addEventListener(){}};
   const location={pathname:"/ar/school/attendance",reload(){transitions.push("reload");},replace(path){transitions.push(path);}};
   vm.runInNewContext(attendanceSource,{document,location,offlineLocale,offlineHome,activeAttendanceScope:async()=>null,window:{addEventListener:(name,fn)=>handlers.set(name,fn)},clearTimeout,setTimeout});
@@ -78,4 +78,17 @@ test("every authenticated standalone school shell receives the verified session 
   }
   const shell=readFileSync(new URL("../apps/web/src/ui/Shell.tsx",import.meta.url),"utf8");
   assert.match(shell,/actor:\s*AccountPartition\s*&\s*\{\s*expiresAt:\s*string\s*\}/);
+});
+
+test("offline Home remains the same control through pageshow refresh and wins over a later reconnect",async()=>{
+  const ui=await renderWithoutScope();
+  const home=ui.children.find(node=>node.tag==="button"&&node.textContent==="Zur Startseite");
+  assert.ok(home);
+  ui.handlers.get("pageshow")({persisted:false});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(ui.children.find(node=>node.textContent==="Zur Startseite"),home,"refresh must not detach the navigation control");
+  home.click();
+  ui.handlers.get("online")();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(ui.transitions,["/de/school/home"],"a reconnect must not override explicit Home");
 });

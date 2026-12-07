@@ -78,6 +78,9 @@ test("revoking a family link immediately removes both the existing session's lis
     assert.equal(link.state, "approved");
     const detail = `/me/children/${ids.ahmed}`;
     await fixtureApi(school, detail, { token: guardian });
+    const accountProfile=(await fixtureApi(school,"/account/profile",{token:guardian})).payload.data;
+    const beforeChild=accountProfile.children.find((child:{id:string})=>child.id===ids.ahmed);
+    assert.ok(beforeChild,"approved link must be visible in own profile");
     const excusePath = `/children/${ids.ahmed}/attendance/excuses`;
     const excuse = {
       method: "POST", token: guardian, persona: "guardian", key: `${school.run}.pre-revocation-excuse`,
@@ -93,6 +96,10 @@ test("revoking a family link immediately removes both the existing session's lis
     await fixtureApi(school, excusePath, { ...excuse, status: 404 });
     const childList = await fixtureApi(school, "/me/children", { token: guardian });
     assert.deepEqual(childList.payload.data, []);
+    const afterProfile=(await fixtureApi(school,"/account/profile",{token:guardian})).payload.data;
+    assert.deepEqual(afterProfile.children,[]);
+    await fixtureApi(school,"/account/profile",{token:guardian,persona:"guardian",method:"PATCH",key:school.run+".revoked-profile-write",
+      body:{kind:"child",id:beforeChild.id,revision:beforeChild.revision,displayName:beforeChild.displayName,birthDate:beforeChild.birthDate},status:404});
     const other = await school.bearer("guardian-de", "guardian");
     await fixtureApi(school, detail, { token: other });
   } finally {

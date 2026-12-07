@@ -1,0 +1,16 @@
+<resources>
+    <string name="password_current">Aktuelles Passwort</string>
+    <string name="password_new">Neues Passwort</string>
+    <string name="password_repeat">Neues Passwort bestätigen</string>
+    <string name="password_change">Passwort ändern</string>
+    <string name="password_change_notice">Nach der Änderung melden Sie sich erneut an. Nicht gesendete Entwürfe können verloren gehen.</string>
+    <string name="password_change_failed">Passwort konnte nicht geändert werden. Prüfen Sie die Angaben und versuchen Sie es erneut.</string>
+    <string name="nav_settings">Einstellungen</string>
+    <string name="nav_settings_compact">Einst.</string>
+    <string name="profile_edit">Bearbeiten</string>
+    <string name="profile_missing">Nicht angegeben</string>
+    <string name="profile_family_finance">Familienangelegenheiten</string>
+    <string name="email_change_notice">Bestätigen Sie die bisherige und die neue E-Mail-Adresse.</string>
+    <string name="email_change_pending">Änderung angefordert. Bestätigen Sie den Link in beiden Postfächern.</string>
+    <string name="password_changed_signin">Bitte melden Sie sich mit Ihrem neuen Passwort an.</string>
+</resources>

@@ -1,5 +1,6 @@
 export type BackContext = {
   locale: "ar" | "de";
+  guardianFallback?: boolean;
   child?: string;
   schoolClass?: { year: string; id: string };
   communication?: "chat" | "feed" | "calendar";
@@ -9,6 +10,7 @@ export function contextualBack(context: BackContext, search: Pick<URLSearchParam
   const {locale, child, schoolClass, communication}=context;
   const base=`/${locale}/school`;
   if(child)return {kind:"child" as const,href:`${base}/children?child=${child}`};
+  if(search.get("returnFamily")==="1")return {kind:"family" as const,href:`${base}/children`};
   if(communication) {
     const params=new URLSearchParams();
     if(communication==="calendar") {
@@ -20,5 +22,22 @@ export function contextualBack(context: BackContext, search: Pick<URLSearchParam
     return {kind:communication==="calendar"?"calendar" as const:"communication" as const,href:`${base}/${communication==="calendar"?"calendar":"messages"}${params.size?"?"+params:""}`};
   }
   if(schoolClass)return {kind:"class" as const,href:`${base}/more/classes?year=${schoolClass.year}&class=${schoolClass.id}`};
+  if(context.guardianFallback)return {kind:"family" as const,href:`${base}/children`};
   return {kind:"more" as const,href:`${base}/more`};
+}
+
+const returnKeys=new Set(["asOf","guardian","student","link","child","class","date","thread","section","month","day","classId","view","item","add","batchId","invite","year","returnChild","returnFamily","returnToClass","id","period","receipt","status","q","from","notice","page","fromFamily","studentQuery","guardianQuery","family","returnStudent"]);
+/** Only same-school authenticated routes; never return to auth, callback or an external URL. */
+export function profileReturn(locale:"ar"|"de",value:string|null):string{
+ const home=`/${locale}/school/home`;
+ if(!value||value.length>2400||!/^\/(ar|de)\/(school\/[a-zA-Z0-9/-]+|directory|staff\/(access|invitations))(?:\?|$)/.test(value))return home;
+ try{
+  const url=new URL(value,"https://school.invalid");
+  if(url.origin!=="https://school.invalid"||url.hash||url.pathname.includes("//")||value.includes("\\"))return home;
+  const path=url.pathname.replace(/^\/(ar|de)\//,`/${locale}/`);
+  if(!/^\/(ar|de)\/(school\/[a-zA-Z0-9/-]+|directory|staff\/(access|invitations))$/.test(path))return home;
+  const params=new URLSearchParams();
+  for(const [key,val] of url.searchParams)if(returnKeys.has(key)&&val.length<=256)params.append(key,val);
+  return path+(params.size?"?"+params:"");
+ }catch{return home}
 }

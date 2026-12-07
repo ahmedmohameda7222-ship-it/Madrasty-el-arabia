@@ -15,6 +15,15 @@ for(const scenario of [
       await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
       await page.setViewportSize({width:scenario.width,height:844});
       await page.goto("/"+scenario.locale+"/school/"+scenario.route);
+      await expect(page.locator(".school-header .account-profile-action")).toBeVisible();
+      await expect(page.locator(".school-header .app-settings-trigger")).toHaveCount(0);
+      await page.goto("/"+scenario.locale+"/school/more");
+      await expect(page.getByRole("heading",{name:scenario.locale==="ar"?"الإعدادات":"Einstellungen",exact:true})).toBeVisible();
+      await expect(page.getByRole("heading",{name:scenario.locale==="ar"?"لغة التطبيق":"App-Sprache",exact:true})).toBeVisible();
+      // Preserve the actual modal accessibility contract on the public sign-in surface,
+      // where the language selector remains available before authentication.
+      await context.clearCookies();
+      await page.goto("/"+scenario.locale+"/account/sign-in");
       const trigger=page.getByRole("button",{name:scenario.locale==="ar"?"إعدادات التطبيق":"App-Einstellungen",exact:true});
       await expect(trigger).toBeVisible({timeout:30_000});
       const dialog=page.locator("dialog.scope-sheet.app-settings-sheet");
@@ -68,7 +77,7 @@ for(const scenario of [
       await expect(dialog).toBeHidden();
       await expect(trigger).toBeFocused();
       await expect(page.locator("html")).toHaveAttribute("dir",scenario.locale==="ar"?"rtl":"ltr");
-      await expect(page).toHaveURL(`/${scenario.locale}/school/${scenario.route}`);
+      await expect(page).toHaveURL(`/${scenario.locale}/account/sign-in`);
     }finally{await school.close();}
   });
 }

@@ -51,7 +51,8 @@ test("direct chat presents sent and received bubbles and compact actions", async
     expect(layout.target).toBeGreaterThanOrEqual(44);
     await expect(page.locator(".comms-composer textarea")).toBeVisible();
     await expect(page.locator(".school-nav")).toBeHidden();
-    await expect(page.locator(".school-header").getByRole("button",{name:"App-Einstellungen"})).toBeVisible();
+    await expect(page.locator(".school-header").getByRole("link",{name:"Profil",exact:true})).toBeVisible();
+    await expect(page.locator(".school-header").getByRole("button",{name:"App-Einstellungen",exact:true})).toHaveCount(0);
     const area=page.locator(".comms-message-area");
     const composer=page.locator(".comms-composer");
     expect((await area.boundingBox())!.height,"timeline uses remaining screen").toBeGreaterThan(460);
@@ -387,6 +388,19 @@ test("mobile chat composer keeps media actions collapsed until requested",async(
       await expect(input).toHaveValue("QA unsent draft");
       for(const action of scenario.actions)await expect(composer.getByRole("button",{name:action,exact:true})).toBeHidden();
       expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+      const threadPath="/"+scenario.locale+"/school/messages?thread="+thread;
+      const profileEntry=page.locator(".school-header .account-profile-action");
+      await expect(profileEntry).toHaveCount(1);
+      expect(new URL((await profileEntry.getAttribute("href"))!,localOrigin).searchParams.get("returnTo")).toBe(threadPath);
+      await page.evaluate(()=>Object.defineProperty(window,"__qaProfileDraftDocument",{value:"same-document",configurable:true}));
+      await profileEntry.click();
+      await expect(page).toHaveURL(/\/account\/profile\?/, {timeout:30000});
+      expect(await page.evaluate(()=>(window as Window & {__qaProfileDraftDocument?:string}).__qaProfileDraftDocument)).toBe("same-document");
+      const back=page.locator(".school-header a.more-back-link:visible, #school-content a.more-back-link:visible").first();
+      await expect(back).toHaveAttribute("href",threadPath);
+      await back.click();
+      await expect(page).toHaveURL(new URL(threadPath,localOrigin).href,{timeout:30000});
+      await expect(input).toHaveValue("QA unsent draft");
       } finally { await page.close(); }
     }
   }finally{await school.close();}
@@ -595,7 +609,8 @@ test("first-contact attachment preserves typed text and opens the actual compose
     await expect(page.locator(".comms-first-contact")).toBeVisible();
     const firstComposer=page.locator(".comms-directory[data-compose=true] .comms-composer");
     await expect(page.locator(".school-nav")).toBeHidden();
-    await expect(page.locator(".school-header").getByRole("button",{name:"App-Einstellungen"})).toBeVisible();
+    await expect(page.locator(".school-header").getByRole("link",{name:"Profil",exact:true})).toBeVisible();
+    await expect(page.locator(".school-header").getByRole("button",{name:"App-Einstellungen",exact:true})).toHaveCount(0);
     await expect(page.getByRole("button",{name:"Zurück zu Personen",exact:true})).toBeVisible();
     for(const height of [844,480]){
       await page.setViewportSize({width:390,height});

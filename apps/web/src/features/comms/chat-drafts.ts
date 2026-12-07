@@ -15,6 +15,7 @@ export function createChatDraftStore(){
   return {
     activate(actor:Partition){const next=key(actor);if(next!==active){records.clear();active=next;}},
     clear(){records.clear();active=undefined;},
+    hasPending(actor:Partition){return owns(actor)&&records.size>0;},
     read(actor:Partition,thread:string){return owns(actor)?records.get(thread):undefined;},
     write(actor:Partition,thread:string,draft:ChatDraft){
       if(!owns(actor))return;

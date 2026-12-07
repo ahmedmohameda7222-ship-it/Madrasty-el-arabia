@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {contextualBack} from "../../apps/web/src/ui/contextual-back";
+import {contextualBack,profileReturn} from "../../apps/web/src/ui/contextual-back";
 
 test("explicit child profile context takes precedence over communication destination",()=>{
   assert.deepEqual(contextualBack({locale:"de",child:"child-one",communication:"feed"},new URLSearchParams()),{
@@ -20,4 +20,14 @@ test("class and ordinary More destinations remain contextual",()=>{
     kind:"class",href:"/ar/school/more/classes?year=year-one&class=class-one",
   });
   assert.deepEqual(contextualBack({locale:"de"},new URLSearchParams()),{kind:"more",href:"/de/school/more"});
+});
+
+test("family finance returns to unfiltered children and profile returns are restricted",()=>{
+ assert.deepEqual(contextualBack({locale:"de"},new URLSearchParams("returnFamily=1")),{kind:"family",href:"/de/school/children"});
+ assert.equal(profileReturn("de","/ar/school/more/invoices?student=child&returnChild=child&token=secret"),"/de/school/more/invoices?student=child&returnChild=child");
+ for(const bad of ["https://evil.invalid","//evil.invalid","/de/account/sign-in","/de/school/../account/sign-in","/de/school/home#token"])assert.equal(profileReturn("de",bad),"/de/school/home");
+});
+
+test("profile back preserves family selection without accepting credential queries",()=>{
+ assert.equal(profileReturn("de","/ar/school/more/families?family=f&studentQuery=Ali&token=secret"),"/de/school/more/families?family=f&studentQuery=Ali");
 });

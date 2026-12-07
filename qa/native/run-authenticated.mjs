@@ -87,7 +87,11 @@ try{
   for(const port of [4301,55425]){
     command("adb",["reverse","tcp:"+port,"tcp:"+port]);forwarded.push(port);
   }
-  console.log("Verified native HTTPS configuration; running real Android Auth and Compose tests");
+  const width=Number(process.env.QA_NATIVE_WIDTH_DP??390);
+  assert.ok([320,390].includes(width),"Expected supported native QA viewport");
+  assert.match(command("adb",["shell","wm","size"]),new RegExp("Override size: "+width*2+"x1688(?:\\s|$)"),"Native QA viewport width not applied");
+  assert.match(command("adb",["shell","wm","density"]),/Override density: 320(?:\s|$)/,"Native QA density not applied");
+  console.log("Verified native HTTPS configuration and "+width+"dp viewport; running real Android Auth and Compose tests");
   let instrumentationFailure;
   try {
   await run("bash",["apps/android/gradlew","-p","apps/android",":app:connectedDebugAndroidTest",
@@ -102,14 +106,24 @@ try{
   const xml=readFileSync(join(reports,xmlFiles[0]),"utf8");
   const suite=xml.match(/<testsuites\b[^>]*>/)?.[0]??"";
   const attr=(name)=>suite.match(new RegExp(name+'="(\\d+)"'))?.[1];
-  assert.equal(attr("tests"),"8","All eight native journeys must execute");
+  assert.equal(attr("tests"),"9","All nine native journeys must execute");
   for(const name of ["failures","errors","skipped"])assert.equal(attr(name),"0",name);
   const names=[...xml.matchAll(/<testcase\b[^>]*name="([^"]+)" classname="de\.madrasty\.app\.qa\.AuthenticatedJourneyTest"/g)].map(match=>match[1]).sort();
-  assert.deepEqual(names,["encryptedRestoreAndConcealedChildScope","germanLoginChildReportBackAndLogoutUseRealApis","rootAndDelegatedAdminRequireRealMfaAndDifferentManagementAuthority","teacherAndDualPersonaUseActualScopedSessions","nativeAttendanceExcuseAndApprovalPersistAcrossRoles","nativeFinancePaymentPersistsAndPayerReadsReceipt","nativeCalendarDraftExitAndPublicationPersistAcrossRoles","supervisorAttendanceShowsOnlyApprovedRecordsAndNoPrivateActions"].sort());
-  console.log("Verified 8/8 real authenticated Android journeys");
+  assert.deepEqual(names,["nativeRoleProfileVisualMatrix","encryptedRestoreAndConcealedChildScope","germanLoginChildReportBackAndLogoutUseRealApis","rootAndDelegatedAdminRequireRealMfaAndDifferentManagementAuthority","teacherAndDualPersonaUseActualScopedSessions","nativeAttendanceExcuseAndApprovalPersistAcrossRoles","nativeFinancePaymentPersistsAndPayerReadsReceipt","nativeCalendarDraftExitAndPublicationPersistAcrossRoles","supervisorAttendanceShowsOnlyApprovedRecordsAndNoPrivateActions"].sort());
+  console.log("Verified 9/9 real authenticated Android journeys");
   } catch(error) {
     instrumentationFailure=error;
     console.error("Native instrumentation or exact result gate failed; independent media acceptance will still execute.");
+    try{console.error(command("adb",["logcat","-d","-s","MadrastyNativeQA:E","*:S"]));}catch{/* Emulator may already be gone. */}
+  }
+  // Preserve partial PNG evidence on failure; never count a failed run as passed.
+  try {
+    mkdirSync("qa-artifacts/native-account",{recursive:true});
+    command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
+    assert.ok(readdirSync("qa-artifacts/native-account").filter(name=>name.endsWith(".png")).length>=85,"Expected real account screenshots across three roles, two languages and two themes");
+  } catch(error) {
+    if(!instrumentationFailure) instrumentationFailure=error;
+    else console.error("Partial native account screenshots could not be collected: "+error.message);
   }
   // Both independent acceptance gates must execute and both must pass.
   let mediaFailure;

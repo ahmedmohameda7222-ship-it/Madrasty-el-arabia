@@ -11,6 +11,7 @@ additional_redirect_urls = [
   "https://madrastyelarabia.vercel.app/ar/account/security/recover",
   "https://madrastyelarabia.vercel.app/de/account/security/recover",
   "https://madrastyelarabia.vercel.app/ar/account/security/email",
+  "https://madrastyelarabia.vercel.app/de/account/security/email",
   "https://madrastyelarabia.vercel.app/auth/android/callback",
 ]
 enable_signup = false

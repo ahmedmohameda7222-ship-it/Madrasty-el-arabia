@@ -1,4 +1,4 @@
-const attendanceShellCache = "madrasty-attendance-shell-v3";
+const attendanceShellCache = "madrasty-attendance-shell-v4";
 const attendanceShell = "/offline/attendance.html";
 const connectionShell = "/offline/connection.html";
 const publicAssets = [attendanceShell,connectionShell,"/offline/connection.mjs","/offline/recovery.mjs","/offline/attendance.css","/offline/attendance.mjs","/attendance-vault.mjs","/school-192.png"];

@@ -32,7 +32,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.BuildConfig
 import de.madrasty.app.R
@@ -97,9 +96,7 @@ fun InvitationLanding(model: IdentityViewModel, uri: Uri, close: () -> Unit) {
 
 @Composable
 private fun PasswordInput(label: Int, value: String, change: (String) -> Unit) {
-    OutlinedTextField(value, change, singleLine = true, modifier = Modifier.fillMaxWidth(),
-        label = { Text(stringResource(label)) }, visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+    PasswordField(value,change,label)
 }
 
 private val validity = mapOf("pending" to R.string.invite_pending, "expired" to R.string.invite_expired,

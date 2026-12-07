@@ -335,7 +335,7 @@ export function Children({ locale, initialChild }: { locale: Locale; initialChil
     return () => window.removeEventListener("focus", onFocus);
   }, [available.retry]);
   const selected = available.data?.find(({ id }) => id === chosen) ?? (!chosen ? available.data?.[0] : undefined);
-  return <AsyncSurface locale={locale} state={available.error
+  return <><AsyncSurface locale={locale} state={available.error
     ? { kind: "error", retry: available.retry, message: errorText(locale, available.error) }
     : !available.data ? { kind: "initialLoading" } : !available.data.length ? { kind: "empty", message: locale==="ar"?"لا يوجد أبناء مرتبطون بحسابك حاليًا. تواصل مع إدارة المدرسة لربط بياناتهم.":"Mit Ihrem Konto sind derzeit keine Kinder verknüpft. Wenden Sie sich für die Zuordnung an die Schule." }
     : { kind: "ready", content: (
@@ -352,7 +352,9 @@ export function Children({ locale, initialChild }: { locale: Locale; initialChil
         {selected ? <ChildDetail key={selected.id} locale={locale} id={selected.id} refresh={available.revision??0} />
           : chosen && <AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
       </section>
-    ) }} />;
+    ) }} />
+    {available.data&&<section className="auth-card guardian-family-actions"><h2>{locale==="ar"?"حسابات الأسرة":"Familienübersicht"}</h2><ul className="group-list">{([["invoices",locale==="ar"?"كل الفواتير":"Alle Rechnungen","receipt"],["finance-reports",locale==="ar"?"كل المدفوعات":"Meine Zahlungen","receipt"],["enrollment-stops",locale==="ar"?"التوقف المؤقت":"Teilnahmepausen","clock"]] as const).map(([route,label,icon])=><li key={route}><Link className="group-row guardian-family-action" href={`/${locale}/school/more/${route}?returnFamily=1`}><Icon name={icon}/><span>{label}</span><Icon name="chevron"/></Link></li>)}</ul></section>}
+    </>;
 }
 
 function ChildDetail({ locale, id, refresh }: { locale: Locale; id: string; refresh:number }) {

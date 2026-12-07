@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { appearanceSchema, preferencesSchema, type Locale, type Preferences } from "@madrasty/contracts";
 import { ApiResponseError, requestApi } from "@/api/client";
 import { useSchoolCommand } from "@/api/commands";
@@ -25,10 +24,11 @@ const words = {
   },
 } as const;
 
-export function AccountPreferences({ locale, initial }: { locale: Locale; initial: Preferences }) {
+export function AccountPreferences({ locale, initial, embedded=false }: { locale: Locale; initial: Preferences; embedded?:boolean }) {
   const labels = words[locale], text = dictionary(locale), actor = useAccountScope();
   const {select:selectLanguage}=usePresentationLanguage();
   const [value, setValue] = useState(initial);
+  const mailId=useId(),themeId=useId();
   const previousLocale=useRef(locale);
   useEffect(()=>{
     const before=previousLocale.current;previousLocale.current=locale;
@@ -61,19 +61,19 @@ export function AccountPreferences({ locale, initial }: { locale: Locale; initia
   }
 
   return <>
-    <h1>{labels.title}</h1>
+    {!embedded&&<h1>{labels.title}</h1>}
     <div className="calendar-layout">
       <section className="auth-card">
         <LanguageSettings locale={locale}/>
         <form className="auth-form" onSubmit={save} aria-busy={pending}>
-          <label>{labels.mail}<select value={value.correspondenceLocale}
+          <div className="account-preference-field"><label htmlFor={mailId}>{labels.mail}</label><select id={mailId} name="correspondenceLocale" value={value.correspondenceLocale}
             onChange={(event)=>setValue({ ...value, correspondenceLocale: event.target.value as Locale })}>
             <option value="ar" lang="ar">العربية</option><option value="de" lang="de">Deutsch</option>
-          </select></label>
-          <label>{labels.theme}<select value={value.theme} onChange={(event)=>
+          </select></div>
+          <div className="account-preference-field"><label htmlFor={themeId}>{labels.theme}</label><select id={themeId} name="theme" value={value.theme} onChange={(event)=>
             setValue({ ...value, theme: appearanceSchema.parse(event.target.value) })}>
             {appearanceSchema.options.map((theme)=><option key={theme} value={theme}>{labels[theme]}</option>)}
-          </select></label>
+          </select></div>
           <button type="submit" className="primary-button" disabled={pending || stale}>{labels.save}</button>
           {stale && <button type="button" className="plain-button" disabled={pending} onClick={()=>void operation(async()=>{
             const result=await requestApi(`/account/preferences?locale=${locale}`,preferencesSchema,{
@@ -87,7 +87,6 @@ export function AccountPreferences({ locale, initial }: { locale: Locale; initia
       </section>
       <section className="auth-card">
         <PushPreferences locale={locale}/>
-        <Link className="plain-button" href={`/${locale}/account/security`}>{labels.security}</Link>
       </section>
     </div>
   </>;

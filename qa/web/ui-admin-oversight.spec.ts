@@ -1,6 +1,6 @@
 import {expect,test} from "@playwright/test";
 import {randomUUID} from "node:crypto";
-import {localOrigin} from "../support/target";
+import {localOrigin,performanceProduction} from "../support/target";
 import {schoolFixtures} from "../fixtures/school";
 import {setUpCalendar} from "../fixtures/calendar";
 import {schoolClock as clock} from "../fixtures/clock";
@@ -8,8 +8,8 @@ import {fixtureApi} from "../support/api";
 
 async function signInAdmin(context:import("@playwright/test").BrowserContext,token:string){
  await context.addCookies([
-  {name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"},
-  {name:"madrasty-csrf",value:"a".repeat(64),url:localOrigin,sameSite:"Lax"},
+  {name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},
+  {name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:"a".repeat(64),url:localOrigin,secure:performanceProduction,sameSite:"Lax"},
  ]);
 }
 test("Admin sees class list first, then a read-only class dashboard and student profile",async({page,context})=>{
@@ -45,8 +45,11 @@ test("Admin can open the monitoring dashboard directly from class administration
   const {year,apple}=await setUpCalendar(school,admin);
   await signInAdmin(context,admin);
   await page.goto(`/de/school/more/classes?year=${year.id}&class=${apple.id}`);
-  await page.getByRole("link",{name:"Klassenübersicht öffnen"}).click();
-  await expect(page).toHaveURL(new RegExp(`/de/school/more/oversight\\?year=${year.id}&class=${apple.id}`));
+  const link=page.getByRole("link",{name:"Klassenübersicht öffnen"});
+  await expect(link).toHaveAttribute("href",new RegExp(`/de/school/more/oversight\\?year=${year.id}&class=${apple.id}`));
+  await link.click();
+  // Dev webpack may compile a cold destination for longer than 5 seconds.
+  await expect(page).toHaveURL(new RegExp(`/de/school/more/oversight\\?year=${year.id}&class=${apple.id}`),{timeout:performanceProduction?5000:20000});
   await expect(page.getByRole("heading",{name:"Klassenübersicht",exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Zurück zu Klassen"}).click();
   await expect(page.getByRole("heading",{name:"Klassen",exact:true})).toBeVisible();

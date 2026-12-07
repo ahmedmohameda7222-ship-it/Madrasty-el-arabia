@@ -65,17 +65,23 @@ for(const role of roles){
       try{
         await discovery.setViewportSize({width:390,height:844});
         await discovery.goto(root+"/more");
-        await expect(discovery.locator(".more-index")).toBeVisible({timeout:30_000});
+        if(role.persona==="guardian")await expect(discovery.getByRole("heading",{name:role.locale==="ar"?"الإعدادات":"Einstellungen",exact:true})).toBeVisible({timeout:30_000});
+        else await expect(discovery.locator(".more-index")).toBeVisible({timeout:30_000});
         await expect(discovery.locator(".school-shell")).toHaveAttribute("data-persona",role.persona);
         targets.push(...await linkTargets(discovery,".school-nav > a","primary navigation"));
         targets.push(...await linkTargets(discovery,".more-index a.more-row","More menu"));
         targets.push(...await linkTargets(discovery,".school-secondary a[href]","secondary navigation"));
         targets.push(...await linkTargets(discovery,".school-header a.notice-link","notification header"));
         expect(targets.filter(x=>x.source==="primary navigation")).toHaveLength(role.navCount);
-        expect(targets.some(x=>x.source==="More menu")).toBe(true);
+        targets.push(...await linkTargets(discovery,".school-header a.account-profile-action","profile header"));
+        expect(targets.some(x=>x.source==="More menu")).toBe(role.persona!=="guardian");
+        expect(targets.filter(x=>x.source==="profile header")).toHaveLength(1);
         if(role.persona==="guardian"){
           const {payload}=await fixtureApi(school,"/me/children?limit=100",{token,persona:"guardian"});
           expect(payload.data).toHaveLength(role.children!);
+          await discovery.goto(root+"/children");
+          await expect(discovery.locator(".guardian-family-actions a")).toHaveCount(3);
+          targets.push(...await linkTargets(discovery,".guardian-family-actions a","family-wide finance"));
           for(const child of payload.data as {id:string}[]){
             const href=root+"/children?child="+child.id;
             targets.push({href,source:"authorized child directory"});

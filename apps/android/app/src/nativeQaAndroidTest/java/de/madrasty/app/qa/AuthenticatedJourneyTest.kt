@@ -1,10 +1,17 @@
 package de.madrasty.app.qa
 
 import android.app.Application
+import android.content.ContentValues
+import android.graphics.Bitmap
+import android.os.Environment
+import android.provider.MediaStore
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
+import androidx.compose.material3.Text
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.test.platform.app.InstrumentationRegistry
@@ -33,6 +40,7 @@ import de.madrasty.app.ui.InterfaceLanguageProvider
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.SchoolTheme
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.Dispatchers
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -46,6 +54,8 @@ import javax.crypto.spec.SecretKeySpec
 // exercise actual production Compose components, AuthRepository, provider MFA,
 // encrypted SessionStore and real authorization; no response or account is mocked.
 class AuthenticatedJourneyTest {
+    // v2 uses StandardTestDispatcher instead of immediate unconfined test execution.
+    // Keep the full set of real authenticated assertions and report failures.
     @get:Rule val compose=createComposeRule()
     private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
     private val context get()=instrumentation.targetContext
@@ -71,6 +81,157 @@ class AuthenticatedJourneyTest {
         compose.waitUntil(30_000){compose.onAllNodesWithText(label,substring=false).fetchSemanticsNodes().isNotEmpty()}
     }
 
+    private fun captureProfile(name:String){
+        compose.waitForIdle()
+        val bitmap=compose.onRoot().captureToImage().asAndroidBitmap()
+        val resolver=context.contentResolver
+        val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
+            put(MediaStore.MediaColumns.DISPLAY_NAME,name+".png")
+            put(MediaStore.MediaColumns.MIME_TYPE,"image/png")
+            put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/madrasty-account-qa")
+            put(MediaStore.MediaColumns.IS_PENDING,1)
+        }))
+        requireNotNull(resolver.openOutputStream(uri)).use{assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}
+        resolver.update(uri,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)
+        bitmap.recycle()
+    }
+
+    @Test fun nativeRoleProfileVisualMatrix(){
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        instrumentation.runOnMainSync{
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
+        }
+        val language=mutableStateOf("de")
+        val dark=mutableStateOf(false)
+        val nav=mutableStateOf(SchoolNavigation())
+        fun click(label:String){val target=hasClickAction() and hasText(label,substring=false) and isEnabled();compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1};val node=compose.onNode(target);if(!node.isDisplayed())node.performScrollTo();node.assertIsDisplayed().assertIsEnabled().performClick()}
+        // The API may refresh model.session. Confine the test call to Main just
+        // as a real UI coroutine would, rather than the instrumentation thread.
+        fun read()=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest("/account/profile")).getJSONObject("data")}
+        fun reset(lang:String,mode:Boolean,page:WorkspacePage?=null,tab:SchoolTab=SchoolTab.Home){
+            compose.runOnIdle{
+                language.value=lang;dark.value=mode
+                nav.value=SchoolNavigation().apply{choose(tab);if(page!=null)open(page)}
+            }
+            compose.waitForIdle()
+        }
+        var phase="setup"
+        try{
+            compose.setContent {
+                InterfaceLanguageProvider(language.value,{language.value=it}){
+                    SchoolTheme(darkMode=dark.value){Surface{
+                        val session=model.session
+                        if(session==null)IdentityScreen(model,null){}
+                        else key(session.actor,nav.value){SchoolWorkspace(model,session,nav.value)}
+                    }}
+                }
+            }
+            compose.waitUntil(30_000){!model.pending}
+            // Blank real login forms only: never put credentials or MFA secrets in PNGs.
+            for(lang in listOf("de","ar"))for(mode in listOf(false,true)){
+                reset(lang,mode)
+                waitForText(if(lang=="de")"Anmelden" else "تسجيل الدخول")
+                captureProfile("login-"+lang+"-"+(if(mode)"dark" else "light"))
+            }
+            for((principal,persona) in listOf("guardian-de" to Persona.Guardian,"teacher" to Persona.Teacher,"admin" to Persona.Admin)){
+                phase="$principal sign-in"
+                reset("de",false)
+                compose.runOnIdle{model.signIn(email(principal),password)}
+                compose.waitUntil(45_000){!model.pending&&model.session!=null}
+                assertEquals(persona,model.session?.actor?.persona)
+                if(persona==Persona.Admin){
+                    val factor=fixture.getJSONObject("rootMfa")
+                    instrumentation.runOnMainSync{model.verifyFactor(factor.getString("id"),totp(factor.getString("secret")))}
+                    compose.waitUntil(45_000){!model.pending&&model.session?.assurance=="aal2"}
+                }
+                phase="$principal edit/save/cancel"
+                compose.onNodeWithContentDescription("Profil").performClick()
+                waitForText("Meine Daten")
+                val before=read()
+                val section=if(persona==Persona.Guardian)"guardian" else "staff"
+                val previous=before.getJSONObject(section).let{if(it.isNull("phone"))"" else it.getString("phone")}
+                click("Bearbeiten")
+                // Capability-only/root Admin intentionally starts without a staff
+                // record or personal display name. Populate the required name
+                // through the actual editor; do not fabricate a staff grant.
+                if(before.isNull("displayName")||before.optString("displayName").isBlank()){
+                    compose.onNode(hasSetTextAction() and hasText("Name",substring=false))
+                        .performScrollTo().performTextReplacement("Synthetic QA administrator")
+                }
+                val phone=compose.onNode(hasSetTextAction() and hasText("Handynummer",substring=false))
+                phone.performScrollTo().performTextReplacement("+491700009991")
+                compose.onNode(hasClickAction() and hasText("Abbrechen",substring=false)).assertIsDisplayed()
+                compose.onNode(hasClickAction() and hasText("Speichern",substring=false)).assertIsDisplayed()
+                click("Abbrechen")
+                compose.waitUntil(10000){compose.onAllNodesWithTag("profile-discard-cancel").fetchSemanticsNodes().size==1}
+                compose.onNodeWithTag("profile-discard-cancel").assertIsDisplayed().assertIsEnabled().assertTextContains("Abbrechen").performClick()
+                phone.assertExists().assertTextContains("+491700009991")
+                click("Speichern")
+                waitForText("Bearbeiten")
+                assertEquals("+491700009991",read().getJSONObject(section).getString("phone"))
+                compose.waitUntil(30_000){compose.onAllNodesWithText("+491700009991",substring=true).fetchSemanticsNodes().isNotEmpty()}
+                click("Bearbeiten")
+                phone.assertTextContains("+491700009991").performScrollTo().performTextReplacement(previous)
+                click("Speichern")
+                compose.waitUntil(30_000){compose.onAllNodes(hasClickAction() and hasText("Bearbeiten",substring=false)).fetchSemanticsNodes().size==1}
+                assertEquals(previous,read().getJSONObject(section).let{if(it.isNull("phone"))"" else it.getString("phone")})
+                for(lang in listOf("de","ar"))for(mode in listOf(false,true)){
+                    reset(lang,mode,WorkspacePage.Profile)
+                    val ar=lang=="ar"
+                    val prefix="matrix-"+principal+"-"+lang+"-"+(if(mode)"dark" else "light")
+                    phase=prefix
+                    waitForText(if(ar)"بياناتي" else "Meine Daten")
+                    captureProfile(prefix+"-read")
+                    val edit=if(ar)"تعديل" else "Bearbeiten"
+                    val cancel=if(ar)"إلغاء" else "Abbrechen"
+                    click(edit)
+                    compose.onNode(hasSetTextAction() and hasText(if(ar)"الاسم" else "Name",substring=false)).performScrollTo().assertIsDisplayed()
+                    captureProfile(prefix+"-edit")
+                    click(cancel)
+                    val signout=if(ar)"تسجيل الخروج" else "Abmelden"
+                    compose.onNodeWithText(signout,substring=false).performScrollTo().assertIsDisplayed()
+                    captureProfile(prefix+"-bottom")
+                    if(persona==Persona.Guardian){
+                        val child=before.getJSONArray("children").getJSONObject(0).getString("displayName")
+                        compose.onNode(hasClickAction() and hasText(child,substring=true)).performScrollTo().performClick()
+                        waitForText(if(ar)"تاريخ الميلاد" else "Geburtsdatum")
+                        captureProfile(prefix+"-child")
+                        reset(lang,mode,WorkspacePage.Profile)
+                        waitForText(if(ar)"بياناتي" else "Meine Daten")
+                    }
+                    val emailLabel=if(ar)"تغيير البريد الإلكتروني" else "E-Mail-Adresse ändern"
+                    val passLabel=if(ar)"تغيير كلمة السر" else "Passwort ändern"
+                    val eye=if(ar)"إظهار كلمة السر" else "Passwort anzeigen"
+                    click(emailLabel)
+                    compose.onNodeWithContentDescription(eye).performScrollTo().assertIsDisplayed()
+                    captureProfile(prefix+"-email")
+                    click(if(ar)"رجوع" else "Zurück")
+                    waitForText(if(ar)"بياناتي" else "Meine Daten")
+                    click(passLabel)
+                    compose.waitUntil(30_000){compose.onAllNodesWithContentDescription(eye).fetchSemanticsNodes().size==3}
+                    compose.onAllNodesWithContentDescription(eye)[1].performScrollTo().performClick()
+                    compose.onNodeWithContentDescription(if(ar)"إخفاء كلمة السر" else "Passwort verbergen").assertIsDisplayed().performClick()
+                    captureProfile(prefix+"-password")
+                    if(persona==Persona.Guardian)reset(lang,mode,tab=SchoolTab.More)else reset(lang,mode,WorkspacePage.Account)
+                    waitForText(if(ar)"لغة التطبيق" else "App-Sprache")
+                    captureProfile(prefix+"-settings")
+                }
+                phase="$principal sign-out"
+                compose.runOnIdle{model.signOut(false)}
+                compose.waitUntil(30_000){!model.pending&&model.session==null}
+                compose.waitForIdle()
+            }
+        }catch(failure:Throwable){
+            android.util.Log.e("MadrastyNativeQA","Profile matrix phase: "+phase+"; "+failure.javaClass.name+" at "+failure.stackTrace.take(8).joinToString(" | "))
+            throw failure
+        }finally{
+            if(model.session!=null){instrumentation.runOnMainSync{model.signOut(false)};compose.waitUntil(30_000){!model.pending}}
+            compose.waitForIdle()
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
     @Test fun germanLoginChildReportBackAndLogoutUseRealApis(){
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
@@ -89,6 +250,9 @@ class AuthenticatedJourneyTest {
             val fields=compose.onAllNodes(hasSetTextAction())
             fields[0].performTextInput(email("guardian-de"))
             fields[1].performTextInput("incorrect-qa-password")
+            compose.onNodeWithContentDescription("Passwort anzeigen").performClick()
+            compose.onNodeWithContentDescription("Passwort verbergen").assertIsDisplayed().performClick()
+            compose.onNodeWithContentDescription("Passwort anzeigen").assertIsDisplayed()
             compose.onNode(hasClickAction() and hasText("Anmelden",substring=false)).performScrollTo().performClick()
             compose.waitUntil(30_000){!model.pending&&model.failure!=null}
             assertEquals(R.string.sign_in_failed,model.failure)
@@ -109,8 +273,37 @@ class AuthenticatedJourneyTest {
             compose.onNodeWithText("Zurück",substring=false).performClick()
             waitForText("Lernbericht")
             compose.onNodeWithText("Lernbericht",substring=false).performScrollTo().assertIsDisplayed()
-            compose.onNode(hasClickAction() and hasText("Mehr",substring=false)).performClick()
-            waitForText("Konto und Gerät")
+            compose.onNodeWithContentDescription("Profil").performClick()
+            waitForText("Abmelden")
+            captureProfile("guardian-de-light-profile")
+            compose.onNodeWithText("Abmelden",substring=false).performScrollTo()
+            captureProfile("guardian-de-light-profile-bottom")
+            val original=runBlocking{JSONObject(model.schoolRequest("/account/profile")).getJSONObject("data").getJSONObject("guardian").let{if(it.isNull("phone"))"" else it.getString("phone")}}
+            compose.onNodeWithText("Bearbeiten",substring=false).performScrollTo().performClick()
+            val phone=compose.onNode(hasSetTextAction() and hasText("Handynummer",substring=false))
+            phone.performScrollTo().performTextReplacement("+491700000043")
+            captureProfile("guardian-de-light-edit")
+            compose.onNodeWithText("Speichern",substring=false).assertIsDisplayed().assertIsEnabled().performClick()
+            waitForText("Bearbeiten")
+            assertEquals("+491700000043",runBlocking{JSONObject(model.schoolRequest("/account/profile")).getJSONObject("data").getJSONObject("guardian").getString("phone")})
+            compose.onNodeWithText("Bearbeiten",substring=false).performScrollTo().performClick()
+            phone.performScrollTo().performTextReplacement(original)
+            compose.onNodeWithText("Speichern",substring=false).assertIsDisplayed().assertIsEnabled().performClick()
+            waitForText("Bearbeiten")
+            compose.onNodeWithText("Passwort ändern",substring=false).performScrollTo().performClick()
+            waitForText("Aktuelles Passwort")
+            captureProfile("guardian-de-light-password")
+            val eyes=compose.onAllNodesWithContentDescription("Passwort anzeigen")
+            assertEquals(3,eyes.fetchSemanticsNodes().size)
+            eyes[0].performScrollTo().performClick()
+            assertEquals(2,compose.onAllNodesWithContentDescription("Passwort anzeigen").fetchSemanticsNodes().size)
+            compose.onNodeWithContentDescription("Passwort verbergen").performClick()
+            compose.onNodeWithText("Zurück",substring=false).performScrollTo().performClick()
+            waitForText("Abmelden")
+            compose.onNodeWithText("E-Mail-Adresse ändern",substring=false).performScrollTo().performClick()
+            waitForText("Aktuelles Passwort")
+            captureProfile("guardian-de-light-email")
+            compose.onNodeWithText("Zurück",substring=false).performScrollTo().performClick()
             waitForText("Abmelden")
             compose.onNodeWithText("Abmelden",substring=false).performScrollTo().performClick()
             compose.onNodeWithText("Fortfahren",substring=false).performClick()
@@ -488,11 +681,18 @@ class AuthenticatedJourneyTest {
                 denied(404){model.schoolRequest("/finance/receipts/$payerReceiptId")}
             }
             signOut()
+        }catch(failure:Throwable){
+            // Preserve the original failure location even if Activity teardown
+            // later encounters a Compose runtime exception. No fixture values.
+            android.util.Log.e("MadrastyNativeQA", "nativeFinancePaymentPersistsAndPayerReadsReceipt: "+failure.javaClass.name+" at "+failure.stackTrace.take(8).joinToString(" | "))
+            throw failure
         }finally{
             if(model.session!=null){
                 instrumentation.runOnMainSync{model.signOut(false)}
                 compose.waitUntil(45_000){!model.pending}
             }
+            // Let the signed-out composition finish before cancelling its model.
+            compose.waitForIdle()
             instrumentation.runOnMainSync{store.clear()}
         }
     }
@@ -722,11 +922,18 @@ class AuthenticatedJourneyTest {
             clickMonitor("Klasse A",true)
             compose.waitUntil(30_000){compose.onAllNodesWithText("Native official exam",substring=true).fetchSemanticsNodes().isNotEmpty()}
             compose.onNodeWithText("Native official exam",substring=true).performScrollTo().assertIsDisplayed()
+        }catch(failure:Throwable){
+            // Preserve the original failure location even if Activity teardown
+            // later encounters a Compose runtime exception. No fixture values.
+            android.util.Log.e("MadrastyNativeQA", "supervisorAttendanceShowsOnlyApprovedRecordsAndNoPrivateActions: "+failure.javaClass.name+" at "+failure.stackTrace.take(8).joinToString(" | "))
+            throw failure
         }finally{
             if(model.session!=null){
                 instrumentation.runOnMainSync{model.signOut(false)}
                 compose.waitUntil(45_000){!model.pending}
             }
+            // Let the signed-out composition finish before cancelling its model.
+            compose.waitForIdle()
             instrumentation.runOnMainSync{store.clear()}
         }
     }

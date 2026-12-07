@@ -309,11 +309,17 @@ class AuthRepository internal constructor(context: Context, private val attendan
         adopt(next)
     }
 
-    suspend fun requestEmailChange(email: String, password: String) = io {
+    suspend fun requestEmailChange(email: String, password: String, locale:String="ar") = io {
         val current = requireNotNull(active)
-        authenticated("/auth/email-change", JSONObject().put("newEmail", email.trim()).put("reauthProof", password),
+        authenticated("/auth/email-change", JSONObject().put("newEmail", email.trim()).put("reauthProof", password).put("locale",locale),
             current.actor.persona)
         Unit
+    }
+
+    suspend fun changePassword(currentPassword:String,newPassword:String)=io {
+        val current=active?:throw HttpFailure(401,"unauthenticated")
+        authenticated("/auth/password-change",JSONObject().put("currentPassword",currentPassword).put("newPassword",newPassword),current.actor.persona)
+        clearLocal()
     }
 
     private fun authUser(path: String, body: JSONObject): JSONObject {

@@ -39,3 +39,48 @@
 @media (display-mode: standalone) {
   .optional-install-link { display: none; }
 }
+
+.password-field { position:relative; min-inline-size:0; display:block; }
+.password-field > input { inline-size:100%; min-inline-size:0; padding-inline-end:52px; }
+.password-field > .password-eye { position:absolute; inset-inline-end:2px; inset-block-start:50%; transform:translateY(-50%); display:grid; place-items:center; background:transparent; color:var(--muted); border:0; min-inline-size:44px; min-block-size:44px; border-radius:12px; }
+.password-field > .password-eye svg { width:22px; height:22px; }
+
+.account-profile { max-inline-size: 46rem; margin-inline:auto; display:grid; gap:16px; }
+.account-profile-action { display:grid; place-items:center; min-inline-size:44px; min-block-size:44px; padding:0; }
+.profile-identity { display:flex; align-items:center; gap:16px; padding:12px 4px; min-inline-size:0; }
+.profile-identity > svg { flex:none; width:48px; height:48px; color:var(--primary); }
+.profile-identity h2 { overflow-wrap:anywhere; }
+.profile-identity p { color:var(--muted); font-size:.9rem; }
+.account-profile .profile-card { margin:0; padding:16px; min-inline-size:0; }
+.profile-section-title,.profile-form-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+.profile-section-title .plain-button { min-block-size:44px; }
+.profile-card dl { margin:12px 0 0; }
+.profile-data-row { display:grid; gap:4px; padding-block:12px; border-block-end:1px solid var(--rule); min-inline-size:0; }
+.profile-data-row:last-child { border:0; }
+.profile-data-row dt { font-size:.82rem; color:var(--muted); }
+.profile-data-row dd { margin:0; overflow-wrap:anywhere; }
+.profile-security-links { display:grid; gap:4px; margin-block-start:12px; }
+.profile-security-links .group-row,.profile-child-row { display:flex; align-items:center; justify-content:space-between; min-block-size:48px; }
+.profile-child-row small { display:block; color:var(--muted); }
+.profile-card .session-controls .header-actions { justify-content:flex-start; }
+.profile-card .session-controls button { display:flex; align-items:center; gap:8px; min-block-size:44px; }
+.profile-card .session-controls button:first-child { color:var(--coral); }
+.guardian-family-actions .group-list { margin-block-start:12px; }
+.school-nav[data-columns="5"] a { min-inline-size:0; }
+@media (max-width:390px){ .school-nav[data-columns="5"] a[aria-label="Einstellungen"] {font-size:.64rem;letter-spacing:-.02em;overflow-wrap:anywhere;} }
+
+.account-preference-field { display:grid; gap:6px; min-inline-size:0; }
+.account-preference-field select { inline-size:100%; min-inline-size:0; }
+.guardian-family-action { min-block-size:48px; }
+
+/* Keep the title/action in one row even at 320px and align the LTR password
+   padding with the logical trailing eye in Arabic. */
+.profile-card .profile-section-title { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; }
+.profile-card .profile-section-title h2 { margin:0; min-inline-size:0; overflow-wrap:anywhere; }
+.profile-card .profile-section-title .plain-button { inline-size:auto; min-inline-size:0; padding-inline:10px; white-space:nowrap; font-size:.875rem; }
+.password-field:dir(rtl)>input { padding-left:52px; padding-right:12px; }
+
+/* The positioned eye retains immediate native press feedback without losing centering. */
+.password-field > .password-eye:not(:disabled):active { transform:translateY(-50%) scale(.97); }
+.password-field > .password-eye:focus-visible:active { transform:translateY(-50%); }
+@media (prefers-reduced-motion: reduce) { .password-field > .password-eye:active { transform:translateY(-50%); transition:none; } }

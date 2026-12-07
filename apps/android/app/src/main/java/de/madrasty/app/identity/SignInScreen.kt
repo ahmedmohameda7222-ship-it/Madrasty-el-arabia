@@ -64,6 +64,8 @@ class IdentityViewModel(application: Application) : AndroidViewModel(application
     private val repository = AuthRepository(application,attendanceDrafts)
     var session by mutableStateOf<SchoolSession?>(null)
         private set
+    var passwordChanged by mutableStateOf(false)
+        private set
     var pending by mutableStateOf(true)
         private set
     var failure by mutableStateOf<Int?>(null)
@@ -136,6 +138,7 @@ class IdentityViewModel(application: Application) : AndroidViewModel(application
 
     fun signIn(email: String, password: String) = run(R.string.sign_in_failed) {
         session = repository.signIn(email, password)
+        passwordChanged=false
     }
 
     fun switch(persona: Persona) = run(R.string.auth_unavailable) {
@@ -254,9 +257,20 @@ class IdentityViewModel(application: Application) : AndroidViewModel(application
         enrollment = null
     }
 
-    fun requestEmailChange(email: String, password: String) = run(R.string.auth_unavailable) {
-        repository.requestEmailChange(email, password)
+    fun requestEmailChange(email: String, password: String, locale:String = "ar") = run(R.string.auth_unavailable) {
+        repository.requestEmailChange(email, password, locale)
         sentEmail = true
+    }
+
+    fun changePassword(current:String, next:String) = run(R.string.password_change_failed) {
+        repository.changePassword(current,next)
+        passwordChanged=true
+        clearSecurity()
+        session=null
+        attendanceResume=null
+        pendingPushNotice=null
+        preference=null
+        detachAndroidPush(getApplication<Application>())
     }
 
     private fun clearSecurity() {
@@ -327,7 +341,6 @@ fun IdentityScreen(model: IdentityViewModel, callback: Uri?, consumed: () -> Uni
 private fun SignInScreen(model: IdentityViewModel) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var visible by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -339,16 +352,11 @@ private fun SignInScreen(model: IdentityViewModel) {
         OutlinedTextField(email, { email = it }, label = { Text(stringResource(R.string.email)) },
             modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !model.pending,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
-        OutlinedTextField(password, { password = it }, label = { Text(stringResource(R.string.password)) },
-            modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !model.pending,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-            trailingIcon = { TextButton(onClick = { visible = !visible }) {
-                Text(stringResource(if (visible) R.string.hide_password else R.string.show_password))
-            } })
+        PasswordField(password,{password=it},R.string.password,!model.pending)
+        if(model.passwordChanged)Text(stringResource(R.string.password_changed_signin),Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         model.failure?.let { Text(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         Button(
-            onClick = { model.signIn(email, password); password = ""; visible = false },
+            onClick = { model.signIn(email, password); password = "" },
             enabled = !model.pending && email.isNotBlank() && password.isNotEmpty(),
             modifier = Modifier.fillMaxWidth(),
         ) { Text(stringResource(if (model.pending) R.string.loading else R.string.sign_in)) }

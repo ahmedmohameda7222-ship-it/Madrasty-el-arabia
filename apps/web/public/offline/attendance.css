@@ -12,3 +12,5 @@ button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px sol
 label{display:grid;gap:6px}
 article{display:grid;gap:4px;padding-block:8px;border-block-end:1px solid var(--rule)}
 a{color:var(--green);font-weight:650}
+/* Stable offline navigation keeps the draft content in its own grid. */
+#attendance-offline>div{display:grid;gap:12px}

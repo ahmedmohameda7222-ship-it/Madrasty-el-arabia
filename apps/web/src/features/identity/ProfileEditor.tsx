@@ -1,46 +1,107 @@
 "use client";
-import { useState,type FormEvent } from "react";
-import { accountProfilePatch,accountProfileSchema,profileSavedSchema,type AccountProfile,type AccountProfilePatch,type Locale } from "@madrasty/contracts";
-import { useAccountScope } from "@/ui/AccountScope";
-import { useSchoolCommand } from "@/api/commands";
-import { requestApi,ApiResponseError } from "@/api/client";
-import { dictionary,localizedError } from "@/i18n";
+import {useEffect,useRef,useState,type FormEvent} from "react";
+import Link from "next/link";
+import {useSearchParams} from "next/navigation";
+import {profileReturn} from "@/ui/contextual-back";
+import {z} from "zod";
+import {accountProfilePatch,accountProfileSchema,profileSavedSchema,childSummarySchema,teachingViewSchema,type AccountProfile,type AccountProfilePatch,type Locale,type SchoolSession} from "@madrasty/contracts";
+import {useAccountScope} from "@/ui/AccountScope";
+import {useSchoolCommand} from "@/api/commands";
+import {requestApi,ApiResponseError} from "@/api/client";
+import {dictionary,localizedError} from "@/i18n";
+import {Icon} from "@/ui/Icon";
+import {AccountIcon} from "@/ui/AccountIcon";
+import {SessionControls} from "./SessionControls";
 
 const copy={
- ar:{title:"الملف الشخصي",mine:"بياناتي",children:"أبنائي",name:"الاسم",birth:"تاريخ الميلاد",phone:"رقم الهاتف",address:"عنوان المنزل للطوارئ (اختياري)",age:"العمر",years:"سنة",save:"حفظ",reload:"تحديث البيانات",invalid:"راجع البيانات المدخلة."},
- de:{title:"Profil",mine:"Meine Daten",children:"Meine Kinder",name:"Name",birth:"Geburtsdatum",phone:"Handynummer",address:"Wohnadresse für Notfälle (optional)",age:"Alter",years:"Jahre",save:"Speichern",reload:"Daten aktualisieren",invalid:"Bitte prüfen Sie die Eingaben."},
+ ar:{title:"الملف الشخصي",mine:"بياناتي",children:"أبنائي",name:"الاسم",birth:"تاريخ الميلاد",phone:"رقم الهاتف",address:"العنوان (اختياري)",age:"العمر",years:"سنة",save:"حفظ",reload:"تحديث البيانات",invalid:"راجع البيانات المدخلة.",edit:"تعديل",cancel:"إلغاء",email:"البريد الإلكتروني لتسجيل الدخول",changeEmail:"تغيير البريد الإلكتروني",changePassword:"تغيير كلمة السر",security:"أمان الحساب",missing:"غير محدد",class:"الفصل",mfa:"التحقق بخطوتين",discard:"تجاهل التعديلات غير المحفوظة؟",teaching:"الفصول والمواد",noTeaching:"لا توجد تكليفات تدريس حالية."},
+ de:{title:"Profil",mine:"Meine Daten",children:"Meine Kinder",name:"Name",birth:"Geburtsdatum",phone:"Handynummer",address:"Wohnadresse (optional)",age:"Alter",years:"Jahre",save:"Speichern",reload:"Daten aktualisieren",invalid:"Bitte prüfen Sie die Eingaben.",edit:"Bearbeiten",cancel:"Abbrechen",email:"E-Mail-Adresse zur Anmeldung",changeEmail:"E-Mail-Adresse ändern",changePassword:"Passwort ändern",security:"Kontosicherheit",missing:"Nicht angegeben",class:"Klasse",mfa:"Zwei-Faktor-Verifizierung",discard:"Nicht gespeicherte Änderungen verwerfen?",teaching:"Klassen und Fächer",noTeaching:"Keine aktuellen Unterrichtszuweisungen."},
 } as const;
-export function ProfileEditor({locale,initial}:{locale:Locale;initial:AccountProfile}){
-  const text=copy[locale],actor=useAccountScope(),command=useSchoolCommand(actor.persona);
-  const [profile,setProfile]=useState(initial),[busy,setBusy]=useState(false),[version,setVersion]=useState(0);
-  const [feedback,setFeedback]=useState<{error:boolean;message:string}>();
-  const refresh=async()=>{const {data}=await requestApi("/account/profile",accountProfileSchema,{headers:{"X-School-Persona":actor.persona}});setProfile(data);setVersion(v=>v+1)};
-  async function save(event:FormEvent<HTMLFormElement>,input:(form:FormData)=>AccountProfilePatch){
-    event.preventDefault();const result=accountProfilePatch.safeParse(input(new FormData(event.currentTarget)));
-    if(!result.success){setFeedback({error:true,message:text.invalid});return}
-    setBusy(true);setFeedback(undefined);
-    try{await command("/account/profile","PATCH",result.data,profileSavedSchema);await refresh();setFeedback({error:false,message:dictionary(locale).saved})}
-    catch(error){setFeedback({error:true,message:error instanceof ApiResponseError?localizedError(locale,error.messageKey):dictionary(locale)["error.unavailable"]})}
-    finally{setBusy(false)}
-  }
-  const optional=(form:FormData,key:string)=>String(form.get(key)??"").trim()||null;
-  return <>
-    <h1>{text.title}</h1>
-    <section className="auth-card"><h2>{text.mine}</h2>{profile.displayName&&<p><bdi>{profile.displayName}</bdi></p>}
-    {profile.guardian&&<form key={version} className="auth-form" onSubmit={e=>void save(e,f=>({kind:"guardian",revision:profile.guardian!.revision,birthDate:optional(f,"birth"),phone:optional(f,"phone"),emergencyAddress:optional(f,"address")}))}>
-      <label>{text.birth}<input name="birth" type="date" min="1900-01-01" max={new Date().toISOString().slice(0,10)} defaultValue={profile.guardian.birthDate??""}/></label>
-      <label>{text.phone}<input name="phone" type="tel" dir="ltr" maxLength={48} defaultValue={profile.guardian.phone??""}/></label>
-      <label>{text.address}<textarea name="address" rows={2} maxLength={500} defaultValue={profile.guardian.emergencyAddress??""}/></label>
-      <button className="primary-button" disabled={busy}>{text.save}</button>
-    </form>}</section>
-    {profile.guardian&&<section className="auth-card"><h2>{text.children}</h2>{profile.children.map(child=><form className="auth-form" key={child.id+":"+version} onSubmit={e=>void save(e,f=>({kind:"child",id:child.id,revision:child.revision,displayName:String(f.get("name")??""),birthDate:optional(f,"birth")}))}>
-      <h3><bdi>{child.displayName}</bdi></h3>
-      <label>{text.name}<input name="name" required maxLength={200} defaultValue={child.displayName}/></label>
-      <label>{text.birth}<input name="birth" type="date" min="1900-01-01" max={new Date().toISOString().slice(0,10)} defaultValue={child.birthDate??""}/></label>
-      {child.age!==null&&<p>{text.age}: {new Intl.NumberFormat(locale).format(child.age)} {text.years}</p>}
-      <button className="primary-button" disabled={busy}>{text.save}</button>
-    </form>)}</section>}
-    {feedback&&<p role={feedback.error?"alert":"status"}>{feedback.message}</p>}
-    {feedback?.error&&<button className="plain-button" disabled={busy} onClick={()=>{setBusy(true);void refresh().then(()=>setFeedback(undefined)).catch(()=>setFeedback({error:true,message:dictionary(locale)["error.unavailable"]})).finally(()=>setBusy(false))}}>{text.reload}</button>}
-  </>;
+type Child=AccountProfile["children"][number];
+const optional=(f:FormData,key:string)=>String(f.get(key)??"").trim()||null;
+export function ProfileEditor({locale,initial,session}:{locale:Locale;initial:AccountProfile;session:SchoolSession}){
+ const t=copy[locale],actor=useAccountScope(),command=useSchoolCommand(actor.persona);
+ const returnTo=encodeURIComponent(profileReturn(locale,useSearchParams().get("returnTo")));
+ const [profile,setProfile]=useState(initial),[busy,setBusy]=useState(false),[edit,setEdit]=useState<{target:string;revision:number}|null>(null),[selected,setSelected]=useState<string|null>(null),[refreshKey,setRefreshKey]=useState(0);
+ const editing=edit?.target??null;
+ const profileReadVersion=useRef(0);
+ const [feedback,setFeedback]=useState<{error:boolean;message:string}>();
+ const [classes,setClasses]=useState<Record<string,string>>({});
+ const [assignments,setAssignments]=useState<z.infer<typeof teachingViewSchema>[]|null>(null);
+ const [assignmentError,setAssignmentError]=useState(false);
+ const [dirty,setDirty]=useState(false);
+ // The read-only server-rendered profile is immediately visible. Do not expose
+ // inert edit/select buttons until their client event handlers are mounted.
+ const [hydrated,setHydrated]=useState(false);
+ useEffect(()=>setHydrated(true),[]);
+ function cancel(){if(busy||(dirty&&!window.confirm(t.discard)))return;setDirty(false);setEdit(null);setFeedback(undefined)}
+ useEffect(()=>{
+  if(!dirty&&!busy)return;
+  const unload=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue=""};
+  const link=(event:MouseEvent)=>{if(!(event.target instanceof Element)||!event.target.closest("a[href]"))return;if(busy||!window.confirm(t.discard)){event.preventDefault();event.stopPropagation()}else{window.removeEventListener("beforeunload",unload);setDirty(false)}};
+  window.addEventListener("beforeunload",unload);document.addEventListener("click",link,true);
+  return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",link,true)};
+ },[dirty,busy,t.discard]);
+ const headers={"X-School-Persona":actor.persona};
+ useEffect(()=>{
+  const controller=new AbortController();
+  const version=++profileReadVersion.current;
+  requestApi("/account/profile",accountProfileSchema,{headers,signal:controller.signal}).then(({data})=>{if(!controller.signal.aborted&&version===profileReadVersion.current)setProfile(data)}).catch(error=>{
+    if(!controller.signal.aborted&&version===profileReadVersion.current)setFeedback({error:true,message:error instanceof ApiResponseError?localizedError(locale,error.messageKey):dictionary(locale)["error.unavailable"]});
+  });
+  if(actor.persona==="guardian")requestApi("/me/children?limit=100",z.array(childSummarySchema),{headers,signal:controller.signal}).then(({data})=>{
+    setClasses(Object.fromEntries(data.filter(c=>c.currentClass).map(c=>[c.id,c.currentClass!.code])));
+  }).catch(()=>undefined);
+  if(actor.persona==="teacher"){setAssignmentError(false);requestApi("/me/teaching",z.array(teachingViewSchema),{headers,signal:controller.signal}).then(({data})=>setAssignments(data.filter(a=>!a.revoked))).catch(()=>{if(!controller.signal.aborted)setAssignmentError(true)});}
+  return ()=>controller.abort();
+ },[actor.accountId,actor.sessionId,actor.persona,refreshKey]); // scope changes abort any previous-account read
+ async function save(event:FormEvent<HTMLFormElement>,input:(f:FormData)=>AccountProfilePatch){
+  event.preventDefault();const result=accountProfilePatch.safeParse(input(new FormData(event.currentTarget)));
+  if(!result.success){setFeedback({error:true,message:t.invalid});return}
+  ++profileReadVersion.current; // A pre-save read must never overwrite the confirmed save.
+  setBusy(true);setFeedback(undefined);
+  try{
+   await command("/account/profile","PATCH",result.data,profileSavedSchema);
+   const {data}=await requestApi("/account/profile",accountProfileSchema,{headers});
+   setProfile(data);setDirty(false);setEdit(null);setFeedback({error:false,message:dictionary(locale).saved});
+  }catch(error){setFeedback({error:true,message:error instanceof ApiResponseError?localizedError(locale,error.messageKey):dictionary(locale)["error.unavailable"]})}
+  finally{setBusy(false)}
+ }
+ const personal=profile.guardian??profile.staff;
+ const addr=profile.guardian?.emergencyAddress??profile.staff?.address??null;
+ const child=profile.children.find(c=>c.id===selected);
+ function row(label:string,value:string|null|undefined,ltr=false){return <div className="profile-data-row"><dt>{label}</dt><dd><bdi dir={ltr?"ltr":undefined}>{value||t.missing}</bdi></dd></div>}
+ function buttons(){return <div className="profile-form-actions"><button type="submit" className="primary-button" disabled={busy}>{t.save}</button><button type="button" className="plain-button" disabled={busy} onClick={cancel}>{t.cancel}</button></div>}
+ const birthField=(date:string|null)=><label>{t.birth}<input name="birth" type="date" min="1900-01-01" max={new Date().toISOString().slice(0,10)} defaultValue={date??""}/></label>;
+ function childDetails(c:Child){return <>
+  <div className="profile-section-title"><h2><bdi>{c.displayName}</bdi></h2><button className="plain-button" onClick={()=>{if(editing){cancel();return}setSelected(null)}}>{dictionary(locale).back}</button></div>
+  {editing===c.id?<form className="auth-form" onChange={()=>setDirty(true)} onSubmit={e=>void save(e,f=>({kind:"child",id:c.id,revision:edit!.revision,displayName:String(f.get("name")??""),birthDate:optional(f,"birth")}))}>
+   <label>{t.name}<input name="name" required maxLength={200} defaultValue={c.displayName}/></label>{birthField(c.birthDate)}{buttons()}
+  </form>:<><dl>{row(t.birth,c.birthDate,true)}{row(t.age,c.age===null?null:new Intl.NumberFormat(locale).format(c.age)+" "+t.years)}{classes[c.id]&&row(t.class,classes[c.id])}</dl><button type="button" className="plain-button" disabled={!hydrated} onClick={()=>setEdit({target:c.id,revision:c.revision})}>{t.edit}</button></>}
+ </>}
+ return <div className="account-profile">
+  <h1>{t.title}</h1>
+  <section className="profile-identity"><AccountIcon name="profile"/><div><h2><bdi>{profile.displayName||t.missing}</bdi></h2><p>{dictionary(locale)[actor.persona]}</p></div></section>
+  <section className="auth-card profile-card"><div className="profile-section-title"><h2>{t.mine}</h2>{personal&&!editing&&<button type="button" className="plain-button" disabled={!hydrated} onClick={()=>{setEdit({target:"self",revision:personal.revision});setSelected(null)}}>{t.edit}</button>}</div>
+  {editing==="self"&&personal?<form className="auth-form" onChange={()=>setDirty(true)} onSubmit={e=>void save(e,f=>{
+   const common={revision:edit!.revision,displayName:String(f.get("name")??""),birthDate:optional(f,"birth"),phone:optional(f,"phone")};
+   return profile.guardian?{kind:"guardian",...common,emergencyAddress:optional(f,"address")}:{kind:"staff",...common,address:optional(f,"address")};
+  })}>
+   <label>{t.name}<input name="name" required maxLength={200} defaultValue={profile.displayName??""}/></label>
+   {birthField(personal.birthDate)}
+   <label>{t.phone}<input name="phone" type="tel" dir="ltr" maxLength={48} defaultValue={personal.phone??""}/></label>
+   <label>{t.address}<textarea name="address" rows={2} maxLength={500} defaultValue={addr??""}/></label>
+   {buttons()}
+  </form>:<dl>{row(t.name,profile.displayName)}{row(t.email,profile.loginEmail,true)}{row(t.birth,personal?.birthDate,true)}{row(t.phone,personal?.phone,true)}{row(t.address,addr)}</dl>}</section>
+  {profile.guardian&&editing!=="self"&&<section className="auth-card profile-card">{child?childDetails(child):<><h2>{t.children}</h2>{profile.children.length===0?<p>{dictionary(locale).empty}</p>:<ul className="group-list">{profile.children.map(c=><li key={c.id}><button type="button" className="group-row profile-child-row" disabled={!hydrated} onClick={()=>{setSelected(c.id);setEdit(null)}}><span><bdi>{c.displayName}</bdi>{classes[c.id]&&<small>{classes[c.id]}</small>}</span><Icon name="chevron"/></button></li>)}</ul>}</>}</section>}
+  {!editing&&actor.persona==="teacher"&&<section className="auth-card profile-card"><h2>{t.teaching}</h2>{assignmentError?<><p role="alert">{dictionary(locale)["error.unavailable"]}</p><button className="plain-button" onClick={()=>setRefreshKey(v=>v+1)}>{t.reload}</button></>:assignments===null?<p>{dictionary(locale).loading}</p>:assignments.length===0?<p>{t.noTeaching}</p>:<dl>{assignments.map(a=> <div className="profile-data-row" key={a.id}><dt><bdi>{locale==="ar"?a.classNameAr:a.classNameDe}</bdi></dt><dd><bdi>{(locale==="ar"?a.subjectNameAr:a.subjectNameDe)||a.classCode}</bdi></dd></div>)}</dl>}</section>}
+  {!editing&&<><section className="auth-card profile-card"><h2>{t.security}</h2><div className="profile-security-links">
+   <Link href={`/${locale}/account/security?action=email&returnTo=${returnTo}`} className="group-row">{t.changeEmail}<Icon name="chevron"/></Link>
+   <Link href={`/${locale}/account/security?action=password&returnTo=${returnTo}`} className="group-row">{t.changePassword}<Icon name="chevron"/></Link>
+   {actor.persona==="admin"&&<Link href={`/${locale}/account/security?returnTo=${returnTo}`} className="group-row">{t.mfa}<Icon name="chevron"/></Link>}
+  </div></section>
+  <section className="auth-card profile-card"><SessionControls locale={locale} session={session}/></section></>}
+  {feedback&&<p role={feedback.error?"alert":"status"}>{feedback.message}</p>}
+  {feedback?.error&&<button className="plain-button" onClick={()=>{if(busy||(dirty&&!window.confirm(t.discard)))return;setDirty(false);setEdit(null);setFeedback(undefined);setRefreshKey(v=>v+1)}}>{t.reload}</button>}
+ </div>
 }

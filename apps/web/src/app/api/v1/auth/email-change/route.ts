@@ -7,6 +7,6 @@ import { requestCredential } from "@/server/identity/session";
 export const POST = api(async (request, ctx) => {
   const actor = await requireActor(request, ctx);
   const input = await readJson(request, emailChangeInput);
-  await requestEmailChange(requestCredential(request).token, actor.persona, input.newEmail, input.reauthProof);
+  await requestEmailChange(request, requestCredential(request).token, actor.persona, input.newEmail, input.reauthProof, input.locale);
   return data({ accepted: true }, 202);
 });

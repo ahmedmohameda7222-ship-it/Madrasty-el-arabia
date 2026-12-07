@@ -15,6 +15,6 @@ export default async function ProfilePage({params}:{params:Promise<{locale:Local
   const [settings,profile,mayManageStudents]=await Promise.all([schoolPreferences(session,locale),schoolProfile(session),mayUse(session,"students.manage")]);
   return <SchoolShell actor={{accountId:session.accountId,sessionId:session.sessionId,persona:session.activePersona,expiresAt:session.expiresAt}}
     locale={locale} theme={settings.theme} mayManageStudents={mayManageStudents}>
-    <ProfileEditor locale={locale} initial={profile}/>
+    <ProfileEditor locale={locale} initial={profile} session={session}/>
   </SchoolShell>;
 }

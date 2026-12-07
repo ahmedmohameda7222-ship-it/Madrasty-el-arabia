@@ -36,3 +36,21 @@ test("role switch asks before it can discard partitioned drafts",()=>{
   assert.ok(confirm<block.indexOf("chatDrafts.clear()"));
   assert.ok(confirm<block.indexOf("discardAttendanceDrafts()"));
 });
+
+test("pending draft check stays private to the active partition",()=>{
+  const drafts=createChatDraftStore();
+  const a={accountId:"a",sessionId:"s",persona:"guardian"} as const;
+  const b={...a,persona:"teacher"} as const;
+  drafts.activate(a);
+  assert.equal(drafts.hasPending(a),false);
+  drafts.write(a,"thread",{body:"unsent"});
+  assert.equal(drafts.hasPending(a),true);
+  assert.equal(drafts.hasPending(b),false);
+  drafts.remove(a,"thread");
+  assert.equal(drafts.hasPending(a),false);
+  drafts.write(a,"thread",{body:"",openMedia:true});
+  assert.equal(drafts.hasPending(a),true);
+  drafts.activate(b);
+  assert.equal(drafts.hasPending(a),false);
+  assert.equal(drafts.hasPending(b),false);
+});

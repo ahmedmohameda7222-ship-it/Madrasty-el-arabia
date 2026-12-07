@@ -194,6 +194,20 @@ paths:
           description: Completed
         default:
           $ref: '#/components/responses/AuthError'
+  /auth/password-change:
+    post:
+      operationId: changeOwnPassword
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","additionalProperties":false,"required":["currentPassword","newPassword"],"properties":{"currentPassword":{"type":"string","minLength":1,"maxLength":1024},"newPassword":{"type":"string","minLength":12,"maxLength":128}}}
+      responses:
+        '204':
+          description: Password changed and sessions revoked
+        default:
+          $ref: '#/components/responses/AuthError'
   /auth/email-change:
     post:
       operationId: requestEmailChange
@@ -202,7 +216,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {"type":"object","required":["newEmail","reauthProof"],"properties":{"newEmail":{"type":"string","format":"email"},"reauthProof":{"type":"string"}}}
+            schema: {"type":"object","required":["newEmail","reauthProof"],"properties":{"newEmail":{"type":"string","format":"email"},"reauthProof":{"type":"string"},"locale":{"type":"string","enum":["ar","de"]}}}
       responses:
         '202':
           description: Accepted and scoped response
@@ -1644,7 +1658,7 @@ paths:
           $ref: '#/components/responses/AuthError'
     patch:
       operationId: updateAccountProfile
-      summary: Update own guardian or linked child profile
+      summary: Update own personal or approved linked child profile
       requestBody:
         required: true
         content:
@@ -5551,9 +5565,18 @@ components:
     FinanceLedgerEntry: {type: object, required: [id, date, kind, channel, currency, signedMinor, description, actorId, recordedAt, receiptId], properties: {id: {type: string, format: uuid}, date: {type: string, format: date}, kind: {type: string, enum: [fee, void, refund, income, donation, expense, bank_deposit]}, channel: {type: string, enum: [cash, bank, transfer]}, currency: {type: string}, signedMinor: {type: integer}, description: {type: string}, actorId: {type: string, format: uuid}, recordedAt: {type: string, format: date-time}, receiptId: {type: [string, 'null'], format: uuid}, reversalOf: {type: [string, 'null'], format: uuid}, canReverse: {type: boolean}}}
     AccountProfile:
       type: object
-      required: [displayName, guardian, children]
+      required: [displayName, guardian, staff, children]
       properties:
         displayName: {type: [string, 'null']}
+        loginEmail: {type: string, format: email}
+        staff:
+          type: [object, 'null']
+          required: [revision, birthDate, phone, address]
+          properties:
+            revision: {type: integer, minimum: 1}
+            birthDate: {type: [string, 'null'], format: date}
+            phone: {type: [string, 'null'], maxLength: 48}
+            address: {type: [string, 'null'], maxLength: 500}
         guardian:
           type: [object, 'null']
           required: [revision, birthDate, phone, emergencyAddress]
@@ -5580,10 +5603,21 @@ components:
           required: [kind, revision, birthDate, phone, emergencyAddress]
           properties:
             kind: {const: guardian}
+            displayName: {type: string, minLength: 1, maxLength: 200}
             revision: {type: integer, minimum: 1}
             birthDate: {type: [string, 'null'], format: date}
             phone: {type: [string, 'null'], maxLength: 48}
             emergencyAddress: {type: [string, 'null'], maxLength: 500}
+        - type: object
+          additionalProperties: false
+          required: [kind, revision, displayName, birthDate, phone, address]
+          properties:
+            kind: {const: staff}
+            revision: {type: integer, minimum: 1}
+            displayName: {type: string, minLength: 1, maxLength: 200}
+            birthDate: {type: [string, 'null'], format: date}
+            phone: {type: [string, 'null'], maxLength: 48}
+            address: {type: [string, 'null'], maxLength: 500}
         - type: object
           additionalProperties: false
           required: [kind, id, revision, birthDate, displayName]

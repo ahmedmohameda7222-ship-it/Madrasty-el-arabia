@@ -98,9 +98,11 @@ async function toggle(page:Page,target:"ar"|"de"){
  const header=page.locator(".school-header");
  await expect(header.getByRole("button",{name:"العربية",exact:true})).toHaveCount(0);
  await expect(header.getByRole("button",{name:"Deutsch",exact:true})).toHaveCount(0);
- await header.getByRole("button",{name:target==="ar"?"App-Einstellungen":"إعدادات التطبيق",exact:true}).click();
+ const signedIn=await page.locator(".school-nav").count()>0;
+ const trigger=signedIn?page.locator(".draft-language-action button.app-settings-trigger"):header.getByRole("button",{name:target==="ar"?"App-Einstellungen":"إعدادات التطبيق",exact:true});
+ await trigger.click();
  const settings=page.locator(".app-settings-sheet");await expect(settings).toBeVisible();
- if(await page.locator(".school-nav").count())await expect(settings.getByRole("heading",{name:target==="ar"?"Gerätebenachrichtigungen":"إشعارات الجهاز"})).toBeVisible();
+ if(signedIn)await expect(settings.getByRole("heading",{name:target==="ar"?"Gerätebenachrichtigungen":"إشعارات الجهاز"})).toHaveCount(0);
  await settings.getByRole("button",{name:target==="ar"?"العربية":"Deutsch",exact:true}).click();
  await expect(page.locator("html")).toHaveAttribute("lang",target);
  await expect(page.locator("html")).toHaveAttribute("dir",target==="ar"?"rtl":"ltr");
@@ -116,7 +118,7 @@ test("sign-in fields and password visibility are not reset by language",async({p
  await expect(page.getByRole("button",{name:"Anmelden",exact:true})).toBeEnabled();
  const email=page.locator('input[name="email"]'),password=page.locator('input[name="password"]');
  await email.fill("not-a-real-user@example.invalid");await password.fill("synthetic-example-only");
- await page.getByRole("button",{name:"Anzeigen",exact:true}).click();
+ await page.getByRole("button",{name:"Passwort anzeigen",exact:true}).click();
  await toggle(page,"ar");
  await expect(email).toHaveValue("not-a-real-user@example.invalid");await expect(password).toHaveValue("synthetic-example-only");
  await expect(password).toHaveAttribute("type","text");

@@ -1,12 +1,12 @@
 import "server-only";
-import { z } from "zod";
 import type { Locale, Persona } from "@madrasty/contracts";
 import { ApiError } from "@/server/http";
 import { withRuntime } from "@/server/db/scoped";
 import { allowAuthMail } from "./authMail";
-import { providerRequest, requireFreshFactor } from "./assurance";
+import { providerRequest } from "./assurance";
 import { authProvider, providerFailure, verifiedClaims } from "./provider";
 import { providerSignOut } from "./session";
+import { withPasswordProof } from "./password-proof";
 
 function schoolUrl(path: string) {
   if (!process.env.APP_ORIGIN) throw new ApiError("unavailable");
@@ -35,18 +35,15 @@ export async function completeRecovery(challenge: string, password: string) {
 }
 
 export async function requestEmailChange(
-  access: string, persona: Persona, email: string, reauthPassword: string,
+  request: Request, access: string, persona: Persona, email: string, reauthPassword: string, locale: Locale = "ar",
 ) {
-  if (persona === "admin") await requireFreshFactor(access);
-  const user = z.object({ id: z.uuid(), email: z.email() }).parse(await providerRequest("/user", access));
-  if (!allowAuthMail(email) || !allowAuthMail(user.email)) throw new ApiError("forbidden");
-  const auth = await authProvider().signInWithPassword({ email: user.email, password: reauthPassword });
-  if (auth.error) providerFailure(auth.error);
-  if (!auth.data.session || auth.data.user?.id !== user.id) throw new ApiError("unauthenticated");
-  await providerSignOut(auth.data.session.access_token, false).catch(() => undefined);
-  const redirect = encodeURIComponent(schoolUrl("/ar/account/security/email"));
-  await providerRequest(`/user?redirect_to=${redirect}`, access, {
-    method: "PUT", body: JSON.stringify({ email }),
+  if (!allowAuthMail(email)) throw new ApiError("forbidden");
+  await withPasswordProof(request, access, persona, reauthPassword, async ({ user }) => {
+    if (email.toLowerCase() === user.email.toLowerCase()) throw new ApiError("validation");
+    const redirect = encodeURIComponent(schoolUrl(`/${locale}/account/security/email`));
+    await providerRequest(`/user?redirect_to=${redirect}`, access, {
+      method: "PUT", body: JSON.stringify({ email }),
+    });
   });
 }
 
