@@ -1,6 +1,7 @@
 import {devices,expect,test} from "@playwright/test";
 import {schoolFixtures} from "../fixtures/school";
-import {localOrigin} from "../support/target";
+import {localOrigin,performanceProduction} from "../support/target";
+import {ensureReferenceSchool} from "../fixtures/native-reference";
 import {fixtureApi} from "../support/api";
 import {schoolClock as clock} from "../fixtures/clock";
 import {invoiceSummary} from "../../packages/contracts/src/finance/invoices";
@@ -10,10 +11,11 @@ test("guardian Kinder opens the single two-tab finance workspace",async({browser
   const school=schoolFixtures();
   try{
     await school.seed();
+    await ensureReferenceSchool(school);
     const token=await school.bearer("guardian-de","guardian");
     const context=await browser.newContext({...devices["iPhone 13"],baseURL:localOrigin,locale:"de-DE"});
     try{
-      await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+      await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
       const page=await context.newPage();
       await page.goto("/de/school/more");
       await expect(page.getByRole("link",{name:"Finanzen",exact:true})).toHaveCount(0);
@@ -22,6 +24,7 @@ test("guardian Kinder opens the single two-tab finance workspace",async({browser
       await expect(entry).toHaveCount(1);
       await entry.click();
       await expect(page.getByRole("heading",{name:"Finanzen",exact:true})).toBeVisible();
+      await expect(page.locator("[data-parent-open-invoices]")).toBeVisible({timeout:30_000});
       const tabs=page.getByRole("navigation",{name:"Finanzen",exact:true});
       await expect(tabs.getByRole("link")).toHaveCount(2);
       await tabs.getByRole("link",{name:"Rechnungen",exact:true}).click();
@@ -44,7 +47,7 @@ test("payer overview previews actual scoped open invoices and preserves return c
     expect(rows.every(row=>row.state==="partial"||row.state==="unpaid")).toBe(true);
     const context=await browser.newContext({...devices["iPhone 13"],viewport:{width:320,height:780},baseURL:localOrigin,locale:"ar-EG",colorScheme:"dark"});
     try{
-      await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+      await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
       let page=await context.newPage();
       await page.goto(`/ar/school/more/finance-reports?period=${clock.month}`);
       const preview=page.locator("[data-parent-open-invoices]");

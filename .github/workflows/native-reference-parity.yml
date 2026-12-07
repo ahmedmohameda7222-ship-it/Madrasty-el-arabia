@@ -67,5 +67,12 @@ jobs:
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
           pnpm qa:web --project=${{ matrix.browser }} --timeout=180000 ui-more-back.spec.ts ui-final-parent-finance.spec.ts --grep "guardian finance starts|guardian Kinder opens|German More navigation"
+          pnpm qa:web --project=${{ matrix.browser }} --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/native-reference" ui-native-reference-capture.spec.ts
       - if: failure()
         run: tail -100 "$RUNNER_TEMP/madrasty-native-reference.log" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-reference-kinder-${{ matrix.browser }}
+          path: ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/native-reference
+          if-no-files-found: warn

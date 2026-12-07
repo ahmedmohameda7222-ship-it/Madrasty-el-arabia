@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { schoolFixtures } from "../fixtures/school";
 import { localOrigin, performanceProduction } from "../support/target";
 import { fixtureApi } from "../support/api";
+import { ensureReferenceSchool } from "../fixtures/native-reference";
 
 test("Arabic More pages return to the menu from a link or direct visit: linked entry", async ({ page, context }) => {
   test.setTimeout(60_000);
@@ -153,6 +154,15 @@ test("German More navigation works on mobile", async ({ page, context }) => {
     const direct=await context.newPage();
     try{
       await direct.setViewportSize({width:320,height:844});
+      // Development-only precompilation controls for the existing cold HMR race.
+      // Keep direct-entry cold navigation intact in production acceptance.
+      if(!performanceProduction){
+        const warm=await context.newPage();
+        try{
+          await warm.goto("/de/school/messages?section=chat");
+          await expect(warm.locator(".school-content")).toBeVisible();
+        }finally{await warm.close();}
+      }
       await direct.goto("/de/directory");
       const contactBack = direct.getByRole("link", { name: "Zurück zu Kontakt", exact: true });
       await expect(contactBack).toHaveAttribute("href", "/de/school/messages?section=chat");
@@ -172,7 +182,11 @@ test("guardian finance starts in Kinder and retains canonical tab through direct
   const school=schoolFixtures();
   try{
     await school.seed();
+    await ensureReferenceSchool(school);
     const token=await school.bearer("guardian-de","guardian");
+    const summary=await fixtureApi(school,"/finance/reports/summary",{token,persona:"guardian"});
+    expect(summary.payload.data.scope).toBe("payer");
+    expect(Array.isArray(summary.payload.data.totals)).toBe(true);
     await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     await page.setViewportSize({width:393,height:852});
     const selected=page.locator(".school-nav [aria-current=page]");
@@ -197,6 +211,7 @@ test("guardian finance starts in Kinder and retains canonical tab through direct
     await expect(page).toHaveURL(/\/more\/finance-reports\?/);
     await expect(selected).toHaveCount(1);
     await expect(selected).toHaveText("Kinder");
+    await expect(page.locator("[data-parent-open-invoices]")).toBeVisible({timeout:30_000});
     await page.getByRole("navigation",{name:"Finanzen",exact:true}).getByRole("link",{name:"Rechnungen",exact:true}).click();
     await expect(page).toHaveURL(/\/more\/invoices(?:\?|$)/);
     await expect(selected).toHaveText("Kinder");
