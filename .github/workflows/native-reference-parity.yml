@@ -81,6 +81,43 @@ jobs:
           path: ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/native-reference
           if-no-files-found: warn
 
+  authenticated-voice-delivery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps ${{ matrix.browser }}
+          sudo apt-get update
+          sudo apt-get install -y libnss3-tools
+      - run: pwsh -NoProfile -File qa/start-stack.ps1 -NativeAuthHttps
+      - name: Record, preview, discard, send and play private voice across two authenticated roles
+        env:
+          QA_NATIVE_VOICE_BROWSER: ${{ matrix.browser }}
+        run: node qa/native/run-authenticated.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-reference-voice-https-${{ matrix.browser }}
+          path: ${{ runner.temp }}/native-reference-voice-https
+          if-no-files-found: warn
+
   production-navigation:
     runs-on: ubuntu-latest
     timeout-minutes: 40

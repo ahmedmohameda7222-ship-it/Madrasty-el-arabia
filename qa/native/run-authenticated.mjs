@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import {execFileSync,spawn} from "node:child_process";
-import {copyFileSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from "node:fs";
+import {copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
+import {homedir} from "node:os";
 import {parseEnv} from "node:util";
 import {get} from "node:https";
 import {setTimeout as delay} from "node:timers/promises";
@@ -83,6 +84,23 @@ try{
   assert.equal(config.status,200);
   const payload=JSON.parse(config.body).data;
   assert.ok(payload.origin===authOrigin&&payload.publishableKey===status.PUBLISHABLE_KEY,"Actual auth/config does not advertise the isolated TLS provider");
+  if(process.env.QA_NATIVE_VOICE_BROWSER){
+    const browser=process.env.QA_NATIVE_VOICE_BROWSER;
+    assert.ok(["chromium","webkit"].includes(browser),"Supported browser only");
+    const trustFile="/usr/local/share/ca-certificates/madrasty-voice-qa.crt",nss=join(homedir(),".pki/nssdb");
+    let trusted=false,nssTrusted=false;
+    try{
+      command("sudo",["install","-m","0644",certificates.ca,trustFile]);trusted=true;
+      command("sudo",["update-ca-certificates"]);
+      mkdirSync(nss,{recursive:true});
+      if(!existsSync(join(nss,"cert9.db")))command("certutil",["-N","-d","sql:"+nss,"--empty-password"]);
+      command("certutil",["-A","-d","sql:"+nss,"-n","Madrasty voice QA CA","-t","C,,","-i",certificates.ca]);nssTrusted=true;
+      await run("pnpm",["qa:web","--project="+browser,"--output",join(process.env.RUNNER_TEMP,"native-reference-voice-https"),"ui-native-reference-voice.spec.ts"],{...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca});
+    }finally{
+      if(nssTrusted)command("certutil",["-D","-d","sql:"+nss,"-n","Madrasty voice QA CA"]);
+      if(trusted){command("sudo",["rm","-f",trustFile]);command("sudo",["update-ca-certificates","--fresh"]);}
+    }
+  }else{
   await run("pnpm",["exec","tsx","qa/native/seed.ts",join(root,"assets/native-fixture.json")],seedEnv);
   if(process.env.QA_FINAL_PARENT_MEDIA_ONLY==="1"){
     // Use the identical trusted fixture, without unrelated emulator journeys.
@@ -136,6 +154,7 @@ try{
   } catch(error) {mediaFailure=error;}
   const failures=[instrumentationFailure,mediaFailure].filter(Boolean);
   if(failures.length)throw new AggregateError(failures,"Native authenticated or private media acceptance failed");
+  }
   }
 }finally{
   for(const port of forwarded){try{command("adb",["reverse","--remove","tcp:"+port]);}catch{/* Disconnected emulator. */}}

@@ -1,27 +1,51 @@
 import {devices,expect,test} from "@playwright/test";
 import {randomUUID} from "node:crypto";
 import {schoolFixtures} from "../fixtures/school";
+import {setUpCalendar} from "../fixtures/calendar";
+import {chatMessage} from "../../packages/contracts/src/comms/messages";
 import {fixtureApi} from "../support/api";
 import {localOrigin,performanceProduction} from "../support/target";
 
 test("controlled microphone PCM preview pauses, resumes, plays and discards",async({browser},info)=>{
-  test.setTimeout(120000);
+  test.setTimeout(180000);
+  const httpsDelivery=!!process.env.QA_NATIVE_VOICE_BROWSER;
+  const origin=httpsDelivery?"https://127.0.0.1:4301":localOrigin;
   const school=schoolFixtures();
   try{
     await school.seed();
     // This lane executes after finance/navigation; use a school-wide directory
     // target without creating academic records or overwriting school settings.
     const token=await school.bearer("guardian-ar","guardian");
-    const contacts=(await fixtureApi(school,"/directory",{token,persona:"guardian"})).payload.data;
-    const target=contacts.find((item:{target?:{kind:string}})=>item.target?.kind==="office")?.target??contacts[0]?.target;
+    if(httpsDelivery)await setUpCalendar(school,await school.bearer("admin","admin"));
+    const apiSchool={...school,origin};
+    const contacts=(await fixtureApi(apiSchool,"/directory",{token,persona:"guardian"})).payload.data;
+    const target=httpsDelivery?contacts.find((item:{displayName:string})=>item.displayName==="يوسف عبد الرحمن محمود")?.target:contacts.find((item:{target?:{kind:string}})=>item.target?.kind==="office")?.target??contacts[0]?.target;
     expect(target,"authorized fixture contact").toBeTruthy();
-    const opened=await fixtureApi(school,"/threads",{token,persona:"guardian",method:"POST",key:randomUUID(),body:{target},status:[200,201]});
+    const opened=await fixtureApi(apiSchool,"/threads",{token,persona:"guardian",method:"POST",key:randomUUID(),body:{target},status:[200,201]});
     const id=opened.payload.data.threadId;
-    const context=await browser.newContext({...devices["iPhone 13"],viewport:{width:393,height:852},deviceScaleFactor:1,baseURL:localOrigin,colorScheme:"light"});
+    const context=await browser.newContext({...devices["iPhone 13"],viewport:{width:393,height:852},deviceScaleFactor:1,baseURL:origin,colorScheme:"light"});
     try{
-      await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+      await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:origin,httpOnly:true,secure:performanceProduction||httpsDelivery,sameSite:"Lax"}]);
       const page=await context.newPage();
-      await page.goto("/de/school/messages?thread="+id);
+      let recipientToken:string|undefined;
+      const root="/threads/"+id;
+      if(httpsDelivery){
+        recipientToken=await school.bearer("teacher","teacher");
+        for(const [actor,persona,body] of [[token,"guardian","Guten Morgen"],[recipientToken,"teacher","Guten Tag"]] as const){
+          const key=randomUUID();
+          await fixtureApi(apiSchool,root+"/messages",{token:actor,persona,method:"POST",key,status:201,body:{clientMessageId:key,body}});
+        }
+        await page.goto("/de/school/messages");
+        const row=page.locator(".comms-thread-row").filter({hasText:"Guten Tag"});
+        await expect(row).toBeVisible({timeout:30000});
+        await page.screenshot({path:info.outputPath("populated-inbox.png"),animations:"disabled"});
+        await row.click();
+        await expect(page).toHaveURL(url=>url.searchParams.get("thread")===id);
+        await expect(page.locator(".comms-message[data-own=true]").filter({hasText:"Guten Morgen"})).toBeVisible();
+        await expect(page.locator(".comms-message[data-own=false]").filter({hasText:"Guten Tag"})).toBeVisible();
+        await expect(page.locator(".school-nav")).toBeHidden();
+        await page.screenshot({path:info.outputPath("populated-conversation.png"),animations:"disabled"});
+      }else await page.goto("/de/school/messages?thread="+id);
       const composer=page.locator(".comms-composer"),mic=composer.getByRole("button",{name:"Sprachnachricht aufnehmen",exact:true});
       await expect(mic).toBeEnabled({timeout:30000});
       // Replace only the physical microphone boundary with a real, non-silent
@@ -76,6 +100,47 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
       await expect(mic).toBeEnabled();
       await expect(composer.locator("textarea")).toBeVisible();
       await expect.poll(()=>page.evaluate(()=>Reflect.get(window,"__qaControlledMic"))).toEqual({opened:1,stopped:1});
+      if(httpsDelivery&&recipientToken){
+        const prior=chatMessage.array().parse((await fixtureApi(apiSchool,root+"/messages?mediaOnly=true&limit=100",{token,persona:"guardian"})).payload.data);
+        await mic.click();
+        await expect(recorder).toHaveAttribute("data-recording-state","recording",{timeout:30000});
+        await expect.poll(()=>recorder.locator(".chat-voice-wave span").count()).toBeGreaterThan(0);
+        await page.waitForTimeout(1200);
+        await recorder.getByRole("button",{name:"Pause",exact:true}).click();
+        await expect(recorder).toHaveAttribute("data-recording-state","paused");
+        const sentPcm=await pcm();
+        expect(sentPcm.nonzero).toBeGreaterThan(0);
+        await recorder.getByRole("button",{name:"Aufnahme senden",exact:true}).click();
+        let delivered:ReturnType<typeof chatMessage.parse>|undefined;
+        await expect.poll(async()=>{
+          const rows=chatMessage.array().parse((await fixtureApi(apiSchool,root+"/messages?mediaOnly=true&limit=100",{token,persona:"guardian"})).payload.data);
+          const fresh=rows.filter(row=>!prior.some(old=>old.id===row.id)&&row.own&&row.attachments.some(media=>media.kind==="voice"));
+          if(fresh.length===1)delivered=fresh[0];
+          return fresh.length;
+        },{timeout:60000}).toBe(1);
+        const sent=delivered!;
+        const media=sent.attachments.find(item=>item.kind==="voice")!;
+        expect(media.contentType).toBe("audio/wav");
+        expect(media.durationMs).toBeGreaterThan(0);
+        expect(media.bytes).toBe(sentPcm.size);
+        await expect.poll(()=>page.evaluate(()=>Reflect.get(window,"__qaControlledMic"))).toEqual({opened:2,stopped:2});
+        const receiver=await browser.newContext({...devices["iPhone 13"],viewport:{width:393,height:852},deviceScaleFactor:1,baseURL:origin,colorScheme:"dark"});
+        try{
+          await receiver.addCookies([{name:"madrasty-session",value:recipientToken,url:origin,httpOnly:true,secure:true,sameSite:"Lax"}]);
+          const received=await receiver.newPage();
+          const rows=chatMessage.array().parse((await fixtureApi(apiSchool,root+"/messages?mediaOnly=true&limit=100",{token:recipientToken,persona:"teacher"})).payload.data);
+          const copy=rows.filter(row=>row.id===sent.id);
+          expect(copy).toHaveLength(1);expect(copy[0].own).toBe(false);expect(copy[0].attachments).toEqual(sent.attachments);
+          await received.goto("/de/school/messages?thread="+id);
+          const bubble=received.locator(".comms-message[data-own=false]").filter({has:received.locator('audio[src*="'+media.id+'"]')});
+          await expect(bubble).toBeVisible({timeout:30000});
+          await bubble.getByRole("button",{name:"Sprachnachricht abspielen",exact:true}).click();
+          await expect.poll(()=>bubble.locator("audio").evaluate(el=>(el as HTMLAudioElement).currentTime)).toBeGreaterThan(0);
+          await expect(bubble.locator(".chat-voice-track")).toHaveAttribute("data-wave","true");
+          await received.screenshot({path:info.outputPath("recipient-playback-dark.png"),animations:"disabled"});
+          await fixtureApi(apiSchool,root+"/media/"+media.id,{token:await school.bearer("guardian-other","guardian"),persona:"guardian",status:404});
+        }finally{await receiver.close();}
+      }
     }finally{await context.close();}
   }finally{await school.close();}
 });
