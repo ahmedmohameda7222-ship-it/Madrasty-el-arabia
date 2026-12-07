@@ -102,14 +102,14 @@ try{
   const xml=readFileSync(join(reports,xmlFiles[0]),"utf8");
   const suite=xml.match(/<testsuites\b[^>]*>/)?.[0]??"";
   const attr=(name)=>suite.match(new RegExp(name+'="(\\d+)"'))?.[1];
-  assert.equal(attr("tests"),"8","All eight native journeys must execute");
+  assert.equal(attr("tests"),"9","All nine native journeys must execute");
   for(const name of ["failures","errors","skipped"])assert.equal(attr(name),"0",name);
   const names=[...xml.matchAll(/<testcase\b[^>]*name="([^"]+)" classname="de\.madrasty\.app\.qa\.AuthenticatedJourneyTest"/g)].map(match=>match[1]).sort();
-  assert.deepEqual(names,["encryptedRestoreAndConcealedChildScope","germanLoginChildReportBackAndLogoutUseRealApis","rootAndDelegatedAdminRequireRealMfaAndDifferentManagementAuthority","teacherAndDualPersonaUseActualScopedSessions","nativeAttendanceExcuseAndApprovalPersistAcrossRoles","nativeFinancePaymentPersistsAndPayerReadsReceipt","nativeCalendarDraftExitAndPublicationPersistAcrossRoles","supervisorAttendanceShowsOnlyApprovedRecordsAndNoPrivateActions"].sort());
+  assert.deepEqual(names,["nativeRoleProfileVisualMatrix","encryptedRestoreAndConcealedChildScope","germanLoginChildReportBackAndLogoutUseRealApis","rootAndDelegatedAdminRequireRealMfaAndDifferentManagementAuthority","teacherAndDualPersonaUseActualScopedSessions","nativeAttendanceExcuseAndApprovalPersistAcrossRoles","nativeFinancePaymentPersistsAndPayerReadsReceipt","nativeCalendarDraftExitAndPublicationPersistAcrossRoles","supervisorAttendanceShowsOnlyApprovedRecordsAndNoPrivateActions"].sort());
   mkdirSync("qa-artifacts/native-account",{recursive:true});
   command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
-  assert.ok(readdirSync("qa-artifacts/native-account").filter(name=>name.endsWith(".png")).length>=5,"Expected real account screenshots");
-  console.log("Verified 8/8 real authenticated Android journeys and captured account evidence");
+  assert.ok(readdirSync("qa-artifacts/native-account").filter(name=>name.endsWith(".png")).length>=85,"Expected real account screenshots across three roles, two languages and two themes");
+  console.log("Verified 9/9 real authenticated Android journeys and captured account evidence");
   } catch(error) {
     instrumentationFailure=error;
     console.error("Native instrumentation or exact result gate failed; independent media acceptance will still execute.");

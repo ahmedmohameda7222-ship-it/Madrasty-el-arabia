@@ -8,6 +8,8 @@ import android.provider.MediaStore
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
+import androidx.compose.material3.Text
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.lifecycle.ViewModelProvider
@@ -88,6 +90,120 @@ class AuthenticatedJourneyTest {
         }))
         requireNotNull(resolver.openOutputStream(uri)).use{assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}
         resolver.update(uri,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)
+        bitmap.recycle()
+    }
+
+    @Test fun nativeRoleProfileVisualMatrix(){
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        instrumentation.runOnMainSync{
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
+        }
+        val language=mutableStateOf("de")
+        val dark=mutableStateOf(false)
+        val nav=mutableStateOf(SchoolNavigation())
+        fun click(label:String){compose.onNode(hasClickAction() and hasText(label,substring=false)).performScrollTo().performClick()}
+        fun read()=runBlocking{JSONObject(model.schoolRequest("/account/profile")).getJSONObject("data")}
+        fun reset(lang:String,mode:Boolean,page:WorkspacePage?=null,tab:SchoolTab=SchoolTab.Home){
+            instrumentation.runOnMainSync{
+                language.value=lang;dark.value=mode
+                nav.value=SchoolNavigation().apply{choose(tab);if(page!=null)open(page)}
+            }
+        }
+        try{
+            compose.setContent {
+                InterfaceLanguageProvider(language.value,{language.value=it}){
+                    SchoolTheme(darkMode=dark.value){Surface{
+                        val session=model.session
+                        if(session==null)IdentityScreen(model,null){}
+                        else key(session.actor,nav.value){SchoolWorkspace(model,session,nav.value)}
+                    }}
+                }
+            }
+            compose.waitUntil(30_000){!model.pending}
+            // Blank real login forms only: never put credentials or MFA secrets in PNGs.
+            for(lang in listOf("de","ar"))for(mode in listOf(false,true)){
+                reset(lang,mode)
+                waitForText(if(lang=="de")"Anmelden" else "تسجيل الدخول")
+                captureProfile("login-"+lang+"-"+(if(mode)"dark" else "light"))
+            }
+            for((principal,persona) in listOf("guardian-de" to Persona.Guardian,"teacher" to Persona.Teacher,"admin" to Persona.Admin)){
+                reset("de",false)
+                instrumentation.runOnMainSync{model.signIn(email(principal),password)}
+                compose.waitUntil(45_000){!model.pending&&model.session!=null}
+                assertEquals(persona,model.session?.actor?.persona)
+                if(persona==Persona.Admin){
+                    val factor=fixture.getJSONObject("rootMfa")
+                    instrumentation.runOnMainSync{model.verifyFactor(factor.getString("id"),totp(factor.getString("secret")))}
+                    compose.waitUntil(45_000){!model.pending&&model.session?.assurance=="aal2"}
+                }
+                compose.onNodeWithContentDescription("Profil").performClick()
+                waitForText("Meine Daten")
+                val before=read()
+                val section=if(persona==Persona.Guardian)"guardian" else "staff"
+                val previous=before.getJSONObject(section).let{if(it.isNull("phone"))"" else it.getString("phone")}
+                click("Bearbeiten")
+                val phone=compose.onNode(hasSetTextAction() and hasText("Handynummer",substring=false))
+                phone.performScrollTo().performTextReplacement("+491700009991")
+                click("Abbrechen")
+                compose.waitUntil(5000){compose.onAllNodes(isDialog()).fetchSemanticsNodes().size==1}
+                compose.onNode(hasClickAction() and hasAnyAncestor(isDialog()) and hasText("Abbrechen",substring=false)).performClick()
+                phone.assertExists()
+                click("Speichern")
+                waitForText("Bearbeiten")
+                assertEquals("+491700009991",read().getJSONObject(section).getString("phone"))
+                click("Bearbeiten")
+                phone.performScrollTo().performTextReplacement(previous)
+                click("Speichern")
+                waitForText("Bearbeiten")
+                assertEquals(previous,read().getJSONObject(section).let{if(it.isNull("phone"))"" else it.getString("phone")})
+                for(lang in listOf("de","ar"))for(mode in listOf(false,true)){
+                    reset(lang,mode,WorkspacePage.Profile)
+                    val ar=lang=="ar"
+                    val prefix="matrix-"+principal+"-"+lang+"-"+(if(mode)"dark" else "light")
+                    waitForText(if(ar)"بياناتي" else "Meine Daten")
+                    captureProfile(prefix+"-read")
+                    val edit=if(ar)"تعديل" else "Bearbeiten"
+                    val cancel=if(ar)"إلغاء" else "Abbrechen"
+                    click(edit)
+                    compose.onNode(hasSetTextAction() and hasText(if(ar)"الاسم" else "Name",substring=false)).performScrollTo().assertIsDisplayed()
+                    captureProfile(prefix+"-edit")
+                    click(cancel)
+                    val signout=if(ar)"تسجيل الخروج" else "Abmelden"
+                    compose.onNodeWithText(signout,substring=false).performScrollTo().assertIsDisplayed()
+                    captureProfile(prefix+"-bottom")
+                    if(persona==Persona.Guardian){
+                        val child=before.getJSONArray("children").getJSONObject(0).getString("displayName")
+                        compose.onNode(hasClickAction() and hasText(child,substring=true)).performScrollTo().performClick()
+                        waitForText(if(ar)"تاريخ الميلاد" else "Geburtsdatum")
+                        captureProfile(prefix+"-child")
+                        reset(lang,mode,WorkspacePage.Profile)
+                        waitForText(if(ar)"بياناتي" else "Meine Daten")
+                    }
+                    val emailLabel=if(ar)"تغيير البريد الإلكتروني" else "E-Mail-Adresse ändern"
+                    val passLabel=if(ar)"تغيير كلمة السر" else "Passwort ändern"
+                    val eye=if(ar)"إظهار كلمة السر" else "Passwort anzeigen"
+                    click(emailLabel)
+                    compose.onNodeWithContentDescription(eye).performScrollTo().assertIsDisplayed()
+                    captureProfile(prefix+"-email")
+                    click(if(ar)"رجوع" else "Zurück")
+                    waitForText(if(ar)"بياناتي" else "Meine Daten")
+                    click(passLabel)
+                    compose.waitUntil(30_000){compose.onAllNodesWithContentDescription(eye).fetchSemanticsNodes().size==3}
+                    compose.onAllNodesWithContentDescription(eye)[1].performScrollTo().performClick()
+                    compose.onNodeWithContentDescription(if(ar)"إخفاء كلمة السر" else "Passwort verbergen").assertIsDisplayed().performClick()
+                    captureProfile(prefix+"-password")
+                    if(persona==Persona.Guardian)reset(lang,mode,tab=SchoolTab.More)else reset(lang,mode,WorkspacePage.Account)
+                    waitForText(if(ar)"لغة التطبيق" else "App-Sprache")
+                    captureProfile(prefix+"-settings")
+                }
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(30_000){!model.pending&&model.session==null}
+            }
+        }finally{
+            if(model.session!=null){instrumentation.runOnMainSync{model.signOut(false)};compose.waitUntil(30_000){!model.pending}}
+            instrumentation.runOnMainSync{store.clear()}
+        }
     }
 
     @Test fun germanLoginChildReportBackAndLogoutUseRealApis(){

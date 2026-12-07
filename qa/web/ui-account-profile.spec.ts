@@ -73,6 +73,21 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
    page.once("dialog",dialog=>dialog.dismiss());
    await main.getByRole("button",{name:"Abmelden",exact:true}).click();
    await expect(main.getByRole("heading",{name:"Profil",exact:true})).toBeVisible();
+   await main.getByRole("link",{name:"Passwort ändern",exact:true}).click();
+   const fields=page.locator(".password-field input");
+   await expect(fields).toHaveCount(3);
+   await fields.nth(0).fill("qa-current-example");
+   await fields.nth(1).fill("qa-new-password-example");
+   await fields.nth(2).fill("qa-new-password-other");
+   let requests=0;
+   page.on("request",r=>{if(r.method()==="POST"&&new URL(r.url()).pathname==="/api/v1/auth/password-change")requests++});
+   await page.getByRole("button",{name:"Passwort ändern",exact:true}).click();
+   await expect(page.getByRole("alert")).toContainText("Die Passwörter stimmen nicht überein.");
+   expect(requests).toBe(0);
+   await page.locator("main.public-page .more-back-link").click();
+   await expect(main.getByRole("heading",{name:"Profil",exact:true})).toBeVisible();
+   await page.locator(".school-header a.more-back-link:visible, #school-content a.more-back-link:visible").first().click();
+   await expect(page).toHaveURL(/\/school\/home$/);
   }finally{await school.close();}
  });
 }
@@ -84,6 +99,7 @@ test("guardian settings contain only app preferences and preserve family-wide fi
   await school.seed();
   const token=await school.bearer("guardian-de","guardian");
   await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+  await context.addCookies([{name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:randomBytes(32).toString("hex"),url:localOrigin,httpOnly:false,secure:performanceProduction,sameSite:"Lax"}]);
   await page.goto("/de/school/more");
   const main=page.locator("#school-content");
   await expect(main.getByRole("heading",{name:"Einstellungen",exact:true})).toBeVisible();
@@ -91,6 +107,19 @@ test("guardian settings contain only app preferences and preserve family-wide fi
   for(const label of ["Sprache für Schulmitteilungen","Darstellung"])await expect(main.getByLabel(label,{exact:true})).toBeVisible();
   await expect(main.getByRole("heading",{name:"Gerätebenachrichtigungen",exact:true})).toBeVisible();
   await expect(main.locator('a[href*="/school/more/invoices"]')).toHaveCount(0);
+  const mail=main.getByLabel("Sprache für Schulmitteilungen",{exact:true}),theme=main.getByLabel("Darstellung",{exact:true});
+  const originalMail=await mail.inputValue(),originalTheme=await theme.inputValue();
+  const selectedMail=originalMail==="de"?"ar":"de",selectedTheme=originalTheme==="dark"?"light":"dark";
+  async function savePreferences(m:string,t:string){
+   await mail.selectOption(m);await theme.selectOption(t);
+   const response=page.waitForResponse(r=>r.request().method()==="PATCH"&&new URL(r.url()).pathname==="/api/v1/account/preferences");
+   await main.getByRole("button",{name:"Einstellungen speichern",exact:true}).click();
+   expect((await response).status()).toBe(200);
+   const saved=(await fixtureApi(school,"/account/preferences?locale=de",{token,persona:"guardian"})).payload.data;
+   expect(saved.correspondenceLocale).toBe(m);expect(saved.theme).toBe(t);
+  }
+  await savePreferences(selectedMail,selectedTheme);
+  try{await page.reload();await expect(mail).toHaveValue(selectedMail);await expect(theme).toHaveValue(selectedTheme)}finally{await savePreferences(originalMail,originalTheme)}
   await page.goto("/de/school/children");
   const family=main.locator(".guardian-family-actions");
   for(const route of ["invoices","finance-reports","enrollment-stops"]){
@@ -107,7 +136,7 @@ test("guardian settings contain only app preferences and preserve family-wide fi
 
 for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher"],["admin","admin"]] as const){
  test(persona+" mobile profile visual matrix",async({page,context,browserName})=>{
-  test.setTimeout(240000);
+  test.setTimeout(360000);
   const school=schoolFixtures();
   try{
    await school.seed();
@@ -115,15 +144,20 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
    const directory="qa-artifacts/unified-profile/"+browserName+"/"+persona;
    mkdirSync(directory,{recursive:true});
-   for(const locale of ["de","ar"] as const)for(const mode of ["light","dark"] as const){
+   for(const width of [320,390,1280])for(const locale of ["de","ar"] as const)for(const mode of ["light","dark"] as const){
     await page.emulateMedia({colorScheme:mode});
-    await page.setViewportSize({width:320,height:844});
+    await page.setViewportSize({width,height:width===1280?900:844});
     await page.goto("/"+locale+"/account/profile");
     const profile=page.locator(".account-profile");
     await expect(profile.getByRole("heading",{name:locale==="de"?"Profil":"الملف الشخصي",exact:true})).toBeVisible();
     await expect(profile.getByText(/@madrasty\.invalid/)).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(1);
-    const prefix=directory+"/"+locale+"-"+mode;
+    const prefix=directory+"/"+width+"-"+locale+"-"+mode;
+    if(width===320&&locale==="de"){
+     const heading=profile.locator(".profile-section-title").first().getByRole("heading",{name:"Meine Daten"}),edit=profile.getByRole("button",{name:"Bearbeiten",exact:true}).first();
+     const h=(await heading.boundingBox())!,b=(await edit.boundingBox())!;
+     expect(Math.abs(h.y+h.height/2-b.y-b.height/2)).toBeLessThan(12);
+    }
     await page.screenshot({path:prefix+".png",fullPage:true,animations:"disabled"});
     await profile.getByRole("button",{name:locale==="de"?"Abmelden":"تسجيل الخروج",exact:true}).scrollIntoViewIfNeeded();
     await page.screenshot({path:prefix+"-bottom.png",animations:"disabled"});
@@ -138,11 +172,14 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
      await page.screenshot({path:prefix+"-settings.png",animations:"disabled"});
     }
     for(const action of ["email","password"]){
-     await page.setViewportSize({width:390,height:844});
+
      await page.goto("/"+locale+"/account/security?action="+action);
      const fields=page.locator('input[type="password"]');
      await expect(fields).toHaveCount(action==="email"?1:3);
      await fields.first().scrollIntoViewIfNeeded();
+     const geometry=await page.locator(".password-field").first().evaluate(element=>{const a=element.querySelector("input")!,eye=element.querySelector("button")!,r=a.getBoundingClientRect(),b=eye.getBoundingClientRect(),s=getComputedStyle(a);return {left:b.left-r.left,right:r.right-b.right,padLeft:parseFloat(s.paddingLeft),padRight:parseFloat(s.paddingRight),width:b.width,height:b.height}});
+     expect(geometry.left<geometry.right?geometry.padLeft:geometry.padRight).toBeGreaterThanOrEqual(geometry.width);
+     expect(geometry.width).toBeGreaterThanOrEqual(44);expect(geometry.height).toBeGreaterThanOrEqual(44);
      await page.screenshot({path:prefix+"-"+action+".png",animations:"disabled"});
      if(action==="password"){
       const buttons=page.getByRole("button",{name:locale==="de"?"Passwort anzeigen":"إظهار كلمة السر",exact:true});
@@ -156,3 +193,15 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
   }finally{await school.close()}
  });
 }
+
+test("public login screenshots in both languages and appearances",async({page,browserName})=>{
+ test.setTimeout(90000);
+ const directory="qa-artifacts/unified-profile/"+browserName+"/login";
+ mkdirSync(directory,{recursive:true});
+ for(const width of [320,390,1280])for(const locale of ["de","ar"])for(const mode of ["light","dark"] as const){
+  await page.setViewportSize({width,height:width===1280?900:844});await page.emulateMedia({colorScheme:mode});
+  await page.goto("/"+locale+"/account/sign-in");
+  await expect(page.locator('input[name="password"]')).toHaveAttribute("type","password");
+  await page.screenshot({path:directory+"/"+width+"-"+locale+"-"+mode+".png",fullPage:true,animations:"disabled"});
+ }
+});
