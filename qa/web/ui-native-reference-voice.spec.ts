@@ -56,6 +56,14 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
         await expect(page.locator(".comms-message[data-own=false]").filter({hasText:"Guten Tag"})).toBeVisible();
         await expect(page.locator(".school-nav")).toBeHidden();
         await readState;
+        // Real two-message thread: approved short conversation anchors at the
+        // composer, while the scrolling owner and chronological order stay unchanged.
+        await expect.poll(()=>page.locator(".comms-message-area").evaluate(area=>{
+          const timeline=area.querySelector(".comms-timeline");
+          if(!timeline)return false;
+          const box=area.getBoundingClientRect(),tail=timeline.getBoundingClientRect();
+          return area.scrollHeight<=area.clientHeight+1&&box.bottom-tail.bottom>=0&&box.bottom-tail.bottom<=24&&getComputedStyle(area).backgroundImage!=="none";
+        })).toBe(true);
         await page.screenshot({path:info.outputPath("populated-conversation.png"),animations:"disabled"});
       }else await page.goto("/de/school/messages?thread="+id);
       const composer=page.locator(".comms-composer"),mic=composer.getByRole("button",{name:"Sprachnachricht aufnehmen",exact:true});

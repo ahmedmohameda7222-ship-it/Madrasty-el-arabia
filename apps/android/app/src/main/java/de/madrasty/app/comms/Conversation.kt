@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
@@ -203,7 +204,10 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
             if(follow&&term.isEmpty()&&!timelineScroll.isScrollInProgress)timelineScroll.scrollTo(extent)
         }
     }
-    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(timelineScroll),verticalArrangement=Arrangement.spacedBy(8.dp)){
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().testTag("chat-timeline-viewport")){
+    // The scroll child measures unbounded content but fills at least the
+    // viewport. Bottom arrangement only consumes spare space for short chats.
+    Column(Modifier.fillMaxWidth().verticalScroll(timelineScroll).heightIn(min=maxHeight),verticalArrangement=Arrangement.spacedBy(8.dp,Alignment.Bottom)){
     key(id,term){
         MessageTimeline(model,thread,term,acknowledged,::deny,::recognize,{archived=it}){message->
             if(outgoing?.pending!=true){editDraft(typed,message);outgoing=null}
@@ -218,6 +222,7 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
                 }
             }
         }
+    }
     }
     }
     if(term.isEmpty()&&timelineScroll.maxValue!=Int.MAX_VALUE&&timelineScroll.maxValue-timelineScroll.value>followThreshold){

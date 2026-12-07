@@ -90,7 +90,7 @@ private fun FinanceRecordAmount(amount: String, status: String) {
 }
 
 @Composable
-internal fun FinancePayerSummary(totals: List<JSONObject>, onInvoices: () -> Unit) {
+internal fun FinancePayerSummary(totals: List<JSONObject>, onInvoices: (() -> Unit)? = null) {
     if (totals.isEmpty()) {
         Text(stringResource(R.string.finance_no_invoices), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.finance_no_invoices_hint), style = MaterialTheme.typography.bodyMedium)
@@ -101,15 +101,22 @@ internal fun FinancePayerSummary(totals: List<JSONObject>, onInvoices: () -> Uni
         fun money(key:String)=isolate(de.madrasty.app.ui.formatMoney(total.getLong(key),currency,locale))
         PolishGroup {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.fee_balance), style = MaterialTheme.typography.labelLarge)
-                Text(money("outstandingMinor"),modifier=Modifier.testTag("finance-outstanding"),style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.parent_invoice_balance), style = MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(money("outstandingMinor"),modifier=Modifier.testTag("finance-outstanding"),style = MaterialTheme.typography.headlineMedium)
                 HorizontalDivider()
-                Text(stringResource(R.string.finance_fees_total) + " · " + money("collectibleMinor"),modifier=Modifier.testTag("finance-collectible"))
-                Text(stringResource(R.string.fee_paid) + " · " + money("appliedMinor"),modifier=Modifier.testTag("finance-applied"))
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+                    Text(stringResource(R.string.finance_fees_total),modifier=Modifier.weight(1f))
+                    Text(money("collectibleMinor"),modifier=Modifier.testTag("finance-collectible"),style=MaterialTheme.typography.bodyMedium)
+                }
+                HorizontalDivider()
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+                    Text(stringResource(R.string.fee_paid),modifier=Modifier.weight(1f))
+                    Text(money("appliedMinor"),modifier=Modifier.testTag("finance-applied"),style=MaterialTheme.typography.bodyMedium)
+                }
             }
         }
     }
-    Button(onClick = onInvoices, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.finance_my_invoices)) }
+    if(onInvoices!=null)Button(onClick = onInvoices, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.finance_my_invoices)) }
 }
 
 @Composable

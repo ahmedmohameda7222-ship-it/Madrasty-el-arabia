@@ -80,7 +80,7 @@ internal fun FinanceReports(
         }
         AsyncSurface(read) { data ->
             if (data.getString("scope") == "payer") {
-                FinancePayerSummary(data.financeRows("totals")) { (switchInvoices?:openInvoices)(filters.student, filters.period.ifBlank { null }) }
+                FinancePayerSummary(data.financeRows("totals"))
                 Text(stringResource(R.string.finance_recent_open),style=MaterialTheme.typography.titleMedium)
                 val previewPath="/finance/invoices?limit=3&state=open"+(filters.student?.let{"&studentId="+Uri.encode(it)}?:"")+(filters.period.takeIf(::validBillingMonth)?.let{"&period="+Uri.encode(it)}?:"")
                 val preview=academicRead(previewPath,version+model.attendanceNetworkRevision){model.records(it)}
@@ -91,6 +91,7 @@ internal fun FinanceReports(
                         ParentInvoiceRow(item){val id=item.getString("id");if(openPreviewInvoice!=null)openPreviewInvoice(id,filters.student,filters.period.ifBlank{null})else openInvoice(id)}
                     }}
                 }
+                TextButton(onClick={ (switchInvoices?:openInvoices)(filters.student, filters.period.ifBlank{null}) }){Text(stringResource(R.string.finance_my_invoices))}
                 var showHistory by remember { mutableStateOf(false) }
                 TextButton(onClick = { showHistory = !showHistory }) { Text(stringResource(R.string.finance_invoice_history)) }
                 if (showHistory) {

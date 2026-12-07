@@ -668,9 +668,10 @@ class AuthenticatedJourneyTest {
             compose.onNodeWithTag("finance-outstanding").assertTextContains("70,00",substring=true)
             compose.onNodeWithTag("finance-collectible").assertTextContains("90,00",substring=true)
             compose.onNodeWithTag("finance-applied").assertTextContains("20,00",substring=true)
-            captureProfile("guardian-de-light-finance-exact")
             val partialRow=hasClickAction() and hasText(initial.getString("invoiceNumber"),substring=true)
-            compose.waitUntil(30_000){compose.onAllNodes(partialRow).fetchSemanticsNodes().size==1}
+            val secondRow=hasClickAction() and hasText(read("/finance/invoices/"+data.getString("secondInvoiceId")).getString("invoiceNumber"),substring=true)
+            compose.waitUntil(30_000){compose.onAllNodes(partialRow).fetchSemanticsNodes().size==1&&compose.onAllNodes(secondRow).fetchSemanticsNodes().size==1}
+            captureProfile("guardian-de-light-finance-exact")
             compose.onNode(partialRow).performScrollTo().assertIsDisplayed().performClick()
             compose.waitUntil(30_000){guardianNav.page==WorkspacePage.Invoices(id=invoiceId)}
             waitForText("Teilbezahlt")
@@ -939,6 +940,9 @@ class AuthenticatedJourneyTest {
             compose.waitUntil(30_000){compose.onAllNodesWithText(initial,substring=true).fetchSemanticsNodes().isNotEmpty()}
             compose.onNodeWithText(greeting,substring=true).assertIsDisplayed()
             waitVoice()
+            val viewport=compose.onNodeWithTag("chat-timeline-viewport").fetchSemanticsNode().boundsInRoot
+            val lastMessage=compose.onNodeWithText(greeting,substring=true).fetchSemanticsNode().boundsInRoot
+            assertTrue("Short chat must anchor to the composer",viewport.bottom-lastMessage.bottom in 0f..(viewport.height*.35f))
             captureProfile("guardian-de-dark-conversation-populated")
             val reply="Native QA actual Android reply"
             compose.onNodeWithTag("chat-input").performTextInput(reply)
