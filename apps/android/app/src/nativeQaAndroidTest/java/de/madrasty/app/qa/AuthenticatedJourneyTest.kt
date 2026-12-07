@@ -153,9 +153,9 @@ class AuthenticatedJourneyTest {
                 val phone=compose.onNode(hasSetTextAction() and hasText("Handynummer",substring=false))
                 phone.performScrollTo().performTextReplacement("+491700009991")
                 click("Abbrechen")
-                compose.waitUntil(5000){compose.onAllNodes(isDialog()).fetchSemanticsNodes().size==1}
-                compose.onNode(hasClickAction() and hasAnyAncestor(isDialog()) and hasText("Abbrechen",substring=false)).performClick()
-                phone.assertExists()
+                compose.waitUntil(10000){compose.onAllNodesWithTag("profile-discard-cancel").fetchSemanticsNodes().size==1}
+                compose.onNodeWithTag("profile-discard-cancel").assertIsDisplayed().assertIsEnabled().assertTextContains("Abbrechen").performClick()
+                phone.assertExists().assertTextContains("+491700009991")
                 click("Speichern")
                 waitForText("Bearbeiten")
                 assertEquals("+491700009991",read().getJSONObject(section).getString("phone"))

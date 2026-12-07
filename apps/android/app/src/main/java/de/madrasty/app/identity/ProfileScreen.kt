@@ -25,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -193,7 +194,14 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
             }
         }
         if(!editing)TextButton(onClick={reload++}){Text(stringResource(R.string.profile_reload))}
-        if(discard)AlertDialog(onDismissRequest={discard=false},text={Text(stringResource(R.string.profile_discard))},confirmButton={TextButton(onClick={discard=false;dirty=false;editing=false}){Text(stringResource(R.string.confirm))}},dismissButton={TextButton(onClick={discard=false}){Text(stringResource(R.string.cancel))}})
+        if(discard){
+            val prompt=stringResource(R.string.profile_discard)
+            val confirmLabel=stringResource(R.string.confirm)
+            val cancelLabel=stringResource(R.string.cancel)
+            AlertDialog(onDismissRequest={discard=false},text={Text(prompt)},
+                confirmButton={TextButton(modifier=Modifier.testTag("profile-discard-confirm"),onClick={discard=false;dirty=false;editing=false}){Text(confirmLabel)}},
+                dismissButton={TextButton(modifier=Modifier.testTag("profile-discard-cancel"),onClick={discard=false}){Text(cancelLabel)}})
+        }
     }
 }
 

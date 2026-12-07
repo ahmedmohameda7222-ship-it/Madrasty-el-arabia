@@ -82,7 +82,7 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
    let requests=0;
    page.on("request",r=>{if(r.method()==="POST"&&new URL(r.url()).pathname==="/api/v1/auth/password-change")requests++});
    await page.getByRole("button",{name:"Passwort ändern",exact:true}).click();
-   await expect(page.getByRole("alert")).toContainText("Die Passwörter stimmen nicht überein.");
+   await expect(page.locator("main.public-page .auth-card").getByRole("alert").filter({hasText:"Die Passwörter stimmen nicht überein."})).toBeVisible();
    expect(requests).toBe(0);
    await page.locator("main.public-page .more-back-link").click();
    await expect(main.getByRole("heading",{name:"Profil",exact:true})).toBeVisible();
