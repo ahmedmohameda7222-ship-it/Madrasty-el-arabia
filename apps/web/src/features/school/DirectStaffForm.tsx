@@ -9,6 +9,7 @@ import { useAdminCommand } from "@/api/commands";
 import { ApiResponseError, requestApi } from "@/api/client";
 import { dictionary, localizedError } from "@/i18n";
 import styles from "./StaffWorkspace.module.css";
+import {PasswordField} from "@/features/identity/PasswordField";
 
 const copy={
   ar:{teacher:"إضافة مدرس",admin:"إضافة Admin",name:"الاسم",email:"البريد الإلكتروني",
@@ -89,10 +90,10 @@ export function DirectStaffForm({locale,role,canCreateAdmin,canAssignClasses=tru
     <div className={styles.cardHeader}><h2 className={styles.cardTitle}>{role==="teacher"?t.teacher:t.admin}</h2>
       <button className={styles.smallButton} type="button" onClick={cancel}>{t.cancel}</button>
     </div>
-    <form className={styles.stack} onSubmit={submit}>
+    <form className={styles.stack} method="post" onSubmit={submit}>
       <label className={styles.field}>{t.name}<input className={styles.input} name="displayName" maxLength={200} required/></label>
       <label className={styles.field}>{t.email}<input className={styles.input} name="email" type="email" dir="ltr" required autoComplete="off"/></label>
-      <label className={styles.field}>{t.password}<input className={styles.input} name="password" type="password" minLength={12} maxLength={128} autoComplete="new-password" required/></label>
+      <div className={styles.field}><label htmlFor="staff-account-password">{t.password}</label><PasswordField locale={locale} className={styles.input} id="staff-account-password" name="password" minLength={12} maxLength={128} autoComplete="new-password" required/></div>
       <p className={styles.muted}>{t.passwordHint}</p>
       <div className={styles.twoCols}>
         <label className={styles.field}>{t.phone}<input className={styles.input} name="workPhone" type="tel" dir="ltr" maxLength={48}/></label>

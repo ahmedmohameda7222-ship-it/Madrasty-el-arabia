@@ -10,6 +10,7 @@ import { ApiResponseError, requestApi } from "@/api/client";
 import { useAdminCommand } from "@/api/commands";
 import { dictionary, localizedError } from "@/i18n";
 import { webHeaders } from "./SessionControls";
+import {PasswordField} from "./PasswordField";
 
 const names = {
   ar: {
@@ -95,11 +96,11 @@ export function InvitationLanding({ locale }: { locale: Locale }) {
       : !secret ? <div className="auth-form"><p>{text.expired}</p>{signin}</div>
       : !open ? <button className="primary-button" onClick={() => { setOpen(true); setExisting(!secret.proof); }}>{text.continue}</button>
       : <div className="auth-form">
-        <form className="auth-form" onSubmit={submit} aria-busy={pending} key={String(existing)}>
+        <form className="auth-form" method="post" onSubmit={submit} aria-busy={pending} key={String(existing)}>
           {existing && <label>{text.email}<input name="email" type="email" dir="ltr" required autoComplete="username" /></label>}
-          <label>{existing ? text.password : text.newPassword}<input name="password" type="password" required
-            minLength={existing ? 1 : 12} maxLength={existing ? 1024 : 128} autoComplete={existing ? "current-password" : "new-password"} /></label>
-          {!existing && <label>{text.repeat}<input name="repeat" type="password" required minLength={12} maxLength={128} autoComplete="new-password" /></label>}
+          <div className="account-preference-field"><label htmlFor="invite-password">{existing ? text.password : text.newPassword}</label><PasswordField locale={locale} id="invite-password" name="password" required disabled={pending}
+            minLength={existing ? 1 : 12} maxLength={existing ? 1024 : 128} autoComplete={existing ? "current-password" : "new-password"} /></div>
+          {!existing && <div className="account-preference-field"><label htmlFor="invite-repeat">{text.repeat}</label><PasswordField locale={locale} id="invite-repeat" name="repeat" required disabled={pending} minLength={12} maxLength={128} autoComplete="new-password" /></div>}
           {error && <p role="alert">{error}</p>}
           <button className="primary-button" disabled={pending}>{existing ? text.verify : text.activate}</button>
         </form>
