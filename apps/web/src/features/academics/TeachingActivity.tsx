@@ -12,7 +12,10 @@ import { dictionary } from "@/i18n";
 import { useAccountScope } from "@/ui/AccountScope";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 import { TimetableRead,timetableError,useTimetableRead } from "@/features/school/timetable/shared";
-import { AcademicPageItems, AcademicOfferingScope, AcademicScopeValue,offeringText,scoreInput,useAcademicPage } from "./shared";
+import { AcademicPageItems, AcademicOfferingScope,offeringText,scoreInput,useAcademicPage,guardianAcademicDate,groupAcademicRows } from "./shared";
+import { useAuthorizedGuardianChild } from "@/features/school/useAuthorizedGuardianChild";
+import { GuardianChildMenu } from "@/features/school/GuardianChildMenu";
+import { Icon } from "@/ui/Icon";
 
 const copy={
   ar:{title:"الشرح والأنشطة",teaching:"سجل الشرح",activity:"الأنشطة والتقييم",child:"الطفل",context:"المادة والفصل والسنة",
@@ -34,7 +37,6 @@ const assignments=teachingAssignmentChoice.array(),lessonOptions=curriculumLesso
 
 export function TeachingActivity({locale,initialChild,initialActivity}:{locale:Locale;initialChild?:string;initialActivity?:string}){
   const {persona}=useAccountScope(),guardian=persona==="guardian",text=copy[locale];
-  const [child,setChild]=useState(initialChild);
   const [refresh,setRefresh]=useState(0);
   useEffect(()=>{
     const reload=()=>setRefresh((n)=>n+1);
@@ -42,18 +44,12 @@ export function TeachingActivity({locale,initialChild,initialActivity}:{locale:L
     return ()=>window.removeEventListener("focus",reload);
   },[]);
   const childRead=useTimetableRead(guardian?"/me/children?limit=100":null,children,refresh);
-  const linked=childRead.value?.data?.find((item)=>item.id===child)??(!child?childRead.value?.data?.[0]:undefined);
+  const childScope=useAuthorizedGuardianChild(childRead.value?.data,initialChild,guardian),linked=childScope.selected;
   return <>
     <h1>{guardian?text.activity:text.title}</h1>
-    {guardian?<><TimetableRead locale={locale} result={childRead}>{(options)=>options.length?<label className="auth-card assessment-child-scope">{text.child}
-      <select value={linked?.id??""} onChange={(event)=>setChild(event.target.value)}>
-        {!linked&&<option value="">{dictionary(locale).choose}</option>}
-        {options.map((option)=><option key={option.id} value={option.id}>{option.displayName}</option>)}
-      </select>
-      <AcademicScopeValue>{linked?.displayName ?? dictionary(locale).choose}</AcademicScopeValue>
-    </label>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</TimetableRead>
-      {linked?<ActivitiesPanel key={linked.id} locale={locale} refresh={refresh} child={linked.id}
-        initial={child===initialChild?initialActivity:undefined}/>:child&&childRead.value?.data&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
+    {guardian?<><TimetableRead locale={locale} result={childRead}>{(options)=>options.length?<div className="guardian-inline-scope"><GuardianChildMenu locale={locale} choices={options} selected={linked} onSelect={childScope.choose}/></div>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</TimetableRead>
+      {linked&&<ActivitiesPanel key={linked.id} locale={locale} refresh={refresh} child={linked.id}
+        initial={childScope.allowInitial?initialActivity:undefined}/>}
     </>:<StaffWork polished={persona==="teacher"} locale={locale} refresh={refresh} initialActivity={initialActivity}/>}
   </>;
 }
@@ -166,11 +162,11 @@ function ActivitiesPanel({locale,offering,child,refresh,initial}:{locale:Locale;
   const query=child?`&childId=${child}`:offering?`&offeringId=${offering}`:"";
   const page=useAcademicPage(`/academics/activities?limit=30${query}`,activities,refresh+updated);
   const selected=useTimetableRead(id?`/academics/activities/${id}${child?`?childId=${child}`:""}`:null,activityEntry,refresh+updated);
-  if(id)return <section className={teacher ? "auth-card auth-form teacher-academic-panel teacher-academic-work" : "auth-card auth-form"}>
+  if(id)return <section className={teacher ? "auth-card auth-form teacher-academic-panel teacher-academic-work" : child ? "auth-card auth-form guardian-academic-detail" : "auth-card auth-form"}>
     <button className="plain-button" onClick={()=>setId(undefined)}>{text.back}</button>
     <TimetableRead locale={locale} result={selected}>{(value)=><>
       <h2 dir="auto">{value.title}</h2>
-      <p><bdi>{value.classCode}</bdi> · <bdi>{locale==="ar"?value.subjectNameAr:value.subjectNameDe}</bdi> · <bdi dir="ltr">{value.date}</bdi></p>
+      <p><bdi>{value.classCode}</bdi> · <bdi>{locale==="ar"?value.subjectNameAr:value.subjectNameDe}</bdi> · <bdi dir={child?undefined:"ltr"}>{child?guardianAcademicDate(locale,value.date):value.date}</bdi></p>
       {child?<p>{scoreLabel(locale,value.score,value.maxScore)}</p>:<ActivityRoster locale={locale} activity={value} refresh={refresh}/>}
     </>}</TimetableRead>
   </section>;
@@ -178,7 +174,11 @@ function ActivitiesPanel({locale,offering,child,refresh,initial}:{locale:Locale;
     {offering&&!child&&(!teacher||!creating)&&<button className={teacher ? "primary-button teacher-academic-create" : "plain-button"} onClick={()=>setCreating(true)}>{text.addActivity}</button>}
     {offering&&!child&&creating&&<NewActivity locale={locale} offering={offering} cancel={()=>setCreating(false)}
       saved={(key)=>{setId(key);setCreating(false);setUpdated((n)=>n+1);}}/>}
-    <AcademicPageItems locale={locale} page={page}>{(items)=><ul className="group-list">{items.map((item)=><li key={item.id}>
+    <AcademicPageItems locale={locale} page={page}>{(items)=>child?<div className="reference-assessment">{groupAcademicRows(items,item=>item.offeringId).map(([offeringId,group])=>{
+      const first=group[0],name=locale==="ar"?first.subjectNameAr:first.subjectNameDe;
+      const duplicate=items.some(item=>item.offeringId!==offeringId&&(locale==="ar"?item.subjectNameAr:item.subjectNameDe)===name);
+      return <section className="reference-assessment-section" key={offeringId}><h2><bdi>{name}</bdi>{duplicate&&<> · <bdi>{first.classCode}</bdi></>}</h2><div className="reference-assessment-group">{group.map(item=><button type="button" className="reference-assessment-row" key={item.id} onClick={()=>setId(item.id)}><span><bdi>{item.title}</bdi><small><bdi>{guardianAcademicDate(locale,item.date)}</bdi></small></span><bdi className="reference-assessment-score">{scoreLabel(locale,item.score,item.maxScore)}</bdi><Icon name="chevron"/></button>)}</div></section>;
+    })}</div>:<ul className="group-list">{items.map((item)=><li key={item.id}>
       <button type="button" className="group-row" onClick={()=>setId(item.id)}>
         <bdi>{item.title}</bdi><bdi dir="ltr">{item.date}</bdi>{child&&<span>{scoreLabel(locale,item.score,item.maxScore)}</span>}
       </button>

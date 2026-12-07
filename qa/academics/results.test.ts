@@ -5,6 +5,7 @@ import { examEntry, examResultHistory, examRosterRow } from "../../packages/cont
 import { homeworkGradeRow } from "../../packages/contracts/src/academics/gradebook";
 import { homeworkEntry } from "../../packages/contracts/src/academics/homework";
 import { evaluationEntry } from "../../packages/contracts/src/academics/evaluations";
+import { activityEntry,activityRosterRow } from "../../packages/contracts/src/academics/teaching-activity";
 import { academicReport } from "../../packages/contracts/src/academics/reports";
 import { setUpCalendar } from "../fixtures/calendar";
 import { schoolClock as clock } from "../fixtures/clock";
@@ -211,3 +212,17 @@ test("restoring a teaching day cannot double-book an announced exam room",async(
     assert.equal((await listDays()).some(row=>row.schoolDate===day&&[all.id,own.id,exception.id].includes(row.id)),false);
   }finally{await school.close();}
 });
+
+// Populates the real guardian activity surface, including a recorded zero.
+test("assessed activity preserves zero and authorized child scope",()=>withResultsFixture(async({school,offering,ids,teacher,parent,stranger,write})=>{
+  const created=activityEntry.parse((await fixtureApi(school,"/academics/activities",write("POST",{offeringId:offering.offeringId,date:clock.day,title:"QA activity zero "+randomUUID(),maxScore:10},201))).payload.data);
+  const roster=activityRosterRow.array().parse((await fixtureApi(school,`/academics/activities/${created.id}/marks?limit=30`,{token:teacher,persona:"teacher"})).payload.data);
+  const pupil=roster.find(row=>row.studentId===ids.ahmed);
+  assert.ok(pupil);
+  await fixtureApi(school,`/academics/activities/${created.id}/marks/${ids.ahmed}`,write("PUT",{revision:pupil.revision,score:0}));
+  const path=`/academics/activities/${created.id}?childId=${ids.ahmed}`;
+  const visible=activityEntry.parse((await fixtureApi(school,path,{token:parent,persona:"guardian"})).payload.data);
+  assert.equal(visible.score,0);
+  assert.equal(visible.maxScore,10);
+  await fixtureApi(school,path,{token:stranger,persona:"guardian",status:404});
+}));

@@ -821,3 +821,15 @@
 .reference-exam-score{font-weight:650;flex:none;font-variant-numeric:tabular-nums}
 .reference-exam-chevron{color:var(--muted);flex:none;font-size:24px}
 [dir=rtl] .reference-exam-chevron{transform:scaleX(-1)}
+
+/* Approved parent evaluation and activity groups; no staff layout changes. */
+.reference-assessment{display:grid;gap:21px;min-width:0}
+.reference-assessment-section{min-width:0}
+.reference-assessment-section>h2{font-size:14px;font-weight:600;color:var(--muted);margin:0 4px 7px;line-height:1.35;overflow-wrap:anywhere}
+.reference-assessment-group{background:var(--card);border-radius:13px;overflow:hidden}
+.reference-assessment-row{display:flex;align-items:center;gap:11px;width:100%;min-height:48px;padding:12px 14px;box-sizing:border-box;border:0;background:transparent;color:var(--ink);font:inherit;text-align:start;position:relative}
+.reference-assessment-row+.reference-assessment-row:before{content:'';position:absolute;inset-block-start:0;inset-inline-start:14px;inset-inline-end:0;height:.5px;background:var(--rule)}
+.reference-assessment-row>span{display:grid;gap:4px;flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.35}
+.reference-assessment-row small{color:var(--muted);font-size:13px}
+.reference-assessment-score{font-size:14px;font-weight:650;max-width:38%;overflow-wrap:anywhere}
+.reference-assessment-row>svg{width:14px;height:20px;flex:none;color:var(--muted)}

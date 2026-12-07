@@ -6,6 +6,8 @@ import {schoolClock as clock,curriculumFixtureDay} from "../fixtures/clock";
 import {curriculumOffering} from "../../packages/contracts/src/academics/curriculum";
 import {academicReport} from "../../packages/contracts/src/academics/reports";
 import {familyAttendanceHistory} from "../../packages/contracts/src/attendance/history";
+import {evaluationEntry} from "../../packages/contracts/src/academics/evaluations";
+import {activityEntry} from "../../packages/contracts/src/academics/teaching-activity";
 
 test("populated parent academic screens preserve actual results and dated rooms",async({browser},info)=>{
   test.setTimeout(300_000);
@@ -171,5 +173,58 @@ test("populated parent academic screens preserve actual results and dated rooms"
       await narrow(page);
       await page.close();
     }finally{await context.close();}
+  }finally{await school.close();}
+});
+
+
+test("populated parent academic screens localize evaluation periods and activity groups",async({browser},info)=>{
+  test.setTimeout(180_000);
+  const school=schoolFixtures();
+  try{
+    const ids=await school.seed(),child=ids.ahmed,token=await school.bearer("guardian-ar","guardian");
+    const evaluations=evaluationEntry.array().parse((await fixtureApi(school,`/academics/evaluations?limit=25&childId=${child}`,{token,persona:"guardian"})).payload.data);
+    const activities=activityEntry.array().parse((await fixtureApi(school,`/academics/activities?limit=30&childId=${child}`,{token,persona:"guardian"})).payload.data);
+    const evaluation=evaluations.find(row=>row.title.startsWith("QA quarterly assessment "));
+    const activity=activities.find(row=>row.title.startsWith("QA activity zero "));
+    expect(evaluation).toBeTruthy();expect(activity?.score).toBe(0);
+    for(const locale of ["de","ar"] as const){
+      const format=new Intl.DateTimeFormat(locale==="de"?"de-DE":"ar-EG",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"UTC"});
+      const date=(day:string)=>format.format(new Date(day+"T12:00:00Z"));
+      const context=await browser.newContext({...devices["iPhone 13"],viewport:{width:320,height:780},baseURL:localOrigin,locale:locale==="de"?"de-DE":"ar-EG",colorScheme:"dark"});
+      try{
+        await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+        const page=await context.newPage();
+        await page.goto(`/${locale}/school/more/evaluations?child=${child}`);
+        const row=page.locator(".reference-assessment-group").getByRole("button").filter({hasText:evaluation!.title});
+        await expect(row).toBeVisible({timeout:30000});
+        await expect(row).toContainText(locale==="de"?evaluation!.subjectNameDe:evaluation!.subjectNameAr);
+        await expect(row).not.toContainText(evaluation!.studentName);
+        await expect(page.locator(".reference-assessment-section").filter({has:row}).locator("h2")).not.toContainText(evaluation!.periodStart);
+        await expect(page.locator(".reference-assessment-section").filter({has:row}).locator("h2")).toContainText(date(evaluation!.periodEnd));
+        await expect(page.locator(".school-nav [aria-current=page]")).toHaveCount(1);
+        expect(await page.locator(".school-content").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+        await page.screenshot({path:info.outputPath("evaluations-"+locale+"-dark-320.png"),animations:"disabled"});
+        await row.click();
+        await expect(page.getByRole("heading",{name:evaluation!.title,exact:true})).toBeVisible();
+        await expect(page.locator(".guardian-academic-detail")).toContainText(date(evaluation!.periodEnd));
+        await page.close();
+        const active=await context.newPage();
+        await active.goto(`/${locale}/school/more/academics?child=${child}`);
+        const item=active.locator(".reference-assessment-group").getByRole("button").filter({hasText:activity!.title});
+        await expect(item).toBeVisible({timeout:30000});
+        await expect(active.locator(".assessment-child-scope")).toHaveCount(0);
+        await expect(active.locator(".reference-assessment-section").filter({has:item}).locator("h2")).toContainText(locale==="de"?activity!.subjectNameDe:activity!.subjectNameAr);
+        await expect(item).toContainText(date(activity!.date));
+        const score=new Intl.NumberFormat(locale,{maximumFractionDigits:4});
+        await expect(item.locator(".reference-assessment-score")).toHaveText(score.format(0)+" / "+score.format(activity!.maxScore));
+        await expect(active.locator(".school-nav [aria-current=page]")).toHaveCount(1);
+        expect(await active.locator(".school-content").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+        await active.screenshot({path:info.outputPath("activities-"+locale+"-dark-320.png"),animations:"disabled"});
+        await item.click();
+        await expect(active.getByRole("heading",{name:activity!.title,exact:true})).toBeVisible();
+        await expect(active.locator(".guardian-academic-detail")).toContainText(date(activity!.date));
+        await active.close();
+      }finally{await context.close();}
+    }
   }finally{await school.close();}
 });

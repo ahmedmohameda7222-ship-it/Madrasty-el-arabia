@@ -85,3 +85,18 @@ export function AcademicScopeValue({ children }: { children: ReactNode }) {
     <Icon name="chevronDown" />
   </span>;
 }
+
+// Guardian display only; dates are school-calendar days, not local instants.
+export function guardianAcademicDate(locale:Locale,day:string){
+  return new Intl.DateTimeFormat(locale==="de"?"de-DE":"ar-EG",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"UTC"}).format(new Date(day+"T12:00:00Z"));
+}
+export function guardianAcademicPeriod(locale:Locale,from:string,to:string){
+  const first=guardianAcademicDate(locale,from),last=guardianAcademicDate(locale,to);
+  if(from===to)return last;
+  return (locale==="de"&&from.slice(0,4)===to.slice(0,4)?first.slice(0,6):first)+" – "+last;
+}
+export function groupAcademicRows<T>(items:readonly T[],key:(item:T)=>string){
+  const groups=new Map<string,T[]>();
+  for(const item of items){const id=key(item);const group=groups.get(id);if(group)group.push(item);else groups.set(id,[item]);}
+  return [...groups];
+}

@@ -11,7 +11,8 @@ import { dictionary } from "@/i18n";
 import { TimetableRead,timetableError,useTimetableRead } from "@/features/school/timetable/shared";
 import { useAccountScope } from "@/ui/AccountScope";
 import { AssessmentScope,type AssessmentContext } from "./AssessmentScope";
-import { AcademicPageItems,useAcademicPage } from "./shared";
+import { AcademicPageItems,useAcademicPage,guardianAcademicPeriod,groupAcademicRows } from "./shared";
+import { Icon } from "@/ui/Icon";
 
 const copy={
   ar:{title:"التقييمات الدورية",newEvaluation:"إضافة تقييم",edit:"تعديل المسودة",pupil:"الطالب",subject:"المادة",
@@ -66,7 +67,7 @@ function EvaluationList({locale,scope}:{locale:Locale;scope:AssessmentContext}){
       }}/></>}
       {(!teacher || !newDraft) && <AcademicPageItems locale={locale} page={list} emptyMessage={child
         ? (locale==="ar"?"لا توجد تقييمات منشورة لهذا الطفل حاليًا.":"Für dieses Kind sind noch keine Beurteilungen veröffentlicht.")
-        : (locale==="ar"?"لم يتم تسجيل تقييمات لهذا الفصل حتى الآن.":"Für diese Klasse sind noch keine Beurteilungen erfasst.")}>{(rows)=><ul className="group-list">{rows.map((row)=><li key={row.id}>
+        : (locale==="ar"?"لم يتم تسجيل تقييمات لهذا الفصل حتى الآن.":"Für diese Klasse sind noch keine Beurteilungen erfasst.")}>{(rows)=>child?<div className="reference-assessment">{groupAcademicRows(rows,row=>row.periodStart+"|"+row.periodEnd).map(([period,group])=><section className="reference-assessment-section" key={period}><h2><bdi>{guardianAcademicPeriod(locale,group[0].periodStart,group[0].periodEnd)}</bdi></h2><div className="reference-assessment-group">{group.map(row=><button className="reference-assessment-row" key={row.id} type="button" onClick={()=>{setSelected(row.id);setMessage("");}}><span><bdi>{locale==="ar"?row.subjectNameAr:row.subjectNameDe}</bdi><small><bdi>{row.title}</bdi></small></span><Icon name="chevron"/></button>)}</div></section>)}</div>:<ul className="group-list">{rows.map((row)=><li key={row.id}>
         <button className="group-row" type="button" onClick={()=>{setSelected(row.id);setMessage("");}}>
           <bdi>{row.title}</bdi><bdi>{row.studentName}</bdi><bdi dir="ltr">{row.periodStart} – {row.periodEnd}</bdi>
           {!child&&<span>{row.publishedId?text.published:text.draft}</span>}
@@ -151,8 +152,8 @@ function EvaluationDetails({locale,value,changed}:{locale:Locale;value:Evaluatio
   const complete=dimensions.every((key)=>value[key]!==null);
   return <>
     <h2 dir="auto">{value.title}</h2>
-    <p><bdi>{value.studentName}</bdi> · <bdi>{value.classCode}</bdi> · <bdi>{locale==="ar"?value.subjectNameAr:value.subjectNameDe}</bdi></p>
-    <p><bdi dir="ltr">{value.periodStart} – {value.periodEnd}</bdi></p>
+    <p>{persona!=="guardian"&&<><bdi>{value.studentName}</bdi> · </>}<bdi>{value.classCode}</bdi> · <bdi>{locale==="ar"?value.subjectNameAr:value.subjectNameDe}</bdi></p>
+    <p><bdi dir={persona==="guardian"?undefined:"ltr"}>{persona==="guardian"?guardianAcademicPeriod(locale,value.periodStart,value.periodEnd):`${value.periodStart} – ${value.periodEnd}`}</bdi></p>
     <p>{value.publishedAt?<>{text.published} · <bdi>{new Date(value.publishedAt).toLocaleString(locale==="ar"?"ar":"de-DE")}</bdi></>:text.draft}</p>
     {value.publishedRevision&&value.publishedRevision!==value.revision&&<p>{text.unpublished}</p>}
     <Values locale={locale} value={value}/>
