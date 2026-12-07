@@ -10,4 +10,7 @@
     <string name="parent_invoice_student">الطالب</string>
     <string name="parent_invoice_number">رقم الفاتورة</string>
     <string name="parent_invoice_cash">السداد نقدًا لدى المدرسة</string>
+    <string name="parent_finance_scope">النطاق</string>
+    <string name="parent_finance_all_children">كل أبنائي</string>
+    <string name="parent_finance_selected_child">الطالب المحدد</string>
 </resources>

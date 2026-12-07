@@ -23,6 +23,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import de.madrasty.app.ui.PolishRow
+import de.madrasty.app.academics.academicPages
+import de.madrasty.app.academics.academicRead
+import de.madrasty.app.identity.IdentityViewModel
+import de.madrasty.app.school.records
+import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.isolate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -167,4 +172,37 @@ internal fun FinanceMonthPicker(value:String,onChange:(String)->Unit){
             }
         }
     },confirmButton={TextButton(onClick={open=false}){Text(closeLabel)}})
+}
+
+// Match the web payer filter: the authorized invoice list, not the general
+// child directory, supplies historic payer entitlements and display names.
+@Composable
+internal fun FinanceScopePicker(model:IdentityViewModel,student:String?,onChange:(String?)->Unit){
+    var open by remember{mutableStateOf(false)}
+    val title=stringResource(R.string.parent_finance_scope)
+    val all=stringResource(R.string.parent_finance_all_children)
+    val selectedName=if(student==null)all else {
+        val read=academicRead("/finance/invoices?limit=1&studentId="+android.net.Uri.encode(student),model.attendanceNetworkRevision){model.records(it)}
+        (read as? AsyncState.Ready)?.content?.firstOrNull()?.getString("studentName")?.let(::isolate)
+            ?:stringResource(R.string.parent_finance_selected_child)
+    }
+    PolishGroup{
+        PolishRow(title=title,subtitle=selectedName,onClick={open=true})
+    }
+    if(open)AlertDialog(
+        onDismissRequest={open=false},title={Text(title)},
+        text={
+            Column(Modifier.heightIn(max=420.dp).verticalScroll(rememberScrollState())){
+                PolishRow(title=all,selected=student==null,onClick={onChange(null);open=false})
+                academicPages(model,"/finance/invoices?limit=100",model.attendanceNetworkRevision){
+                    rows->rows.distinctBy{it.getString("studentId")}.forEach{item->
+                        val id=item.getString("studentId")
+                        HorizontalDivider(Modifier.padding(horizontal=16.dp))
+                        PolishRow(title=isolate(item.getString("studentName")),selected=student==id,onClick={onChange(id);open=false})
+                    }
+                }
+            }
+        },
+        confirmButton={TextButton(onClick={open=false}){Text(stringResource(R.string.close))}}
+    )
 }

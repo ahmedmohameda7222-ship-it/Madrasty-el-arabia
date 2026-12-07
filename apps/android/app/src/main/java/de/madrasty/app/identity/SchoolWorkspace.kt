@@ -444,8 +444,8 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         is WorkspacePage.Invoices -> InvoiceDetails(model,page.id,page.student,page.period,
             {state.open(WorkspacePage.Invoices(id=it))},state::openThread,
             {state.open(WorkspacePage.Receipts(id=it))},
-            if(rights.posting) ({id->state.open(WorkspacePage.Payment(id))}) else null,state::back,if(rights.billing)({state.open(WorkspacePage.IssueInvoices(page.student))})else null,if(rights.persona==Persona.Guardian)({period->state.replace(WorkspacePage.FinanceReport(page.student,period))})else null,
-            initialState=page.status,openFromList=if(rights.persona==Persona.Guardian)({id,period,status->state.replace(WorkspacePage.Invoices(student=page.student,period=period,status=status));state.open(WorkspacePage.Invoices(id=id))})else null)
+            if(rights.posting) ({id->state.open(WorkspacePage.Payment(id))}) else null,state::back,if(rights.billing)({state.open(WorkspacePage.IssueInvoices(page.student))})else null,if(rights.persona==Persona.Guardian)({student,period->state.replace(WorkspacePage.FinanceReport(student,period))})else null,
+            initialState=page.status,openFromList=if(rights.persona==Persona.Guardian)({id,student,period,status->state.replace(WorkspacePage.Invoices(student=student,period=period,status=status));state.open(WorkspacePage.Invoices(id=id))})else null)
         is WorkspacePage.Payment -> RecordPayment(model,page.invoice,{state.open(WorkspacePage.Receipts(id=it))},
             {state.open(WorkspacePage.Receipts())},state::back)
         is WorkspacePage.Receipts -> if(page.id!=null)ReceiptDetails(model,page.id,

@@ -69,6 +69,7 @@ internal fun FinanceReports(
         if(!staff){
             ParentFinanceTabs(true){(switchInvoices?:openInvoices)(filters.student,filters.period.ifBlank{null})}
             FinanceMonthPicker(filters.period){value->draft=draft.copy(period=value);filters=draft;version++}
+            FinanceScopePicker(model,filters.student){student->draft=draft.copy(student=student);filters=draft;version++}
         }
         if(staff && openBilling!=null){
             val billing=academicRead("/finance/automatic-billing",version){model.financeObject(it)}
@@ -99,7 +100,6 @@ internal fun FinanceReports(
                         for (row in rows) ReportLine(row, openInvoice, openReceipt, null)
                     }
                 }
-                if (filters.student != null) TextButton(onClick = { filters = filters.copy(student = null); draft = filters; version++ }) { Text(stringResource(R.string.finance_my_children)) }
                 return@AsyncSurface
             }
             TextButton(onClick = { showFilters = !showFilters }) { Text(stringResource(R.string.finance_filters)) }
