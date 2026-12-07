@@ -150,6 +150,10 @@ test("Multi-child parent Home shares a single selected identity across Home, Kin
     await page.goto("/ar/school/children");
     await expect(page.locator(".guardian-child-identity h2")).toHaveText("نور");
     await expect(page.getByRole("link",{name:"الواجبات",exact:true})).toHaveAttribute("href",new RegExp("returnChild="+ids.omar+"&child="+ids.omar+"$"));
+    // Warm the actual authorized API before interacting so cold Next compilation cannot
+    // interrupt the browser with a development-only full refresh mid-switch.
+    const warm=await context.request.get(localOrigin+"/api/v1/academics/homework?limit=25&childId="+ids.omar,{headers:{"X-School-Persona":"guardian"}});
+    expect(warm.ok()).toBeTruthy();
     await page.getByRole("link",{name:"الواجبات",exact:true}).click();
     await expect(page).toHaveURL(url=>url.pathname.endsWith("/homework")&&url.searchParams.get("child")===ids.omar);
     const homework=page.locator(".guardian-inline-scope");
@@ -157,6 +161,11 @@ test("Multi-child parent Home shares a single selected identity across Home, Kin
     await homework.locator(".guardian-child-trigger").click();
     await homework.locator(".guardian-child-choice").filter({hasNotText:"نور"}).click();
     await expect(homework.locator(".guardian-child-trigger bdi")).not.toHaveText("نور");
+    await expect(page).toHaveURL(url=>url.pathname.endsWith("/homework")&&url.searchParams.get("child")===ids.ahmed&&url.searchParams.get("returnChild")===ids.ahmed);
+    await expect(page.locator(".guardian-academic-list").locator(".group-list,[data-async-state=empty]").first()).toBeVisible({timeout:30000});
+    await page.reload();
+    await expect(homework.locator(".guardian-child-trigger bdi")).not.toHaveText("نور");
+    await expect(page.locator(".guardian-academic-list").locator(".group-list,[data-async-state=empty]").first()).toBeVisible({timeout:30000});
     await page.goto("/ar/school/home");
     await expect(hero.locator("a.hero-action")).toHaveAttribute("href", "/ar/school/children?child="+ids.ahmed);
   }finally{await school.close();}

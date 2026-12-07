@@ -26,7 +26,7 @@ jobs:
           pnpm install --frozen-lockfile
       - run: pwsh -NoProfile -File qa/start-stack.ps1
       - run: pnpm exec playwright install --with-deps webkit
-      - name: Verify changed parent navigation and composer
+      - name: Verify changed parent navigation, scoped refresh and composer
         env:
           QA_SCREENSHOTS_ONLY: "1"
         shell: bash

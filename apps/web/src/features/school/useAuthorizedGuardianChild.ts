@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 import {useGuardianSelection} from "@/ui/AccountScope";
-import {authorizedChild} from "./guardian-selection";
+import {authorizedChild,guardianSelectionLocation} from "./guardian-selection";
 export function useAuthorizedGuardianChild<T extends {id:string}>(items:readonly T[]|undefined,initialChild?:string,enabled=true){
   const shared=useGuardianSelection();
   const [request,setRequest]=useState<{route?:string;child?:string;switched?:boolean}>({route:initialChild,child:initialChild});
@@ -11,7 +11,14 @@ export function useAuthorizedGuardianChild<T extends {id:string}>(items:readonly
     if(!enabled||!shared.ready||!items)return;
     if(selected?.id!==shared.childId)shared.rememberChild(selected?.id);
   },[enabled,shared.ready,shared.childId,shared.rememberChild,items,selected?.id]);
-  function choose(id:string){if(items?.some(item=>item.id===id)){setRequest({route:initialChild,child:id,switched:true});shared.rememberChild(id);}}
+  function choose(id:string){
+    if(!enabled||selected?.id===id||!items?.some(item=>item.id===id))return;
+    setRequest({route:initialChild,child:id,switched:true});
+    shared.rememberChild(id);
+    const location=window.location.pathname+window.location.search+window.location.hash;
+    const next=guardianSelectionLocation(location,id);
+    if(next&&next!==location)window.history.replaceState(null,"",next);
+  }
   const allowInitial=!local.switched&&Boolean(selected)&&(!initialChild||selected?.id===initialChild);
   return {selected,choose,allowInitial};
 }
