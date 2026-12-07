@@ -76,7 +76,7 @@ export function FinanceReports({locale,staff,initial,canPost=false,canIssue=fals
   const classChoices=summary.value?.data?.classes??[];
   return <section className={`${css.workspace} auth-form`} data-finance-audience={staff ? undefined : "guardian"}>
     <h1>{staff?text.title:locale==="ar"?"الرسوم والمدفوعات":"Finanzen"}</h1>
-    {!staff&&<><ParentFinanceTabs locale={locale} section="overview" student={filters.studentId} period={filters.period}/><FinanceDateField locale={locale} label={billingCopy[locale].period} type="month" value={draft.period??""} onChange={event=>{const period=billingMonth.safeParse(event.target.value).data;patch("period",period);focus({period,cutoff:undefined});}}/>{filters.studentId&&<button type="button" className="plain-button" onClick={()=>focus({studentId:undefined})}>{locale==="ar"?"كل أطفالي":"Alle meine Kinder"}</button>}</>
+    {!staff&&<><ParentFinanceTabs locale={locale} section="overview" student={filters.studentId} period={filters.period}/><FinanceDateField locale={locale} label={billingCopy[locale].period} type="month" value={draft.period??""} onChange={event=>{const period=billingMonth.safeParse(event.target.value).data;patch("period",period);focus({period,cutoff:undefined});}}/>{filters.studentId&&<button type="button" className="plain-button" onClick={()=>focus({studentId:undefined})}>{locale==="ar"?"كل أطفالي":"Alle meine Kinder"}</button>}</>}
     {staff&&<FinanceOverview locale={locale} month={filters.period} refresh={refresh} canPost={canPost} canIssue={canIssue}/>}
     {staff&&<details className={css.disclosure}><summary>{locale==="ar"?"تصفية التقرير":"Bericht filtern"}</summary>
     <form className="auth-form" onSubmit={apply}>
