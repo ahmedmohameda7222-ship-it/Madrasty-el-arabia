@@ -67,23 +67,36 @@ test("populated parent academic screens preserve actual results and dated rooms"
 
       // Dated override from the curriculum fixture must also appear in the weekly timetable.
       page=await open("/de/school/more/timetable?child="+child);
-      const date=page.getByLabel("Woche mit Datum");
-      await expect(date).toBeVisible({timeout:30000});
-      await date.fill(curriculumFixtureDay);
+      const date=page.getByRole("button",{name:"Woche mit Datum"});
+      await expect(date).toBeEnabled({timeout:30000});
+      await date.click();
+      const picker=page.getByRole("dialog",{name:"Woche mit Datum"});
+      await expect(picker).toBeVisible();
+      await picker.getByLabel("Woche mit Datum").fill(curriculumFixtureDay);
+      await expect(picker).toBeHidden();
       const week=page.getByRole("region",{name:"Wochenplan"});
-      await expect(week).toContainText("QA_CURRICULUM",{timeout:30000});
+      await expect(week).toContainText("Zweiter Raum",{timeout:30000});
+      await expect(week).not.toContainText("QA_CURRICULUM");
+      const dayLabel=new Intl.DateTimeFormat("de-DE",{weekday:"long",day:"numeric",month:"short",timeZone:"UTC"}).format(new Date(curriculumFixtureDay+"T12:00:00Z"));
+      await week.getByRole("button",{name:dayLabel,exact:true}).click();
+      await expect(week.locator("[data-week-date]")).toHaveCount(7);
+      await expect(week.getByRole("button",{name:dayLabel,exact:true})).toHaveAttribute("aria-pressed","true");
+      await page.reload();
+      await expect(week.getByRole("button",{name:dayLabel,exact:true})).toHaveAttribute("aria-pressed","true",{timeout:30000});
+      await expect(week).toContainText("Zweiter Raum");
       await expect(week).toContainText("09:15");
       await expect(week.getByRole("group",{name:"Wochentage"}).getByRole("button")).toHaveCount(7);
       await page.getByRole("button",{name:"Nächste Woche"}).click();
-      await expect(date).not.toHaveValue(curriculumFixtureDay);
+      await expect(page).not.toHaveURL(url=>url.searchParams.get("weekOf")===curriculumFixtureDay);
       const nextWeek=new Date(curriculumFixtureDay+"T12:00:00Z");
       nextWeek.setUTCDate(nextWeek.getUTCDate()+8-(nextWeek.getUTCDay()||7));
       const nextLabel=new Intl.DateTimeFormat("de-DE",{weekday:"long",day:"numeric",month:"short",timeZone:"UTC"}).format(nextWeek);
       await expect(week.getByRole("button",{name:nextLabel,exact:true})).toBeVisible();
       await page.getByRole("button",{name:"Vorige Woche"}).click();
-      await expect(week).toContainText("QA_CURRICULUM");
+      await expect(week).toContainText("Zweiter Raum",{timeout:30000});
       await page.getByRole("button",{name:"Diese Woche"}).click();
-      await expect(date).toHaveValue(clock.weekOf);
+      await expect(page).toHaveURL(url=>!url.searchParams.has("weekOf"));
+      await expect(date).toContainText(new Intl.DateTimeFormat("de-DE",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"UTC"}).format(new Date(clock.weekOf+"T12:00:00Z")));
       await narrow(page);await page.close();
     }finally{await context.close();}
   }finally{await school.close();}

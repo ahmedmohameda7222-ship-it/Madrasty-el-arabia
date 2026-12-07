@@ -28,7 +28,7 @@ export function contextualBack(context: BackContext, search: Pick<URLSearchParam
   return {kind:"more" as const,href:`${base}/more`};
 }
 
-const returnKeys=new Set(["asOf","guardian","student","link","child","class","date","thread","section","month","day","classId","view","item","add","batchId","invite","year","returnChild","returnFamily","returnToClass","id","period","receipt","status","q","from","notice","page","fromFamily","studentQuery","guardianQuery","family","returnStudent"]);
+const returnKeys=new Set(["asOf","guardian","student","link","child","class","date","thread","section","month","day","weekOf","weekDay","classId","view","item","add","batchId","invite","year","returnChild","returnFamily","returnToClass","id","period","receipt","status","q","from","notice","page","fromFamily","studentQuery","guardianQuery","family","returnStudent"]);
 /** Only same-school authenticated routes; never return to auth, callback or an external URL. */
 export function profileReturn(locale:"ar"|"de",value:string|null):string{
  const home=`/${locale}/school/home`;

@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
-  childSummarySchema, schoolClassSchema, timetableSlot, timetableWeekSchema, yearSchema,
+  childSummarySchema, schoolClassSchema, schoolDateSchema, timetableSlot, timetableWeekSchema, yearSchema,
   type Locale, type TimetableSlot, type TimetableWeek,
 } from "@madrasty/contracts";
 import { useAccountScope } from "@/ui/AccountScope";
 import { useAuthorizedGuardianChild } from "@/features/school/useAuthorizedGuardianChild";
 import { GuardianChildMenu } from "@/features/school/GuardianChildMenu";
 import { AsyncSurface } from "@/ui/AsyncSurface";
+import { Icon } from "@/ui/Icon";
 import { TimetableEditor } from "./TimetableEditor";
 import { minutes, timetableWords, TimetableRead, useTimetableRead } from "./shared";
 import css from "./Timetable.module.css";
@@ -22,9 +24,9 @@ function offsetDay(date:string,days:number) {
   stamp.setUTCDate(stamp.getUTCDate()+days);
   return stamp.toISOString().slice(0,10);
 }
-function dayLabel(date:string,locale:Locale) {
+function dayLabel(date:string,locale:Locale,compact=false) {
   return new Intl.DateTimeFormat(locale==="de"?"de-DE":"ar-EG",{
-    weekday:"long",day:"numeric",month:"short",timeZone:"UTC",
+    weekday:compact?"short":"long",day:"numeric",month:"short",timeZone:"UTC",
   }).format(new Date(date+"T12:00:00Z"));
 }
 
@@ -33,7 +35,18 @@ export function Timetable({locale,child,initialClass,initialYear}:{
 }){
   const text=timetableWords[locale],{persona}=useAccountScope();
   const admin=persona==="admin";
-  const [date,setDate]=useState("");
+  const guardian=persona==="guardian";
+  const search=useSearchParams();
+  const [staffDate,setStaffDate]=useState("");
+  const date=guardian?(schoolDateSchema.safeParse(search.get("weekOf")).data??""):staffDate;
+  const picker=useRef<HTMLDialogElement>(null),pickerTrigger=useRef<HTMLButtonElement>(null);
+  function setDate(next:string){
+    if(!guardian){setStaffDate(next);return;}
+    const url=new URL(window.location.href);
+    if(next)url.searchParams.set("weekOf",next);else url.searchParams.delete("weekOf");
+    url.searchParams.delete("weekDay");
+    window.history.replaceState(null,"",url);
+  }
   const [classId,setClassId]=useState(initialClass??"");
   const [yearId,setYearId]=useState(initialYear??"");
   const [reload,setReload]=useState(0);
@@ -113,12 +126,18 @@ export function Timetable({locale,child,initialClass,initialYear}:{
       {admin&&classroom&&<strong>{locale==="ar"?classroom.nameAr:classroom.nameDe}</strong>}
       <div className={css.weekControls}>
         <button type="button" className="plain-button" aria-label={text.previous} disabled={!weekOf} onClick={()=>weekOf&&setDate(offsetDay(weekOf,-7))}><span aria-hidden="true" className={css.previousArrow}>‹</span></button>
-        <span className={css.weekInterval}>{weekOf?dayLabel(weekOf,locale)+" – "+dayLabel(offsetDay(weekOf,6),locale):"…"}</span>
+        <span className={css.weekInterval}>{weekOf?dayLabel(weekOf,locale,guardian)+" – "+dayLabel(offsetDay(weekOf,6),locale,guardian):"…"}</span>
         <button type="button" className="plain-button" aria-label={text.next} disabled={!weekOf} onClick={()=>weekOf&&setDate(offsetDay(weekOf,7))}><span aria-hidden="true" className={css.nextArrow}>›</span></button>
       </div>
       <div className={css.weekDates}>
         <button type="button" className="plain-button" disabled={!date} onClick={()=>setDate("")}>{text.today}</button>
-        <input aria-label={text.date} type="date" value={date||weekOf||""} onChange={e=>setDate(e.target.value)}/>
+        {guardian?<>
+          <button ref={pickerTrigger} type="button" className={css.dateTrigger} aria-label={text.date} aria-haspopup="dialog" disabled={!weekOf} onClick={()=>picker.current?.showModal()}><Icon name="calendar"/><bdi>{weekOf?new Intl.DateTimeFormat(locale==="de"?"de-DE":"ar-EG",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"UTC"}).format(new Date(weekOf+"T12:00:00Z")):"…"}</bdi></button>
+          <dialog ref={picker} className="scope-sheet" aria-label={text.date} onClose={()=>pickerTrigger.current?.focus({preventScroll:true})}>
+            <div className="sheet-header"><h2>{locale==="ar"?"اختيار الأسبوع":"Woche wählen"}</h2><form method="dialog"><button className="plain-button">{locale==="ar"?"إغلاق":"Schließen"}</button></form></div>
+            <input aria-label={text.date} type="date" value={date||weekOf||""} onChange={e=>{const selected=schoolDateSchema.safeParse(e.target.value).data;if(selected){setDate(selected);picker.current?.close();}}}/>
+          </dialog>
+        </>:<input aria-label={text.date} type="date" value={date||weekOf||""} onChange={e=>setDate(e.target.value)}/>} 
       </div>
     </section>}
 
@@ -131,37 +150,51 @@ export function Timetable({locale,child,initialClass,initialYear}:{
         pickClass={setClassId} saved={saved} close={()=>setEditor(false)}/>)}
 
     {canRead&&<TimetableRead locale={locale} result={view}>{week=>
-      <WeekRows locale={locale} week={week} edit={admin?(id,schoolDate)=>{setEdit({id,date:schoolDate});setEditor(true);}:undefined}/>
+      <WeekRows locale={locale} week={week} guardian={guardian} edit={admin?(id,schoolDate)=>{setEdit({id,date:schoolDate});setEditor(true);}:undefined}/>
     }</TimetableRead>}
   </div>;
 }
 
-export function WeekRows({locale,week,edit}:{
-  locale:Locale;week:TimetableWeek;edit?:(id:string,date:string)=>void;
+export function WeekRows({locale,week,edit,guardian=false}:{
+  locale:Locale;week:TimetableWeek;guardian?:boolean;edit?:(id:string,date:string)=>void;
 }){
   const text=timetableWords[locale];
   const [picked,setPicked]=useState<string>();
-  const day=week.days.some(entry=>entry.date===picked)?picked:undefined;
+  const search=useSearchParams();
+  const routeDay=schoolDateSchema.safeParse(search.get("weekDay")).data;
+  const day=guardian?(week.days.some(entry=>entry.date===routeDay)?routeDay:week.days[0]?.date):(week.days.some(entry=>entry.date===picked)?picked:undefined);
+  const jump=useRef<string>(undefined);
+  useEffect(()=>{
+    if(!guardian||!jump.current||jump.current!==day)return;
+    const target=document.getElementById("guardian-week-day-"+jump.current);jump.current=undefined;
+    target?.scrollIntoView({block:"start"});
+  },[day,guardian]);
+  function selectDay(date:string){
+    if(!guardian){setPicked(day===date?undefined:date);return;}
+    if(date===day){document.getElementById("guardian-week-day-"+date)?.scrollIntoView({block:"start"});return;}
+    jump.current=date;
+    const url=new URL(window.location.href);url.searchParams.set("weekDay",date);window.history.replaceState(null,"",url);
+  }
   const lang=locale==="ar"?"ar-EG":"de-DE";
   return <section className={css.compactWeek} aria-label={text.title}>
     <div className={css.dayStrip} role="group" aria-label={locale==="ar"?"أيام الأسبوع":"Wochentage"}>
       {week.days.map(entry=><button type="button" key={entry.date} aria-label={dayLabel(entry.date,locale)} aria-pressed={day===entry.date}
-        onClick={()=>setPicked(day===entry.date?undefined:entry.date)}>
+        onClick={()=>selectDay(entry.date)}>
         <small>{new Intl.DateTimeFormat(lang,{weekday:"short",timeZone:"UTC"}).format(new Date(entry.date+"T12:00:00Z"))}</small>
         <strong>{new Intl.DateTimeFormat(lang,{day:"numeric",timeZone:"UTC"}).format(new Date(entry.date+"T12:00:00Z"))}</strong>
         <span className={css.lessonIndicator} data-teaching={week.slots.some(slot=>slot.date===entry.date&&slot.teaching)} aria-hidden="true"/>
       </button>)}
     </div>
     <div className={css.dayGroups}>
-    {week.days.filter(entry=>!day||entry.date===day).map(({date,teaching})=>{
+    {week.days.filter(entry=>guardian||!day||entry.date===day).map(({date,teaching})=>{
       const lessons=week.slots.filter(slot=>slot.date===date).sort((a,b)=>a.start-b.start);
       const hasTeaching=lessons.some(slot=>slot.teaching);
-      return <article className={`${css.day} ${hasTeaching?"":css.dayOff}`} key={date}>
-        <div className={css.dayHead}><h3>{dayLabel(date,locale)}</h3>
-          <span>{hasTeaching?(locale==="ar"?"حصص":"Unterricht"):lessons.length?text.canceled:teaching?(locale==="ar"?"لا توجد حصص":"Keine Stunden"):(locale==="ar"?"إجازة":"Unterrichtsfrei")}</span></div>
+      return <article className={`${css.day} ${hasTeaching?"":css.dayOff}`} key={date} id={guardian?"guardian-week-day-"+date:undefined} data-week-date={date}>
+        <div className={css.dayHead}><h3>{dayLabel(date,locale,guardian)}</h3>
+          {!guardian&&<span>{hasTeaching?(locale==="ar"?"حصص":"Unterricht"):lessons.length?text.canceled:teaching?(locale==="ar"?"لا توجد حصص":"Keine Stunden"):(locale==="ar"?"إجازة":"Unterrichtsfrei")}</span>}</div>
         <div className={css.dayBody}>
           {lessons.length===0&&<p className={css.emptyDay}>{teaching
-            ?(locale==="ar"?"مفيش حصص":"Keine Stunden"):text.canceled}</p>}
+            ?(locale==="ar"?"لا توجد حصص":"Keine Stunden"):guardian?(locale==="ar"?"إجازة":"Unterrichtsfrei"):text.canceled}</p>}
           {lessons.map(slot=><div className={css.lesson} key={slot.id}>
             <time dir="ltr"><strong>{minutes(slot.start)}</strong><br/>{minutes(slot.end)}</time>
             <div className={css.lessonDetails}>
