@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { test } from "node:test";
 import { schoolFixtures } from "../fixtures/school";
 import { fixtureApi } from "../support/api";
-import { fixtureEmail, requireFixtureTarget } from "../support/target";
+import { fixtureEmail, requireFixtureTarget, performanceProduction } from "../support/target";
 
 test("authenticated password change verifies current password, rejects stale sessions and accepts only the new password", async () => {
   const school=schoolFixtures(), target=requireFixtureTarget(process.env);
@@ -22,6 +22,13 @@ test("authenticated password change verifies current password, rejects stale ses
   try {
     await fixtureApi(school,path,{method:"POST",body,status:401});
     await change(body,403,local.token,"teacher");
+    const csrf=randomBytes(32).toString("hex"),prefix=performanceProduction?"__Host-":"";
+    for(const headers of [{},{ "x-csrf-token":randomBytes(32).toString("hex") },{ "x-csrf-token":csrf,"sec-fetch-site":"cross-site" }]){
+      const denied=await fetch(target.origin+"/api/v1"+path,{method:"POST",headers:{origin:target.origin,cookie:`${prefix}madrasty-session=${local.token}; ${prefix}madrasty-csrf=${csrf}`,"content-type":"application/json","x-school-persona":"guardian",...headers},body:JSON.stringify(body),redirect:"error",signal:AbortSignal.timeout(20000)});
+      assert.equal(denied.status,403);
+      const error=await denied.text();
+      assert.equal(error.includes(old)||error.includes(next),false,"credential values must not enter error responses");
+    }
     await change({...body,currentPassword:old+"-wrong"},401);
     await change({...body,newPassword:"short"},422);
     await change({...body,newPassword:"x".repeat(129)},422);
@@ -31,6 +38,7 @@ test("authenticated password change verifies current password, rejects stale ses
     const before=await second.json() as {access_token:string;refresh_token:string};
     await fixtureApi(school,"/auth/session",{token:before.access_token});
     await change(body,204);
+    await change(body,401); // Duplicate submission with invalidated session must fail.
     await fixtureApi(school,"/auth/session",{token:local.token,status:401});
     await fixtureApi(school,"/auth/session",{token:before.access_token,status:401});
     assert.equal((await provider("refresh_token",{refresh_token:before.refresh_token})).ok,false);

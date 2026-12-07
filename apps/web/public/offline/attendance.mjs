@@ -21,6 +21,7 @@ let workspace=null;
 let expiration;
 let saveTail=Promise.resolve();
 let generation=0;
+let leaving=false;
 
 function node(tag,value){
   const element=document.createElement(tag);
@@ -29,6 +30,19 @@ function node(tag,value){
 }
 function button(value,action){
   const control=node("button",value);control.type="button";control.addEventListener("click",action);return control;
+}
+// Keep navigation controls attached while authorization/drafts refresh asynchronously.
+// Replacing a pressed button during pageshow/visibilitychange can consume the click.
+const title=node("h1"),description=node("p"),retryControl=button("",reconnect);
+let renderedLocale=offlineLocale(document.cookie,location.pathname);
+const homeControl=button("",()=>leave(()=>location.replace(offlineHome(renderedLocale))));
+const content=node("div");
+container.replaceChildren(title,description,retryControl,homeControl,content);
+function leave(navigate){
+  // A queued reconnect must not overwrite an explicit Home navigation.
+  if(leaving)return;
+  leaving=true;
+  void saveTail.finally(navigate);
 }
 function pathFor(scope,slot){
   const [type,id,date]=slot.split("/");
@@ -85,7 +99,7 @@ function save(scope,slot,record,status,text){
 async function render(){
   const version=++generation;
   const found=await activeAttendanceScope(undefined).catch(()=>null);
-  if(version!==generation)return;
+  if(version!==generation||leaving)return;
   workspace=found;
   const scope=found;
   const locale=offlineLocale(document.cookie,location.pathname,scope?.locale);
@@ -94,9 +108,14 @@ async function render(){
   document.documentElement.dir=locale==="ar"?"rtl":"ltr";
   const header=document.querySelector("header strong");
   if(header)header.textContent=text.school;
-  container.replaceChildren(node("h1",text.title),node("p",text.offline),button(text.retry,reconnect),button(text.home,()=>{void saveTail.finally(()=>location.replace(offlineHome(locale)));}));
+  renderedLocale=locale;
+  title.textContent=text.title;
+  description.textContent=text.offline;
+  retryControl.textContent=text.retry;
+  homeControl.textContent=text.home;
+  content.replaceChildren();
   armExpiration(scope);
-  if(!scope){selected=null;container.append(node("p",text.empty));return;}
+  if(!scope){selected=null;content.append(node("p",text.empty));return;}
 
   const slot=selected;
   if(slot){
@@ -150,18 +169,18 @@ async function render(){
     const reconnect=node("a",text.reconnect);
     reconnect.href=pathFor(scope,slot);
     panel.append(status,reconnect);
-    container.append(panel);
+    content.append(panel);
     return;
   }
 
   const slots=await listAttendanceVaultRecords(scope).catch(()=>[]);
   const records=await Promise.all(slots.map(async(key)=>({key,record:await readAttendanceVault(scope,key)})));
   if(version!==generation)return;
-  if(!records.some(({record})=>record))container.append(node("p",text.empty));
+  if(!records.some(({record})=>record))content.append(node("p",text.empty));
   for(const {key,record} of records){
-    if(record)container.append(button(recordTitle(record,locale)+" · "+record.schoolDate,()=>{selected=key;void render();}));
+    if(record)content.append(button(recordTitle(record,locale)+" · "+record.schoolDate,()=>{selected=key;void render();}));
   }
-  container.append(button(text.lock,async()=>{
+  content.append(button(text.lock,async()=>{
     if(!window.confirm(text.warning))return;
     await saveTail.catch(()=>{});
     await clearAttendanceVault();
@@ -172,14 +191,14 @@ async function render(){
 
 function reconnect(){
   const route=workspace&&selected?pathFor(workspace,selected):null;
-  void saveTail.finally(()=>{
+  leave(()=>{
     if(route)location.replace(route);
     else if(location.pathname==="/offline/attendance.html")location.replace(offlineHome(offlineLocale(document.cookie,location.pathname,workspace?.locale)));
     else location.reload();
   });
 }
 window.addEventListener("online",reconnect);
-window.addEventListener("pageshow",()=>void render());
+window.addEventListener("pageshow",event=>{if(event.persisted)leaving=false;void render();});
 document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState==="visible")void render();
 });

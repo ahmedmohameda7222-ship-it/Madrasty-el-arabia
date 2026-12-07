@@ -36,7 +36,12 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
    const profile=header.getByRole("link",{name:"Profil",exact:true});
    await expect(profile).toHaveCount(1);
    await expect(header.getByRole("button",{name:"App-Einstellungen",exact:true})).toHaveCount(0);
-   await profile.click();
+   const target=new URL((await profile.getAttribute("href"))!,localOrigin);
+   expect(target.pathname).toBe("/de/account/profile");
+   expect(target.searchParams.get("returnTo")).toBe("/de/school/home");
+   // A real first tap must cross the independent account document boundary.
+   const [navigation]=await Promise.all([page.waitForNavigation({url:url=>url.pathname===target.pathname,waitUntil:"domcontentloaded"}),profile.click()]);
+   expect(navigation?.status()).toBe(200);
    await expect(page).toHaveURL(/\/account\/profile(?:\?.*)?$/);
    const main=page.locator("#school-content");
    await expect(main.getByRole("heading",{name:"Profil",exact:true})).toBeVisible();
@@ -79,11 +84,14 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
    await fields.nth(0).fill("qa-current-example");
    await fields.nth(1).fill("qa-new-password-example");
    await fields.nth(2).fill("qa-new-password-other");
+   await page.getByRole("button",{name:"Passwort anzeigen",exact:true}).first().click();
+   await expect(fields.nth(0)).toHaveAttribute("type","text");
    let requests=0;
    page.on("request",r=>{if(r.method()==="POST"&&new URL(r.url()).pathname==="/api/v1/auth/password-change")requests++});
    await page.getByRole("button",{name:"Passwort ändern",exact:true}).click();
    await expect(page.locator("main.public-page .auth-card").getByRole("alert").filter({hasText:"Die Passwörter stimmen nicht überein."})).toBeVisible();
    expect(requests).toBe(0);
+   await expect(fields.nth(0)).toHaveAttribute("type","password");
    await page.locator("main.public-page .more-back-link").click();
    await expect(main.getByRole("heading",{name:"Profil",exact:true})).toBeVisible();
    await page.locator(".school-header a.more-back-link:visible, #school-content a.more-back-link:visible").first().click();

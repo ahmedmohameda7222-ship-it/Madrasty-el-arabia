@@ -29,6 +29,17 @@ test("teacher and admin can save private self-profile data without changing anot
       assert.deepEqual(after.children, []);
       await patch(body, "stale", 409);
       await patch({ ...body, revision: after.staff.revision, role: "admin" }, "forged-role", 422);
+      await patch({...body,revision:after.staff.revision,birthDate:"2999-01-01"},"future-date",422);
+      await patch({...body,revision:after.staff.revision,phone:"x".repeat(49)},"overlong-phone",422);
+      await patch({...body,revision:after.staff.revision,address:"x".repeat(501)},"overlong-address",422);
+      const directory=(await fixtureApi(school,"/directory?view=all&limit=100",{token:other,persona:"teacher"})).payload.data;
+      assert.ok(Array.isArray(directory));
+      assert.ok(!JSON.stringify(directory).includes(body.phone),"private phone must not leak into public contact data");
+      assert.ok(!JSON.stringify(directory).includes(body.address),"private address must not leak into public contact data");
+      const cleared={...body,revision:after.staff.revision,birthDate:null,phone:null,address:null};
+      await patch(cleared,"clear-private");
+      const final=(await fixtureApi(school,path,{token})).payload.data;
+      assert.deepEqual([final.staff.birthDate,final.staff.phone,final.staff.address],[null,null,null]);
     }
     const afterOther = (await fixtureApi(school, path, { token: other })).payload.data;
     assert.deepEqual(afterOther, beforeOther);

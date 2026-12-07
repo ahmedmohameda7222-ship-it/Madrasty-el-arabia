@@ -13,7 +13,10 @@ for (const scenario of [
       await school.seed();
       await page.goto("/" + scenario.locale + "/account/sign-in");
       await page.locator('input[name="email"]').fill(fixtureEmail(school.run, "guardian-de"));
-      await page.locator('input[name="password"]').fill(school.password + "-incorrect");
+      const password=page.locator('input[name="password"]');
+      await password.fill(school.password + "-incorrect");
+      await page.getByRole("button",{name:scenario.locale==="de"?"Passwort anzeigen":"إظهار كلمة السر",exact:true}).click();
+      await expect(password).toHaveAttribute("type","text");
       const button = page.getByRole("button", { name: scenario.button, exact: true });
       const responsePromise = page.waitForResponse(response =>
         new URL(response.url()).pathname === "/api/v1/auth/sign-in" &&
@@ -23,6 +26,7 @@ for (const scenario of [
       expect(response.status()).toBe(401);
       expect((await response.json()).error.code).toBe("unauthenticated");
       await expect(page.locator("#sign-in-error")).toHaveText(scenario.message);
+      await expect(password).toHaveAttribute("type","password");
       await expect(button).toBeEnabled();
       await expect(page).toHaveURL(new RegExp("/account/sign-in(?:\\?.*)?$"));
     } finally {
