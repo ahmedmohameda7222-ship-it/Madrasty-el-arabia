@@ -684,4 +684,8 @@
     <string name="publish_unsaved_changes">تجاهل التغييرات غير المحفوظة؟</string>
     <string name="publish_discard_changes">تجاهل التغييرات</string>
     <string name="publish_keep_editing">متابعة التعديل</string>
+    <string name="parent_finance">الرسوم والمدفوعات</string>
+    <string name="parent_finance_overview">نظرة عامة</string>
+    <string name="parent_finance_open">مستحقة</string>
+    <string name="parent_invoice_detail">تفاصيل الفاتورة</string>
 </resources>

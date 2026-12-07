@@ -126,7 +126,7 @@ internal sealed interface WorkspacePage {
     data class Invoices(val id: String? = null, val student: String? = null, val period: String? = null) : WorkspacePage
     data class Payment(val invoice: String? = null) : WorkspacePage
     data class Receipts(val id: String? = null, val state: String? = null) : WorkspacePage
-    data class FinanceReport(val student: String? = null) : WorkspacePage
+    data class FinanceReport(val student: String? = null,val period:String?=null) : WorkspacePage
     data class Stops(val id: String? = null, val student: String? = null) : WorkspacePage
     data class StopReviews(val id: String? = null) : WorkspacePage
     data class Broadcasts(val announcement:String?=null) : WorkspacePage
@@ -182,6 +182,7 @@ internal class SchoolNavigation {
         previous.add(page)
         page = next
     }
+    fun replace(next:WorkspacePage){page=next}
     fun back() {
         page = previous.removeLastOrNull() ?: WorkspacePage.Tabs
     }
@@ -417,7 +418,7 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         is WorkspacePage.Invoices -> InvoiceDetails(model,page.id,page.student,page.period,
             {state.open(WorkspacePage.Invoices(id=it))},state::openThread,
             {state.open(WorkspacePage.Receipts(id=it))},
-            if(rights.posting) ({id->state.open(WorkspacePage.Payment(id))}) else null,state::back,if(rights.billing)({state.open(WorkspacePage.IssueInvoices(page.student))})else null)
+            if(rights.posting) ({id->state.open(WorkspacePage.Payment(id))}) else null,state::back,if(rights.billing)({state.open(WorkspacePage.IssueInvoices(page.student))})else null,if(rights.persona==Persona.Guardian)({period->state.replace(WorkspacePage.FinanceReport(page.student,period))})else null)
         is WorkspacePage.Payment -> RecordPayment(model,page.invoice,{state.open(WorkspacePage.Receipts(id=it))},
             {state.open(WorkspacePage.Receipts())},state::back)
         is WorkspacePage.Receipts -> if(page.id!=null)ReceiptDetails(model,page.id,
@@ -427,7 +428,7 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         is WorkspacePage.FinanceReport -> FinanceReports(model,page.student,rights.receiptViewer,
             {state.open(WorkspacePage.Invoices(id=it))},{state.open(WorkspacePage.Receipts(id=it))},
             {state.open(WorkspacePage.Receipts(state="needs_matching"))},state::back,{student,period->state.open(WorkspacePage.Invoices(student=student,period=period))},
-            if(rights.billing)({state.open(WorkspacePage.FeeSettings())})else null)
+            if(rights.billing)({state.open(WorkspacePage.FeeSettings())})else null,page.period,if(rights.persona==Persona.Guardian)({student,period->state.replace(WorkspacePage.Invoices(student=student,period=period))})else null)
         is WorkspacePage.Stops -> StopQueue(model,page.id,page.student,rights.stopManager,
             {state.open(WorkspacePage.Stops(id=it))},state::back)
         is WorkspacePage.StopReviews -> StopReview(model,page.id,{state.open(WorkspacePage.StopReviews(it))},
@@ -591,8 +592,8 @@ private fun SchoolSettings(model:IdentityViewModel,session:SchoolSession,state:S
     }
     if(rights.invoiceViewer||rights.bank||rights.receiptViewer){
         SettingsGroup(R.string.settings_group_finance, polished) {
-            if(rights.receiptViewer||rights.persona==Persona.Guardian)OpenPage(state,WorkspacePage.FinanceReport(),if(rights.persona==Persona.Guardian)R.string.finance_my_payments else R.string.finance_report_title,polished)
-            if(rights.invoiceViewer)OpenPage(state,WorkspacePage.Invoices(),R.string.fee_invoices,polished)
+            if(rights.receiptViewer||rights.persona==Persona.Guardian)OpenPage(state,WorkspacePage.FinanceReport(),if(rights.persona==Persona.Guardian)R.string.parent_finance else R.string.finance_report_title,polished)
+            if(rights.invoiceViewer&&rights.persona!=Persona.Guardian)OpenPage(state,WorkspacePage.Invoices(),R.string.fee_invoices,polished)
             if(rights.receiptViewer)OpenPage(state,WorkspacePage.Receipts(),R.string.finance_cash_bank,polished)
             if(rights.billing)OpenPage(state,WorkspacePage.FeeSettings(),R.string.fee_settings,polished)
             else if(rights.bank)OpenPage(state,WorkspacePage.Bank,R.string.fee_settings,polished)

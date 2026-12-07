@@ -9,10 +9,12 @@ Required-check lookup /branches/main/protection returned 403; main branch metada
 |---|---|---|
 | B1 | In progress | 01 greeting implemented both platforms; isolated TypeScript greeting test 1/1 and Kotlin 24 hour checks passed (local copies; not full builds). 02/03 one hero and popup identity implemented in both clients; shared web account/session selection and native existing workspace selection. 10 root/manifest/theme meta and native contrast updated. 13 Start preview and standalone feed wired on both clients; authorization and publishing acceptance pending. Local checkout DNS failure; GitHub-only editing. Existing guardian tests updated to assert popup rather than obsolete stacked cards. Actual WebKit/native build not run. |
 | B2 | In progress | Header/thread settings, inbox filters, Start feed split, direct camera and private voice/photo send with pause/resume implemented. Archive count, attachment panel and runtime error/retry acceptance still open. |
-| B3 | Pending | Finance |
+| B3 | In progress | Parent-only two-tab entry and filters, period/child scope links, total vs partial balance, hide historical issue snapshot in parent presentation, preserve existing payer query and receipts. Invoice-empty scenario not reproduced; no auth or ledger change. Full finance functional tests pending. |
 | B4 | Pending | Academics/calendar |
 | B5 | Pending | Room integration |
 | Final gate | Pending | Exact-head functional tests, builds, review, migration and deployment verification. |
 
 Ruling: greeting uses user's device-local clock (not academic scheduling clock); SSR shows neutral greeting until hydration. No fabricated name. Both clients use 05–11, 12–17, 18–04 hour bands.
 Physical-device QA: owner after merge. No migrations or deployments performed. No mandatory tests marked PASS.
+
+B1/B2 compile baseline `8737151`: [focused GitHub Actions run 47755859206](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/actions/runs/47755859206), web types/build/greeting test and Android debug assembly/focused JVM test PASS. These passes do not cover the current B3 diff or acceptance. No migration or merge.

@@ -82,3 +82,11 @@ internal fun FinancePayerSummary(totals: List<JSONObject>, onInvoices: () -> Uni
     }
     Button(onClick = onInvoices, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.finance_my_invoices)) }
 }
+
+@Composable
+internal fun ParentFinanceTabs(overview:Boolean,switch:()->Unit){
+    androidx.compose.material3.TabRow(selectedTabIndex=if(overview)0 else 1){
+        androidx.compose.material3.Tab(selected=overview,onClick={if(!overview)switch()},text={Text(stringResource(R.string.parent_finance_overview))})
+        androidx.compose.material3.Tab(selected=!overview,onClick={if(overview)switch()},text={Text(stringResource(R.string.fee_invoices))})
+    }
+}

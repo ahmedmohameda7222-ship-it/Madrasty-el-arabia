@@ -92,8 +92,8 @@ export default async function SchoolPage({ params, searchParams }: {
         </MoreGroup>}
         {(finance||billing||posting||bank||session.activePersona==="guardian")&&<MoreGroup group="finance" title={<>{groupedMenu && <Icon name="receipt"/>}{locale==="ar"?"الحسابات":"Buchhaltung"}</>}>
           <div className="more-rows">
-            {(finance||posting||session.activePersona==="guardian")&&<Link className="more-row" href={`/${locale}/school/more/finance-reports`}>{session.activePersona==="guardian"?(locale==="ar"?"مدفوعاتي":"Meine Zahlungen"):(locale==="ar"?"ملخص الحسابات":"Finanzübersicht")}</Link>}
-            {(finance||billing||posting||session.activePersona==="guardian")&&<Link className="more-row" href={`/${locale}/school/more/invoices`}>{locale==="ar"?"الفواتير":"Rechnungen"}</Link>}
+            {(finance||posting||session.activePersona==="guardian")&&<Link className="more-row" href={`/${locale}/school/more/finance-reports`}>{session.activePersona==="guardian"?(locale==="ar"?"الرسوم والمدفوعات":"Finanzen"):(locale==="ar"?"ملخص الحسابات":"Finanzübersicht")}</Link>}
+            {session.activePersona!=="guardian"&&(finance||billing||posting)&&<Link className="more-row" href={`/${locale}/school/more/invoices`}>{locale==="ar"?"الفواتير":"Rechnungen"}</Link>}
             {(finance||posting)&&<Link className="more-row" href={`/${locale}/school/more/receipts?view=cashbook`}>{locale==="ar"?"الخزنة والبنك":"Kasse & Bank"}</Link>}
             {(billing||bank)&&<Link className="more-row" href={`/${locale}/school/more/fee-settings`}>{locale==="ar"?"إعدادات الحسابات":"Einstellungen"}</Link>}
           </div>
