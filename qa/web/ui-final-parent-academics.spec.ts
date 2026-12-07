@@ -76,7 +76,11 @@ test("populated parent academic screens preserve actual results and dated rooms"
       await expect(week.getByRole("group",{name:"Wochentage"}).getByRole("button")).toHaveCount(7);
       await page.getByRole("button",{name:"Nächste Woche"}).click();
       await expect(date).not.toHaveValue(curriculumFixtureDay);
-      await page.getByRole("button",{name:"Vorherige Woche"}).click();
+      const nextWeek=new Date(curriculumFixtureDay+"T12:00:00Z");
+      nextWeek.setUTCDate(nextWeek.getUTCDate()+8-(nextWeek.getUTCDay()||7));
+      const nextLabel=new Intl.DateTimeFormat("de-DE",{weekday:"long",day:"numeric",month:"short",timeZone:"UTC"}).format(nextWeek);
+      await expect(week.getByRole("button",{name:nextLabel,exact:true})).toBeVisible();
+      await page.getByRole("button",{name:"Vorige Woche"}).click();
       await expect(week).toContainText("QA_CURRICULUM");
       await page.getByRole("button",{name:"Diese Woche"}).click();
       await expect(date).toHaveValue(clock.weekOf);
