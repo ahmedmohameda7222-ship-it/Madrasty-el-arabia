@@ -28,6 +28,7 @@ export function InvoiceDetails({locale,invoice,student,period,canPost,canIssue=f
   const route=useSearchParams();
   const params=new URLSearchParams();
   const returnChild=route.get("returnChild");if(returnChild)params.set("returnChild",returnChild);
+  if(route.get("returnFamily")==="1")params.set("returnFamily","1");
   if(valid.success)params.set("period",valid.data);
   if(state==="open"||filter.success)params.set("state",state);
   if(student)params.set("student",student);
@@ -52,7 +53,7 @@ export function InvoiceDetails({locale,invoice,student,period,canPost,canIssue=f
   return <section className={`${css.workspace} auth-form`} data-finance-audience={staff ? undefined : "guardian"}>
     <h1>{!staff?(invoice?(locale==="ar"?"تفاصيل الفاتورة":"Rechnungsdetails"):(locale==="ar"?"الرسوم والمدفوعات":"Finanzen")):text.invoices}</h1>
     {!staff&&!invoice&&<ParentFinanceTabs locale={locale} section="invoices" student={student} period={valid.data}/>}
-    {invoice?<><Link className="plain-button" href={listHref}>{text.back}</Link>
+    {invoice?<>{staff&&<Link className="plain-button" href={listHref}>{text.back}</Link>}
       <TimetableRead locale={locale} result={details}>{(item)=><div className={css.invoiceDetail}>
         <p className={css.secondary}>{text[item.kind]} · <bdi>{financeDate(item.period,locale,"month")}</bdi></p>
         <div className={css.invoiceBalance}>

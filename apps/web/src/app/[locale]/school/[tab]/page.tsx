@@ -64,7 +64,7 @@ export default async function SchoolPage({ params, searchParams }: {
       </>}
       {tab === "children" && <Children locale={locale} initialChild={z.uuid().safeParse(search.child).data} />}
       {tab === "attendance" && session.activePersona === "teacher" && <DailyAttendance locale={locale} initialClass={z.uuid().safeParse(search.class).data} initialDate={schoolDateSchema.safeParse(search.date).data} />}
-      {guardianSettings&&<AccountPreferences locale={locale} initial={{...guardianSettings,uiLocale:locale}} embedded/>}
+      {guardianSettings&&<><div className="more-rows"><Link className="more-row" href={`/${locale}/school/more/finance-reports`}><Icon name="receipt"/>{locale==="ar"?"الرسوم والمدفوعات":"Finanzen"}</Link></div><AccountPreferences locale={locale} initial={{...guardianSettings,uiLocale:locale}} embedded/></>}
       {tab === "more" && !guardianSettings && <div className="more-index">
         {(session.activePersona !== "admin" || calendar || academic || teacherInvites) && <MoreGroup group="learning" title={<>{groupedMenu && <Icon name="school"/>}{locale === "ar" ? "التعليم والحضور" : "Unterricht und Anwesenheit"}</>}>
           <div className="more-rows">

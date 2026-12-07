@@ -23,6 +23,7 @@ export function ParentFinanceTabs({locale,section,student,period}:{locale:Locale
   if(student)params.set("student",student);
   if(period)params.set("period",period);
   const child=current.get("returnChild");if(child)params.set("returnChild",child);
+  if(current.get("returnFamily")==="1")params.set("returnFamily","1");
   const suffix=params.size?"?"+params.toString():"";
   return <nav className={css.financeNav} aria-label={ar?"الرسوم والمدفوعات":"Finanzen"}>
     <Link aria-current={section==="overview"?"page":undefined} href={root+"/finance-reports"+suffix}>{ar?"نظرة عامة":"Übersicht"}</Link>

@@ -43,3 +43,13 @@ export function profileReturn(locale:"ar"|"de",value:string|null):string{
   return path+(params.size?"?"+params:"");
  }catch{return home}
 }
+
+/** Detail back is an internal invoice-list route; never copy arbitrary redirect destinations. */
+export function invoiceListReturn(locale: "ar" | "de", search: Pick<URLSearchParams, "get">): string {
+  const params = new URLSearchParams();
+  for (const key of ["student", "period", "state", "q", "returnChild", "returnFamily"]) {
+    const value = search.get(key);
+    if (value) params.set(key, value);
+  }
+  return `/${locale}/school/more/invoices${params.size ? "?" + params.toString() : ""}`;
+}

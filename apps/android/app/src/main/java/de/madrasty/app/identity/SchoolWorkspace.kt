@@ -539,7 +539,10 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                 FamiliesScreen(model,openEnrollment={state.open(WorkspacePage.Enrollment(it))},openImport={state.open(WorkspacePage.Import())},openPayer=if(rights.billing)({state.open(WorkspacePage.FeeSettings(it))})else null,openInvoices=if(rights.invoiceViewer)({state.open(WorkspacePage.Invoices(student=it))})else null,openStops=if(rights.stopManager)({state.open(WorkspacePage.Stops(student=it))})else null)
             }
             SchoolTab.Calendar -> SchoolPublicationScreen(model,PublicationSection.Events,null,{state.choose(SchoolTab.Home)},embedded=true)
-            SchoolTab.More -> if(session.actor.persona==Persona.Guardian)AccountPreferencesContent(model) else SchoolSettings(model,session,state,rights)
+            SchoolTab.More -> if(session.actor.persona==Persona.Guardian){
+                PolishGroup { OpenPage(state,WorkspacePage.FinanceReport(),R.string.parent_finance,true) }
+                AccountPreferencesContent(model)
+            } else SchoolSettings(model,session,state,rights)
             SchoolTab.Messages -> ThreadInbox(model,state.inbox,state::openThread)
         }
     }
