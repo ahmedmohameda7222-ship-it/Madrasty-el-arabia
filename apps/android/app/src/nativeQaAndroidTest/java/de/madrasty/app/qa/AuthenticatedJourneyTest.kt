@@ -11,7 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.test.platform.app.InstrumentationRegistry
@@ -40,6 +40,7 @@ import de.madrasty.app.ui.InterfaceLanguageProvider
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.SchoolTheme
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.Dispatchers
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -53,6 +54,8 @@ import javax.crypto.spec.SecretKeySpec
 // exercise actual production Compose components, AuthRepository, provider MFA,
 // encrypted SessionStore and real authorization; no response or account is mocked.
 class AuthenticatedJourneyTest {
+    // v2 uses StandardTestDispatcher instead of immediate unconfined test execution.
+    // Keep the full set of real authenticated assertions and report failures.
     @get:Rule val compose=createComposeRule()
     private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
     private val context get()=instrumentation.targetContext
@@ -103,13 +106,17 @@ class AuthenticatedJourneyTest {
         val dark=mutableStateOf(false)
         val nav=mutableStateOf(SchoolNavigation())
         fun click(label:String){val target=hasClickAction() and hasText(label,substring=false) and isEnabled();compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1};val node=compose.onNode(target);if(!node.isDisplayed())node.performScrollTo();node.assertIsDisplayed().assertIsEnabled().performClick()}
-        fun read()=runBlocking{JSONObject(model.schoolRequest("/account/profile")).getJSONObject("data")}
+        // The API may refresh model.session. Confine the test call to Main just
+        // as a real UI coroutine would, rather than the instrumentation thread.
+        fun read()=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest("/account/profile")).getJSONObject("data")}
         fun reset(lang:String,mode:Boolean,page:WorkspacePage?=null,tab:SchoolTab=SchoolTab.Home){
-            instrumentation.runOnMainSync{
+            compose.runOnIdle{
                 language.value=lang;dark.value=mode
                 nav.value=SchoolNavigation().apply{choose(tab);if(page!=null)open(page)}
             }
+            compose.waitForIdle()
         }
+        var phase="setup"
         try{
             compose.setContent {
                 InterfaceLanguageProvider(language.value,{language.value=it}){
@@ -128,8 +135,9 @@ class AuthenticatedJourneyTest {
                 captureProfile("login-"+lang+"-"+(if(mode)"dark" else "light"))
             }
             for((principal,persona) in listOf("guardian-de" to Persona.Guardian,"teacher" to Persona.Teacher,"admin" to Persona.Admin)){
+                phase="$principal sign-in"
                 reset("de",false)
-                instrumentation.runOnMainSync{model.signIn(email(principal),password)}
+                compose.runOnIdle{model.signIn(email(principal),password)}
                 compose.waitUntil(45_000){!model.pending&&model.session!=null}
                 assertEquals(persona,model.session?.actor?.persona)
                 if(persona==Persona.Admin){
@@ -137,6 +145,7 @@ class AuthenticatedJourneyTest {
                     instrumentation.runOnMainSync{model.verifyFactor(factor.getString("id"),totp(factor.getString("secret")))}
                     compose.waitUntil(45_000){!model.pending&&model.session?.assurance=="aal2"}
                 }
+                phase="$principal edit/save/cancel"
                 compose.onNodeWithContentDescription("Profil").performClick()
                 waitForText("Meine Daten")
                 val before=read()
@@ -171,6 +180,7 @@ class AuthenticatedJourneyTest {
                     reset(lang,mode,WorkspacePage.Profile)
                     val ar=lang=="ar"
                     val prefix="matrix-"+principal+"-"+lang+"-"+(if(mode)"dark" else "light")
+                    phase=prefix
                     waitForText(if(ar)"بياناتي" else "Meine Daten")
                     captureProfile(prefix+"-read")
                     val edit=if(ar)"تعديل" else "Bearbeiten"
@@ -207,11 +217,17 @@ class AuthenticatedJourneyTest {
                     waitForText(if(ar)"لغة التطبيق" else "App-Sprache")
                     captureProfile(prefix+"-settings")
                 }
-                instrumentation.runOnMainSync{model.signOut(false)}
+                phase="$principal sign-out"
+                compose.runOnIdle{model.signOut(false)}
                 compose.waitUntil(30_000){!model.pending&&model.session==null}
+                compose.waitForIdle()
             }
+        }catch(failure:Throwable){
+            android.util.Log.e("MadrastyNativeQA","Profile matrix phase: "+phase+"; "+failure.javaClass.name+" at "+failure.stackTrace.take(8).joinToString(" | "))
+            throw failure
         }finally{
             if(model.session!=null){instrumentation.runOnMainSync{model.signOut(false)};compose.waitUntil(30_000){!model.pending}}
+            compose.waitForIdle()
             instrumentation.runOnMainSync{store.clear()}
         }
     }
