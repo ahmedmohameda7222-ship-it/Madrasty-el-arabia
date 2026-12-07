@@ -12,7 +12,10 @@ export const curriculumSubject=subjectFields.extend({id:z.uuid(),code:subjectCod
 export const academicChildQuery=z.object({childId:z.uuid().optional()});
 export const curriculumSubjectsQuery=pageQuerySchema.extend({childId:z.uuid().optional(),cursor:z.uuid().optional()});
 
+export const curriculumLessonPreview=z.object({id:z.uuid(),date:schoolDateSchema,titleAr:z.string(),titleDe:z.string(),sourceLanguage:localeSchema});
 export const curriculumOffering=z.object({
+  subjectNameAr:z.string().optional(),subjectNameDe:z.string().optional(),currentEnrollment:z.boolean().optional(),
+  lastTaught:curriculumLessonPreview.nullable().optional(),nextPlanned:curriculumLessonPreview.nullable().optional(),
   id:z.uuid(),subjectId:z.uuid(),classId:z.uuid(),classCode:z.string(),classNameAr:z.string(),classNameDe:z.string(),
   yearId:z.uuid(),yearStart:schoolDateSchema,yearEnd:schoolDateSchema,canPlan:z.boolean(),canPublish:z.boolean(),canLog:z.boolean(),canGrade:z.boolean(),
 });

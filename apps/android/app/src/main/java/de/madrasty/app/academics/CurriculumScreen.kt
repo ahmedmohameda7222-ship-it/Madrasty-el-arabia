@@ -92,6 +92,7 @@ private fun CurriculumCatalog(model:IdentityViewModel,persona:Persona,child:Stri
     var changed by remember{mutableStateOf(0)}
     var subjectId by remember{mutableStateOf<String?>(null)}
     var offeringId by remember{mutableStateOf<String?>(null)}
+    var enrollment by remember{mutableStateOf<String?>(null)}
     var lessonId by remember(initialLesson){mutableStateOf(initialLesson)}
     var subjectMode by remember{mutableStateOf<SubjectMode?>(null)}
     var createLesson by remember{mutableStateOf(false)}
@@ -104,6 +105,37 @@ private fun CurriculumCatalog(model:IdentityViewModel,persona:Persona,child:Stri
         AsyncSurface(detail){value->
             val context=(offerings as? AsyncState.Ready)?.content?.find{it.getString("id")==value.getString("offeringId")}
             key(currentLesson){CurriculumLessonDetail(model,value,context,language){changed++}}
+        }
+        return
+    }
+
+    if(child!=null){
+        AsyncSurface(offerings){items->
+            val chosen=items.find{it.getString("id")==offeringId}
+            val groups=items.distinctBy{it.getString("classId")}
+            val current=groups.firstOrNull{group->items.any{it.getString("classId")==group.getString("classId")&&it.optBoolean("currentEnrollment")}}?:groups.firstOrNull()
+            val active=groups.find{it.getString("classId")==enrollment}?:current
+            val suffix=if(language=="de")"De" else "Ar"
+            fun preview(item:JSONObject?):String{
+                if(item==null)return "–"
+                val title=item.optString("title$suffix").ifBlank{item.optString(if(suffix=="De")"titleAr" else "titleDe")}
+                return title+" · "+java.time.LocalDate.parse(item.getString("date")).format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(java.util.Locale.forLanguageTag(language)))
+            }
+            if(chosen!=null){
+                BackHandler{offeringId=null}
+                TextButton(onClick={offeringId=null}){Text(if(language=="de")"Alle Fächer" else "كل المواد")}
+                Text(isolate(chosen.getString("subjectName$suffix")),style=MaterialTheme.typography.titleLarge)
+                key(chosen.getString("id")){OfferingLessons(model,chosen,refresh+changed,filter,language,false,{},{lessonId=it},{})}
+            }else{
+                if(groups.size>1)groups.forEach{group->FilterChip(active?.getString("classId")==group.getString("classId"),onClick={enrollment=group.getString("classId")},label={Text(isolate(group.getString("className$suffix")+" · "+group.getString("yearStart").take(4)))})}
+                if(active==null)Text(stringResource(R.string.empty))
+                else de.madrasty.app.ui.PolishGroup{
+                    items.filter{it.getString("classId")==active.getString("classId")}.forEachIndexed{index,item->
+                        if(index>0)HorizontalDivider(Modifier.padding(horizontal=16.dp))
+                        de.madrasty.app.ui.PolishRow(title=isolate(item.getString("subjectName$suffix")),subtitle=(if(language=="de")"Zuletzt unterrichtet: " else "آخر درس مسجل: ")+preview(item.optJSONObject("lastTaught"))+"\n"+(if(language=="de")"Nächste Stunde: " else "الدرس القادم: ")+preview(item.optJSONObject("nextPlanned")),onClick={offeringId=item.getString("id")})
+                    }
+                }
+            }
         }
         return
     }
