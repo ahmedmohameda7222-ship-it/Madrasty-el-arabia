@@ -140,31 +140,88 @@ language sql stable security definer set search_path=pg_catalog as $$
  left join app.room r on r.id=e.room_id left join app.exam_announcement a on a.id=e.announced_id
 $$;
 
--- Reciprocal timetable protection. After the ordinary slot/override guard has
--- serialized and validated the write, reject any collision with an announced start.
-create function app.guard_timetable_exam_start()
-returns trigger language plpgsql security definer set search_path=pg_catalog as $$
-declare slot_ref uuid;
+-- Reciprocal timetable and calendar protection. Use the same calendar lock
+-- and occurrence predicate for slot edits and any calendar change restoring a lesson.
+create function app.assert_timetable_exam_start(year_ref uuid,class_ref uuid,day_ref date,slot_ref uuid)
+returns void language plpgsql security definer set search_path=pg_catalog as $$
 begin
   perform app.lock_school_calendar();
-  if tg_table_name='weekly_slot' then slot_ref:=new.id; else slot_ref:=new.slot_id; end if;
   if exists(select 1 from app.weekly_slot l join app.exam_announcement a on
       a.exam_date>=l.effective_from and a.exam_date<l.effective_until and extract(isodow from a.exam_date)=l.weekday
     join app.exam e on e.announced_id=a.id
     left join app.weekly_slot_override v on v.slot_id=l.id and v.local_date=a.exam_date
-    where l.id=slot_ref and l.canceled_at is null and not coalesce(v.cancelled,false)
+    where (year_ref is null or l.year_id=year_ref)
+      and (class_ref is null or l.class_id=class_ref)
+      and (day_ref is null or a.exam_date=day_ref)
+      and (slot_ref is null or l.id=slot_ref)
+      and l.canceled_at is null and not coalesce(v.cancelled,false)
       and app.is_teaching_day(l.class_id,a.exam_date)
       and a.room_id=coalesce(v.room_id,l.room_id) and a.exam_time is not null
       and coalesce(v.starts_minute,l.starts_minute)<=extract(hour from a.exam_time)*60+extract(minute from a.exam_time)
       and extract(hour from a.exam_time)*60+extract(minute from a.exam_time)<coalesce(v.ends_minute,l.ends_minute)) then
     raise exception 'Room is occupied by an announced exam start' using errcode='23P01';
   end if;
+end $$;
+
+create function app.guard_timetable_exam_start()
+returns trigger language plpgsql security definer set search_path=pg_catalog as $$
+begin
+  if tg_table_name='weekly_slot' then
+    perform app.assert_timetable_exam_start(null,null,null,new.id);
+  else
+    if tg_op='DELETE' then
+      perform app.assert_timetable_exam_start(null,null,old.local_date,old.slot_id);
+      return old;
+    end if;
+    if tg_op='UPDATE' and (old.slot_id,old.local_date) is distinct from (new.slot_id,new.local_date) then
+      perform app.assert_timetable_exam_start(null,null,old.local_date,old.slot_id);
+    end if;
+    perform app.assert_timetable_exam_start(null,null,new.local_date,new.slot_id);
+  end if;
   return new;
 end $$;
-create trigger protect_announced_exam_room_slot after insert or update of room_id,weekday,starts_minute,ends_minute,effective_from,effective_until,canceled_at on app.weekly_slot
+create trigger protect_announced_exam_room_slot after insert or update of assignment_id,class_id,year_id,room_id,weekday,starts_minute,ends_minute,effective_from,effective_until,canceled_at on app.weekly_slot
  for each row execute function app.guard_timetable_exam_start();
-create trigger protect_announced_exam_room_override after insert or update of room_id,starts_minute,ends_minute,cancelled on app.weekly_slot_override
+create trigger protect_announced_exam_room_override after insert or update of slot_id,local_date,room_id,starts_minute,ends_minute,cancelled or delete on app.weekly_slot_override
  for each row execute function app.guard_timetable_exam_start();
+
+-- Existing INSERT/UPDATE guards acquire the lock before calendar/slot writes.
+-- Acquire it before DELETE as well, including direct scoped runtime writes.
+create function app.lock_exam_calendar_delete()
+returns trigger language plpgsql set search_path=pg_catalog as $$
+begin
+  perform app.lock_school_calendar();
+  return old;
+end $$;
+create trigger lock_exam_day_delete before delete on app.day_exception
+ for each row execute function app.lock_exam_calendar_delete();
+create trigger lock_exam_override_delete before delete on app.weekly_slot_override
+ for each row execute function app.lock_exam_calendar_delete();
+
+create function app.guard_calendar_exam_start()
+returns trigger language plpgsql security definer set search_path=pg_catalog as $$
+begin
+  if tg_table_name='school_year' then
+    perform app.assert_timetable_exam_start(new.id,null,null,null);
+  else
+    if tg_op='DELETE' then
+      perform app.assert_timetable_exam_start(old.year_id,old.class_id,old.school_date,null);
+      return old;
+    end if;
+    if tg_op='UPDATE' and (old.year_id,old.class_id,old.school_date) is distinct from (new.year_id,new.class_id,new.school_date) then
+      perform app.assert_timetable_exam_start(old.year_id,old.class_id,old.school_date,null);
+    end if;
+    perform app.assert_timetable_exam_start(new.year_id,new.class_id,new.school_date,null);
+  end if;
+  return new;
+end $$;
+create trigger protect_announced_exam_room_day after insert or update or delete on app.day_exception
+ for each row execute function app.guard_calendar_exam_start();
+create trigger protect_announced_exam_room_year after update of starts_on,ends_exclusive,teaching_weekdays,state on app.school_year
+ for each row execute function app.guard_calendar_exam_start();
+
+revoke all on function app.assert_timetable_exam_start(uuid,uuid,date,uuid),
+ app.lock_exam_calendar_delete(),app.guard_calendar_exam_start() from public,anon,authenticated,service_role;
 
 revoke all on function app.assert_exam_room(uuid,uuid,date,time),app.guard_timetable_exam_start(),
  app.write_exam_room(uuid,uuid,date,time,text,text,numeric,integer,uuid,boolean),

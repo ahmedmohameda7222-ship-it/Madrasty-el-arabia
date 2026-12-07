@@ -100,7 +100,7 @@ jobs:
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
           pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-name-pattern="unconfigured school" qa/contracts/fixtures.test.ts
           pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-name-pattern="exam announcements and published scores" qa/academics/results.test.ts
-      - name: Apply exact additive migration and compare existing rows
+      - name: Apply exact calendar-safe additive migration and compare existing rows
         shell: bash
         run: |
           set -euo pipefail
