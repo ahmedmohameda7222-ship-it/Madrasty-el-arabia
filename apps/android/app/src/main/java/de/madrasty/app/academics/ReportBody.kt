@@ -1,6 +1,21 @@
 package de.madrasty.app.academics
 
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import de.madrasty.app.ui.PolishGroup
+import de.madrasty.app.ui.PolishRow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,6 +47,7 @@ private val scaleLabels=mapOf("participation" to R.string.evaluation_participati
 @Composable
 internal fun ReportBody(value:JSONObject,language:String,child:String?,open:(ReportTarget)->Unit){
     val number=NumberFormat.getNumberInstance(Locale.forLanguageTag(language)).apply{maximumFractionDigits=4}
+    if(child!=null){GuardianReportBody(value,language,child,open,number);return}
     val enrollments=value.getJSONArray("enrollments").reportObjects()
     if(enrollments.isNotEmpty())Text(stringResource(R.string.report_enrollments),style=MaterialTheme.typography.titleMedium)
     for(enrollment in enrollments){
@@ -121,3 +137,87 @@ private fun ReportSourceRow(source:JSONObject,course:JSONObject?,subject:JSONObj
         TextButton(onClick={open(ReportTarget(kind,id,child))}){Text(stringResource(R.string.report_open))}
     }
 }
+
+@Composable
+private fun GuardianReportBody(value:JSONObject,language:String,child:String,open:(ReportTarget)->Unit,number:NumberFormat){
+    val attendance=value.getJSONObject("attendance")
+    val days=attendance.getInt("days")
+    Text(stringResource(R.string.report_attendance),style=MaterialTheme.typography.titleLarge)
+    PolishGroup{
+        ReportValue(stringResource(R.string.report_approved_days),number.format(days))
+        for(status in listOf("present","late","absent_unexcused","absent_excused","cancelled")){
+            HorizontalDivider()
+            ReportValue(stringResource(statusLabels.getValue(status)),number.format(attendance.getInt(status)))
+        }
+        HorizontalDivider()
+        val ratio=if(days>0)NumberFormat.getPercentInstance(Locale.forLanguageTag(language)).format((attendance.getInt("present")+attendance.getInt("late")).toDouble()/days) else "—"
+        ReportValue(if(language=="de")"Anwesenheit" else "الحضور",ratio)
+    }
+    val subjects=value.getJSONArray("subjects").reportObjects().associateBy{it.getString("id")}
+    Text(if(language=="de")"Fächer" else "المواد",style=MaterialTheme.typography.titleLarge)
+    val groups=value.getJSONArray("groups").reportObjects()
+    if(groups.isEmpty())Text(stringResource(R.string.empty))
+    PolishGroup{
+        groups.forEachIndexed{index,group->
+            val id=group.getString("subjectId")
+            val title=subjects[id]?.getString(if(language=="ar")"nameAr" else "nameDe")
+            if(title!=null){
+                if(index>0)HorizontalDivider()
+                var expanded by rememberSaveable(id){mutableStateOf(false)}
+                PolishRow(title=isolate(title),trailing={Text(if(expanded)"⌄" else "›")},onClick={expanded=!expanded})
+                if(expanded){
+                    val homework=group.getJSONObject("homework")
+                    val values=listOf(
+                        R.string.report_teaching to number.format(group.getInt("teachingCount")),
+                        R.string.report_assigned to number.format(homework.getInt("assigned")),
+                        R.string.report_graded to number.format(homework.getInt("scored")),
+                        R.string.report_homework_mean to if(homework.isNull("mean"))"—" else number.format(homework.getDouble("mean"))+" / 20",
+                        R.string.academic_activities to pointSummary(group.getJSONObject("activities"),number),
+                        R.string.exam_title to pointSummary(group.getJSONObject("exams"),number)
+                    )
+                    values.forEach{(label,amount)->HorizontalDivider();ReportValue(stringResource(label),amount)}
+                    Text(stringResource(R.string.evaluation_title),Modifier.padding(16.dp),style=MaterialTheme.typography.titleMedium)
+                    val evaluations=group.getJSONObject("evaluations")
+                    for((scale,label) in scaleLabels){
+                        val item=evaluations.getJSONObject(scale)
+                        HorizontalDivider();ReportValue(stringResource(label),if(item.isNull("average"))"—" else number.format(item.getDouble("average"))+" / 5 · "+number.format(item.getInt("count")))
+                    }
+                }
+            }
+        }
+    }
+    val enrollments=value.getJSONArray("enrollments").reportObjects()
+    if(enrollments.isNotEmpty()){
+        var openEnrollments by rememberSaveable{mutableStateOf(false)}
+        PolishGroup{
+            PolishRow(title=stringResource(R.string.report_enrollments),trailing={Text(if(openEnrollments)"⌄" else "›")},onClick={openEnrollments=!openEnrollments})
+            if(openEnrollments)for(enrollment in enrollments){
+                HorizontalDivider()
+                ReportValue(enrollment.getString(if(language=="ar")"classNameAr" else "classNameDe"),
+                    reportDate(enrollment.getString("enrolledFrom"),language)+" – "+reportDate(enrollment.getString("enrolledUntil"),language))
+            }
+        }
+    }
+    val sources=value.getJSONArray("sources").reportObjects()
+    val courses=enrollments.associateBy{it.getString("enrollmentId")}
+    var openSources by rememberSaveable{mutableStateOf(false)}
+    PolishGroup{
+        PolishRow(title=stringResource(R.string.report_sources),trailing={Text(if(openSources)"⌄" else "›")},onClick={openSources=!openSources})
+        if(openSources){
+            if(sources.isEmpty())Text(stringResource(R.string.empty),Modifier.padding(16.dp))
+            for(source in sources)Column(Modifier.padding(16.dp)){
+                ReportSourceRow(source,courses[source.getString("enrollmentId")],source.string("subjectId")?.let{subjects[it]},language,number,child,open)
+            }
+        }
+    }
+}
+@Composable
+private fun ReportValue(label:String,value:String){
+    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).padding(horizontal=16.dp,vertical=10.dp),
+        horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
+        Text(label,Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
+        Text(isolate(value),Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium,textAlign=androidx.compose.ui.text.style.TextAlign.End)
+    }
+}
+private fun pointSummary(total:JSONObject,number:NumberFormat)=if(total.getInt("count")==0)"—" else
+    number.format(total.getDouble("earned"))+" / "+number.format(total.getDouble("possible"))+" · "+number.format(total.getInt("count"))
