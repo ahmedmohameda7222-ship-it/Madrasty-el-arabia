@@ -689,7 +689,6 @@
     <string name="parent_finance_open">Offen</string>
     <string name="parent_invoice_detail">Rechnungsdetails</string>
     <string name="finance_all_months">Alle Monate</string>
-    <string name="finance_choose_month">Monat wählen</string>
     <string name="finance_recent_open">Offene Rechnungen</string>
     <string name="finance_preview_empty">Keine offenen Rechnungen im gewählten Zeitraum.</string>
 </resources>

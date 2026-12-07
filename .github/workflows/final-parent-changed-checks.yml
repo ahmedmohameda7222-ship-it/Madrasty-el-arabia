@@ -35,6 +35,7 @@ jobs:
           log-accepted-android-sdk-licenses: 'false'
       - run: |
           sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+      # Recheck native resources after removing duplicate month-picker labels.
       - run: |
           chmod +x apps/android/gradlew
           ./apps/android/gradlew -p apps/android :app:testDebugUnitTest --tests '*GreetingTest' :app:assembleDebug --no-daemon --stacktrace
