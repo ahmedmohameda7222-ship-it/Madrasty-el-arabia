@@ -273,7 +273,7 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
     if(expanded&&idle&&interactive&&!locked&&!dialog.open)dialog.showModal();
     else if((!expanded||!idle||locked)&&dialog.open)dialog.close();
   },[expanded,idle,interactive,locked]);
-  return <><div className="comms-media" data-idle={idle} data-expanded={expanded}>
+  return <><div className="comms-media" data-idle={idle} data-expanded={expanded} data-recording={mic!=="idle"}>
     {!draft&&mic==="idle"&&<>
       <button type="button" className="comms-icon-button comms-attach-button" aria-label={locale==="ar"?"إضافة مرفق":"Anhang hinzufügen"} aria-expanded={expanded} aria-haspopup="dialog"
         disabled={!interactive||locked||working} onClick={()=>setExpanded(value=>!value)}><Icon name={expanded?"close":"plus"}/></button>
@@ -288,19 +288,20 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
       </dialog>
     </>}
     {mic!=="idle"&&<div className="comms-recording-panel" role="group" data-recording-state={mic}>
-      {mic==="paused"&&pausedPreview?<VoiceDraftPreview file={pausedPreview.file} src={pausedPreview.src} label={labels.audio}/>:<div className="comms-recording-progress">
-        <span dir="ltr" aria-label={labels.recording}>{Math.floor(elapsed/60)}:{String(elapsed%60).padStart(2,"0")}</span>
+      {mic==="paused"&&pausedPreview?<VoiceDraftPreview file={pausedPreview.file} src={pausedPreview.src} label={labels.audio} locale={locale}/>:<div className="comms-recording-progress">
+        <span className="comms-recording-dot" aria-hidden="true"/><span dir="ltr" aria-label={labels.recording}>{Math.floor(elapsed/60)}:{String(elapsed%60).padStart(2,"0")}</span>
         <div className="chat-voice-wave" dir="ltr" aria-hidden="true">{wave.map((peak,i)=><span key={i} style={{height:Math.max(3,peak*36)+"px"}}/>)}</div>
       </div>}
       <div className="comms-recording-actions">
-      <button className="plain-button" type="button" disabled={mic!=="recording"&&mic!=="paused"} onClick={()=>{if(mic==="recording")void pauseRecording();else if(mic==="paused")resumeRecording();}}>{mic==="paused"?(locale==="ar"?"استئناف":"Fortsetzen"):(locale==="ar"?"إيقاف مؤقت":"Pause")}</button>
+      <button className="comms-icon-button comms-recording-discard" type="button" aria-label={labels.cancel} onClick={cancelRecording}><Icon name="trash"/></button>
+      <button className="comms-icon-button" type="button" aria-label={mic==="paused"?(locale==="ar"?"استئناف":"Fortsetzen"):(locale==="ar"?"إيقاف مؤقت":"Pause")} disabled={mic!=="recording"&&mic!=="paused"} onClick={()=>{if(mic==="recording")void pauseRecording();else if(mic==="paused")resumeRecording();}}><Icon name={mic==="paused"?"mic":"pause"}/></button>
       <button className="comms-icon-button comms-send-button" type="button" aria-label={locale==="ar"?"إرسال التسجيل":"Aufnahme senden"} disabled={mic!=="recording"&&mic!=="paused"} onClick={()=>void stopRecording(capture.current,true)}><Icon name="sendUp"/></button>
-      <button className="plain-button" type="button" onClick={cancelRecording}>{labels.cancel}</button>
+ 
       </div>
     </div>}
     {draft&&<div className="auth-form">
       {draft.kind==="photo"?<img src={draft.preview} alt={labels.photo} width={240} style={{maxWidth:"100%",objectFit:"contain"}}/>:
-        <VoiceDraftPreview file={draft.file} src={draft.preview} label={labels.audio}/>}
+        <VoiceDraftPreview file={draft.file} src={draft.preview} label={labels.audio} locale={locale}/>}
       <div className="header-actions">
         {!draft.readyId&&<button className="plain-button" type="button" disabled={working||locked} onClick={()=>void submit()}>
           {error==="failed"?labels.retry:locale==="ar"?"إرسال":"Senden"}
@@ -312,12 +313,12 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
     {draft?.readyId&&<p role="status">{labels.ready}</p>}
     {error&&!idle&&<p role="alert">{labels[error]}</p>}
   </div>
-    {inputField}
+    {mic==="idle"&&inputField}
     {idle&&<button type="button" className="comms-icon-button comms-camera-shortcut" aria-label={labels.camera} disabled={!interactive||locked} onClick={()=>{setExpanded(false);cameraInput.current?.click();}}><Icon name="camera"/></button>}
     {showVoiceAction&&!draft&&mic==="idle"&&!working?
       <button className="comms-icon-button comms-send-button" type="button" disabled={!interactive||locked}
         aria-label={locale==="ar"?"تسجيل رسالة صوتية":"Sprachnachricht aufnehmen"} onClick={()=>void record()}><Icon name="mic"/></button>:
-      primaryAction}
+      mic==="idle"?primaryAction:null}
     {error&&idle&&<p className="comms-media-error" role="alert">{labels[error]}</p>}
   </>;
 }

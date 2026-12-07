@@ -664,3 +664,19 @@
 .school-shell[data-persona="guardian"] .homework-subject-group .group-row>bdi{grid-area:name;font-size:16px;font-weight:400}
 .school-shell[data-persona="guardian"] .homework-subject-group .group-row>small{grid-area:date;font-size:13px}
 .school-shell[data-persona="guardian"] .homework-subject-group .group-row>.reference-homework-score{grid-area:score;color:var(--ink);font-weight:600;max-width:100%;overflow-wrap:anywhere}
+
+/* Approved recording state replaces, rather than duplicates, the text composer. */
+.comms-media[data-recording=true]{grid-row:1;grid-column:1/-1}
+.comms-recording-panel{padding:0;background:transparent;border-radius:0;gap:9px}
+.comms-recording-progress,.chat-voice-control{display:flex;align-items:center;gap:10px;padding:4px 13px;min-block-size:48px;border-radius:26px;background:var(--card);min-inline-size:0}
+.comms-recording-dot{inline-size:9px;block-size:9px;border-radius:50%;background:#df3737;flex:none}
+.comms-recording-actions{display:grid;grid-template-columns:repeat(3,1fr);justify-items:center;gap:8px}
+.comms-recording-actions>.comms-send-button{grid-column:auto;grid-row:auto}
+.comms-recording-discard{color:#df3737}
+.chat-voice-control .comms-icon-button{flex:none}
+.chat-voice-track{position:relative;flex:1;min-inline-size:0;display:grid;align-items:center;min-block-size:44px}
+.chat-voice-track>.chat-voice-wave{height:33px;grid-area:1/1;pointer-events:none}
+.chat-voice-track>input{grid-area:1/1;inline-size:100%;margin:0;min-block-size:44px;opacity:.01;cursor:pointer}
+.chat-voice-track:focus-within{outline:2px solid var(--primary);outline-offset:2px;border-radius:6px}
+.chat-voice-time{flex:none;font-variant-numeric:tabular-nums}
+.chat-voice-preview audio[hidden]{display:none}
