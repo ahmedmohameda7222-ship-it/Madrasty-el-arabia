@@ -58,11 +58,17 @@ test("payer overview previews actual scoped open invoices and preserves return c
       await expect(preview.locator("[data-invoice-id]")).toHaveCount(rows.length);
       // Use a fresh document for the independently entered child route; avoid dev router.replace/HMR races.
       const child=rows[0].studentId;
+      await fixtureApi(school,"/me/children/"+child,{token,persona:"guardian"});
       await page.close();
       page=await context.newPage();
       await page.goto(`/ar/school/children?child=${child}`);
-      const link=page.locator('a[href*="/school/more/invoices"]').filter({hasText:"الفواتير"}).first();
+      // Wait for the real authorized detail, rather than a cold development
+      // server's default short link locator deadline.
+      await expect(page.locator(".guardian-child-panel .guardian-child-identity")).toBeVisible({timeout:30000});
+      const link=page.locator("#child-action-invoices");
       await expect(link).toBeVisible();
+      await expect(link).toHaveText("الفواتير");
+      await expect(link).toHaveAttribute("href",`/ar/school/more/invoices?returnChild=${child}&student=${child}`);
       await link.click();
       await expect(page).toHaveURL(url=>url.pathname.endsWith("/invoices")&&url.searchParams.get("student")===child);
       const childRows=invoiceSummary.array().parse((await fixtureApi(school,`/finance/invoices?limit=25&studentId=${child}`,{token})).payload.data);

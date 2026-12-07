@@ -107,6 +107,19 @@ test("exam announcements and published scores are separate, and a family cannot 
     assert.equal(JSON.stringify(amended.payload).includes(reason), false);
     const history = examResultHistory.array().parse((await fixtureApi(school, `${path}/results/${ids.ahmed}/history`, { token: teacher })).payload.data);
     assert.deepEqual(history.map((entry) => entry.score), [22, 21.5]);
+
+    // Drafts can share an intended start. Concurrent public announcements must
+    // serialize on the same calendar lock, with only one known-time reservation.
+    const candidates=await Promise.all(["QA room race A","QA room race B"].map(title=>
+      fixtureApi(school,"/academics/exams",write("POST",{offeringId:offering.offeringId,date:clock.homeworkDue,time:"16:00",kind:"oral",title,maxScore:10,roomId:room.id},201))));
+    const raced=await Promise.all(candidates.map(candidate=>fixtureApi(school,`/academics/exams/${candidate.payload.data.id}/announce`,{
+      ...write("POST",{revision:candidate.payload.data.revision,date:clock.homeworkDue,time:"16:00"}),status:[200,409],
+    })));
+    assert.deepEqual(raced.map(r=>r.response.status).sort(),[200,409]);
+    const winner=candidates[raced.findIndex(r=>r.response.status===200)].payload.data.id;
+    const loser=candidates[raced.findIndex(r=>r.response.status===409)].payload.data.id;
+    assert.equal(examEntry.parse((await fixtureApi(school,`/academics/exams/${winner}?childId=${ids.ahmed}`,{token:parent})).payload.data).announcedRoom?.id,room.id);
+    await fixtureApi(school,`/academics/exams/${loser}?childId=${ids.ahmed}`,{token:parent,status:404});
   }));
 
 test("periodic evaluation appears in the child's report only after publication", () =>

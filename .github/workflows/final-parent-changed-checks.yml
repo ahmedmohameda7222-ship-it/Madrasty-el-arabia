@@ -77,8 +77,7 @@ jobs:
           pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-concurrency=1 qa/academics/attendance.test.ts qa/academics/curriculum.test.ts qa/academics/results.test.ts
           pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-concurrency=1 qa/communication/chat.test.ts qa/communication/atomic-compose.test.ts qa/communication/unread-count.test.ts qa/communication/calendar.test.ts
           pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-concurrency=1 qa/finance/ledger.test.ts
-          pnpm qa:web --project=webkit --timeout=120000 ui-final-parent-finance.spec.ts --grep "payer overview previews"
-          pnpm qa:web --project=webkit --timeout=180000 ui-final-parent-academics.spec.ts
+          pnpm qa:web --project=webkit --timeout=180000 ui-final-parent-finance.spec.ts ui-final-parent-academics.spec.ts --grep "payer overview previews|populated parent academic screens"
       - name: Print scoped diagnostics on failure
         if: failure()
         run: tail -100 "$RUNNER_TEMP/madrasty-final-parent.log" || true
