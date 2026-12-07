@@ -1,6 +1,8 @@
 package de.madrasty.app.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -9,33 +11,50 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
 
 private val light = lightColorScheme(
-    primary = Color(0xFF076E61), onPrimary = Color.White,
-    primaryContainer = Color(0xFFE0F1EB), onPrimaryContainer = Color(0xFF0F4036),
-    secondaryContainer = Color(0xFFE0F1EB), onSecondaryContainer = Color(0xFF0F4036),
-    background = Color(0xFFF7F9FC), onBackground = Color(0xFF172C37),
-    surface = Color.White, onSurface = Color(0xFF172C37),
-    surfaceVariant = Color(0xFFEDF2F8), onSurfaceVariant = Color(0xFF3C5664),
-    outlineVariant = Color(0xFFE7EDF3),
-    error = Color(0xFF9C332B),
+    primary = Color(0xFF365D91), onPrimary = Color.White,
+    primaryContainer = Color(0xFFDCE7F5), onPrimaryContainer = Color(0xFF203C62),
+    secondary = Color(0xFF52657F), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFDCE7F5), onSecondaryContainer = Color(0xFF203C62),
+    tertiary = Color(0xFF52657F), onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFE0E7EE), onTertiaryContainer = Color(0xFF26384D),
+    background = Color(0xFFF7F5EF), onBackground = Color(0xFF202521),
+    surface = Color(0xFFFCFBF7), onSurface = Color(0xFF202521),
+    surfaceVariant = Color(0xFFEDEEEA), onSurfaceVariant = Color(0xFF626864),
+    outline = Color(0xFF747975), outlineVariant = Color(0xFFD8DAD5),
+    error = Color(0xFFA43138), onError = Color.White,
+    errorContainer = Color(0xFFF9E4E4), onErrorContainer = Color(0xFFA43138),
 )
 
 private val dark = darkColorScheme(
-    primary = Color(0xFF8BDEC0), onPrimary = Color(0xFF10332A),
-    primaryContainer = Color(0xFF234339), onPrimaryContainer = Color(0xFFCDF5E7),
-    secondaryContainer = Color(0xFF234339), onSecondaryContainer = Color(0xFFCDF5E7),
-    background = Color(0xFF0E1623), onBackground = Color(0xFFF3F6FB),
-    surface = Color(0xFF1B2634), onSurface = Color(0xFFF3F6FB),
-    surfaceVariant = Color(0xFF162131), onSurfaceVariant = Color(0xFFD4DDEB),
-    outlineVariant = Color(0xFF354556),
-    error = Color(0xFFFFB4A9),
+    primary = Color(0xFFAEC7F0), onPrimary = Color(0xFF142B4A),
+    primaryContainer = Color(0xFF293D59), onPrimaryContainer = Color(0xFFDCE7F5),
+    secondary = Color(0xFFB8C6DC), onSecondary = Color(0xFF25364D),
+    secondaryContainer = Color(0xFF293D59), onSecondaryContainer = Color(0xFFDCE7F5),
+    tertiary = Color(0xFFB8C6DC), onTertiary = Color(0xFF25364D),
+    tertiaryContainer = Color(0xFF303D4C), onTertiaryContainer = Color(0xFFDCE7F5),
+    background = Color(0xFF121212), onBackground = Color(0xFFF2F1ED),
+    surface = Color(0xFF1C1C1C), onSurface = Color(0xFFF2F1ED),
+    surfaceVariant = Color(0xFF303030), onSurfaceVariant = Color(0xFFB1B1B1),
+    outline = Color(0xFF929292), outlineVariant = Color(0xFF444444),
+    error = Color(0xFFFFB4B7), onError = Color(0xFF48292C),
+    errorContainer = Color(0xFF48292C), onErrorContainer = Color(0xFFFFB4B7),
+)
+
+private val schoolShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
 private val schoolTypography = Typography().let { base ->
     base.copy(
-        headlineMedium = base.headlineMedium.copy(fontSize = 28.sp, fontWeight = FontWeight.Bold),
-        titleLarge = base.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
+        headlineMedium = base.headlineMedium.copy(fontSize = 32.sp, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold),
+        titleLarge = base.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold),
         bodyLarge = base.bodyLarge.copy(fontSize = 16.sp, lineHeight = 25.sp),
         bodySmall = base.bodySmall.copy(fontSize = 14.sp, lineHeight = 20.sp),
     )
@@ -46,6 +65,7 @@ fun SchoolTheme(darkMode: Boolean = isSystemInDarkTheme(), content: @Composable 
     MaterialTheme(
         colorScheme = if (darkMode) dark else light,
         typography = schoolTypography,
+        shapes = schoolShapes,
         content = content,
     )
 }

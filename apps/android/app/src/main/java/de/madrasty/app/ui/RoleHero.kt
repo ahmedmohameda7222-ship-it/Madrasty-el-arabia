@@ -43,7 +43,7 @@ private fun RoleHeroContent(persona: Persona, title: String, detail: String, act
         Persona.Guardian -> Color(0xFFA84647) to R.drawable.notebook_guardian
     }
     Row(
-        Modifier.fillMaxWidth().background(background, RoundedCornerShape(24.dp)).padding(16.dp),
+        Modifier.fillMaxWidth().background(background, RoundedCornerShape(28.dp)).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -56,7 +56,7 @@ private fun RoleHeroContent(persona: Persona, title: String, detail: String, act
                     onClick = onAction,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (persona == Persona.Teacher) Color(0xFFD6F668) else Color.White,
-                        contentColor = Color(0xFF172C37),
+                        contentColor = if (persona == Persona.Admin) Color(0xFF2355A0) else Color(0xFF172C37),
                     ),
                 ) { Text(action) }
             }
