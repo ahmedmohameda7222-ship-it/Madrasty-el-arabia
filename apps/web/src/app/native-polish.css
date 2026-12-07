@@ -258,7 +258,7 @@
 
   /* The measured Kinder reference is the first migrated root. Other pages
      retain their current palette until their own visual comparison. */
-  .school-shell[data-reference-kinder="true"][data-platform="ios"] {
+  .school-shell[data-reference-root="true"][data-platform="ios"] {
     --reference-nav-bottom: 9px;
     --reference-nav-side: 11px;
     --reference-nav-radius: 33px;
@@ -272,7 +272,7 @@
     --reference-selected: #deeee9;
     --reference-glass: rgba(255,255,255,.86);
   }
-  :root[data-theme="dark"] .school-shell[data-reference-kinder="true"][data-platform="ios"] {
+  :root[data-theme="dark"] .school-shell[data-reference-root="true"][data-platform="ios"] {
     --canvas: #000;
     --card: #1c1c1e;
     --inset: #2c2c2e;
@@ -284,7 +284,7 @@
     --reference-glass: rgba(28,28,30,.88);
   }
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) .school-shell[data-reference-kinder="true"][data-platform="ios"] {
+    :root:not([data-theme="light"]) .school-shell[data-reference-root="true"][data-platform="ios"] {
       --canvas: #000;
       --card: #1c1c1e;
       --inset: #2c2c2e;
@@ -297,7 +297,7 @@
     }
   }
 
-  .school-shell[data-reference-kinder="true"][data-platform="ios"] {
+  .school-shell[data-reference-root="true"][data-platform="ios"] {
     .school-content > .school-header {
       position: sticky;
       inset-block-start: 0;
@@ -364,7 +364,7 @@
       background: var(--reference-selected,color-mix(in srgb, var(--primary) 12%, var(--card)));
     }
 
-    &[data-reference-kinder="true"] .school-nav > a {
+    &[data-reference-root="true"] .school-nav > a {
       gap: 3px;
       padding: 6px 0;
       border-radius: 27px;
@@ -373,8 +373,8 @@
       line-height: 1.2;
       color: var(--ink);
     }
-    &[data-reference-kinder="true"] .school-nav > a[aria-current] { color: var(--primary); }
-    &[data-reference-kinder="true"] .school-nav > a svg { width: 23px; height: 23px; }
+    &[data-reference-root="true"] .school-nav > a[aria-current] { color: var(--primary); }
+    &[data-reference-root="true"] .school-nav > a svg { width: 23px; height: 23px; }
 
     &:not([data-view="thread"]) .school-content:not(:has(> .comms-directory[data-compose="true"])) {
       padding-block-end: var(--ios-tab-clearance);
@@ -453,7 +453,7 @@
 
   @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     @media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
-      .school-shell[data-reference-kinder="true"][data-platform="ios"] .school-content > .school-header {
+      .school-shell[data-reference-root="true"][data-platform="ios"] .school-content > .school-header {
         background: var(--reference-glass);
         -webkit-backdrop-filter: blur(20px);
         backdrop-filter: blur(20px);
@@ -721,4 +721,36 @@
   .school-shell[data-view="thread"] .comms-attachment-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:22px 10px 34px}
   .school-shell[data-view="thread"] .comms-attachment-options button{flex-direction:column;justify-content:center;text-align:center;border:0;gap:9px}
   .school-shell[data-view="thread"] .comms-attachment-options svg{box-sizing:content-box;padding:15px;width:31px;height:31px;background:var(--card);border-radius:50%}
+}
+
+/* D2: approved native grouped settings and compact Start/Calendar roots.
+   Scope these to parent surfaces, retaining the existing persistence and auth controls. */
+.school-shell[data-persona="guardian"] .reference-preferences{display:grid;gap:13px;min-width:0}
+.reference-preference-heading{font-size:14px;color:var(--muted);font-weight:550;margin:12px 4px 7px}
+.reference-preference-form,.reference-preference-account,.reference-preference-device{background:var(--card);border-radius:13px;overflow:hidden}
+.reference-preference-form{gap:0;padding:0}
+.reference-preference-form>.account-preference-field,.reference-preference-link{display:flex;align-items:center;gap:11px;width:100%;min-height:48px;box-sizing:border-box;padding:11px 14px;position:relative;text-align:start}
+.reference-preference-form>.account-preference-field+ .account-preference-field:before,.reference-preference-link+.reference-preference-link:before{content:'';position:absolute;top:0;inset-inline-start:14px;inset-inline-end:0;height:.5px;background:var(--rule)}
+.reference-preference-form>.account-preference-field>label,.reference-preference-link>span{flex:1;min-width:0;font-size:16px;line-height:1.3;overflow-wrap:anywhere}
+.school-shell .reference-preference-form>.account-preference-field>select{border:0;background:transparent;max-width:48%;min-width:0;inline-size:auto;text-align:end;color:var(--muted);font-size:16px}
+.reference-preference-form>.primary-button,.reference-preference-form>.plain-button,.reference-preference-form>p{margin:8px 14px 12px}
+.reference-preference-link{color:var(--ink);text-decoration:none}
+.reference-preference-link>svg{width:21px;height:21px;color:var(--primary);flex:none}
+.reference-preference-link>svg:last-child{width:14px;color:var(--muted)}
+.reference-preference-account>.session-controls{border-block-start:1px solid var(--rule);padding:8px 14px}
+.reference-preference-device{padding:14px}
+.school-shell[data-persona="guardian"] .guardian-home-day{border:0;padding:0;background:transparent}
+.school-shell[data-persona="guardian"] .guardian-home-day>.group-list,.school-shell[data-persona="guardian"] .home-updates-list,.school-shell[data-persona="guardian"] .calendar-agenda-groups .group-list{border:0;border-radius:13px;background:var(--card)}
+.school-shell[data-persona="guardian"] .home-updates-list{padding-inline:14px}
+.school-shell[data-persona="guardian"] .home-updates-list article{padding-block:11px}
+.school-shell[data-persona="guardian"] .home-updates-list p{font-size:13px;color:var(--muted);line-height:1.35}
+.school-shell[data-persona="guardian"] :is(.home-updates-heading,.guardian-home-day)>h2{font-size:21px;font-weight:720;letter-spacing:-.3px}
+.school-shell[data-persona="guardian"] .guardian-home-day .timetable-session{padding:11px 14px;min-height:48px}
+.school-shell[data-persona="guardian"] .calendar-agenda-row{text-decoration:none;color:var(--ink);padding:11px 14px}
+.school-shell[data-persona="guardian"] .calendar-agenda-row small{font-size:13px;line-height:1.35;color:var(--muted)}
+@media(max-width:1023px){
+  .school-shell[data-reference-root="true"][data-platform="ios"] .role-hero[data-persona="guardian"]{background:#a84647;color:white;border-radius:24px;padding:18px;gap:8px;margin-bottom:22px}
+  .school-shell[data-reference-root="true"][data-platform="ios"] .role-hero[data-persona="guardian"] h2{font-size:21px;font-weight:650;line-height:1.3}
+  .school-shell[data-reference-root="true"][data-platform="ios"] .role-hero[data-persona="guardian"] img{width:92px;height:auto;max-width:28%}
+  .school-shell[data-reference-root="true"][data-platform="ios"] .role-hero[data-persona="guardian"] .hero-action{background:white;color:#172c37;font-weight:650;border-radius:24px;padding-inline:16px;min-height:44px;margin-top:14px}
 }

@@ -119,7 +119,7 @@ function DaySchedule({locale,day,child,refresh,attendanceClasses}:{locale:Locale
       {lessons.length ? <ul className="group-list">{lessons.map((row)=><li className="timetable-session" key={row.id}>
         <bdi dir="ltr">{minutes(row.start)} – {minutes(row.end)}</bdi>
         <bdi>{locale==="ar"?row.subjectNameAr:row.subjectNameDe}</bdi>
-        <small><bdi>{row.classCode} · {row.roomCode}</bdi></small>
+        <small><bdi>{child?[row.teacherName,locale==="ar"?row.roomNameAr:row.roomNameDe].filter(Boolean).join(" · "):`${row.classCode} · ${row.roomCode}`}</bdi></small>
         {row.substitute&&<small>{text.substitute}</small>}
       </li>)}</ul> : <p>{text.noLessons}</p>}
       <Link className="plain-button" href={`/${locale}/school/more/timetable${suffix}`}>{text.schedule}</Link>

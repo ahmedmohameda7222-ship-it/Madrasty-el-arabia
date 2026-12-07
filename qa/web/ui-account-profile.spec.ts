@@ -133,7 +133,11 @@ test("guardian settings contain only app preferences and Kinder omits redundant 
   await page.goto("/de/school/more");
   const main=page.locator("#school-content");
   await expect(main.getByRole("heading",{name:"Einstellungen",exact:true})).toBeVisible();
-  await expect(main.getByRole("heading",{name:"App-Sprache",exact:true})).toBeVisible();
+  await expect(main.getByRole("heading",{name:"Allgemein",exact:true})).toBeVisible();
+  await expect(main.getByLabel("App-Sprache",{exact:true})).toBeVisible();
+  await expect(main.getByRole("link",{name:"Profil",exact:true})).toHaveAttribute("href",/returnTo=%2Fde%2Fschool%2Fmore/);
+  await expect(main.getByRole("link",{name:"Mitteilungen",exact:true})).toHaveAttribute("href",/returnTo=%2Fde%2Fschool%2Fmore/);
+  await expect(main.getByRole("button",{name:"Abmelden",exact:true})).toBeVisible();
   for(const label of ["Sprache für Schulmitteilungen","Darstellung"])await expect(main.getByLabel(label,{exact:true})).toBeVisible();
   await expect(main.getByRole("heading",{name:"Gerätebenachrichtigungen",exact:true})).toBeVisible();
   await expect(main.locator('a[href*="/school/more/invoices"]')).toHaveCount(0);
