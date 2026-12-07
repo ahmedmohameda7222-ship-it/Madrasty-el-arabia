@@ -56,6 +56,8 @@ import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.PolishRow
+import de.madrasty.app.ui.GuardianRoleHero
+import de.madrasty.app.ui.ScopeOption
 import de.madrasty.app.ui.RoleHero
 import de.madrasty.app.ui.AdminRoleHero
 import de.madrasty.app.ui.isolate
@@ -385,16 +387,11 @@ private fun GuardianHome(
         if (child == null) Text(stringResource(R.string.empty))
         else {
             val id = child.getString("id")
-            rows.forEach { row ->
-                val rowId = row.getString("id")
-                val classroom = row.optJSONObject("currentClass")
-                val detail = classroom?.getString(if (language == "de") "nameDe" else "nameAr") ?: stringResource(R.string.nav_children)
-                RoleHero(Persona.Guardian,row.getString("displayName"),detail,stringResource(R.string.home_child_action)) { profile(rowId) }
-                if (rows.size > 1) TextButton(onClick = { pick(rowId) }) {
-                    Text(if (language == "de") "Unterricht heute" else "دروس اليوم")
-                }
-            }
-            if (rows.size > 1) Text(isolate(child.getString("displayName")), style = MaterialTheme.typography.titleLarge)
+            LaunchedEffect(chosen,id) { if (chosen != id) pick(id) }
+            val classroom = child.optJSONObject("currentClass")
+            val detail = classroom?.getString(if (language == "de") "nameDe" else "nameAr") ?: stringResource(R.string.nav_children)
+            val choices = rows.map { ScopeOption(it.getString("id"),it.getString("displayName")) }
+            GuardianRoleHero(child.getString("displayName"),detail,stringResource(R.string.home_child_action),choices,id,pick) { profile(id) }
             androidx.compose.runtime.key(id) { HomeSchedule(model,id,schedule,language,refresh) }
         }
     }

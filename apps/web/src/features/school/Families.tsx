@@ -11,7 +11,7 @@ import {
   type ChildLink, type Guardian, type Locale, type Student,
 } from "@madrasty/contracts";
 import { ApiResponseError, requestApi, requestInitialRead } from "@/api/client";
-import { useAccountScope } from "@/ui/AccountScope";
+import { useAccountScope, useGuardianSelection } from "@/ui/AccountScope";
 import { useAdminCommand } from "@/api/commands";
 import { dictionary, localizedError } from "@/i18n";
 import { AsyncSurface } from "@/ui/AsyncSurface";
@@ -19,6 +19,7 @@ import { GuardianInviteManager } from "@/features/identity/GuardianInviteManager
 import { NewFamilyForm, AddFamilyChildForm, relationNames } from "./NewFamily";
 import { FamilyGroupList, FamilyGroupProfile } from "./FamilyGroups";
 import { Icon } from "@/ui/Icon";
+import { GuardianChildMenu, type GuardianChildChoice } from "./GuardianChildMenu";
 import { readDirectorySearch, writeDirectorySearch, directoryDestination, guardianRelationshipDestination, directoryBackTarget } from "./directory-filter-state";
 
 const copy = {
@@ -323,10 +324,12 @@ function Relationships({ locale, record, initialLink, forStudent, changed }: { l
 export function Children({ locale, initialChild }: { locale: Locale; initialChild?:string }) {
   const search = useSearchParams();
   const chosen = recordId.safeParse(search.get("child")).data ?? initialChild;
+  const { ready, childId, rememberChild } = useGuardianSelection();
   function setChosen(id: string) {
     const url = new URL(window.location.href);
     url.searchParams.set("child",id);
     window.history.replaceState(null,"",url);
+    rememberChild(id);
   }
   const available = useRead("/me/children?limit=100", childrenSchema, true);
   useEffect(() => {
@@ -334,29 +337,36 @@ export function Children({ locale, initialChild }: { locale: Locale; initialChil
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, [available.retry]);
-  const selected = available.data?.find(({ id }) => id === chosen) ?? (!chosen ? available.data?.[0] : undefined);
+  const preferred = chosen ?? childId;
+  const matched = available.data?.find(({ id }) => id === preferred);
+  // Reject arbitrary foreign deep links. A previously authorized saved choice that has
+  // disappeared may recover to the first currently authorized child.
+  const foreign = Boolean(chosen && chosen !== childId && !matched);
+  const selected = matched ?? (!foreign ? available.data?.[0] : undefined);
+  useEffect(() => {
+    if (!ready || !available.data) return;
+    if (selected) {
+      if (chosen && chosen === childId && chosen !== selected.id) {
+        const url = new URL(window.location.href);
+        url.searchParams.set("child",selected.id);
+        window.history.replaceState(null,"",url);
+      }
+      if (childId !== selected.id) rememberChild(selected.id);
+    } else if (childId && !available.data.some(row => row.id === childId)) rememberChild(undefined);
+  }, [ready, available.data, selected?.id, childId, chosen, rememberChild]);
   return <><AsyncSurface locale={locale} state={available.error
     ? { kind: "error", retry: available.retry, message: errorText(locale, available.error) }
-    : !available.data ? { kind: "initialLoading" } : !available.data.length ? { kind: "empty", message: locale==="ar"?"لا يوجد أبناء مرتبطون بحسابك حاليًا. تواصل مع إدارة المدرسة لربط بياناتهم.":"Mit Ihrem Konto sind derzeit keine Kinder verknüpft. Wenden Sie sich für die Zuordnung an die Schule." }
+    : !ready || !available.data ? { kind: "initialLoading" } : !available.data.length ? { kind: "empty", message: locale==="ar"?"لا يوجد أبناء مرتبطون بحسابك حاليًا. تواصل مع إدارة المدرسة لربط بياناتهم.":"Mit Ihrem Konto sind derzeit keine Kinder verknüpft. Wenden Sie sich für die Zuordnung an die Schule." }
     : { kind: "ready", content: (
       <section className="auth-card guardian-child-panel">
-        {(available.data.length>1||!selected)&&<ul className="group-list guardian-child-directory" aria-label={locale==="ar"?"أبنائي":"Kinder"}>
-          {available.data.map(item=><li key={item.id}>
-            <button type="button" className="group-row guardian-child-choice"
-              aria-pressed={selected?.id===item.id} onClick={()=>setChosen(item.id)}>
-              <span><bdi>{item.displayName}</bdi><small><bdi>{item.currentClass?.code??item.studentNumber}</bdi></small></span>
-              <Icon name="chevron"/>
-            </button>
-          </li>)}
-        </ul>}
-        {selected ? <ChildDetail key={selected.id} locale={locale} id={selected.id} refresh={available.revision??0} />
-          : chosen && <AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
+        {selected ? <ChildDetail key={selected.id} locale={locale} id={selected.id} refresh={available.revision??0} choices={available.data} onSelect={setChosen}/>
+          : chosen && <><AsyncSurface locale={locale} state={{kind:"forbidden"}}/><GuardianChildMenu locale={locale} choices={available.data} onSelect={setChosen}/></>}
       </section>
     ) }} />
     </>;
 }
 
-function ChildDetail({ locale, id, refresh }: { locale: Locale; id: string; refresh:number }) {
+function ChildDetail({ locale, id, refresh, choices, onSelect }: { locale: Locale; id: string; refresh:number; choices: readonly GuardianChildChoice[]; onSelect: (id: string) => void }) {
   const record = useRead(`/me/children/${id}`, childSummarySchema, true, refresh);
   const school = `/${locale}/school`;
   const ar = locale === "ar";
@@ -394,7 +404,7 @@ function ChildDetail({ locale, id, refresh }: { locale: Locale; id: string; refr
       ? { kind: "forbidden" } : { kind: "error", retry: record.retry, message: errorText(locale, record.error) })
     : record.data ? { kind: "ready", content: <>
       <header className="guardian-child-identity">
-        <h2><bdi>{record.data.displayName}</bdi></h2>
+        <h2><GuardianChildMenu locale={locale} choices={choices} selected={record.data} onSelect={onSelect}/></h2>
         <p>{copy[locale].number} <bdi dir="ltr">{record.data.studentNumber}</bdi></p>
         {record.data.currentClass && <p><bdi dir="ltr">{record.data.currentClass.code}</bdi> · <bdi>{ar ? record.data.currentClass.nameAr : record.data.currentClass.nameDe}</bdi></p>}
       </header>

@@ -473,3 +473,16 @@
 
 /* Approved single-flow Start greeting. Keep long, mixed-direction names readable. */
 .home-timed-greeting { overflow-wrap: anywhere; min-inline-size: 0; }
+
+/* Shared floating guardian identity menu — no stacked cards or expanding directory. */
+.guardian-child-menu { position: relative; display: inline-block; max-inline-size: 100%; }
+.guardian-child-trigger { display: inline-flex; align-items: center; gap: 8px; min-block-size: 44px; max-inline-size: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; }
+.guardian-child-trigger bdi { min-inline-size: 0; overflow-wrap: anywhere; }
+.guardian-child-chevron { flex: 0 0 7px; inline-size: 7px; block-size: 7px; border-inline-end: 2px solid currentColor; border-block-end: 2px solid currentColor; transform: rotate(45deg); }
+:dir(rtl) .guardian-child-chevron { transform: rotate(-45deg); }
+.guardian-child-options { position: absolute; z-index: 20; inset-block-start: 100%; inset-inline-start: 0; inline-size: max-content; min-inline-size: min(200px, 100%); max-inline-size: min(260px, calc(100vw - 48px)); max-block-size: 45vh; overflow-y: auto; display: grid; background: var(--card); color: var(--ink); border: 1px solid var(--rule); border-radius: 14px; box-shadow: 0 8px 26px rgb(0 0 0 / 18%); font-size: 1rem; }
+.guardian-child-options > button { display: grid; grid-template-columns: minmax(0,1fr) 18px; align-items: center; gap: 8px; min-block-size: 48px; inline-size: 100%; padding: 10px 12px; border: 0; color: inherit; background: transparent; text-align: start; font: inherit; }
+.guardian-child-options > button + button { border-block-start: 1px solid var(--rule); }
+.guardian-child-options > button[aria-pressed="true"] { font-weight: 650; color: var(--primary); }
+.guardian-child-options bdi { min-inline-size: 0; overflow-wrap: anywhere; }
+.guardian-child-identity { background: var(--card); border: 1px solid var(--rule); border-radius: 18px; padding: 12px 16px; margin-block: 0 16px; }

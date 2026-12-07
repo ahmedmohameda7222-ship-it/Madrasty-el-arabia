@@ -128,24 +128,31 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
   }
 });
 
- test("Multi-child parent Home exposes every authorized profile without opening a chooser",async({page,context})=>{
+test("Multi-child parent Home shares a single selected identity across Home, Kinder and refresh",async({page,context})=>{
   const school=schoolFixtures();
   try {
-    await school.seed();
+    const ids=await school.seed();
     const token=await school.bearer("guardian-ar","guardian");
     await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     await page.goto("/ar/school/home");
-    const cards=page.locator('.role-hero[data-persona="guardian"]');
-    await expect(cards).toHaveCount(2,{timeout:15000});
-    const links=cards.locator("a.hero-action");
-    const hrefs=await links.evaluateAll(nodes=>nodes.map(node=>(node as HTMLAnchorElement).href));
-    const ids=hrefs.map(href=>new URL(href).searchParams.get("child"));
-    expect(ids.every(Boolean)).toBe(true);
-    expect(new Set(ids).size).toBe(2);
-    await cards.filter({hasText:"نور"}).locator("a.hero-action").click();
-    await expect(page.locator(".guardian-child-identity h2")).toHaveText("نور",{timeout:15000});
-    const id=new URL(page.url()).searchParams.get("child");
-    expect(ids).toContain(id);
-    await expect(page.getByRole("link",{name:"الواجبات",exact:true})).toHaveAttribute("href",new RegExp("returnChild="+id+"&child="+id+"$"));
+    const hero=page.locator('.role-hero[data-persona="guardian"]');
+    await expect(hero).toHaveCount(1,{timeout:15000});
+    const trigger=hero.locator(".guardian-child-trigger");
+    await expect(trigger).toBeVisible();
+    await expect(hero.locator(".guardian-child-options")).toHaveCount(0);
+    await trigger.click();
+    await expect(hero.locator(".guardian-child-choice")).toHaveCount(2);
+    await hero.locator(".guardian-child-choice").filter({hasText:"نور"}).click();
+    await expect(hero.locator(".guardian-child-trigger bdi")).toHaveText("نور");
+    await expect(hero.locator("a.hero-action")).toHaveAttribute("href", "/ar/school/children?child="+ids.omar);
+    await page.reload();
+    await expect(hero.locator(".guardian-child-trigger bdi")).toHaveText("نور");
+    await page.goto("/ar/school/children");
+    await expect(page.locator(".guardian-child-identity h2")).toHaveText("نور");
+    await expect(page.getByRole("link",{name:"الواجبات",exact:true})).toHaveAttribute("href",new RegExp("returnChild="+ids.omar+"&child="+ids.omar+"$"));
+    await page.locator(".guardian-child-identity .guardian-child-trigger").click();
+    await page.locator(".guardian-child-choice").filter({hasNotText:"نور"}).click();
+    await page.goto("/ar/school/home");
+    await expect(hero.locator("a.hero-action")).toHaveAttribute("href", "/ar/school/children?child="+ids.ahmed);
   }finally{await school.close();}
 });

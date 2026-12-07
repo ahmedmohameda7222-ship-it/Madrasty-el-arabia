@@ -7,7 +7,7 @@ Required-check lookup /branches/main/protection returned 403; main branch metada
 
 | Batch | State | Evidence / next action |
 |---|---|---|
-| B1 | In progress | 01 greeting implemented both platforms; 10 initial viewport colors aligned only; 02/03/13 and remaining 10 pending. Local checkout DNS failure; GitHub-only editing. Regression assertions confirmed fixed greeting/split-name baseline; focused greeting tests added, runtime pending. |
+| B1 | In progress | 01 greeting implemented both platforms; isolated TypeScript greeting test 1/1 and Kotlin 24 hour checks passed (local copies; not full builds). 02/03 one hero and popup identity implemented in both clients; shared web account/session selection and native existing workspace selection. 10 root/manifest/theme meta and native contrast updated. 13 news and remaining acceptance checks pending. Local checkout DNS failure; GitHub-only editing. Existing guardian tests updated to assert popup rather than obsolete stacked cards. Actual WebKit/native build not run. |
 | B2 | Pending | Inbox/composer/voice |
 | B3 | Pending | Finance |
 | B4 | Pending | Academics/calendar |

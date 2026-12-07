@@ -106,7 +106,22 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
-    return () => { delete document.documentElement.dataset.theme; };
+    const system = window.matchMedia("(prefers-color-scheme: dark)");
+    const tags = Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'));
+    const original = tags.map(tag => tag.content);
+    const apply = () => {
+      for (const tag of tags) {
+        const dark = theme === "dark" || (theme === "system" && (tag.media ? tag.media.includes("dark") : system.matches));
+        tag.content = dark ? "#121212" : "#F7F8FA";
+      }
+    };
+    apply();
+    system.addEventListener("change", apply);
+    return () => {
+      system.removeEventListener("change", apply);
+      tags.forEach((tag,index)=>{tag.content=original[index]!;});
+      delete document.documentElement.dataset.theme;
+    };
   }, [theme]);
 
   useLayoutEffect(() => {

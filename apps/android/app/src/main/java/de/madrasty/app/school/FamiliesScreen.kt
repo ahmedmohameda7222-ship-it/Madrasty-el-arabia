@@ -46,6 +46,7 @@ import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.PolishRow
 import de.madrasty.app.ui.ScopeOption
+import de.madrasty.app.ui.GuardianChildPicker
 import de.madrasty.app.ui.isolate
 import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
@@ -353,27 +354,26 @@ fun ChildrenScreen(model: IdentityViewModel, chosen: String?, choose: (String) -
                     trailing={Icon(painterResource(R.drawable.ic_comms_back),null,Modifier.size(18.dp).rotate(180f))},onClick=open)
             }
         }
-        if (records.data.isNotEmpty() && (records.data.size > 1 || selectedId == null)) {
-            GuardianChildDirectory(records.data.map { child -> ScopeOption(
-                child.getString("id"), child.getString("displayName"),
-                child.optJSONObject("currentClass")?.optString("code") ?: child.getString("studentNumber"),
-            ) }, selectedId, choose)
-        }
+        val choices = records.data.map { ScopeOption(it.getString("id"),it.getString("displayName")) }
+        LaunchedEffect(selectedId,chosen) { if (chosen == null && selectedId != null) choose(selectedId) }
         if (chosen != null && selectedId == null && records.data.isNotEmpty()) {
             AsyncSurface<JSONObject>(AsyncState.Forbidden()) {}
+            GuardianChildPicker(choices,null,fm("Kind auswählen","اختر الطفل"),choose)
         }
         if (selectedId != null) {
             AsyncSurface(selected) { child ->
                 val language = LocalConfiguration.current.locales[0].language
                 val id = child.getString("id")
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(isolate(child.getString("displayName")), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        "${stringResource(R.string.student_number)} · \u2066${child.getString("studentNumber")}\u2069",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    child.optJSONObject("currentClass")?.let {
-                        Text(classLabel(it, language), style = MaterialTheme.typography.bodySmall)
+                PolishGroup {
+                    Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        GuardianChildPicker(choices,id,child.getString("displayName"),choose)
+                        Text(
+                            "${stringResource(R.string.student_number)} · \u2066${child.getString("studentNumber")}\u2069",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        child.optJSONObject("currentClass")?.let {
+                            Text(classLabel(it, language), style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
                 ChildActionGroup(fm("Lernen", "التعلّم"), listOf(
@@ -405,13 +405,7 @@ fun ChildrenScreen(model: IdentityViewModel, chosen: String?, choose: (String) -
 
 @Composable
 internal fun GuardianChildDirectory(choices: List<ScopeOption>, selectedId: String?, choose: (String) -> Unit) {
-    PolishGroup {
-        choices.forEachIndexed { index, child ->
-            if (index > 0) HorizontalDivider()
-            PolishRow(title = isolate(child.label), subtitle = child.detail?.let { isolate(it) },
-                selected = child.id == selectedId, onClick = { choose(child.id) })
-        }
-    }
+    GuardianChildPicker(choices,selectedId,fm("Kind auswählen","اختر الطفل"),choose)
 }
 
 private data class ChildAction(val title: Int, val icon: Int, val open: () -> Unit)

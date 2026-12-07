@@ -18,13 +18,17 @@ test("linked guardian child is explicit on first visit and switch updates the su
     await expect(page.locator(".school-content .auth-card p").filter({hasText:"رقم الطالب"})).toBeVisible();
     mkdirSync("qa-artifacts/ui-after",{recursive:true});
     await page.screenshot({path:"qa-artifacts/ui-after/UIX09-guardian-ar-children-390-initial.png",animations:"disabled"});
-    const rows=page.locator(".guardian-child-directory .guardian-child-choice");
+    await page.locator(".guardian-child-trigger").click();
+    const rows=page.locator(".guardian-child-options .guardian-child-choice");
     await expect(rows).toHaveCount(2);
     const row=rows.filter({hasText:"نور"});
     await expect(row).toBeVisible();
     await row.click();
     await expect(heading).toHaveText("نور");
+    await expect(page.locator(".guardian-child-options")).toHaveCount(0);
+    await page.locator(".guardian-child-trigger").click();
     await expect(row).toHaveAttribute("aria-pressed","true");
+    await page.keyboard.press("Escape");
     const id=new URL(page.url()).searchParams.get("child");
     expect(id).toBeTruthy();
     await expect(page.getByRole("link",{name:"الواجبات",exact:true})).toHaveAttribute("href",new RegExp("returnChild="+id+"&child="+id+"$"));
@@ -44,7 +48,7 @@ test("single linked child has context on German desktop",async({page,context})=>
     const heading=page.locator(".school-content .auth-card h2 bdi").first();
     await expect(heading).toBeVisible({timeout:30_000});
     expect([...(await heading.textContent()??"")].length).toBeGreaterThan(80);
-    await expect(page.locator(".guardian-child-directory")).toHaveCount(0);
+    await expect(page.locator(".guardian-child-trigger")).toHaveCount(0);
     await expect(page.getByRole("link",{name:"Hausaufgaben",exact:true})).toBeVisible();
     await expect(page.locator(".school-content .auth-card p").filter({hasText:"Schülernummer"})).toBeVisible();
     mkdirSync("qa-artifacts/ui-after",{recursive:true});
@@ -88,7 +92,8 @@ test("invalid child deep link does not show another child's protected details",a
     const forbidden=page.locator(".school-content [data-async-state='forbidden']");
     await expect(forbidden).toBeVisible({timeout:30_000});
     await expect(page.locator(".school-content .auth-card h2 bdi")).toHaveCount(0);
-    await expect(page.locator(".guardian-child-directory .guardian-child-choice")).toHaveCount(1);
+    await page.locator(".guardian-child-trigger").click();
+    await expect(page.locator(".guardian-child-options .guardian-child-choice")).toHaveCount(1);
     await expect(page.locator(".guardian-child-action")).toHaveCount(0);
   } finally {await school.close();}
 });
@@ -111,6 +116,7 @@ test("initial child reads do not send duplicate GETs and focus refresh re-author
     expect([...firstName].length).toBeGreaterThanOrEqual(90);
     expect(reads.filter(path=>path==="/api/v1/me/children")).toHaveLength(1);
     expect(reads.filter(path=>path===`/api/v1/me/children/${ids.ahmed}`)).toHaveLength(1);
+    await page.locator(".guardian-child-trigger").click();
     const second=page.locator(".guardian-child-choice").filter({hasText:"نور"});
     await second.click();
     await expect(identity).toHaveText("نور");

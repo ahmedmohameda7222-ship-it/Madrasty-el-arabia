@@ -3,19 +3,20 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Persona } from "@madrasty/contracts";
 
-export function RoleHero({ persona, title, detail, action, highlights, emphasizeDetail, scopeControl }: {
+export function RoleHero({ persona, title, detail, action, highlights, emphasizeDetail, scopeControl, titleContent }: {
   persona: Persona;
   title: string;
   detail: string;
   highlights?: readonly string[];
   emphasizeDetail?: boolean;
   scopeControl?: ReactNode;
+  titleContent?: ReactNode;
   action: { href: string; label: string };
 }) {
   return (
     <section className="role-hero" data-persona={persona} aria-label={title}>
       <div>
-        <h2>{title}</h2>
+        <h2>{titleContent ?? <bdi>{title}</bdi>}</h2>
         <p className={emphasizeDetail?"role-hero-summary":undefined}>{detail}</p>
         {highlights?.length?<ul className="role-hero-highlights">{highlights.map((line,i)=><li key={i}>{line}</li>)}</ul>:null}
         {scopeControl}

@@ -67,7 +67,7 @@ class NativePolishShellTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
-    fun guardianChildDirectoryExposesBothChildrenDirectlyAndChangesSelectedContext() {
+    fun guardianChildMenuShowsOnlySelectedChildAndChangesContext() {
         compose.setContent {
             var selected by remember { mutableStateOf("one") }
             SchoolTheme(darkMode = false) {
@@ -80,9 +80,12 @@ class NativePolishShellTest {
                 }
             }
         }
-        compose.onNodeWithText("QA Child One", substring = true).assertIsDisplayed().assertIsSelected()
-        compose.onNodeWithText("QA Child Two", substring = true).assertIsDisplayed().assertHeightIsAtLeast(48.dp)
-        compose.onNodeWithText("QA Child Two", substring = true).performClick().assertIsSelected()
+        compose.onNodeWithText("QA Child One", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("QA Child Two", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("QA Child One", substring = true).performClick()
+        compose.onNodeWithText("QA Child Two", substring = true).assertIsDisplayed().performClick()
+        compose.onNodeWithText("QA Child Two", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("QA Child One", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Selected: two").assertIsDisplayed()
     }
 

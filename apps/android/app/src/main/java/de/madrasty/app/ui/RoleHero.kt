@@ -35,8 +35,15 @@ fun AdminRoleHero(title:String,detail:String,action:String,highlights:List<Strin
     RoleHeroContent(Persona.Admin,title,detail,action,highlights,true,onAction)
 
 @Composable
+internal fun GuardianRoleHero(title: String, detail: String, action: String, choices: List<ScopeOption>, selectedId: String,
+    choose: (String) -> Unit, onAction: () -> Unit) =
+    RoleHeroContent(Persona.Guardian,title,detail,action,emptyList(),false,onAction) {
+        GuardianChildPicker(choices,selectedId,title,choose)
+    }
+
+@Composable
 private fun RoleHeroContent(persona: Persona, title: String, detail: String, action: String,
-    highlights:List<String>, emphasizeDetail:Boolean,onAction: () -> Unit) {
+    highlights:List<String>, emphasizeDetail:Boolean,onAction: () -> Unit, titleContent: (@Composable () -> Unit)? = null) {
     val (background, artwork) = when (persona) {
         Persona.Admin -> Color(0xFF2355A0) to R.drawable.notebook_admin
         Persona.Teacher -> Color(0xFF096656) to R.drawable.notebook_teacher
@@ -49,7 +56,7 @@ private fun RoleHeroContent(persona: Persona, title: String, detail: String, act
     ) {
         CompositionLocalProvider(LocalContentColor provides Color.White) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                if (titleContent != null) titleContent() else Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                 Text(detail,style=if(emphasizeDetail)MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge)
                 highlights.forEach{Text(it,style=MaterialTheme.typography.bodySmall)}
                 Button(
