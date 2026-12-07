@@ -15,7 +15,8 @@ test("guardian overlays retain caller tab and restore the exact protected route"
         const page=await context.newPage();
         try{
           const caller="/de/school/"+route;
-          await page.goto(caller);
+          console.log("Overlay caller",caller);
+          await page.goto(caller,{timeout:30000});
           const nav=page.locator(".school-nav [aria-current=page]");
           await expect(nav).toHaveCount(1);
           await expect(nav).toHaveAccessibleName(owner);
@@ -23,14 +24,16 @@ test("guardian overlays retain caller tab and restore the exact protected route"
             const link=page.locator(".school-header "+selector);
             const href=await link.getAttribute("href");
             expect(new URL(href!,localOrigin).searchParams.get("returnTo")).toBe(caller);
-            await link.click();
+            console.log("Overlay open",caller,path);
+            await link.click({timeout:15000});
             await expect(page).toHaveURL(url=>url.pathname===path,{timeout:performanceProduction?5000:20000});
             await expect(nav).toHaveCount(1);
             // Settings mobile label is abbreviated; accessible name is authoritative.
             await expect(nav).toHaveAccessibleName(owner);
-            await page.reload();
+            console.log("Overlay reload",path);
+            await page.reload({timeout:30000});
             await expect(nav).toHaveAccessibleName(owner);
-            await page.locator(".school-header-context .more-back-link:visible, .school-content > .more-back-link:visible, .shell-context-back .more-back-link:visible").first().click();
+            await page.locator(".school-header-context .more-back-link:visible, .school-content > .more-back-link:visible, .shell-context-back .more-back-link:visible").first().click({timeout:15000});
             await expect(page).toHaveURL(url=>url.pathname===caller,{timeout:performanceProduction?5000:20000});
             await expect(nav).toHaveAccessibleName(owner);
           }

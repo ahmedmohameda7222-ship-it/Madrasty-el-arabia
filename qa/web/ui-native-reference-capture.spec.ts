@@ -74,7 +74,6 @@ test("capture authenticated parent root and academic states",async({browser},inf
       const context=await browser.newContext({...devices["iPhone 13"],viewport:{width:393,height:852},deviceScaleFactor:1,baseURL:localOrigin,locale:locale==="de"?"de-DE":"ar-EG",colorScheme});
       try{
         await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
-        const page=await context.newPage();
         for(const [name,path,selector,owner] of [
           ["start","home",".role-hero[data-persona=guardian]","home"],
           ["settings","more",".reference-preferences","more"],
@@ -83,7 +82,9 @@ test("capture authenticated parent root and academic states",async({browser},inf
           ["finance","more/finance-reports?returnChild="+ids.ahmed,"[data-parent-open-invoices]","children"],
           ["inbox","messages",".comms-hub-heading","messages"],
         ]){
-          await page.goto("/"+locale+"/school/"+path);
+          const page=await context.newPage();
+          try{
+          await page.goto("/"+locale+"/school/"+path,{timeout:30000});
           await expect(page.locator(selector).first()).toBeVisible({timeout:30000});
           await page.evaluate(()=>document.fonts.ready);
           const nav=page.locator(".school-nav [aria-current=page]");
@@ -94,6 +95,7 @@ test("capture authenticated parent root and academic states",async({browser},inf
           await page.screenshot({path:info.outputPath(stem+".png"),animations:"disabled"});
           if(locale==="de"&&colorScheme==="light")
             console.log("REFERENCE_SURFACE "+name+" "+(await page.screenshot({type:"jpeg",quality:42,animations:"disabled"})).toString("base64"));
+          }finally{await page.close({runBeforeUnload:false});}
         }
       }finally{await context.close();}
     }

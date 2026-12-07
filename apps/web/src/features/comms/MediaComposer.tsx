@@ -164,7 +164,7 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
       setElapsed(recorder.elapsedSeconds());setWave(recorder.waveform());
       if(file){const src=URL.createObjectURL(file);pausedUrl.current=src;setPausedPreview({file,src});}
       setMic("paused");
-    }catch{if(alive.current&&version===generation.current){setError("unsupported");cancelRecording();}}
+    }catch{if(alive.current&&version===generation.current&&capture.current===recorder&&!finishing.current){setError("unsupported");cancelRecording();}}
   }
   function resumeRecording(){if(mic!=="paused"||!capture.current)return;clearPausedPreview();capture.current.resume();setMic("recording");}
   function cancelRecording(){
