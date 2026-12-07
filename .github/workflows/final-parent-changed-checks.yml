@@ -63,7 +63,7 @@ jobs:
         run: pwsh -NoProfile -File qa/start-stack.ps1
       - name: Install WebKit for focused populated guardian checks
         run: pnpm exec playwright install --with-deps webkit
-      - name: Verify only impacted domain and authorization paths
+      - name: Verify impacted domain and calendar restoration regression
         env:
           QA_SCREENSHOTS_ONLY: "1"
         shell: bash

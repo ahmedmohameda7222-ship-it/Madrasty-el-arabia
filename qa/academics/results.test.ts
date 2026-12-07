@@ -141,3 +141,52 @@ test("periodic evaluation appears in the child's report only after publication",
     assert.ok(published.sources.some((entry) => entry.kind === "evaluation" && entry.resourceId === assigned.id && entry.visibility === "published"));
     await fixtureApi(school, reportPath, { token: stranger, status: 404 });
   }));
+
+test("restoring a teaching day cannot double-book an announced exam room",async()=>{
+  const school=schoolFixtures();
+  try{
+    const admin=await school.bearer("admin","admin");
+    const {year,apple,berry,offering,ids,command}=await setUpCalendar(school,admin);
+    const teacher=await school.bearer("teacher","teacher");
+    const parent=await school.bearer("guardian-ar","guardian");
+    const date=new Date(clock.day+"T12:00:00Z");
+    date.setUTCDate(date.getUTCDate()+8);
+    const day=date.toISOString().slice(0,10),weekday=date.getUTCDay()||7;
+    const staff=(await fixtureApi(school,"/school/staff",{token:admin})).payload.data.find((entry:{accountId:string})=>entry.accountId===ids["teacher-other"]);
+    const subject=(await fixtureApi(school,"/school/subjects",{token:admin})).payload.data.find((entry:{code:string})=>entry.code==="FIQH");
+    assert.ok(staff&&subject);
+    const lesson=await command(`/school/classes/${berry.id}/assignments`,"exam-calendar-subject",{
+      staffId:staff.id,kind:"subject",subjectId:subject.id,from:clock.startsOn,untilExclusive:clock.endsExclusive,
+      capabilities:["academics.plan","academics.log","academics.grade","academics.publish"]
+    });
+    const room=await command("/school/rooms","exam-calendar-room",{code:"QA_EXAM_CAL",nameAr:"قاعة التقويم",nameDe:"Kalenderraum"});
+    const draft={assignmentId:lesson.id,roomId:room.id,weekday,start:780,end:840,from:clock.startsOn,untilExclusive:clock.endsExclusive};
+    const request=(method:"PUT"|"DELETE"|"POST"|"PATCH",body:unknown,status=200)=>({token:admin,persona:"admin" as const,method,body,status,key:randomUUID()});
+    const preview=(await fixtureApi(school,"/school/timetable/preview",request("POST",{yearId:year.id,slots:[draft]}))).payload.data;
+    assert.equal(preview.canSave,true,JSON.stringify(preview.entries));
+    await command("/school/timetable","exam-calendar-slot",{yearId:year.id,yearRevision:preview.yearRevision,slots:preview.entries.map((entry:{slot:unknown})=>entry.slot)});
+    const dayPath=`/school/years/${year.id}/days/${day}`;
+    const listDays=async()=>(await fixtureApi(school,`/school/years/${year.id}/days`,{token:admin})).payload.data as {id:string;classId:string|null;schoolDate:string;teaching:boolean;revision:number}[];
+    const exception=(await fixtureApi(school,dayPath,request("PUT",{classId:berry.id,teaching:false,reason:"QA exam calendar closure",revision:0}))).payload.data;
+    const write=(body:unknown,status=200)=>({token:teacher,persona:"teacher" as const,method:"POST" as const,key:randomUUID(),body,status});
+    const exam=(await fixtureApi(school,"/academics/exams",write({offeringId:offering.offeringId,date:day,time:"13:15",kind:"oral",title:"QA calendar room guard",maxScore:10,roomId:room.id},201))).payload.data;
+    const announce=(await fixtureApi(school,`/academics/exams/${exam.id}/announce`,write({revision:exam.revision,date:day,time:"13:15"}))).payload.data;
+    assert.equal(examEntry.parse((await fixtureApi(school,`/academics/exams/${exam.id}?childId=${ids.ahmed}`,{token:parent})).payload.data).announcedRoom?.id,room.id);
+    // Both ways of restoring the class-specific day must roll back, not silently edit the exam.
+    await fixtureApi(school,dayPath,request("DELETE",{classId:berry.id,revision:exception.revision},409));
+    await fixtureApi(school,dayPath,request("PUT",{classId:berry.id,teaching:true,reason:"QA restore",revision:exception.revision},409));
+    assert.deepEqual((await listDays()).filter(row=>row.id===exception.id).map(row=>[row.teaching,row.revision]),[[false,exception.revision]]);
+    // A school-wide closure still wins once the class-specific closure is removed;
+    // class A is kept teaching so the announced exam remains a valid calendar entry.
+    const all=(await fixtureApi(school,dayPath,request("PUT",{teaching:false,reason:"QA whole school closure",revision:0}))).payload.data;
+    const own=(await fixtureApi(school,dayPath,request("PUT",{classId:apple.id,teaching:true,reason:"QA exam class teaches",revision:0}))).payload.data;
+    await fixtureApi(school,dayPath,request("DELETE",{classId:berry.id,revision:exception.revision}));
+    await fixtureApi(school,dayPath,request("DELETE",{revision:all.revision},409));
+    await fixtureApi(school,dayPath,request("PUT",{teaching:true,reason:"QA restore school",revision:all.revision},409));
+    // Once the exam is explicitly moved to a different known start, the same calendar restore succeeds.
+    await fixtureApi(school,`/academics/exams/${exam.id}/announce`,write({revision:announce.revision,date:day,time:"14:00"}));
+    await fixtureApi(school,dayPath,request("DELETE",{revision:all.revision}));
+    await fixtureApi(school,dayPath,request("DELETE",{classId:apple.id,revision:own.revision}));
+    assert.equal((await listDays()).some(row=>row.schoolDate===day&&[all.id,own.id,exception.id].includes(row.id)),false);
+  }finally{await school.close();}
+});
