@@ -21,7 +21,7 @@ test("a failed first cutoff prevents changing the password",async()=>{
   assert.deepEqual(s.calls,["cutoff-1"]);
 });
 for(const [failure,expected] of [
-  ["provider-update",["cutoff-1","provider-update","provider-revoke"]],
+  ["provider-update",["cutoff-1","provider-update","cutoff-2","provider-revoke"]],
   ["cutoff-2",["cutoff-1","provider-update","cutoff-2","provider-revoke"]],
   ["provider-revoke",["cutoff-1","provider-update","cutoff-2","provider-revoke"]],
 ] as const){
@@ -30,3 +30,17 @@ for(const [failure,expected] of [
     assert.deepEqual(s.calls,expected);
   });
 }
+
+// A timeout is not evidence that the remote mutation was rolled back.
+test("a lost provider update response and unavailable logout still cut off a racing session",async()=>{
+ let cutoffs=0,racingSessionValid=false,passwordChanged=false;
+ const calls:string[]=[];
+ await assert.rejects(rotateCredential({
+  cutoff:async()=>{calls.push("cutoff-"+(++cutoffs));racingSessionValid=false;},
+  update:async()=>{calls.push("provider-update");racingSessionValid=true;passwordChanged=true;throw Error("response lost after mutation");},
+  revoke:async()=>{calls.push("provider-revoke");throw Error("revocation unavailable");},
+ }));
+ assert.equal(passwordChanged,true);
+ assert.equal(racingSessionValid,false);
+ assert.deepEqual(calls,["cutoff-1","provider-update","cutoff-2","provider-revoke"]);
+});

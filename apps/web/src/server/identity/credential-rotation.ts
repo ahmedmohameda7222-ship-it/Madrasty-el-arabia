@@ -8,8 +8,13 @@ export async function rotateCredential(operations:{
   await operations.cutoff();
   try {
     await operations.update();
-    await operations.cutoff();
   } finally {
-    await operations.revoke();
+    // A provider timeout can occur after the password was actually changed.
+    // Invalidate sessions created during the attempt even without a response.
+    try {
+      await operations.cutoff();
+    } finally {
+      await operations.revoke();
+    }
   }
 }
