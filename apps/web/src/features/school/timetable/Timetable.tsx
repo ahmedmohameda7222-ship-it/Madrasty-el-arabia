@@ -73,21 +73,15 @@ export function Timetable({locale,child,initialClass,initialYear}:{
     setClassId(id);setEditor(false);setEdit(undefined);setDate("");
   }
   return <div className={css.page} data-guardian-view={persona === "guardian" ? "true" : undefined}>
-    <section className={css.hero}>
-      <div>
-        <p className={css.eyebrow}>{locale==="ar"?"تنظيم المدرسة":"SCHULORGANISATION"}</p>
-        <h1>{text.title}</h1>
-        <p>{admin?(locale==="ar"?"اختار الفصل وراجع الحصص والمواعيد من مكان واحد.":"Klasse wählen, Stunden planen und den Überblick behalten.")
-          :persona==="guardian"?(locale==="ar"?"جدول طفلك للأسبوع.":"Der Stundenplan Ihres Kindes.")
-          :(locale==="ar"?"حصصك خلال الأسبوع.":"Ihre Unterrichtsstunden dieser Woche.")}</p>
-      </div>
+    <header className={css.compactHeader}>
+      <h1>{text.title}</h1>
       {admin&&classId&&<div className={css.toolbarActions}>
         <button type="button" className="plain-button" onClick={()=>chooseClass("")}>
           {locale==="ar"?"كل الفصول":"Alle Klassen"}</button>
         <button type="button" className="primary-button" onClick={()=>{setEdit(undefined);setEditor(x=>!x);}}>
           {locale==="ar"?"+ إضافة حصة":"+ Stunde hinzufügen"}</button>
       </div>}
-    </section>
+    </header>
 
     {admin&&!classId&&<TimetableRead locale={locale} result={yearList}>{catalog=>
       <section className={css.pickerPanel}>
@@ -115,23 +109,16 @@ export function Timetable({locale,child,initialClass,initialYear}:{
       records.length>0?<div className="guardian-inline-scope"><GuardianChildMenu locale={locale} choices={records} selected={childScope.selected} onSelect={childScope.choose}/></div>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>
     }</TimetableRead>}
 
-    {canRead&&<section className={css.pickerPanel}>
-      <div className={css.summary}>
-        <div>
-          <h2>{admin?(classroom?(locale==="ar"?classroom.nameAr:classroom.nameDe):text.classroom)
-            :(locale==="ar"?"الأسبوع الدراسي":"Unterrichtswoche")}</h2>
-          <p>{admin?classroom?.code??"":locale==="ar"?"تصفح المواعيد الأسبوعية":"Wochenübersicht"}</p>
-        </div>
-        <div className={css.toolbar}>
-          <div className={css.toolbarActions}>
-            <button type="button" className="plain-button" disabled={!weekOf} onClick={()=>weekOf&&setDate(offsetDay(weekOf,-7))}>
-              {text.previous}</button>
-            <button type="button" className="plain-button" disabled={!date} onClick={()=>setDate("")}>{text.today}</button>
-            <button type="button" className="plain-button" disabled={!weekOf} onClick={()=>weekOf&&setDate(offsetDay(weekOf,7))}>
-              {text.next}</button>
-          </div>
-          <label>{text.date}<input type="date" value={date||weekOf||""} onChange={e=>setDate(e.target.value)}/></label>
-        </div>
+    {canRead&&<section className={css.weekHeader}>
+      {admin&&classroom&&<strong>{locale==="ar"?classroom.nameAr:classroom.nameDe}</strong>}
+      <div className={css.weekControls}>
+        <button type="button" className="plain-button" aria-label={text.previous} disabled={!weekOf} onClick={()=>weekOf&&setDate(offsetDay(weekOf,-7))}><span aria-hidden="true" className={css.previousArrow}>‹</span></button>
+        <span className={css.weekInterval}>{weekOf?dayLabel(weekOf,locale)+" – "+dayLabel(offsetDay(weekOf,6),locale):"…"}</span>
+        <button type="button" className="plain-button" aria-label={text.next} disabled={!weekOf} onClick={()=>weekOf&&setDate(offsetDay(weekOf,7))}><span aria-hidden="true" className={css.nextArrow}>›</span></button>
+      </div>
+      <div className={css.weekDates}>
+        <button type="button" className="plain-button" disabled={!date} onClick={()=>setDate("")}>{text.today}</button>
+        <input aria-label={text.date} type="date" value={date||weekOf||""} onChange={e=>setDate(e.target.value)}/>
       </div>
     </section>}
 
@@ -153,9 +140,21 @@ export function WeekRows({locale,week,edit}:{
   locale:Locale;week:TimetableWeek;edit?:(id:string,date:string)=>void;
 }){
   const text=timetableWords[locale];
-  return <section className={css.weekGrid} aria-label={text.title}>
-    {week.days.map(({date,teaching})=>{
-      const lessons=week.slots.filter(slot=>slot.date===date);
+  const [picked,setPicked]=useState<string>();
+  const day=week.days.some(entry=>entry.date===picked)?picked:undefined;
+  const lang=locale==="ar"?"ar-EG":"de-DE";
+  return <section className={css.compactWeek} aria-label={text.title}>
+    <div className={css.dayStrip} role="group" aria-label={locale==="ar"?"أيام الأسبوع":"Wochentage"}>
+      {week.days.map(entry=><button type="button" key={entry.date} aria-label={dayLabel(entry.date,locale)} aria-pressed={day===entry.date}
+        onClick={()=>setPicked(day===entry.date?undefined:entry.date)}>
+        <small>{new Intl.DateTimeFormat(lang,{weekday:"short",timeZone:"UTC"}).format(new Date(entry.date+"T12:00:00Z"))}</small>
+        <strong>{new Intl.DateTimeFormat(lang,{day:"numeric",timeZone:"UTC"}).format(new Date(entry.date+"T12:00:00Z"))}</strong>
+        <span className={css.lessonIndicator} data-teaching={week.slots.some(slot=>slot.date===entry.date&&slot.teaching)} aria-hidden="true"/>
+      </button>)}
+    </div>
+    <div className={css.dayGroups}>
+    {week.days.filter(entry=>!day||entry.date===day).map(({date,teaching})=>{
+      const lessons=week.slots.filter(slot=>slot.date===date).sort((a,b)=>a.start-b.start);
       const hasTeaching=teaching||lessons.some(slot=>slot.teaching);
       return <article className={`${css.day} ${hasTeaching?"":css.dayOff}`} key={date}>
         <div className={css.dayHead}><h3>{dayLabel(date,locale)}</h3>
@@ -165,15 +164,18 @@ export function WeekRows({locale,week,edit}:{
             ?(locale==="ar"?"مفيش حصص":"Keine Stunden"):text.canceled}</p>}
           {lessons.map(slot=><div className={css.lesson} key={slot.id}>
             <time dir="ltr">{minutes(slot.start)} – {minutes(slot.end)}</time>
-            <strong>{locale==="ar"?slot.subjectNameAr:slot.subjectNameDe}</strong>
-            <small>{locale==="ar"?slot.classNameAr:slot.classNameDe} · {slot.roomCode}</small>
-            <small>{slot.teacherName}</small>
-            {slot.substitute&&<span className={css.badge}>{text.substitute}</span>}
-            {!slot.teaching&&<span className={css.badge}>{text.canceled}</span>}
-            {edit&&<button type="button" className="plain-button" onClick={()=>edit(slot.id,slot.date)}>{text.edit}</button>}
+            <div className={css.lessonDetails}>
+              <strong>{locale==="ar"?slot.subjectNameAr:slot.subjectNameDe}</strong>
+              <small>{locale==="ar"?slot.classNameAr:slot.classNameDe} · {slot.roomCode}</small>
+              <small>{slot.teacherName}</small>
+              {slot.substitute&&<span className={css.badge}>{text.substitute}</span>}
+              {!slot.teaching&&<span className={css.badge}>{text.canceled}</span>}
+              {edit&&<button type="button" className="plain-button" onClick={()=>edit(slot.id,slot.date)}>{text.edit}</button>}
+            </div>
           </div>)}
         </div>
       </article>;
     })}
+    </div>
   </section>;
 }
