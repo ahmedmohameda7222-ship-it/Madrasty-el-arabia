@@ -59,3 +59,43 @@ test("capture authenticated Kinder reference evidence",async({browser},info)=>{
     }
   }finally{await school.close();}
 });
+
+
+// Record actual root and child routes beyond the Kinder hub. The school is
+// the disposable authenticated QA school, not the static HTML's demo records.
+// Each visual artifact is explicit about that difference.
+test("capture authenticated parent root and academic states",async({browser},info)=>{
+  test.setTimeout(360_000);
+  const school=schoolFixtures();
+  try{
+    const ids=await school.seed();await ensureReferenceSchool(school);
+    const token=await school.bearer("guardian-ar","guardian");
+    for(const locale of ["de","ar"] as const)for(const colorScheme of ["light","dark"] as const){
+      const context=await browser.newContext({...devices["iPhone 13"],viewport:{width:393,height:852},deviceScaleFactor:1,baseURL:localOrigin,locale:locale==="de"?"de-DE":"ar-EG",colorScheme});
+      try{
+        await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+        const page=await context.newPage();
+        for(const [name,path,selector,owner] of [
+          ["start","home",".role-hero[data-persona=guardian]","home"],
+          ["settings","more",".reference-preferences","more"],
+          ["calendar","calendar",".comms-month-picker","calendar"],
+          ["report","more/reports?child="+ids.ahmed,".reference-report-filters","children"],
+          ["finance","more/finance-reports?returnChild="+ids.ahmed,"[data-parent-open-invoices]","children"],
+          ["inbox","messages",".comms-hub-heading","messages"],
+        ]){
+          await page.goto("/"+locale+"/school/"+path);
+          await expect(page.locator(selector).first()).toBeVisible({timeout:30000});
+          await page.evaluate(()=>document.fonts.ready);
+          const nav=page.locator(".school-nav [aria-current=page]");
+          await expect(nav).toHaveCount(1);
+          await expect(nav).toHaveAttribute("href",new RegExp("/school/"+owner+"(?:\\?|$)"));
+          expect(await page.locator(".school-content").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+          const stem=name+"-"+locale+"-"+colorScheme+"-393";
+          await page.screenshot({path:info.outputPath(stem+".png"),animations:"disabled"});
+          if(locale==="de"&&colorScheme==="light")
+            console.log("REFERENCE_SURFACE "+name+" "+(await page.screenshot({type:"jpeg",quality:42,animations:"disabled"})).toString("base64"));
+        }
+      }finally{await context.close();}
+    }
+  }finally{await school.close();}
+});

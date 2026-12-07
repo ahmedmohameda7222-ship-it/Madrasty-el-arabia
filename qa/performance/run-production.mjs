@@ -98,7 +98,9 @@ try{
       for(const [specs,grep] of [
         [["ui-more-back.spec.ts","ui-final-parent-finance.spec.ts"],"guardian finance starts|guardian Kinder opens|German More navigation"],
         [["ui-native-reference-overlay.spec.ts"],"guardian overlays"],
-        [["ui-native-reference-capture.spec.ts"],"capture authenticated Kinder reference evidence"]
+        [["ui-native-reference-capture.spec.ts"],"capture authenticated Kinder reference evidence|capture authenticated parent root and academic states"],
+        [["ui-account-profile.spec.ts"],"guardian settings contain only app preferences"],
+        [["ui-guardian-native-home.spec.ts","ui-guardian-children.spec.ts"],"Parent home keeps the whole identity|Multi-child parent Home|guardian report link remains usable"]
       ]){
         try{await run("pnpm",["qa:web","--project="+browser,"--output",join(process.env.RUNNER_TEMP,"native-reference-production",browser,specs[0]),...specs,"--grep",grep]);}
         catch(error){failures.push(new Error(browser+" "+specs.join(",")+" failed",{cause:error}));}

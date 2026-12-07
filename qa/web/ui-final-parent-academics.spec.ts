@@ -1,6 +1,6 @@
 import {devices,expect,test,type Page} from "@playwright/test";
 import {schoolFixtures} from "../fixtures/school";
-import {localOrigin} from "../support/target";
+import {localOrigin,performanceProduction} from "../support/target";
 import {fixtureApi} from "../support/api";
 import {schoolClock as clock,curriculumFixtureDay} from "../fixtures/clock";
 import {curriculumOffering} from "../../packages/contracts/src/academics/curriculum";
@@ -15,7 +15,7 @@ test("populated parent academic screens preserve actual results and dated rooms"
     const token=await school.bearer("guardian-ar","guardian");
     const context=await browser.newContext({...devices["iPhone 13"],viewport:{width:320,height:780},baseURL:localOrigin,locale:"de-DE",colorScheme:"dark"});
     try{
-      await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+      await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
       const open=async(path:string)=>{const page=await context.newPage();await page.goto(path);return page;};
       const narrow=async(page:Page)=>expect(await page.locator(".school-content").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
       const child=ids.ahmed;
