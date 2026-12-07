@@ -70,6 +70,7 @@ jobs:
           suite_status=0
           pnpm qa:web --project=${{ matrix.browser }} --timeout=180000 ui-more-back.spec.ts ui-final-parent-finance.spec.ts --grep "guardian finance starts|guardian Kinder opens|German More navigation" || suite_status=1
           pnpm qa:web --project=${{ matrix.browser }} --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/native-reference" ui-native-reference-capture.spec.ts || suite_status=1
+          pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 ui-native-reference-voice.spec.ts || suite_status=1
           exit "$suite_status"
       - if: failure()
         run: tail -100 "$RUNNER_TEMP/madrasty-native-reference.log" || true
@@ -112,3 +113,70 @@ jobs:
           name: native-reference-production
           path: ${{ runner.temp }}/native-reference-production
           if-no-files-found: warn
+
+  native-authenticated-journeys:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        width: [320, 390]
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Reserve isolated QA fixture ports before dependency and image downloads
+        env:
+          LOCALAPPDATA: ${{ runner.temp }}
+        run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Install pinned workspace and Android SDK
+        run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+      - name: Provision isolated provider with exact HTTPS token issuer
+        run: pwsh -NoProfile -File qa/start-stack.ps1 -NativeAuthHttps
+      - name: Enable KVM for disposable emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Real native authentication, child navigation and persona authorization
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: ${{ matrix.width == 320 && 'default' || 'google_apis' }}
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            adb shell wm size $((${{ matrix.width }} * 2))x1688
+            adb shell wm density 320
+            QA_NATIVE_WIDTH_DP=${{ matrix.width }} node qa/native/run-authenticated.mjs
+      - name: Preserve instrumentation result summary (no APKs or fixture credentials)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-reference-authenticated-${{ matrix.width }}
+          path: |
+            apps/android/app/build/outputs/androidTest-results/connected/**/*.xml
+            qa-artifacts/native-media/acceptance.json
+            qa-artifacts/native-account/
+          if-no-files-found: warn
+          retention-days: 7
+

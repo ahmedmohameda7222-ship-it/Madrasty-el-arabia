@@ -54,3 +54,7 @@ Ruling: use route ownership independent of authorization; child-context calendar
 
 ## P3 recording surface direct port (partial)
 - Reference recbar/recbuttons: active capture replaces the normal text row, single actual preview play/pause and seek control, elapsed duration from PCM, discard/pause/resume/send 44px controls. Retain caption input and failed delivery retry when no recording is active. No fake waveform, no upload/authorization changes. Device and recipient playback still require functional verification.
+
+## Native/controlled-stream acceptance expansion
+- Add the repository's existing real authenticated Android emulator journey harness at 320/390dp to this branch (no skipped legacy-branch gate); it verifies nine journeys, exact result XML, collects real native account PNGs and independently tests signed private photo/voice Storage, recipient and negative authorization. No production service access.
+- Browser controlled microphone regression exercises actual Worklet/WAV snapshot, decoded preview playback, resumed sample count and track cleanup. Hardware boundary only is replaced by a non-silent oscillator; not a physical mic result, and no transport claim from this browser test alone. Fresh runs pending.
