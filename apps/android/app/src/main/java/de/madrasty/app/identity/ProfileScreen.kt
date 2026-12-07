@@ -119,7 +119,7 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
                     key(child.getInt("revision"),childId,reload) {
                         ChildProfileForm(child,{dirty=it}){body->
                             model.schoolCommand(attempts,"/account/profile","PATCH",body)
-                            dirty=false;editing=false;reload++
+                            state=AsyncState.InitialLoading();dirty=false;editing=false;reload++
                         }
                     }
                     TextButton(onClick=cancelEdit){Text(stringResource(R.string.cancel))}
@@ -139,7 +139,7 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
                     key(personal.getInt("revision"),reload){
                         PersonalProfileForm(personal,profile.profileString("displayName"),if(guardian)"guardian" else "staff",addressKey,{dirty=it}){body->
                             model.schoolCommand(attempts,"/account/profile","PATCH",body)
-                            dirty=false;editing=false;reload++
+                            state=AsyncState.InitialLoading();dirty=false;editing=false;reload++
                         }
                     }
                     TextButton(onClick=cancelEdit){Text(stringResource(R.string.cancel))}

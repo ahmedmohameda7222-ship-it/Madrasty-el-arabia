@@ -102,7 +102,7 @@ class AuthenticatedJourneyTest {
         val language=mutableStateOf("de")
         val dark=mutableStateOf(false)
         val nav=mutableStateOf(SchoolNavigation())
-        fun click(label:String){compose.onNode(hasClickAction() and hasText(label,substring=false)).performScrollTo().performClick()}
+        fun click(label:String){val target=hasClickAction() and hasText(label,substring=false) and isEnabled();compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1};compose.onNode(target).performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()}
         fun read()=runBlocking{JSONObject(model.schoolRequest("/account/profile")).getJSONObject("data")}
         fun reset(lang:String,mode:Boolean,page:WorkspacePage?=null,tab:SchoolTab=SchoolTab.Home){
             instrumentation.runOnMainSync{
@@ -159,10 +159,11 @@ class AuthenticatedJourneyTest {
                 click("Speichern")
                 waitForText("Bearbeiten")
                 assertEquals("+491700009991",read().getJSONObject(section).getString("phone"))
+                compose.waitUntil(30_000){compose.onAllNodesWithText("+491700009991",substring=true).fetchSemanticsNodes().isNotEmpty()}
                 click("Bearbeiten")
-                phone.performScrollTo().performTextReplacement(previous)
+                phone.assertTextContains("+491700009991").performScrollTo().performTextReplacement(previous)
                 click("Speichern")
-                waitForText("Bearbeiten")
+                compose.waitUntil(30_000){compose.onAllNodes(hasClickAction() and hasText("Bearbeiten",substring=false)).fetchSemanticsNodes().size==1}
                 assertEquals(previous,read().getJSONObject(section).let{if(it.isNull("phone"))"" else it.getString("phone")})
                 for(lang in listOf("de","ar"))for(mode in listOf(false,true)){
                     reset(lang,mode,WorkspacePage.Profile)

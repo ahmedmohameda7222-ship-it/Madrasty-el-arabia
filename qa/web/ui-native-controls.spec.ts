@@ -4,7 +4,7 @@ import { mkdirSync } from "node:fs";
 test("shared controls acknowledge touch immediately without removing keyboard focus", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/ar/account/sign-in");
-  const pressable = page.locator(".auth-form .plain-button").first();
+  const pressable = page.getByRole("button",{name:"إظهار كلمة السر",exact:true});
   await expect(pressable).toBeVisible();
   const target = await pressable.boundingBox();
   expect(target).not.toBeNull();

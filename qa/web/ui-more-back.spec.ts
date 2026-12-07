@@ -76,6 +76,12 @@ for (const route of ["/ar/school/more/calendar", "/ar/staff/access", "/ar/accoun
       const token=await school.bearer("admin","admin");
       await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
       await page.setViewportSize({width:390,height:844});
+      if(!performanceProduction&&route==="/ar/account/security"){
+        // Precompile destination before testing a real click; cold dev Fast Refresh
+        // otherwise cancels the document request. Production retains cold navigation.
+        const warm=await context.newPage();
+        try{await warm.goto("/ar/account/profile?returnTo=%2Far%2Fschool%2Fhome");await expect(warm.getByRole("heading",{name:"الملف الشخصي",exact:true})).toBeVisible();}finally{await warm.close();}
+      }
       await page.goto(route,{waitUntil:"domcontentloaded",timeout:30_000});
       await expect(page).toHaveURL(route);
       const security=route==="/ar/account/security";

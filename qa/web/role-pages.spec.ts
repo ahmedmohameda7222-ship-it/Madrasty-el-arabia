@@ -92,7 +92,8 @@ test("first-run administration exposes school setup and keeps the route while sw
     await page.goto("/ar/school/home");
     await page.getByRole("link",{name:"إعداد المدرسة",exact:true}).click();
     await expect(page).toHaveURL(/\/ar\/school\/more\/calendar$/);
-    await page.getByRole("button",{name:"إعدادات التطبيق",exact:true}).click();
+    await expect(page.locator(".school-header .account-profile-action")).toBeVisible();
+    await page.getByRole("button",{name:"لغة التطبيق",exact:true}).click();
     await page.locator(".app-settings-sheet").getByRole("button",{name:"Deutsch",exact:true}).click();
     await expect(page.locator("html")).toHaveAttribute("lang","de");
     await page.locator(".app-settings-sheet").getByRole("button",{name:"Schließen",exact:true}).click();
@@ -127,6 +128,9 @@ test("role switch cancellation preserves the current session; confirmation switc
     const token=await school.bearer("dual-role","guardian");
     await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"},{name:"madrasty-csrf",value:"a".repeat(64),url:localOrigin,sameSite:"Lax"}]);
     await page.goto("/de/school/more");
+    await expect(page.getByRole("combobox",{name:"Rolle wechseln",exact:true})).toHaveCount(0);
+    await page.locator(".school-header").getByRole("link",{name:"Profil",exact:true}).click();
+    await expect(page).toHaveURL(/\/de\/account\/profile(?:\?.*)?$/);
     const selector=page.getByRole("combobox",{name:"Rolle wechseln",exact:true});
     await expect(selector).toHaveValue("guardian");
     let requests=0;

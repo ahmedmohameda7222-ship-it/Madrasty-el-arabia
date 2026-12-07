@@ -88,7 +88,7 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
   const returnTo=profileReturn(locale,routeParams.get("returnTo"));
   const profileHref=`/${locale}/account/profile`+(onProfile?`?returnTo=${encodeURIComponent(returnTo)}`:`?returnTo=${encodeURIComponent(profileReturn(locale,pathname+(search?"?"+search:"")))}`);
   const guardian=actor.persona==="guardian";
-  const preserveDraftLanguage=pathname===`${root}/students`||pathname===`${root}/students/import`||pathname===`/${locale}/staff/access`||threadScreen;
+  const preserveDraftLanguage=pathname===`${root}/students`||pathname===`${root}/students/import`||pathname===`${root}/more/calendar`||pathname===`/${locale}/staff/access`||threadScreen;
   const moreLabel=guardian?(locale==="ar"?"الإعدادات":"Einstellungen"):text.more;
   const profileBack=<SchoolLink className="plain-button more-back-link" href={returnTo} replace><Icon name="back"/>{text.back}</SchoolLink>;
   const childPath = pathname.startsWith(`${root}/children/`) ? pathname.slice(`${root}/children/`.length).split("/")[0] : undefined;

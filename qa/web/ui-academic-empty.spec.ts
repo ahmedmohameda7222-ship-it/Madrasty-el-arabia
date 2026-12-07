@@ -103,8 +103,8 @@ test("Teacher legacy attendance review opens the authorized primary workspace an
     await expect(page).toHaveURL(/\/de\/school\/attendance\?date=2026-12-05$/);
     await expect(page.locator('.school-nav > a[href*="/school/attendance"]')).toHaveAttribute("aria-current","page");
     await page.goto("/de/school/more");
-    const learning=page.locator("details.more-group").filter({hasText:"Unterricht und Anwesenheit"});
-    await learning.locator("summary").click();
+    const learning=page.getByRole("region",{name:"Unterricht und Anwesenheit",exact:true});
+    await expect(learning).toBeVisible();
     const review=learning.getByRole("link",{name:"Anwesenheit prüfen",exact:true});
     await expect(review).toHaveAttribute("href","/de/school/attendance");
     await review.click();

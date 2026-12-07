@@ -79,3 +79,8 @@
 .profile-card .profile-section-title h2 { margin:0; min-inline-size:0; overflow-wrap:anywhere; }
 .profile-card .profile-section-title .plain-button { inline-size:auto; min-inline-size:0; padding-inline:10px; white-space:nowrap; font-size:.875rem; }
 .password-field:dir(rtl)>input { padding-left:52px; padding-right:12px; }
+
+/* The positioned eye retains immediate native press feedback without losing centering. */
+.password-field > .password-eye:not(:disabled):active { transform:translateY(-50%) scale(.97); }
+.password-field > .password-eye:focus-visible:active { transform:translateY(-50%); }
+@media (prefers-reduced-motion: reduce) { .password-field > .password-eye:active { transform:translateY(-50%); transition:none; } }
