@@ -25,5 +25,5 @@ test("guardian settings opens the single two-tab finance workspace",async({brows
       await tabs.getByRole("link",{name:"Übersicht",exact:true}).click();
       await expect(page).toHaveURL(/\/more\/finance-reports(?:\?|$)/);
     }finally{await context.close();}
-  }finally{await school.dispose();}
+  }finally{await school.close();}
 });
