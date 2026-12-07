@@ -4,6 +4,7 @@ import android.app.DatePickerDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -104,7 +105,9 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
             }
         }
     }
-    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
+    val scroll=rememberScrollState()
+    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()
+        .then(if(editing)Modifier else Modifier.verticalScroll(scroll)).padding(20.dp),
         verticalArrangement=Arrangement.spacedBy(16.dp)) {
         PolishDetailHeader(R.string.profile_title,back)
         AsyncSurface(state){profile->
@@ -117,12 +120,11 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
                 Text(isolate(child.getString("displayName")),style=MaterialTheme.typography.headlineSmall)
                 if(editing) {
                     key(child.getInt("revision"),childId,reload) {
-                        ChildProfileForm(child,{dirty=it}){body->
+                        ChildProfileForm(child,{dirty=it},cancelEdit,Modifier.weight(1f)){body->
                             model.schoolCommand(attempts,"/account/profile","PATCH",body)
                             state=AsyncState.InitialLoading();dirty=false;editing=false;reload++
                         }
                     }
-                    TextButton(onClick=cancelEdit){Text(stringResource(R.string.cancel))}
                 } else {
                     PolishGroup {
                         ProfileValue(R.string.profile_birth,child.profileString("birthDate"))
@@ -137,12 +139,11 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
                 Text(stringResource(R.string.profile_mine),style=MaterialTheme.typography.titleMedium)
                 if(editing&&personal!=null){
                     key(personal.getInt("revision"),reload){
-                        PersonalProfileForm(personal,profile.profileString("displayName"),if(guardian)"guardian" else "staff",addressKey,{dirty=it}){body->
+                        PersonalProfileForm(personal,profile.profileString("displayName"),if(guardian)"guardian" else "staff",addressKey,{dirty=it},cancelEdit,Modifier.weight(1f)){body->
                             model.schoolCommand(attempts,"/account/profile","PATCH",body)
                             state=AsyncState.InitialLoading();dirty=false;editing=false;reload++
                         }
                     }
-                    TextButton(onClick=cancelEdit){Text(stringResource(R.string.cancel))}
                 }else{
                     PolishGroup {
                         ProfileValue(R.string.email,profile.profileString("loginEmail"))
@@ -231,34 +232,55 @@ private fun ProfileDate(value:String, change:(String)->Unit){
     if(value.isNotEmpty())TextButton(onClick={change("")}){Text(stringResource(R.string.profile_clear))}
 }
 
+// Edit actions stay outside the scrolling fields. The IME may resize the fields,
+// but it must not scroll the only save/discard controls out of reach.
 @Composable
-private fun PersonalProfileForm(row:JSONObject,displayName:String,kind:String,addressKey:String,changed:(Boolean)->Unit,save:suspend(JSONObject)->Unit){
+private fun ProfileEditLayout(modifier:Modifier,cancel:()->Unit,fields:@Composable ()->Unit,action:@Composable ()->Unit){
+    Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp)){
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
+            fields()
+        }
+        HorizontalDivider()
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+            TextButton(onClick=cancel){Text(stringResource(R.string.cancel))}
+            Column(Modifier.weight(1f)){action()}
+        }
+    }
+}
+
+@Composable
+private fun PersonalProfileForm(row:JSONObject,displayName:String,kind:String,addressKey:String,changed:(Boolean)->Unit,cancel:()->Unit,modifier:Modifier,save:suspend(JSONObject)->Unit){
     var name by remember { mutableStateOf(displayName) }
     var birth by remember { mutableStateOf(row.profileString("birthDate")) }
     var phone by remember { mutableStateOf(row.profileString("phone")) }
     var address by remember { mutableStateOf(row.profileString(addressKey)) }
     LaunchedEffect(name,birth,phone,address){changed(name!=displayName||birth!=row.profileString("birthDate")||phone!=row.profileString("phone")||address!=row.profileString(addressKey))}
-    OutlinedTextField(name,{name=it},label={Text(stringResource(R.string.profile_name))},modifier=Modifier.fillMaxWidth(),singleLine=true)
-    ProfileDate(birth){birth=it}
-    OutlinedTextField(phone,{phone=it},label={Text(stringResource(R.string.profile_phone))},modifier=Modifier.fillMaxWidth(),singleLine=true)
-    OutlinedTextField(address,{address=it},label={Text(stringResource(R.string.profile_address))},modifier=Modifier.fillMaxWidth())
-    Submit(name.trim().length in 1..200&&phone.trim().length<=48&&address.trim().length<=500,R.string.profile_save){
-        save(JSONObject().put("kind",kind).put("displayName",name.trim()).put("revision",row.getInt("revision"))
-            .put("birthDate",nullable(birth)).put("phone",nullable(phone)).put(addressKey,nullable(address)))
+    ProfileEditLayout(modifier,cancel,fields={
+        OutlinedTextField(name,{name=it},label={Text(stringResource(R.string.profile_name))},modifier=Modifier.fillMaxWidth(),singleLine=true)
+        ProfileDate(birth){birth=it}
+        OutlinedTextField(phone,{phone=it},label={Text(stringResource(R.string.profile_phone))},modifier=Modifier.fillMaxWidth(),singleLine=true)
+        OutlinedTextField(address,{address=it},label={Text(stringResource(R.string.profile_address))},modifier=Modifier.fillMaxWidth())
+    }){
+        Submit(name.trim().length in 1..200&&phone.trim().length<=48&&address.trim().length<=500,R.string.profile_save){
+            save(JSONObject().put("kind",kind).put("displayName",name.trim()).put("revision",row.getInt("revision"))
+                .put("birthDate",nullable(birth)).put("phone",nullable(phone)).put(addressKey,nullable(address)))
+        }
     }
 }
 
 @Composable
-private fun ChildProfileForm(row:JSONObject,changed:(Boolean)->Unit,save:suspend(JSONObject)->Unit){
+private fun ChildProfileForm(row:JSONObject,changed:(Boolean)->Unit,cancel:()->Unit,modifier:Modifier,save:suspend(JSONObject)->Unit){
     var name by remember { mutableStateOf(row.getString("displayName")) }
     var birth by remember { mutableStateOf(row.profileString("birthDate")) }
     LaunchedEffect(name,birth){changed(name!=row.getString("displayName")||birth!=row.profileString("birthDate"))}
-    Text(isolate(row.getString("displayName")),style=MaterialTheme.typography.titleMedium)
-    OutlinedTextField(name,{name=it},label={Text(stringResource(R.string.profile_name))},modifier=Modifier.fillMaxWidth(),singleLine=true)
-    ProfileDate(birth){birth=it}
-    if(!row.isNull("age"))Text(stringResource(R.string.profile_age,row.getInt("age")))
-    Submit(name.trim().length in 1..200,R.string.profile_save){
-        save(JSONObject().put("kind","child").put("id",row.getString("id")).put("revision",row.getInt("revision"))
-            .put("displayName",name.trim()).put("birthDate",nullable(birth)))
+    ProfileEditLayout(modifier,cancel,fields={
+        OutlinedTextField(name,{name=it},label={Text(stringResource(R.string.profile_name))},modifier=Modifier.fillMaxWidth(),singleLine=true)
+        ProfileDate(birth){birth=it}
+        if(!row.isNull("age"))Text(stringResource(R.string.profile_age,row.getInt("age")))
+    }){
+        Submit(name.trim().length in 1..200,R.string.profile_save){
+            save(JSONObject().put("kind","child").put("id",row.getString("id")).put("revision",row.getInt("revision"))
+                .put("displayName",name.trim()).put("birthDate",nullable(birth)))
+        }
     }
 }

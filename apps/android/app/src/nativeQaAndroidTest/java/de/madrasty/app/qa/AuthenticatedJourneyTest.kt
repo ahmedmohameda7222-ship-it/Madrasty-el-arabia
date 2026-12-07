@@ -102,7 +102,7 @@ class AuthenticatedJourneyTest {
         val language=mutableStateOf("de")
         val dark=mutableStateOf(false)
         val nav=mutableStateOf(SchoolNavigation())
-        fun click(label:String){val target=hasClickAction() and hasText(label,substring=false) and isEnabled();compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1};compose.onNode(target).performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()}
+        fun click(label:String){val target=hasClickAction() and hasText(label,substring=false) and isEnabled();compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1};val node=compose.onNode(target);if(!node.isDisplayed())node.performScrollTo();node.assertIsDisplayed().assertIsEnabled().performClick()}
         fun read()=runBlocking{JSONObject(model.schoolRequest("/account/profile")).getJSONObject("data")}
         fun reset(lang:String,mode:Boolean,page:WorkspacePage?=null,tab:SchoolTab=SchoolTab.Home){
             instrumentation.runOnMainSync{
@@ -152,6 +152,8 @@ class AuthenticatedJourneyTest {
                 }
                 val phone=compose.onNode(hasSetTextAction() and hasText("Handynummer",substring=false))
                 phone.performScrollTo().performTextReplacement("+491700009991")
+                compose.onNode(hasClickAction() and hasText("Abbrechen",substring=false)).assertIsDisplayed()
+                compose.onNode(hasClickAction() and hasText("Speichern",substring=false)).assertIsDisplayed()
                 click("Abbrechen")
                 compose.waitUntil(10000){compose.onAllNodesWithTag("profile-discard-cancel").fetchSemanticsNodes().size==1}
                 compose.onNodeWithTag("profile-discard-cancel").assertIsDisplayed().assertIsEnabled().assertTextContains("Abbrechen").performClick()

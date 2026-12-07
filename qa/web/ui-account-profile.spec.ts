@@ -205,3 +205,52 @@ test("public login screenshots in both languages and appearances",async({page,br
   await page.screenshot({path:directory+"/"+width+"-"+locale+"-"+mode+".png",fullPage:true,animations:"disabled"});
  }
 });
+
+test("a delayed profile refresh cannot silently replace the revision of an open edit",async({page,context})=>{
+ test.setTimeout(90000);
+ const school=schoolFixtures();
+ const local=await school.unlinkedGuardian();
+ let release!:()=>void;
+ const gate=new Promise<void>(resolve=>{release=resolve});
+ let intercepted!:()=>void;
+ const requested=new Promise<void>(resolve=>{intercepted=resolve});
+ try{
+  const token=local.token,persona="guardian",path="/account/profile";
+  const before=(await fixtureApi(school,path,{token})).payload.data;
+  await context.addCookies([
+   {name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},
+   {name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:randomBytes(32).toString("hex"),url:localOrigin,httpOnly:false,secure:performanceProduction,sameSite:"Lax"}
+  ]);
+  let first=true;
+  await page.route("**/api/v1/account/profile",async route=>{
+   if(first&&route.request().method()==="GET"){first=false;intercepted();await gate}
+   await route.continue();
+  });
+  await page.goto("/de/account/profile");
+  await requested;
+  const profile=page.locator(".account-profile");
+  await profile.getByRole("button",{name:"Bearbeiten",exact:true}).first().click();
+  const phone=profile.locator('input[name="phone"]');
+  await phone.fill("+491700000071");
+  const otherName="Synthetic concurrent edit";
+  const otherPhone="+491700000072";
+  await fixtureApi(school,path,{token,persona,method:"PATCH",key:school.collisionRun+".concurrent",body:{
+   kind:"guardian",revision:before.guardian.revision,displayName:otherName,
+   birthDate:before.guardian.birthDate,phone:otherPhone,emergencyAddress:before.guardian.emergencyAddress
+  }});
+  const refresh=page.waitForResponse(r=>r.request().method()==="GET"&&new URL(r.url()).pathname==="/api/v1/account/profile");
+  release();
+  expect((await refresh).status()).toBe(200);
+  // Wait for React to consume the genuine newer response, not a timer or mocked DTO.
+  await expect(profile.locator(".profile-identity h2")).toHaveText(otherName);
+  await expect(phone).toHaveValue("+491700000071");
+  const save=page.waitForResponse(r=>r.request().method()==="PATCH"&&new URL(r.url()).pathname==="/api/v1/account/profile");
+  await profile.getByRole("button",{name:"Speichern",exact:true}).click();
+  expect((await save).status()).toBe(409);
+  await expect(phone).toHaveValue("+491700000071");
+  await expect(profile.getByRole("alert")).toBeVisible();
+  const after=(await fixtureApi(school,path,{token})).payload.data;
+  expect(after.displayName).toBe(otherName);
+  expect(after.guardian.phone).toBe(otherPhone);
+ }finally{release();await local.cleanup();await school.close()}
+});
