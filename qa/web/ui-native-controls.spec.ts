@@ -4,7 +4,8 @@ import { mkdirSync } from "node:fs";
 test("shared controls acknowledge touch immediately without removing keyboard focus", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/ar/account/sign-in");
-  const pressable = page.getByRole("button",{name:"إظهار كلمة السر",exact:true});
+  const pressable = page.getByRole("button",{name:/^(إظهار|إخفاء) كلمة السر$/});
+  await expect(pressable).toHaveAccessibleName("إظهار كلمة السر");
   await expect(pressable).toBeVisible();
   const target = await pressable.boundingBox();
   expect(target).not.toBeNull();
@@ -18,6 +19,9 @@ test("shared controls acknowledge touch immediately without removing keyboard fo
   const pressed = await pressable.evaluate((element) => getComputedStyle(element).transform);
   expect(pressed, "pointer-down must have perceptible visual feedback").not.toBe("none");
   await page.mouse.up();
+  await expect(pressable).toHaveAccessibleName("إخفاء كلمة السر");
+  await expect(pressable).toHaveAttribute("aria-pressed","true");
+  await expect(page.locator('input[name="password"]')).toHaveAttribute("type","text");
   mkdirSync("qa-artifacts/ui-after", { recursive: true });
   await page.screenshot({ path: "qa-artifacts/ui-after/UIX03-sign-in-ar-390-light.png", animations: "disabled" });
 
@@ -32,5 +36,8 @@ test("shared controls acknowledge touch immediately without removing keyboard fo
   });
   expect(focusStyle.outlineStyle).not.toBe("none");
   expect(focusStyle.outlineWidth).not.toBe("0px");
+  await page.keyboard.press("Space");
+  await expect(pressable).toHaveAccessibleName("إظهار كلمة السر");
+  await expect(page.locator('input[name="password"]')).toHaveAttribute("type","password");
   await page.screenshot({ path: "qa-artifacts/ui-after/UIX03-sign-in-ar-390-dark-reduced-motion.png", animations: "disabled" });
 });

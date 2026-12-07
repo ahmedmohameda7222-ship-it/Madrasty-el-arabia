@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { schoolFixtures } from "../fixtures/school";
-import { localOrigin, performanceProduction } from "../support/target";
+import { localOrigin, performanceProduction, fixtureEmail } from "../support/target";
 
 test.use({
   userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
@@ -97,6 +97,14 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
       }finally{await direct.close();}
     }
     const profilePage=await context.newPage();
+    const profileTrace:string[]=[];
+    const profileStamp=(event:string)=>{if(profileTrace.length<150)profileTrace.push(`${Math.round(performance.now()-started)}ms ${event}`);};
+    const accountRoute=(url:string)=>/\/(account\/profile|school\/home|api\/v1\/account\/profile)(?:\/|$)/.test(new URL(url).pathname);
+    profilePage.on("request",r=>{if(accountRoute(r.url()))profileStamp(`request ${r.resourceType()} ${new URL(r.url()).pathname}`);});
+    profilePage.on("response",r=>{if(accountRoute(r.url()))profileStamp(`response ${r.status()} ${new URL(r.url()).pathname}`);});
+    profilePage.on("requestfailed",r=>{if(accountRoute(r.url()))profileStamp(`failed ${new URL(r.url()).pathname} ${r.failure()?.errorText}`);});
+    profilePage.on("framenavigated",f=>{if(f===profilePage.mainFrame())profileStamp(`frame ${new URL(f.url()).pathname}`);});
+    profilePage.on("websocket",socket=>{if(!socket.url().includes("hmr"))return;socket.on("framereceived",({payload})=>{try{const m=JSON.parse(typeof payload==="string"?payload:payload.toString());const event=m.action??m.type;if(["building","built","sync","reloadPage","serverComponentChanges","serverOnlyChanges","clientChanges"].includes(event))profileStamp("HMR "+event);}catch{}});});
     try{
       if(!performanceProduction){await profilePage.goto("/de/school/home");await expect(profilePage.getByRole("heading",{name:"Hallo",exact:true})).toBeVisible();}
       await profilePage.goto("/de/account/profile");
@@ -105,10 +113,15 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
       await expect(profileBack).toBeVisible();
       await expect(profileBack).toHaveAttribute("href","/de/school/home");
       await expect(profilePage.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/);
+      // A dev-only cold API compilation may cause Fast Refresh during the
+      // first Profile read. Check the real verified email before clicking in
+      // dev; the HTTPS production test still exercises the early Back tap.
+      if(!performanceProduction)await expect(profilePage.locator(".profile-data-row").filter({hasText:fixtureEmail(school.run,"guardian-de")})).toBeVisible({timeout:30000});
+      profileStamp("click Profile Back");
       await profileBack.click();
-      await expect(profilePage).toHaveURL(/\/de\/school\/home$/);
+      await expect(profilePage).toHaveURL(/\/de\/school\/home$/,{timeout:performanceProduction?5000:20000});
       await expect(profilePage.getByRole("heading",{name:"Hallo",exact:true})).toBeVisible();
-    }finally{await profilePage.close();}
+    }finally{console.log("Direct Profile Back diagnostics",profileTrace);await profilePage.close();}
   } finally {
     console.log("Guardian navigation diagnostics",trace);
     await school.close();

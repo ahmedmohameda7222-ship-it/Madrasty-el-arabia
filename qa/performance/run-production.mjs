@@ -115,6 +115,9 @@ try{
         try{
           await run("pnpm",["qa:web","--project="+browser,"ui-account-profile.spec.ts","--grep","header opens read-only own profile|server rendered profile never offers|guardian edits the selected second child"]);
         }catch(error){failures.push(new Error(browser+" production profile acceptance failed",{cause:error}));}
+        try{
+          await run("pnpm",["qa:web","--project="+browser,"ui-admin-oversight.spec.ts","ui-work-queues-ready.spec.ts","--grep","Admin can open the monitoring dashboard directly|configured administrator sees scoped queue counts"]);
+        }catch(error){failures.push(new Error(browser+" production admin navigation failed",{cause:error}));}
       }
       verifyApplicationTls();
       if(failures.length)throw new AggregateError(failures,"Production profile acceptance failed");

@@ -4,7 +4,7 @@ import {dashboardModuleKeySchema,schoolQueueKeySchema,workQueuesSchema} from "..
 import {setUpCalendar} from "../fixtures/calendar";
 import {schoolFixtures} from "../fixtures/school";
 import {fixtureApi} from "../support/api";
-import {localOrigin} from "../support/target";
+import {localOrigin,performanceProduction} from "../support/target";
 
 test("configured administrator sees scoped queue counts and opens every authorized work list",async({page,context})=>{
   test.setTimeout(120_000);
@@ -22,7 +22,7 @@ test("configured administrator sees scoped queue counts and opens every authoriz
     assert.ok(summary.queues.length>0);
     assert.equal(new Set(summary.queues.map(row=>row.key)).size,summary.queues.length);
     assert.ok(summary.queues.every(row=>names.has(row.key)));
-    await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     await page.setViewportSize({width:390,height:844});
     await page.goto("/ar/school/home");
     const main=page.locator(".school-content");
@@ -30,8 +30,10 @@ test("configured administrator sees scoped queue counts and opens every authoriz
     await expect(main.locator(".admin-start-hero .role-hero img")).toHaveAttribute("src","/notebook-admin.svg");
     await expect(main.locator(".admin-start-metrics")).toBeVisible();
     await expect(main.locator("a.group-row")).toHaveCount(0);
-    await main.locator(".admin-start-hero .hero-action").click();
-    await expect(page).toHaveURL(/\/school\/home\/tasks/);
+    const tasks=main.locator(".admin-start-hero .hero-action");
+    await expect(tasks).toHaveAttribute("href",/\/school\/home\/tasks/);
+    await tasks.click();
+    await expect(page).toHaveURL(/\/school\/home\/tasks/,{timeout:performanceProduction?5000:20000});
     for(const row of summary.queues){
       if(row.state!=="ready")continue;
       const url=`/ar${row.route}?asOf=${row.filters.asOf}`;
