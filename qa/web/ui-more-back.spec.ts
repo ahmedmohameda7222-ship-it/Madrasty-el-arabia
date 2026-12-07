@@ -144,6 +144,12 @@ test("German More navigation works on mobile", async ({ page, context }) => {
       await expect.poll(()=>scopedHomework.has(ids.ahmed),{timeout:30_000}).toBe(true);
       await expect(page.locator(".school-content [data-async-state='loading']")).toHaveCount(0,{timeout:30_000});
     }
+    // The guardian compact Back remains in the same header after platform hydration.
+    // Do not wait away the initial target: the early visibility and size checks above remain.
+    await expect(page.locator(".school-shell")).toHaveAttribute("data-platform", /^(web|ios|android)$/);
+    await expect(page.locator(".school-header-context").getByRole("link", { name: "Zurück zu den Kindern", exact: true })).toBeVisible();
+    await expect(back).toHaveCount(1);
+    expect((await back.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await back.click();
     await expect(page).toHaveURL("/de/school/children");
 
