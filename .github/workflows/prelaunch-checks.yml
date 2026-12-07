@@ -280,6 +280,7 @@ jobs:
           path: |
             apps/android/app/build/outputs/androidTest-results/connected/**/*.xml
             qa-artifacts/native-media/acceptance.json
+            qa-artifacts/native-account/
           if-no-files-found: warn
           retention-days: 7
 

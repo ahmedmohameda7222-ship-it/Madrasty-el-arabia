@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -25,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
@@ -75,10 +77,15 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
     var reload by remember { mutableStateOf(0) }
     var state by remember { mutableStateOf<AsyncState<JSONObject>>(AsyncState.InitialLoading()) }
     var editing by remember { mutableStateOf(false) }
+    var dirty by remember { mutableStateOf(false) }
+    var discard by remember { mutableStateOf(false) }
     var childId by remember { mutableStateOf<String?>(null) }
     var classes by remember(session.actor) { mutableStateOf<Map<String,String>>(emptyMap()) }
+    var teaching by remember(session.actor) { mutableStateOf<AsyncState<List<JSONObject>>>(AsyncState.InitialLoading()) }
+    val german=LocalConfiguration.current.locales[0].language=="de"
     val attempts=remember { mutableMapOf<String,Pair<String,String>>() }
-    val back:()->Unit={ if(editing) editing=false else if(childId!=null) childId=null else close() }
+    val cancelEdit:()->Unit={if(dirty)discard=true else editing=false}
+    val back:()->Unit={ if(editing) cancelEdit() else if(childId!=null) childId=null else close() }
     BackHandler(onBack=back)
     LaunchedEffect(reload,session.actor) {
         state=AsyncState.InitialLoading()
@@ -89,6 +96,11 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
                 (0 until rows.length()).mapNotNull{index->val row=rows.getJSONObject(index);row.optJSONObject("currentClass")?.optString("code")?.takeIf{it.isNotBlank()}?.let{row.getString("id") to it}}.toMap()
             }
             classes=(result as? AsyncState.Ready)?.content ?: emptyMap()
+        }else if(session.actor.persona==Persona.Teacher){
+            teaching=loadAccountSurface({reload++}){
+                val rows=JSONObject(model.schoolRequest("/me/teaching")).getJSONArray("data")
+                (0 until rows.length()).map{rows.getJSONObject(it)}.filter{!it.optBoolean("revoked")}
+            }
         }
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -104,12 +116,12 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
                 Text(isolate(child.getString("displayName")),style=MaterialTheme.typography.headlineSmall)
                 if(editing) {
                     key(child.getInt("revision"),childId,reload) {
-                        ChildProfileForm(child){body->
+                        ChildProfileForm(child,{dirty=it}){body->
                             model.schoolCommand(attempts,"/account/profile","PATCH",body)
-                            editing=false;reload++
+                            dirty=false;editing=false;reload++
                         }
                     }
-                    TextButton(onClick={editing=false}){Text(stringResource(R.string.cancel))}
+                    TextButton(onClick=cancelEdit){Text(stringResource(R.string.cancel))}
                 } else {
                     PolishGroup {
                         ProfileValue(R.string.profile_birth,child.profileString("birthDate"))
@@ -124,12 +136,12 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
                 Text(stringResource(R.string.profile_mine),style=MaterialTheme.typography.titleMedium)
                 if(editing&&personal!=null){
                     key(personal.getInt("revision"),reload){
-                        PersonalProfileForm(personal,profile.profileString("displayName"),if(guardian)"guardian" else "staff",addressKey){body->
+                        PersonalProfileForm(personal,profile.profileString("displayName"),if(guardian)"guardian" else "staff",addressKey,{dirty=it}){body->
                             model.schoolCommand(attempts,"/account/profile","PATCH",body)
-                            editing=false;reload++
+                            dirty=false;editing=false;reload++
                         }
                     }
-                    TextButton(onClick={editing=false}){Text(stringResource(R.string.cancel))}
+                    TextButton(onClick=cancelEdit){Text(stringResource(R.string.cancel))}
                 }else{
                     PolishGroup {
                         ProfileValue(R.string.email,profile.profileString("loginEmail"))
@@ -149,6 +161,23 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
                             }
                         }
                     }
+                    if(session.actor.persona==Persona.Teacher){
+                        Text(stringResource(R.string.profile_teaching),style=MaterialTheme.typography.titleMedium)
+                        AsyncSurface(teaching){rows->
+                            PolishGroup {
+                                if(rows.isEmpty())Text(stringResource(R.string.profile_no_teaching),Modifier.padding(16.dp))
+                                rows.forEachIndexed{index,row->
+                                    if(index>0)HorizontalDivider()
+                                    val className=row.profileString(if(german)"classNameDe" else "classNameAr")
+                                    val subject=row.profileString(if(german)"subjectNameDe" else "subjectNameAr").ifBlank{row.profileString("classCode")}
+                                    Column(Modifier.fillMaxWidth().padding(16.dp)){
+                                        Text(isolate(className),style=MaterialTheme.typography.titleMedium)
+                                        Text(isolate(subject))
+                                    }
+                                }
+                            }
+                        }
+                    }
                     Text(stringResource(R.string.security),style=MaterialTheme.typography.titleMedium)
                     PolishGroup {
                         PolishRow(title=stringResource(R.string.email_change),onClick={openSecurity("email")})
@@ -164,6 +193,7 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
             }
         }
         if(!editing)TextButton(onClick={reload++}){Text(stringResource(R.string.profile_reload))}
+        if(discard)AlertDialog(onDismissRequest={discard=false},text={Text(stringResource(R.string.profile_discard))},confirmButton={TextButton(onClick={discard=false;dirty=false;editing=false}){Text(stringResource(R.string.confirm))}},dismissButton={TextButton(onClick={discard=false}){Text(stringResource(R.string.cancel))}})
     }
 }
 
@@ -194,11 +224,12 @@ private fun ProfileDate(value:String, change:(String)->Unit){
 }
 
 @Composable
-private fun PersonalProfileForm(row:JSONObject,displayName:String,kind:String,addressKey:String,save:suspend(JSONObject)->Unit){
+private fun PersonalProfileForm(row:JSONObject,displayName:String,kind:String,addressKey:String,changed:(Boolean)->Unit,save:suspend(JSONObject)->Unit){
     var name by remember { mutableStateOf(displayName) }
     var birth by remember { mutableStateOf(row.profileString("birthDate")) }
     var phone by remember { mutableStateOf(row.profileString("phone")) }
     var address by remember { mutableStateOf(row.profileString(addressKey)) }
+    LaunchedEffect(name,birth,phone,address){changed(name!=displayName||birth!=row.profileString("birthDate")||phone!=row.profileString("phone")||address!=row.profileString(addressKey))}
     OutlinedTextField(name,{name=it},label={Text(stringResource(R.string.profile_name))},modifier=Modifier.fillMaxWidth(),singleLine=true)
     ProfileDate(birth){birth=it}
     OutlinedTextField(phone,{phone=it},label={Text(stringResource(R.string.profile_phone))},modifier=Modifier.fillMaxWidth(),singleLine=true)
@@ -210,9 +241,10 @@ private fun PersonalProfileForm(row:JSONObject,displayName:String,kind:String,ad
 }
 
 @Composable
-private fun ChildProfileForm(row:JSONObject,save:suspend(JSONObject)->Unit){
+private fun ChildProfileForm(row:JSONObject,changed:(Boolean)->Unit,save:suspend(JSONObject)->Unit){
     var name by remember { mutableStateOf(row.getString("displayName")) }
     var birth by remember { mutableStateOf(row.profileString("birthDate")) }
+    LaunchedEffect(name,birth){changed(name!=row.getString("displayName")||birth!=row.profileString("birthDate"))}
     Text(isolate(row.getString("displayName")),style=MaterialTheme.typography.titleMedium)
     OutlinedTextField(name,{name=it},label={Text(stringResource(R.string.profile_name))},modifier=Modifier.fillMaxWidth(),singleLine=true)
     ProfileDate(birth){birth=it}

@@ -106,7 +106,10 @@ try{
   for(const name of ["failures","errors","skipped"])assert.equal(attr(name),"0",name);
   const names=[...xml.matchAll(/<testcase\b[^>]*name="([^"]+)" classname="de\.madrasty\.app\.qa\.AuthenticatedJourneyTest"/g)].map(match=>match[1]).sort();
   assert.deepEqual(names,["encryptedRestoreAndConcealedChildScope","germanLoginChildReportBackAndLogoutUseRealApis","rootAndDelegatedAdminRequireRealMfaAndDifferentManagementAuthority","teacherAndDualPersonaUseActualScopedSessions","nativeAttendanceExcuseAndApprovalPersistAcrossRoles","nativeFinancePaymentPersistsAndPayerReadsReceipt","nativeCalendarDraftExitAndPublicationPersistAcrossRoles","supervisorAttendanceShowsOnlyApprovedRecordsAndNoPrivateActions"].sort());
-  console.log("Verified 8/8 real authenticated Android journeys");
+  mkdirSync("qa-artifacts/native-account",{recursive:true});
+  command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
+  assert.ok(readdirSync("qa-artifacts/native-account").filter(name=>name.endsWith(".png")).length>=5,"Expected real account screenshots");
+  console.log("Verified 8/8 real authenticated Android journeys and captured account evidence");
   } catch(error) {
     instrumentationFailure=error;
     console.error("Native instrumentation or exact result gate failed; independent media acceptance will still execute.");

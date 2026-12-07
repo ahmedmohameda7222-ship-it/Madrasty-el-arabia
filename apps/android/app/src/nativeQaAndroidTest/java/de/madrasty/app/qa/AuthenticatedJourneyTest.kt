@@ -1,6 +1,11 @@
 package de.madrasty.app.qa
 
 import android.app.Application
+import android.content.ContentValues
+import android.graphics.Bitmap
+import android.os.Environment
+import android.provider.MediaStore
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
@@ -71,6 +76,20 @@ class AuthenticatedJourneyTest {
         compose.waitUntil(30_000){compose.onAllNodesWithText(label,substring=false).fetchSemanticsNodes().isNotEmpty()}
     }
 
+    private fun captureProfile(name:String){
+        compose.waitForIdle()
+        val bitmap=compose.onRoot().captureToImage().asAndroidBitmap()
+        val resolver=context.contentResolver
+        val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
+            put(MediaStore.MediaColumns.DISPLAY_NAME,name+".png")
+            put(MediaStore.MediaColumns.MIME_TYPE,"image/png")
+            put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/madrasty-account-qa")
+            put(MediaStore.MediaColumns.IS_PENDING,1)
+        }))
+        requireNotNull(resolver.openOutputStream(uri)).use{assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}
+        resolver.update(uri,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)
+    }
+
     @Test fun germanLoginChildReportBackAndLogoutUseRealApis(){
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
@@ -113,6 +132,36 @@ class AuthenticatedJourneyTest {
             waitForText("Lernbericht")
             compose.onNodeWithText("Lernbericht",substring=false).performScrollTo().assertIsDisplayed()
             compose.onNodeWithContentDescription("Profil").performClick()
+            waitForText("Abmelden")
+            captureProfile("guardian-de-light-profile")
+            compose.onNodeWithText("Abmelden",substring=false).performScrollTo()
+            captureProfile("guardian-de-light-profile-bottom")
+            val original=runBlocking{JSONObject(model.schoolRequest("/account/profile")).getJSONObject("data").getJSONObject("guardian").let{if(it.isNull("phone"))"" else it.getString("phone")}}
+            compose.onNodeWithText("Bearbeiten",substring=false).performScrollTo().performClick()
+            val phone=compose.onNode(hasSetTextAction() and hasText("Handynummer",substring=false))
+            phone.performScrollTo().performTextReplacement("+491700000043")
+            captureProfile("guardian-de-light-edit")
+            compose.onNodeWithText("Speichern",substring=false).performScrollTo().performClick()
+            waitForText("Bearbeiten")
+            assertEquals("+491700000043",runBlocking{JSONObject(model.schoolRequest("/account/profile")).getJSONObject("data").getJSONObject("guardian").getString("phone")})
+            compose.onNodeWithText("Bearbeiten",substring=false).performScrollTo().performClick()
+            phone.performScrollTo().performTextReplacement(original)
+            compose.onNodeWithText("Speichern",substring=false).performScrollTo().performClick()
+            waitForText("Bearbeiten")
+            compose.onNodeWithText("Passwort ändern",substring=false).performScrollTo().performClick()
+            waitForText("Aktuelles Passwort")
+            captureProfile("guardian-de-light-password")
+            val eyes=compose.onAllNodesWithContentDescription("Passwort anzeigen")
+            assertEquals(3,eyes.fetchSemanticsNodes().size)
+            eyes[0].performScrollTo().performClick()
+            assertEquals(2,compose.onAllNodesWithContentDescription("Passwort anzeigen").fetchSemanticsNodes().size)
+            compose.onNodeWithContentDescription("Passwort verbergen").performClick()
+            compose.onNodeWithText("Zurück",substring=false).performScrollTo().performClick()
+            waitForText("Abmelden")
+            compose.onNodeWithText("E-Mail-Adresse ändern",substring=false).performScrollTo().performClick()
+            waitForText("Aktuelles Passwort")
+            captureProfile("guardian-de-light-email")
+            compose.onNodeWithText("Zurück",substring=false).performScrollTo().performClick()
             waitForText("Abmelden")
             compose.onNodeWithText("Abmelden",substring=false).performScrollTo().performClick()
             compose.onNodeWithText("Fortfahren",substring=false).performClick()

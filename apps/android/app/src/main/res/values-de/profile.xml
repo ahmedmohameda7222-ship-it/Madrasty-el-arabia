@@ -15,4 +15,7 @@
     <string name="profile_save">Speichern</string>
     <string name="profile_reload">Daten aktualisieren</string>
     <string name="profile_class">Klasse</string>
+    <string name="profile_discard">Nicht gespeicherte Änderungen verwerfen?</string>
+    <string name="profile_teaching">Klassen und Fächer</string>
+    <string name="profile_no_teaching">Keine aktuellen Unterrichtszuweisungen.</string>
 </resources>
