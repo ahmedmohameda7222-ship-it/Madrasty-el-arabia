@@ -289,15 +289,9 @@ test("student relationship Back preserves family context and guardian access cha
     await expect(forbidden).toBeVisible({timeout:30_000});
     await expect(guardianPage.locator(".guardian-child-identity")).toHaveCount(0);
     await expect(guardianPage.locator(".guardian-child-action")).toHaveCount(0);
-    // Family-wide entry points are independent of the revoked child, never carry its id.
-    const familyLinks=guardianPage.locator(".guardian-family-action");
-    await expect(familyLinks).toHaveCount(3);
-    for(const href of await familyLinks.evaluateAll(links=>links.map(link=>link.getAttribute("href")!))){
-      const target=new URL(href,school.origin);
-      expect(target.searchParams.get("returnFamily")).toBe("1");
-      expect(target.searchParams.has("student")).toBe(false);
-      expect(target.searchParams.has("child")).toBe(false);
-    }
+    // The owner removed the redundant family overview. Neither the old family
+    // shortcuts nor revoked-child actions should be rendered after revalidation.
+    await expect(guardianPage.locator(".guardian-family-actions, .guardian-family-action")).toHaveCount(0);
     await guardianPage.reload();
     await expect(forbidden).toBeVisible({timeout:30_000});
     await expect(guardianPage.locator(".guardian-child-directory .guardian-child-choice")).toHaveCount(1);
