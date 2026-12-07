@@ -73,7 +73,7 @@ export function listExams(actor:ActorContext,input:z.infer<typeof examListQuery>
   });
 }
 export function listExamRooms(actor:ActorContext,input:z.infer<typeof examRoomQuery>){
-  return withActor(actor,async tx=>{await staff(tx,actor);const [allowed]=await tx<{ok:boolean}[]>`select app.exam_writable(${input.offeringId},${input.date}::date,'academics.plan') or app.exam_writable(${input.offeringId},${input.date}::date,'academics.publish') as ok`;if(!allowed.ok)throw new ApiError("not_found");return examRoom.array().parse(await tx`select id,code,name_ar as "nameAr",name_de as "nameDe" from app.exam_room_options(${input.offeringId},${input.date}::date)`);});
+  return withActor(actor,async tx=>{await staff(tx,actor);const [allowed]=await tx<{ok:boolean}[]>`select app.exam_scope(${input.offeringId},${input.date}::date,'academics.plan') or app.exam_scope(${input.offeringId},${input.date}::date,'academics.publish') as ok`;if(!allowed.ok)throw new ApiError("not_found");return examRoom.array().parse(await tx`select id,code,name_ar as "nameAr",name_de as "nameDe" from app.exam_room_options(${input.offeringId},${input.date}::date)`);});
 }
 async function staff(tx:Transaction,actor:ActorContext){
   if(actor.persona!=="teacher")throw new ApiError("forbidden");

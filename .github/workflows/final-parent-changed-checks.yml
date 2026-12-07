@@ -38,3 +38,39 @@ jobs:
       - run: |
           chmod +x apps/android/gradlew
           ./apps/android/gradlew -p apps/android :app:testDebugUnitTest --tests '*GreetingTest' :app:assembleDebug --no-daemon --stacktrace
+
+  changed-domain-acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Reserve isolated QA fixture ports
+        env:
+          LOCALAPPDATA: ${{ runner.temp }}
+        run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - name: Apply migrations in disposable synthetic database
+        run: pwsh -NoProfile -File qa/start-stack.ps1
+      - name: Verify only impacted domain and authorization paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/local.ps1 -Serve > "$RUNNER_TEMP/madrasty-final-parent.log" 2>&1 &
+          web_pid=$!
+          trap 'kill "$web_pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
+          pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-concurrency=1 qa/academics/attendance.test.ts qa/academics/curriculum.test.ts qa/academics/results.test.ts
+          pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-concurrency=1 qa/communication/chat.test.ts qa/communication/atomic-compose.test.ts qa/communication/unread-count.test.ts qa/communication/calendar.test.ts
+          pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-concurrency=1 qa/finance/ledger.test.ts
+      - name: Print scoped diagnostics on failure
+        if: failure()
+        run: tail -100 "$RUNNER_TEMP/madrasty-final-parent.log" || true

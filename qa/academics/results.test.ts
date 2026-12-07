@@ -90,6 +90,13 @@ test("exam announcements and published scores are separate, and a family cannot 
     const published = examEntry.parse((await fixtureApi(school, detail, { token: parent })).payload.data);
     assert.equal(published.resultScore, 21.5);
     assert.equal(published.resultMaxScore, 25);
+    assert.equal(published.scheduleGroup,"results");
+    const results=(await fixtureApi(school,`/academics/exams?childId=${ids.ahmed}&group=results&limit=1`,{token:parent})).payload.data;
+    assert.equal(results[0].id,published.id);
+    const upcoming=await fixtureApi(school,"/academics/exams",write("POST",{offeringId:offering.offeringId,date:clock.homeworkDue,time:"10:00",kind:"written",title:"Future exam",maxScore:10},201));
+    await fixtureApi(school,`/academics/exams/${upcoming.payload.data.id}/announce`,write("POST",{revision:upcoming.payload.data.revision,date:clock.homeworkDue}));
+    const group=(await fixtureApi(school,`/academics/exams?childId=${ids.ahmed}&group=upcoming&limit=1`,{token:parent})).payload.data;
+    assert.equal(group[0].id,upcoming.payload.data.id);
     await fixtureApi(school, `${path}?childId=${ids.other}`, { token: stranger, status: 404 });
     const reason = "Private correction explanation";
     await fixtureApi(school, `${path}/results/${ids.ahmed}/correct`, write("POST", {

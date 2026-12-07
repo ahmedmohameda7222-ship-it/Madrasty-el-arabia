@@ -172,3 +172,37 @@ revoke all on function app.assert_exam_room(uuid,uuid,date,time),app.guard_timet
  app.exam_room_options(uuid,date),app.exam_room_details(uuid,uuid) from public,anon,authenticated,service_role;
 grant execute on function app.write_exam_room(uuid,uuid,date,time,text,text,numeric,integer,uuid,boolean),
  app.announce_exam_room(uuid,integer,date,time,boolean,uuid,boolean),app.exam_room_options(uuid,date),app.exam_room_details(uuid,uuid) to app_runtime;
+
+-- A curriculum plan/log has no arbitrary room override. Resolve only a unique
+-- exact class-subject occurrence for the scoped lesson date (and logged assignment).
+-- A historical match is labelled as timetable-derived, never an actual attendance fact.
+create function app.curriculum_lesson_location(child uuid,target uuid,delivered boolean)
+returns jsonb language sql stable security definer set search_path=pg_catalog as $$
+ with visible as materialized (select * from app.curriculum_projection(child,null,target)),
+ wanted as (
+   select p.offering_id,p.planned_date as day,null::uuid as assignment_id
+   from visible p where not delivered and p.planned_date is not null
+   union
+   select p.offering_id,t.actual_date,t.assignment_id
+   from visible p join app.teaching_log t on t.lesson_id=p.id and t.offering_id=p.offering_id
+   where delivered and t.actual_date=app.curriculum_delivery_date(child,target)
+     and ((child is null and app.academic_offering_scope(t.offering_id,t.actual_date))
+          or (child is not null and app.academic_child_offering(child,t.offering_id,t.actual_date)))
+ ), matches as (
+   select distinct l.id,w.day,r.id as room_id,r.code,r.name_ar,r.name_de,
+     coalesce(v.starts_minute,l.starts_minute) as starts_minute,coalesce(v.ends_minute,l.ends_minute) as ends_minute
+   from wanted w join app.class_subject c on c.id=w.offering_id
+   join app.weekly_slot l on l.class_id=c.class_id and l.weekday=extract(isodow from w.day)
+     and l.effective_from<=w.day and w.day<l.effective_until and l.canceled_at is null
+   left join app.weekly_slot_override v on v.slot_id=l.id and v.local_date=w.day
+   join app.room r on r.id=coalesce(v.room_id,l.room_id)
+   where not coalesce(v.cancelled,false) and app.is_teaching_day(l.class_id,w.day)
+     and coalesce(v.offering_id,l.offering_id)=w.offering_id
+     and (w.assignment_id is null or w.assignment_id=coalesce(v.assignment_id,l.assignment_id))
+ )
+ select case when count(*)=1 then jsonb_agg(jsonb_build_object('date',day::text,
+    'room',jsonb_build_object('id',room_id,'code',code,'nameAr',name_ar,'nameDe',name_de),
+    'start',starts_minute,'end',ends_minute))->0 else null end from matches
+$$;
+revoke all on function app.curriculum_lesson_location(uuid,uuid,boolean) from public,anon,authenticated,service_role;
+grant execute on function app.curriculum_lesson_location(uuid,uuid,boolean) to app_runtime;

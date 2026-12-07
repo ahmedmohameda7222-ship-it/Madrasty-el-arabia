@@ -119,7 +119,7 @@ private fun CurriculumCatalog(model:IdentityViewModel,persona:Persona,child:Stri
             fun preview(item:JSONObject?):String{
                 if(item==null)return "–"
                 val title=item.optString("title$suffix").ifBlank{item.optString(if(suffix=="De")"titleAr" else "titleDe")}
-                return title+" · "+java.time.LocalDate.parse(item.getString("date")).format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(java.util.Locale.forLanguageTag(language)))
+                return title+" · "+java.time.LocalDate.parse(item.getString("date")).format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(java.util.Locale.forLanguageTag(language)))+" · "+lessonLocationLabel(item.optJSONObject("location"),language)
             }
             if(chosen!=null){
                 BackHandler{offeringId=null}
@@ -195,6 +195,7 @@ private fun OfferingLessons(
         rows.forEach{lesson->
             TextButton(onClick={open(lesson.getString("id"))}){Text(isolate(lessonText(lesson,language).title))}
             lesson.string("plannedDate")?.let{Text(isolate(it))}
+            if(filter.contains("childId="))Text(isolate(lessonLocationLabel(lesson.optJSONObject(if(lesson.string("latestDeliveryDate")!=null)"deliveryLocation" else "plannedLocation"),language)))
         }
     }
     if(offering.getBoolean("canPlan")){
@@ -294,7 +295,7 @@ private fun CurriculumLessonDetail(model:IdentityViewModel,value:JSONObject,cont
     val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
     if(context!=null)Text(offeringLabel(context,language))
     AcademicLessonBody(value,language)
-    value.string("plannedDate")?.let{Text(stringResource(R.string.curriculum_planned)+" · "+isolate(it))}
+    value.string("plannedDate")?.let{Text(stringResource(R.string.curriculum_planned)+" · "+isolate(it)+" · "+isolate(lessonLocationLabel(value.optJSONObject("plannedLocation"),language)))}
     val publication=value.string("publishedAt")
     if(publication==null)Text(stringResource(R.string.curriculum_draft))
     else{
@@ -303,7 +304,7 @@ private fun CurriculumLessonDetail(model:IdentityViewModel,value:JSONObject,cont
     }
     val delivered=value.string("latestDeliveryDate")
     if(delivered==null)Text(stringResource(R.string.curriculum_delivery_pending))
-    else Text(stringResource(R.string.curriculum_delivery)+" · "+isolate(delivered))
+    else Text(stringResource(R.string.curriculum_delivery)+" · "+isolate(delivered)+" · "+isolate(lessonLocationLabel(value.optJSONObject("deliveryLocation"),language)))
     if(value.getBoolean("canEdit")){
         if(editing)LessonForm(model,value.getString("offeringId"),language,value,emptyList(),{editing=false}){
             editing=false;preview=null;notice=R.string.saved;changed()
@@ -350,6 +351,11 @@ private fun AcademicLessonBody(value:JSONObject,language:String){
 @Composable
 internal fun AcademicLongField(label:Int,value:String,max:Int,change:(String)->Unit){
     OutlinedTextField(value,{change(it.take(max))},Modifier.fillMaxWidth(),label={Text(stringResource(label))},minLines=3)
+}
+private fun lessonLocationLabel(value:JSONObject?,language:String):String{
+    val room=value?.optJSONObject("room")?:return if(language=="de")"Raum nicht bekannt" else "القاعة غير معروفة"
+    fun time(minutes:Int)=minutes.div(60).toString().padStart(2,'0')+":"+minutes.rem(60).toString().padStart(2,'0')
+    return room.getString("code")+" · "+room.getString(if(language=="de")"nameDe" else "nameAr")+" · "+time(value.getInt("start"))+"–"+time(value.getInt("end"))+" ("+(if(language=="de")"laut Stundenplan" else "حسب الجدول")+")"
 }
 private data class LessonText(val title:String,val body:String,val language:String)
 private fun lessonText(value:JSONObject,language:String):LessonText{
