@@ -127,6 +127,8 @@ test("German More navigation works on mobile", async ({ page, context }) => {
       }
     });
     await page.goto("/de/school/more/homework");
+    await expect(page.locator(".school-nav [aria-current=page]")).toHaveCount(1);
+    await expect(page.locator(".school-nav [aria-current=page]")).toHaveText("Kinder");
     await expect(back).toBeVisible();
     expect((await back.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await expect(back).toHaveAttribute("href","/de/school/children");
@@ -163,4 +165,36 @@ test("German More navigation works on mobile", async ({ page, context }) => {
   } finally {
     await school.close();
   }
+});
+
+test("guardian finance starts in Kinder and retains canonical tab through direct navigation", async ({page,context})=>{
+  test.setTimeout(180_000);
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    const token=await school.bearer("guardian-de","guardian");
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+    await page.setViewportSize({width:393,height:852});
+    const selected=page.locator(".school-nav [aria-current=page]");
+    await page.goto("/de/school/more");
+    await expect(page.getByRole("heading",{name:"Einstellungen",exact:true})).toBeVisible();
+    await expect(page.getByRole("link",{name:"Finanzen",exact:true})).toHaveCount(0);
+    await page.goto("/de/school/children");
+    const entry=page.getByRole("link",{name:"Finanzen",exact:true});
+    await expect(entry).toHaveCount(1,{timeout:30_000});
+    await expect(entry).toHaveAttribute("href",/\/more\/finance-reports\?returnChild=[^&]+$/);
+    await entry.click();
+    await expect(page).toHaveURL(/\/more\/finance-reports\?/);
+    await expect(selected).toHaveCount(1);
+    await expect(selected).toHaveText("Kinder");
+    await page.getByRole("navigation",{name:"Finanzen",exact:true}).getByRole("link",{name:"Rechnungen",exact:true}).click();
+    await expect(page).toHaveURL(/\/more\/invoices(?:\?|$)/);
+    await expect(selected).toHaveText("Kinder");
+    await page.reload();
+    await expect(selected).toHaveText("Kinder");
+    await page.goto("/de/school/more/finance-reports");
+    await expect(selected).toHaveText("Kinder");
+    await page.locator(".school-nav").getByRole("link",{name:"Kinder",exact:true}).click();
+    await expect(page).toHaveURL(url=>url.pathname==="/de/school/children");
+  }finally{await school.close();}
 });

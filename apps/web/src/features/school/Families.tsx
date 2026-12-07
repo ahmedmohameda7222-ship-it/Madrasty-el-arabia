@@ -390,13 +390,12 @@ function ChildDetail({ locale, id, refresh, choices, onSelect }: { locale: Local
       [ar ? "عذر الغياب" : "Abwesenheit entschuldigen", childLink(`children/${id}/excuse`), "compose"],
     ] },
     { title: ar ? "الرسوم والقيد" : "Zahlungen und Teilnahme", rows: [
-      [ar ? "الفواتير" : "Rechnungen", childLink("more/invoices", "student"), "receipt"],
-      [ar ? "كشف الحساب" : "Gebührenübersicht", childLink("more/finance-reports", "student"), "receipt"],
+      [ar ? "الرسوم والمدفوعات" : "Finanzen", childLink("more/finance-reports"), "receipt"],
       [ar ? "وقف القيد" : "Teilnahmepause", childLink("more/enrollment-stops", "student"), "clock"],
     ] },
     { title: ar ? "المدرسة" : "Schule", rows: [
       [ar ? "أخبار المدرسة" : "Schulnachrichten", childLink("more/news"), "messages"],
-      [ar ? "تقويم الأحداث" : "Veranstaltungskalender", `${school}/calendar`, "calendar"],
+      [ar ? "تقويم الأحداث" : "Veranstaltungskalender", childLink("calendar"), "calendar"],
     ] },
   ] as const;
   return <AsyncSurface locale={locale} state={record.error

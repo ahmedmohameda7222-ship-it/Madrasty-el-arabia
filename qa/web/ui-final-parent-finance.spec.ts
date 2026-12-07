@@ -5,7 +5,7 @@ import {fixtureApi} from "../support/api";
 import {schoolClock as clock} from "../fixtures/clock";
 import {invoiceSummary} from "../../packages/contracts/src/finance/invoices";
 
-test("guardian settings opens the single two-tab finance workspace",async({browser})=>{
+test("guardian Kinder opens the single two-tab finance workspace",async({browser})=>{
   test.setTimeout(180_000);
   const school=schoolFixtures();
   try{
@@ -16,6 +16,8 @@ test("guardian settings opens the single two-tab finance workspace",async({brows
       await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
       const page=await context.newPage();
       await page.goto("/de/school/more");
+      await expect(page.getByRole("link",{name:"Finanzen",exact:true})).toHaveCount(0);
+      await page.goto("/de/school/children");
       const entry=page.getByRole("link",{name:"Finanzen",exact:true});
       await expect(entry).toHaveCount(1);
       await entry.click();
@@ -65,11 +67,12 @@ test("payer overview previews actual scoped open invoices and preserves return c
       // Wait for the real authorized detail, rather than a cold development
       // server's default short link locator deadline.
       await expect(page.locator(".guardian-child-panel .guardian-child-identity")).toBeVisible({timeout:30000});
-      const link=page.locator("#child-action-invoices");
+      const link=page.locator("#child-action-finance-reports");
       await expect(link).toBeVisible();
-      await expect(link).toHaveText("الفواتير");
-      await expect(link).toHaveAttribute("href",`/ar/school/more/invoices?returnChild=${child}&student=${child}`);
-      await link.click();
+      await expect(link).toHaveText("الرسوم والمدفوعات");
+      await expect(link).toHaveAttribute("href",`/ar/school/more/finance-reports?returnChild=${child}`);
+      // The old authorized, child-specific deep link remains supported even though Kinder now has one finance entry.
+      await page.goto(`/ar/school/more/invoices?returnChild=${child}&student=${child}`);
       await expect(page).toHaveURL(url=>url.pathname.endsWith("/invoices")&&url.searchParams.get("student")===child);
       const childRows=invoiceSummary.array().parse((await fixtureApi(school,`/finance/invoices?limit=25&studentId=${child}`,{token})).payload.data);
       await expect(page.locator("[data-invoice-id]")).toHaveCount(childRows.length);
