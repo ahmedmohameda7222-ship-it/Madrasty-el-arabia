@@ -117,15 +117,18 @@ export function ThreadInbox({locale,thread}:{locale:Locale;thread?:string}){
 function ThreadRow({locale,item,current,href,changed}:{locale:Locale;item:ThreadSummary;current:boolean;href:string;changed:()=>void}){
   const text=copy[locale],actor=useAccountScope(),ar=locale==="ar";
   const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
-  const origin=useRef<{x:number;y:number}|null>(null),swiped=useRef(0);
-  function start(event:TouchEvent){const point=event.touches[0];origin.current=point&&event.touches.length===1?{x:point.clientX,y:point.clientY}:null;}
-  function end(event:TouchEvent){const point=event.changedTouches[0],from=origin.current;origin.current=null;if(!point||!from)return;const x=point.clientX-from.x,y=point.clientY-from.y;if(Math.abs(x)>64&&Math.abs(x)>2*Math.abs(y)){swiped.current=Date.now();setOpen(true);}}
+  const origin=useRef<{x:number;y:number}|null>(null),swiped=useRef(0),hold=useRef<number|undefined>(undefined);
+  function clearHold(){if(hold.current!==undefined){window.clearTimeout(hold.current);hold.current=undefined;}}
+  useEffect(()=>()=>{if(hold.current!==undefined)window.clearTimeout(hold.current);},[]);
+  function start(event:TouchEvent){clearHold();const point=event.touches[0];origin.current=point&&event.touches.length===1?{x:point.clientX,y:point.clientY}:null;if(origin.current)hold.current=window.setTimeout(()=>{swiped.current=Date.now();setOpen(true);},500);}
+  function move(event:TouchEvent){const p=event.touches[0],o=origin.current;if(!p||!o||Math.abs(p.clientX-o.x)>12||Math.abs(p.clientY-o.y)>12)clearHold();}
+  function end(event:TouchEvent){clearHold();const point=event.changedTouches[0],from=origin.current;origin.current=null;if(!point||!from)return;const x=point.clientX-from.x,y=point.clientY-from.y;if(Math.abs(x)>64&&Math.abs(x)>2*Math.abs(y)){swiped.current=Date.now();setOpen(true);}}
   async function change(field:"pinned"|"archived"|"muted",next:boolean){if(busy)return;setBusy(true);setError("");try{await requestApi(`/threads/${item.id}/state`,threadReaderState,{method:"PATCH",headers:webHeaders(actor.persona),body:JSON.stringify({[field]:next})});setOpen(false);changed();window.dispatchEvent(new Event("madrasty-notices-changed"));}catch(problem){setError(timetableError(locale,problem));if(problem instanceof ApiResponseError&&[401,403,404].includes(problem.status))changed();}finally{setBusy(false);}}
-  return <li className="comms-swipe-row" data-current={current} onTouchStart={start} onTouchEnd={end} onTouchCancel={()=>{origin.current=null;}}>
+  return <li className="comms-swipe-row" data-current={current} onTouchStart={start} onTouchMove={move} onTouchEnd={end} onTouchCancel={()=>{clearHold();origin.current=null;}} onContextMenu={event=>{event.preventDefault();clearHold();setOpen(true);}}>
     <div className="comms-row-main"><Link className="comms-person-row comms-thread-row" href={href} aria-current={current?"page":undefined} onClick={event=>{if(Date.now()-swiped.current<650){event.preventDefault();swiped.current=0;}}}>
         <span className="comms-avatar" aria-hidden="true">{title(locale,item).trim().slice(0,1).toUpperCase()}</span>
         <span className="comms-thread-copy"><strong><bdi>{title(locale,item)}</bdi></strong><small dir="auto">{item.latestPreview??(locale==="ar"?"محادثة":"Unterhaltung")}</small></span>
-        <span className="comms-thread-meta">{(item.pinned||item.muted)&&<span className="comms-thread-indicators">{item.pinned&&<span role="img" aria-label={locale==="ar"?"مثبتة":"Angeheftet"}><Icon name="pin"/></span>}{item.muted&&<span role="img" aria-label={locale==="ar"?"مكتومة":"Stumm"}><Icon name="mute"/></span>}</span>}<small>{new Date(item.activityAt).toLocaleDateString(locale==="ar"?"ar":"de-DE",{day:"numeric",month:"short"})}</small>{item.unread>0&&<span className="notice-count" aria-label={text.unread}>{new Intl.NumberFormat(locale).format(item.unread)}</span>}</span>
+        <span className="comms-thread-meta">{(item.pinned||item.muted)&&<span className="comms-thread-indicators">{item.pinned&&<span role="img" aria-label={locale==="ar"?"مثبتة":"Angeheftet"}><Icon name="pin"/></span>}{item.muted&&<span role="img" aria-label={locale==="ar"?"مكتومة":"Stumm"}><Icon name="mute"/></span>}</span>}<small>{new Date(item.activityAt).toDateString()===new Date().toDateString()?new Date(item.activityAt).toLocaleTimeString(locale==="ar"?"ar":"de-DE",{hour:"2-digit",minute:"2-digit"}):new Date(item.activityAt).toLocaleDateString(locale==="ar"?"ar":"de-DE",{day:"numeric",month:"short"})}</small>{item.unread>0&&<span className="notice-count" aria-label={text.unread}>{new Intl.NumberFormat(locale).format(item.unread)}</span>}</span>
 
     </Link><button type="button" className="comms-icon-button comms-row-menu" aria-label={ar?"خيارات المحادثة":"Chat-Aktionen"} aria-expanded={open} onClick={()=>setOpen(value=>!value)}><Icon name="more"/></button></div>
     {open&&<div className="comms-row-actions" role="group" aria-label={ar?"خيارات المحادثة":"Chat-Aktionen"}>
@@ -140,7 +143,7 @@ function ContactProfile({locale,name,contact}:{locale:Locale;name:string;contact
   const ar=locale==="ar",dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null);
   const label=ar?"بيانات جهة الاتصال":"Kontaktinformationen";
   return <div className="comms-contact-title">
-    <h2><button ref={trigger} type="button" className="comms-contact-trigger" aria-label={label} aria-haspopup="dialog" onClick={()=>dialog.current?.showModal()}><bdi>{name}</bdi><span>{ar?"عرض البيانات":"Kontakt ansehen"}</span></button></h2>
+    <h2><button ref={trigger} type="button" className="comms-contact-trigger" aria-label={label} aria-haspopup="dialog" onClick={()=>dialog.current?.showModal()}><bdi>{name}</bdi><span>{contact?(ar?contact.titleAr:contact.titleDe):(ar?"عرض البيانات":"Kontakt ansehen")}</span></button></h2>
     <dialog ref={dialog} className="scope-sheet comms-contact-sheet" aria-label={label} onClose={()=>trigger.current?.focus({preventScroll:true})}>
       <div className="sheet-header"><h2>{label}</h2><button type="button" className="plain-button" onClick={()=>dialog.current?.close()}>{ar?"إغلاق":"Schließen"}</button></div>
       <div className="comms-contact-identity"><span className="comms-avatar" aria-hidden="true">{name.trim().slice(0,1).toUpperCase()}</span><strong><bdi>{name}</bdi></strong>{contact&&<small>{ar?contact.titleAr:contact.titleDe}</small>}</div>

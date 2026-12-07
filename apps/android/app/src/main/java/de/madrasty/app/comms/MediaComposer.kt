@@ -22,7 +22,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
@@ -81,6 +83,7 @@ internal fun expireChatCameraFiles(context:Context){
         ?.forEach{it.delete()}
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MediaComposer(
     model:IdentityViewModel,thread:String,locked:Boolean,consumed:String?,onReady:(String?)->Unit,onBusy:(Boolean)->Unit,
@@ -212,7 +215,7 @@ internal fun MediaComposer(
             IconButton(enabled=!locked&&!capturing,onClick={menuOpen=true},modifier=Modifier.size(48.dp)){
                 Icon(painterResource(R.drawable.ic_comms_add),contentDescription=stringResource(R.string.comms_first_media))
             }
-            DropdownMenu(expanded=menuOpen,onDismissRequest={menuOpen=false}){
+            if(menuOpen)ModalBottomSheet(onDismissRequest={menuOpen=false}){Column(Modifier.fillMaxWidth()){
                 DropdownMenuItem(text={Text(stringResource(R.string.chat_media_gallery))},enabled=!locked&&!capturing,onClick={
                     menuOpen=false
                     try{gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))}
@@ -222,7 +225,7 @@ internal fun MediaComposer(
                     menuOpen=false
                     openCamera()
                 })
-            }
+            }}
         }
         if(draft==null&&!recording)IconButton(onClick=::openCamera,enabled=!locked&&!capturing&&!permissionPending,modifier=Modifier.size(48.dp)){Icon(painterResource(R.drawable.ic_comms_camera),contentDescription=stringResource(R.string.chat_media_camera))}
         rowContent(if(!locked&&!capturing&&!recording&&!permissionPending&&draft==null&&!uploading) ::requestVoice else null)

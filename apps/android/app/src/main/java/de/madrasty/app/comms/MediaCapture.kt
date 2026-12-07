@@ -120,6 +120,7 @@ internal suspend fun captureChatVoice(stopping:AtomicBoolean,paused:AtomicBoolea
             val read=device.read(buffer,0,minOf(buffer.size,sound.remaining()/2),AudioRecord.READ_NON_BLOCKING)
             if(read<0)throw IOException("Microphone unavailable")
             if(read==0){delay(15);continue}
+            if(paused.get())continue
             for(index in 0 until read)sound.putShort(buffer[index])
             val second=(sound.position()-44)/2/SAMPLE_RATE
             if(second!=lastSecond){elapsed(second);lastSecond=second}

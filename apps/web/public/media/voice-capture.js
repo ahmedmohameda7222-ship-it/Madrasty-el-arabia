@@ -6,6 +6,7 @@ class MadrastyVoiceCapture extends AudioWorkletProcessor {
     this.stopped = false;
     this.paused = false;
     this.port.onmessage = ({ data }) => {
+      if (this.stopped) return;
       if (data === "pause") { this.paused = true; return; }
       if (data === "resume") { this.paused = false; return; }
       if (data !== "finish") return;

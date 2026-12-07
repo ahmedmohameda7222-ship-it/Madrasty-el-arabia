@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextOverflow
@@ -165,13 +166,15 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Modifier=Modifier,actions:((JSONObject,String,Boolean)->Unit)?=null,open:(String)->Unit){
     LazyColumn(modifier.fillMaxWidth(),state=state,contentPadding=PaddingValues(bottom=84.dp)){
         items(threads.distinctBy{it.getString("id")},key={it.getString("id")}){thread->
             var menu by remember{mutableStateOf(false)}
             val swipe=if(actions==null)Modifier else Modifier.pointerInput(thread.getString("id")){var distance=0f;detectHorizontalDragGestures(onDragStart={distance=0f},onDragEnd={if(kotlin.math.abs(distance)>64.dp.toPx())menu=true},onHorizontalDrag={change,amount->change.consume();distance+=amount})}
-            ListItem(modifier=Modifier.fillMaxWidth().then(swipe).clickable{open(thread.getString("id"))},
+            val actionLabel=stringResource(R.string.chat_actions)
+            ListItem(modifier=Modifier.fillMaxWidth().then(swipe).combinedClickable(onClick={open(thread.getString("id"))},onLongClickLabel=actionLabel,onLongClick=if(actions==null)null else {{menu=true}}),
                 headlineContent={Text(threadTitle(thread),maxLines=2,overflow=TextOverflow.Ellipsis)},
                 supportingContent={thread.string("latestPreview")?.let{Text(isolate(it),maxLines=2,overflow=TextOverflow.Ellipsis)}},
                 leadingContent={ThreadAvatar(thread)},
@@ -191,8 +194,6 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
                         }
                         if(thread.optInt("unread")>0){val label=stringResource(R.string.chat_unread)+" "+thread.optInt("unread");Badge(Modifier.semantics{contentDescription=label}){Text(thread.optInt("unread").toString())}}
                         if(actions!=null)Box{
-                            val actionLabel=stringResource(R.string.chat_actions)
-                            IconButton(onClick={menu=true},modifier=Modifier.size(48.dp).semantics{contentDescription=actionLabel}){Text("⋯",style=MaterialTheme.typography.titleLarge)}
                             DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
                                 for((field,label) in listOf("pinned" to (if(thread.optBoolean("pinned"))R.string.chat_unpin else R.string.chat_pin),"muted" to (if(thread.optBoolean("muted"))R.string.chat_unmute else R.string.chat_mute),"archived" to (if(thread.optBoolean("archived"))R.string.chat_restore else R.string.chat_archive))){
                                     DropdownMenuItem(text={Text(stringResource(label))},onClick={menu=false;actions(thread,field,!thread.optBoolean(field))})
@@ -201,7 +202,7 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
                         }
                     }
                 })
-            HorizontalDivider()
+            HorizontalDivider(Modifier.padding(start=68.dp))
         }
     }
 }
@@ -228,7 +229,7 @@ internal fun ThreadScreen(model:IdentityViewModel,id:String,drafts:NativeChatDra
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 ThreadBack(close)
                 ThreadAvatar(value)
-                TextButton(onClick={showContact=true},modifier=Modifier.weight(1f)){Column{Text(threadTitle(value),style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=TextOverflow.Ellipsis);Text(stringResource(R.string.chat_contact_view),style=MaterialTheme.typography.labelSmall)}}
+                TextButton(onClick={showContact=true},modifier=Modifier.weight(1f)){Column{Text(threadTitle(value),style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=TextOverflow.Ellipsis);Text(value.optJSONObject("contact")?.string(if(androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language=="de")"titleDe" else "titleAr")?:stringResource(R.string.chat_contact_view),style=MaterialTheme.typography.labelSmall)}}
                 IconButton(onClick={optionsOpen=!optionsOpen}){Text("⋯",style=MaterialTheme.typography.titleLarge)}
             }
             value.string("inbox")?.let{officeTitles[it]}?.let{

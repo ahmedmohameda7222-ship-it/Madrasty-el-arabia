@@ -61,6 +61,7 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
   const [mic,setMic]=useState<"idle"|"starting"|"recording"|"paused"|"finishing">("idle"),[elapsed,setElapsed]=useState(0);
   const [error,setError]=useState<ErrorKey>();
   const [expanded,setExpanded]=useState(initialExpanded);
+  const attachmentSheet=useRef<HTMLDialogElement>(null);
   // SSR can paint the composer before its recording handlers and lifecycle are ready.
   const [interactive,setInteractive]=useState(false);
   const current=useRef<Draft>(undefined),capture=useRef<ReturnType<typeof voiceCapture>>(undefined);
@@ -248,16 +249,25 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
   }
 
   const idle=!draft&&mic==="idle"&&!working;
+  useEffect(()=>{
+    const dialog=attachmentSheet.current;
+    if(!dialog)return;
+    if(expanded&&idle&&interactive&&!locked&&!dialog.open)dialog.showModal();
+    else if((!expanded||!idle||locked)&&dialog.open)dialog.close();
+  },[expanded,idle,interactive,locked]);
   return <><div className="comms-media" data-idle={idle} data-expanded={expanded}>
     {!draft&&mic==="idle"&&<>
-      <button type="button" className="comms-icon-button comms-attach-button" aria-label={locale==="ar"?"إضافة مرفق":"Anhang hinzufügen"} aria-expanded={expanded}
+      <button type="button" className="comms-icon-button comms-attach-button" aria-label={locale==="ar"?"إضافة مرفق":"Anhang hinzufügen"} aria-expanded={expanded} aria-haspopup="dialog"
         disabled={!interactive||locked||working} onClick={()=>setExpanded(value=>!value)}><Icon name={expanded?"close":"plus"}/></button>
       <input ref={photoInput} type="file" hidden accept="image/*" onChange={(event)=>{void pick(event.currentTarget.files?.[0]);event.currentTarget.value="";}}/>
       <input ref={cameraInput} type="file" hidden accept="image/*" capture="environment" onChange={(event)=>{void pick(event.currentTarget.files?.[0]);event.currentTarget.value="";}}/>
-      {expanded&&<div className="comms-attachment-menu" role="group" aria-label={locale==="ar"?"المرفقات":"Anhänge"}>
-        <button type="button" disabled={!interactive||locked||working} onClick={()=>{setExpanded(false);photoInput.current?.click();}}><Icon name="photo"/>{labels.gallery}</button>
-        <button type="button" disabled={!interactive||locked||working} onClick={()=>{setExpanded(false);cameraInput.current?.click();}}><Icon name="camera"/>{labels.camera}</button>
-      </div>}
+      <dialog ref={attachmentSheet} className="scope-sheet comms-attachment-sheet" aria-label={locale==="ar"?"المرفقات":"Anhänge"} onClose={()=>setExpanded(false)} onClick={event=>{if(event.target===event.currentTarget)event.currentTarget.close();}}>
+        <div className="sheet-header"><h2>{locale==="ar"?"المرفقات":"Anhänge"}</h2><button type="button" className="plain-button" onClick={()=>attachmentSheet.current?.close()}>{locale==="ar"?"إغلاق":"Schließen"}</button></div>
+        <div className="comms-attachment-options">
+          <button type="button" disabled={!interactive||locked||working} onClick={()=>{attachmentSheet.current?.close();setExpanded(false);photoInput.current?.click();}}><Icon name="photo"/>{labels.gallery}</button>
+          <button type="button" disabled={!interactive||locked||working} onClick={()=>{attachmentSheet.current?.close();setExpanded(false);cameraInput.current?.click();}}><Icon name="camera"/>{labels.camera}</button>
+        </div>
+      </dialog>
     </>}
     {mic!=="idle"&&<div className="header-actions" role="group">
       <span dir="ltr" aria-label={labels.recording}>{Math.floor(elapsed/60)}:{String(elapsed%60).padStart(2,"0")}</span>
