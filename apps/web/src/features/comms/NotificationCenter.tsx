@@ -13,7 +13,6 @@ import {timetableError} from "@/features/school/timetable/shared";
 import {useAccountScope} from "@/ui/AccountScope";
 import {schoolResourceDestination} from "@/features/school/resourceDestination";
 import {AsyncSurface} from "@/ui/AsyncSurface";
-import {Icon} from "@/ui/Icon";
 import {AccountIcon} from "@/ui/AccountIcon";
 import {
   activateBrowserPush,browserPushSupported,detachBrowserPush,disableBrowserPush,prepareBrowserPush,reconcileBrowserPush,standaloneOnIPhone,
