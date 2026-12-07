@@ -60,6 +60,8 @@ jobs:
           pnpm install --frozen-lockfile
       - name: Apply migrations in disposable synthetic database
         run: pwsh -NoProfile -File qa/start-stack.ps1
+      - name: Install WebKit for focused populated payer check
+        run: pnpm exec playwright install --with-deps webkit
       - name: Verify only impacted domain and authorization paths
         shell: bash
         run: |
@@ -72,6 +74,7 @@ jobs:
           pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-concurrency=1 qa/academics/attendance.test.ts qa/academics/curriculum.test.ts qa/academics/results.test.ts
           pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-concurrency=1 qa/communication/chat.test.ts qa/communication/atomic-compose.test.ts qa/communication/unread-count.test.ts qa/communication/calendar.test.ts
           pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-concurrency=1 qa/finance/ledger.test.ts
+          pnpm qa:web --project=webkit --timeout=120000 ui-final-parent-finance.spec.ts --grep "payer overview previews"
       - name: Print scoped diagnostics on failure
         if: failure()
         run: tail -100 "$RUNNER_TEMP/madrasty-final-parent.log" || true

@@ -107,9 +107,9 @@ jobs:
           test "$(docker inspect --format '{{ index .Config.Labels "com.supabase.cli.project" }}|{{ index .Config.Labels "com.supabase.cli.workdir" }}' "$container")" = "madrasty_final_qa|$workdir"
           sql() { docker exec "$container" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -Atqc "$1"; }
           snapshot() {
-            sql "select count(*) || ':' || md5(coalesce(string_agg((to_jsonb(e)-'room_id')::text, ',' order by e.id),'')) from app.exam"
-            sql "select count(*) || ':' || md5(coalesce(string_agg((to_jsonb(a)-'room_id'-'room_code'-'room_name_ar'-'room_name_de')::text, ',' order by a.id),'')) from app.exam_announcement"
-            sql "select count(*) || ':' || md5(coalesce(string_agg(to_jsonb(p)::text, ',' order by p.id),'')) from app.exam_result_publication"
+            sql "select count(*) || ':' || md5(coalesce(string_agg((to_jsonb(e)-'room_id')::text, ',' order by e.id),'')) from app.exam e"
+            sql "select count(*) || ':' || md5(coalesce(string_agg((to_jsonb(a)-'room_id'-'room_code'-'room_name_ar'-'room_name_de')::text, ',' order by a.id),'')) from app.exam_announcement a"
+            sql "select count(*) || ':' || md5(coalesce(string_agg(to_jsonb(p)::text, ',' order by p.id),'')) from app.exam_result_publication p"
           }
           test "$(sql 'select count(*) from app.exam_announcement')" -gt 0
           test "$(sql 'select count(*) from app.exam_result_publication')" -gt 0

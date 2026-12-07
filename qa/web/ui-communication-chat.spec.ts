@@ -331,6 +331,9 @@ test("mobile chat composer keeps media actions collapsed until requested",async(
       // Keep the real capture/controller path and verify its request and cleanup.
       const page=await context.newPage();
       try {
+      page.setDefaultTimeout(15000);
+      page.setDefaultNavigationTimeout(30000);
+      console.info("Composer scenario",scenario.locale,"initial navigation");
       await page.setViewportSize({width:scenario.width,height:844});
       await page.addInitScript(()=>Object.defineProperty(navigator,"userAgent",{configurable:true,get:()=>"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148"}));
       await page.goto("/"+scenario.locale+"/school/messages?thread="+thread);
@@ -364,6 +367,7 @@ test("mobile chat composer keeps media actions collapsed until requested",async(
         if(navigator.mediaDevices!==mediaDevices || window.AudioContext!==DeniedAudioContext as unknown as typeof AudioContext)
           throw new Error("QA hardware boundary was not installed");
       });
+      console.info("Composer scenario",scenario.locale,"microphone denial");
       await mic.click();
       await expect.poll(()=>page.evaluate(()=>(window as Window & {__qaDeniedMicrophone?:unknown}).__qaDeniedMicrophone)).toEqual({
         opened:1,requests:1,closed:1,constraints:{audio:{channelCount:1},video:false},
@@ -376,15 +380,20 @@ test("mobile chat composer keeps media actions collapsed until requested",async(
       await input.fill("   ");
       await expect(mic).toBeEnabled();
       await input.fill("QA unsent draft");
-      const toggle=composer.getByRole("button",{name:scenario.attach});
+      console.info("Composer scenario",scenario.locale,"attachment modal");
+      // A shown modal makes the background trigger inert and hides it from the accessibility tree.
+      // Inspect the same trigger DOM node while the modal is open, not its unavailable role query.
+      const toggle=composer.locator(".comms-attach-button");
+      await expect(toggle).toHaveAttribute("aria-label",scenario.attach);
       await expect(toggle).toHaveAttribute("aria-expanded","false");
       const sheet=composer.locator(".comms-attachment-sheet");
       await expect(sheet).toBeHidden();
       await expect(composer.locator(".comms-camera-shortcut")).toBeVisible();
       expect((await composer.boundingBox())!.height,"idle composer must leave room for chat messages").toBeLessThanOrEqual(180);
       await toggle.click();
-      await expect(toggle).toHaveAttribute("aria-expanded","true");
       await expect(sheet).toBeVisible();
+      await expect(sheet).toHaveJSProperty("open",true);
+      await expect(toggle).toHaveAttribute("aria-expanded","true");
       for(const action of scenario.actions)await expect(sheet.getByRole("button",{name:action,exact:true})).toBeVisible();
       await expect(sheet.locator(".comms-attachment-options button")).toHaveCount(2);
       await sheet.getByRole("button",{name:scenario.close,exact:true}).click();
@@ -392,6 +401,7 @@ test("mobile chat composer keeps media actions collapsed until requested",async(
       await expect(input).toHaveValue("QA unsent draft");
       await expect(sheet).toBeHidden();
       expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+      console.info("Composer scenario",scenario.locale,"profile return");
       const threadPath="/"+scenario.locale+"/school/messages?thread="+thread;
       const profileEntry=page.locator(".school-header .account-profile-action");
       await expect(profileEntry).toHaveCount(1);
