@@ -267,9 +267,11 @@ class AuthenticatedJourneyTest {
             val child=array(actual).getJSONObject(0).getString("displayName")
             compose.onNode(hasClickAction() and hasText("Kinder",substring=false)).performClick()
             waitForText("Lernbericht")
+            captureProfile("guardian-de-light-kinder")
             compose.onNodeWithText("Lernbericht",substring=false).performScrollTo().assertIsDisplayed().performClick()
             waitForText("Zurück")
             compose.waitUntil(30_000){compose.onAllNodesWithText(child,substring=true).fetchSemanticsNodes().isNotEmpty()}
+            captureProfile("guardian-de-light-report")
             compose.onNodeWithText("Zurück",substring=false).performClick()
             waitForText("Lernbericht")
             compose.onNodeWithText("Lernbericht",substring=false).performScrollTo().assertIsDisplayed()
@@ -543,6 +545,7 @@ class AuthenticatedJourneyTest {
             signIn("guardian-de",Persona.Guardian)
             waitForText("Entschuldigt abwesend")
             compose.onNodeWithText("Entschuldigt abwesend",substring=false).performScrollTo().assertIsDisplayed()
+            captureProfile("guardian-de-light-attendance-approved")
             val persisted=read(history)
             assertEquals(0,persisted.getJSONArray("ownPreliminary").length())
             val entries=persisted.getJSONArray("entries")
@@ -653,6 +656,7 @@ class AuthenticatedJourneyTest {
             waitForText("Teilbezahlt")
             compose.onNodeWithText("Teilbezahlt",substring=false).performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("Zahlung bestätigen",substring=false).assertDoesNotExist()
+            captureProfile("guardian-de-light-invoice-partial")
             val payerInvoice=read(invoicePath)
             assertEquals(original-payment,payerInvoice.getLong("balanceMinor"))
             assertEquals(1,payerInvoice.getJSONArray("receiptIds").length())
@@ -670,6 +674,7 @@ class AuthenticatedJourneyTest {
             assertEquals(invoiceId,payerReceipt.getJSONArray("allocations").getJSONObject(0).getString("invoiceId"))
             assertEquals(payment,payerReceipt.getJSONArray("allocations").getJSONObject(0).getLong("amountMinor"))
             compose.waitUntil(30_000){compose.onAllNodesWithText(payerReceipt.getString("receiptNumber"),substring=true).fetchSemanticsNodes().isNotEmpty()}
+            captureProfile("guardian-de-light-receipt")
             signOut()
 
             // The unrelated guardian receives neither document, even with IDs.

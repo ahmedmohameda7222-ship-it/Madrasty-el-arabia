@@ -73,8 +73,8 @@ test("populated parent academic screens preserve actual results and dated rooms"
       const late=page.locator(".attendance-summary-counts").getByRole("button",{name:/Verspätet/});
       await expect(late).toContainText("1",{timeout:30000});
       await expect(page.locator(".attendance-ring strong")).toHaveText(new Intl.NumberFormat("de-DE",{style:"percent"}).format(1));
-      const labelFits=async(selector:string)=>expect(await page.locator(selector).evaluate(el=>el.getBoundingClientRect().height/parseFloat(getComputedStyle(el).lineHeight))).toBeLessThanOrEqual(1.15);
-      await labelFits(".attendance-period-row>span");
+      const labelFits=async(selector:string)=>expect(await page.locator(selector).evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);return new Set(Array.from(range.getClientRects(),rect=>Math.round(rect.top))).size;})).toBe(1);
+      await labelFits(".attendance-period-row:not(.attendance-status-row)>span");
       await capture(page,"attendance-de-dark-320");
       await late.click();
       await expect(late).toHaveAttribute("aria-pressed","true");

@@ -29,20 +29,25 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
       // preview object URL and HTML audio remain unmocked.
       await page.evaluate(()=>{
         const state={opened:0,stopped:0};
+        const trace:string[]=[];
+        Object.defineProperty(window,"__qaVoiceTrace",{value:trace,configurable:true});
+        const note=(stage:string,problem:unknown)=>trace.push(stage+":"+(problem instanceof Error?problem.name+" "+problem.message:String(problem)));
         Object.defineProperty(window,"__qaControlledMic",{value:state,configurable:true});
         Object.defineProperty(navigator.mediaDevices,"getUserMedia",{configurable:true,value:async()=>{
+          try{
           const source=new AudioContext(),oscillator=source.createOscillator(),gain=source.createGain(),sink=source.createMediaStreamDestination();
           oscillator.frequency.value=440;gain.gain.value=.18;
           oscillator.connect(gain).connect(sink);oscillator.start();await source.resume();state.opened++;
           for(const track of sink.stream.getTracks()){
             const stop=track.stop.bind(track);track.stop=()=>{stop();state.stopped++;oscillator.stop();void source.close();};
           }
-          return sink.stream;
+          trace.push("controlled microphone opened");return sink.stream;
+          }catch(problem){note("controlled microphone",problem);throw problem;}
         }});
       });
       await mic.click();
       const recorder=composer.locator(".comms-recording-panel");
-      await expect(recorder).toHaveAttribute("data-recording-state","recording",{timeout:30000});
+      try{await expect(recorder).toHaveAttribute("data-recording-state","recording",{timeout:30000});}catch(problem){console.error("VOICE_START_DIAGNOSTICS",await page.evaluate(()=>({trace:Reflect.get(window,"__qaVoiceTrace"),state:Reflect.get(window,"__qaControlledMic"),alert:document.querySelector(".comms-composer [role=alert]")?.textContent})));throw problem;}
       await expect(composer.locator("textarea")).toHaveCount(0);
       await expect.poll(()=>recorder.locator(".chat-voice-wave span").count()).toBeGreaterThan(0);
       await page.waitForTimeout(1200); // capture a nonzero duration, not a UI synchronization sleep
