@@ -12,6 +12,8 @@ import { withActor,type ActorContext,type Transaction } from "@/server/db/scoped
 import { ApiError } from "@/server/http";
 
 type Query = z.infer<typeof childAttendanceQuery>;
+// Shared pagination only consumes date bounds and cursor, not the role-specific status enum.
+type HistoryPageQuery = Pick<Query,"from"|"to"|"cursor"|"limit">;
 const position=z.object({schoolDate:schoolDateSchema,id:z.uuid()});
 function cursorKey(value?:string){
   if(!value)return null;
@@ -21,11 +23,11 @@ function cursorKey(value?:string){
   }catch{throw new ApiError("validation",{cursor:"error.validation"});}
 }
 
-function dateFields(query:Query){
+function dateFields(query:HistoryPageQuery){
   return {from:query.from??null,to:query.to??null};
 }
 
-async function historyRows(tx:Transaction,query:Query,scope:{
+async function historyRows(tx:Transaction,query:HistoryPageQuery,scope:{
   child?:string;classId?:string;status?:string;guardian:boolean;
 }){
   const {from,to}=dateFields(query),after=cursorKey(query.cursor);
