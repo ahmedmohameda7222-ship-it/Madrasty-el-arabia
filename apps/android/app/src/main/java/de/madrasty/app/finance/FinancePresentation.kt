@@ -8,6 +8,25 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalConfiguration
+import de.madrasty.app.ui.PolishRow
+import de.madrasty.app.ui.isolate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.time.Month
+import java.text.NumberFormat
+import java.util.Currency
 import androidx.compose.material3.Card
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.HorizontalDivider
@@ -89,4 +108,49 @@ internal fun ParentFinanceTabs(overview:Boolean,switch:()->Unit){
         androidx.compose.material3.Tab(selected=overview,onClick={if(!overview)switch()},text={Text(stringResource(R.string.parent_finance_overview))})
         androidx.compose.material3.Tab(selected=!overview,onClick={if(overview)switch()},text={Text(stringResource(R.string.fee_invoices))})
     }
+}
+
+@Composable
+internal fun ParentInvoiceRow(item:JSONObject,onClick:()->Unit){
+    val locale=LocalConfiguration.current.locales[0]
+    val state=item.getString("state")
+    val status=when(state){"paid"->R.string.fee_paid;"partial"->R.string.fee_partial;"cancelled"->R.string.fee_cancelled;else->R.string.fee_unpaid}
+    val currency=item.getString("currency")
+    val period=YearMonth.parse(item.getString("period")).format(DateTimeFormatter.ofPattern("LLLL yyyy",locale))
+    val money=NumberFormat.getCurrencyInstance(locale).apply{
+        this.currency=Currency.getInstance(currency)
+        minimumFractionDigits=this.currency.defaultFractionDigits.coerceAtLeast(0)
+        maximumFractionDigits=minimumFractionDigits
+    }
+    fun amount(key:String)=isolate(money.format(java.math.BigDecimal(financePlainAmount(item.getLong(key),currency))))
+    val reference=isolate(period)+" · "+isolate(item.getString("invoiceNumber"))
+    PolishRow(title=isolate(item.getString("studentName")),subtitle=reference+"\n"+stringResource(R.string.fee_total)+" · "+amount("totalMinor")+" · "+stringResource(status)+(if(state=="partial")"\n"+stringResource(R.string.fee_balance)+" · "+amount("balanceMinor") else ""),onClick=onClick)
+}
+
+@Composable
+internal fun FinanceMonthPicker(value:String,onChange:(String)->Unit){
+    val locale=LocalConfiguration.current.locales[0]
+    val selected=runCatching{YearMonth.parse(value)}.getOrNull()
+    var open by remember{mutableStateOf(false)}
+    var year by remember{mutableStateOf(selected?.year?:YearMonth.now().year)}
+    OutlinedButton(onClick={year=selected?.year?:YearMonth.now().year;open=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+        Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.Start){
+            Text(stringResource(R.string.fee_month),style=MaterialTheme.typography.labelLarge)
+            Text(selected?.format(DateTimeFormatter.ofPattern("LLLL yyyy",locale))?:stringResource(R.string.finance_all_months))
+        }
+    }
+    if(open)AlertDialog(onDismissRequest={open=false},title={Text(stringResource(R.string.finance_choose_month))},text={
+        Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+                TextButton(enabled=year>1,onClick={year--}){Text("−")}
+                Text(year.toString(),style=MaterialTheme.typography.titleLarge)
+                TextButton(enabled=year<9999,onClick={year++}){Text("+")}
+            }
+            FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                Month.values().forEach{month->
+                    FilterChip(selected?.year==year&&selected.monthValue==month.value,onClick={onChange(YearMonth.of(year,month.value).toString());open=false},label={Text(month.getDisplayName(TextStyle.SHORT,locale))})
+                }
+            }
+        }
+    },confirmButton={TextButton(onClick={onChange("");open=false}){Text(stringResource(R.string.finance_all_months))}},dismissButton={TextButton(onClick={open=false}){Text(stringResource(R.string.close))}})
 }

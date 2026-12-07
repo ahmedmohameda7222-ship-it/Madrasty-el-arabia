@@ -91,7 +91,7 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
   const guardian=actor.persona==="guardian";
   const parentFinance=guardian&&[root+"/more/invoices",root+"/more/finance-reports"].includes(pathname);
   const parentInvoiceDetail=parentFinance&&pathname===root+"/more/invoices"&&childScope.safeParse(routeParams.get("invoice")).success;
-  const invoiceBack=parentInvoiceDetail?<SchoolLink className="plain-button more-back-link" href={invoiceListReturn(locale,routeParams)} replace><Icon name="back"/>{locale==="ar"?"الفواتير":"Rechnungen"}</SchoolLink>:null;
+  const invoiceBack=parentInvoiceDetail?<SchoolLink className="plain-button more-back-link" href={invoiceListReturn(locale,routeParams)} replace><Icon name="back"/>{routeParams.get("returnFinanceOverview")==="1"?(locale==="ar"?"نظرة عامة":"Übersicht"):(locale==="ar"?"الفواتير":"Rechnungen")}</SchoolLink>:null;
   const preserveDraftLanguage=pathname===`${root}/students`||pathname===`${root}/students/import`||pathname===`${root}/more/calendar`||pathname===`/${locale}/staff/access`;
   const moreLabel=guardian?(locale==="ar"?"الإعدادات":"Einstellungen"):text.more;
   const profileBack=<SchoolLink className="plain-button more-back-link" href={returnTo} replace><Icon name="back"/>{text.back}</SchoolLink>;

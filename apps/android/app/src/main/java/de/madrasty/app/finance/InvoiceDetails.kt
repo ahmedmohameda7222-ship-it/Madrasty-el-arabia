@@ -44,6 +44,7 @@ import org.json.JSONObject
 internal fun InvoiceDetails(
     model: IdentityViewModel, id: String?, student: String?, period: String?,
     open: (String) -> Unit, thread: (String) -> Unit, receipt: (String) -> Unit, payment: ((String) -> Unit)?, close: () -> Unit, issue: (() -> Unit)? = null, overview: ((String?) -> Unit)? = null,
+    initialState:String="",openFromList:((String,String?,String)->Unit)?=null,
 ) {
     val guardian=model.session?.actor?.persona == Persona.Guardian
     FinancePage(if(guardian&&id!=null) R.string.parent_invoice_detail else if(guardian) R.string.parent_finance else R.string.fee_invoices, close, compact = guardian) {
@@ -56,19 +57,19 @@ internal fun InvoiceDetails(
             }
         } else {
             if(issue!=null) Button(onClick=issue){Text(stringResource(R.string.fee_issue))}
-            InvoiceList(model, student, period, open, payment,overview)
+            InvoiceList(model, student, period, open, payment,overview,initialState,openFromList)
         }
     }
 }
 
 @Composable
-private fun InvoiceList(model: IdentityViewModel, student: String?, period: String?, open: (String) -> Unit, payment: ((String) -> Unit)?,overview:((String?)->Unit)?=null) {
+private fun InvoiceList(model: IdentityViewModel, student: String?, period: String?, open: (String) -> Unit, payment: ((String) -> Unit)?,overview:((String?)->Unit)?=null,initialState:String="",openFromList:((String,String?,String)->Unit)?=null) {
     var month by remember(period) { mutableStateOf(period.orEmpty()) }
-    var state by remember { mutableStateOf("") }
+    var state by remember(initialState) { mutableStateOf(initialState) }
     if(overview!=null)ParentFinanceTabs(false){overview(month.takeIf(::validBillingMonth))}
-    Field(R.string.fee_month, month) { month = financeDigits(it).take(7) }
-    var showFilters by remember { mutableStateOf(false) }
     val guardian=model.session?.actor?.persona==Persona.Guardian
+    if(guardian)FinanceMonthPicker(month){month=it}else Field(R.string.fee_month, month) { month = financeDigits(it).take(7) }
+    var showFilters by remember { mutableStateOf(false) }
     if(guardian) Box{
         val statuses=mapOf("" to R.string.fee_all_states,"open" to R.string.parent_finance_open,"paid" to R.string.fee_paid,"cancelled" to R.string.fee_cancelled)
         TextButton(onClick={showFilters=true}){Text(stringResource(statuses.getValue(state))+" ▾")}
@@ -90,15 +91,7 @@ private fun InvoiceList(model: IdentityViewModel, student: String?, period: Stri
             PolishGroup {
                 rows.forEachIndexed { index, item ->
                     if (index > 0) HorizontalDivider()
-                    val currency = item.getString("currency")
-                    val amount = item.getLong("totalMinor")
-                    val status = stringResource(invoiceStates.getValue(item.getString("state")))
-                    val reference = isolate(item.getString("period")) + " · " + isolate(item.getString("invoiceNumber"))
-                    PolishRow(
-                        title = isolate(item.getString("studentName")),
-                        subtitle = "$reference\n${financeMoney(amount, currency)} · $status"+(if(item.getString("state")=="partial") "\n"+stringResource(R.string.fee_balance)+" · "+financeMoney(item.getLong("balanceMinor"),currency) else ""),
-                        onClick = { open(item.getString("id")) },
-                    )
+                    ParentInvoiceRow(item){val id=item.getString("id");if(openFromList!=null)openFromList(id,month.takeIf(::validBillingMonth),state)else open(id)}
                 }
             }
         } else for (item in rows) {

@@ -16,7 +16,7 @@ import {AcademicPageItems,useAcademicPage} from "@/features/academics/shared";
 import {StartConversation} from "@/features/comms/StartConversation";
 import {TimetableRead,timetableError,useTimetableRead} from "@/features/school/timetable/shared";
 import {ConfirmedAt} from "@/ui/RecordValues";
-import {billingCopy,FeeLines,financeAmount} from "./invoice-ui";
+import {billingCopy,FeeLines,financeAmount,InvoiceSummaryRow} from "./invoice-ui";
 import {TransferDetails} from "./TransferDetails";
 import {receiptCopy} from "./receipt-ui";
 
@@ -29,6 +29,7 @@ export function InvoiceDetails({locale,invoice,student,period,canPost,canIssue=f
   const params=new URLSearchParams();
   const returnChild=route.get("returnChild");if(returnChild)params.set("returnChild",returnChild);
   if(route.get("returnFamily")==="1")params.set("returnFamily","1");
+  if(invoice&&route.get("returnFinanceOverview")==="1")params.set("returnFinanceOverview","1");
   if(valid.success)params.set("period",valid.data);
   if(state==="open"||filter.success)params.set("state",state);
   if(student)params.set("student",student);
@@ -106,7 +107,7 @@ export function InvoiceDetails({locale,invoice,student,period,canPost,canIssue=f
       </div>}
       <AcademicPageItems locale={locale} page={list} emptyMessage={locale==="ar"?(staff?"لا توجد فواتير تطابق الاختيار.":"لا توجد فواتير لأطفالك في الفترة المختارة. ستظهر هنا عند إصدارها."):(staff?"Keine Rechnungen für diese Auswahl.":"Hier erscheinen die Rechnungen Ihrer Kinder, sobald sie ausgestellt sind.")}>{(invoices)=><ul className={css.recordList}>
         {invoices.map((item)=><li key={item.id}>
-          <Link className={`${css.recordRow} ${css.invoiceRow}`} href={`${root}?invoice=${item.id}${suffix}`}><span><strong><bdi>{item.studentName}</bdi></strong><small><bdi>{financeDate(item.period,locale,"month")}</bdi> · <bdi>{item.invoiceNumber}</bdi></small></span><span className={css.recordValue}><strong><bdi dir="ltr">{financeAmount(staff&&item.balanceMinor>0?item.balanceMinor:item.totalMinor,item.currency,locale)}</bdi></strong><small data-state={item.state}>{text[item.state]}</small>{!staff&&item.state==="partial"&&<small>{text.balance}: <bdi dir="ltr">{financeAmount(item.balanceMinor,item.currency,locale)}</bdi></small>}</span><span className={css.chevron} aria-hidden="true"/></Link>
+          <InvoiceSummaryRow locale={locale} item={item} staff={staff} href={`${root}?invoice=${item.id}${suffix}`}/>
           {canPost&&item.balanceMinor>0&&item.state!=="cancelled"&&<Link className={`plain-button ${css.invoiceQuickAction}`} href={`/${locale}/school/more/record-payment?invoice=${item.id}&from=list${suffix}`}>{receiptCopy[locale].record}</Link>}
         </li>)}
       </ul>}</AcademicPageItems>

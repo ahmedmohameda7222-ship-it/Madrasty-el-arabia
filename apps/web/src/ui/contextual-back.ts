@@ -51,5 +51,7 @@ export function invoiceListReturn(locale: "ar" | "de", search: Pick<URLSearchPar
     const value = search.get(key);
     if (value) params.set(key, value);
   }
-  return `/${locale}/school/more/invoices${params.size ? "?" + params.toString() : ""}`;
+  const overview=search.get("returnFinanceOverview")==="1";
+  if(overview){params.delete("state");params.delete("q");}
+  return `/${locale}/school/more/${overview?"finance-reports":"invoices"}${params.size ? "?" + params.toString() : ""}`;
 }
