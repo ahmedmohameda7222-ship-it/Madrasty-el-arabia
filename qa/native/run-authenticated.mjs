@@ -84,6 +84,10 @@ try{
   const payload=JSON.parse(config.body).data;
   assert.ok(payload.origin===authOrigin&&payload.publishableKey===status.PUBLISHABLE_KEY,"Actual auth/config does not advertise the isolated TLS provider");
   await run("pnpm",["exec","tsx","qa/native/seed.ts",join(root,"assets/native-fixture.json")],seedEnv);
+  if(process.env.QA_FINAL_PARENT_MEDIA_ONLY==="1"){
+    // Use the identical trusted fixture, without unrelated emulator journeys.
+    await run("pnpm",["exec","tsx","--test","qa/native/private-media.test.ts"],{...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca});
+  }else{
   for(const port of [4301,55425]){
     command("adb",["reverse","tcp:"+port,"tcp:"+port]);forwarded.push(port);
   }
@@ -132,6 +136,7 @@ try{
   } catch(error) {mediaFailure=error;}
   const failures=[instrumentationFailure,mediaFailure].filter(Boolean);
   if(failures.length)throw new AggregateError(failures,"Native authenticated or private media acceptance failed");
+  }
 }finally{
   for(const port of forwarded){try{command("adb",["reverse","--remove","tcp:"+port]);}catch{/* Disconnected emulator. */}}
   if(next?.pid){try{process.kill(-next.pid,"SIGTERM");}catch{/* Already stopped. */}}

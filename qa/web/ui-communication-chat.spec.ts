@@ -323,8 +323,8 @@ test("mobile chat composer keeps media actions collapsed until requested",async(
     expect(initialMessages.payload.data,"empty-state fixture must really be empty").toEqual([]);
     await context.addCookies([{name:"madrasty-session",value:guardian,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
     for(const scenario of [
-      {locale:"de",width:390,attach:"Anhang hinzufügen",voice:"Sprachnachricht aufnehmen",send:"Senden",permission:"Erlaube den Zugriff auf das Mikrofon",actions:["Foto auswählen","Foto aufnehmen","Audio aufnehmen"]},
-      {locale:"ar",width:320,attach:"إضافة مرفق",voice:"تسجيل رسالة صوتية",send:"إرسال",permission:"اسمح بالميكروفون",actions:["اختيار صورة","تصوير","سجّل صوت"]},
+      {locale:"de",width:390,attach:"Anhang hinzufügen",voice:"Sprachnachricht aufnehmen",send:"Senden",permission:"Erlaube den Zugriff auf das Mikrofon",close:"Schließen",actions:["Foto auswählen","Foto aufnehmen"]},
+      {locale:"ar",width:320,attach:"إضافة مرفق",voice:"تسجيل رسالة صوتية",send:"إرسال",permission:"اسمح بالميكروفون",close:"إغلاق",actions:["اختيار صورة","تصوير"]},
     ] as const){
       // Isolate both hardware boundaries. Headless WebKit may deny AudioContext
       // construction before getUserMedia, or recreate the native MediaDevices wrapper.
@@ -341,7 +341,7 @@ test("mobile chat composer keeps media actions collapsed until requested",async(
       await expect(page.locator(".school-shell")).toHaveAttribute("data-platform","ios");
       await expect(page.locator(".school-shell")).toHaveAttribute("data-view","thread");
       await expect(page.locator(".school-content")).toHaveCSS("padding-bottom","0px");
-      await expect(page.locator(".comms-message-area [data-async-state=\"empty\"]")).toHaveText(scenario.locale==="ar"?"لا توجد رسائل بعد":"Noch keine Nachrichten");
+      await expect(page.locator(".comms-empty-thread")).toHaveText(scenario.locale==="ar"?"لا توجد رسائل بعد":"Noch keine Nachrichten");
       const mic=composer.getByRole("button",{name:scenario.voice,exact:true});
       const send=composer.getByRole("button",{name:scenario.send,exact:true});
       await expect(mic).toBeEnabled();
@@ -378,15 +378,19 @@ test("mobile chat composer keeps media actions collapsed until requested",async(
       await input.fill("QA unsent draft");
       const toggle=composer.getByRole("button",{name:scenario.attach});
       await expect(toggle).toHaveAttribute("aria-expanded","false");
-      for(const action of scenario.actions)await expect(composer.getByRole("button",{name:action,exact:true})).toBeHidden();
+      const sheet=composer.locator(".comms-attachment-sheet");
+      await expect(sheet).toBeHidden();
+      await expect(composer.locator(".comms-camera-shortcut")).toBeVisible();
       expect((await composer.boundingBox())!.height,"idle composer must leave room for chat messages").toBeLessThanOrEqual(180);
       await toggle.click();
       await expect(toggle).toHaveAttribute("aria-expanded","true");
-      for(const action of scenario.actions)await expect(composer.getByRole("button",{name:action,exact:true})).toBeVisible();
-      await toggle.click();
+      await expect(sheet).toBeVisible();
+      for(const action of scenario.actions)await expect(sheet.getByRole("button",{name:action,exact:true})).toBeVisible();
+      await expect(sheet.locator(".comms-attachment-options button")).toHaveCount(2);
+      await sheet.getByRole("button",{name:scenario.close,exact:true}).click();
       await expect(toggle).toHaveAttribute("aria-expanded","false");
       await expect(input).toHaveValue("QA unsent draft");
-      for(const action of scenario.actions)await expect(composer.getByRole("button",{name:action,exact:true})).toBeHidden();
+      await expect(sheet).toBeHidden();
       expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
       const threadPath="/"+scenario.locale+"/school/messages?thread="+thread;
       const profileEntry=page.locator(".school-header .account-profile-action");
