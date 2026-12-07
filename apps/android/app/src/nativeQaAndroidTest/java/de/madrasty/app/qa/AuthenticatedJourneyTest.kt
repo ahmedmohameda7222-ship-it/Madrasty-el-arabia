@@ -143,6 +143,13 @@ class AuthenticatedJourneyTest {
                 val section=if(persona==Persona.Guardian)"guardian" else "staff"
                 val previous=before.getJSONObject(section).let{if(it.isNull("phone"))"" else it.getString("phone")}
                 click("Bearbeiten")
+                // Capability-only/root Admin intentionally starts without a staff
+                // record or personal display name. Populate the required name
+                // through the actual editor; do not fabricate a staff grant.
+                if(before.isNull("displayName")||before.optString("displayName").isBlank()){
+                    compose.onNode(hasSetTextAction() and hasText("Name",substring=false))
+                        .performScrollTo().performTextReplacement("Synthetic QA administrator")
+                }
                 val phone=compose.onNode(hasSetTextAction() and hasText("Handynummer",substring=false))
                 phone.performScrollTo().performTextReplacement("+491700009991")
                 click("Abbrechen")

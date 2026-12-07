@@ -52,3 +52,5 @@ P2–P8 pending. Merge prohibited until verified.
 
 ## Extended P7 acceptance
 - Added role-matrix native journey using real sessions and existing MFA, actual save/cancel/reload and screenshot captures of login, profile, edit, child, email/password and settings in two languages/themes at the existing 390dp emulator. Browser matrix at 320/390/1280 and both browsers; added explicit RTL eye-padding/heading checks, real preference saves, password mismatch rejection before network, and profile-return check. No production code changes in this acceptance commit. Native 320dp profile-specific capture still requires a separate run; existing family/communication 320dp tests do not establish profile visual acceptance.
+
+- Native fixture review: synthetic root deliberately has no staff row or display name; enter required synthetic name via actual editor before exercising phone save. Extended positive fresh-AAL2 password change and new login MFA/restore checks for the second disposable admin; no live credentials involved. Exact final CI pending.

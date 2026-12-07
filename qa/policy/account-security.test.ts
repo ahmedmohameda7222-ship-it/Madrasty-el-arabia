@@ -24,6 +24,7 @@ test("authenticated password change verifies current password, rejects stale ses
     await change(body,403,local.token,"teacher");
     await change({...body,currentPassword:old+"-wrong"},401);
     await change({...body,newPassword:"short"},422);
+    await change({...body,newPassword:"x".repeat(129)},422);
     await change({...body,newPassword:old},422);
     const second=await signIn(old);
     assert.ok(second.ok);
@@ -109,4 +110,45 @@ test("email change requires both isolated mailbox confirmations and preserves sc
   const profile=await fixtureApi(school,"/account/profile",{token:access_token});
   assert.equal(profile.payload.data.loginEmail,newEmail);
  }finally{await local.cleanup();await school.close()}
+});
+
+
+test("fresh verified administrator can change password without losing the MFA requirement",async()=>{
+ const school=schoolFixtures(),target=requireFixtureTarget(process.env);
+ const email=fixtureEmail(school.run,"admin-two"),old=school.password,next=randomBytes(24).toString("base64url");
+ const provider=(path:string,body:unknown,token?:string)=>fetch(target.auth+"/auth/v1"+path,{
+  method:"POST",headers:{apikey:process.env.QA_ANON_KEY!,"content-type":"application/json",...(token?{authorization:"Bearer "+token}:{})},body:JSON.stringify(body),redirect:"error",signal:AbortSignal.timeout(20000),
+ });
+ const signIn=(password:string)=>provider("/token?grant_type=password",{email,password});
+ let changed=false;
+ async function verify(token:string){
+  const factor=await school.localMfa("admin-two");
+  const challenge=await provider("/factors/"+factor.factorId+"/challenge",{},token);assert.ok(challenge.ok);
+  const {id}=await challenge.json() as {id:string};
+  const response=await provider("/factors/"+factor.factorId+"/verify",{challenge_id:id,code:factor.code()},token);assert.ok(response.ok);
+  const {access_token}=await response.json() as {access_token:string};
+  const bound=await fixtureApi(school,"/auth/session",{token:access_token});
+  assert.equal(bound.payload.data.assurance,"aal2");return access_token;
+ }
+ try{
+  await school.seed();
+  const access=await school.bearer("admin-two","admin");
+  await fixtureApi(school,"/auth/password-change",{method:"POST",token:access,persona:"admin",body:{currentPassword:old,newPassword:next},status:204});changed=true;
+  await fixtureApi(school,"/auth/session",{token:access,status:401});
+  assert.equal((await signIn(old)).ok,false);
+  const login=await signIn(next);assert.ok(login.ok);
+  const {access_token}=await login.json() as {access_token:string};
+  const session=await fixtureApi(school,"/auth/session",{token:access_token});assert.equal(session.payload.data.assurance,"aal1");
+  const assured=await verify(access_token);
+  await fixtureApi(school,"/account/profile",{token:assured,persona:"admin"});
+ }finally{
+  try{if(changed){
+   const login=await signIn(next);assert.ok(login.ok);
+   const {access_token}=await login.json() as {access_token:string};
+   await fixtureApi(school,"/auth/session",{token:access_token});
+   const assured=await verify(access_token);
+   await fixtureApi(school,"/auth/password-change",{method:"POST",token:assured,persona:"admin",body:{currentPassword:next,newPassword:old},status:204});
+   assert.ok((await signIn(old)).ok,"synthetic admin password restored");
+  }}finally{await school.close()}
+ }
 });
