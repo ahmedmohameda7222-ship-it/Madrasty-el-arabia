@@ -65,7 +65,6 @@
 .profile-card .session-controls .header-actions { justify-content:flex-start; }
 .profile-card .session-controls button { display:flex; align-items:center; gap:8px; min-block-size:44px; }
 .profile-card .session-controls button:first-child { color:var(--coral); }
-.guardian-family-actions .group-list { margin-block-start:12px; }
 .school-nav[data-columns="5"] a { min-inline-size:0; }
 @media (max-width:390px){ .school-nav[data-columns="5"] a[aria-label="Einstellungen"] {font-size:.64rem;letter-spacing:-.02em;overflow-wrap:anywhere;} }
 

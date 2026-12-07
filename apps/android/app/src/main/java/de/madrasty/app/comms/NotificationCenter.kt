@@ -105,7 +105,7 @@ internal fun NotificationAction(model:IdentityViewModel,open:()->Unit){
     val label=if(count>0)stringResource(R.string.notices_count,count)else stringResource(R.string.notices_title)
     IconButton(onClick=open){
         BadgedBox(badge={if(count>0)Badge{Text(if(count>99)"99+" else NumberFormat.getIntegerInstance().format(count))}}){
-            Icon(painterResource(R.drawable.ic_bell),contentDescription=label)
+            Icon(painterResource(R.drawable.ic_header_bell),contentDescription=label)
         }
     }
 }

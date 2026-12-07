@@ -523,8 +523,7 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                 openStop={state.open(WorkspacePage.Stops(student=it))},
                 openNews={state.open(WorkspacePage.Publication(PublicationSection.News))},
                 openEvents={state.choose(SchoolTab.Calendar)},
-                openFamilyInvoices={state.open(WorkspacePage.Invoices())},openFamilyFinance={state.open(WorkspacePage.FinanceReport())},
-                openFamilyStops={state.open(WorkspacePage.Stops())},openOffline={state.open(WorkspacePage.OfflineAttendance)})
+                openOffline={state.open(WorkspacePage.OfflineAttendance)})
             SchoolTab.Students -> if(rights.students){
                 FamiliesScreen(model,openEnrollment={state.open(WorkspacePage.Enrollment(it))},openImport={state.open(WorkspacePage.Import())},openPayer=if(rights.billing)({state.open(WorkspacePage.FeeSettings(it))})else null,openInvoices=if(rights.invoiceViewer)({state.open(WorkspacePage.Invoices(student=it))})else null,openStops=if(rights.stopManager)({state.open(WorkspacePage.Stops(student=it))})else null)
             }
