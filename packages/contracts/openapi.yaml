@@ -3185,10 +3185,10 @@ paths:
       security: [{ webSession: [] }, { nativeBearer: [] }]
       responses:
         '200':
-          description: Unread message total across the active account's non-archived conversations
+          description: Account-scoped unread message total and archived visible conversation count
           content:
             application/json:
-              schema: {"type":"object","required":["data"],"properties":{"data":{"type":"object","required":["unread"],"properties":{"unread":{"type":"integer","minimum":0}}}}}
+              schema: {"type":"object","required":["data"],"properties":{"data":{"type":"object","required":["unread"],"properties":{"unread":{"type":"integer","minimum":0},"archivedThreads":{"type":"integer","minimum":0}}}}}
         default:
           $ref: '#/components/responses/AuthError'
   /threads:

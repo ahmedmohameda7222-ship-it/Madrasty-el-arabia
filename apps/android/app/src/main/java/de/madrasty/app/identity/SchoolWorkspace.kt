@@ -50,7 +50,7 @@ import de.madrasty.app.attendance.FamilyExcuseScreen
 import de.madrasty.app.attendance.OfflineAttendanceScreen
 import de.madrasty.app.attendance.SupervisorAttendanceScreen
 import de.madrasty.app.comms.BroadcastHub
-import de.madrasty.app.comms.ChatUnreadCount
+import de.madrasty.app.comms.ChatThreadCounts
 import de.madrasty.app.comms.NotificationAction
 import de.madrasty.app.comms.NotificationCenter
 import de.madrasty.app.comms.PushSessionBinding
@@ -384,7 +384,7 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
             Row(Modifier.fillMaxSize().safeDrawingPadding()){
                 Column(Modifier.weight(.35f).fillMaxSize().padding(12.dp)){
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(stringResource(R.string.comms_chats),style=MaterialTheme.typography.titleLarge);TextButton(onClick={state.open(WorkspacePage.Directory)}){Text("+")}}
-                    ThreadInbox(model,state.inbox,state::selectSplitThread)
+                    ThreadInbox(model,state.inbox,state::selectSplitThread,ChatThreadCounts(model,state.inbox.countRevision).archivedThreads)
                 }
                 VerticalDivider()
                 Box(Modifier.weight(.65f).fillMaxSize()){key(page.id){ThreadScreen(model,page.id,state.chatDrafts,state::openReportSource,state::back)}}
@@ -488,8 +488,9 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
 
 @Composable
 private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:SchoolNavigation,rights:SchoolRights){
+    val counts=ChatThreadCounts(model,state.inbox.countRevision)
     val inboxActive=state.tab==SchoolTab.Messages
-    SchoolShell(session.actor,state.tab,state::choose,mayManageStudents=rights.students,scrollContent=!inboxActive && state.tab != SchoolTab.Attendance,unreadMessages=ChatUnreadCount(model),profileAction={state.open(WorkspacePage.Profile)},
+    SchoolShell(session.actor,state.tab,state::choose,mayManageStudents=rights.students,scrollContent=!inboxActive && state.tab != SchoolTab.Attendance,unreadMessages=counts.unread,profileAction={state.open(WorkspacePage.Profile)},
         floatingAction={if(inboxActive)FloatingActionButton(onClick={state.open(WorkspacePage.Directory)}){
             Icon(painterResource(R.drawable.ic_comms_add),contentDescription=stringResource(R.string.comms_new_message))
         }},notificationAction={
@@ -543,7 +544,7 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                 PolishGroup { OpenPage(state,WorkspacePage.FinanceReport(),R.string.parent_finance,true) }
                 AccountPreferencesContent(model)
             } else SchoolSettings(model,session,state,rights)
-            SchoolTab.Messages -> ThreadInbox(model,state.inbox,state::openThread)
+            SchoolTab.Messages -> ThreadInbox(model,state.inbox,state::openThread,counts.archivedThreads)
         }
     }
 }

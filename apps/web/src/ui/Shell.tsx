@@ -15,7 +15,7 @@ import { AccountIcon } from "./AccountIcon";
 import { profileReturn, invoiceListReturn } from "./contextual-back";
 import { MoreBackLink } from "./MoreBackLink";
 import { SchoolLink } from "./SchoolLink";
-import { useChatUnreadCount } from "@/features/comms/useChatUnreadCount";
+import { ChatThreadCountsContext,useChatThreadCounts } from "@/features/comms/useChatUnreadCount";
 import { NotificationLink } from "@/features/comms/NotificationCenter";
 
 type Destination = "home" | "students" | "attendance" | "children" | "messages" | "calendar" | "more";
@@ -58,7 +58,8 @@ export function SchoolShell(props: {
 
 function ScopedShell({ actor, locale, children, theme = "system", selectedScope, scopePicker, secondary, mayManageStudents }: Parameters<typeof SchoolShell>[0]) {
   const text = dictionary(locale);
-  const unreadMessages=useChatUnreadCount();
+  const threadCounts=useChatThreadCounts();
+  const unreadMessages=threadCounts.unread;
   const routePathname = usePathname();
   const pathname = displayPath(routePathname,locale);
   const routeParams = useSearchParams();
@@ -200,7 +201,7 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
           {showBack && (onProfile||invoiceBack?<div className={compactBack?"shell-context-back":undefined}>{onProfile?profileBack:invoiceBack}</div>:<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&!parentFinance&&pathname.startsWith(`${root}/more/`)} className={compactBack ? "shell-context-back" : undefined} />)}
           {selectedScope && <p className="scope-label"><bdi>{selectedScope.label}</bdi>{selectedScope.detail && <> · <bdi>{selectedScope.detail}</bdi></>}</p>}
           {preserveDraftLanguage&&<div className="draft-language-action"><AppSettingsSheet locale={locale} languageOnly/></div>}
-          {children}
+          <ChatThreadCountsContext.Provider value={threadCounts}>{children}</ChatThreadCountsContext.Provider>
         </main>
       </div>
     </div>

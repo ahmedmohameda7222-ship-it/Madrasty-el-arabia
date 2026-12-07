@@ -94,13 +94,14 @@ private val caseLabels=mapOf(
 )
 // SchoolNavigation is recreated for each account/session/persona.
 internal class ThreadInboxState {
+    var countRevision by mutableStateOf(0)
     var filter by mutableStateOf("all")
     var search by mutableStateOf("")
     val list=LazyListState()
 }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(String)->Unit){
+internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(String)->Unit,archivedThreads:Int?=null){
     val version=threadRefreshVersion(poll=true)
     val scope=rememberCoroutineScope()
     var manual by remember{mutableStateOf(0)}
@@ -112,9 +113,19 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
         OutlinedTextField(value=state.search,onValueChange={state.search=it.take(120)},modifier=Modifier.fillMaxWidth(),
             singleLine=true,placeholder={Text(stringResource(R.string.chat_search_inbox))},
             leadingIcon={Icon(painterResource(R.drawable.ic_comms_search),contentDescription=null)})
-        FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-            for((filter,label) in listOf("all" to R.string.directory_all,"unread" to R.string.comms_unread,"archive" to R.string.chat_archive_filter)){
-                FilterChip(state.filter==filter,onClick={if(state.filter!=filter){state.filter=filter;scope.launch{state.list.scrollToItem(0)}}},label={Text(stringResource(label))})
+        var filtersOpen by remember{mutableStateOf(false)}
+        fun selectFilter(filter:String){if(state.filter!=filter){state.filter=filter;scope.launch{state.list.scrollToItem(0)}}}
+        val filterLabel=if(androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language=="de")"Unterhaltungen filtern" else "تصفية المحادثات"
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+            FilterChip(state.filter=="archive",onClick={selectFilter(if(state.filter=="archive")"all" else "archive")},label={Text(stringResource(R.string.chat_archive_filter)+(archivedThreads?.let{" · "+it.toString()}?:""))})
+            Box{
+                IconButton(onClick={filtersOpen=true},modifier=Modifier.semantics{contentDescription=filterLabel}){Text("⋯",style=MaterialTheme.typography.titleLarge)}
+                DropdownMenu(expanded=filtersOpen,onDismissRequest={filtersOpen=false}){
+                    for((filter,label) in listOf("all" to R.string.directory_all,"unread" to R.string.comms_unread)){
+                        DropdownMenuItem(text={Text(stringResource(label))},onClick={selectFilter(filter);filtersOpen=false})
+                    }
+                    DropdownMenuItem(text={Text(stringResource(R.string.retry))},onClick={manual++;state.countRevision++;filtersOpen=false})
+                }
             }
         }
         val term=queryTerm.takeIf(String::isNotEmpty)?.let{"&q=${Uri.encode(it)}"}.orEmpty()
@@ -131,14 +142,14 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
         }
         if(refreshError)Row(verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.generic_error),Modifier.weight(1f));TextButton(onClick={manual++}){Text(stringResource(R.string.retry))}}
         if(actionError)Text(stringResource(R.string.generic_error),color=MaterialTheme.colorScheme.error)
-        PullToRefreshBox(isRefreshing=refreshing,onRefresh={refreshing=true;manual++},modifier=Modifier.weight(1f).fillMaxWidth()){
+        PullToRefreshBox(isRefreshing=refreshing,onRefresh={refreshing=true;manual++;state.countRevision++},modifier=Modifier.weight(1f).fillMaxWidth()){
             Column(Modifier.fillMaxSize()){
                 AsyncSurface(view){page->
                     if(page.data.isEmpty())Text(stringResource(R.string.empty))
                     ThreadRows(page.data,state.list,Modifier.weight(1f),actions={thread,field,next->
                         scope.launch{
                             actionError=false
-                            try{model.schoolRequest("/threads/${thread.getString("id")}/state",JSONObject().put(field,next),"PATCH");manual++}
+                            try{model.schoolRequest("/threads/${thread.getString("id")}/state",JSONObject().put(field,next),"PATCH");manual++;state.countRevision++}
                             catch(cancelled:CancellationException){throw cancelled}
                             catch(error:HttpFailure){if(error.status in listOf(401,403,404))manual++;actionError=true}
                             catch(_:Exception){actionError=true}

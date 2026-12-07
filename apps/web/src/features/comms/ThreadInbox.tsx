@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect,useRef,useState,type FormEvent,type TouchEvent } from "react";
+import { useContext,useEffect,useRef,useState,type FormEvent,type TouchEvent } from "react";
+import { ChatThreadCountsContext } from "./useChatUnreadCount";
 import {
   caseStatus,officeCase,officeCaseInput,threadDetail,threadSummary,threadReaderState,type Locale,type ThreadReferenceView,type ThreadSummary,type ThreadContact,
 } from "@madrasty/contracts";
@@ -35,6 +36,7 @@ function title(locale:Locale,item:ThreadSummary){
 
 export function ThreadInbox({locale,thread}:{locale:Locale;thread?:string}){
   const text=copy[locale];
+  const {archivedThreads}=useContext(ChatThreadCountsContext);
   const routeParams=useSearchParams();
   const {filter:selected,search:term,archived}=readInboxContext(routeParams,filters);
   const [version,setVersion]=useState(0);
@@ -102,7 +104,7 @@ export function ThreadInbox({locale,thread}:{locale:Locale;thread?:string}){
       <input aria-label={text.search} placeholder={locale==="ar"?"ابحث عن محادثة":"Chats suchen"} type="search" disabled={!interactive} value={search} maxLength={120} onChange={(event)=>setSearch(event.target.value)}/>
     </form></div>
     <div className="inbox-filter-strip" role="group" aria-label={locale==="ar"?"تصفية المحادثات":"Unterhaltungen filtern"}>
-      <button className="plain-button" type="button" aria-pressed={archived} onClick={()=>patch({archived:!archived,filter:"all"})}>{text.archived}</button>
+      <button className="plain-button" type="button" aria-label={text.archived} aria-pressed={archived} onClick={()=>patch({archived:!archived,filter:"all"})}>{text.archived}{archivedThreads!==undefined&&<span className="notice-count" data-archive-count={archivedThreads}>{new Intl.NumberFormat(locale).format(archivedThreads)}</span>}</button>
       <details className="comms-publish-menu"><summary className="comms-icon-button" aria-label={locale==="ar"?"تصفية المحادثات":"Unterhaltungen filtern"}><Icon name="more"/></summary><div className="comms-publish-menu-items">
         {filters.map(filter=><button className="plain-button" type="button" key={filter} aria-pressed={!archived&&selected===filter} onClick={event=>{patch({filter,archived:false});event.currentTarget.closest("details")?.removeAttribute("open");}}>{filter==="unread"?(locale==="ar"?"غير مقروءة":"Ungelesen"):text.all}</button>)}
         <button type="button" className="plain-button" onClick={event=>{reload();event.currentTarget.closest("details")?.removeAttribute("open");}}>{text.refresh}</button>
