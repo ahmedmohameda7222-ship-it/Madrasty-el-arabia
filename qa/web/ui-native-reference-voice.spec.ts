@@ -70,7 +70,12 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
         Object.defineProperty(window,"__qaVoiceTrace",{value:trace,configurable:true});
         const note=(stage:string,problem:unknown)=>trace.push(stage+":"+(problem instanceof Error?problem.name+" "+problem.message:String(problem)));
         Object.defineProperty(window,"__qaControlledMic",{value:state,configurable:true});
-        Object.defineProperty(navigator.mediaDevices,"getUserMedia",{configurable:true,value:async()=>{
+        // Install on the interface prototype and retain the actual wrapper.
+        // WebKit may recreate/collect a DOM wrapper; an own expando alone can
+        // disappear and unexpectedly invoke the real headless microphone.
+        const devices=navigator.mediaDevices;
+        const controlled=async()=>{
+          trace.push("controlled microphone requested");
           try{
           const source=new AudioContext(),oscillator=source.createOscillator(),gain=source.createGain(),sink=source.createMediaStreamDestination();
           trace.push("controlled source created:"+source.state);
@@ -81,13 +86,21 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
           }
           trace.push("controlled microphone opened");return sink.stream;
           }catch(problem){note("controlled microphone",problem);throw problem;}
-        }});
+        };
+        Object.defineProperty(Object.getPrototypeOf(devices),"getUserMedia",{configurable:true,writable:true,value:controlled});
+        Object.defineProperty(devices,"getUserMedia",{configurable:true,writable:true,value:controlled});
+        Object.defineProperty(window,"__qaVoiceBoundary",{value:{devices,controlled},configurable:true});
         Object.defineProperty(window,"__qaVoiceSourceClosed",{value:()=>sourceClosing,configurable:true});
         // Trace the real browser pipeline; do not mock AudioContext/worklet behavior.
         const resume=AudioContext.prototype.resume,addModule=AudioWorklet.prototype.addModule;
         AudioContext.prototype.resume=async function(){try{await resume.call(this);trace.push("context resumed");}catch(problem){note("context resume",problem);throw problem;}};
         AudioWorklet.prototype.addModule=async function(...args:Parameters<AudioWorklet["addModule"]>){try{await addModule.apply(this,args);trace.push("worklet module loaded");}catch(problem){note("worklet module",problem);throw problem;}};
       });
+      const assertBoundary=async()=>expect(await page.evaluate(()=>{
+        const boundary=Reflect.get(window,"__qaVoiceBoundary");
+        return !!boundary&&navigator.mediaDevices.getUserMedia===boundary.controlled;
+      }),"controlled physical acquisition boundary must remain installed").toBe(true);
+      await assertBoundary();
       await mic.click();
       const recorder=composer.locator(".comms-recording-panel");
       try{await expect(recorder).toHaveAttribute("data-recording-state","recording",{timeout:30000});}catch(problem){console.error("VOICE_START_DIAGNOSTICS",await page.evaluate(()=>({trace:Reflect.get(window,"__qaVoiceTrace"),state:Reflect.get(window,"__qaControlledMic"),alert:document.querySelector(".comms-composer [role=alert]")?.textContent})));throw problem;}
@@ -122,6 +135,7 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
       if(httpsDelivery&&recipientToken){
         const prior=chatMessage.array().parse((await fixtureApi(apiSchool,root+"/messages?mediaOnly=true&limit=100",{token,persona:"guardian"})).payload.data);
         await page.evaluate(()=>Reflect.get(window,"__qaVoiceSourceClosed")());
+        await assertBoundary();
         await mic.click();
         try{await expect(recorder).toHaveAttribute("data-recording-state","recording",{timeout:30000});}catch(problem){console.error("VOICE_RESTART_DIAGNOSTICS",await page.evaluate(()=>({trace:Reflect.get(window,"__qaVoiceTrace"),state:Reflect.get(window,"__qaControlledMic"),alert:document.querySelector(".comms-composer [role=alert]")?.textContent})));throw problem;}
         await expect.poll(()=>recorder.locator(".chat-voice-wave span").count()).toBeGreaterThan(0);
