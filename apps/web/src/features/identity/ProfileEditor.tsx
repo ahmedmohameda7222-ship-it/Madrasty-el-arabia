@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useState,type FormEvent} from "react";
+import {useEffect,useRef,useState,type FormEvent} from "react";
 import Link from "next/link";
 import {useSearchParams} from "next/navigation";
 import {profileReturn} from "@/ui/contextual-back";
@@ -22,13 +22,15 @@ const optional=(f:FormData,key:string)=>String(f.get(key)??"").trim()||null;
 export function ProfileEditor({locale,initial,session}:{locale:Locale;initial:AccountProfile;session:SchoolSession}){
  const t=copy[locale],actor=useAccountScope(),command=useSchoolCommand(actor.persona);
  const returnTo=encodeURIComponent(profileReturn(locale,useSearchParams().get("returnTo")));
- const [profile,setProfile]=useState(initial),[busy,setBusy]=useState(false),[editing,setEditing]=useState<string|null>(null),[selected,setSelected]=useState<string|null>(null),[refreshKey,setRefreshKey]=useState(0);
+ const [profile,setProfile]=useState(initial),[busy,setBusy]=useState(false),[edit,setEdit]=useState<{target:string;revision:number}|null>(null),[selected,setSelected]=useState<string|null>(null),[refreshKey,setRefreshKey]=useState(0);
+ const editing=edit?.target??null;
+ const profileReadVersion=useRef(0);
  const [feedback,setFeedback]=useState<{error:boolean;message:string}>();
  const [classes,setClasses]=useState<Record<string,string>>({});
  const [assignments,setAssignments]=useState<z.infer<typeof teachingViewSchema>[]|null>(null);
  const [assignmentError,setAssignmentError]=useState(false);
  const [dirty,setDirty]=useState(false);
- function cancel(){if(busy||(dirty&&!window.confirm(t.discard)))return;setDirty(false);setEditing(null);setFeedback(undefined)}
+ function cancel(){if(busy||(dirty&&!window.confirm(t.discard)))return;setDirty(false);setEdit(null);setFeedback(undefined)}
  useEffect(()=>{
   if(!dirty&&!busy)return;
   const unload=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue=""};
@@ -39,8 +41,9 @@ export function ProfileEditor({locale,initial,session}:{locale:Locale;initial:Ac
  const headers={"X-School-Persona":actor.persona};
  useEffect(()=>{
   const controller=new AbortController();
-  requestApi("/account/profile",accountProfileSchema,{headers,signal:controller.signal}).then(({data})=>setProfile(data)).catch(error=>{
-    if(!controller.signal.aborted)setFeedback({error:true,message:error instanceof ApiResponseError?localizedError(locale,error.messageKey):dictionary(locale)["error.unavailable"]});
+  const version=++profileReadVersion.current;
+  requestApi("/account/profile",accountProfileSchema,{headers,signal:controller.signal}).then(({data})=>{if(!controller.signal.aborted&&version===profileReadVersion.current)setProfile(data)}).catch(error=>{
+    if(!controller.signal.aborted&&version===profileReadVersion.current)setFeedback({error:true,message:error instanceof ApiResponseError?localizedError(locale,error.messageKey):dictionary(locale)["error.unavailable"]});
   });
   if(actor.persona==="guardian")requestApi("/me/children?limit=100",z.array(childSummarySchema),{headers,signal:controller.signal}).then(({data})=>{
     setClasses(Object.fromEntries(data.filter(c=>c.currentClass).map(c=>[c.id,c.currentClass!.code])));
@@ -51,11 +54,12 @@ export function ProfileEditor({locale,initial,session}:{locale:Locale;initial:Ac
  async function save(event:FormEvent<HTMLFormElement>,input:(f:FormData)=>AccountProfilePatch){
   event.preventDefault();const result=accountProfilePatch.safeParse(input(new FormData(event.currentTarget)));
   if(!result.success){setFeedback({error:true,message:t.invalid});return}
+  ++profileReadVersion.current; // A pre-save read must never overwrite the confirmed save.
   setBusy(true);setFeedback(undefined);
   try{
    await command("/account/profile","PATCH",result.data,profileSavedSchema);
    const {data}=await requestApi("/account/profile",accountProfileSchema,{headers});
-   setProfile(data);setDirty(false);setEditing(null);setFeedback({error:false,message:dictionary(locale).saved});
+   setProfile(data);setDirty(false);setEdit(null);setFeedback({error:false,message:dictionary(locale).saved});
   }catch(error){setFeedback({error:true,message:error instanceof ApiResponseError?localizedError(locale,error.messageKey):dictionary(locale)["error.unavailable"]})}
   finally{setBusy(false)}
  }
@@ -67,16 +71,16 @@ export function ProfileEditor({locale,initial,session}:{locale:Locale;initial:Ac
  const birthField=(date:string|null)=><label>{t.birth}<input name="birth" type="date" min="1900-01-01" max={new Date().toISOString().slice(0,10)} defaultValue={date??""}/></label>;
  function childDetails(c:Child){return <>
   <div className="profile-section-title"><h2><bdi>{c.displayName}</bdi></h2><button className="plain-button" onClick={()=>{if(editing){cancel();return}setSelected(null)}}>{dictionary(locale).back}</button></div>
-  {editing===c.id?<form className="auth-form" onChange={()=>setDirty(true)} onSubmit={e=>void save(e,f=>({kind:"child",id:c.id,revision:c.revision,displayName:String(f.get("name")??""),birthDate:optional(f,"birth")}))}>
+  {editing===c.id?<form className="auth-form" onChange={()=>setDirty(true)} onSubmit={e=>void save(e,f=>({kind:"child",id:c.id,revision:edit!.revision,displayName:String(f.get("name")??""),birthDate:optional(f,"birth")}))}>
    <label>{t.name}<input name="name" required maxLength={200} defaultValue={c.displayName}/></label>{birthField(c.birthDate)}{buttons()}
-  </form>:<><dl>{row(t.birth,c.birthDate,true)}{row(t.age,c.age===null?null:new Intl.NumberFormat(locale).format(c.age)+" "+t.years)}{classes[c.id]&&row(t.class,classes[c.id])}</dl><button className="plain-button" onClick={()=>setEditing(c.id)}>{t.edit}</button></>}
+  </form>:<><dl>{row(t.birth,c.birthDate,true)}{row(t.age,c.age===null?null:new Intl.NumberFormat(locale).format(c.age)+" "+t.years)}{classes[c.id]&&row(t.class,classes[c.id])}</dl><button className="plain-button" onClick={()=>setEdit({target:c.id,revision:c.revision})}>{t.edit}</button></>}
  </>}
  return <div className="account-profile">
   <h1>{t.title}</h1>
   <section className="profile-identity"><AccountIcon name="profile"/><div><h2><bdi>{profile.displayName||t.missing}</bdi></h2><p>{dictionary(locale)[actor.persona]}</p></div></section>
-  <section className="auth-card profile-card"><div className="profile-section-title"><h2>{t.mine}</h2>{personal&&!editing&&<button className="plain-button" onClick={()=>{setEditing("self");setSelected(null)}}>{t.edit}</button>}</div>
+  <section className="auth-card profile-card"><div className="profile-section-title"><h2>{t.mine}</h2>{personal&&!editing&&<button className="plain-button" onClick={()=>{setEdit({target:"self",revision:personal.revision});setSelected(null)}}>{t.edit}</button>}</div>
   {editing==="self"&&personal?<form className="auth-form" onChange={()=>setDirty(true)} onSubmit={e=>void save(e,f=>{
-   const common={revision:personal.revision,displayName:String(f.get("name")??""),birthDate:optional(f,"birth"),phone:optional(f,"phone")};
+   const common={revision:edit!.revision,displayName:String(f.get("name")??""),birthDate:optional(f,"birth"),phone:optional(f,"phone")};
    return profile.guardian?{kind:"guardian",...common,emergencyAddress:optional(f,"address")}:{kind:"staff",...common,address:optional(f,"address")};
   })}>
    <label>{t.name}<input name="name" required maxLength={200} defaultValue={profile.displayName??""}/></label>
@@ -85,7 +89,7 @@ export function ProfileEditor({locale,initial,session}:{locale:Locale;initial:Ac
    <label>{t.address}<textarea name="address" rows={2} maxLength={500} defaultValue={addr??""}/></label>
    {buttons()}
   </form>:<dl>{row(t.name,profile.displayName)}{row(t.email,profile.loginEmail,true)}{row(t.birth,personal?.birthDate,true)}{row(t.phone,personal?.phone,true)}{row(t.address,addr)}</dl>}</section>
-  {profile.guardian&&editing!=="self"&&<section className="auth-card profile-card">{child?childDetails(child):<><h2>{t.children}</h2>{profile.children.length===0?<p>{dictionary(locale).empty}</p>:<ul className="group-list">{profile.children.map(c=><li key={c.id}><button className="group-row profile-child-row" onClick={()=>{setSelected(c.id);setEditing(null)}}><span><bdi>{c.displayName}</bdi>{classes[c.id]&&<small>{classes[c.id]}</small>}</span><Icon name="chevron"/></button></li>)}</ul>}</>}</section>}
+  {profile.guardian&&editing!=="self"&&<section className="auth-card profile-card">{child?childDetails(child):<><h2>{t.children}</h2>{profile.children.length===0?<p>{dictionary(locale).empty}</p>:<ul className="group-list">{profile.children.map(c=><li key={c.id}><button className="group-row profile-child-row" onClick={()=>{setSelected(c.id);setEdit(null)}}><span><bdi>{c.displayName}</bdi>{classes[c.id]&&<small>{classes[c.id]}</small>}</span><Icon name="chevron"/></button></li>)}</ul>}</>}</section>}
   {!editing&&actor.persona==="teacher"&&<section className="auth-card profile-card"><h2>{t.teaching}</h2>{assignmentError?<><p role="alert">{dictionary(locale)["error.unavailable"]}</p><button className="plain-button" onClick={()=>setRefreshKey(v=>v+1)}>{t.reload}</button></>:assignments===null?<p>{dictionary(locale).loading}</p>:assignments.length===0?<p>{t.noTeaching}</p>:<dl>{assignments.map(a=> <div className="profile-data-row" key={a.id}><dt><bdi>{locale==="ar"?a.classNameAr:a.classNameDe}</bdi></dt><dd><bdi>{(locale==="ar"?a.subjectNameAr:a.subjectNameDe)||a.classCode}</bdi></dd></div>)}</dl>}</section>}
   {!editing&&<><section className="auth-card profile-card"><h2>{t.security}</h2><div className="profile-security-links">
    <Link href={`/${locale}/account/security?action=email&returnTo=${returnTo}`} className="group-row">{t.changeEmail}<Icon name="chevron"/></Link>
@@ -94,6 +98,6 @@ export function ProfileEditor({locale,initial,session}:{locale:Locale;initial:Ac
   </div></section>
   <section className="auth-card profile-card"><SessionControls locale={locale} session={session}/></section></>}
   {feedback&&<p role={feedback.error?"alert":"status"}>{feedback.message}</p>}
-  {feedback?.error&&<button className="plain-button" onClick={()=>{if(busy||(dirty&&!window.confirm(t.discard)))return;setDirty(false);setEditing(null);setFeedback(undefined);setRefreshKey(v=>v+1)}}>{t.reload}</button>}
+  {feedback?.error&&<button className="plain-button" onClick={()=>{if(busy||(dirty&&!window.confirm(t.discard)))return;setDirty(false);setEdit(null);setFeedback(undefined);setRefreshKey(v=>v+1)}}>{t.reload}</button>}
  </div>
 }

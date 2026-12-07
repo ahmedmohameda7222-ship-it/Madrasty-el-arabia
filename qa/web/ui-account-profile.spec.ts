@@ -221,12 +221,13 @@ test("a delayed profile refresh cannot silently replace the revision of an open 
    {name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},
    {name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:randomBytes(32).toString("hex"),url:localOrigin,httpOnly:false,secure:performanceProduction,sameSite:"Lax"}
   ]);
-  let first=true;
+  // Strict Mode can abort the first effect and start another GET. Gate every
+  // pending profile read until the other writer commits, not just the first.
   await page.route("**/api/v1/account/profile",async route=>{
-   if(first&&route.request().method()==="GET"){first=false;intercepted();await gate}
+   if(route.request().method()==="GET"){intercepted();await gate}
    await route.continue();
   });
-  await page.goto("/de/account/profile");
+  await page.goto("/de/account/profile",{waitUntil:"domcontentloaded"});
   await requested;
   const profile=page.locator(".account-profile");
   await profile.getByRole("button",{name:"Bearbeiten",exact:true}).first().click();
