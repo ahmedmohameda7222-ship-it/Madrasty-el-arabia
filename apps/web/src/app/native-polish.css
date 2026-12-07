@@ -519,3 +519,14 @@
 .comms-hub .inbox-filter-strip>button{display:flex;align-items:center;justify-content:space-between;padding-inline:12px}
 .comms-row-menu{opacity:0}
 .comms-row-main:hover .comms-row-menu,.comms-row-main:focus-within .comms-row-menu,.comms-row-menu[aria-expanded="true"]{opacity:1}
+
+.attendance-summary{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--card);border-radius:16px;padding:12px}
+.attendance-ring{flex:none;width:108px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center}
+.attendance-ring>div{width:82%;aspect-ratio:1;border-radius:50%;background:var(--card);display:grid;align-content:center;justify-items:center}
+.attendance-ring strong{font-size:1.45rem;font-variant-numeric:tabular-nums}
+.attendance-ring small{font-size:.72rem;color:var(--muted)}
+.attendance-summary-counts{flex:1;min-width:135px;display:grid;gap:2px}
+.attendance-summary-counts button{min-height:44px;display:flex;align-items:center;gap:6px;border:0;background:transparent;color:inherit;text-align:start;padding:4px;font:inherit;font-size:.82rem}
+.attendance-summary-counts button[aria-pressed=true]{background:var(--inset);border-radius:10px;font-weight:650}
+.attendance-summary-counts button strong{margin-inline-start:auto}
+.attendance-dot{flex:none;width:9px;height:9px;border-radius:50%}

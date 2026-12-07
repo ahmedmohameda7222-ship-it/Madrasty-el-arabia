@@ -63,6 +63,12 @@ test("an online guardian excuse locks their pupil, bulk marking skips it, and co
       body: { approvalRevision: final.approvalRevision, expectedRows: final.rows.map(({ id, revision }) => ({ rowId: id, revision })) },
     });
     assert.equal(attendanceSheetSchema.parse(approved.payload.data).state, "approved");
+    const history=await fixtureApi(school,`/children/${ids.ahmed}/attendance?from=${clock.day}&to=${clock.day}&limit=1`,{token:guardian});
+    assert.equal(history.payload.data.summary.late,1);
+    assert.equal(history.payload.data.summary.present,0);
+    const filtered=await fixtureApi(school,`/children/${ids.ahmed}/attendance?from=${clock.day}&to=${clock.day}&status=present`,{token:guardian});
+    assert.equal(filtered.payload.data.entries.length,0);
+    assert.equal(filtered.payload.data.summary.late,1);
     const queueAfter = await fixtureApi(school, queuePath, {token:admin,persona:"admin"});
     assert.ok(!queueAfter.payload.data.items.some((entry: {id:string})=>entry.id===sheet.id));
     console.info("Attendance confirmation request", arrival.trace);

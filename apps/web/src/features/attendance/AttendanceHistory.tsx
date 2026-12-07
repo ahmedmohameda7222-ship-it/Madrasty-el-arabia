@@ -60,12 +60,14 @@ export function AttendanceHistory({locale,childId,classId,rowId}:{
   const [draft,setDraft]=useState(()=>readAttendanceHistoryFilters(routeParams));
   const [filter,setFilter]=useState(()=>readAttendanceHistoryFilters(routeParams));
   const [validation,setValidation]=useState("");
+  const [period,setPeriod]=useState(()=>routeParams.get("period")==="all"?"all":draft.from||draft.to?"custom":"current_month");
   const guardian=persona==="guardian";
   const teacher=persona==="teacher";
   const [refresh,setRefresh]=useState(0);
   useEffect(()=>{
     const restored=readAttendanceHistoryFilters(routeParams);
     setDraft(restored);setFilter(restored);
+    setPeriod(routeParams.get("period")==="all"?"all":restored.from||restored.to?(routeParams.get("period")==="month"?"month":"custom"):"current_month");
   },[routeParams]);
   const childOptions=useTimetableRead(guardian?"/me/children?limit=100":null,childrenSchema,refresh);
   useEffect(()=>{
@@ -76,11 +78,19 @@ export function AttendanceHistory({locale,childId,classId,rowId}:{
   const params=new URLSearchParams({limit:"30"});
   if(filter.from)params.set("from",filter.from);
   if(filter.to)params.set("to",filter.to);
-  if(!guardian&&filter.status)params.set("status",filter.status);
+  if(filter.status)params.set("status",filter.status);
+  if(guardian&&period==="current_month")params.set("period","current_month");
   if(!guardian&&classId)params.set("classId",classId);
   const childScope=useAuthorizedGuardianChild(childOptions.value?.data,childId,guardian);
   const selectedChild=childScope.selected;
   const current=selectedChild?.id;
+  function applyGuardian(next:Filters,mode=period){
+    setDraft(next);setPeriod(mode);
+    if(!staffAttendanceQuery.safeParse({from:next.from||undefined,to:next.to||undefined,status:next.status||undefined}).success){setValidation(dictionary(locale)["error.validation"]);return;}
+    setValidation("");setFilter(next);
+    const query=writeAttendanceHistoryFilters(new URLSearchParams(routeParams.toString()),next);
+    query.set("period",mode);window.history.replaceState(null,"",window.location.pathname+"?"+query+window.location.hash);
+  }
 
   return <>
     <h1>{text.title}</h1>
@@ -88,7 +98,7 @@ export function AttendanceHistory({locale,childId,classId,rowId}:{
     {row&&teacher?<><button className="plain-button" onClick={()=>setRow(undefined)}>{text.back}</button>
       <RecordHistory key={row} locale={locale} id={row} revision={refresh} />
     </>:<>
-      <form className={guardian ? "auth-card auth-form guardian-learning-form guardian-attendance-filters" : "auth-card auth-form"} onSubmit={(event)=>{
+      <form className={guardian ? "auth-form guardian-attendance-filters" : "auth-card auth-form"} onSubmit={(event)=>{
         event.preventDefault();
         const query=staffAttendanceQuery.safeParse({from:draft.from||undefined,to:draft.to||undefined,status:draft.status||undefined});
         if(query.success){
@@ -99,16 +109,31 @@ export function AttendanceHistory({locale,childId,classId,rowId}:{
         else setValidation(dictionary(locale)["error.validation"]);
       }}>
         {guardian&&<TimetableRead locale={locale} result={childOptions}>{(values)=>values.length?<div className="guardian-inline-scope"><GuardianChildMenu locale={locale} choices={values} selected={selectedChild} onSelect={childScope.choose}/></div>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</TimetableRead>}
-        <label>{text.from}<input type="date" value={draft.from} onChange={(event)=>setDraft({...draft,from:event.target.value})}/></label>
-        <label>{text.to}<input type="date" value={draft.to} onChange={(event)=>setDraft({...draft,to:event.target.value})}/></label>
+        {guardian&&<label>{locale==="ar"?"الفترة":"Zeitraum"}<select value={period} onChange={event=>{
+          const mode=event.target.value;applyGuardian({...draft,from:"",to:""},mode);
+        }}>
+          <option value="current_month">{locale==="ar"?"هذا الشهر":"Dieser Monat"}</option>
+          <option value="month">{locale==="ar"?"اختيار شهر":"Monat wählen"}</option>
+          <option value="all">{locale==="ar"?"الكل":"Alle"}</option>
+          <option value="custom">{locale==="ar"?"فترة مخصصة":"Benutzerdefiniert"}</option>
+        </select></label>}
+        {guardian&&period==="month"&&<label>{locale==="ar"?"الشهر":"Monat"}<input type="month" value={draft.from.slice(0,7)} onChange={event=>{
+          const month=event.target.value;if(!/^\d{4}-\d{2}$/.test(month))return;
+          const [year,m]=month.split("-").map(Number);const last=new Date(Date.UTC(year,m,0)).getUTCDate();
+          applyGuardian({...draft,from:month+"-01",to:month+"-"+String(last).padStart(2,"0")},"month");
+        }}/></label>}
+        {(!guardian||period==="custom")&&<>
+          <label>{text.from}<input type="date" value={draft.from} onChange={(event)=>guardian?applyGuardian({...draft,from:event.target.value}):setDraft({...draft,from:event.target.value})}/></label>
+          <label>{text.to}<input type="date" value={draft.to} onChange={(event)=>guardian?applyGuardian({...draft,to:event.target.value}):setDraft({...draft,to:event.target.value})}/></label>
+        </>}
         {!guardian&&<label>{text.status}<select value={draft.status} onChange={(event)=>setDraft({...draft,status:event.target.value})}>
           <option value="">{text.all}</option>
           {[...attendanceStatus.options,"cancelled" as const].map((option)=><option key={option} value={option}>{text[option]}</option>)}
         </select></label>}
-        <button className="plain-button" type="submit">{text.filter}</button>
+        {!guardian&&<button className="plain-button" type="submit">{text.filter}</button>}
         {validation&&<p role="alert">{validation}</p>}
       </form>
-      {(!guardian||current)&&<HistoryRows key={current??persona} locale={locale} child={current} params={params.toString()} refresh={refresh} open={teacher?setRow:undefined}/>}
+      {(!guardian||current)&&<HistoryRows key={current??persona} locale={locale} child={current} params={params.toString()} refresh={refresh} open={teacher?setRow:undefined} selectedStatus={filter.status} changeStatus={guardian?(status)=>applyGuardian({...draft,status}):undefined}/>}
     </>}
   </>;
 }
@@ -117,8 +142,9 @@ type HistoryPage={
   entries:ApprovedAttendanceEntry[];
   ownPreliminary: ReturnType<typeof familyAttendanceHistory.parse>["ownPreliminary"];
   cursor?:string;
+  summary?:ReturnType<typeof familyAttendanceHistory.parse>["summary"];
 };
-function HistoryRows({locale,child,params,refresh,open}:{locale:Locale;child?:string;params:string;refresh:number;open?:(id:string)=>void}){
+function HistoryRows({locale,child,params,refresh,open,selectedStatus,changeStatus}:{locale:Locale;child?:string;params:string;refresh:number;open?:(id:string)=>void;selectedStatus:string;changeStatus?:(status:string)=>void}){
   const text=copy[locale],{persona}=useAccountScope();
   const path=child?`/children/${child}/attendance?${params}` as const:`/attendance/history?${params}` as const;
   const [result,setResult]=useState<{path:string;page?:HistoryPage;error?:unknown}>();
@@ -150,7 +176,7 @@ function HistoryRows({locale,child,params,refresh,open}:{locale:Locale;child?:st
     setLoading(true);setFailure("");
     try{
       const page=await request(`${path}&cursor=${encodeURIComponent(before.cursor)}`);
-      setResult((old)=>old?.page===before?{path,page:{...page,entries:[...before.entries,...page.entries]}}:old);
+      setResult((old)=>old?.page===before?{path,page:{...page,summary:before.summary,entries:[...before.entries,...page.entries]}}:old);
     }catch(error){
       if(affected(error))setResult({path,error});
       else setFailure(message(locale,error));
@@ -160,6 +186,7 @@ function HistoryRows({locale,child,params,refresh,open}:{locale:Locale;child?:st
   return <AsyncSurface locale={locale} state={known?.error
     ? affected(known.error)?{kind:"forbidden"}:{kind:"error",message:message(locale,known.error),retry:()=>setAttempt((count)=>count+1)}
     : page?{kind:"ready",content:<>
+      {child&&page.summary&&changeStatus&&<AttendanceSummary locale={locale} summary={page.summary} selected={selectedStatus} change={changeStatus}/>}
       {child&&page.ownPreliminary.length>0&&<section className="auth-card">
         <h2>{text.preliminary}</h2>
         <ul className="group-list">{page.ownPreliminary.map((entry)=><li className="group-row" key={entry.id}>
@@ -170,10 +197,11 @@ function HistoryRows({locale,child,params,refresh,open}:{locale:Locale;child?:st
       <section className={child ? "auth-card guardian-attendance-history" : "auth-card"}>
         {!page.entries.length&&<p>{text.empty}</p>}
         {page.entries.length > 0 && <ul className="group-list">{page.entries.map((entry)=><li className="timetable-day" key={entry.id}>
-          <bdi dir="ltr">{entry.schoolDate}</bdi> · <bdi>{locale==="ar"?entry.classNameAr:entry.classNameDe}</bdi>
+          {(entry.schoolDate.slice(0,7)!==page.entries[page.entries.indexOf(entry)-1]?.schoolDate.slice(0,7))&&child&&<h3>{new Intl.DateTimeFormat(locale,{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(entry.schoolDate+"T12:00:00Z"))}</h3>}
+          <bdi>{new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeZone:"UTC"}).format(new Date(entry.schoolDate+"T12:00:00Z"))}</bdi>{(!child||entry.classId!==page.entries[page.entries.indexOf(entry)-1]?.classId)&&<> · <bdi>{locale==="ar"?entry.classNameAr:entry.classNameDe}</bdi></>}
           {!child&&<p><bdi>{entry.studentName}</bdi> · <bdi dir="ltr">{entry.studentNumber}</bdi></p>}
           <p>{entry.status?text[entry.status]:text.cancelled}</p>
-          {child&&(entry.status==="absent_excused"||entry.status==="absent_unexcused")&&<StartConversation locale={locale}
+          {child&&entry.status==="absent_unexcused"&&<StartConversation locale={locale}
             target={{kind:"office",id:"student_affairs"}} context={{kind:"attendance",id:entry.id}}/>}
           {open&&<button className="plain-button" onClick={()=>open(entry.id)}>{text.detail}</button>}
         </li>)}</ul>}
@@ -181,6 +209,25 @@ function HistoryRows({locale,child,params,refresh,open}:{locale:Locale;child?:st
         {failure&&<p role="alert">{failure}</p>}
       </section>
     </>}: {kind:"initialLoading"}}/>;
+}
+
+function AttendanceSummary({locale,summary,selected,change}:{locale:Locale;summary:NonNullable<HistoryPage["summary"]>;selected:string;change:(status:string)=>void}){
+  const statuses=["present","late","absent_excused","absent_unexcused"] as const;
+  const total=statuses.reduce((sum,key)=>sum+summary[key],0);
+  const ratio=total?(summary.present+summary.late)/total:0;
+  let start=0;
+  const colors=["#25834a","#b7791f","#3475bb","#b84646"];
+  const segments=statuses.map((key,i)=>{const end=start+(total?summary[key]/total*100:0);const part=colors[i]+" "+start+"% "+end+"%";start=end;return part;});
+  return <section className="attendance-summary">
+    <div className="attendance-ring" style={{background:total?"conic-gradient("+segments.join(",")+")":"var(--inset)"}}>
+      <div><strong>{total?new Intl.NumberFormat(locale,{style:"percent",maximumFractionDigits:0}).format(ratio):"–"}</strong><small>{locale==="ar"?"الحضور":"Anwesenheit"}</small></div>
+    </div>
+    <div className="attendance-summary-counts">
+      {statuses.map((status,i)=><button type="button" key={status} aria-pressed={selected===status} onClick={()=>change(selected===status?"":status)}><span className="attendance-dot" style={{background:colors[i]}} aria-hidden="true"/><span>{copy[locale][status]}</span><strong>{new Intl.NumberFormat(locale).format(summary[status])}</strong></button>)}
+      <button type="button" aria-pressed={!selected} onClick={()=>change("")}>{copy[locale].all}</button>
+    </div>
+    {!total&&<p>{copy[locale].empty}</p>}
+  </section>;
 }
 
 export function RecordHistory({locale,id,revision=0}:{locale:Locale;id:string;revision?:number}){

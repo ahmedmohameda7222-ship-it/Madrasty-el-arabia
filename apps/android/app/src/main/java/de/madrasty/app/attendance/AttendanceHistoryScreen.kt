@@ -4,6 +4,15 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -75,7 +84,7 @@ private data class HistoryFilters(val from:String="",val to:String="",val status
         if(classId!=null)add("classId=$classId")
     }.joinToString("&")
 }
-private data class HistoryItems(val entries:List<JSONObject>,val preliminary:List<JSONObject>)
+private data class HistoryItems(val entries:List<JSONObject>,val preliminary:List<JSONObject>,val summary:JSONObject?=null)
 
 /** Administrators may see only teacher-approved attendance summaries.
  * The teacher editing workspace and pending-sheet endpoints are never mounted here. */
@@ -178,15 +187,30 @@ private fun AttendanceHistoryList(model:IdentityViewModel,child:String?,classId:
     val date=initialDate?.takeIf(::timetableDate).orEmpty()
     var draft by remember(date){mutableStateOf(HistoryFilters(from=date,to=date))}
     var active by remember(date){mutableStateOf(HistoryFilters(from=date,to=date))}
-    val path=(if(child==null)"/attendance/history" else "/children/$child/attendance")+"?"+active.query(classId)
+    var period by remember(date){mutableStateOf(if(child!=null&&date.isEmpty())"current_month" else "custom")}
+    val path=(if(child==null)"/attendance/history" else "/children/$child/attendance")+"?"+active.query(classId)+(if(child!=null&&period=="current_month")"&period=current_month" else "")
     var retry by remember{mutableStateOf(0)}
     var state by remember(path,model.attendanceNetworkRevision){
         mutableStateOf<AsyncState<WirePage<HistoryItems>>>(AsyncState.InitialLoading())
     }
     LaunchedEffect(path,retry,model.attendanceNetworkRevision){state=loadAccountSurface({retry++}){historyPage(model,path,child!=null)}}
     if (child != null) {
-        PolishDateField(R.string.history_from, draft.from) { draft = draft.copy(from = it) }
-        PolishDateField(R.string.history_to, draft.to) { draft = draft.copy(to = it) }
+        val german=LocalConfiguration.current.locales[0].language=="de"
+        var menu by remember{mutableStateOf(false)}
+        val modes=listOf("current_month" to if(german)"Dieser Monat" else "هذا الشهر","month" to if(german)"Monat wählen" else "اختيار شهر","all" to if(german)"Alle" else "الكل","custom" to if(german)"Benutzerdefiniert" else "فترة مخصصة")
+        Box{
+            TextButton(onClick={menu=true}){Text(modes.first{it.first==period}.second+" ⌄")}
+            androidx.compose.material3.DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
+                modes.forEach{(mode,label)->androidx.compose.material3.DropdownMenuItem(text={Text(label)},onClick={period=mode;draft=HistoryFilters(status=draft.status);active=draft;menu=false})}
+            }
+        }
+        if(period=="month")PolishDateField(R.string.history_from,draft.from){value->
+            if(timetableDate(value)){val month=java.time.YearMonth.from(java.time.LocalDate.parse(value));draft=draft.copy(from=month.atDay(1).toString(),to=month.atEndOfMonth().toString());active=draft}
+        }
+        if(period=="custom"){
+            PolishDateField(R.string.history_from,draft.from){draft=draft.copy(from=it);if(draft.valid)active=draft}
+            PolishDateField(R.string.history_to,draft.to){draft=draft.copy(to=it);if(draft.valid)active=draft}
+        }
     } else {
         Field(R.string.history_from,draft.from){draft=draft.copy(from=it.take(10))}
         Field(R.string.history_to,draft.to){draft=draft.copy(to=it.take(10))}
@@ -197,9 +221,10 @@ private fun AttendanceHistoryList(model:IdentityViewModel,child:String?,classId:
             FilterChip(draft.status==status,{draft=draft.copy(status=status)},label={Text(stringResource(label))})
         }
     }
-    TextButton(enabled=draft.valid,onClick={active=draft;retry++}){Text(stringResource(R.string.history_filter))}
+    if(child==null)TextButton(enabled=draft.valid,onClick={active=draft;retry++}){Text(stringResource(R.string.history_filter))}
     val language=LocalConfiguration.current.locales[0].language
     AsyncSurface(state){page->
+        if(child!=null)page.data.summary?.let{summary->FamilyAttendanceSummary(summary,active.status){status->draft=draft.copy(status=status);active=active.copy(status=status)}}
         if(page.data.preliminary.isNotEmpty()){
             Text(stringResource(R.string.history_preliminary),style=MaterialTheme.typography.titleMedium)
             page.data.preliminary.forEach{item->
@@ -208,16 +233,22 @@ private fun AttendanceHistoryList(model:IdentityViewModel,child:String?,classId:
             }
         }
         if(page.data.entries.isEmpty())Text(stringResource(R.string.history_no_approved))
-        page.data.entries.forEach{value->
+        page.data.entries.forEachIndexed{index,value->
+            val date=value.getString("schoolDate")
+            val local=java.time.LocalDate.parse(date)
+            val formatter=java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(java.util.Locale.forLanguageTag(language))
+            if(child!=null&&page.data.entries.getOrNull(index-1)?.getString("schoolDate")?.take(7)!=date.take(7)){
+                Text(local.format(java.time.format.DateTimeFormatter.ofPattern("LLLL yyyy",java.util.Locale.forLanguageTag(language))),style=MaterialTheme.typography.titleLarge)
+            }
             HorizontalDivider()
-            val title=isolate(value.getString("studentName"))+" · "+isolate(value.getString("schoolDate"))
+            val title=(if(child==null)isolate(value.getString("studentName"))+" · " else "")+local.format(formatter)
             val schoolClass=isolate(value.getString("classCode"))+" · "+
                 isolate(value.getString(if(language=="de")"classNameDe" else "classNameAr"))
             val status=if(value.getBoolean("cancelled"))"cancelled" else value.optString("status")
             Text(title,style=MaterialTheme.typography.titleMedium)
-            Text(schoolClass)
+            if(child==null||page.data.entries.getOrNull(index-1)?.getString("classId")!=value.getString("classId"))Text(schoolClass)
             Text(stringResource(historyStatuses[status]?:R.string.attendance_unmarked))
-            if(child!=null&&status in setOf("absent_excused","absent_unexcused")){
+            if(child!=null&&status=="absent_unexcused"){
                 StartConversation(model,"office","student_affairs","attendance",value.getString("id"),R.string.conversation_attendance,openThread)
             }
             openRow?.let{open->TextButton(onClick={open(value.getString("id"))}){Text(stringResource(R.string.history_detail))}}
@@ -227,7 +258,7 @@ private fun AttendanceHistoryList(model:IdentityViewModel,child:String?,classId:
                 try{
                     val more=historyPage(model,"$path&cursor=${Uri.encode(cursor)}",child!=null)
                     if((state as? AsyncState.Ready)?.content==page){
-                        state=AsyncState.Ready(WirePage(HistoryItems(page.data.entries+more.data.entries,page.data.preliminary),more.nextCursor))
+                        state=AsyncState.Ready(WirePage(HistoryItems(page.data.entries+more.data.entries,page.data.preliminary,page.data.summary),more.nextCursor))
                     }
                 }catch(error:HttpFailure){
                     if(error.status in listOf(401,403,404))state=AsyncState.Forbidden()
@@ -238,9 +269,43 @@ private fun AttendanceHistoryList(model:IdentityViewModel,child:String?,classId:
     }
 }
 
+@Composable
+private fun FamilyAttendanceSummary(summary:JSONObject,selected:String,change:(String)->Unit){
+    val keys=listOf("present","late","absent_excused","absent_unexcused")
+    val counts=keys.map{summary.optInt(it)}
+    val total=counts.sum()
+    val colors=listOf(Color(0xFF25834A),Color(0xFFB7791F),Color(0xFF3475BB),Color(0xFFB84646))
+    val neutral=MaterialTheme.colorScheme.surfaceVariant
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+        Box(Modifier.size(100.dp),contentAlignment=Alignment.Center){
+            Canvas(Modifier.size(96.dp)){
+                if(total==0)drawArc(neutral,0f,360f,false,style=Stroke(9.dp.toPx()))
+                else {var start=-90f;counts.forEachIndexed{index,count->
+                    val sweep=360f*count/total
+                    if(sweep>0)drawArc(colors[index],start,sweep,false,style=Stroke(9.dp.toPx()))
+                    start+=sweep
+                }}
+            }
+            Column(horizontalAlignment=Alignment.CenterHorizontally){
+                Text(if(total>0)java.text.NumberFormat.getPercentInstance().format((counts[0]+counts[1]).toDouble()/total) else "–",style=MaterialTheme.typography.titleLarge)
+                Text(if(LocalConfiguration.current.locales[0].language=="de")"Anwesenheit" else "الحضور",style=MaterialTheme.typography.labelSmall)
+            }
+        }
+        Column(Modifier.weight(1f)){
+            keys.forEachIndexed{index,status->
+                TextButton(onClick={change(if(selected==status)"" else status)}){
+                    Text("●",color=colors[index]);Text("  "+stringResource(historyStatuses.getValue(status))+" · "+counts[index]+if(selected==status)" ✓" else "")
+                }
+            }
+            TextButton(onClick={change("")}){Text(stringResource(R.string.history_all)+if(selected.isEmpty())" ✓" else "")}
+        }
+    }
+    if(total==0)Text(stringResource(R.string.history_no_approved))
+}
+
 private suspend fun historyPage(model:IdentityViewModel,path:String,guardian:Boolean)=decodeData(model.schoolRequest(path)){data->
     if(!guardian)HistoryItems((data as JSONArray).historyObjects(),emptyList())
-    else (data as JSONObject).let{HistoryItems(it.getJSONArray("entries").historyObjects(),it.getJSONArray("ownPreliminary").historyObjects())}
+    else (data as JSONObject).let{HistoryItems(it.getJSONArray("entries").historyObjects(),it.getJSONArray("ownPreliminary").historyObjects(),it.optJSONObject("summary"))}
 }
 
 private enum class HistoryEdit{Correction,CancelDay}

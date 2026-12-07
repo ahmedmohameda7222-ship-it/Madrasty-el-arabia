@@ -8,7 +8,7 @@ const ranges = pageQuerySchema.extend({
 function ordered(value:{from?:string;to?:string}) {
   return !value.from||!value.to||value.from<=value.to;
 }
-export const childAttendanceQuery = ranges.refine(ordered,{path:["to"]});
+export const childAttendanceQuery = ranges.extend({period:z.literal("current_month").optional(),status:attendanceStatus.optional()}).refine(value=>ordered(value)&&(!value.period||(!value.from&&!value.to)),{path:["to"]});
 export const staffAttendanceQuery = ranges.extend({
   classId:z.uuid().optional(),status:z.union([attendanceStatus,z.literal("cancelled")]).optional(),
 }).refine(ordered,{path:["to"]});
@@ -17,7 +17,9 @@ export const approvedAttendanceEntry = z.object({
   classCode:z.string(),classNameAr:z.string(),classNameDe:z.string(),schoolDate:schoolDateSchema,
   status:attendanceStatus.nullable(),revision:revisionSchema,cancelled:z.boolean(),
 });
+export const familyAttendanceSummary=z.object({schoolDate:schoolDateSchema,present:z.int().nonnegative(),late:z.int().nonnegative(),absent_unexcused:z.int().nonnegative(),absent_excused:z.int().nonnegative()});
 export const familyAttendanceHistory = z.object({
+  summary:familyAttendanceSummary.optional(),
   entries:approvedAttendanceEntry.array(),
   ownPreliminary:z.object({id:z.uuid(),schoolDate:schoolDateSchema,submittedAt:z.iso.datetime()}).array(),
 });
