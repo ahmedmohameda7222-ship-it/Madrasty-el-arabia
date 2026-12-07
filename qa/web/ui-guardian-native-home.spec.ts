@@ -53,7 +53,7 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
       await actions.last().scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${directory}/children-final-row-${stage}.png`, animations: "disabled" });
     }
-    expect(greeting).toBe("Hallo");
+    expect(greeting).toMatch(/^(Guten Morgen|Guten Tag|Guten Abend)(, .+)?$/);
     const links = await actions.evaluateAll(nodes => nodes.map(node => (node as HTMLAnchorElement).href));
     const expected = [
       ...["timetable", "reports", "exams", "evaluations", "homework", "academics", "curriculum"].map(
@@ -106,7 +106,7 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
     profilePage.on("framenavigated",f=>{if(f===profilePage.mainFrame())profileStamp(`frame ${new URL(f.url()).pathname}`);});
     profilePage.on("websocket",socket=>{if(!socket.url().includes("hmr"))return;socket.on("framereceived",({payload})=>{try{const m=JSON.parse(typeof payload==="string"?payload:payload.toString());const event=m.action??m.type;if(["building","built","sync","reloadPage","serverComponentChanges","serverOnlyChanges","clientChanges"].includes(event))profileStamp("HMR "+event);}catch{}});});
     try{
-      if(!performanceProduction){await profilePage.goto("/de/school/home");await expect(profilePage.getByRole("heading",{name:"Hallo",exact:true})).toBeVisible();}
+      if(!performanceProduction){await profilePage.goto("/de/school/home");await expect(profilePage.getByRole("heading",{name:/^(Guten Morgen|Guten Tag|Guten Abend)(, .+)?$/})).toBeVisible();}
       await profilePage.goto("/de/account/profile");
       await expect(profilePage.locator(".account-profile .profile-data-row").first()).toBeVisible();
       const profileBack=profilePage.locator(".school-header-context .more-back-link");
@@ -120,7 +120,7 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
       profileStamp("click Profile Back");
       await profileBack.click();
       await expect(profilePage).toHaveURL(/\/de\/school\/home$/,{timeout:performanceProduction?5000:20000});
-      await expect(profilePage.getByRole("heading",{name:"Hallo",exact:true})).toBeVisible();
+      await expect(profilePage.getByRole("heading",{name:/^(Guten Morgen|Guten Tag|Guten Abend)(, .+)?$/})).toBeVisible();
     }finally{console.log("Direct Profile Back diagnostics",profileTrace);await profilePage.close();}
   } finally {
     console.log("Guardian navigation diagnostics",trace);

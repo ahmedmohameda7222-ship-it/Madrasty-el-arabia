@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { schoolDateSchema, type Locale } from "@madrasty/contracts";
 import { z } from "zod";
 import { SchoolHome } from "@/features/school/SchoolHome";
+import { HomeGreeting } from "@/features/school/HomeGreeting";
 import { schoolProfile } from "@/server/identity/profile";
 import { webSchoolSession } from "@/server/identity/web-session";
 import { schoolMenuAccess, schoolMenuKeys } from "@/server/access/capabilities";
@@ -46,19 +47,11 @@ export default async function SchoolPage({ params, searchParams }: {
   if (tab === "students" && !families) notFound();
   const familyAccess = families ? [billing, finance, posting, attendance, academic, stopManager] : [false,false,false,false,false,false];
   const welcome=tab==="home"?await schoolProfile(session).catch(()=>null):null;
-  const greeting = locale === "ar" ? "مرحبًا" : "Hallo";
   const guardianSettings=tab==="more"&&session.activePersona==="guardian"?await schoolPreferences(session,locale):null;
   const groupedMenu = session.activePersona !== "admin";
   return (
     <>
-      {tab === "home" ? session.activePersona === "admin" ? (
-        <h1>{greeting}{welcome?.displayName && <>{locale === "ar" ? "، " : ", "}<bdi>{welcome.displayName}</bdi></>}</h1>
-      ) : (
-        <header className="mobile-role-greeting">
-          <h1>{greeting}</h1>
-          {welcome?.displayName && <p><bdi>{welcome.displayName}</bdi></p>}
-        </header>
-      ) : tab !== "messages" && tab !== "students" && (
+      {tab === "home" ? <HomeGreeting locale={locale} name={welcome?.displayName} /> : tab !== "messages" && tab !== "students" && (
         <h1>{tab === "calendar" ? (locale === "ar" ? "التقويم" : "Kalender") : guardianSettings?(locale==="ar"?"الإعدادات":"Einstellungen"):text[tab as Exclude<Tab, "calendar">]}</h1>
       )}
       {tab==="messages"&&<CommunicationHub locale={locale} thread={z.uuid().safeParse(search.thread).data} section={search.section}/>}

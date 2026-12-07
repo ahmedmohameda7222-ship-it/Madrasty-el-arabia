@@ -470,3 +470,6 @@
 .guardian-child-choice > span { display: grid; min-inline-size: 0; gap: 4px; overflow-wrap: anywhere; }
 .guardian-child-choice[aria-pressed="true"] { background: var(--inset); font-weight: 600; }
 .guardian-home-scope > button[aria-pressed="true"] { font-weight: 700; }
+
+/* Approved single-flow Start greeting. Keep long, mixed-direction names readable. */
+.home-timed-greeting { overflow-wrap: anywhere; min-inline-size: 0; }

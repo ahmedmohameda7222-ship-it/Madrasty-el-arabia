@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="profile_greeting_morning">Guten Morgen</string>
+    <string name="profile_greeting_day">Guten Tag</string>
+    <string name="profile_greeting_evening">Guten Abend</string>
+    <string name="profile_greeting_with_name">%1$s, %2$s</string>
     <string name="profile_title">Profil</string>
     <string name="profile_welcome">Hallo</string>
     <string name="profile_welcome_name">Hallo, %1$s</string>
