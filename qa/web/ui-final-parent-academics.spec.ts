@@ -2,7 +2,7 @@ import {devices,expect,test,type Page} from "@playwright/test";
 import {schoolFixtures} from "../fixtures/school";
 import {localOrigin} from "../support/target";
 import {fixtureApi} from "../support/api";
-import {schoolClock as clock} from "../fixtures/clock";
+import {schoolClock as clock,curriculumFixtureDay} from "../fixtures/clock";
 import {curriculumOffering} from "../../packages/contracts/src/academics/curriculum";
 import {familyAttendanceHistory} from "../../packages/contracts/src/attendance/history";
 
@@ -69,15 +69,17 @@ test("populated parent academic screens preserve actual results and dated rooms"
       page=await open("/de/school/more/timetable?child="+child);
       const date=page.getByLabel("Woche mit Datum");
       await expect(date).toBeVisible({timeout:30000});
-      await date.fill(clock.day);
+      await date.fill(curriculumFixtureDay);
       const week=page.getByRole("region",{name:"Wochenplan"});
       await expect(week).toContainText("QA_CURRICULUM",{timeout:30000});
       await expect(week).toContainText("09:15");
       await expect(week.getByRole("group",{name:"Wochentage"}).getByRole("button")).toHaveCount(7);
       await page.getByRole("button",{name:"Nächste Woche"}).click();
-      await expect(date).not.toHaveValue(clock.day);
-      await page.getByRole("button",{name:"Diese Woche"}).click();
+      await expect(date).not.toHaveValue(curriculumFixtureDay);
+      await page.getByRole("button",{name:"Vorherige Woche"}).click();
       await expect(week).toContainText("QA_CURRICULUM");
+      await page.getByRole("button",{name:"Diese Woche"}).click();
+      await expect(date).toHaveValue(clock.weekOf);
       await narrow(page);await page.close();
     }finally{await context.close();}
   }finally{await school.close();}

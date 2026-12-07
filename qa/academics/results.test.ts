@@ -91,12 +91,33 @@ test("exam announcements and published scores are separate, and a family cannot 
     assert.equal(published.resultScore, 21.5);
     assert.equal(published.resultMaxScore, 25);
     assert.equal(published.scheduleGroup,"results");
-    const results=(await fixtureApi(school,`/academics/exams?childId=${ids.ahmed}&group=results&limit=1`,{token:parent})).payload.data;
-    assert.equal(results[0].id,published.id);
+    // The full suite can already contain other published exams with the same
+    // date/time. Exercise the one-row cursor rather than assuming our UUID sorts first.
+    const readGroup=async(group:"results"|"upcoming")=>{
+      const seen=new Set<string>();
+      let cursor:string|undefined;
+      do{
+        const query=new URLSearchParams({childId:ids.ahmed,group,limit:"1"});
+        if(cursor)query.set("cursor",cursor);
+        const page=(await fixtureApi(school,"/academics/exams?"+query,{token:parent})).payload;
+        const rows=examEntry.array().parse(page.data);
+        assert.ok(rows.length<=1);
+        for(const row of rows){
+          assert.equal(row.scheduleGroup,group);
+          assert.ok(!seen.has(row.id),"group cursor must not repeat an exam");
+          seen.add(row.id);
+        }
+        const next=page.meta?.nextCursor as string|undefined;
+        assert.ok(!next||next!==cursor,"group cursor must advance");
+        cursor=next;
+        assert.ok(seen.size<100,"fixture group pagination must terminate");
+      }while(cursor);
+      return seen;
+    };
+    assert.ok((await readGroup("results")).has(published.id));
     const upcoming=await fixtureApi(school,"/academics/exams",write("POST",{offeringId:offering.offeringId,date:clock.homeworkDue,time:"10:00",kind:"written",title:"Future exam",maxScore:10},201));
     await fixtureApi(school,`/academics/exams/${upcoming.payload.data.id}/announce`,write("POST",{revision:upcoming.payload.data.revision,date:clock.homeworkDue}));
-    const group=(await fixtureApi(school,`/academics/exams?childId=${ids.ahmed}&group=upcoming&limit=1`,{token:parent})).payload.data;
-    assert.equal(group[0].id,upcoming.payload.data.id);
+    assert.ok((await readGroup("upcoming")).has(upcoming.payload.data.id));
     await fixtureApi(school, `${path}?childId=${ids.other}`, { token: stranger, status: 404 });
     const reason = "Private correction explanation";
     await fixtureApi(school, `${path}/results/${ids.ahmed}/correct`, write("POST", {
