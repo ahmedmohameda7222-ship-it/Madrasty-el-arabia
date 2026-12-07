@@ -18,7 +18,8 @@ test("guardian Kinder opens the single two-tab finance workspace",async({browser
       await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
       const page=await context.newPage();
       await page.goto("/de/school/more");
-      await expect(page.locator(".school-nav [aria-current=page]")).toHaveText("Mehr");
+      await expect(page.locator(".school-nav [aria-current=page]")).toHaveAttribute("aria-label","Einstellungen");
+      await expect(page.locator(".school-nav [aria-current=page]")).toHaveAttribute("href","/de/school/more");
       await expect(page.getByRole("link",{name:"Finanzen",exact:true})).toHaveCount(0);
       await page.locator(".school-nav").getByRole("link",{name:"Kinder",exact:true}).click();
       await expect(page).toHaveURL(/\/de\/school\/children(?:\?|$)/);
