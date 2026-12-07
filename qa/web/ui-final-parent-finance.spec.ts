@@ -1,0 +1,88 @@
+import {devices,expect,test} from "@playwright/test";
+import {schoolFixtures} from "../fixtures/school";
+import {localOrigin} from "../support/target";
+import {fixtureApi} from "../support/api";
+import {schoolClock as clock} from "../fixtures/clock";
+import {invoiceSummary} from "../../packages/contracts/src/finance/invoices";
+
+test("guardian settings opens the single two-tab finance workspace",async({browser})=>{
+  test.setTimeout(180_000);
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    const token=await school.bearer("guardian-de","guardian");
+    const context=await browser.newContext({...devices["iPhone 13"],baseURL:localOrigin,locale:"de-DE"});
+    try{
+      await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+      const page=await context.newPage();
+      await page.goto("/de/school/more");
+      const entry=page.getByRole("link",{name:"Finanzen",exact:true});
+      await expect(entry).toHaveCount(1);
+      await entry.click();
+      await expect(page.getByRole("heading",{name:"Finanzen",exact:true})).toBeVisible();
+      const tabs=page.getByRole("navigation",{name:"Finanzen",exact:true});
+      await expect(tabs.getByRole("link")).toHaveCount(2);
+      await tabs.getByRole("link",{name:"Rechnungen",exact:true}).click();
+      await expect(page).toHaveURL(/\/more\/invoices(?:\?|$)/);
+      await expect(tabs.getByRole("link",{name:"Rechnungen",exact:true})).toHaveAttribute("aria-current","page");
+      await tabs.getByRole("link",{name:"Übersicht",exact:true}).click();
+      await expect(page).toHaveURL(/\/more\/finance-reports(?:\?|$)/);
+    }finally{await context.close();}
+  }finally{await school.close();}
+});
+
+test("payer overview previews actual scoped open invoices and preserves return context",async({browser})=>{
+  test.setTimeout(180_000);
+  const school=schoolFixtures();
+  try{
+    // This case follows the focused ledger scenario which supplies partial/paid/cancelled invoices.
+    const token=await school.bearer("guardian-ar","guardian");
+    const rows=invoiceSummary.array().parse((await fixtureApi(school,`/finance/invoices?limit=3&state=open&period=${clock.month}`,{token})).payload.data);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every(row=>row.state==="partial"||row.state==="unpaid")).toBe(true);
+    const context=await browser.newContext({...devices["iPhone 13"],viewport:{width:320,height:780},baseURL:localOrigin,locale:"ar-EG",colorScheme:"dark"});
+    try{
+      await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+      let page=await context.newPage();
+      await page.goto(`/ar/school/more/finance-reports?period=${clock.month}`);
+      const preview=page.locator("[data-parent-open-invoices]");
+      await expect(preview.locator("[data-invoice-id]")).toHaveCount(rows.length,{timeout:30000});
+      expect(await preview.locator("[data-invoice-id]").evaluateAll(nodes=>nodes.map(node=>node.getAttribute("data-invoice-id")))).toEqual(rows.map(row=>row.id));
+      expect(await page.locator(".school-content").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+      await preview.locator("[data-invoice-id]").first().click();
+      await expect(page.getByRole("heading",{name:"تفاصيل الفاتورة",exact:true})).toBeVisible();
+      const ret=page.locator(".school-header-context").getByRole("link",{name:"نظرة عامة",exact:true});
+      await expect(ret).toBeVisible();
+      await ret.click();
+      await expect(page).toHaveURL(url=>url.pathname.endsWith("/finance-reports")&&url.searchParams.get("period")===clock.month);
+      await expect(preview.locator("[data-invoice-id]")).toHaveCount(rows.length);
+      // Use a fresh document for the independently entered child route; avoid dev router.replace/HMR races.
+      const child=rows[0].studentId;
+      await fixtureApi(school,"/me/children/"+child,{token,persona:"guardian"});
+      await page.close();
+      page=await context.newPage();
+      await page.goto(`/ar/school/children?child=${child}`);
+      // Wait for the real authorized detail, rather than a cold development
+      // server's default short link locator deadline.
+      await expect(page.locator(".guardian-child-panel .guardian-child-identity")).toBeVisible({timeout:30000});
+      const link=page.locator("#child-action-invoices");
+      await expect(link).toBeVisible();
+      await expect(link).toHaveText("الفواتير");
+      await expect(link).toHaveAttribute("href",`/ar/school/more/invoices?returnChild=${child}&student=${child}`);
+      await link.click();
+      await expect(page).toHaveURL(url=>url.pathname.endsWith("/invoices")&&url.searchParams.get("student")===child);
+      const childRows=invoiceSummary.array().parse((await fixtureApi(school,`/finance/invoices?limit=25&studentId=${child}`,{token})).payload.data);
+      await expect(page.locator("[data-invoice-id]")).toHaveCount(childRows.length);
+      expect(await page.locator("[data-invoice-id]").evaluateAll(nodes=>nodes.map(node=>node.getAttribute("data-invoice-id")))).toEqual(childRows.map(row=>row.id));
+      // Paid document remains an authorized PDF; no historical bank instruction appears in the parent detail.
+      const paid=childRows.find(row=>row.state==="paid");
+      if(paid){
+        const doc=await fixtureApi(school,`/finance/invoices/${paid.id}/pdf?locale=ar`,{token});
+        expect(doc.response.headers.get("content-type")).toContain("application/pdf");
+        await page.locator(`[data-invoice-id="${paid.id}"]`).click();
+        await expect(page.getByRole("heading",{name:"تفاصيل الفاتورة",exact:true})).toBeVisible();
+        await expect(page.getByText("بيانات التحويل وقت الإصدار",{exact:true})).toHaveCount(0);
+      }
+    }finally{await context.close();}
+  }finally{await school.close();}
+});

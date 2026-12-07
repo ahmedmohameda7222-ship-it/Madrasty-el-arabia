@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { schoolFixtures } from "../fixtures/school";
 import { localOrigin, performanceProduction } from "../support/target";
+import { fixtureApi } from "../support/api";
 
 test("Arabic More pages return to the menu from a link or direct visit: linked entry", async ({ page, context }) => {
   test.setTimeout(60_000);
@@ -117,6 +118,14 @@ test("German More navigation works on mobile", async ({ page, context }) => {
     await page.setViewportSize({ width: 320, height: 844 });
 
     const back = page.getByRole("link", { name: "Zurück zu den Kindern", exact: true });
+    const scopedHomework=new Set<string>();
+    page.on("response",response=>{
+      const url=new URL(response.url());
+      if(response.ok()&&url.pathname==="/api/v1/academics/homework"){
+        const child=url.searchParams.get("childId");
+        if(child)scopedHomework.add(child);
+      }
+    });
     await page.goto("/de/school/more/homework");
     await expect(back).toBeVisible();
     expect((await back.boundingBox())?.height).toBeGreaterThanOrEqual(44);
@@ -125,7 +134,11 @@ test("German More navigation works on mobile", async ({ page, context }) => {
     // settle. The production variant still exercises Back during loading.
     if(!performanceProduction){
       const ids=await school.references();
-      await expect(page.locator(".assessment-child-scope select")).toHaveValue(ids.ahmed,{timeout:30_000});
+      const children=(await fixtureApi(school,"/me/children?limit=100",{token,persona:"guardian"})).payload.data as {id:string;displayName:string}[];
+      expect(children.map(child=>child.id)).toEqual([ids.ahmed]);
+      await expect(page.locator(".guardian-inline-scope")).toHaveText(children[0].displayName,{timeout:30_000});
+      await expect(page.locator(".guardian-inline-scope button")).toHaveCount(0);
+      await expect.poll(()=>scopedHomework.has(ids.ahmed),{timeout:30_000}).toBe(true);
       await expect(page.locator(".school-content [data-async-state='loading']")).toHaveCount(0,{timeout:30_000});
     }
     await back.click();

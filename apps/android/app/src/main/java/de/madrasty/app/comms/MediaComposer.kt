@@ -22,7 +22,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
@@ -42,6 +44,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
@@ -80,10 +83,12 @@ internal fun expireChatCameraFiles(context:Context){
         ?.forEach{it.delete()}
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MediaComposer(
     model:IdentityViewModel,thread:String,locked:Boolean,consumed:String?,onReady:(String?)->Unit,onBusy:(Boolean)->Unit,
     initialMenuOpen:Boolean=false,
+    onSendReady:((String)->Unit)?=null,
     rowContent:@Composable RowScope.((()->Unit)?)->Unit={},
 ){
     val context=LocalContext.current
@@ -91,6 +96,10 @@ internal fun MediaComposer(
     val scope=rememberCoroutineScope()
     val resources=remember(thread){PreparedChatMedia()}
     val stopping=remember(thread){AtomicBoolean()}
+    val pauseFlag=remember(thread){AtomicBoolean()}
+    val sendAfterRecording=remember(thread){AtomicBoolean()}
+    var paused by remember(thread){mutableStateOf(false)}
+    val sendReady by rememberUpdatedState(onSendReady)
     var draft by remember(thread){mutableStateOf<ChatMediaDraft?>(null)}
     var ready by remember(thread){mutableStateOf<String?>(null)}
     var capturing by remember(thread){mutableStateOf(false)}
@@ -126,6 +135,23 @@ internal fun MediaComposer(
         }
     }
 
+    fun submit(entry:ChatMediaDraft){
+        if(draft!==entry||uploading||ready!=null||locked)return
+        uploading=true;error=null;progress=0
+        resources.sending=scope.launch{
+            try{
+                val id=uploadChatMedia(model,thread,entry){percent->
+                    scope.launch{if(draft===entry&&uploading)progress=percent}
+                }
+                if(draft===entry){ready=id;onReady(id);sendReady?.invoke(id)}
+            }catch(cancelled:CancellationException){throw cancelled}
+            catch(_:UnsupportedChatMedia){if(draft===entry)error=R.string.chat_media_unsupported}
+            catch(failure:HttpFailure){
+                if(draft===entry)error=if(failure.status in listOf(401,403,404))R.string.chat_media_expired else R.string.chat_media_upload_error
+            }catch(_:Exception){if(draft===entry)error=R.string.chat_media_upload_error}
+            finally{if(draft===entry)uploading=false}
+        }
+    }
     fun photo(uri:Uri,temporary:File?=null){
         capturing=true;error=null
         resources.capture=scope.launch{
@@ -137,15 +163,17 @@ internal fun MediaComposer(
     }
     fun startVoice(){
         if(recording||draft!=null||capturing||locked)return
-        stopping.set(false);elapsed=0;recording=true;error=null
+        stopping.set(false);pauseFlag.set(false);sendAfterRecording.set(false);paused=false;elapsed=0;recording=true;error=null
         resources.recording=scope.launch{
             try{
-                val bytes=captureChatVoice(stopping){value->withContext(Dispatchers.Main){elapsed=value}}
-                draft=ChatMediaDraft(ChatMediaKind.Voice,bytes)
+                val bytes=captureChatVoice(stopping,pauseFlag){value->withContext(Dispatchers.Main){elapsed=value}}
+                val entry=ChatMediaDraft(ChatMediaKind.Voice,bytes)
+                draft=entry;recording=false;paused=false
+                if(sendAfterRecording.get())submit(entry)
             }catch(cancelled:CancellationException){throw cancelled}
             catch(_:SecurityException){error=R.string.chat_media_permission}
             catch(_:Exception){error=R.string.chat_media_unsupported}
-            finally{recording=false}
+            finally{recording=false;paused=false;pauseFlag.set(false)}
         }
     }
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
@@ -170,12 +198,24 @@ internal fun MediaComposer(
         else file?.delete()
     }
 
+    fun openCamera(){
+    try{
+        val path=File(context.cacheDir,"chat-camera")
+        check(path.isDirectory||path.mkdirs())
+        val file=File.createTempFile("capture-",".jpg",path)
+        resources.camera?.delete()
+        resources.camera=file
+        camera.launch(cameraUri(context,file))
+    }catch(_:Exception){
+        resources.camera?.delete();resources.camera=null;error=R.string.chat_media_unsupported
+    }
+    }
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically){
         if(draft==null&&!recording)Box{
             IconButton(enabled=!locked&&!capturing,onClick={menuOpen=true},modifier=Modifier.size(48.dp)){
                 Icon(painterResource(R.drawable.ic_comms_add),contentDescription=stringResource(R.string.comms_first_media))
             }
-            DropdownMenu(expanded=menuOpen,onDismissRequest={menuOpen=false}){
+            if(menuOpen)ModalBottomSheet(onDismissRequest={menuOpen=false}){Column(Modifier.fillMaxWidth()){
                 DropdownMenuItem(text={Text(stringResource(R.string.chat_media_gallery))},enabled=!locked&&!capturing,onClick={
                     menuOpen=false
                     try{gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))}
@@ -183,26 +223,18 @@ internal fun MediaComposer(
                 })
                 DropdownMenuItem(text={Text(stringResource(R.string.chat_media_camera))},enabled=!locked&&!capturing,onClick={
                     menuOpen=false
-                    try{
-                        val path=File(context.cacheDir,"chat-camera")
-                        check(path.isDirectory||path.mkdirs())
-                        val file=File.createTempFile("capture-",".jpg",path)
-                        resources.camera?.delete()
-                        resources.camera=file
-                        camera.launch(cameraUri(context,file))
-                    }catch(_:Exception){
-                        resources.camera?.delete();resources.camera=null;error=R.string.chat_media_unsupported
-                    }
+                    openCamera()
                 })
-                DropdownMenuItem(text={Text(stringResource(R.string.chat_media_record))},enabled=!locked&&!capturing&&!permissionPending,onClick={requestVoice()})
-            }
+            }}
         }
+        if(draft==null&&!recording)IconButton(onClick=::openCamera,enabled=!locked&&!capturing&&!permissionPending,modifier=Modifier.size(48.dp)){Icon(painterResource(R.drawable.ic_comms_camera),contentDescription=stringResource(R.string.chat_media_camera))}
         rowContent(if(!locked&&!capturing&&!recording&&!permissionPending&&draft==null&&!uploading) ::requestVoice else null)
     }
     if(recording){
         Text(stringResource(R.string.chat_media_recording)+" · "+isolate("%d:%02d".format(elapsed/60,elapsed%60)))
         FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-            TextButton(onClick={stopping.set(true)}){Text(stringResource(R.string.chat_media_stop))}
+            TextButton(enabled=!stopping.get(),onClick={paused=!paused;pauseFlag.set(paused)}){Text(if(paused)if(context.resources.configuration.locales[0].language=="de")"Fortsetzen" else "استئناف" else if(context.resources.configuration.locales[0].language=="de")"Pause" else "إيقاف مؤقت")}
+            TextButton(onClick={sendAfterRecording.set(true);stopping.set(true)}){Text(stringResource(R.string.chat_send))}
             TextButton(onClick={resources.recording?.cancel();recording=false}){Text(stringResource(R.string.chat_media_cancel_recording))}
         }
     }
@@ -211,22 +243,7 @@ internal fun MediaComposer(
         ChatMediaPreview(entry.kind,entry.bytes)
         if(ready!=null)Text(stringResource(R.string.chat_media_ready))
         FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-            if(ready==null)TextButton(enabled=!locked&&!uploading,onClick={
-                uploading=true;error=null;progress=0
-                resources.sending=scope.launch{
-                    try{
-                        val id=uploadChatMedia(model,thread,entry){percent->
-                            scope.launch{if(draft===entry&&uploading)progress=percent}
-                        }
-                        if(draft===entry){ready=id;onReady(id)}
-                    }catch(cancelled:CancellationException){throw cancelled}
-                    catch(_:UnsupportedChatMedia){if(draft===entry)error=R.string.chat_media_unsupported}
-                    catch(failure:HttpFailure){
-                        if(draft===entry)error=if(failure.status in listOf(401,403,404))R.string.chat_media_expired else R.string.chat_media_upload_error
-                    }catch(_:Exception){if(draft===entry)error=R.string.chat_media_upload_error}
-                    finally{if(draft===entry)uploading=false}
-                }
-            }){Text(stringResource(if(error==R.string.chat_media_upload_error)R.string.retry else R.string.chat_media_upload))}
+            if(ready==null)TextButton(enabled=!locked&&!uploading,onClick={submit(entry)}){Text(stringResource(if(error==R.string.chat_media_upload_error)R.string.retry else R.string.chat_send))}
             TextButton(enabled=!locked,onClick={
                 resources.sending?.cancel()
                 draft=null;ready=null;progress=0;uploading=false;error=null;onReady(null)

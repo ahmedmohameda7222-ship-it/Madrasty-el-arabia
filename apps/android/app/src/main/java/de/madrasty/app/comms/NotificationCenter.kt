@@ -110,19 +110,21 @@ internal fun NotificationAction(model:IdentityViewModel,open:()->Unit){
     }
 }
 
+internal data class ChatCounts(val unread:Int=0,val archivedThreads:Int?=null)
+
 @Composable
-internal fun ChatUnreadCount(model:IdentityViewModel):Int{
+internal fun ChatThreadCounts(model:IdentityViewModel,refresh:Int=0):ChatCounts{
     val actor=model.session?.actor
     val lifecycle=LocalLifecycleOwner.current.lifecycle
-    var count by remember(actor){mutableIntStateOf(0)}
+    var count by remember(actor){mutableStateOf(ChatCounts())}
     val push by schoolPushRevision.collectAsState()
-    LaunchedEffect(actor,model.attendanceNetworkRevision,push){
+    LaunchedEffect(actor,model.attendanceNetworkRevision,push,refresh){
         if(actor==null)return@LaunchedEffect
         while(true){
             if(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)){
-                try{count=model.noticeObject("/threads/count").getInt("unread")}
+                try{val data=model.noticeObject("/threads/count");count=ChatCounts(data.getInt("unread"),data.optInt("archivedThreads",-1).takeIf{it>=0})}
                 catch(cancelled:CancellationException){throw cancelled}
-                catch(problem:HttpFailure){if(problem.status in listOf(401,403))count=0}
+                catch(problem:HttpFailure){if(problem.status in listOf(401,403))count=ChatCounts()}
                 catch(_:Exception){ /* Retain the last authorized value while offline. */ }
             }
             delay(12000)
@@ -130,6 +132,9 @@ internal fun ChatUnreadCount(model:IdentityViewModel):Int{
     }
     return count
 }
+
+@Composable
+internal fun ChatUnreadCount(model:IdentityViewModel):Int=ChatThreadCounts(model).unread
 
 @Composable
 internal fun NotificationCenter(

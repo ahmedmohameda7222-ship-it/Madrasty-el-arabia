@@ -470,3 +470,63 @@
 .guardian-child-choice > span { display: grid; min-inline-size: 0; gap: 4px; overflow-wrap: anywhere; }
 .guardian-child-choice[aria-pressed="true"] { background: var(--inset); font-weight: 600; }
 .guardian-home-scope > button[aria-pressed="true"] { font-weight: 700; }
+
+/* Approved single-flow Start greeting. Keep long, mixed-direction names readable. */
+.home-timed-greeting { overflow-wrap: anywhere; min-inline-size: 0; }
+
+/* Shared floating guardian identity menu — no stacked cards or expanding directory. */
+.guardian-child-menu { position: relative; display: inline-block; max-inline-size: 100%; }
+.guardian-child-trigger { display: inline-flex; align-items: center; gap: 8px; min-block-size: 44px; max-inline-size: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; }
+.guardian-child-trigger bdi { min-inline-size: 0; overflow-wrap: anywhere; }
+.guardian-child-chevron { flex: 0 0 7px; inline-size: 7px; block-size: 7px; border-inline-end: 2px solid currentColor; border-block-end: 2px solid currentColor; transform: rotate(45deg); }
+:dir(rtl) .guardian-child-chevron { transform: rotate(-45deg); }
+.guardian-child-options { position: absolute; z-index: 20; inset-block-start: 100%; inset-inline-start: 0; inline-size: max-content; min-inline-size: min(200px, 100%); max-inline-size: min(260px, calc(100vw - 48px)); max-block-size: 45vh; overflow-y: auto; display: grid; background: var(--card); color: var(--ink); border: 1px solid var(--rule); border-radius: 14px; box-shadow: 0 8px 26px rgb(0 0 0 / 18%); font-size: 1rem; }
+.guardian-child-options > button { display: grid; grid-template-columns: minmax(0,1fr) 18px; align-items: center; gap: 8px; min-block-size: 48px; inline-size: 100%; padding: 10px 12px; border: 0; color: inherit; background: transparent; text-align: start; font: inherit; }
+.guardian-child-options > button + button { border-block-start: 1px solid var(--rule); }
+.guardian-child-options > button[aria-pressed="true"] { font-weight: 650; color: var(--primary); }
+.guardian-child-options bdi { min-inline-size: 0; overflow-wrap: anywhere; }
+.guardian-child-identity { background: var(--card); border: 1px solid var(--rule); border-radius: 18px; padding: 12px 16px; margin-block: 0 16px; }
+
+/* Approved compact Start updates and the new-conversation action. */
+.home-updates{display:grid;gap:8px;min-width:0;}
+.home-updates-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+.home-updates-heading h2{margin:0;}
+.home-updates-heading a{min-height:44px;display:inline-flex;align-items:center;color:var(--primary);}
+.home-updates-list{background:var(--card);border-radius:16px;padding:0 12px;}
+.home-updates-list article{padding-block:12px;overflow-wrap:anywhere;}
+.home-updates-list article+article{border-block-start:1px solid var(--rule);}
+.home-updates-list p{margin:4px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.comms-hub .final-new-chat{border-radius:50%;background:var(--primary);color:white;}
+
+.comms-empty-thread{text-align:center;color:var(--muted);font-size:.875rem;padding:1rem;}
+.school-shell[data-view="thread"] .draft-language-action{display:none;}
+
+.homework-subject-group{background:var(--card);border-radius:16px;}
+.homework-subject-group>summary{padding:12px 16px;min-height:44px;font-weight:650;cursor:pointer;overflow-wrap:anywhere;}
+.homework-subject-group .group-row,.calendar-agenda-row{min-height:48px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;text-align:start;padding:12px 16px;}
+.calendar-agenda-row>span{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere;}
+.calendar-agenda-groups h3{margin-block:12px 8px;}
+
+/* Native-style attachments and four-control composer; no camera/send overlap. */
+.comms-thread-screen .comms-input-bar{grid-template-columns:44px minmax(0,1fr) 44px 44px}
+.comms-thread-screen .comms-input-bar>.comms-send-button{grid-column:4}
+.comms-thread-screen .comms-camera-shortcut{grid-column:3;grid-row:1}
+.comms-attachment-options{display:grid;gap:0;padding:0 12px 12px}
+.comms-attachment-options button{display:flex;align-items:center;gap:12px;min-height:48px;width:100%;padding:12px;border:0;background:transparent;color:var(--ink);font:inherit;text-align:start}
+.comms-attachment-options button+button{border-block-start:1px solid var(--rule)}
+.comms-attachment-options svg{width:24px;height:24px;color:var(--primary)}
+.comms-hub .inbox-filter-strip{grid-template-columns:minmax(0,1fr) auto}
+.comms-hub .inbox-filter-strip>button{display:flex;align-items:center;justify-content:space-between;padding-inline:12px}
+.comms-row-menu{opacity:0}
+.comms-row-main:hover .comms-row-menu,.comms-row-main:focus-within .comms-row-menu,.comms-row-menu[aria-expanded="true"]{opacity:1}
+
+.attendance-summary{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--card);border-radius:16px;padding:12px}
+.attendance-ring{flex:none;width:108px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center}
+.attendance-ring>div{width:82%;aspect-ratio:1;border-radius:50%;background:var(--card);display:grid;align-content:center;justify-items:center}
+.attendance-ring strong{font-size:1.45rem;font-variant-numeric:tabular-nums}
+.attendance-ring small{font-size:.72rem;color:var(--muted)}
+.attendance-summary-counts{flex:1;min-width:135px;display:grid;gap:2px}
+.attendance-summary-counts button{min-height:44px;display:flex;align-items:center;gap:6px;border:0;background:transparent;color:inherit;text-align:start;padding:4px;font:inherit;font-size:.82rem}
+.attendance-summary-counts button[aria-pressed=true]{background:var(--inset);border-radius:10px;font-weight:650}
+.attendance-summary-counts button strong{margin-inline-start:auto}
+.attendance-dot{flex:none;width:9px;height:9px;border-radius:50%}

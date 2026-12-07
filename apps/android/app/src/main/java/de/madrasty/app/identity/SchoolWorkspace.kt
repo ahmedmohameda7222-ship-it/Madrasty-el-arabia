@@ -23,6 +23,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import de.madrasty.app.ui.GuardianSelection
+import de.madrasty.app.ui.LocalGuardianSelection
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -50,7 +53,7 @@ import de.madrasty.app.attendance.FamilyExcuseScreen
 import de.madrasty.app.attendance.OfflineAttendanceScreen
 import de.madrasty.app.attendance.SupervisorAttendanceScreen
 import de.madrasty.app.comms.BroadcastHub
-import de.madrasty.app.comms.ChatUnreadCount
+import de.madrasty.app.comms.ChatThreadCounts
 import de.madrasty.app.comms.NotificationAction
 import de.madrasty.app.comms.NotificationCenter
 import de.madrasty.app.comms.PushSessionBinding
@@ -117,15 +120,16 @@ internal sealed interface WorkspacePage {
     data object Security : WorkspacePage
     data class Credential(val action:String):WorkspacePage
     data object Directory : WorkspacePage
+    data object Updates : WorkspacePage
     data class Thread(val id:String) : WorkspacePage
     data object MessageReports : WorkspacePage
     data object Bank : WorkspacePage
     data class FeeSettings(val student: String? = null) : WorkspacePage
     data class IssueInvoices(val student: String? = null) : WorkspacePage
-    data class Invoices(val id: String? = null, val student: String? = null, val period: String? = null) : WorkspacePage
+    data class Invoices(val id: String? = null, val student: String? = null, val period: String? = null,val status:String="") : WorkspacePage
     data class Payment(val invoice: String? = null) : WorkspacePage
     data class Receipts(val id: String? = null, val state: String? = null) : WorkspacePage
-    data class FinanceReport(val student: String? = null) : WorkspacePage
+    data class FinanceReport(val student: String? = null,val period:String?=null) : WorkspacePage
     data class Stops(val id: String? = null, val student: String? = null) : WorkspacePage
     data class StopReviews(val id: String? = null) : WorkspacePage
     data class Broadcasts(val announcement:String?=null) : WorkspacePage
@@ -181,6 +185,7 @@ internal class SchoolNavigation {
         previous.add(page)
         page = next
     }
+    fun replace(next:WorkspacePage){page=next}
     fun back() {
         page = previous.removeLastOrNull() ?: WorkspacePage.Tabs
     }
@@ -298,7 +303,7 @@ internal fun SchoolWorkspace(model: IdentityViewModel, session: SchoolSession, s
     } else {
         MobileRoleTheme(session.actor.persona) {
             Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                SchoolWorkspaceContent(model, session, state)
+                CompositionLocalProvider(LocalGuardianSelection provides GuardianSelection(state.child){state.child=it}){SchoolWorkspaceContent(model, session, state)}
             }
         }
     }
@@ -382,7 +387,7 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
             Row(Modifier.fillMaxSize().safeDrawingPadding()){
                 Column(Modifier.weight(.35f).fillMaxSize().padding(12.dp)){
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(stringResource(R.string.comms_chats),style=MaterialTheme.typography.titleLarge);TextButton(onClick={state.open(WorkspacePage.Directory)}){Text("+")}}
-                    ThreadInbox(model,state.inbox,state::selectSplitThread)
+                    ThreadInbox(model,state.inbox,state::selectSplitThread,ChatThreadCounts(model,state.inbox.countRevision).archivedThreads)
                 }
                 VerticalDivider()
                 Box(Modifier.weight(.65f).fillMaxSize()){key(page.id){ThreadScreen(model,page.id,state.chatDrafts,state::openReportSource,state::back)}}
@@ -399,6 +404,14 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         is WorkspacePage.Credential -> SecurityScreen(model,session,page.action,state::back)
         WorkspacePage.Directory -> DirectoryScreen(model,state::openThread,state::openThreadWithDraft,state::back)
         is WorkspacePage.Thread -> ThreadScreen(model,page.id,state.chatDrafts,state::openReportSource,state::back)
+        WorkspacePage.Updates -> {
+            BackHandler(onBack=state::back)
+            Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                TextButton(onClick=state::back){Text(stringResource(R.string.back))}
+                Text(stringResource(R.string.comms_feed),style=MaterialTheme.typography.headlineMedium)
+                CommunicationFeed(model,session.actor.persona,{state.open(WorkspacePage.Broadcasts())},{state.open(WorkspacePage.Publication(PublicationSection.News,managed=true))},{state.open(WorkspacePage.Publication(PublicationSection.News,create=true))})
+            }
+        }
         WorkspacePage.MessageReports -> ReportQueue(model,state::back)
         WorkspacePage.Bank -> BankSettings(model,state::back)
         is WorkspacePage.FeeSettings -> FeeSettings(model,page.student,state::back,if(rights.bank)({state.open(WorkspacePage.Bank)})else null)
@@ -408,7 +421,8 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         is WorkspacePage.Invoices -> InvoiceDetails(model,page.id,page.student,page.period,
             {state.open(WorkspacePage.Invoices(id=it))},state::openThread,
             {state.open(WorkspacePage.Receipts(id=it))},
-            if(rights.posting) ({id->state.open(WorkspacePage.Payment(id))}) else null,state::back,if(rights.billing)({state.open(WorkspacePage.IssueInvoices(page.student))})else null)
+            if(rights.posting) ({id->state.open(WorkspacePage.Payment(id))}) else null,state::back,if(rights.billing)({state.open(WorkspacePage.IssueInvoices(page.student))})else null,if(rights.persona==Persona.Guardian)({period->state.replace(WorkspacePage.FinanceReport(page.student,period))})else null,
+            initialState=page.status,openFromList=if(rights.persona==Persona.Guardian)({id,period,status->state.replace(WorkspacePage.Invoices(student=page.student,period=period,status=status));state.open(WorkspacePage.Invoices(id=id))})else null)
         is WorkspacePage.Payment -> RecordPayment(model,page.invoice,{state.open(WorkspacePage.Receipts(id=it))},
             {state.open(WorkspacePage.Receipts())},state::back)
         is WorkspacePage.Receipts -> if(page.id!=null)ReceiptDetails(model,page.id,
@@ -418,7 +432,8 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         is WorkspacePage.FinanceReport -> FinanceReports(model,page.student,rights.receiptViewer,
             {state.open(WorkspacePage.Invoices(id=it))},{state.open(WorkspacePage.Receipts(id=it))},
             {state.open(WorkspacePage.Receipts(state="needs_matching"))},state::back,{student,period->state.open(WorkspacePage.Invoices(student=student,period=period))},
-            if(rights.billing)({state.open(WorkspacePage.FeeSettings())})else null)
+            if(rights.billing)({state.open(WorkspacePage.FeeSettings())})else null,page.period,if(rights.persona==Persona.Guardian)({student,period->state.replace(WorkspacePage.Invoices(student=student,period=period))})else null,
+            openPreviewInvoice=if(rights.persona==Persona.Guardian)({id,student,period->state.replace(WorkspacePage.FinanceReport(student,period));state.open(WorkspacePage.Invoices(id=id))})else null)
         is WorkspacePage.Stops -> StopQueue(model,page.id,page.student,rights.stopManager,
             {state.open(WorkspacePage.Stops(id=it))},state::back)
         is WorkspacePage.StopReviews -> StopReview(model,page.id,{state.open(WorkspacePage.StopReviews(it))},
@@ -478,10 +493,11 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
 
 @Composable
 private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:SchoolNavigation,rights:SchoolRights){
-    val inboxActive=state.tab==SchoolTab.Messages&&state.communicationSection=="chat"
-    SchoolShell(session.actor,state.tab,state::choose,mayManageStudents=rights.students,scrollContent=!inboxActive && state.tab != SchoolTab.Attendance,unreadMessages=ChatUnreadCount(model),profileAction={state.open(WorkspacePage.Profile)},
+    val counts=ChatThreadCounts(model,state.inbox.countRevision)
+    val inboxActive=state.tab==SchoolTab.Messages
+    SchoolShell(session.actor,state.tab,state::choose,mayManageStudents=rights.students,scrollContent=!inboxActive && state.tab != SchoolTab.Attendance,unreadMessages=counts.unread,profileAction={state.open(WorkspacePage.Profile)},
         floatingAction={if(inboxActive)FloatingActionButton(onClick={state.open(WorkspacePage.Directory)}){
-            Icon(painterResource(R.drawable.ic_comms_compose),contentDescription=stringResource(R.string.comms_new_message))
+            Icon(painterResource(R.drawable.ic_comms_add),contentDescription=stringResource(R.string.comms_new_message))
         }},notificationAction={
         NotificationAction(model){state.open(WorkspacePage.Notifications())}
     }){tab->
@@ -508,6 +524,7 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                 openProfile={state.child=it;state.tab=SchoolTab.Children},
                 openAttendance={classId,date->state.attendanceClass=classId;state.attendanceDate=date;state.tab=SchoolTab.Attendance},
                 openSchedule={state.open(WorkspacePage.Timetable(it))},
+                 openUpdates={state.open(WorkspacePage.Updates)},
             )
             SchoolTab.Attendance -> DailySheetScreen(model,initialClass=state.attendanceClass,initialDate=state.attendanceDate,
                 openOffline={state.open(WorkspacePage.OfflineAttendance)},openHistory={classId,rowId->
@@ -528,18 +545,11 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                 FamiliesScreen(model,openEnrollment={state.open(WorkspacePage.Enrollment(it))},openImport={state.open(WorkspacePage.Import())},openPayer=if(rights.billing)({state.open(WorkspacePage.FeeSettings(it))})else null,openInvoices=if(rights.invoiceViewer)({state.open(WorkspacePage.Invoices(student=it))})else null,openStops=if(rights.stopManager)({state.open(WorkspacePage.Stops(student=it))})else null)
             }
             SchoolTab.Calendar -> SchoolPublicationScreen(model,PublicationSection.Events,null,{state.choose(SchoolTab.Home)},embedded=true)
-            SchoolTab.More -> if(session.actor.persona==Persona.Guardian)AccountPreferencesContent(model) else SchoolSettings(model,session,state,rights)
-            SchoolTab.Messages -> {
-                TabRow(selectedTabIndex=if(state.communicationSection=="feed")1 else 0){
-                    for((section,label) in listOf("chat" to R.string.comms_chats,"feed" to R.string.comms_feed)){
-                        Tab(selected=state.communicationSection==section,onClick={state.communicationSection=section},text={Text(stringResource(label))})
-                    }
-                }
-                when(state.communicationSection){
-                    "feed"->CommunicationFeed(model,session.actor.persona,{state.open(WorkspacePage.Broadcasts())},{state.open(WorkspacePage.Publication(PublicationSection.News,managed=true))},{state.open(WorkspacePage.Publication(PublicationSection.News,create=true))})
-                    else->ThreadInbox(model,state.inbox,state::openThread)
-                }
-            }
+            SchoolTab.More -> if(session.actor.persona==Persona.Guardian){
+                PolishGroup { OpenPage(state,WorkspacePage.FinanceReport(),R.string.parent_finance,true) }
+                AccountPreferencesContent(model)
+            } else SchoolSettings(model,session,state,rights)
+            SchoolTab.Messages -> ThreadInbox(model,state.inbox,state::openThread,counts.archivedThreads)
         }
     }
 }
@@ -591,8 +601,8 @@ private fun SchoolSettings(model:IdentityViewModel,session:SchoolSession,state:S
     }
     if(rights.invoiceViewer||rights.bank||rights.receiptViewer){
         SettingsGroup(R.string.settings_group_finance, polished) {
-            if(rights.receiptViewer||rights.persona==Persona.Guardian)OpenPage(state,WorkspacePage.FinanceReport(),if(rights.persona==Persona.Guardian)R.string.finance_my_payments else R.string.finance_report_title,polished)
-            if(rights.invoiceViewer)OpenPage(state,WorkspacePage.Invoices(),R.string.fee_invoices,polished)
+            if(rights.receiptViewer||rights.persona==Persona.Guardian)OpenPage(state,WorkspacePage.FinanceReport(),if(rights.persona==Persona.Guardian)R.string.parent_finance else R.string.finance_report_title,polished)
+            if(rights.invoiceViewer&&rights.persona!=Persona.Guardian)OpenPage(state,WorkspacePage.Invoices(),R.string.fee_invoices,polished)
             if(rights.receiptViewer)OpenPage(state,WorkspacePage.Receipts(),R.string.finance_cash_bank,polished)
             if(rights.billing)OpenPage(state,WorkspacePage.FeeSettings(),R.string.fee_settings,polished)
             else if(rights.bank)OpenPage(state,WorkspacePage.Bank,R.string.fee_settings,polished)

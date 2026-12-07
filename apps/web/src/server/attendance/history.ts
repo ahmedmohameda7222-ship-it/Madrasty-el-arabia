@@ -12,6 +12,8 @@ import { withActor,type ActorContext,type Transaction } from "@/server/db/scoped
 import { ApiError } from "@/server/http";
 
 type Query = z.infer<typeof childAttendanceQuery>;
+// Shared pagination only consumes date bounds and cursor, not the role-specific status enum.
+type HistoryPageQuery = Pick<Query,"from"|"to"|"cursor"|"limit">;
 const position=z.object({schoolDate:schoolDateSchema,id:z.uuid()});
 function cursorKey(value?:string){
   if(!value)return null;
@@ -21,11 +23,11 @@ function cursorKey(value?:string){
   }catch{throw new ApiError("validation",{cursor:"error.validation"});}
 }
 
-function dateFields(query:Query){
+function dateFields(query:HistoryPageQuery){
   return {from:query.from??null,to:query.to??null};
 }
 
-async function historyRows(tx:Transaction,query:Query,scope:{
+async function historyRows(tx:Transaction,query:HistoryPageQuery,scope:{
   child?:string;classId?:string;status?:string;guardian:boolean;
 }){
   const {from,to}=dateFields(query),after=cursorKey(query.cursor);
@@ -48,8 +50,18 @@ export function childHistory(actor:ActorContext,id:string,input:Query){
     if(actor.persona!=="guardian")throw new ApiError("forbidden");
     const [access]=await tx<{allowed:boolean}[]>`select app.has_child_link(${id}) as allowed`;
     if(!access.allowed)throw new ApiError("not_found");
-    const found=await historyRows(tx,input,{child:id,guardian:true});
-    const {from,to}=dateFields(input);
+    const [clock]=await tx<{today:string|null;first:string|null;last:string|null}[]>`select app.school_today()::text as today,date_trunc('month',app.school_today())::date::text as first,(date_trunc('month',app.school_today())+interval '1 month - 1 day')::date::text as last`;
+    if(input.period&&(!clock?.first||!clock.last))throw new ApiError("conflict");
+    const query=input.period?{...input,from:clock!.first!,to:clock!.last!}:input;
+    const found=await historyRows(tx,query,{child:id,guardian:true,status:input.status});
+    const {from,to}=dateFields(query);
+    let summary;
+    if(!input.cursor&&clock?.today){
+      const counts=await approvedAttendanceCounts(tx,{studentId:id,from:from??undefined,to:to&&to<clock.today?to:clock.today});
+      const totals={present:0,late:0,absent_unexcused:0,absent_excused:0};
+      for(const row of counts)totals[row.status]=row.count;
+      summary={schoolDate:clock.today,...totals};
+    }
     const ownPreliminary=await tx`
       select e.id,e.school_date::text as "schoolDate",
         to_char(e.submitted_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "submittedAt"
@@ -59,7 +71,7 @@ export function childHistory(actor:ActorContext,id:string,input:Query){
         and (${to}::date is null or e.school_date<=${to}::date)
         and not exists(select 1 from app.approved_attendance_rows(${id}::uuid,null,e.school_date,e.school_date,null,true))
       order by e.school_date desc,e.id desc limit 50`;
-    return {page:familyAttendanceHistory.parse({entries:found.entries,ownPreliminary}),nextCursor:found.nextCursor};
+    return {page:familyAttendanceHistory.parse({entries:found.entries,ownPreliminary,summary}),nextCursor:found.nextCursor};
   });
 }
 

@@ -4,6 +4,8 @@ import { useEffect,useState,type ReactNode } from "react";
 import { childSummarySchema,curriculumOffering,curriculumSubject,type CurriculumOffering,type Locale } from "@madrasty/contracts";
 import { dictionary } from "@/i18n";
 import { useAccountScope } from "@/ui/AccountScope";
+import { useAuthorizedGuardianChild } from "@/features/school/useAuthorizedGuardianChild";
+import { GuardianChildMenu } from "@/features/school/GuardianChildMenu";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 import { TimetableRead,useTimetableRead } from "@/features/school/timetable/shared";
 import { AcademicOfferingScope, AcademicScopeValue, offeringText } from "./shared";
@@ -26,20 +28,12 @@ export function AssessmentScope({locale,initialChild,initial,allow,children:rend
   const pupils=useTimetableRead(guardian?"/me/children?limit=100":null,children,version);
   const courses=useTimetableRead(guardian?null:"/academics/offerings",offerings,version);
   const catalog=useTimetableRead(guardian?null:"/academics/subjects?limit=100",subjects,version);
+  const childScope=useAuthorizedGuardianChild(pupils.value?.data,initialChild,guardian);
   if(guardian){
-    const options=pupils.value?.data;
-    const linked=options?.find((item)=>item.id===selected)??(!selected?options?.[0]:undefined);
+    const linked=childScope.selected;
     return <>
-      <TimetableRead locale={locale} result={pupils}>{(items)=>items.length?<label className="auth-card assessment-child-scope">
-        {locale==="ar"?"الطفل":"Kind"}
-        <select value={linked?.id??""} onChange={(event)=>setSelected(event.target.value)}>
-          {!linked&&<option value="">{dictionary(locale).choose}</option>}
-          {items.map((item)=><option value={item.id} key={item.id}>{item.displayName}</option>)}
-        </select>
-        <AcademicScopeValue>{linked?.displayName ?? dictionary(locale).choose}</AcademicScopeValue>
-      </label>:<AsyncSurface locale={locale} state={{kind:"empty",message:locale==="ar"?"لا يوجد أطفال مرتبطون بحسابك حاليًا.":"Mit Ihrem Konto sind derzeit keine Kinder verknüpft."}}/>}</TimetableRead>
-      {linked?render({child:linked.id,version,initial:selected===(initialChild??"")?initial:undefined})
-        :selected&&options&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
+      <TimetableRead locale={locale} result={pupils}>{(items)=>items.length?<div className="guardian-inline-scope"><GuardianChildMenu locale={locale} choices={items} selected={linked} onSelect={childScope.choose}/></div>:<AsyncSurface locale={locale} state={{kind:"empty",message:locale==="ar"?"لا يوجد أطفال مرتبطون بحسابك حاليًا.":"Mit Ihrem Konto sind derzeit keine Kinder verknüpft."}}/>}</TimetableRead>
+      {linked&&render({child:linked.id,version,initial:childScope.allowInitial?initial:undefined})}
     </>;
   }
   const options=courses.value?.data?.filter(item=>persona==="admin"||allow(item))??[];

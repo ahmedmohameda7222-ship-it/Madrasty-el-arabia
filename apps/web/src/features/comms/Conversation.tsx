@@ -113,6 +113,11 @@ export function Conversation({locale,thread,changed,toolbar,context}:{locale:Loc
       else {setAttempt({payload,pending:false,failed:true});if(problem instanceof ApiResponseError&&problem.status===409)changed();}
     }finally{sending.current=false;}
   }
+  function sendAttachment(id:string){
+    if(sending.current||lost||!thread.canReply)return;
+    const payload=postMessageInput.safeParse({clientMessageId:crypto.randomUUID(),body:body.trim()||undefined,attachmentIds:[id],replyToId:quote?.id});
+    if(payload.success)void send(payload.data);
+  }
   function compose(event:FormEvent){
     event.preventDefault();
     if(preparing)return;
@@ -185,7 +190,7 @@ export function Conversation({locale,thread,changed,toolbar,context}:{locale:Loc
       </div>}
       <div className="comms-input-bar">
         <MediaComposer locale={locale} persona={persona} thread={thread.id} initialExpanded={restored?.openMedia===true} locked={attempt?.pending===true} consumed={consumed}
-          onReady={setAttachment} onBusy={setPreparing}
+          onReady={setAttachment} onBusy={setPreparing} onSendReady={sendAttachment}
           showVoiceAction={!body.trim()&&!attachment&&!attempt&&!preparing}
           inputField={<label className="comms-input-field"><textarea ref={inputRef} aria-label={text.body} placeholder={locale==="ar"?"اكتب رسالة…":"Nachricht schreiben…"} dir="auto" value={body} maxLength={4000} rows={1} disabled={attempt?.pending}
             onChange={(event)=>{editDraft(event.target.value);setAttempt(undefined);}}/></label>}
@@ -350,7 +355,7 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
   return <>
     {cursor&&<button type="button" className="plain-button" onClick={()=>void older()} disabled={paging}>{text.older}</button>}
     {failure&&<p role="alert">{failure}</p>}
-    {!rows.length&&<AsyncSurface locale={locale} state={{kind:"empty",filtered:!!term,message:term?(locale==="ar"?"لا توجد رسائل مطابقة":"Keine passenden Nachrichten"):(locale==="ar"?"لا توجد رسائل بعد":"Noch keine Nachrichten")}}/>}
+    {!rows.length&&<p className="comms-empty-thread" role="status">{term?(locale==="ar"?"لا توجد رسائل مطابقة":"Keine passenden Nachrichten"):(locale==="ar"?"لا توجد رسائل بعد":"Noch keine Nachrichten")}</p> }
     <ol className="comms-timeline">{rows.map((original,index)=>{const pending=Object.prototype.hasOwnProperty.call(optimistic,original.id);const message=pending?{...original,reactions:projectReaction(original.reactions,optimistic[original.id]??null)}:original;const date=new Date(message.createdAt);const newDay=index===0||new Date(rows[index-1]!.createdAt).toDateString()!==date.toDateString();return <Fragment key={message.id}>{newDay&&<li className="comms-day-divider">{date.toLocaleDateString(locale==="ar"?"ar":"de-DE",{day:"numeric",month:"long",year:"numeric"})}</li>}<li id={`message-${message.id}`} tabIndex={-1} data-own={message.own} data-highlight={highlight===message.id} className="comms-message">
       {!message.own&&<strong className="comms-message-author"><bdi>{message.authorName??text.school}</bdi></strong>}
       {message.reply&&<button type="button" className="plain-button" aria-label={text.target} onClick={()=>{

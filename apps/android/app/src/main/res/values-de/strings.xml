@@ -684,4 +684,11 @@
     <string name="publish_unsaved_changes">Ungespeicherte Änderungen verwerfen?</string>
     <string name="publish_discard_changes">Änderungen verwerfen</string>
     <string name="publish_keep_editing">Weiter bearbeiten</string>
+    <string name="parent_finance">Finanzen</string>
+    <string name="parent_finance_overview">Übersicht</string>
+    <string name="parent_finance_open">Offen</string>
+    <string name="parent_invoice_detail">Rechnungsdetails</string>
+    <string name="finance_all_months">Alle Monate</string>
+    <string name="finance_recent_open">Offene Rechnungen</string>
+    <string name="finance_preview_empty">Keine offenen Rechnungen im gewählten Zeitraum.</string>
 </resources>

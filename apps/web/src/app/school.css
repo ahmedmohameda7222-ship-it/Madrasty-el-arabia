@@ -4,7 +4,7 @@
 
 :root {
   color-scheme: light dark;
-  --canvas: #f7f9fc;
+  --canvas: #f7f8fa;
   --card: #fff;
   --inset: #edf2f8;
   --ink: #172c37;
@@ -29,7 +29,7 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-    --canvas: #0e1623;
+    --canvas: #121212;
     --card: #1b2634;
     --inset: #162131;
     --ink: #f3f6fb;
@@ -42,7 +42,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --canvas: #0e1623;
+    --canvas: #121212;
     --card: #1b2634;
     --inset: #162131;
     --ink: #f3f6fb;
@@ -55,6 +55,7 @@
 
 :lang(ar) { font-family: "IBM Plex Sans Arabic", system-ui, Tahoma, sans-serif; }
 * { box-sizing: border-box; }
+:root { background: var(--canvas); }
 body { margin: 0; background: var(--canvas); color: var(--ink); font-size: 1.0625rem; line-height: 1.45; }
 body:lang(ar) { line-height: 1.6; }
 h1, h2, p { margin-block: 0; }

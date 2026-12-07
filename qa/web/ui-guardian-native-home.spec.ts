@@ -53,7 +53,7 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
       await actions.last().scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${directory}/children-final-row-${stage}.png`, animations: "disabled" });
     }
-    expect(greeting).toBe("Hallo");
+    expect(greeting).toMatch(/^(Guten Morgen|Guten Tag|Guten Abend)(, .+)?$/);
     const links = await actions.evaluateAll(nodes => nodes.map(node => (node as HTMLAnchorElement).href));
     const expected = [
       ...["timetable", "reports", "exams", "evaluations", "homework", "academics", "curriculum"].map(
@@ -106,7 +106,7 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
     profilePage.on("framenavigated",f=>{if(f===profilePage.mainFrame())profileStamp(`frame ${new URL(f.url()).pathname}`);});
     profilePage.on("websocket",socket=>{if(!socket.url().includes("hmr"))return;socket.on("framereceived",({payload})=>{try{const m=JSON.parse(typeof payload==="string"?payload:payload.toString());const event=m.action??m.type;if(["building","built","sync","reloadPage","serverComponentChanges","serverOnlyChanges","clientChanges"].includes(event))profileStamp("HMR "+event);}catch{}});});
     try{
-      if(!performanceProduction){await profilePage.goto("/de/school/home");await expect(profilePage.getByRole("heading",{name:"Hallo",exact:true})).toBeVisible();}
+      if(!performanceProduction){await profilePage.goto("/de/school/home");await expect(profilePage.getByRole("heading",{name:/^(Guten Morgen|Guten Tag|Guten Abend)(, .+)?$/})).toBeVisible();}
       await profilePage.goto("/de/account/profile");
       await expect(profilePage.locator(".account-profile .profile-data-row").first()).toBeVisible();
       const profileBack=profilePage.locator(".school-header-context .more-back-link");
@@ -120,7 +120,7 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
       profileStamp("click Profile Back");
       await profileBack.click();
       await expect(profilePage).toHaveURL(/\/de\/school\/home$/,{timeout:performanceProduction?5000:20000});
-      await expect(profilePage.getByRole("heading",{name:"Hallo",exact:true})).toBeVisible();
+      await expect(profilePage.getByRole("heading",{name:/^(Guten Morgen|Guten Tag|Guten Abend)(, .+)?$/})).toBeVisible();
     }finally{console.log("Direct Profile Back diagnostics",profileTrace);await profilePage.close();}
   } finally {
     console.log("Guardian navigation diagnostics",trace);
@@ -128,24 +128,45 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
   }
 });
 
- test("Multi-child parent Home exposes every authorized profile without opening a chooser",async({page,context})=>{
+test("Multi-child parent Home shares a single selected identity across Home, Kinder and refresh",async({page,context})=>{
   const school=schoolFixtures();
   try {
-    await school.seed();
+    const ids=await school.seed();
     const token=await school.bearer("guardian-ar","guardian");
     await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     await page.goto("/ar/school/home");
-    const cards=page.locator('.role-hero[data-persona="guardian"]');
-    await expect(cards).toHaveCount(2,{timeout:15000});
-    const links=cards.locator("a.hero-action");
-    const hrefs=await links.evaluateAll(nodes=>nodes.map(node=>(node as HTMLAnchorElement).href));
-    const ids=hrefs.map(href=>new URL(href).searchParams.get("child"));
-    expect(ids.every(Boolean)).toBe(true);
-    expect(new Set(ids).size).toBe(2);
-    await cards.filter({hasText:"نور"}).locator("a.hero-action").click();
-    await expect(page.locator(".guardian-child-identity h2")).toHaveText("نور",{timeout:15000});
-    const id=new URL(page.url()).searchParams.get("child");
-    expect(ids).toContain(id);
-    await expect(page.getByRole("link",{name:"الواجبات",exact:true})).toHaveAttribute("href",new RegExp("returnChild="+id+"&child="+id+"$"));
+    const hero=page.locator('.role-hero[data-persona="guardian"]');
+    await expect(hero).toHaveCount(1,{timeout:15000});
+    const trigger=hero.locator(".guardian-child-trigger");
+    await expect(trigger).toBeVisible();
+    await expect(hero.locator(".guardian-child-options")).toHaveCount(0);
+    await trigger.click();
+    await expect(hero.locator(".guardian-child-choice")).toHaveCount(2);
+    await hero.locator(".guardian-child-choice").filter({hasText:"نور"}).click();
+    await expect(hero.locator(".guardian-child-trigger bdi")).toHaveText("نور");
+    await expect(hero.locator("a.hero-action")).toHaveAttribute("href", "/ar/school/children?child="+ids.omar);
+    await page.reload();
+    await expect(hero.locator(".guardian-child-trigger bdi")).toHaveText("نور");
+    await page.goto("/ar/school/children");
+    await expect(page.locator(".guardian-child-identity h2")).toHaveText("نور");
+    await expect(page.getByRole("link",{name:"الواجبات",exact:true})).toHaveAttribute("href",new RegExp("returnChild="+ids.omar+"&child="+ids.omar+"$"));
+    // Warm the actual authorized API before interacting so cold Next compilation cannot
+    // interrupt the browser with a development-only full refresh mid-switch.
+    const warm=await context.request.get(localOrigin+"/api/v1/academics/homework?limit=25&childId="+ids.omar,{headers:{"X-School-Persona":"guardian"}});
+    expect(warm.ok()).toBeTruthy();
+    await page.getByRole("link",{name:"الواجبات",exact:true}).click();
+    await expect(page).toHaveURL(url=>url.pathname.endsWith("/homework")&&url.searchParams.get("child")===ids.omar);
+    const homework=page.locator(".guardian-inline-scope");
+    await expect(homework.locator(".guardian-child-trigger bdi")).toHaveText("نور");
+    await homework.locator(".guardian-child-trigger").click();
+    await homework.locator(".guardian-child-choice").filter({hasNotText:"نور"}).click();
+    await expect(homework.locator(".guardian-child-trigger bdi")).not.toHaveText("نور");
+    await expect(page).toHaveURL(url=>url.pathname.endsWith("/homework")&&url.searchParams.get("child")===ids.ahmed&&url.searchParams.get("returnChild")===ids.ahmed);
+    await expect(page.locator(".guardian-academic-list").locator(".group-list,[data-async-state=empty]").first()).toBeVisible({timeout:30000});
+    await page.reload();
+    await expect(homework.locator(".guardian-child-trigger bdi")).not.toHaveText("نور");
+    await expect(page.locator(".guardian-academic-list").locator(".group-list,[data-async-state=empty]").first()).toBeVisible({timeout:30000});
+    await page.goto("/ar/school/home");
+    await expect(hero.locator("a.hero-action")).toHaveAttribute("href", "/ar/school/children?child="+ids.ahmed);
   }finally{await school.close();}
 });

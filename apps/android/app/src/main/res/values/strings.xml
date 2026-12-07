@@ -684,4 +684,11 @@
     <string name="publish_unsaved_changes">تجاهل التغييرات غير المحفوظة؟</string>
     <string name="publish_discard_changes">تجاهل التغييرات</string>
     <string name="publish_keep_editing">متابعة التعديل</string>
+    <string name="parent_finance">الرسوم والمدفوعات</string>
+    <string name="parent_finance_overview">نظرة عامة</string>
+    <string name="parent_finance_open">مستحقة</string>
+    <string name="parent_invoice_detail">تفاصيل الفاتورة</string>
+    <string name="finance_all_months">كل الشهور</string>
+    <string name="finance_recent_open">الفواتير المستحقة</string>
+    <string name="finance_preview_empty">لا توجد فواتير مستحقة في الفترة المختارة.</string>
 </resources>

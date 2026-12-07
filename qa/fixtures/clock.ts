@@ -35,3 +35,7 @@ export function createSchoolClock(now:Date){
 }
 
 export const schoolClock=createSchoolClock(new Date());
+
+// The onboarding suite already schedules the current and next two weekdays.
+// Keep the curriculum occurrence fixture on a separate, real teaching day.
+export const curriculumFixtureDay=shiftDay(schoolClock.day,3);

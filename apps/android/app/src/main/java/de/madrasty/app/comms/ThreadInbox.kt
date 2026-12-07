@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextOverflow
@@ -94,13 +95,14 @@ private val caseLabels=mapOf(
 )
 // SchoolNavigation is recreated for each account/session/persona.
 internal class ThreadInboxState {
+    var countRevision by mutableStateOf(0)
     var filter by mutableStateOf("all")
     var search by mutableStateOf("")
     val list=LazyListState()
 }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(String)->Unit){
+internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(String)->Unit,archivedThreads:Int?=null){
     val version=threadRefreshVersion(poll=true)
     val scope=rememberCoroutineScope()
     var manual by remember{mutableStateOf(0)}
@@ -112,9 +114,19 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
         OutlinedTextField(value=state.search,onValueChange={state.search=it.take(120)},modifier=Modifier.fillMaxWidth(),
             singleLine=true,placeholder={Text(stringResource(R.string.chat_search_inbox))},
             leadingIcon={Icon(painterResource(R.drawable.ic_comms_search),contentDescription=null)})
-        FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-            for((filter,label) in listOf("all" to R.string.directory_all,"unread" to R.string.comms_unread,"archive" to R.string.chat_archive_filter)){
-                FilterChip(state.filter==filter,onClick={if(state.filter!=filter){state.filter=filter;scope.launch{state.list.scrollToItem(0)}}},label={Text(stringResource(label))})
+        var filtersOpen by remember{mutableStateOf(false)}
+        fun selectFilter(filter:String){if(state.filter!=filter){state.filter=filter;scope.launch{state.list.scrollToItem(0)}}}
+        val filterLabel=if(androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language=="de")"Unterhaltungen filtern" else "تصفية المحادثات"
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+            FilterChip(state.filter=="archive",onClick={selectFilter(if(state.filter=="archive")"all" else "archive")},label={Text(stringResource(R.string.chat_archive_filter)+(archivedThreads?.let{" · "+it.toString()}?:""))})
+            Box{
+                IconButton(onClick={filtersOpen=true},modifier=Modifier.semantics{contentDescription=filterLabel}){Text("⋯",style=MaterialTheme.typography.titleLarge)}
+                DropdownMenu(expanded=filtersOpen,onDismissRequest={filtersOpen=false}){
+                    for((filter,label) in listOf("all" to R.string.directory_all,"unread" to R.string.comms_unread)){
+                        DropdownMenuItem(text={Text(stringResource(label))},onClick={selectFilter(filter);filtersOpen=false})
+                    }
+                    DropdownMenuItem(text={Text(stringResource(R.string.retry))},onClick={manual++;state.countRevision++;filtersOpen=false})
+                }
             }
         }
         val term=queryTerm.takeIf(String::isNotEmpty)?.let{"&q=${Uri.encode(it)}"}.orEmpty()
@@ -131,14 +143,14 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
         }
         if(refreshError)Row(verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.generic_error),Modifier.weight(1f));TextButton(onClick={manual++}){Text(stringResource(R.string.retry))}}
         if(actionError)Text(stringResource(R.string.generic_error),color=MaterialTheme.colorScheme.error)
-        PullToRefreshBox(isRefreshing=refreshing,onRefresh={refreshing=true;manual++},modifier=Modifier.weight(1f).fillMaxWidth()){
+        PullToRefreshBox(isRefreshing=refreshing,onRefresh={refreshing=true;manual++;state.countRevision++},modifier=Modifier.weight(1f).fillMaxWidth()){
             Column(Modifier.fillMaxSize()){
                 AsyncSurface(view){page->
                     if(page.data.isEmpty())Text(stringResource(R.string.empty))
                     ThreadRows(page.data,state.list,Modifier.weight(1f),actions={thread,field,next->
                         scope.launch{
                             actionError=false
-                            try{model.schoolRequest("/threads/${thread.getString("id")}/state",JSONObject().put(field,next),"PATCH");manual++}
+                            try{model.schoolRequest("/threads/${thread.getString("id")}/state",JSONObject().put(field,next),"PATCH");manual++;state.countRevision++}
                             catch(cancelled:CancellationException){throw cancelled}
                             catch(error:HttpFailure){if(error.status in listOf(401,403,404))manual++;actionError=true}
                             catch(_:Exception){actionError=true}
@@ -154,13 +166,15 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Modifier=Modifier,actions:((JSONObject,String,Boolean)->Unit)?=null,open:(String)->Unit){
     LazyColumn(modifier.fillMaxWidth(),state=state,contentPadding=PaddingValues(bottom=84.dp)){
         items(threads.distinctBy{it.getString("id")},key={it.getString("id")}){thread->
             var menu by remember{mutableStateOf(false)}
             val swipe=if(actions==null)Modifier else Modifier.pointerInput(thread.getString("id")){var distance=0f;detectHorizontalDragGestures(onDragStart={distance=0f},onDragEnd={if(kotlin.math.abs(distance)>64.dp.toPx())menu=true},onHorizontalDrag={change,amount->change.consume();distance+=amount})}
-            ListItem(modifier=Modifier.fillMaxWidth().then(swipe).clickable{open(thread.getString("id"))},
+            val actionLabel=stringResource(R.string.chat_actions)
+            ListItem(modifier=Modifier.fillMaxWidth().then(swipe).combinedClickable(onClick={open(thread.getString("id"))},onLongClickLabel=actionLabel,onLongClick=if(actions==null)null else {{menu=true}}),
                 headlineContent={Text(threadTitle(thread),maxLines=2,overflow=TextOverflow.Ellipsis)},
                 supportingContent={thread.string("latestPreview")?.let{Text(isolate(it),maxLines=2,overflow=TextOverflow.Ellipsis)}},
                 leadingContent={ThreadAvatar(thread)},
@@ -180,8 +194,6 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
                         }
                         if(thread.optInt("unread")>0){val label=stringResource(R.string.chat_unread)+" "+thread.optInt("unread");Badge(Modifier.semantics{contentDescription=label}){Text(thread.optInt("unread").toString())}}
                         if(actions!=null)Box{
-                            val actionLabel=stringResource(R.string.chat_actions)
-                            IconButton(onClick={menu=true},modifier=Modifier.size(48.dp).semantics{contentDescription=actionLabel}){Text("⋯",style=MaterialTheme.typography.titleLarge)}
                             DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
                                 for((field,label) in listOf("pinned" to (if(thread.optBoolean("pinned"))R.string.chat_unpin else R.string.chat_pin),"muted" to (if(thread.optBoolean("muted"))R.string.chat_unmute else R.string.chat_mute),"archived" to (if(thread.optBoolean("archived"))R.string.chat_restore else R.string.chat_archive))){
                                     DropdownMenuItem(text={Text(stringResource(label))},onClick={menu=false;actions(thread,field,!thread.optBoolean(field))})
@@ -190,7 +202,7 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
                         }
                     }
                 })
-            HorizontalDivider()
+            HorizontalDivider(Modifier.padding(start=68.dp))
         }
     }
 }
@@ -206,18 +218,19 @@ internal fun ThreadScreen(model:IdentityViewModel,id:String,drafts:NativeChatDra
     var changed by remember{mutableStateOf(0)}
     var showDetails by remember(id){mutableStateOf(false)}
     var showContact by remember(id){mutableStateOf(false)}
+    var optionsOpen by remember(id){mutableStateOf(false)}
     val revision=threadRefreshVersion()+changed
     val thread=academicRead("/threads/$id",revision){model.timetableObject(it)}
     BackHandler(onBack=close)
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(12.dp),
         verticalArrangement=Arrangement.spacedBy(8.dp)){
-        if(thread is AsyncState.InitialLoading||thread is AsyncState.Error||thread is AsyncState.Offline||thread is AsyncState.Forbidden)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){ThreadBack(close);InterfaceSettingsAction()}
+        if(thread is AsyncState.InitialLoading||thread is AsyncState.Error||thread is AsyncState.Offline||thread is AsyncState.Forbidden)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){ThreadBack(close)}
         AsyncSurface(thread){value->
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 ThreadBack(close)
                 ThreadAvatar(value)
-                TextButton(onClick={showContact=true},modifier=Modifier.weight(1f)){Column{Text(threadTitle(value),style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=TextOverflow.Ellipsis);Text(stringResource(R.string.chat_contact_view),style=MaterialTheme.typography.labelSmall)}}
-                InterfaceSettingsAction()
+                TextButton(onClick={showContact=true},modifier=Modifier.weight(1f)){Column{Text(threadTitle(value),style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=TextOverflow.Ellipsis);Text(value.optJSONObject("contact")?.string(if(androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language=="de")"titleDe" else "titleAr")?:stringResource(R.string.chat_contact_view),style=MaterialTheme.typography.labelSmall)}}
+                IconButton(onClick={optionsOpen=!optionsOpen}){Text("⋯",style=MaterialTheme.typography.titleLarge)}
             }
             value.string("inbox")?.let{officeTitles[it]}?.let{
                 if(value.string("contactName")!=null)Text(stringResource(it))
@@ -234,7 +247,7 @@ internal fun ThreadScreen(model:IdentityViewModel,id:String,drafts:NativeChatDra
                     }
                 }
             }
-            Conversation(model,value,Modifier.weight(1f),drafts){changed++}
+            Conversation(model,value,Modifier.weight(1f),drafts,optionsOpen=optionsOpen,closeOptions={optionsOpen=false}){changed++}
         }
     }
 }

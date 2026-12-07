@@ -44,6 +44,8 @@ import de.madrasty.app.ui.PolishDetailHeader
 import de.madrasty.app.ui.isolate
 import org.json.JSONObject
 import java.time.LocalDate
+import java.time.LocalTime
+import kotlinx.coroutines.delay
 import java.util.Calendar
 
 internal suspend fun IdentityViewModel.readOwnProfile(summary:Boolean=false) =
@@ -59,18 +61,23 @@ internal fun ProfileGreeting(model: IdentityViewModel, refresh: Int) {
             else -> name = ""
         }
     }
-    if (account?.persona == Persona.Admin) {
-        Text(
-            if (name.isBlank()) stringResource(R.string.profile_welcome)
-            else stringResource(R.string.profile_welcome_name, isolate(name)),
-            style = MaterialTheme.typography.headlineMedium,
-        )
-    } else {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.profile_welcome), style = MaterialTheme.typography.headlineMedium)
-            if (name.isNotBlank()) Text(isolate(name), style = MaterialTheme.typography.bodyLarge)
+    // Presentation follows the device-local clock, independent of school scheduling dates.
+    var band by remember { mutableStateOf(greetingBand(LocalTime.now().hour)) }
+    LaunchedEffect(refresh) {
+        while (true) {
+            band = greetingBand(LocalTime.now().hour)
+            delay(30_000)
         }
     }
+    val greeting = stringResource(when (band) {
+        GreetingBand.Morning -> R.string.profile_greeting_morning
+        GreetingBand.Day -> R.string.profile_greeting_day
+        GreetingBand.Evening -> R.string.profile_greeting_evening
+    })
+    Text(
+        if (name.isBlank()) greeting else stringResource(R.string.profile_greeting_with_name, greeting, isolate(name)),
+        style = MaterialTheme.typography.headlineMedium,
+    )
 }
 
 @Composable

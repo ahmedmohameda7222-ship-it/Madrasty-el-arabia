@@ -95,7 +95,7 @@ private fun resizeLegacyPhoto(bitmap:Bitmap,original:ByteArray):Bitmap{
 }
 
 @SuppressLint("MissingPermission")
-internal suspend fun captureChatVoice(stopping:AtomicBoolean,elapsed:suspend (Int)->Unit):ByteArray=withContext(Dispatchers.IO){
+internal suspend fun captureChatVoice(stopping:AtomicBoolean,paused:AtomicBoolean=AtomicBoolean(false),elapsed:suspend (Int)->Unit):ByteArray=withContext(Dispatchers.IO){
     val channels=AudioFormat.CHANNEL_IN_MONO
     val encoding=AudioFormat.ENCODING_PCM_16BIT
     val minimum=AudioRecord.getMinBufferSize(SAMPLE_RATE,channels,encoding)
@@ -111,9 +111,16 @@ internal suspend fun captureChatVoice(stopping:AtomicBoolean,elapsed:suspend (In
         var lastSecond=-1
         while(!stopping.get()&&sound.remaining()>0){
             ensureActive()
+            if(paused.get()){
+                if(device.recordingState==AudioRecord.RECORDSTATE_RECORDING)device.stop()
+                delay(30)
+                continue
+            }
+            if(device.recordingState!=AudioRecord.RECORDSTATE_RECORDING)device.startRecording()
             val read=device.read(buffer,0,minOf(buffer.size,sound.remaining()/2),AudioRecord.READ_NON_BLOCKING)
             if(read<0)throw IOException("Microphone unavailable")
             if(read==0){delay(15);continue}
+            if(paused.get())continue
             for(index in 0 until read)sound.putShort(buffer[index])
             val second=(sound.position()-44)/2/SAMPLE_RATE
             if(second!=lastSecond){elapsed(second);lastSecond=second}

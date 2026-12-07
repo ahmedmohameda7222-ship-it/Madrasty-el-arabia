@@ -245,13 +245,14 @@ class CommunicationVisualTest {
         }
         lateinit var actions:List<String>
         lateinit var attachLabel:String
+        lateinit var voiceMenuLabel:String
         try{
             compose.setContent{
-                // DropdownMenu is a separate Android window. Exercise it with the
-                // actual Activity context, not a configuration-only Context.
+                // Material3 bottom sheet uses the real Activity window.
                 val context=LocalContext.current
-                actions=listOf(R.string.chat_media_gallery,R.string.chat_media_camera,R.string.chat_media_record).map{context.getString(it)}
+                actions=listOf(R.string.chat_media_gallery,R.string.chat_media_camera).map{context.getString(it)}
                 attachLabel=context.getString(R.string.comms_first_media)
+                voiceMenuLabel=context.getString(R.string.chat_media_record)
                 SchoolTheme(darkMode=false){
                     Surface{
                         Column(Modifier.fillMaxSize().padding(16.dp)){
@@ -274,9 +275,11 @@ class CommunicationVisualTest {
             val attach=compose.onNodeWithContentDescription(attachLabel)
             attach.assertIsDisplayed()
             actions.forEach{compose.onNodeWithText(it,substring=false).assertDoesNotExist()}
+            compose.onNodeWithContentDescription(actions[1]).assertIsDisplayed().assertIsEnabled()
             attach.performClick()
             compose.waitUntil(timeoutMillis=5000){actions.all{compose.onAllNodesWithText(it,substring=false).fetchSemanticsNodes().isNotEmpty()}}
             actions.forEach{compose.onNodeWithText(it,substring=false).assertIsDisplayed()}
+            compose.onNodeWithText(voiceMenuLabel,substring=false).assertDoesNotExist()
         }finally{instrumentation.runOnMainSync{store.clear()}}
     }
     @OptIn(ExperimentalTestApi::class)

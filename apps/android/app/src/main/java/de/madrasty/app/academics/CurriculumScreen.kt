@@ -48,13 +48,15 @@ import de.madrasty.app.school.timetableObject
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.ScopeOption
+import de.madrasty.app.ui.GuardianChildPicker
+import de.madrasty.app.ui.rememberAuthorizedGuardianChild
 import de.madrasty.app.ui.isolate
 import org.json.JSONArray
 import org.json.JSONObject
 
 @Composable
 fun CurriculumScreen(model:IdentityViewModel,persona:Persona,initialChild:String?,initialLesson:String?,close:()->Unit){
-    var child by remember(initialChild){mutableStateOf(initialChild)}
     var refresh by remember{mutableStateOf(0)}
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle){
@@ -70,15 +72,13 @@ fun CurriculumScreen(model:IdentityViewModel,persona:Persona,initialChild:String
         if(persona==Persona.Guardian){
             val links=academicRead("/me/children?limit=100",refresh){model.records(it)}
             AsyncSurface(links){items->
-                val active=if(child==null)items.firstOrNull()?.getString("id") else child
-                items.forEach{item->
-                    val id=item.getString("id")
-                    FilterChip(active==id,onClick={child=id},label={Text(isolate(item.getString("displayName")))})
-                }
-                if(active!=null&&items.any{it.getString("id")==active}){
-                    key(active){CurriculumCatalog(model,persona,active,if(child==initialChild)initialLesson else null,refresh)}
-                }else if(child!=null)AsyncSurface<Unit>(AsyncState.Forbidden()){}
-                else Text(stringResource(R.string.empty))
+                val choices=items.map{ScopeOption(it.getString("id"),it.getString("displayName"))}
+                val selection=rememberAuthorizedGuardianChild(choices,initialChild)
+                val active=selection.id
+                if(active!=null){
+                    GuardianChildPicker(choices,active,stringResource(R.string.curriculum_title),selection.choose)
+                    key(active){CurriculumCatalog(model,persona,active,if(selection.allowInitial)initialLesson else null,refresh)}
+                }else Text(stringResource(R.string.empty))
             }
         }else CurriculumCatalog(model,persona,null,initialLesson,refresh)
     }
@@ -92,6 +92,7 @@ private fun CurriculumCatalog(model:IdentityViewModel,persona:Persona,child:Stri
     var changed by remember{mutableStateOf(0)}
     var subjectId by remember{mutableStateOf<String?>(null)}
     var offeringId by remember{mutableStateOf<String?>(null)}
+    var enrollment by remember{mutableStateOf<String?>(null)}
     var lessonId by remember(initialLesson){mutableStateOf(initialLesson)}
     var subjectMode by remember{mutableStateOf<SubjectMode?>(null)}
     var createLesson by remember{mutableStateOf(false)}
@@ -104,6 +105,37 @@ private fun CurriculumCatalog(model:IdentityViewModel,persona:Persona,child:Stri
         AsyncSurface(detail){value->
             val context=(offerings as? AsyncState.Ready)?.content?.find{it.getString("id")==value.getString("offeringId")}
             key(currentLesson){CurriculumLessonDetail(model,value,context,language){changed++}}
+        }
+        return
+    }
+
+    if(child!=null){
+        AsyncSurface(offerings){items->
+            val chosen=items.find{it.getString("id")==offeringId}
+            val groups=items.distinctBy{it.getString("classId")}
+            val current=groups.firstOrNull{group->items.any{it.getString("classId")==group.getString("classId")&&it.optBoolean("currentEnrollment")}}?:groups.firstOrNull()
+            val active=groups.find{it.getString("classId")==enrollment}?:current
+            val suffix=if(language=="de")"De" else "Ar"
+            fun preview(item:JSONObject?):String{
+                if(item==null)return "–"
+                val title=item.optString("title$suffix").ifBlank{item.optString(if(suffix=="De")"titleAr" else "titleDe")}
+                return title+" · "+java.time.LocalDate.parse(item.getString("date")).format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(java.util.Locale.forLanguageTag(language)))+" · "+lessonLocationLabel(item.optJSONObject("location"),language)
+            }
+            if(chosen!=null){
+                BackHandler{offeringId=null}
+                TextButton(onClick={offeringId=null}){Text(if(language=="de")"Alle Fächer" else "كل المواد")}
+                Text(isolate(chosen.getString("subjectName$suffix")),style=MaterialTheme.typography.titleLarge)
+                key(chosen.getString("id")){OfferingLessons(model,chosen,refresh+changed,filter,language,false,{},{lessonId=it},{})}
+            }else{
+                if(groups.size>1)groups.forEach{group->FilterChip(active?.getString("classId")==group.getString("classId"),onClick={enrollment=group.getString("classId")},label={Text(isolate(group.getString("className$suffix")+" · "+group.getString("yearStart").take(4)))})}
+                if(active==null)Text(stringResource(R.string.empty))
+                else de.madrasty.app.ui.PolishGroup{
+                    items.filter{it.getString("classId")==active.getString("classId")}.forEachIndexed{index,item->
+                        if(index>0)HorizontalDivider(Modifier.padding(horizontal=16.dp))
+                        de.madrasty.app.ui.PolishRow(title=isolate(item.getString("subjectName$suffix")),subtitle=(if(language=="de")"Zuletzt unterrichtet: " else "آخر درس مسجل: ")+preview(item.optJSONObject("lastTaught"))+"\n"+(if(language=="de")"Nächste Stunde: " else "الدرس القادم: ")+preview(item.optJSONObject("nextPlanned")),onClick={offeringId=item.getString("id")})
+                    }
+                }
+            }
         }
         return
     }
@@ -163,6 +195,7 @@ private fun OfferingLessons(
         rows.forEach{lesson->
             TextButton(onClick={open(lesson.getString("id"))}){Text(isolate(lessonText(lesson,language).title))}
             lesson.string("plannedDate")?.let{Text(isolate(it))}
+            if(filter.contains("childId="))Text(isolate(lessonLocationLabel(lesson.optJSONObject(if(lesson.string("latestDeliveryDate")!=null)"deliveryLocation" else "plannedLocation"),language)))
         }
     }
     if(offering.getBoolean("canPlan")){
@@ -262,7 +295,7 @@ private fun CurriculumLessonDetail(model:IdentityViewModel,value:JSONObject,cont
     val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
     if(context!=null)Text(offeringLabel(context,language))
     AcademicLessonBody(value,language)
-    value.string("plannedDate")?.let{Text(stringResource(R.string.curriculum_planned)+" · "+isolate(it))}
+    value.string("plannedDate")?.let{Text(stringResource(R.string.curriculum_planned)+" · "+isolate(it)+" · "+isolate(lessonLocationLabel(value.optJSONObject("plannedLocation"),language)))}
     val publication=value.string("publishedAt")
     if(publication==null)Text(stringResource(R.string.curriculum_draft))
     else{
@@ -271,7 +304,7 @@ private fun CurriculumLessonDetail(model:IdentityViewModel,value:JSONObject,cont
     }
     val delivered=value.string("latestDeliveryDate")
     if(delivered==null)Text(stringResource(R.string.curriculum_delivery_pending))
-    else Text(stringResource(R.string.curriculum_delivery)+" · "+isolate(delivered))
+    else Text(stringResource(R.string.curriculum_delivery)+" · "+isolate(delivered)+" · "+isolate(lessonLocationLabel(value.optJSONObject("deliveryLocation"),language)))
     if(value.getBoolean("canEdit")){
         if(editing)LessonForm(model,value.getString("offeringId"),language,value,emptyList(),{editing=false}){
             editing=false;preview=null;notice=R.string.saved;changed()
@@ -318,6 +351,11 @@ private fun AcademicLessonBody(value:JSONObject,language:String){
 @Composable
 internal fun AcademicLongField(label:Int,value:String,max:Int,change:(String)->Unit){
     OutlinedTextField(value,{change(it.take(max))},Modifier.fillMaxWidth(),label={Text(stringResource(label))},minLines=3)
+}
+private fun lessonLocationLabel(value:JSONObject?,language:String):String{
+    val room=value?.optJSONObject("room")?:return if(language=="de")"Raum nicht bekannt" else "القاعة غير معروفة"
+    fun time(minutes:Int)=minutes.div(60).toString().padStart(2,'0')+":"+minutes.rem(60).toString().padStart(2,'0')
+    return room.getString("code")+" · "+room.getString(if(language=="de")"nameDe" else "nameAr")+" · "+time(value.getInt("start"))+"–"+time(value.getInt("end"))+" ("+(if(language=="de")"laut Stundenplan" else "حسب الجدول")+")"
 }
 private data class LessonText(val title:String,val body:String,val language:String)
 private fun lessonText(value:JSONObject,language:String):LessonText{

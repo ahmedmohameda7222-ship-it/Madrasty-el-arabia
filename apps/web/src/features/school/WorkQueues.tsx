@@ -8,6 +8,7 @@ import { dictionary } from "@/i18n";
 import { useAccountScope } from "@/ui/AccountScope";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 import { RoleHero } from "@/ui/RoleHero";
+import { HomeUpdates } from "../comms/HomeUpdates";
 import { Icon } from "@/ui/Icon";
 import { TimetableRead, timetableError, useTimetableRead } from "./timetable/shared";
 
@@ -44,24 +45,23 @@ const dashboardCopy={
 const dateLabel=(day:string,locale:Locale)=>new Intl.DateTimeFormat(locale,{dateStyle:"long",timeZone:"UTC"}).format(new Date(day+"T12:00:00Z"));
 function SchoolUpdates({locale,today,version}:{locale:Locale;today:string;version:number}) {
   const t=dashboardCopy[locale],base=`/${locale}/school/more`;
-  const news=useTimetableRead("/news?limit=3",publications,version);
   const events=useTimetableRead(`/events?month=${today.slice(0,7)}&limit=60`,publications,version);
-  const recent=news.value?.data??[];
   const upcoming=events.value?.data?.filter(item=>item.kind==="event"&&(item.timing.end?.date??item.timing.start.date)>=today)
     .sort((a,b)=>(a.kind==="event"?a.timing.start.date:"").localeCompare(b.kind==="event"?b.timing.start.date:"")).slice(0,2)??[];
-  const loading=!news.value||!events.value;
+  const loading=!events.value;
   return <section className="admin-start-section">
-    <h2>{t.news}</h2>
+    <HomeUpdates locale={locale} refresh={version}/>
+    <h2>{t.allEvents}</h2>
     <div className="admin-start-panel admin-start-list">
       {loading?<p className="admin-start-muted">{dictionary(locale).pending}</p>:null}
-      {news.value?.error||events.value?.error?<p className="admin-start-muted">{t.unknown}</p>:null}
-      {!loading&&!news.value?.error&&!events.value?.error&&!recent.length&&!upcoming.length?<p className="admin-start-muted">{t.noNews}</p>:null}
-      {[...recent,...upcoming].map(item=><Link key={item.id} className="admin-start-row" href={item.kind==="news"?`${base}/news?item=${item.id}`:`/${locale}/school/calendar?item=${item.id}&month=${item.timing.start.date.slice(0,7)}&day=${item.timing.start.date}`}>
+      {events.value?.error?<p className="admin-start-muted">{t.unknown}</p>:null}
+      {!loading&&!events.value?.error&&!upcoming.length?<p className="admin-start-muted">{t.noNews}</p>:null}
+      {upcoming.map(item=><Link key={item.id} className="admin-start-row" href={item.kind==="news"?`${base}/news?item=${item.id}`:`/${locale}/school/calendar?item=${item.id}&month=${item.timing.start.date.slice(0,7)}&day=${item.timing.start.date}`}>
         <span className="admin-start-icon"><Icon name={item.kind==="news"?"messages":"attendance"}/></span>
         <span><strong>{(item.copy[locale]??item.copy[item.sourceLocale])?.title}</strong><small>{item.kind==="event"?dateLabel(item.timing.start.date,locale):t.newsType}</small></span>
         <Icon name="chevron"/>
       </Link>)}
-      <div className="admin-start-links"><Link href={`${base}/news`}>{t.allNews}</Link><Link href={`/${locale}/school/calendar`}>{t.allEvents}</Link></div>
+      <div className="admin-start-links"><Link href={`/${locale}/school/calendar`}>{t.allEvents}</Link></div>
     </div>
   </section>;
 }

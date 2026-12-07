@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,9 +43,11 @@ import org.json.JSONObject
 @Composable
 internal fun InvoiceDetails(
     model: IdentityViewModel, id: String?, student: String?, period: String?,
-    open: (String) -> Unit, thread: (String) -> Unit, receipt: (String) -> Unit, payment: ((String) -> Unit)?, close: () -> Unit, issue: (() -> Unit)? = null,
+    open: (String) -> Unit, thread: (String) -> Unit, receipt: (String) -> Unit, payment: ((String) -> Unit)?, close: () -> Unit, issue: (() -> Unit)? = null, overview: ((String?) -> Unit)? = null,
+    initialState:String="",openFromList:((String,String?,String)->Unit)?=null,
 ) {
-    FinancePage(R.string.fee_invoices, close, compact = model.session?.actor?.persona == Persona.Guardian) {
+    val guardian=model.session?.actor?.persona == Persona.Guardian
+    FinancePage(if(guardian&&id!=null) R.string.parent_invoice_detail else if(guardian) R.string.parent_finance else R.string.fee_invoices, close, compact = guardian) {
         if (id != null) {
             var refresh by remember(id) { mutableIntStateOf(0) }
             val details = academicRead("/finance/invoices/$id", model.attendanceNetworkRevision + refresh) { model.financeObject(it) }
@@ -52,19 +57,25 @@ internal fun InvoiceDetails(
             }
         } else {
             if(issue!=null) Button(onClick=issue){Text(stringResource(R.string.fee_issue))}
-            InvoiceList(model, student, period, open, payment)
+            InvoiceList(model, student, period, open, payment,overview,initialState,openFromList)
         }
     }
 }
 
 @Composable
-private fun InvoiceList(model: IdentityViewModel, student: String?, period: String?, open: (String) -> Unit, payment: ((String) -> Unit)?) {
+private fun InvoiceList(model: IdentityViewModel, student: String?, period: String?, open: (String) -> Unit, payment: ((String) -> Unit)?,overview:((String?)->Unit)?=null,initialState:String="",openFromList:((String,String?,String)->Unit)?=null) {
     var month by remember(period) { mutableStateOf(period.orEmpty()) }
-    var state by remember { mutableStateOf("") }
-    Field(R.string.fee_month, month) { month = financeDigits(it).take(7) }
+    var state by remember(initialState) { mutableStateOf(initialState) }
+    if(overview!=null)ParentFinanceTabs(false){overview(month.takeIf(::validBillingMonth))}
+    val guardian=model.session?.actor?.persona==Persona.Guardian
+    if(guardian)FinanceMonthPicker(month){month=it}else Field(R.string.fee_month, month) { month = financeDigits(it).take(7) }
     var showFilters by remember { mutableStateOf(false) }
-    TextButton(onClick = { showFilters = !showFilters }) { Text(stringResource(R.string.finance_filters)) }
-    if (showFilters) FlowRow {
+    if(guardian) Box{
+        val statuses=mapOf("" to R.string.fee_all_states,"open" to R.string.parent_finance_open,"paid" to R.string.fee_paid,"cancelled" to R.string.fee_cancelled)
+        TextButton(onClick={showFilters=true}){Text(stringResource(statuses.getValue(state))+" ▾")}
+        DropdownMenu(expanded=showFilters,onDismissRequest={showFilters=false}){statuses.forEach{(key,title)->DropdownMenuItem(text={Text(stringResource(title))},onClick={state=key;showFilters=false})}}
+    } else TextButton(onClick = { showFilters = !showFilters }) { Text(stringResource(R.string.finance_filters)) }
+    if (!guardian && showFilters) FlowRow {
         FilterChip(state.isEmpty(), { state = "" }, label = { Text(stringResource(R.string.fee_all_states)) })
         for ((key, title) in invoiceStates) {
             FilterChip(state == key, { state = key }, label = { Text(stringResource(title)) })
@@ -80,15 +91,7 @@ private fun InvoiceList(model: IdentityViewModel, student: String?, period: Stri
             PolishGroup {
                 rows.forEachIndexed { index, item ->
                     if (index > 0) HorizontalDivider()
-                    val currency = item.getString("currency")
-                    val amount = item.getLong("balanceMinor").takeIf { it > 0L } ?: item.getLong("totalMinor")
-                    val status = stringResource(invoiceStates.getValue(item.getString("state")))
-                    val reference = isolate(item.getString("period")) + " · " + isolate(item.getString("invoiceNumber"))
-                    PolishRow(
-                        title = isolate(item.getString("studentName")),
-                        subtitle = "$reference\n${financeMoney(amount, currency)} · $status",
-                        onClick = { open(item.getString("id")) },
-                    )
+                    ParentInvoiceRow(item){val id=item.getString("id");if(openFromList!=null)openFromList(id,month.takeIf(::validBillingMonth),state)else open(id)}
                 }
             }
         } else for (item in rows) {
@@ -157,9 +160,11 @@ private fun InvoiceDocument(model: IdentityViewModel, item: JSONObject, thread: 
         Text(stringResource(R.string.fee_total) + " · " + financeMoney(item.getLong("totalMinor"), currency))
         Text(stringResource(R.string.fee_allocated) + " · " + financeMoney(item.getLong("allocatedMinor"), currency))
     }
-    item.optJSONObject("paymentInstructions")?.let { TransferDetails(it) }
-    TextButton(onClick = { snapshot = !snapshot }) { Text(stringResource(R.string.fee_snapshot)) }
-    if (snapshot) item.optJSONObject("issueInstructions")?.let { TransferDetails(it) }
+    if(!guardian||item.getLong("balanceMinor")>0L&&item.getString("state")!="cancelled")item.optJSONObject("paymentInstructions")?.let { TransferDetails(it) }
+    if(!guardian){
+        TextButton(onClick = { snapshot = !snapshot }) { Text(stringResource(R.string.fee_snapshot)) }
+        if (snapshot) item.optJSONObject("issueInstructions")?.let { TransferDetails(it) }
+    }
     val receipts = item.getJSONArray("receiptIds")
     for (index in 0 until receipts.length()) {
         TextButton(onClick = { receipt(receipts.getString(index)) }) { Text(stringResource(R.string.receipt_open) + " " + (index + 1)) }

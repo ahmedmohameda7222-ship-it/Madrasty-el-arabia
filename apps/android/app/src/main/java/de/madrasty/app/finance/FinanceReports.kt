@@ -26,6 +26,8 @@ import de.madrasty.app.academics.academicRead
 import de.madrasty.app.academics.string
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.school.Field
+import de.madrasty.app.school.records
+import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.ConfirmedAt
 import de.madrasty.app.ui.isolate
@@ -55,14 +57,19 @@ private data class ReportFilters(
 internal fun FinanceReports(
     model: IdentityViewModel, initialStudent: String?, staff: Boolean,
     openInvoice: (String) -> Unit, openReceipt: (String) -> Unit, openMatching: () -> Unit, close: () -> Unit, openInvoices: (String?, String?) -> Unit,
-    openBilling: (() -> Unit)? = null,
+    openBilling: (() -> Unit)? = null, initialPeriod:String?=null, switchInvoices:((String?,String?)->Unit)?=null,
+    openPreviewInvoice:((String,String?,String?)->Unit)?=null,
 ) {
-    var draft by remember(initialStudent) { mutableStateOf(ReportFilters(student = initialStudent)) }
-    var filters by remember(initialStudent) { mutableStateOf(ReportFilters(student = initialStudent)) }
+    var draft by remember(initialStudent,initialPeriod) { mutableStateOf(ReportFilters(student = initialStudent,period=initialPeriod.orEmpty())) }
+    var filters by remember(initialStudent,initialPeriod) { mutableStateOf(ReportFilters(student = initialStudent,period=initialPeriod.orEmpty())) }
     var version by remember { mutableIntStateOf(0) }
     var showFilters by remember { mutableStateOf(false) }
     val read = academicRead("/finance/reports/summary?${filters.query()}", version) { model.financeObject(it) }
-    FinancePage(if (staff) R.string.finance_report_title else R.string.finance_my_payments, close, compact = !staff) {
+    FinancePage(if (staff) R.string.finance_report_title else R.string.parent_finance, close, compact = !staff) {
+        if(!staff){
+            ParentFinanceTabs(true){(switchInvoices?:openInvoices)(filters.student,filters.period.ifBlank{null})}
+            FinanceMonthPicker(filters.period){value->draft=draft.copy(period=value);filters=draft;version++}
+        }
         if(staff && openBilling!=null){
             val billing=academicRead("/finance/automatic-billing",version){model.financeObject(it)}
             AsyncSurface(billing){settings->
@@ -72,7 +79,17 @@ internal fun FinanceReports(
         }
         AsyncSurface(read) { data ->
             if (data.getString("scope") == "payer") {
-                FinancePayerSummary(data.financeRows("totals")) { openInvoices(filters.student, filters.period.ifBlank { null }) }
+                FinancePayerSummary(data.financeRows("totals")) { (switchInvoices?:openInvoices)(filters.student, filters.period.ifBlank { null }) }
+                Text(stringResource(R.string.finance_recent_open),style=MaterialTheme.typography.titleMedium)
+                val previewPath="/finance/invoices?limit=3&state=open"+(filters.student?.let{"&studentId="+Uri.encode(it)}?:"")+(filters.period.takeIf(::validBillingMonth)?.let{"&period="+Uri.encode(it)}?:"")
+                val preview=academicRead(previewPath,version+model.attendanceNetworkRevision){model.records(it)}
+                AsyncSurface(preview){items->
+                    if(items.isEmpty())Text(stringResource(R.string.finance_preview_empty))
+                    else PolishGroup{items.forEachIndexed{index,item->
+                        if(index>0)HorizontalDivider()
+                        ParentInvoiceRow(item){val id=item.getString("id");if(openPreviewInvoice!=null)openPreviewInvoice(id,filters.student,filters.period.ifBlank{null})else openInvoice(id)}
+                    }}
+                }
                 var showHistory by remember { mutableStateOf(false) }
                 TextButton(onClick = { showHistory = !showHistory }) { Text(stringResource(R.string.finance_invoice_history)) }
                 if (showHistory) {
@@ -81,11 +98,6 @@ internal fun FinanceReports(
                     academicPages(model, "/finance/reports/statement?limit=25&$query", version) { rows ->
                         for (row in rows) ReportLine(row, openInvoice, openReceipt, null)
                     }
-                }
-                TextButton(onClick = { showFilters = !showFilters }) { Text(stringResource(R.string.finance_choose_month)) }
-                if (showFilters) {
-                    Field(R.string.fee_month, draft.period) { draft = draft.copy(period = financeDigits(it).take(7)) }
-                    Button(onClick = { filters = draft; version++; showFilters = false }, enabled = draft.valid(data.getString("schoolDate"))) { Text(stringResource(R.string.finance_report_apply)) }
                 }
                 if (filters.student != null) TextButton(onClick = { filters = filters.copy(student = null); draft = filters; version++ }) { Text(stringResource(R.string.finance_my_children)) }
                 return@AsyncSurface

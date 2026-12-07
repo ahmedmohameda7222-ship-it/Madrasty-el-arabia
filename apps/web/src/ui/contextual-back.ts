@@ -3,7 +3,7 @@ export type BackContext = {
   guardianFallback?: boolean;
   child?: string;
   schoolClass?: { year: string; id: string };
-  communication?: "chat" | "feed" | "calendar";
+  communication?: "chat" | "feed" | "calendar" | "home";
 };
 
 export function contextualBack(context: BackContext, search: Pick<URLSearchParams, "get">) {
@@ -11,6 +11,8 @@ export function contextualBack(context: BackContext, search: Pick<URLSearchParam
   const base=`/${locale}/school`;
   if(child)return {kind:"child" as const,href:`${base}/children?child=${child}`};
   if(search.get("returnFamily")==="1")return {kind:"family" as const,href:`${base}/children`};
+  if(communication==="home")return {kind:"home" as const,href:`${base}/home`};
+  if(communication==="feed")return {kind:"updates" as const,href:`${base}/more/updates`};
   if(communication) {
     const params=new URLSearchParams();
     if(communication==="calendar") {
@@ -40,4 +42,16 @@ export function profileReturn(locale:"ar"|"de",value:string|null):string{
   for(const [key,val] of url.searchParams)if(returnKeys.has(key)&&val.length<=256)params.append(key,val);
   return path+(params.size?"?"+params:"");
  }catch{return home}
+}
+
+/** Detail back is an internal invoice-list route; never copy arbitrary redirect destinations. */
+export function invoiceListReturn(locale: "ar" | "de", search: Pick<URLSearchParams, "get">): string {
+  const params = new URLSearchParams();
+  for (const key of ["student", "period", "state", "q", "returnChild", "returnFamily"]) {
+    const value = search.get(key);
+    if (value) params.set(key, value);
+  }
+  const overview=search.get("returnFinanceOverview")==="1";
+  if(overview){params.delete("state");params.delete("q");}
+  return `/${locale}/school/more/${overview?"finance-reports":"invoices"}${params.size ? "?" + params.toString() : ""}`;
 }

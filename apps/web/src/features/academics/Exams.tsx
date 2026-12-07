@@ -2,7 +2,7 @@
 
 import { useState,type FormEvent } from "react";
 import {
-  examAnnounce,examAnnouncementReceipt,examChange,examCreate,examEntry,examKind,lessonReceipt,
+  examAnnounce,examAnnouncementReceipt,examChange,examCreate,examEntry,examKind,examRoom,schoolDateSchema,lessonReceipt,
   type ExamEntry,type Locale,
 } from "@madrasty/contracts";
 import { ApiResponseError } from "@/api/client";
@@ -15,9 +15,17 @@ import { AcademicPageItems,scoreInput,useAcademicPage } from "./shared";
 import { ExamMarks } from "./ExamMarks";
 import { examCopy,examPoints } from "./exam-copy";
 
-const examRows=examEntry.array();
+const examRows=examEntry.array(),roomRows=examRoom.array();
+const roomLabel=(locale:Locale,room?:ExamEntry["room"])=>room?`${room.code} · ${locale==="ar"?room.nameAr:room.nameDe}`:locale==="ar"?"القاعة غير محددة":"Raum nicht festgelegt";
+function ExamRoomPicker({locale,offering,date,selected,change}:{locale:Locale;offering:string;date:string;selected:string;change:(id:string)=>void}){const rooms=useTimetableRead(schoolDateSchema.safeParse(date).success?`/academics/exams/rooms?offeringId=${offering}&date=${date}`:null,roomRows,0);return schoolDateSchema.safeParse(date).success?<TimetableRead locale={locale} result={rooms}>{items=><label>{locale==="ar"?"القاعة":"Raum"}<select value={selected} onChange={event=>change(event.target.value)}><option value="">{roomLabel(locale)}</option>{items.map(item=><option key={item.id} value={item.id}>{roomLabel(locale,item)}</option>)}</select></label>}</TimetableRead>:null;}
 
-function dateAndTime(date:string,time?:string|null){return time?`${date} · ${time}`:date;}
+function dateAndTime(date:string,time?:string|null,locale?:Locale){const day=locale?new Intl.DateTimeFormat(locale==="de"?"de-DE":"ar-EG",{dateStyle:"medium",timeZone:"UTC"}).format(new Date(date+"T12:00:00Z")):date;return time?`${day} · ${time}`:day;}
+const parentExamGroups=["upcoming","results","pending"] as const;
+const groupHeading=(locale:Locale,group:typeof parentExamGroups[number])=>locale==="de"?({upcoming:"Anstehende Prüfungen",results:"Prüfungsergebnisse",pending:"Ergebnis ausstehend"})[group]:({upcoming:"الامتحانات القادمة",results:"نتائج الامتحانات",pending:"بانتظار النتيجة"})[group];
+function ParentExamGroup({locale,child,group,version,open}:{locale:Locale;child:string;group:typeof parentExamGroups[number];version:number;open:(id:string)=>void}){
+  const page=useAcademicPage(`/academics/exams?limit=25&childId=${child}&group=${group}`,examRows,version);
+  return <section className="auth-form"><h2>{groupHeading(locale,group)}</h2><AcademicPageItems locale={locale} page={page}>{items=><ul className="group-list">{items.map(item=><li key={item.id}><button type="button" className="group-row" onClick={()=>open(item.id)}><bdi>{locale==="ar"?item.subjectNameAr:item.subjectNameDe}</bdi><bdi>{item.title}</bdi><span>{examCopy[locale][item.kind]}</span><bdi>{dateAndTime(item.announcedDate??item.date,item.announcedTime,locale)}</bdi><span>{roomLabel(locale,item.announcedRoom)}</span>{item.resultId&&item.resultMaxScore!==null&&<bdi>{examPoints(locale,item.resultScore,item.resultMaxScore)}</bdi>}</button></li>)}</ul>}</AcademicPageItems></section>;
+}
 
 export function Exams({locale,initialChild,initial,initialClass}:{locale:Locale;initialChild?:string;initial?:string;initialClass?:string}){
   const {persona}=useAccountScope();
@@ -38,7 +46,7 @@ function ExamList({locale,scope,classId}:{locale:Locale;scope:AssessmentContext;
   const teacher = useAccountScope().persona === "teacher";
   const [id,setId]=useState(scope.initial),[create,setCreate]=useState(false),[updated,setUpdated]=useState(0),[notice,setNotice]=useState("");
   const search=child?`&childId=${child}`:classId?`&classId=${classId}`:offering?`&offeringId=${offering.id}`:"";
-  const page=useAcademicPage(`/academics/exams?limit=25${search}`,examRows,version+updated);
+  const page=useAcademicPage(child?null:`/academics/exams?limit=25${search}`,examRows,version+updated);
   const detail=useTimetableRead(id?`/academics/exams/${id}${child?`?childId=${child}`:""}`:null,examEntry,version+updated);
   return <section className={teacher ? "auth-card auth-form teacher-academic-work" : child ? (id ? "auth-card auth-form guardian-academic-detail" : "auth-card auth-form guardian-academic-list") : "auth-card auth-form"}>
     {notice&&<p role="status">{notice}</p>}
@@ -50,7 +58,7 @@ function ExamList({locale,scope,classId}:{locale:Locale;scope:AssessmentContext;
       {offering?.canPlan&&(!teacher||!create)&&<button type="button" className={teacher ? "primary-button teacher-academic-create" : "plain-button"} onClick={()=>setCreate(true)}>{text.newExam}</button>}
       {offering?.canPlan&&create&&<>{teacher && <h2>{text.newExam}</h2>}<ExamForm locale={locale} offering={offering.id} cancel={()=>setCreate(false)}
         saved={(key)=>{setCreate(false);setId(key);setNotice(text.saved);setUpdated((n)=>n+1);}}/></>}
-      {(!teacher || !create) && <AcademicPageItems locale={locale} page={page} emptyMessage={child
+      {child?parentExamGroups.map(group=><ParentExamGroup key={group} locale={locale} child={child} group={group} version={version+updated} open={setId}/>):(!teacher || !create) && <AcademicPageItems locale={locale} page={page} emptyMessage={child
         ? (locale==="ar"?"لا توجد امتحانات مسجلة لهذا الطفل حاليًا.":"Für dieses Kind sind derzeit keine Prüfungen eingetragen.")
         : (locale==="ar"?"لم يتم تسجيل امتحانات لهذا الفصل حتى الآن.":"Für diese Klasse sind noch keine Prüfungen eingetragen.")}>{(items)=><ul className="group-list">{items.map((item)=><li key={item.id}>
         <button type="button" className="group-row" onClick={()=>{setId(item.id);setNotice("");}}>
@@ -68,18 +76,20 @@ function ExamDetails({locale,item,guardian,version,changed}:{
   const [edit,setEdit]=useState(false),[announce,setAnnounce]=useState(false),[roster,setRoster]=useState(false);
   return <>
     <h2 dir="auto">{item.title}</h2>
-    <p><bdi>{item.classCode}</bdi> · <bdi>{locale==="ar"?item.subjectNameAr:item.subjectNameDe}</bdi> · {text[item.kind]}</p>
+    <p>{!guardian&&<><bdi>{item.classCode}</bdi> · </>}<bdi>{locale==="ar"?item.subjectNameAr:item.subjectNameDe}</bdi> · {text[item.kind]}</p>
     {!guardian&&<p>{text.date} · <bdi dir="ltr">{dateAndTime(item.date,item.time)}</bdi></p>}
-    <p>{item.announcedDate?<>{text.announced} · <bdi dir="ltr">{dateAndTime(item.announcedDate,item.announcedTime)}</bdi></>:text.draft}</p>
+    <p>{item.announcedDate?<>{guardian&&item.scheduleGroup==="upcoming"?groupHeading(locale,"upcoming"):text.announced} · <bdi>{dateAndTime(item.announcedDate,item.announcedTime,locale)}</bdi></>:text.draft}</p>
+    <p>{roomLabel(locale,guardian?item.announcedRoom:item.room)}</p>
+    {!guardian&&item.announcementId&&<p>{text.announced} · {roomLabel(locale,item.announcedRoom)}</p>}
     {!guardian&&item.announcementPending&&<p>{text.unannounced}</p>}
-    {guardian?<section className="notice">
+    {guardian?(item.scheduleGroup!=="upcoming"&&<section className="notice">
       <h3>{text.result}</h3>
       {item.resultId&&item.resultMaxScore!==null?<>
         <p><bdi>{examPoints(locale,item.resultScore,item.resultMaxScore)}</bdi></p>
         {item.resultDate&&<p><bdi dir="ltr">{item.resultDate}</bdi></p>}
         {item.resultFeedback&&<><h4>{text.feedback}</h4><p dir="auto" style={{whiteSpace:"pre-wrap"}}>{item.resultFeedback}</p></>}
       </>:<p>{text.pending}</p>}
-    </section>:<>
+    </section>):<>
       <p>{text.maximum} · <bdi>{new Intl.NumberFormat(locale,{maximumFractionDigits:4}).format(item.maxScore)}</bdi></p>
       {!edit&&!announce&&<div className="header-actions">
         {item.canEdit&&<button type="button" className="plain-button" onClick={()=>setEdit(true)}>{text.edit}</button>}
@@ -92,18 +102,18 @@ function ExamDetails({locale,item,guardian,version,changed}:{
         saved={()=>{setAnnounce(false);changed(text.published);}} refresh={()=>changed()}/>}
       {roster&&item.canReview&&<ExamMarks locale={locale} exam={item} version={version} changed={changed}/>}
     </>}
-    <button type="button" className="plain-button" onClick={()=>changed()}>{text.refresh}</button>
+    {!guardian&&<button type="button" className="plain-button" onClick={()=>changed()}>{text.refresh}</button>}
   </>;
 }
 function ExamForm({locale,offering,item,cancel,saved}:{locale:Locale;offering:string;item?:ExamEntry;cancel:()=>void;saved:(id:string)=>void}){
   const text=examCopy[locale],{persona}=useAccountScope(),command=useSchoolCommand(persona);
   const [revision]=useState(item?.revision);
   const [draft,setDraft]=useState({title:item?.title??"",date:item?.date??"",time:item?.time??"",kind:item?.kind??"written",
-    maximum:item?String(item.maxScore):""});
+    maximum:item?String(item.maxScore):"",roomId:item?.roomId??""});
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
   async function save(event:FormEvent){
     event.preventDefault();
-    const input={title:draft.title,date:draft.date,time:draft.time||null,kind:draft.kind,maxScore:scoreInput(draft.maximum)};
+    const input={title:draft.title,date:draft.date,time:draft.time||null,kind:draft.kind,maxScore:scoreInput(draft.maximum),roomId:draft.roomId||null};
     const data=item?examChange.safeParse({...input,revision}):examCreate.safeParse({...input,offeringId:offering});
     if(!data.success){setError(dictionary(locale)["error.validation"]);return;}
     setBusy(true);setError("");
@@ -118,6 +128,7 @@ function ExamForm({locale,offering,item,cancel,saved}:{locale:Locale;offering:st
       onChange={(event)=>setDraft({...draft,title:event.target.value})}/></label>
     <label>{text.date}<input type="date" required value={draft.date} onChange={(event)=>setDraft({...draft,date:event.target.value})}/></label>
     <label>{text.time}<input type="time" value={draft.time} onChange={(event)=>setDraft({...draft,time:event.target.value})}/></label>
+    <ExamRoomPicker locale={locale} offering={offering} date={draft.date} selected={draft.roomId} change={roomId=>setDraft({...draft,roomId})}/>
     <label>{text.kind}<select value={draft.kind} onChange={(event)=>setDraft({...draft,kind:examKind.parse(event.target.value)})}>
       {examKind.options.map((kind)=><option value={kind} key={kind}>{text[kind]}</option>)}
     </select></label>
@@ -132,11 +143,12 @@ function ExamForm({locale,offering,item,cancel,saved}:{locale:Locale;offering:st
 }
 function ScheduleReview({locale,item,cancel,saved,refresh}:{locale:Locale;item:ExamEntry;cancel:()=>void;saved:()=>void;refresh:()=>void}){
   const text=examCopy[locale],{persona}=useAccountScope(),command=useSchoolCommand(persona);
-  const [base]=useState(item.revision),[date,setDate]=useState(item.date),[time,setTime]=useState(item.time??"");
+  const [base]=useState(item.revision),[date,setDate]=useState(item.date),[time,setTime]=useState(item.time??""),[roomId,setRoomId]=useState(item.roomId??"");
+  const rooms=useTimetableRead(schoolDateSchema.safeParse(date).success?`/academics/exams/rooms?offeringId=${item.offeringId}&date=${date}`:null,roomRows,0);
   const [reviewed,setReviewed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
   async function submit(event:FormEvent){
     event.preventDefault();
-    const input=examAnnounce.safeParse({revision:base,date,time:time||null});
+    const input=examAnnounce.safeParse({revision:base,date,time:time||null,roomId:roomId||null});
     if(!input.success){setError(dictionary(locale)["error.validation"]);return;}
     if(!reviewed){setReviewed(true);setError("");return;}
     setBusy(true);setError("");
@@ -150,9 +162,10 @@ function ScheduleReview({locale,item,cancel,saved,refresh}:{locale:Locale;item:E
   }
   return <form className="notice auth-form" onSubmit={submit}>
     <h3>{text.reviewSchedule}</h3>
-    {reviewed?<><p dir="auto">{item.title} · {text[item.kind]}</p><p><bdi dir="ltr">{dateAndTime(date,time)}</bdi></p></>:<>
+    {reviewed?<><p dir="auto">{item.title} · {text[item.kind]}</p><p><bdi dir="ltr">{dateAndTime(date,time)}</bdi></p><p>{roomLabel(locale,rooms.value?.data?.find(room=>room.id===roomId))}</p></>:<>
       <label>{text.date}<input type="date" required value={date} onChange={(event)=>setDate(event.target.value)}/></label>
       <label>{text.time}<input type="time" value={time} onChange={(event)=>setTime(event.target.value)}/></label>
+      <TimetableRead locale={locale} result={rooms}>{items=><label>{locale==="ar"?"القاعة":"Raum"}<select value={roomId} onChange={event=>setRoomId(event.target.value)}><option value="">{roomLabel(locale)}</option>{items.map(room=><option key={room.id} value={room.id}>{roomLabel(locale,room)}</option>)}</select></label>}</TimetableRead>
     </>}
     {error&&<p role="alert">{error}</p>}
     <div className="header-actions">

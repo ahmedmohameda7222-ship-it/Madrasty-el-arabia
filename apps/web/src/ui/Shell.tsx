@@ -12,10 +12,10 @@ import type { Locale, Persona, Preferences } from "@madrasty/contracts";
 import { AccountScope, type AccountPartition, type ScopeChoice } from "./AccountScope";
 import { Icon } from "./Icon";
 import { AccountIcon } from "./AccountIcon";
-import { profileReturn } from "./contextual-back";
+import { profileReturn, invoiceListReturn } from "./contextual-back";
 import { MoreBackLink } from "./MoreBackLink";
 import { SchoolLink } from "./SchoolLink";
-import { useChatUnreadCount } from "@/features/comms/useChatUnreadCount";
+import { ChatThreadCountsContext,useChatThreadCounts } from "@/features/comms/useChatUnreadCount";
 import { NotificationLink } from "@/features/comms/NotificationCenter";
 
 type Destination = "home" | "students" | "attendance" | "children" | "messages" | "calendar" | "more";
@@ -58,7 +58,8 @@ export function SchoolShell(props: {
 
 function ScopedShell({ actor, locale, children, theme = "system", selectedScope, scopePicker, secondary, mayManageStudents }: Parameters<typeof SchoolShell>[0]) {
   const text = dictionary(locale);
-  const unreadMessages=useChatUnreadCount();
+  const threadCounts=useChatThreadCounts();
+  const unreadMessages=threadCounts.unread;
   const routePathname = usePathname();
   const pathname = displayPath(routePathname,locale);
   const routeParams = useSearchParams();
@@ -88,7 +89,10 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
   const returnTo=profileReturn(locale,routeParams.get("returnTo"));
   const profileHref=`/${locale}/account/profile`+(onProfile?`?returnTo=${encodeURIComponent(returnTo)}`:`?returnTo=${encodeURIComponent(profileReturn(locale,pathname+(search?"?"+search:"")))}`);
   const guardian=actor.persona==="guardian";
-  const preserveDraftLanguage=pathname===`${root}/students`||pathname===`${root}/students/import`||pathname===`${root}/more/calendar`||pathname===`/${locale}/staff/access`||threadScreen;
+  const parentFinance=guardian&&[root+"/more/invoices",root+"/more/finance-reports"].includes(pathname);
+  const parentInvoiceDetail=parentFinance&&pathname===root+"/more/invoices"&&childScope.safeParse(routeParams.get("invoice")).success;
+  const invoiceBack=parentInvoiceDetail?<SchoolLink className="plain-button more-back-link" href={invoiceListReturn(locale,routeParams)} replace><Icon name="back"/>{routeParams.get("returnFinanceOverview")==="1"?(locale==="ar"?"نظرة عامة":"Übersicht"):(locale==="ar"?"الفواتير":"Rechnungen")}</SchoolLink>:null;
+  const preserveDraftLanguage=pathname===`${root}/students`||pathname===`${root}/students/import`||pathname===`${root}/more/calendar`||pathname===`/${locale}/staff/access`;
   const moreLabel=guardian?(locale==="ar"?"الإعدادات":"Einstellungen"):text.more;
   const profileBack=<SchoolLink className="plain-button more-back-link" href={returnTo} replace><Icon name="back"/>{text.back}</SchoolLink>;
   const childPath = pathname.startsWith(`${root}/children/`) ? pathname.slice(`${root}/children/`.length).split("/")[0] : undefined;
@@ -99,14 +103,29 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
     ? {year,id:classId} : undefined;
   const destinations: Destination[] = ["home", "messages", "calendar", "more"];
   if (actor.persona !== "admin" || mayManageStudents) destinations.splice(1,0,roleTab[actor.persona]);
-  const commSection=pathname===`/${locale}/directory`?"chat":[`${root}/more/news`,`${root}/more/broadcasts`].includes(pathname)?"feed":undefined;
+  const commSection=pathname===`/${locale}/directory`?"chat":pathname===`${root}/more/updates`?"home":[`${root}/more/news`,`${root}/more/broadcasts`].includes(pathname)?"feed":undefined;
   const showBack = onProfile || showMoreBack || Boolean(returnChild && pathname.startsWith(`${root}/children/`));
   const compactBack = actor.persona !== "admin" && pathname !== `/${locale}/directory` && showBack;
-  const active = commSection?"messages":destinations.find((tab) => pathname.startsWith(`${root}/${tab}/`) || pathname === `${root}/${tab}`) ?? (pathname.includes("/account/") || pathname.endsWith("/directory") ? "more" : "home");
+  const active = commSection==="home"||commSection==="feed"?"home":commSection?"messages":destinations.find((tab) => pathname.startsWith(`${root}/${tab}/`) || pathname === `${root}/${tab}`) ?? (pathname.includes("/account/") || pathname.endsWith("/directory") ? "more" : "home");
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
-    return () => { delete document.documentElement.dataset.theme; };
+    const system = window.matchMedia("(prefers-color-scheme: dark)");
+    const tags = Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'));
+    const original = tags.map(tag => tag.content);
+    const apply = () => {
+      for (const tag of tags) {
+        const dark = theme === "dark" || (theme === "system" && (tag.media ? tag.media.includes("dark") : system.matches));
+        tag.content = dark ? "#121212" : "#F7F8FA";
+      }
+    };
+    apply();
+    system.addEventListener("change", apply);
+    return () => {
+      system.removeEventListener("change", apply);
+      tags.forEach((tag,index)=>{tag.content=original[index]!;});
+      delete document.documentElement.dataset.theme;
+    };
   }, [theme]);
 
   useLayoutEffect(() => {
@@ -156,7 +175,7 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
   return (
     <div ref={shell} className="school-shell" data-persona={actor.persona} data-contextual-back={compactBack ? "true" : undefined} data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>
       <a className="skip-link" href="#school-content">{text.skip}</a>
-      <SchoolHeader locale={locale} brandHref={`${root}/home`} profileHref={profileHref} contextualBack={compactBack ? onProfile?profileBack:<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&pathname.startsWith(`${root}/more/`)} compact/> : undefined}>{scopePicker}<NotificationLink locale={locale}/></SchoolHeader>
+      <SchoolHeader locale={locale} brandHref={`${root}/home`} profileHref={profileHref} contextualBack={compactBack ? onProfile?profileBack:invoiceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&!parentFinance&&pathname.startsWith(`${root}/more/`)} compact/> : undefined}>{scopePicker}<NotificationLink locale={locale}/></SchoolHeader>
       <div className="school-body">
         <nav className="school-nav" aria-label={text.navigation} data-columns={destinations.length}>
           {destinations.map((tab) => (
@@ -179,10 +198,10 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
         </nav>
         <span id="chat-nav-unread" className="chat-nav-screenreader">{unreadMessages>0?(locale==="ar"?`${unreadMessages} رسائل غير مقروءة`:`${unreadMessages} ungelesene Nachrichten`):""}</span>
         <main id="school-content" ref={main} className="school-content" tabIndex={-1}>
-          {showBack && (onProfile?<div className={compactBack?"shell-context-back":undefined}>{profileBack}</div>:<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&pathname.startsWith(`${root}/more/`)} className={compactBack ? "shell-context-back" : undefined} />)}
+          {showBack && (onProfile||invoiceBack?<div className={compactBack?"shell-context-back":undefined}>{onProfile?profileBack:invoiceBack}</div>:<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&!parentFinance&&pathname.startsWith(`${root}/more/`)} className={compactBack ? "shell-context-back" : undefined} />)}
           {selectedScope && <p className="scope-label"><bdi>{selectedScope.label}</bdi>{selectedScope.detail && <> · <bdi>{selectedScope.detail}</bdi></>}</p>}
           {preserveDraftLanguage&&<div className="draft-language-action"><AppSettingsSheet locale={locale} languageOnly/></div>}
-          {children}
+          <ChatThreadCountsContext.Provider value={threadCounts}>{children}</ChatThreadCountsContext.Provider>
         </main>
       </div>
     </div>

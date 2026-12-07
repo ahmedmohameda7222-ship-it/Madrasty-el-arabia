@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect,useState, type FormEvent } from "react";
-import { AcademicReadError, AcademicOfferingScope, AcademicScopeValue,offeringText,useAcademicPage } from "./shared";
+import { AcademicPageItems, AcademicReadError, AcademicOfferingScope, AcademicScopeValue,offeringText,useAcademicPage } from "./shared";
 import {
   childSummarySchema,curriculumLesson,curriculumOffering,curriculumSubject,curriculumSubjectChange,curriculumSubjectCreate,
   lessonChange,lessonCreate,lessonPublished,lessonReceipt,
@@ -12,6 +12,8 @@ import { useSchoolCommand } from "@/api/commands";
 import { TimetableRead,timetableError,useTimetableRead } from "@/features/school/timetable/shared";
 import { dictionary } from "@/i18n";
 import { useAccountScope } from "@/ui/AccountScope";
+import { useAuthorizedGuardianChild } from "@/features/school/useAuthorizedGuardianChild";
+import { GuardianChildMenu } from "@/features/school/GuardianChildMenu";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 
 const words={
@@ -40,6 +42,7 @@ const words={
 const children=childSummarySchema.array(),offerings=curriculumOffering.array(),subjects=curriculumSubject.array(),lessons=curriculumLesson.array();
 const denied=(error:unknown)=>error instanceof ApiResponseError&&[401,403,404].includes(error.status);
 const subjectName=(subject:CurriculumSubject,locale:Locale)=>locale==="ar"?subject.nameAr:subject.nameDe;
+const lessonLocationLabel=(locale:Locale,location?:CurriculumLesson["plannedLocation"])=>{if(!location)return locale==="ar"?"القاعة غير معروفة":"Raum nicht bekannt";const time=(minute:number)=>`${String(Math.floor(minute/60)).padStart(2,"0")}:${String(minute%60).padStart(2,"0")}`;return `${location.room.code} · ${locale==="ar"?location.room.nameAr:location.room.nameDe} · ${time(location.start)}–${time(location.end)} (${locale==="ar"?"حسب الجدول":"laut Stundenplan"})`;};
 type LessonText=Pick<CurriculumLesson,"sourceLanguage"|"titleAr"|"bodyAr"|"titleDe"|"bodyDe">;
 
 function localLesson(value:LessonText,locale:Locale){
@@ -52,7 +55,6 @@ export function Curriculum({locale,initialChild,initialLesson}:{
   locale:Locale;initialChild?:string;initialLesson?:string;
 }){
   const {persona}=useAccountScope(),text=words[locale],guardian=persona==="guardian";
-  const [child,setChild]=useState(initialChild??"");
   const [revision,setRevision]=useState(0);
   const childOptions=useTimetableRead(guardian?"/me/children?limit=100":null,children,revision);
   useEffect(()=>{
@@ -60,19 +62,13 @@ export function Curriculum({locale,initialChild,initialLesson}:{
     window.addEventListener("focus",refresh);
     return ()=>window.removeEventListener("focus",refresh);
   },[]);
-  const selected=guardian?childOptions.value?.data?.find((option)=>option.id===child)??(child?undefined:childOptions.value?.data?.[0]):undefined;
+  const childScope=useAuthorizedGuardianChild(childOptions.value?.data,initialChild,guardian);
+  const selected=childScope.selected;
   return <>
     <h1>{text.title}</h1>
-    {guardian&&<TimetableRead result={childOptions} locale={locale}>{(items)=>items.length?<label className="auth-card assessment-child-scope">{text.child}
-      <select value={selected?.id??""} onChange={(event)=>setChild(event.target.value)}>
-        {!selected&&<option value="">{dictionary(locale).choose}</option>}
-        {items.map((item)=><option key={item.id} value={item.id}>{item.displayName}</option>)}
-      </select>
-      <AcademicScopeValue>{selected?.displayName ?? dictionary(locale).choose}</AcademicScopeValue>
-    </label>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</TimetableRead>}
-    {guardian&&childOptions.value?.data&&child&&!selected&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
+    {guardian&&<TimetableRead result={childOptions} locale={locale}>{(items)=>items.length?<div className="guardian-inline-scope"><GuardianChildMenu locale={locale} choices={items} selected={selected} onSelect={childScope.choose}/></div>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</TimetableRead>}
     {(!guardian||selected)&&<CurriculumCatalog key={selected?.id??persona} locale={locale} revision={revision}
-      child={selected?.id} initialLesson={!child||child===initialChild?initialLesson:undefined}/>}
+      child={selected?.id} initialLesson={!guardian||childScope.allowInitial?initialLesson:undefined}/>}
   </>;
 }
 
@@ -85,15 +81,16 @@ function CurriculumCatalog({locale,child,revision,initialLesson}:{locale:Locale;
   const [lesson,setLesson]=useState(initialLesson);
   const [createLesson,setCreateLesson]=useState(false);
   const [offering,setOffering]=useState("");
+  const [enrollment,setEnrollment]=useState("");
   const refresh=revision+changed;
-  const catalog=useAcademicPage(`/academics/subjects?limit=100${childFilter}`,subjects,refresh);
+  const catalog=useAcademicPage(child?null:`/academics/subjects?limit=100${childFilter}`,subjects,refresh);
   const available=useTimetableRead(`/academics/offerings${childQuery}`,offerings,refresh);
   const options=catalog.visible?.items??[];
-  const selected=subject?options.find((item)=>item.id===subject):options[0];
+  const selected=subject?options.find((item)=>item.id===subject):child?undefined:options[0];
   const picked=selected?.id;
   const current=useTimetableRead(picked?`/academics/subjects/${picked}${childQuery}`:null,curriculumSubject,refresh);
   const validOfferings=available.value?.data?.filter((value)=>value.subjectId===picked)??[];
-  const chosen=validOfferings.find((value)=>value.id===offering)??validOfferings[0];
+  const chosen=child?available.value?.data?.find(value=>value.id===offering):validOfferings.find((value)=>value.id===offering)??validOfferings[0];
   const program=useAcademicPage(chosen?`/academics/lessons?limit=25&offeringId=${chosen.id}${childFilter}`:null,lessons,refresh);
   const detail=useTimetableRead(lesson?`/academics/lessons/${lesson}${childQuery}`:null,curriculumLesson,refresh);
   const inc=()=>setChanged((n)=>n+1);
@@ -104,6 +101,15 @@ function CurriculumCatalog({locale,child,revision,initialLesson}:{locale:Locale;
       context={available.value?.data?.find((item)=>item.id===value.offeringId)} value={value} changed={inc}/>}</TimetableRead>
   </>;
 
+  if(child)return <TimetableRead locale={locale} result={available}>{items=>{
+    const groups=[...new Map(items.map(item=>[item.classId,item])).values()];
+    const currentGroup=groups.find(item=>items.some(candidate=>candidate.classId===item.classId&&candidate.currentEnrollment))??groups[0];
+    const active=groups.find(item=>item.classId===enrollment)??currentGroup;
+    const date=(value:string)=>new Intl.DateTimeFormat(locale==="de"?"de-DE":"ar-EG",{dateStyle:"medium",timeZone:"UTC"}).format(new Date(value+"T12:00:00Z"));
+    const preview=(value:NonNullable<CurriculumOffering["lastTaught"]>)=>locale==="ar"?(value.titleAr||value.titleDe):(value.titleDe||value.titleAr);
+    if(chosen)return <section className="auth-form"><button type="button" className="plain-button" onClick={()=>setOffering("")}>{locale==="ar"?"كل المواد":"Alle Fächer"}</button><h2>{locale==="ar"?chosen.subjectNameAr:chosen.subjectNameDe}</h2><AcademicPageItems locale={locale} page={program} emptyMessage={text.noLessons}>{rows=><ul className="group-list">{rows.map(value=><li key={value.id}><button className="group-row" onClick={()=>setLesson(value.id)}><bdi>{localLesson(value,locale).title}</bdi>{value.plannedDate&&<span>{date(value.plannedDate)}</span>}{value.latestDeliveryDate&&<span>{text.delivered} · {date(value.latestDeliveryDate)}</span>}<span>{lessonLocationLabel(locale,value.latestDeliveryDate?value.deliveryLocation:value.plannedLocation)}</span></button></li>)}</ul>}</AcademicPageItems></section>;
+    return <section className="auth-form">{groups.length>1&&<label>{text.offering}<select value={active?.classId??""} onChange={event=>setEnrollment(event.target.value)}>{groups.map(item=><option key={item.classId} value={item.classId}>{locale==="ar"?item.classNameAr:item.classNameDe} · {item.yearStart.slice(0,4)}–{item.yearEnd.slice(0,4)}</option>)}</select></label>}{!active?<p>{text.noSubject}</p>:<ul className="group-list">{items.filter(item=>item.classId===active.classId).map(item=><li key={item.id}><button className="group-row" onClick={()=>setOffering(item.id)}><strong>{locale==="ar"?item.subjectNameAr:item.subjectNameDe}</strong><span>{text.delivered}: {item.lastTaught?preview(item.lastTaught)+" · "+date(item.lastTaught.date)+" · "+lessonLocationLabel(locale,item.lastTaught.location):"–"}</span><span>{locale==="ar"?"الدرس القادم":"Nächste Stunde"}: {item.nextPlanned?preview(item.nextPlanned)+" · "+date(item.nextPlanned.date)+" · "+lessonLocationLabel(locale,item.nextPlanned.location):"–"}</span></button></li>)}</ul>}</section>;
+  }}</TimetableRead>;
   return <>
     <section className={persona==="teacher" ? "auth-card auth-form teacher-academic-panel" : "auth-card auth-form"}>
       <h2>{text.subject}</h2>
@@ -265,11 +271,11 @@ function LessonDetails({locale,context,value,changed}:{locale:Locale;context?:Cu
   return <section className="auth-card auth-form">
     {context&&<p><bdi>{offeringText(context,locale)}</bdi></p>}
     <LessonBody value={value} locale={locale}/>
-    {value.plannedDate&&<p>{text.planDay} · <bdi dir="ltr">{value.plannedDate}</bdi></p>}
+    {value.plannedDate&&<p>{text.planDay} · <bdi dir="ltr">{value.plannedDate}</bdi> · {lessonLocationLabel(locale,value.plannedLocation)}</p>}
     {value.publishedAt&&<p>{text.published} · <bdi>{new Date(value.publishedAt).toLocaleString(locale==="ar"?"ar":"de-DE")}</bdi></p>}
     {!value.publishedAt&&<p>{text.draft}</p>}
     {value.publishedRevision!==null&&value.publishedRevision!==value.revision&&<p>{text.draftChanges}</p>}
-    <p>{value.latestDeliveryDate?<>{text.delivered} · <bdi dir="ltr">{value.latestDeliveryDate}</bdi></>:text.deliveryPending}</p>
+    <p>{value.latestDeliveryDate?<>{text.delivered} · <bdi dir="ltr">{value.latestDeliveryDate}</bdi> · {lessonLocationLabel(locale,value.deliveryLocation)}</>:text.deliveryPending}</p>
     {value.canEdit&&!editing&&<button className="plain-button" onClick={()=>{setEditing(true);setPreview(undefined);}}>{text.editLesson}</button>}
     {value.canEdit&&editing&&<LessonEditor locale={locale} offering={value.offeringId} item={value} units={[]}
       cancel={()=>setEditing(false)} saved={()=>{setEditing(false);setPreview(undefined);setNotice({message:text.saved,error:false});changed();}}/>}

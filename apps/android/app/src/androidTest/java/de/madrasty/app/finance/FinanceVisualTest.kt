@@ -13,6 +13,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.assertTextContains
+import java.time.Month
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -49,6 +59,35 @@ class FinanceVisualTest {
     @Test fun adminArDark() = capture("ar", true, false)
     @Test fun payerDeDark() = capture("de", true, true)
     @Test fun payerArLight() = capture("ar", false, true)
+
+    @Test fun parentMonthPickerSelectsAndClearsRealMonth(){
+        val chosen=mutableStateOf("2026-11")
+        val locale=Locale.forLanguageTag("de-DE")
+        val format=DateTimeFormatter.ofPattern("LLLL yyyy",locale)
+        lateinit var allMonths:String
+        compose.setContent{
+            val context=LocalContext.current
+            val localized=remember(context){context.createConfigurationContext(Configuration(context.resources.configuration).apply{setLocale(locale)})}
+            CompositionLocalProvider(LocalContext provides localized,LocalConfiguration provides localized.resources.configuration){
+                allMonths=stringResource(R.string.finance_all_months)
+                SchoolTheme(darkMode=false){Surface{FinanceMonthPicker(chosen.value){chosen.value=it}}}
+            }
+        }
+        val picker=compose.onNodeWithTag("finance-month-open")
+        try {
+            picker.assertIsDisplayed().assertTextContains(YearMonth.of(2026,11).format(format)).performClick()
+            compose.onNodeWithTag("finance-month-choice-12").assertIsDisplayed().assertTextContains(Month.DECEMBER.getDisplayName(TextStyle.SHORT,locale)).performClick()
+            compose.runOnIdle{assertTrue(chosen.value=="2026-12")}
+            compose.onNodeWithTag("finance-month-reset").assertDoesNotExist()
+            picker.assertIsDisplayed().assertTextContains(YearMonth.of(2026,12).format(format)).performClick()
+            compose.onNodeWithTag("finance-month-reset").assertIsDisplayed().assertTextContains(allMonths).performClick()
+            compose.runOnIdle{assertTrue(chosen.value.isEmpty())}
+            picker.assertIsDisplayed().assertTextContains(allMonths)
+        } catch(error:Throwable) {
+            System.err.println("Month picker semantics: "+compose.onAllNodes(hasClickAction(),useUnmergedTree=true).fetchSemanticsNodes().joinToString("\n"){it.config.toString()})
+            throw error
+        }
+    }
 
     @OptIn(ExperimentalTestApi::class)
     private fun capture(language: String, dark: Boolean, payer: Boolean) {

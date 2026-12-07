@@ -16,7 +16,9 @@ const contract = parse(source.toString("utf8"));
 test("the local contract declares the expected API operations with unique identifiers", () => {
   const ids = Object.values(contract.paths).flatMap((entries) => Object.values(entries as Record<string, { operationId?: string }>))
     .flatMap((operation) => operation.operationId ? [operation.operationId] : []);
-  assert.equal(ids.length, 282);
+  assert.equal(ids.length, 283);
+  assert.equal(contract.paths["/academics/exams/rooms"].get.operationId, "listExamRooms");
+  assert.ok(contract.paths["/academics/exams/rooms"].get.responses["200"]);
   assert.equal(contract.paths["/auth/password-change"].post.operationId,"changeOwnPassword");
   assert.ok(contract.paths["/auth/password-change"].post.responses["204"]);
   assert.equal(contract.paths["/finance/ledger"].get.operationId,"listFinanceLedger");

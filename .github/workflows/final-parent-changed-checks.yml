@@ -1,0 +1,83 @@
+name: Final parent targeted compile checks
+on:
+  push:
+    branches: [feat/final-parent-native-experience]
+    paths: ['.github/workflows/final-parent-changed-checks.yml']
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --global pnpm@11.25.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check:types
+      - run: pnpm exec tsx --test qa/final-parent/*.test.ts
+      - run: node --test qa/final-parent/voice-worklet.test.mjs
+      - run: pnpm build:web
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: 'false'
+      - run: |
+          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+      # Recheck native resources after removing duplicate month-picker labels.
+      - run: |
+          chmod +x apps/android/gradlew
+          ./apps/android/gradlew -p apps/android :app:testDebugUnitTest --tests '*GreetingTest' :app:assembleDebug --no-daemon --stacktrace
+
+  changed-domain-acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Reserve isolated QA fixture ports
+        env:
+          LOCALAPPDATA: ${{ runner.temp }}
+        run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - name: Apply migrations in disposable synthetic database
+        run: pwsh -NoProfile -File qa/start-stack.ps1
+      - name: Install WebKit for focused populated guardian checks
+        run: pnpm exec playwright install --with-deps webkit
+      - name: Verify isolated and pre-populated academic regression fixtures and week return
+        env:
+          QA_SCREENSHOTS_ONLY: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/local.ps1 -Serve > "$RUNNER_TEMP/madrasty-final-parent.log" 2>&1 &
+          web_pid=$!
+          trap 'kill "$web_pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
+          pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-name-pattern="unconfigured school" qa/contracts/fixtures.test.ts
+          pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-concurrency=1 qa/academics/attendance.test.ts qa/academics/curriculum.test.ts qa/academics/results.test.ts
+          pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-concurrency=1 qa/communication/chat.test.ts qa/communication/atomic-compose.test.ts qa/communication/unread-count.test.ts qa/communication/calendar.test.ts
+          pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-concurrency=1 qa/finance/ledger.test.ts
+          pnpm qa:web --project=webkit --timeout=180000 ui-final-parent-finance.spec.ts ui-final-parent-academics.spec.ts --grep "payer overview previews|populated parent academic screens"
+      - name: Print scoped diagnostics on failure
+        if: failure()
+        run: tail -100 "$RUNNER_TEMP/madrasty-final-parent.log" || true

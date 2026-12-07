@@ -85,6 +85,14 @@ export function changeCurriculumSubject(actor:ActorContext,id:string,key:string|
 export function listCurriculumOfferings(actor:ActorContext,child?:string){
   return withActor(actor,async(tx)=>{
     await academicReadScope(tx,actor,child);
+    if(child){
+      return curriculumOffering.array().parse(await tx`with visible as materialized (select * from app.curriculum_offerings(${child}::uuid)),
+        published as materialized (select p.id,p.offering_id,p.planned_date,p.title_ar,p.title_de,p.source_language,app.curriculum_delivery_date(${child}::uuid,p.id) as delivered from app.curriculum_projection(${child}::uuid,null,null) p),
+        latest as (select distinct on (offering_id) offering_id,jsonb_build_object('id',id,'date',delivered::text,'titleAr',title_ar,'titleDe',title_de,'sourceLanguage',source_language) as preview from published where delivered is not null order by offering_id,delivered desc,id),
+        upcoming as (select distinct on (offering_id) offering_id,jsonb_build_object('id',id,'date',planned_date::text,'titleAr',title_ar,'titleDe',title_de,'sourceLanguage',source_language) as preview from published where planned_date>=app.school_today() and delivered is null order by offering_id,planned_date,id)
+        select v.id,v.subject_id as "subjectId",v.class_id as "classId",v.class_code as "classCode",v.class_name_ar as "classNameAr",v.class_name_de as "classNameDe",v.year_id as "yearId",v.year_start::text as "yearStart",v.year_end::text as "yearEnd",false as "canPlan",false as "canPublish",false as "canLog",false as "canGrade",subject.name_ar as "subjectNameAr",subject.name_de as "subjectNameDe",app.academic_child_offering(${child}::uuid,v.id,app.school_today()) as "currentEnrollment",(latest.preview || jsonb_build_object('location',app.curriculum_lesson_location(${child}::uuid,(latest.preview->>'id')::uuid,true))) as "lastTaught",(upcoming.preview || jsonb_build_object('location',app.curriculum_lesson_location(${child}::uuid,(upcoming.preview->>'id')::uuid,false))) as "nextPlanned"
+        from visible v join app.curriculum_subjects(${child}::uuid) subject on subject.id=v.subject_id left join latest on latest.offering_id=v.id left join upcoming on upcoming.offering_id=v.id order by v.year_start desc,v.class_code,v.id`);
+    }
     return curriculumOffering.array().parse(await tx`select id,subject_id as "subjectId",
       class_id as "classId",class_code as "classCode",class_name_ar as "classNameAr",class_name_de as "classNameDe",
       year_id as "yearId",year_start::text as "yearStart",year_end::text as "yearEnd",
@@ -113,7 +121,8 @@ function lessonColumns(tx:Transaction,child?:string){
     revision,publication_id as "publicationId",
     to_char(published_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "publishedAt",
     published_revision as "publishedRevision",can_edit as "canEdit",can_publish as "canPublish",
-    app.curriculum_delivery_date(${child??null}::uuid,id)::text as "latestDeliveryDate"`;
+    app.curriculum_delivery_date(${child??null}::uuid,id)::text as "latestDeliveryDate",
+    app.curriculum_lesson_location(${child??null}::uuid,id,false) as "plannedLocation",app.curriculum_lesson_location(${child??null}::uuid,id,true) as "deliveryLocation"`;
 }
 
 export function listCurriculumLessons(actor:ActorContext,query:z.infer<typeof lessonListQuery>){

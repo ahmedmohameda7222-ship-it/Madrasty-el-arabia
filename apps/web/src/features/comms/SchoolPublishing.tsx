@@ -137,6 +137,20 @@ function PublishingPanel({locale,kind,selected,create,options,embedded}:{locale:
       <AcademicPageItems locale={locale} page={page} emptyMessage={kind==="event"?(day?text.emptyDay:(locale==="ar"?"لا توجد أحداث في هذا الشهر.":"In diesem Monat gibt es keine Veranstaltungen.")):(locale==="ar"?"مفيش أخبار منشورة.":"Keine Neuigkeiten.")}>{(entries)=>{
         const visible=kind==="event"&&day?entries.filter((entry)=>activeOn(entry,day)):entries;
         if(!visible.length)return <p>{kind==="event"?text.emptyDay:locale==="ar"?"مفيش أخبار منشورة.":"Keine Neuigkeiten."}</p>;
+        if(kind==="event"){
+          const events=visible.flatMap(record=>record.kind==="event"?[record]:[]);
+          const groups=new Map<string,typeof events>();
+          for(const record of events){
+            const date=day??(record.timing.start.date<month+"-01"?month+"-01":record.timing.start.date);
+            groups.set(date,[...(groups.get(date)??[]),record]);
+          }
+          return <div className="auth-form calendar-agenda-groups">{[...groups.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([date,records])=><section key={date}><h3>{shortDate(locale,date)}</h3><ul className="group-list">{records.sort((a,b)=>(a.timing.start.time??"").localeCompare(b.timing.start.time??"")).map(record=>{
+            const timing=record.timing,end=timing.end,final=end?(timing.allDay?asInclusiveEnd(end.date):end.date):timing.start.date;
+            const range=timing.start.date!==final?shortDate(locale,timing.start.date)+" – "+shortDate(locale,final):"";
+            const time=timing.allDay?text.allDayLabel:[timing.start.time,end?.time].filter(Boolean).join(" – ");
+            return <li key={record.id}><Link className="group-row calendar-agenda-row" href={detailHref(record.id)}><span><strong dir="auto">{localized(record,locale).title}</strong><small>{record.audience.kind==="school"?text.school:<bdi>{locale==="ar"?record.classAr:record.classDe}</bdi>} · <bdi>{[range,time].filter(Boolean).join(" · ")}</bdi></small>{record.state!=="published"&&<small>{text[record.state]}</small>}</span><Icon name="chevron"/></Link></li>;
+          })}</ul></section>)}</div>;
+        }
         return <ul className="group-list">
           {visible.map((record)=><li key={record.id}>
             <ContentCard locale={locale} record={record}/>

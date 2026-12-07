@@ -40,3 +40,6 @@ export const homeworkContact=z.object({id,displayName:z.string()});
 export type ThreadReference=z.infer<typeof threadReference>;
 export type ThreadReferenceView=z.infer<typeof threadReferenceView>;
 export type ThreadSummary=z.infer<typeof threadSummary>;
+
+export const threadCount=z.object({unread:z.int().nonnegative(),archivedThreads:z.int().nonnegative().optional()});
+export type ThreadCount=z.infer<typeof threadCount>;

@@ -1,0 +1,61 @@
+name: Final parent targeted native interaction
+on:
+  push:
+    branches: [feat/final-parent-native-experience]
+    paths: ['.github/workflows/final-parent-native-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  compose-interactions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: 'false'
+      - run: |
+          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+      - name: Enable KVM for disposable emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Compile app and selected instrumentation sources
+        run: |
+          chmod +x apps/android/gradlew
+          ./apps/android/gradlew -p apps/android :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --stacktrace
+      - name: Three focused real Compose interaction tests with localized dialog actions
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: default
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            adb shell wm size 640x1688
+            adb shell wm density 320
+            ./apps/android/gradlew -p apps/android :app:connectedDebugAndroidTest '-Pandroid.testInstrumentationRunnerArguments.class=de.madrasty.app.comms.CommunicationVisualTest#nativeAttachmentActionsUseCompactMaterialMenu,de.madrasty.app.school.NativePolishShellTest#guardianChildMenuShowsOnlySelectedChildAndChangesContext,de.madrasty.app.finance.FinanceVisualTest#parentMonthPickerSelectsAndClearsRealMonth' --no-daemon --stacktrace
+      - name: Verify all three instrumentation XML records
+        run: |
+          python3 - <<'PY'
+          import glob,xml.etree.ElementTree as ET
+          cases=[c for p in glob.glob('apps/android/app/build/outputs/androidTest-results/connected/**/*.xml',recursive=True) for c in ET.parse(p).getroot().iter('testcase')]
+          expected={'nativeAttachmentActionsUseCompactMaterialMenu','guardianChildMenuShowsOnlySelectedChildAndChangesContext','parentMonthPickerSelectsAndClearsRealMonth'}
+          assert {c.attrib['name'] for c in cases}==expected, [(c.attrib) for c in cases]
+          assert all(c.find('failure') is None and c.find('error') is None and c.find('skipped') is None for c in cases)
+          print('Three targeted native interaction tests executed and passed.')
+          PY
+      - name: Preserve targeted instrumentation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: final-parent-compose-interactions
+          path: apps/android/app/build/outputs/androidTest-results/connected/**/*.xml
+          if-no-files-found: warn

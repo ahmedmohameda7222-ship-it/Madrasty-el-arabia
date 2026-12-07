@@ -12,7 +12,11 @@ export const curriculumSubject=subjectFields.extend({id:z.uuid(),code:subjectCod
 export const academicChildQuery=z.object({childId:z.uuid().optional()});
 export const curriculumSubjectsQuery=pageQuerySchema.extend({childId:z.uuid().optional(),cursor:z.uuid().optional()});
 
+export const curriculumLessonLocation=z.object({date:schoolDateSchema,room:z.object({id:z.uuid(),code:z.string(),nameAr:z.string(),nameDe:z.string()}),start:z.int().min(0).max(1439),end:z.int().min(1).max(1440)});
+export const curriculumLessonPreview=z.object({id:z.uuid(),date:schoolDateSchema,titleAr:z.string(),titleDe:z.string(),sourceLanguage:localeSchema,location:curriculumLessonLocation.nullable().optional()});
 export const curriculumOffering=z.object({
+  subjectNameAr:z.string().optional(),subjectNameDe:z.string().optional(),currentEnrollment:z.boolean().optional(),
+  lastTaught:curriculumLessonPreview.nullable().optional(),nextPlanned:curriculumLessonPreview.nullable().optional(),
   id:z.uuid(),subjectId:z.uuid(),classId:z.uuid(),classCode:z.string(),classNameAr:z.string(),classNameDe:z.string(),
   yearId:z.uuid(),yearStart:schoolDateSchema,yearEnd:schoolDateSchema,canPlan:z.boolean(),canPublish:z.boolean(),canLog:z.boolean(),canGrade:z.boolean(),
 });
@@ -38,7 +42,7 @@ export const lessonPublished=z.object({publicationId:z.uuid(),publishedAt:z.iso.
 export const curriculumLesson=draft.extend({
   id:z.uuid(),offeringId:z.uuid(),unitId:z.uuid(),revision:revisionSchema,publishedRevision:revisionSchema.nullable(),
   publicationId:z.uuid().nullable(),publishedAt:z.iso.datetime().nullable(),canEdit:z.boolean(),canPublish:z.boolean(),
-  latestDeliveryDate:schoolDateSchema.nullable(),
+  latestDeliveryDate:schoolDateSchema.nullable(),plannedLocation:curriculumLessonLocation.nullable().optional(),deliveryLocation:curriculumLessonLocation.nullable().optional(),
 });
 export type CurriculumSubject=z.infer<typeof curriculumSubject>;
 export type CurriculumOffering=z.infer<typeof curriculumOffering>;

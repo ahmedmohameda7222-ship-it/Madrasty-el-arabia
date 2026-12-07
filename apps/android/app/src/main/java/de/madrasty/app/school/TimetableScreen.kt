@@ -3,6 +3,10 @@ package de.madrasty.app.school
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.Alignment
+import de.madrasty.app.ui.PolishDateField
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -36,6 +40,9 @@ import de.madrasty.app.identity.loadAccountSurface
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.ScopeOption
+import de.madrasty.app.ui.GuardianChildPicker
+import de.madrasty.app.ui.rememberAuthorizedGuardianChild
 import de.madrasty.app.ui.isolate
 import org.json.JSONArray
 import org.json.JSONObject
@@ -49,7 +56,6 @@ import java.util.Locale
 fun TimetableScreen(model: IdentityViewModel, persona: Persona, initialChild: String?, close: () -> Unit) {
     val language = LocalConfiguration.current.locales[0].language
     var refresh by remember { mutableStateOf(0) }
-    var chosenChild by remember(initialChild) { mutableStateOf(initialChild) }
     var dateText by remember { mutableStateOf("") }
     var date by remember { mutableStateOf("") }
     var classId by remember { mutableStateOf("") }
@@ -68,8 +74,9 @@ fun TimetableScreen(model: IdentityViewModel, persona: Persona, initialChild: St
     }
     val children = scheduleRead(if (persona == Persona.Guardian) "/me/children?limit=100" else null, refresh, model::records)
     val available = (children as? AsyncState.Ready)?.content
-    val child = if (chosenChild == null) available?.firstOrNull()?.getString("id")
-    else available?.find { it.getString("id") == chosenChild }?.getString("id")
+    val choices=available?.map{ScopeOption(it.getString("id"),it.getString("displayName"))}
+    val selection=rememberAuthorizedGuardianChild(choices,initialChild,persona==Persona.Guardian)
+    val child=selection.id
     val adminYears = scheduleRead(if (persona == Persona.Admin) "/school/years" else null,refresh,model::records)
     val activeYear=(adminYears as? AsyncState.Ready)?.content?.firstOrNull { it.getString("state") == "active" }
         ?: (adminYears as? AsyncState.Ready)?.content?.firstOrNull { it.getString("state") != "closed" }
@@ -106,11 +113,7 @@ fun TimetableScreen(model: IdentityViewModel, persona: Persona, initialChild: St
         Text(stringResource(R.string.timetable_title),style=MaterialTheme.typography.headlineMedium)
         if (persona == Persona.Guardian) AsyncSurface(children) { rows ->
             if (rows.isEmpty()) Text(stringResource(R.string.empty))
-            else Text(stringResource(R.string.timetable_child))
-            rows.forEach { row ->
-                val id = row.getString("id")
-                FilterChip(child == id, onClick = { chosenChild = id }, label = { Text(isolate(row.getString("displayName"))) })
-            }
+            else GuardianChildPicker(rows.map{ScopeOption(it.getString("id"),it.getString("displayName"))},child,stringResource(R.string.timetable_child),selection.choose)
         }
         if (persona == Persona.Admin && classId.isEmpty()) {
             Text(if (language == "de") "Klasse auswählen" else "اختار الفصل",
@@ -134,19 +137,18 @@ fun TimetableScreen(model: IdentityViewModel, persona: Persona, initialChild: St
                 }
             }
         }
-        if (path == null && chosenChild != null && available != null) AsyncSurface<Unit>(AsyncState.Forbidden()) {}
         if (path != null) {
-            TextButton(enabled = monday != null, onClick = { monday?.let { openWeek(LocalDate.parse(it).minusWeeks(1).toString()) } }) {
-                Text(stringResource(R.string.timetable_previous))
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+                TextButton(enabled=monday!=null,onClick={monday?.let{openWeek(LocalDate.parse(it).minusWeeks(1).toString())}}){
+                    Text("‹",style=MaterialTheme.typography.headlineSmall)
+                }
+                Text(monday?.let{val first=LocalDate.parse(it);val format=DateTimeFormatter.ofPattern("d MMM",Locale.forLanguageTag(language));first.format(format)+" – "+first.plusDays(6).format(format)}?:"…",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
+                TextButton(enabled=monday!=null,onClick={monday?.let{openWeek(LocalDate.parse(it).plusWeeks(1).toString())}}){
+                    Text("›",style=MaterialTheme.typography.headlineSmall)
+                }
             }
-            TextButton(enabled = date.isNotEmpty(),onClick = { openWeek("") }) { Text(stringResource(R.string.timetable_current)) }
-            TextButton(enabled = monday != null, onClick = { monday?.let { openWeek(LocalDate.parse(it).plusWeeks(1).toString()) } }) {
-                Text(stringResource(R.string.timetable_next))
-            }
-            Field(R.string.timetable_date,dateText) { dateText = it.take(10) }
-            TextButton(enabled = timetableDate(dateText) && dateText != date,onClick = { openWeek(dateText) }) {
-                Text(stringResource(R.string.timetable_open_week))
-            }
+            TextButton(enabled=date.isNotEmpty(),onClick={openWeek("")}){Text(stringResource(R.string.timetable_current))}
+            PolishDateField(R.string.timetable_date,dateText.ifEmpty{monday.orEmpty()}){if(timetableDate(it))openWeek(it)}
             if (persona == Persona.Admin) {
                 if (classId.isNotEmpty()) TextButton(onClick = { classId = ""; editor=false;editId=null }) { Text(stringResource(R.string.timetable_all_classes)) }
                 TextButton(onClick = { editId = null; editor = !editor }) { Text(stringResource(R.string.timetable_build)) }
@@ -177,23 +179,40 @@ internal fun WeekRows(week: JSONObject, language: String, edit: ((String,String)
     val days = week.getJSONArray("days").tableRows()
     val lessons = week.getJSONArray("slots").tableRows()
     val formatter = DateTimeFormatter.ofPattern("EEEE, d MMMM",Locale.forLanguageTag(language))
-    if (lessons.isEmpty()) Text(stringResource(R.string.timetable_empty))
-    days.forEach { day ->
+    var picked by remember(week.getString("weekOf")){mutableStateOf<String?>(null)}
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(2.dp)){
+        days.forEach{day->
+            val date=day.getString("date");val local=LocalDate.parse(date)
+            TextButton(onClick={picked=if(picked==date)null else date},modifier=Modifier.weight(1f),contentPadding=androidx.compose.foundation.layout.PaddingValues(0.dp)){
+                Column(horizontalAlignment=Alignment.CenterHorizontally){
+                    Text(local.dayOfWeek.getDisplayName(TextStyle.SHORT,Locale.forLanguageTag(language)),style=MaterialTheme.typography.labelSmall)
+                    Text(local.dayOfMonth.toString(),color=if(picked==date)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                    Text(if(lessons.any{it.getString("date")==date&&it.getBoolean("teaching")})"•" else " ",color=MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+    }
+    days.filter{picked==null||it.getString("date")==picked}.forEach { day ->
         val date = day.getString("date")
         HorizontalDivider()
         Text(LocalDate.parse(date).format(formatter),style=MaterialTheme.typography.titleLarge)
         val anyTeaching=day.getBoolean("teaching") || lessons.any { it.getString("date")==date && it.getBoolean("teaching") }
         if (!anyTeaching) Text(stringResource(R.string.timetable_closed))
-        lessons.filter { it.getString("date") == date }.forEach { row ->
+        val scheduled=lessons.filter{it.getString("date")==date}.sortedBy{it.getInt("start")}
+        if(anyTeaching&&scheduled.isEmpty())Text(stringResource(R.string.timetable_empty))
+        scheduled.forEach { row ->
             val suffix = if (language == "de") "De" else "Ar"
             val hours = "${formatMinutes(row.getInt("start"))} – ${formatMinutes(row.getInt("end"))}"
-            Text(isolate(hours),style=MaterialTheme.typography.bodySmall)
-            Text(isolate(row.getString("subjectName$suffix")),style=MaterialTheme.typography.titleMedium)
-            Text(listOf(row.getString("className$suffix"),row.getString("roomCode"),row.getString("teacherName"))
-                .joinToString(" · ", transform = ::isolate))
-            if (row.getBoolean("substitute")) Text(stringResource(R.string.timetable_substitute))
-            if (!row.getBoolean("teaching")) Text(stringResource(R.string.timetable_closed))
-            if (edit != null) TextButton(onClick={edit(row.getString("id"),date)}) { Text(stringResource(R.string.timetable_edit)) }
+            Row(Modifier.fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                Text(isolate(hours),style=MaterialTheme.typography.bodySmall)
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                    Text(isolate(row.getString("subjectName$suffix")),style=MaterialTheme.typography.titleMedium)
+                    Text(listOf(row.getString("className$suffix"),row.getString("roomCode"),row.getString("teacherName")).joinToString(" · ", transform=::isolate),style=MaterialTheme.typography.bodySmall)
+                    if(row.getBoolean("substitute"))Text(stringResource(R.string.timetable_substitute))
+                    if(!row.getBoolean("teaching"))Text(stringResource(R.string.timetable_closed))
+                    if(edit!=null)TextButton(onClick={edit(row.getString("id"),date)}){Text(stringResource(R.string.timetable_edit))}
+                }
+            }
         }
     }
 }

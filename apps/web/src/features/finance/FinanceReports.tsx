@@ -3,17 +3,18 @@
 import Link from "next/link";
 import {useSearchParams} from "next/navigation";
 import {useState,type FormEvent} from "react";
-import {billingMonth,financeReportQuery,financeReportStatus,financeReportSummary,financeStatementEntry,type FinanceReportQuery,type FinanceStatementEntry,type Locale} from "@madrasty/contracts";
+import {billingMonth,financeReportQuery,financeReportStatus,financeReportSummary,financeStatementEntry,invoiceSummary,type FinanceReportQuery,type FinanceStatementEntry,type Locale} from "@madrasty/contracts";
 import {webHeaders} from "@/api/client-headers";
 import {AcademicPageItems,useAcademicPage} from "@/features/academics/shared";
 import {TimetableRead,useTimetableRead} from "@/features/school/timetable/shared";
 import {useAccountScope} from "@/ui/AccountScope";
 import {ConfirmedAt} from "@/ui/RecordValues";
-import {billingCopy,financeAmount} from "./invoice-ui";
+import {billingCopy,financeAmount,InvoiceSummaryRow} from "./invoice-ui";
 import {receiptCopy} from "./receipt-ui";
 import css from "./FinanceWorkspace.module.css";
 import {FinanceDateField,financeDate} from "./FinanceDateField";
 import {FinanceOverview} from "./FinanceOverview";
+import {ParentFinanceTabs} from "./FinanceNavigation";
 import {readFinanceReportContext,writeFinanceReportContext} from "./report-context";
 
 const copy={
@@ -41,7 +42,7 @@ const copy={
     export:"CSV herunterladen",exportFailed:"Download fehlgeschlagen. Berechtigung oder Zeitraum prüfen.",
   },
 };
-const entries=financeStatementEntry.array();
+const entries=financeStatementEntry.array(),openInvoices=invoiceSummary.array();
 type Summary=ReturnType<typeof financeReportSummary.parse>;
 function queryString(filters:FinanceReportQuery){
   const search=new URLSearchParams();
@@ -74,7 +75,8 @@ export function FinanceReports({locale,staff,initial,canPost=false,canIssue=fals
   }
   const classChoices=summary.value?.data?.classes??[];
   return <section className={`${css.workspace} auth-form`} data-finance-audience={staff ? undefined : "guardian"}>
-    <h1>{staff?text.title:locale==="ar"?"مدفوعاتي":"Meine Zahlungen"}</h1>
+    <h1>{staff?text.title:locale==="ar"?"الرسوم والمدفوعات":"Finanzen"}</h1>
+    {!staff&&<><ParentFinanceTabs locale={locale} section="overview" student={filters.studentId} period={filters.period}/><FinanceDateField locale={locale} label={billingCopy[locale].period} type="month" value={draft.period??""} onChange={event=>{const period=billingMonth.safeParse(event.target.value).data;patch("period",period);focus({period,cutoff:undefined});}}/>{filters.studentId&&<button type="button" className="plain-button" onClick={()=>focus({studentId:undefined})}>{locale==="ar"?"كل أطفالي":"Alle meine Kinder"}</button>}</>}
     {staff&&<FinanceOverview locale={locale} month={filters.period} refresh={refresh} canPost={canPost} canIssue={canIssue}/>}
     {staff&&<details className={css.disclosure}><summary>{locale==="ar"?"تصفية التقرير":"Bericht filtern"}</summary>
     <form className="auth-form" onSubmit={apply}>
@@ -99,7 +101,7 @@ export function FinanceReports({locale,staff,initial,canPost=false,canIssue=fals
     </form></details>}
     <TimetableRead locale={locale} result={summary}>{(data)=><ReportBody locale={locale} data={data} filters={filters}
       refresh={refresh} focus={focus}/>}</TimetableRead>
-    {!staff&&<details className={css.disclosure}><summary>{locale==="ar"?"اختيار الشهر":"Monat auswählen"}</summary><form className="auth-form" onSubmit={apply}><FinanceDateField locale={locale} label={billingCopy[locale].period} type="month" value={draft.period??""} onChange={event=>patch("period",billingMonth.safeParse(event.target.value).data)}/>{filters.studentId&&<button type="button" className="plain-button" onClick={()=>focus({studentId:undefined})}>{locale==="ar"?"كل أطفالي":"Alle meine Kinder"}</button>}<button className="primary-button" type="submit">{text.apply}</button></form></details>}
+
   </section>;
 }
 
@@ -108,7 +110,9 @@ function ReportBody({locale,data,filters,refresh,focus}:{
 }){
   const text=copy[locale],root=`/${locale}/school/more`,isSchool=data.scope==="staff"&&!filters.studentId&&!filters.classId;
   const query=queryString({...filters,asOf:data.asOf,cutoff:data.cutoff});
-  const page=useAcademicPage(`/finance/reports/statement?limit=25&${query}`,entries,refresh);
+  const [historyOpen,setHistoryOpen]=useState(false);
+  const page=useAcademicPage(data.scope==="staff"||historyOpen?`/finance/reports/statement?limit=25&${query}`:null,entries,refresh);
+  const route=useSearchParams();
   const {persona}=useAccountScope();
   const [busy,setBusy]=useState(false),[failed,setFailed]=useState(false);
   async function download(){
@@ -127,14 +131,23 @@ function ReportBody({locale,data,filters,refresh,focus}:{
   const invoiceParams=new URLSearchParams();
   if(filters.studentId)invoiceParams.set("student",filters.studentId);
   if(filters.period)invoiceParams.set("period",filters.period);
+  for(const key of ["returnChild","returnFamily"]){const value=route.get(key);if(value)invoiceParams.set(key,value);}
+  const openParams=new URLSearchParams({limit:"3",state:"open"});
+  if(filters.studentId)openParams.set("studentId",filters.studentId);
+  if(filters.period)openParams.set("period",filters.period);
+  const preview=useTimetableRead(data.scope==="payer"?`/finance/invoices?${openParams}`:null,openInvoices,refresh);
   if(data.scope==="payer")return <>
     {data.totals.length===0&&<div className={css.panel}><h2>{locale==="ar"?"لا توجد فواتير بعد":"Noch keine Rechnungen"}</h2><p className={css.secondary}>{locale==="ar"?"هنا هتلاقي رسوم أطفالك ومدفوعاتك بعد إصدار الفواتير.":"Hier sehen Sie die Gebühren und Zahlungen Ihrer Kinder, sobald Rechnungen ausgestellt wurden."}</p></div>}
     {data.totals.map(value=><div key={value.currency} className={css.summaryGroup}>
       <div className={css.balance}><small>{locale==="ar"?"المبلغ المتبقي":"Offener Betrag"}</small><strong><bdi dir="ltr">{financeAmount(value.outstandingMinor,value.currency,locale)}</bdi></strong></div>
       <div className={css.metrics}>{([[locale==="ar"?"المطلوب":"Gebühren",value.collectibleMinor],[locale==="ar"?"المدفوع":"Bezahlt",value.appliedMinor]] as const).map(([label,amount])=><div key={label}><small>{label}</small><strong><bdi dir="ltr">{financeAmount(amount,value.currency,locale)}</bdi></strong></div>)}</div>
     </div>)}
-    <Link className="primary-button" href={`${root}/invoices${invoiceParams.size?"?"+invoiceParams.toString():""}`}>{locale==="ar"?"فواتيري":"Meine Rechnungen"}</Link>
-    {data.totals.length>0&&<details className={css.disclosure}><summary>{locale==="ar"?"الفواتير والإيصالات":"Rechnungen und Belege"}</summary><AcademicPageItems locale={locale} page={page} emptyMessage={locale==="ar"?"لا توجد حركات مالية.":"Keine Buchungen."}>{rows=><ul className="group-list">{rows.map(item=><StatementLine key={item.kind+":"+item.id} locale={locale} item={item}/>)}</ul>}</AcademicPageItems></details>}
+    <section className="auth-form" data-parent-open-invoices aria-label={locale==="ar"?"الفواتير المستحقة":"Offene Rechnungen"}>
+      <h2>{locale==="ar"?"الفواتير المستحقة":"Offene Rechnungen"}</h2>
+      <TimetableRead locale={locale} result={preview}>{items=>items.length?<ul className={css.recordList}>{items.map(item=>{const target=new URLSearchParams(invoiceParams);target.set("invoice",item.id);target.set("returnFinanceOverview","1");return <li key={item.id}><InvoiceSummaryRow locale={locale} item={item} href={`${root}/invoices?${target}`}/></li>;})}</ul>:<p className={css.secondary}>{locale==="ar"?"لا توجد فواتير مستحقة في الفترة المختارة.":"Keine offenen Rechnungen im gewählten Zeitraum."}</p>}</TimetableRead>
+      <Link className="plain-button" href={`${root}/invoices${invoiceParams.size?"?"+invoiceParams.toString():""}`}>{locale==="ar"?"كل الفواتير":"Alle Rechnungen"}</Link>
+    </section>
+    {data.totals.length>0&&<details className={css.disclosure} onToggle={event=>setHistoryOpen(event.currentTarget.open)}><summary>{locale==="ar"?"حركات كشف الحساب":"Buchungsvorgänge"}</summary><AcademicPageItems locale={locale} page={page} emptyMessage={locale==="ar"?"لا توجد حركات مالية.":"Keine Buchungen."}>{rows=><ul className="group-list">{rows.map(item=><StatementLine key={item.kind+":"+item.id} locale={locale} item={item}/>)}</ul>}</AcademicPageItems></details>}
     {data.canExport&&<button type="button" className="plain-button" disabled={busy} onClick={()=>void download()}>{text.export}</button>}
     {failed&&<p role="alert">{text.exportFailed}</p>}
     <p className={css.secondary}>{locale==="ar"?"حتى":"Stand"} · <bdi>{financeDate(data.asOf,locale)}</bdi></p>

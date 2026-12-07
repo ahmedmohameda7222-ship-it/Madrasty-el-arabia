@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { schoolDateSchema, type Locale } from "@madrasty/contracts";
 import { z } from "zod";
 import { SchoolHome } from "@/features/school/SchoolHome";
+import { HomeGreeting } from "@/features/school/HomeGreeting";
 import { schoolProfile } from "@/server/identity/profile";
 import { webSchoolSession } from "@/server/identity/web-session";
 import { schoolMenuAccess, schoolMenuKeys } from "@/server/access/capabilities";
@@ -31,6 +32,7 @@ export default async function SchoolPage({ params, searchParams }: {
 
   const specific = { admin: "students", teacher: "attendance", guardian: "children" } as const;
   if (!["home", "messages", "calendar", "more", specific[session.activePersona]].includes(tab)) notFound();
+  if (tab==="messages" && search.section==="feed" && !search.thread) redirect(`/${locale}/school/more/updates`);
   if (tab==="messages" && search.section==="calendar" && !search.thread) {
     const query=new URLSearchParams();
     for (const key of ["month","day","classId","view","item","add"] as const) { const value=search[key]; if(typeof value==="string"&&value)query.set(key,value); }
@@ -46,19 +48,11 @@ export default async function SchoolPage({ params, searchParams }: {
   if (tab === "students" && !families) notFound();
   const familyAccess = families ? [billing, finance, posting, attendance, academic, stopManager] : [false,false,false,false,false,false];
   const welcome=tab==="home"?await schoolProfile(session).catch(()=>null):null;
-  const greeting = locale === "ar" ? "مرحبًا" : "Hallo";
   const guardianSettings=tab==="more"&&session.activePersona==="guardian"?await schoolPreferences(session,locale):null;
   const groupedMenu = session.activePersona !== "admin";
   return (
     <>
-      {tab === "home" ? session.activePersona === "admin" ? (
-        <h1>{greeting}{welcome?.displayName && <>{locale === "ar" ? "، " : ", "}<bdi>{welcome.displayName}</bdi></>}</h1>
-      ) : (
-        <header className="mobile-role-greeting">
-          <h1>{greeting}</h1>
-          {welcome?.displayName && <p><bdi>{welcome.displayName}</bdi></p>}
-        </header>
-      ) : tab !== "messages" && tab !== "students" && (
+      {tab === "home" ? <HomeGreeting locale={locale} name={welcome?.displayName} /> : tab !== "messages" && tab !== "students" && (
         <h1>{tab === "calendar" ? (locale === "ar" ? "التقويم" : "Kalender") : guardianSettings?(locale==="ar"?"الإعدادات":"Einstellungen"):text[tab as Exclude<Tab, "calendar">]}</h1>
       )}
       {tab==="messages"&&<CommunicationHub locale={locale} thread={z.uuid().safeParse(search.thread).data} section={search.section}/>}
@@ -70,7 +64,7 @@ export default async function SchoolPage({ params, searchParams }: {
       </>}
       {tab === "children" && <Children locale={locale} initialChild={z.uuid().safeParse(search.child).data} />}
       {tab === "attendance" && session.activePersona === "teacher" && <DailyAttendance locale={locale} initialClass={z.uuid().safeParse(search.class).data} initialDate={schoolDateSchema.safeParse(search.date).data} />}
-      {guardianSettings&&<AccountPreferences locale={locale} initial={{...guardianSettings,uiLocale:locale}} embedded/>}
+      {guardianSettings&&<><div className="more-rows"><Link className="more-row" href={`/${locale}/school/more/finance-reports`}><Icon name="receipt"/>{locale==="ar"?"الرسوم والمدفوعات":"Finanzen"}</Link></div><AccountPreferences locale={locale} initial={{...guardianSettings,uiLocale:locale}} embedded/></>}
       {tab === "more" && !guardianSettings && <div className="more-index">
         {(session.activePersona !== "admin" || calendar || academic || teacherInvites) && <MoreGroup group="learning" title={<>{groupedMenu && <Icon name="school"/>}{locale === "ar" ? "التعليم والحضور" : "Unterricht und Anwesenheit"}</>}>
           <div className="more-rows">
@@ -98,8 +92,8 @@ export default async function SchoolPage({ params, searchParams }: {
         </MoreGroup>}
         {(finance||billing||posting||bank||session.activePersona==="guardian")&&<MoreGroup group="finance" title={<>{groupedMenu && <Icon name="receipt"/>}{locale==="ar"?"الحسابات":"Buchhaltung"}</>}>
           <div className="more-rows">
-            {(finance||posting||session.activePersona==="guardian")&&<Link className="more-row" href={`/${locale}/school/more/finance-reports`}>{session.activePersona==="guardian"?(locale==="ar"?"مدفوعاتي":"Meine Zahlungen"):(locale==="ar"?"ملخص الحسابات":"Finanzübersicht")}</Link>}
-            {(finance||billing||posting||session.activePersona==="guardian")&&<Link className="more-row" href={`/${locale}/school/more/invoices`}>{locale==="ar"?"الفواتير":"Rechnungen"}</Link>}
+            {(finance||posting||session.activePersona==="guardian")&&<Link className="more-row" href={`/${locale}/school/more/finance-reports`}>{session.activePersona==="guardian"?(locale==="ar"?"الرسوم والمدفوعات":"Finanzen"):(locale==="ar"?"ملخص الحسابات":"Finanzübersicht")}</Link>}
+            {session.activePersona!=="guardian"&&(finance||billing||posting)&&<Link className="more-row" href={`/${locale}/school/more/invoices`}>{locale==="ar"?"الفواتير":"Rechnungen"}</Link>}
             {(finance||posting)&&<Link className="more-row" href={`/${locale}/school/more/receipts?view=cashbook`}>{locale==="ar"?"الخزنة والبنك":"Kasse & Bank"}</Link>}
             {(billing||bank)&&<Link className="more-row" href={`/${locale}/school/more/fee-settings`}>{locale==="ar"?"إعدادات الحسابات":"Einstellungen"}</Link>}
           </div>
