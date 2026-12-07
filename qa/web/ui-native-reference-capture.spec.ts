@@ -86,6 +86,8 @@ test("capture authenticated parent root and academic states",async({browser},inf
           try{
           await page.goto("/"+locale+"/school/"+path,{timeout:30000});
           await expect(page.locator(selector).first()).toBeVisible({timeout:30000});
+          if(name==="calendar")await expect(page.locator(".school-month-grid")).toHaveAttribute("data-calendar-ready","true",{timeout:30000});
+          await expect(page.locator("#school-content [data-async-state=loading]")).toHaveCount(0,{timeout:30000});
           await page.evaluate(()=>document.fonts.ready);
           const nav=page.locator(".school-nav [aria-current=page]");
           await expect(nav).toHaveCount(1);

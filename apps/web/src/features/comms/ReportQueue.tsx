@@ -7,6 +7,7 @@ import {webHeaders} from "@/features/identity/SessionControls";
 import {timetableError} from "@/features/school/timetable/shared";
 import {useAccountScope} from "@/ui/AccountScope";
 import {AsyncSurface} from "@/ui/AsyncSurface";
+import {VoiceDraftPreview} from "./VoiceDraftPreview";
 
 export const reportCopy={
   ar:{title:"بلاغات الرسائل",report:"الإبلاغ عن الرسالة",reason:"سبب البلاغ",submit:"إرسال البلاغ",cancel:"إلغاء",sent:"اتسجّل البلاغ للمراجعة.",
@@ -22,13 +23,13 @@ export const reportCopy={
     removed:"Die Nachricht wurde ausgeblendet.",none:"Dir sind derzeit keine Meldungen zugewiesen."},
 } as const;
 
-export function PrivateChatMedia({locale,path,kind}:{locale:Locale;path:string;kind:"photo"|"voice"}){
+export function PrivateChatMedia({locale,path,kind,durationMs}:{locale:Locale;path:string;kind:"photo"|"voice";durationMs?:number|null}){
   const text=reportCopy[locale];
   const [failed,setFailed]=useState(false);
   return <div>
     {failed?<p role="status">{text.mediaError}</p>:kind==="photo"?
       <img src={path} alt={text.photo} width={280} loading="lazy" style={{maxWidth:"100%",height:"auto",objectFit:"contain"}} onError={()=>setFailed(true)}/>:
-      <audio aria-label={text.voice} src={path} controls preload="none" style={{maxWidth:"100%"}} onError={()=>setFailed(true)}/>}
+      <VoiceDraftPreview key={path} src={path} label={text.voice} locale={locale} durationMs={durationMs}/>}
   </div>;
 }
 
@@ -127,7 +128,7 @@ export function ReportQueue({locale}:{locale:Locale}){
         <p><strong>{text.reason}</strong></p><p dir="auto">{report.reason}</p>
         <p><bdi>{report.authorName??text.school}</bdi> · <bdi>{new Date(report.messageCreatedAt).toLocaleString(locale==="ar"?"ar":"de-DE")}</bdi></p>
         {report.messageBody&&<p dir="auto" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{report.messageBody}</p>}
-        {report.attachments.map((item)=><PrivateChatMedia key={item.id} locale={locale} kind={item.kind}
+        {report.attachments.map((item)=><PrivateChatMedia key={item.id} locale={locale} kind={item.kind} durationMs={item.durationMs}
           path={`/api/v1/message-reports/${report.id}/media/${item.id}`}/>)}
         {(report.state==="pending"||report.state==="in_review")&&<div className="header-actions">
           {report.state==="pending"&&<button type="button" className="plain-button" disabled={busy} onClick={()=>void review("in_review")}>{text.mark}</button>}

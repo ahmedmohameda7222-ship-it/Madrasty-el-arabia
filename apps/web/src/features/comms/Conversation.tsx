@@ -370,7 +370,7 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
       {message.body&&<p dir="auto" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}
         onPointerDown={beginPress} onPointerMove={movePress} onPointerUp={event=>{const origin=swipe.current;swipe.current=null;cancelPress();if(origin?.pointerId===event.pointerId&&thread.canReply&&message.replyable){const dx=event.clientX-origin.x,dy=event.clientY-origin.y;if(Math.abs(dx)>=64&&Math.abs(dx)>Math.abs(dy)*1.5)reply(message);}}} onPointerCancel={()=>{swipe.current=null;cancelPress();}} onPointerLeave={()=>{swipe.current=null;cancelPress();}}
         onContextMenu={(event)=>{if(press.current)event.preventDefault();}}>{message.body}</p>}
-      {message.attachments.map((file)=><PrivateChatMedia key={file.id} locale={locale} kind={file.kind}
+      {message.attachments.map((file)=><PrivateChatMedia key={file.id} locale={locale} kind={file.kind} durationMs={file.durationMs}
         path={`/api/v1/threads/${thread.id}/media/${file.id}`}/>)}
       {message.source==="human"&&!message.body&&!message.attachments.length&&<p>{reportCopy[locale].removed}</p>}
       {message.reactions.length>0&&<div className="comms-reaction-strip" role="group" aria-label={text.reactions}>

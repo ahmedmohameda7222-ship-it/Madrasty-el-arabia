@@ -279,3 +279,5 @@
 .parentSummaryRows dt{min-inline-size:0;overflow-wrap:anywhere}
 .parentSummaryRows dd{margin:0;font-size:15px;color:var(--muted);text-align:end;min-inline-size:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .workspace[data-finance-audience="guardian"] .recordList{border:0;border-radius:13px}
+
+@media(max-width:959px){.workspace[data-finance-audience="guardian"] h1{font-size:2.125rem;font-weight:750;line-height:1.13;letter-spacing:-1.1px}.workspace[data-finance-audience="guardian"] h2{font-size:21px;font-weight:720;letter-spacing:-.3px}}
