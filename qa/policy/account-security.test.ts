@@ -20,6 +20,9 @@ test("authenticated password change verifies current password, rejects stale ses
   const change=(input:unknown,status:number,token=local.token,persona:"guardian"|"teacher"="guardian")=>
     fixtureApi(school,path,{method:"POST",token,persona,body:input,status});
   try {
+    await school.seed();
+    const unrelated=await school.bearer("guardian-other","guardian");
+    const unrelatedBefore=(await fixtureApi(school,"/auth/session",{token:unrelated})).payload.data;
     await fixtureApi(school,path,{method:"POST",body,status:401});
     await change(body,403,local.token,"teacher");
     const csrf=randomBytes(32).toString("hex"),prefix=performanceProduction?"__Host-":"";
@@ -48,26 +51,36 @@ test("authenticated password change verifies current password, rejects stale ses
     const fresh=await newLogin.json() as {access_token:string};
     await fixtureApi(school,"/auth/session",{token:fresh.access_token});
     await fixtureApi(school,"/account/profile",{token:fresh.access_token});
+    // Exercise the real cookie-authenticated path too, with valid CSRF and
+    // verify the confirmed transition clears every browser credential.
+    const rotated=await fetch(target.origin+"/api/v1"+path,{method:"POST",headers:{origin:target.origin,cookie:`${prefix}madrasty-session=${fresh.access_token}; ${prefix}madrasty-csrf=${csrf}`,"content-type":"application/json","x-school-persona":"guardian","x-csrf-token":csrf},body:JSON.stringify({currentPassword:next,newPassword:old}),redirect:"error",signal:AbortSignal.timeout(20000)});
+    assert.equal(rotated.status,204);
+    const cleared=rotated.headers.getSetCookie();
+    for(const name of ["session","refresh","csrf","locked","logout"]){
+      assert.ok(cleared.some(value=>value.startsWith(prefix+"madrasty-"+name+"=")&&/Max-Age=0/i.test(value)),"Expected cleared cookie "+name);
+    }
+    await fixtureApi(school,"/auth/session",{token:fresh.access_token,status:401});
+    assert.ok((await signIn(old)).ok,"restored password must authenticate");
+    assert.equal((await fixtureApi(school,"/auth/session",{token:unrelated})).payload.data.accountId,unrelatedBefore.accountId);
+    assert.ok((await provider("password",{email:fixtureEmail(school.run,"guardian-other"),password:old})).ok,"unrelated account password must remain usable");
   } finally { await local.cleanup(); await school.close(); }
 });
 
 test("admin without AAL2 cannot change credentials",async()=>{
  const school=schoolFixtures(),target=requireFixtureTarget(process.env);
+ let local:Awaited<ReturnType<typeof school.unassuredAdmin>>|undefined;
  try{
-  await school.seed();
-  const response=await fetch(target.auth+"/auth/v1/token?grant_type=password",{
-   method:"POST",headers:{apikey:process.env.QA_ANON_KEY!,"content-type":"application/json"},
-   body:JSON.stringify({email:fixtureEmail(school.run,"admin"),password:school.password}),signal:AbortSignal.timeout(20_000)});
-  assert.ok(response.ok);
-  const {access_token:token}=await response.json() as {access_token:string};
+  local=await school.unassuredAdmin();
+  const token=local.token;
   const session=await fixtureApi(school,"/auth/session",{token});
   assert.equal(session.payload.data.assurance,"aal1");
-  const denied=await fixtureApi(school,"/auth/password-change",{method:"POST",token,persona:"admin",status:[401,403],
+  assert.equal(session.payload.data.activePersona,"admin");
+  const denied=await fixtureApi(school,"/auth/password-change",{method:"POST",token,persona:"admin",status:403,
    body:{currentPassword:school.password,newPassword:randomBytes(24).toString("base64url")}});
-  assert.ok(["unauthenticated","forbidden"].includes(denied.payload.error.code));
-  const unchanged=await fetch(target.auth+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:process.env.QA_ANON_KEY!,"content-type":"application/json"},body:JSON.stringify({email:fixtureEmail(school.run,"admin"),password:school.password}),signal:AbortSignal.timeout(20000)});
+  assert.equal(denied.payload.error.code,"forbidden");
+  const unchanged=await fetch(target.auth+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:process.env.QA_ANON_KEY!,"content-type":"application/json"},body:JSON.stringify({email:local.email,password:school.password}),signal:AbortSignal.timeout(20000)});
   assert.ok(unchanged.ok,"denied change must leave original password usable");
- }finally{await school.close();}
+ }finally{try{if(local)await local.cleanup()}finally{await school.close()}}
 });
 
 

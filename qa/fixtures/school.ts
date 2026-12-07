@@ -148,6 +148,31 @@ export function schoolFixtures() {
     }
   }
 
+  // AAL1 must be tested with a genuine, separately provisioned active admin,
+  // not a shared account undergoing simultaneous fixture MFA/sign-out work.
+  async function unassuredAdmin() {
+    assert.deepEqual(await references(collisionRun), {}, "Expected unused collision namespace");
+    const principal = "admin-two";
+    const email = fixtureEmail(collisionRun, principal);
+    const user = await auth<{id:string}>("/admin/users","POST",{email,password,email_confirm:true},service,true);
+    let seeded=false;
+    try {
+      await sql`select qa.seed_actor(${collisionRun}, ${principal}, ${user.id}::uuid)`;
+      seeded=true;
+      const {access_token:token}=await auth<Token>("/token?grant_type=password","POST",{email,password});
+      const bound=await fetch(target.origin+"/api/v1/auth/session",{headers:{authorization:"Bearer "+token},redirect:"error",signal:AbortSignal.timeout(45000)});
+      assert.equal(bound.status,200,"Synthetic AAL1 admin must have a valid application session");
+      const {data:session}=await bound.json() as {data:{assurance:string;activePersona:string}};
+      assert.equal(session.assurance,"aal1");
+      assert.equal(session.activePersona,"admin");
+      return {token,email,cleanup:()=>purgeUnused(collisionRun)};
+    } catch(error) {
+      if(seeded)await purgeUnused(collisionRun);
+      else await auth(`/admin/users/${user.id}`,"DELETE",undefined,service,true);
+      throw error;
+    }
+  }
+
   async function localMfa(principal: Principal) {
     const setupKey = new URL(`../.env.totp-${run}-${principal}`, import.meta.url);
     const { id, secret } = JSON.parse(await readFile(setupKey, "utf8")) as { id: string; secret: string };
@@ -165,7 +190,7 @@ export function schoolFixtures() {
     assert.match(row.start,/^\d{4}-\d{2}$/);
     return row.start;
   }
-  return { origin: target.origin, run, collisionRun, references, seed, purgeUnused, bearer, localMfa, expireSession, seedHistoricalBillingStart, unlinkedGuardian, password,
+  return { origin: target.origin, run, collisionRun, references, seed, purgeUnused, bearer, localMfa, expireSession, seedHistoricalBillingStart, unlinkedGuardian, unassuredAdmin, password,
     close: () => sql.end() };
 }
 

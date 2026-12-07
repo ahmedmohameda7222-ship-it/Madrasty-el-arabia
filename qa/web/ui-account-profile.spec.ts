@@ -225,6 +225,7 @@ test("a delayed profile refresh cannot silently replace the revision of an open 
  try{
   const token=local.token,persona="guardian",path="/account/profile";
   const before=(await fixtureApi(school,path,{token})).payload.data;
+  expect(before.children).toEqual([]);
   await context.addCookies([
    {name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},
    {name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:randomBytes(32).toString("hex"),url:localOrigin,httpOnly:false,secure:performanceProduction,sameSite:"Lax"}
@@ -262,4 +263,58 @@ test("a delayed profile refresh cannot silently replace the revision of an open 
   expect(after.displayName).toBe(otherName);
   expect(after.guardian.phone).toBe(otherPhone);
  }finally{release();await local.cleanup();await school.close()}
+});
+
+test("guardian edits the selected second child, never the first, and reloads confirmed values",async({page,context})=>{
+ test.setTimeout(90000);
+ const school=schoolFixtures();
+ const path="/account/profile";
+ type Child={id:string;displayName:string;birthDate:string|null;revision:number;age:number|null};
+ let selected:Child|undefined,token:string|undefined;
+ try{
+  await school.seed();
+  token=await school.bearer("guardian-ar","guardian");
+  const children:Child[]=(await fixtureApi(school,path,{token})).payload.data.children;
+  expect(children).toHaveLength(2);
+  const first=children[0];
+  selected=children[1];
+  const chosen=selected;
+  const changedName=chosen.displayName+" QA";
+  await context.addCookies([
+   {name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},
+   {name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:randomBytes(32).toString("hex"),url:localOrigin,httpOnly:false,secure:performanceProduction,sameSite:"Lax"}
+  ]);
+  await page.goto("/de/account/profile");
+  const profile=page.locator(".account-profile"),rows=profile.locator(".profile-child-row");
+  await expect(rows).toHaveCount(2);
+  await rows.filter({hasText:chosen.displayName}).click();
+  const childCard=profile.locator(".profile-card").filter({has:page.getByRole("heading",{name:chosen.displayName,exact:true})});
+  await expect(childCard).toBeVisible();
+  await expect(childCard.locator("input")).toHaveCount(0);
+  await childCard.getByRole("button",{name:"Bearbeiten",exact:true}).click();
+  await expect(childCard.locator('input[name="name"]')).toHaveValue(chosen.displayName);
+  await childCard.locator('input[name="name"]').fill(changedName);
+  await childCard.locator('input[name="birth"]').fill("2015-03-07");
+  const response=page.waitForResponse(r=>r.request().method()==="PATCH"&&new URL(r.url()).pathname==="/api/v1/account/profile");
+  await childCard.getByRole("button",{name:"Speichern",exact:true}).click();
+  const saved=await response;
+  expect(saved.status()).toBe(200);
+  expect(saved.request().postDataJSON()).toMatchObject({kind:"child",id:chosen.id,revision:chosen.revision});
+  await expect(profile.getByRole("heading",{name:changedName,exact:true})).toBeVisible();
+  await page.reload();
+  await rows.filter({hasText:changedName}).click();
+  const reloaded=profile.locator(".profile-card").filter({has:page.getByRole("heading",{name:changedName,exact:true})});
+  await expect(reloaded.getByText("2015-03-07",{exact:true})).toBeVisible();
+  const after:Child[]=(await fixtureApi(school,path,{token})).payload.data.children;
+  expect(after.find(child=>child.id===first.id)).toEqual(first);
+  expect(after.find(child=>child.id===chosen.id)).toMatchObject({displayName:changedName,birthDate:"2015-03-07"});
+ }finally{
+  try{
+   if(selected&&token){
+    const original=selected;
+    const current:Child|undefined=(await fixtureApi(school,path,{token})).payload.data.children.find((child:Child)=>child.id===original.id);
+    if(current&&(current.displayName!==original.displayName||current.birthDate!==original.birthDate))await fixtureApi(school,path,{token,persona:"guardian",method:"PATCH",key:school.run+".child-visual-restore."+randomBytes(8).toString("hex"),body:{kind:"child",id:original.id,revision:current.revision,displayName:original.displayName,birthDate:original.birthDate}});
+   }
+  }finally{await school.close()}
+ }
 });
