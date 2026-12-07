@@ -27,6 +27,8 @@ jobs:
       - run: pwsh -NoProfile -File qa/start-stack.ps1
       - run: pnpm exec playwright install --with-deps webkit
       - name: Verify changed parent navigation and composer
+        env:
+          QA_SCREENSHOTS_ONLY: "1"
         shell: bash
         run: |
           set -euo pipefail

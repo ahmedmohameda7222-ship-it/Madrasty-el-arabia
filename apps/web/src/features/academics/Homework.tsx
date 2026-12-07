@@ -10,6 +10,8 @@ import { HomeworkConversation } from "@/features/comms/StartConversation";
 import { useSchoolCommand } from "@/api/commands";
 import { dictionary } from "@/i18n";
 import { useAccountScope } from "@/ui/AccountScope";
+import { useAuthorizedGuardianChild } from "@/features/school/useAuthorizedGuardianChild";
+import { GuardianChildMenu } from "@/features/school/GuardianChildMenu";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 import { TimetableRead,timetableError,useTimetableRead } from "@/features/school/timetable/shared";
 import { AcademicPageItems, AcademicScopeValue, offeringText,useAcademicPage } from "./shared";
@@ -33,7 +35,6 @@ const work=homeworkEntry.array(),lessonOptions=curriculumLesson.array();
 
 export function Homework({locale,initialChild,initialWork}:{locale:Locale;initialChild?:string;initialWork?:string}){
   const {persona}=useAccountScope(),text=copy[locale];
-  const [child,setChild]=useState(initialChild);
   const [revision,setRevision]=useState(0);
   useEffect(()=>{
     const reload=()=>setRevision((n)=>n+1);
@@ -41,19 +42,14 @@ export function Homework({locale,initialChild,initialWork}:{locale:Locale;initia
     return ()=>removeEventListener("focus",reload);
   },[]);
   const linked=useTimetableRead(persona==="guardian"?"/me/children?limit=100":null,children,revision);
-  const active=linked.value?.data?.find((entry)=>entry.id===child)??(!child?linked.value?.data?.[0]:undefined);
+  const childScope=useAuthorizedGuardianChild(linked.value?.data,initialChild,persona==="guardian");
+  const active=childScope.selected;
   return <>
     <h1>{text.title}</h1>
     {persona==="guardian"?<>
-      <TimetableRead locale={locale} result={linked}>{(items)=>items.length?<label className="auth-card assessment-child-scope">{text.child}
-        <select value={active?.id??""} onChange={(event)=>setChild(event.target.value)}>
-          {!active&&<option value="">{dictionary(locale).choose}</option>}
-          {items.map((entry)=><option key={entry.id} value={entry.id}>{entry.displayName}</option>)}
-        </select>
-        <AcademicScopeValue>{active?.displayName ?? dictionary(locale).choose}</AcademicScopeValue>
-      </label>:<AsyncSurface locale={locale} state={{kind:"empty",message:locale==="ar"?"لا يوجد أطفال مرتبطون بحسابك حاليًا.":"Mit Ihrem Konto sind derzeit keine Kinder verknüpft."}}/>}</TimetableRead>
+      <TimetableRead locale={locale} result={linked}>{(items)=>items.length?<div className="guardian-inline-scope"><GuardianChildMenu locale={locale} choices={items} selected={active} onSelect={childScope.choose}/></div>:<AsyncSurface locale={locale} state={{kind:"empty",message:locale==="ar"?"لا يوجد أطفال مرتبطون بحسابك حاليًا.":"Mit Ihrem Konto sind derzeit keine Kinder verknüpft."}}/>}</TimetableRead>
       {active?<WorkList key={active.id} locale={locale} child={active.id} revision={revision}
-        initial={child===initialChild?initialWork:undefined}/>:child&&linked.value?.data&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
+        initial={childScope.allowInitial?initialWork:undefined}/>:null}
     </>:<StaffHomework locale={locale} revision={revision} initial={initialWork}/>}
   </>;
 }

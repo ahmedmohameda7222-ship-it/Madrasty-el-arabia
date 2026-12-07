@@ -41,6 +41,9 @@ import de.madrasty.app.school.timetableObject
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.ScopeOption
+import de.madrasty.app.ui.GuardianChildPicker
+import de.madrasty.app.ui.rememberAuthorizedGuardianChild
 import de.madrasty.app.ui.PolishDetailHeader
 import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.PolishEditor
@@ -80,18 +83,15 @@ fun HomeworkScreen(
 private fun FamilyHomework(
     model:IdentityViewModel,language:String,initialChild:String?,initialWork:String?,refresh:Int,openLesson:(String?,String)->Unit,openThread:(String)->Unit,
 ){
-    var child by remember(initialChild){mutableStateOf(initialChild)}
     val linked=academicRead("/me/children?limit=100",refresh){model.records(it)}
     AsyncSurface(linked){items->
-        val active=child?:items.firstOrNull()?.getString("id")
-        items.forEach{item->
-            val id=item.getString("id")
-            FilterChip(active==id,onClick={child=id},label={Text(isolate(item.getString("displayName")))})
-        }
-        if(active!=null&&items.any{it.getString("id")==active})key(active){
-            HomeworkList(model,language,active,null,if(child==initialChild)initialWork else null,refresh,openLesson,{},openThread)
-        }else if(child!=null)AsyncSurface<Unit>(AsyncState.Forbidden()){}
-        else Text(stringResource(R.string.empty))
+        val choices=items.map{ScopeOption(it.getString("id"),it.getString("displayName"))}
+        val selection=rememberAuthorizedGuardianChild(choices,initialChild)
+        val active=selection.id
+        if(active!=null){
+            GuardianChildPicker(choices,active,stringResource(R.string.academic_context),selection.choose)
+            key(active){HomeworkList(model,language,active,null,if(selection.allowInitial)initialWork else null,refresh,openLesson,{},openThread)}
+        }else Text(stringResource(R.string.empty))
     }
 }
 

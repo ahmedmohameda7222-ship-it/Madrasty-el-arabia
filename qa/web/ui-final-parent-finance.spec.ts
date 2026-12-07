@@ -43,7 +43,7 @@ test("payer overview previews actual scoped open invoices and preserves return c
     const context=await browser.newContext({...devices["iPhone 13"],viewport:{width:320,height:780},baseURL:localOrigin,locale:"ar-EG",colorScheme:"dark"});
     try{
       await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
-      const page=await context.newPage();
+      let page=await context.newPage();
       await page.goto(`/ar/school/more/finance-reports?period=${clock.month}`);
       const preview=page.locator("[data-parent-open-invoices]");
       await expect(preview.locator("[data-invoice-id]")).toHaveCount(rows.length,{timeout:30000});
@@ -56,7 +56,10 @@ test("payer overview previews actual scoped open invoices and preserves return c
       await ret.click();
       await expect(page).toHaveURL(url=>url.pathname.endsWith("/finance-reports")&&url.searchParams.get("period")===clock.month);
       await expect(preview.locator("[data-invoice-id]")).toHaveCount(rows.length);
+      // Use a fresh document for the independently entered child route; avoid dev router.replace/HMR races.
       const child=rows[0].studentId;
+      await page.close();
+      page=await context.newPage();
       await page.goto(`/ar/school/children?child=${child}`);
       const link=page.locator('a[href*="/school/more/invoices"]').filter({hasText:"الفواتير"}).first();
       await expect(link).toBeVisible();

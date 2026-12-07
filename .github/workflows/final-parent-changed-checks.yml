@@ -64,6 +64,8 @@ jobs:
       - name: Install WebKit for focused populated payer check
         run: pnpm exec playwright install --with-deps webkit
       - name: Verify only impacted domain and authorization paths
+        env:
+          QA_SCREENSHOTS_ONLY: "1"
         shell: bash
         run: |
           set -euo pipefail

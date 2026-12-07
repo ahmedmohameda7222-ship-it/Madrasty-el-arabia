@@ -150,8 +150,13 @@ test("Multi-child parent Home shares a single selected identity across Home, Kin
     await page.goto("/ar/school/children");
     await expect(page.locator(".guardian-child-identity h2")).toHaveText("نور");
     await expect(page.getByRole("link",{name:"الواجبات",exact:true})).toHaveAttribute("href",new RegExp("returnChild="+ids.omar+"&child="+ids.omar+"$"));
-    await page.locator(".guardian-child-identity .guardian-child-trigger").click();
-    await page.locator(".guardian-child-choice").filter({hasNotText:"نور"}).click();
+    await page.getByRole("link",{name:"الواجبات",exact:true}).click();
+    await expect(page).toHaveURL(url=>url.pathname.endsWith("/homework")&&url.searchParams.get("child")===ids.omar);
+    const homework=page.locator(".guardian-inline-scope");
+    await expect(homework.locator(".guardian-child-trigger bdi")).toHaveText("نور");
+    await homework.locator(".guardian-child-trigger").click();
+    await homework.locator(".guardian-child-choice").filter({hasNotText:"نور"}).click();
+    await expect(homework.locator(".guardian-child-trigger bdi")).not.toHaveText("نور");
     await page.goto("/ar/school/home");
     await expect(hero.locator("a.hero-action")).toHaveAttribute("href", "/ar/school/children?child="+ids.ahmed);
   }finally{await school.close();}
