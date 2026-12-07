@@ -83,7 +83,19 @@ try{
   assert.equal(invoice.balanceMinor,5100);assert.equal(invoice.state,"unpaid");assert.equal(invoice.receiptIds.length,0);
   const options=(await fixtureApi(school,"/finance/receipt-options",{token:admin,persona:"admin"})).payload.data;
   assert.equal(options.cashEnabled,true,"isolated native payment fixture requires cash enabled");
-  await writeFile(output,JSON.stringify({emails,password:school.password,ids,finance:{invoiceId,amountMinor:5100,paymentMinor:1700},
+  // Populate an actual authorized teacher/guardian conversation through normal
+  // application APIs; microphone bytes will be captured by Android itself.
+  const guardian=await school.bearer("guardian-ar","guardian");
+  const directory=(await fixtureApi(school,"/directory",{token:guardian,persona:"guardian"})).payload.data;
+  const target=directory.find((contact:{displayName:string})=>contact.displayName==="يوسف عبد الرحمن محمود")?.target;
+  assert.ok(target,"native messaging fixture requires the assigned teacher");
+  const thread=(await fixtureApi(school,"/threads",{token:guardian,persona:"guardian",method:"POST",key:crypto.randomUUID(),body:{target},status:[200,201]})).payload.data.threadId;
+  const greeting="Native QA teacher greeting",initial="Native QA guardian greeting";
+  for(const [token,persona,body] of [[guardian,"guardian",initial],[teacher,"teacher",greeting]] as const){
+    const key=crypto.randomUUID();
+    await fixtureApi(school,"/threads/"+thread+"/messages",{token,persona,method:"POST",key,status:201,body:{clientMessageId:key,body}});
+  }
+  await writeFile(output,JSON.stringify({emails,password:school.password,ids,chat:{thread,greeting,initial},finance:{invoiceId,amountMinor:5100,paymentMinor:1700},
     monitorStudent:report.student.name,
     rootMfa:{id:factor.id,secret:factor.secret},attendance:{classId:apple.id,date:schoolClock.day},
     monitorAttendance:{date:day,classId:apple.id,otherClassId:berry.id,rowId:approved.rows[0].id,names:approved.rows.map((row:{displayName:string})=>row.displayName)}}),{flag:"wx",mode:0o600});

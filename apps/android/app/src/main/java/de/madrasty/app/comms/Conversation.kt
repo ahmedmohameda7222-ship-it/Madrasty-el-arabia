@@ -259,7 +259,7 @@ internal fun RowScope.ChatInputField(value:String,enabled:Boolean,tonal:Boolean 
         unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
     ) else OutlinedTextFieldDefaults.colors()
     OutlinedTextField(value=value,onValueChange={change(it.take(4000))},enabled=enabled,
-        modifier=Modifier.weight(1f),shape=RoundedCornerShape(28.dp),minLines=1,maxLines=4,
+        modifier=Modifier.weight(1f).testTag("chat-input"),shape=RoundedCornerShape(28.dp),minLines=1,maxLines=4,
         colors=fieldColors,
         placeholder={Text(stringResource(R.string.comms_first_message),maxLines=1)})
 }
