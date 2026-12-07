@@ -235,3 +235,47 @@
   .workspace[data-finance-audience="guardian"] .valueRows dd,
   .workspace[data-finance-audience="guardian"] :global(.guardian-stop-months) dd { max-inline-size: 100%; text-align: start; }
 }
+
+/* Parent finance reference: flat segmented control, one grouped filter surface
+   and one grouped balance. Staff date fields and finance presentation untouched. */
+.workspace[data-finance-audience="guardian"] .financeNav {
+  background:var(--inset);border:0;border-radius:10px;padding:3px;gap:0;margin:0 0 1px;
+}
+.workspace[data-finance-audience="guardian"] .financeNav a {
+  border-radius:8px;font-size:14px;min-block-size:44px;font-weight:600;color:var(--ink);
+}
+.workspace[data-finance-audience="guardian"] .financeNav a[aria-current=page] {
+  background:var(--card);color:var(--ink);box-shadow:0 1px 5px #0002;
+}
+.parentFilters,.filterOptions {
+  background:var(--card);border-radius:13px;margin:0;padding:0;min-inline-size:0;list-style:none;
+}
+.parentFilters .filterRow,.filterOption {
+  position:relative;display:flex;align-items:center;gap:11px;width:100%;min-block-size:48px;
+  padding:11px 14px;text-align:start;border:0;background:transparent;color:var(--ink);font:inherit;
+  font-size:16px;line-height:1.3;min-inline-size:0;
+}
+.parentFilters .filterRow+.filterRow::before,.filterOptions li+li .filterOption::before,.parentSummaryRows>div::before {
+  content:"";position:absolute;inset-block-start:0;inset-inline-start:14px;inset-inline-end:0;block-size:.5px;background:var(--rule);
+}
+.filterRow>span{flex:1;min-inline-size:0;overflow-wrap:anywhere}
+.filterRow>bdi{font-size:15px;text-align:end;color:var(--muted);max-inline-size:48%;min-inline-size:0;overflow-wrap:anywhere}
+.filterRow>svg{flex:none;color:var(--primary);inline-size:21px;block-size:21px}
+.filterRow>svg:last-child{inline-size:13px;block-size:13px;color:var(--muted)}
+.filterOption>bdi{flex:1;min-inline-size:0;overflow-wrap:anywhere}
+.filterOption>svg{flex:none;color:var(--primary);inline-size:21px;block-size:21px}
+.filterSheet{position:fixed;inset:auto 0 0;inline-size:100%;max-inline-size:100%;max-block-size:78dvh;margin:0;border:0;border-radius:23px 23px 0 0;padding:8px 16px calc(28px + env(safe-area-inset-bottom));background:var(--canvas);color:var(--ink);overflow:auto;overscroll-behavior:contain}
+.filterSheet::backdrop{background:#0004}
+.filterSheetBody{display:grid;gap:13px}
+.filterSheetBody>header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.filterSheetBody>header h2{font-size:21px}
+.filterSheetBody .filterOption{min-block-size:50px}
+.workspace[data-finance-audience="guardian"] .summaryGroup{gap:0;background:var(--card);border-radius:13px;overflow:hidden}
+.workspace[data-finance-audience="guardian"] .summaryGroup .balance{border:0;border-radius:0;background:var(--card);padding:18px 15px 8px;gap:7px}
+.workspace[data-finance-audience="guardian"] .summaryGroup .balance small{font-size:14px;color:var(--muted)}
+.workspace[data-finance-audience="guardian"] .summaryGroup .balance strong{font-size:34px;letter-spacing:-.7px;line-height:1.2}
+.parentSummaryRows{margin:0;padding:0}
+.parentSummaryRows>div{position:relative;display:flex;align-items:center;justify-content:space-between;gap:11px;min-block-size:48px;padding:11px 14px;font-size:16px}
+.parentSummaryRows dt{min-inline-size:0;overflow-wrap:anywhere}
+.parentSummaryRows dd{margin:0;font-size:15px;color:var(--muted);text-align:end;min-inline-size:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.workspace[data-finance-audience="guardian"] .recordList{border:0;border-radius:13px}

@@ -3,6 +3,7 @@
 import css from "./FinanceWorkspace.module.css";
 import {FinanceDateField,financeDate} from "./FinanceDateField";
 import {ParentFinanceTabs} from "./FinanceNavigation";
+import {ParentFinanceFilters} from "./ParentFinanceFilters";
 import {useSearchParams} from "next/navigation";
 
 import Link from "next/link";
@@ -21,9 +22,10 @@ import {TransferDetails} from "./TransferDetails";
 import {receiptCopy} from "./receipt-ui";
 
 const rows=invoiceSummary.array();
-export function InvoiceDetails({locale,invoice,student,period,canPost,canIssue=false,staff=true,initialState,initialQuery=""}:{locale:Locale;staff?:boolean;invoice?:string;student?:string;period?:string;canPost:boolean;canIssue?:boolean;initialState?:string;initialQuery?:string}){
+export function InvoiceDetails({locale,invoice,student:initialStudent,period,canPost,canIssue=false,staff=true,initialState,initialQuery=""}:{locale:Locale;staff?:boolean;invoice?:string;student?:string;period?:string;canPost:boolean;canIssue?:boolean;initialState?:string;initialQuery?:string}){
   const text=billingCopy[locale],root=`/${locale}/school/more/invoices`;
   const [month,setMonth]=useState(period??""),[state,setState]=useState<string>(initialState==="open"||invoiceState.safeParse(initialState).success?initialState??"":""),[query,setQuery]=useState(initialQuery.slice(0,100)),[search,setSearch]=useState(initialQuery.slice(0,100));
+  const [student,setStudent]=useState(initialStudent);
   const valid=billingMonth.safeParse(month),filter=invoiceState.safeParse(state);
   const route=useSearchParams();
   const params=new URLSearchParams();
@@ -101,10 +103,7 @@ export function InvoiceDetails({locale,invoice,student,period,canPost,canIssue=f
         <label>{text.status}<select value={state} onChange={(event)=>setState(event.target.value)}>
           <option value="">{text.allStates}</option><option value="open">{locale==="ar"?"غير مدفوعة بالكامل":"Offene Rechnungen"}</option>{invoiceState.options.map((key)=><option value={key} key={key}>{text[key]}</option>)}
         </select></label>
-      </div></details></div>:<div className={css.panel}>
-        <FinanceDateField locale={locale} label={text.period} type="month" value={month} onChange={event=>setMonth(event.target.value)}/>
-        <label>{text.status}<select value={state} onChange={event=>setState(event.target.value)}><option value="">{locale==="ar"?"الكل":"Alle"}</option><option value="open">{locale==="ar"?"مستحقة":"Offen"}</option><option value="paid">{text.paid}</option><option value="cancelled">{text.cancelled}</option>{(state==="unpaid"||state==="partial")&&<option value={state}>{text[state]}</option>}</select></label>
-      </div>}
+      </div></details></div>:<ParentFinanceFilters locale={locale} month={valid.data} student={student} status={state} onMonth={value=>setMonth(value??"")} onStudent={setStudent} onStatus={setState}/>}
       <AcademicPageItems locale={locale} page={list} emptyMessage={locale==="ar"?(staff?"لا توجد فواتير تطابق الاختيار.":"لا توجد فواتير لأطفالك في الفترة المختارة. ستظهر هنا عند إصدارها."):(staff?"Keine Rechnungen für diese Auswahl.":"Hier erscheinen die Rechnungen Ihrer Kinder, sobald sie ausgestellt sind.")}>{(invoices)=><ul className={css.recordList}>
         {invoices.map((item)=><li key={item.id}>
           <InvoiceSummaryRow locale={locale} item={item} staff={staff} href={`${root}?invoice=${item.id}${suffix}`}/>
