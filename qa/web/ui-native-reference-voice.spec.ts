@@ -1,10 +1,18 @@
-import {devices,expect,test} from "@playwright/test";
+import {devices,expect,test,type Page} from "@playwright/test";
 import {randomUUID} from "node:crypto";
 import {schoolFixtures} from "../fixtures/school";
 import {setUpCalendar} from "../fixtures/calendar";
 import {chatMessage} from "../../packages/contracts/src/comms/messages";
 import {fixtureApi} from "../support/api";
-import {localOrigin,performanceProduction} from "../support/target";
+import {fixtureEmail,localOrigin,performanceProduction} from "../support/target";
+
+async function signInForVoice(page:Page,school:ReturnType<typeof schoolFixtures>,principal:"guardian-ar"|"teacher"){
+  await page.goto("/de/account/sign-in");
+  await page.locator('input[name="email"]').fill(fixtureEmail(school.run,principal));
+  await page.locator('input[name="password"]').fill(school.password);
+  await page.getByRole("button",{name:"Anmelden",exact:true}).click();
+  await expect(page).toHaveURL(/\/de\/school\/home(?:\?.*)?$/,{timeout:30000});
+}
 
 test("controlled microphone PCM preview pauses, resumes, plays and discards",async({browser},info)=>{
   test.setTimeout(180000);
@@ -26,8 +34,9 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
     const id=opened.payload.data.threadId;
     const context=await browser.newContext({...devices["iPhone 13"],viewport:{width:393,height:852},deviceScaleFactor:1,baseURL:origin,colorScheme:"light"});
     try{
-      await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:origin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
       const page=await context.newPage();
+      if(httpsDelivery)await signInForVoice(page,school,"guardian-ar");
+      else await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:origin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
       let recipientToken:string|undefined;
       const root="/threads/"+id;
       if(httpsDelivery){
@@ -40,11 +49,13 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
         const row=page.locator(".comms-thread-row").filter({hasText:"Guten Tag"});
         await expect(row).toBeVisible({timeout:30000});
         await page.screenshot({path:info.outputPath("populated-inbox.png"),animations:"disabled"});
+        const readState=page.waitForResponse(response=>response.url().endsWith(`/api/v1${root}/state`)&&response.request().method()==="PATCH"&&response.ok(),{timeout:30000});
         await row.click();
         await expect(page).toHaveURL(url=>url.searchParams.get("thread")===id);
         await expect(page.locator(".comms-message[data-own=true]").filter({hasText:"Guten Morgen"})).toBeVisible();
         await expect(page.locator(".comms-message[data-own=false]").filter({hasText:"Guten Tag"})).toBeVisible();
         await expect(page.locator(".school-nav")).toBeHidden();
+        await readState;
         await page.screenshot({path:info.outputPath("populated-conversation.png"),animations:"disabled"});
       }else await page.goto("/de/school/messages?thread="+id);
       const composer=page.locator(".comms-composer"),mic=composer.getByRole("button",{name:"Sprachnachricht aufnehmen",exact:true});
@@ -129,8 +140,8 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
         await expect.poll(()=>page.evaluate(()=>Reflect.get(window,"__qaControlledMic"))).toEqual({opened:2,stopped:2});
         const receiver=await browser.newContext({...devices["iPhone 13"],viewport:{width:393,height:852},deviceScaleFactor:1,baseURL:origin,colorScheme:"dark"});
         try{
-          await receiver.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:recipientToken,url:origin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
           const received=await receiver.newPage();
+          await signInForVoice(received,school,"teacher");
           const rows=chatMessage.array().parse((await fixtureApi(apiSchool,root+"/messages?mediaOnly=true&limit=100",{token:recipientToken,persona:"teacher"})).payload.data);
           const copy=rows.filter(row=>row.id===sent.id);
           expect(copy).toHaveLength(1);expect(copy[0].own).toBe(false);expect(copy[0].attachments).toEqual(sent.attachments);

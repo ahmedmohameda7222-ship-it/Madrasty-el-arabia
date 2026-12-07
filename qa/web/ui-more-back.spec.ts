@@ -202,7 +202,9 @@ test("guardian finance starts in Kinder and retains canonical tab through direct
     await page.goto("/de/school/more");
     await expect(page.getByRole("heading",{name:"Einstellungen",exact:true})).toBeVisible();
     await expect(page.getByRole("link",{name:"Finanzen",exact:true})).toHaveCount(0);
-    await page.goto("/de/school/children");
+    await expect(selected).toHaveAttribute("aria-label","Einstellungen");
+    await page.locator(".school-nav").getByRole("link",{name:"Kinder",exact:true}).click();
+    await expect(page).toHaveURL(/\/de\/school\/children(?:\?|$)/);
     const entry=page.getByRole("link",{name:"Finanzen",exact:true});
     if(!performanceProduction){
       // Compile the actual destination routes before measuring a real single tap.
