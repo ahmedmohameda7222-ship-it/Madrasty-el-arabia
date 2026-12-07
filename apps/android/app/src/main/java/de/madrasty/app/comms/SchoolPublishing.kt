@@ -198,7 +198,27 @@ private fun PublicationFeed(
         val selected=day
         val visible=if(selected==null)items else items.filter{eventOn(it,selected)}
         if(selected!=null&&items.isNotEmpty()&&visible.isEmpty())Text(stringResource(R.string.publish_empty_day))
-        for(item in visible)key(item.getString("id")){
+        if(section==PublicationSection.Events){
+            visible.groupBy{item->selected?:maxOf(month.atDay(1),LocalDate.parse(item.getJSONObject("timing").getJSONObject("start").getString("date")))}.toSortedMap().forEach{(date,records)->
+                Text(date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)),style=MaterialTheme.typography.titleMedium)
+                records.sortedBy{it.getJSONObject("timing").getJSONObject("start").string("time").orEmpty()}.forEach{item->
+                    val timing=item.getJSONObject("timing")
+                    val start=timing.getJSONObject("start")
+                    val end=timing.optJSONObject("end")
+                    val allDay=timing.getBoolean("allDay")
+                    val from=LocalDate.parse(start.getString("date"))
+                    val until=end?.let{LocalDate.parse(it.getString("date")).let{d->if(allDay)d.minusDays(1)else d}}?:from
+                    val formatter=DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
+                    val range=if(from!=until)from.format(formatter)+" – "+until.format(formatter) else ""
+                    val time=if(allDay)stringResource(R.string.publish_all_day)else listOfNotNull(start.string("time"),end?.string("time")).joinToString(" – ")
+                    val copy=item.getJSONObject("copy")
+                    val content=copy.optJSONObject(locale.language)?:copy.getJSONObject(item.getString("sourceLocale"))
+                    val scope=if(item.getJSONObject("audience").getString("kind")=="school")stringResource(R.string.publish_whole_school)else item.string(if(locale.language=="de")"classDe" else "classAr").orEmpty()
+                    de.madrasty.app.ui.PolishRow(title=isolate(content.getString("title")),subtitle=listOf(scope,range,time).filter{it.isNotBlank()}.joinToString(" · "),onClick={open(item.getString("id"))})
+                    HorizontalDivider()
+                }
+            }
+        }else for(item in visible)key(item.getString("id")){
             HorizontalDivider()
             PublicationCard(item,locale.language)
             TextButton(onClick={open(item.getString("id"))}){Text(stringResource(R.string.publish_open))}

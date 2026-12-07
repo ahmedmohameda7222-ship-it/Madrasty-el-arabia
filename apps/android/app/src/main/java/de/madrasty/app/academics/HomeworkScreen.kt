@@ -127,6 +127,7 @@ private fun HomeworkList(
     model:IdentityViewModel,language:String,child:String?,offering:JSONObject?,initial:String?,refresh:Int,openLesson:(String?,String)->Unit,openGrades:(String)->Unit,openThread:(String)->Unit,
 ){
     var work by remember(initial){mutableStateOf(initial)}
+    var collapsed by remember(child){mutableStateOf(setOf<String>())}
     var adding by remember{mutableStateOf(false)}
     var version by remember{mutableStateOf(0)}
     var saved by remember{mutableStateOf(false)}
@@ -154,7 +155,20 @@ private fun HomeworkList(
         else -> ""
     }
     academicPages(model,"/academics/homework?limit=25$suffix",refresh+version){items->
-        if(model.session?.actor?.persona != Persona.Admin && items.isNotEmpty()) PolishGroup {
+        if(child!=null){
+            items.groupBy{it.getString("subjectId")}.forEach{(subjectId,group)->
+                val subject=group.first().getString(if(language=="ar")"subjectNameAr" else "subjectNameDe")
+                TextButton(onClick={collapsed=if(subjectId in collapsed)collapsed-subjectId else collapsed+subjectId}){Text(isolate(subject)+" · "+group.size+" "+if(subjectId in collapsed)"›" else "⌄")}
+                if(subjectId !in collapsed)PolishGroup{
+                    group.sortedByDescending{it.getString("dueOn")}.forEachIndexed{index,item->
+                        if(index>0)HorizontalDivider(Modifier.padding(horizontal=16.dp))
+                        val date=java.time.LocalDate.parse(item.getString("dueOn")).format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(java.util.Locale.forLanguageTag(language)))
+                        val score=if(item.isNull("score"))"" else " · "+item.getDouble("score").toString().removeSuffix(".0")+"/20"
+                        PolishRow(title=isolate(item.getString("title")),subtitle=isolate(date)+score,onClick={work=item.getString("id");saved=false})
+                    }
+                }
+            }
+        }else if(model.session?.actor?.persona != Persona.Admin && items.isNotEmpty()) PolishGroup {
             items.forEachIndexed { index, item ->
                 if(index>0) HorizontalDivider(Modifier.padding(horizontal=16.dp))
                 PolishRow(title=isolate(item.getString("title")),

@@ -88,6 +88,7 @@ function WorkList({locale,revision,initial,child,offering,canPlan}:{
   const text=copy[locale];
   const teacher = useAccountScope().persona === "teacher";
   const [id,setId]=useState(initial),[create,setCreate]=useState(false);
+  const [collapsed,setCollapsed]=useState<string[]>([]);
   const [changes,setChanges]=useState(0),[notice,setNotice]=useState("");
   const section=child?`&childId=${child}`:offering?`&offeringId=${offering}`:"";
   const detail=useTimetableRead(id?`/academics/homework/${id}${child?`?childId=${child}`:""}`:null,homeworkEntry,revision+changes);
@@ -105,7 +106,13 @@ function WorkList({locale,revision,initial,child,offering,canPlan}:{
         saved={saved} cancel={()=>setCreate(false)}/></>}
       {(!teacher || !create) && <AcademicPageItems locale={locale} page={page} emptyMessage={child
         ? (locale==="ar"?"لا توجد واجبات مسجلة لهذا الطفل حاليًا.":"Für dieses Kind sind derzeit keine Hausaufgaben eingetragen.")
-        : (locale==="ar"?"لم يتم تسجيل واجبات لهذا الفصل حتى الآن.":"Für diese Klasse sind noch keine Hausaufgaben eingetragen.")}>{(items)=><ul className="group-list">{items.map((item)=><li key={item.id}>
+        : (locale==="ar"?"لم يتم تسجيل واجبات لهذا الفصل حتى الآن.":"Für diese Klasse sind noch keine Hausaufgaben eingetragen.")}>{(items)=>child?<div className="auth-form">{Array.from(new Set(items.map(item=>item.subjectId))).map(subjectId=>{
+        const group=items.filter(item=>item.subjectId===subjectId).sort((a,b)=>b.dueOn.localeCompare(a.dueOn));const subject=group[0]!;
+        return <details className="homework-subject-group" key={subjectId} open={!collapsed.includes(subjectId)} onToggle={event=>{const open=event.currentTarget.open;setCollapsed(old=>open?old.filter(id=>id!==subjectId):old.includes(subjectId)?old:[...old,subjectId]);}}>
+          <summary><bdi>{locale==="ar"?subject.subjectNameAr:subject.subjectNameDe}</bdi> · {group.length}</summary>
+          <ul className="group-list">{group.map(item=><li key={item.id}><button className="group-row" type="button" onClick={()=>{setId(item.id);setNotice("");}}><bdi>{item.title}</bdi><small>{text.due} · {new Intl.DateTimeFormat(locale==="ar"?"ar-EG":"de-DE",{dateStyle:"medium",timeZone:"UTC"}).format(new Date(item.dueOn+"T00:00:00Z"))}</small>{item.score!==null&&<span><bdi>{new Intl.NumberFormat(locale).format(item.score)}/20</bdi></span>}</button></li>)}</ul>
+        </details>;
+      })}</div>:<ul className="group-list">{items.map((item)=><li key={item.id}>
         <button className="group-row" onClick={()=>{setId(item.id);setNotice("");}}>
           <bdi>{item.title}</bdi><bdi>{locale==="ar"?item.subjectNameAr:item.subjectNameDe}</bdi><bdi dir="ltr">{item.dueOn}</bdi>
         </button>
