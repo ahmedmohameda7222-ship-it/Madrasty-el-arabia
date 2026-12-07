@@ -58,3 +58,6 @@ Ruling: use route ownership independent of authorization; child-context calendar
 ## Native/controlled-stream acceptance expansion
 - Add the repository's existing real authenticated Android emulator journey harness at 320/390dp to this branch (no skipped legacy-branch gate); it verifies nine journeys, exact result XML, collects real native account PNGs and independently tests signed private photo/voice Storage, recipient and negative authorization. No production service access.
 - Browser controlled microphone regression exercises actual Worklet/WAV snapshot, decoded preview playback, resumed sample count and track cleanup. Hardware boundary only is replaced by a non-silent oscillator; not a physical mic result, and no transport claim from this browser test alone. Fresh runs pending.
+
+## Android voice snapshot (partial P7)
+- Actual AudioRecord source previously stopped during pause without any playable snapshot. Snapshot canonical PCM from the live buffer after stopping hardware without changing write position; resume appends real captured samples, snapshot player disposed when resumed/deleted, recording controls replace text composer. Add JVM snapshot/append regression. Preserve existing actual private transport; actual emulator hardware capture/physical microphone not yet verified.
