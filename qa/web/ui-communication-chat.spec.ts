@@ -403,8 +403,10 @@ test("mobile chat composer keeps media actions collapsed until requested",async(
       expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
       console.info("Composer scenario",scenario.locale,"profile return");
       const threadPath="/"+scenario.locale+"/school/messages?thread="+thread;
-      const profileEntry=page.locator(".school-header .account-profile-action");
-      await expect(profileEntry).toHaveCount(1);
+      await expect(page.locator(".school-header")).toBeHidden();
+      await page.locator(".comms-thread-options-trigger").click();
+      const profileEntry=page.locator(".comms-chat-options .comms-profile-menu-action");
+      await expect(profileEntry).toBeVisible();
       expect(new URL((await profileEntry.getAttribute("href"))!,localOrigin).searchParams.get("returnTo")).toBe(threadPath);
       await page.evaluate(()=>Object.defineProperty(window,"__qaProfileDraftDocument",{value:"same-document",configurable:true}));
       await profileEntry.click();

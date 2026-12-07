@@ -61,3 +61,6 @@ Ruling: use route ownership independent of authorization; child-context calendar
 
 ## Android voice snapshot (partial P7)
 - Actual AudioRecord source previously stopped during pause without any playable snapshot. Snapshot canonical PCM from the live buffer after stopping hardware without changing write position; resume appends real captured samples, snapshot player disposed when resumed/deleted, recording controls replace text composer. Add JVM snapshot/append regression. Preserve existing actual private transport; actual emulator hardware capture/physical microphone not yet verified.
+
+## D3 mobile inbox and conversation direct structure (partial)
+- Mobile thread removes duplicate global toolbar; profile remains reachable from existing chat options with sanitized caller path, inbox Back and draft persistence retained. Direct peer bubbles no repeated sender, office/system sender identity retained. Flat inbox 53px avatar / 80px info boundary / 17px bold name / 14px preview / 12px timestamp; actual authorized preview, unread and archive counts untouched. Row actions still available by long press, swipe and keyboard focus; mobile profile test follows menu. Compact approved two supported attachment actions, not unsupported documents. Source port only; actual screenshots/functional review pending. Desktop split layout and staff/server permissions unchanged.
