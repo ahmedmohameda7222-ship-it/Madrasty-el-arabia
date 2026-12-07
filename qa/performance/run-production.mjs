@@ -90,6 +90,23 @@ try{
     ready=await health(ca).catch(()=>false);if(!ready)await delay(2000);
   }
   assert.ok(ready,"production HTTPS health endpoint unavailable");
+  if(process.env.QA_NATIVE_REFERENCE_ACCEPTANCE==="1"){
+    // Dedicated branch acceptance, over the exact same production HTTPS/TLS harness.
+    // No development prewarming and no relaxation of the cold navigation bounds.
+    const failures=[];
+    for(const browser of ["chromium","webkit"]){
+      for(const [specs,grep] of [
+        [["ui-more-back.spec.ts","ui-final-parent-finance.spec.ts"],"guardian finance starts|guardian Kinder opens|German More navigation"],
+        [["ui-native-reference-overlay.spec.ts"],"guardian overlays"],
+        [["ui-native-reference-capture.spec.ts"],"capture authenticated Kinder reference evidence"]
+      ]){
+        try{await run("pnpm",["qa:web","--project="+browser,"--output",join(process.env.RUNNER_TEMP,"native-reference-production",browser,specs[0]),...specs,"--grep",grep]);}
+        catch(error){failures.push(new Error(browser+" "+specs.join(",")+" failed",{cause:error}));}
+      }
+      verifyApplicationTls();
+    }
+    if(failures.length)throw new AggregateError(failures,"Native reference production acceptance failed");
+  }else{
   await run("pnpm",["qa:web","--project=chromium","ui-production-session.spec.ts"]);
   await run("pnpm",["exec","tsx","--env-file-if-exists=qa/.env.local","--test","qa/performance/api-baseline.test.ts"]);
   verifyApplicationTls();
@@ -122,6 +139,7 @@ try{
       verifyApplicationTls();
       if(failures.length)throw new AggregateError(failures,"Production profile acceptance failed");
     }
+  }
   }
 }finally{
   if(next?.pid){try{process.kill(-next.pid,"SIGTERM");}catch{ /* Already stopped. */ }}

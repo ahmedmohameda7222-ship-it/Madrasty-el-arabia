@@ -66,8 +66,10 @@ jobs:
           web_pid=$!
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
-          pnpm qa:web --project=${{ matrix.browser }} --timeout=180000 ui-more-back.spec.ts ui-final-parent-finance.spec.ts --grep "guardian finance starts|guardian Kinder opens|German More navigation"
-          pnpm qa:web --project=${{ matrix.browser }} --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/native-reference" ui-native-reference-capture.spec.ts
+          suite_status=0
+          pnpm qa:web --project=${{ matrix.browser }} --timeout=180000 ui-more-back.spec.ts ui-final-parent-finance.spec.ts --grep "guardian finance starts|guardian Kinder opens|German More navigation" || suite_status=1
+          pnpm qa:web --project=${{ matrix.browser }} --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/native-reference" ui-native-reference-capture.spec.ts || suite_status=1
+          exit "$suite_status"
       - if: failure()
         run: tail -100 "$RUNNER_TEMP/madrasty-native-reference.log" || true
       - uses: actions/upload-artifact@v4
@@ -75,4 +77,37 @@ jobs:
         with:
           name: native-reference-kinder-${{ matrix.browser }}
           path: ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/native-reference
+          if-no-files-found: warn
+
+  production-navigation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium webkit
+          sudo apt-get update
+          sudo apt-get install -y libnss3-tools
+      - run: pwsh -NoProfile -File qa/start-stack.ps1
+      - name: Verify native reference navigation against production HTTPS build
+        env:
+          QA_NATIVE_REFERENCE_ACCEPTANCE: "1"
+        run: node qa/performance/run-production.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-reference-production
+          path: ${{ runner.temp }}/native-reference-production
           if-no-files-found: warn

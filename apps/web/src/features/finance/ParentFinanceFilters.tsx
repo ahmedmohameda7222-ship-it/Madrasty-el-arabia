@@ -20,7 +20,7 @@ export function ParentFinanceFilters({locale,month,student,status,onMonth,onStud
   const labels={month:text.period,student:ar?"النطاق":"Geltungsbereich",status:text.status};
   const allMonths=ar?"كل الشهور":"Alle Monate",allChildren=ar?"كل أبنائي":"Alle meine Kinder",allStates=ar?"الكل":"Alle";
   const openLabel=ar?"مستحقة":"Offen";
-  const statuses=[["",allStates],["open",openLabel],...invoiceState.options.map(key=>[key,text[key]] as const)] as const;
+  const statuses=[["",allStates],["open",openLabel],...invoiceState.options.map(key=>[key,key==="unpaid"?(ar?"غير مدفوعة":"Unbezahlt"):text[key]] as const)] as const;
   const [active,setActive]=useState<Filter>();
   const dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement|null>(null);
   const choices=useAcademicPage("/finance/invoices?limit=100",invoices,0);

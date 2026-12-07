@@ -157,15 +157,15 @@ test("German More navigation works on mobile", async ({ page, context }) => {
       // Development-only precompilation controls for the existing cold HMR race.
       // Keep direct-entry cold navigation intact in production acceptance.
       if(!performanceProduction){
-        const warm=await context.newPage();
-        try{
-          await warm.goto("/de/school/messages?section=chat");
-          await expect(warm.locator(".school-content")).toBeVisible();
-          await warm.goto("/de/directory");
-          await expect(warm.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/);
-        }finally{await warm.close();}
+        for(const path of ["/de/school/messages?section=chat","/de/directory"]){
+          const warm=await context.newPage();
+          try{
+            await warm.goto(path,{waitUntil:"domcontentloaded"});
+            await expect(warm.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/);
+          }finally{await warm.close();}
+        }
       }
-      await direct.goto("/de/directory");
+      await direct.goto("/de/directory",{waitUntil:"domcontentloaded"});
       const contactBack = direct.getByRole("link", { name: "Zurück zu Kontakt", exact: true });
       await expect(contactBack).toHaveAttribute("href", "/de/school/messages?section=chat");
       if(!performanceProduction)await expect(direct.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/);
@@ -201,8 +201,10 @@ test("guardian finance starts in Kinder and retains canonical tab through direct
     if(!performanceProduction){
       // Compile the actual destination routes before measuring a real single tap.
       // Production acceptance retains cold navigation and the five-second bound.
-      const warm=await context.newPage();
-      try{for(const path of ["/de/school/more/finance-reports","/de/school/more/invoices"]){await warm.goto(path);await expect(warm.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/);}}finally{await warm.close();}
+      for(const path of ["/de/school/more/finance-reports","/de/school/more/invoices"]){
+        const warm=await context.newPage();
+        try{await warm.goto(path,{waitUntil:"domcontentloaded"});await expect(warm.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/);}finally{await warm.close();}
+      }
       await page.reload();
     }
     await expect(entry).toHaveCount(1,{timeout:30_000});
