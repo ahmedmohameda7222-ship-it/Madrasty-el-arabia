@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="parent_invoice_balance">Offener Betrag</string>
+    <string name="parent_invoice_due">Fällig</string>
+    <string name="parent_invoice_pdf">Rechnung als PDF</string>
+    <string name="parent_invoice_positions">Rechnungspositionen</string>
+    <string name="parent_invoice_total">Rechnungsbetrag</string>
+    <string name="parent_invoice_allocated">Zugeordnete Zahlung</string>
+    <string name="parent_invoice_information">Rechnungsinformationen</string>
+    <string name="parent_invoice_student">Schüler</string>
+    <string name="parent_invoice_number">Rechnungsnummer</string>
+    <string name="parent_invoice_cash">Barzahlung bei der Schule</string>
+</resources>

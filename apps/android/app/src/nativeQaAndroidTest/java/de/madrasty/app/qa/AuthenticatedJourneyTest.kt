@@ -576,6 +576,7 @@ class AuthenticatedJourneyTest {
         val invoicePath="/finance/invoices/$invoiceId"
         val receiptId=mutableStateOf<String?>(null)
         val showInvoice=mutableStateOf(false)
+        val guardianNav=SchoolNavigation()
         instrumentation.runOnMainSync{
             val app=context.applicationContext as Application
             model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
@@ -605,7 +606,8 @@ class AuthenticatedJourneyTest {
                             val receipt=receiptId.value
                             if(session?.actor?.persona==Persona.Admin&&session.assurance=="aal2" ||
                                 session?.actor?.persona==Persona.Guardian){
-                                if(showInvoice.value) InvoiceDetails(model,invoiceId,null,null,{}, {},{receiptId.value=it;showInvoice.value=false},null,{})
+                                if(session.actor.persona==Persona.Guardian&&showInvoice.value)SchoolWorkspace(model,session,guardianNav)
+                                else if(showInvoice.value) InvoiceDetails(model,invoiceId,null,null,{}, {},{receiptId.value=it;showInvoice.value=false},null,{})
                                 else if(receipt!=null) ReceiptDetails(model,receipt,{showInvoice.value=true},{showInvoice.value=true})
                                 else if(session?.actor?.persona==Persona.Admin) RecordPayment(model,invoiceId,{receiptId.value=it},{},{})
                             }
@@ -651,12 +653,17 @@ class AuthenticatedJourneyTest {
             compose.waitUntil(30_000){compose.onAllNodesWithText(receipt.getString("receiptNumber"),substring=true).fetchSemanticsNodes().isNotEmpty()}
             signOut()
 
-            instrumentation.runOnMainSync{showInvoice.value=true;receiptId.value=null}
+            instrumentation.runOnMainSync{showInvoice.value=true;receiptId.value=null;guardianNav.choose(SchoolTab.Children);guardianNav.open(WorkspacePage.Invoices(id=invoiceId))}
             signIn("guardian-de",Persona.Guardian)
             waitForText("Teilbezahlt")
             compose.onNodeWithText("Teilbezahlt",substring=false).performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("Zahlung bestätigen",substring=false).assertDoesNotExist()
+            assertEquals(SchoolTab.Children,guardianNav.activeTab(Persona.Guardian))
+            compose.onNode(hasText("Kinder",substring=false) and isSelected()).assertIsDisplayed()
+            compose.onNodeWithText("Rechnung als PDF",substring=false).performScrollTo().assertIsDisplayed()
             captureProfile("guardian-de-light-invoice-partial")
+            compose.onNodeWithText("Rechnungsinformationen",substring=false).performScrollTo().assertIsDisplayed()
+            captureProfile("guardian-de-light-invoice-information")
             val payerInvoice=read(invoicePath)
             assertEquals(original-payment,payerInvoice.getLong("balanceMinor"))
             assertEquals(1,payerInvoice.getJSONArray("receiptIds").length())
@@ -664,7 +671,9 @@ class AuthenticatedJourneyTest {
             assertNotEquals(storedId,payerReceiptId)
             runBlocking{denied(404){model.schoolRequest("/finance/receipts/$storedId")}}
             click("Beleg öffnen 1")
-            compose.waitUntil(30_000){receiptId.value==payerReceiptId}
+            compose.waitUntil(30_000){guardianNav.page==WorkspacePage.Receipts(id=payerReceiptId)}
+            assertEquals(SchoolTab.Children,guardianNav.activeTab(Persona.Guardian))
+            compose.onNode(hasText("Kinder",substring=false) and isSelected()).assertIsDisplayed()
             val payerReceipt=read("/finance/receipts/$payerReceiptId")
             assertEquals("payer",payerReceipt.getString("scope"))
             assertEquals(payment,payerReceipt.getLong("appliedMinor"))

@@ -4,6 +4,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.Modifier
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -30,7 +32,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 @Composable
-internal fun FinancePdfButton(model:IdentityViewModel,kind:String,id:String,number:String){
+internal fun FinancePdfButton(model:IdentityViewModel,kind:String,id:String,number:String,grouped:Boolean=false){
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
     val actor=model.session?.actor
@@ -48,7 +50,9 @@ internal fun FinancePdfButton(model:IdentityViewModel,kind:String,id:String,numb
             }catch(c:CancellationException){throw c}catch(_:Exception){message=R.string.finance_report_export_failed}finally{busy=false}
         }
     }
-    Button(enabled=!busy,onClick={message=null;busy=true;save.launch(number.replace(Regex("[^A-Za-z0-9_.-]"),"_")+".pdf")}){Text(stringResource(R.string.finance_pdf))}
+    val download={message=null;busy=true;save.launch(number.replace(Regex("[^A-Za-z0-9_.-]"),"_")+".pdf")}
+    if(grouped)TextButton(enabled=!busy,onClick=download,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.parent_invoice_pdf))}
+    else Button(enabled=!busy,onClick=download){Text(stringResource(R.string.finance_pdf))}
     message?.let{Text(stringResource(it))}
 }
 

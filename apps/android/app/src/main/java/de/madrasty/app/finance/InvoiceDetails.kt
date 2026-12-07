@@ -2,6 +2,16 @@ package de.madrasty.app.finance
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.style.TextAlign
+import de.madrasty.app.ui.formatMoney
+import de.madrasty.app.ui.formatSchoolDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -116,51 +126,70 @@ private fun InvoiceDocument(model: IdentityViewModel, item: JSONObject, thread: 
     val currency = item.getString("currency")
     val guardian = model.session?.actor?.persona == Persona.Guardian
     var snapshot by remember(item.getString("id")) { mutableStateOf(false) }
-    Text(isolate(item.getString("studentName")), style = MaterialTheme.typography.titleLarge)
-    val balance = financeMoney(item.getLong("balanceMinor"), currency)
     val status = stringResource(invoiceStates.getValue(item.getString("state")))
-    val due = stringResource(R.string.fee_due) + " · " + isolate(item.getString("dueDate"))
-    if (guardian) {
-        PolishGroup {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.fee_balance), style = MaterialTheme.typography.labelLarge)
-                Text(balance, style = MaterialTheme.typography.headlineSmall)
-                Text(status, style = MaterialTheme.typography.titleSmall)
-                Text(due, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-    } else {
-        FinanceBalanceCard(stringResource(R.string.fee_balance), balance)
-    }
     val kind = if (item.getString("kind") == "monthly") R.string.fee_monthly else R.string.fee_manual
+    val payable=item.getLong("balanceMinor")>0L&&item.getString("state")!="cancelled"
     if (guardian) {
-        FinanceDocumentGroup {
-            SelectionContainer { Text(isolate(item.getString("invoiceNumber")), style = MaterialTheme.typography.titleMedium) }
-            SelectionContainer { Text(isolate(item.getString("studentNumber"))) }
-            Text(isolate(item.getString("period")) + " · " + stringResource(kind))
-            Text(stringResource(R.string.fee_payer) + " · " + isolate(item.getString("payerName")))
-            ConfirmedAt(item.getString("issuedAt"))
-            HorizontalDivider()
-            FeeLineSummary(item.financeRows("lines"), currency)
-            HorizontalDivider()
-            Text(stringResource(R.string.fee_total) + " · " + financeMoney(item.getLong("totalMinor"), currency), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.fee_allocated) + " · " + financeMoney(item.getLong("allocatedMinor"), currency))
+        val locale=LocalConfiguration.current.locales[0]
+        fun amount(key:String)=isolate(formatMoney(item.getLong(key),currency,locale))
+        val date=isolate(formatSchoolDate(item.getString("dueDate"),locale))
+        val period=isolate(YearMonth.parse(item.getString("period")).format(DateTimeFormatter.ofPattern("LLLL yyyy",locale)))
+        PolishGroup {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.parent_invoice_balance), style = MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(amount("balanceMinor"), style = MaterialTheme.typography.headlineMedium)
+                FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    Text(status, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.parent_invoice_due)+" "+date,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            FinancePdfButton(model,"invoices",item.getString("id"),item.getString("invoiceNumber"),grouped=true)
         }
-        FinancePdfButton(model,"invoices",item.getString("id"),item.getString("invoiceNumber"))
+        InvoiceSectionHeading(R.string.parent_invoice_positions)
+        PolishGroup {
+            item.financeRows("lines").forEachIndexed{index,line->
+                if(index>0)HorizontalDivider(Modifier.padding(horizontal=14.dp))
+                InvoiceValueRow(isolate(line.getString(if(locale.language=="ar")"titleAr" else "titleDe")),isolate(formatMoney(line.getLong("amountMinor"),currency,locale)))
+            }
+            HorizontalDivider(Modifier.padding(horizontal=14.dp))
+            InvoiceValueRow(stringResource(R.string.parent_invoice_total),amount("totalMinor"),true)
+            HorizontalDivider(Modifier.padding(horizontal=14.dp))
+            InvoiceValueRow(stringResource(R.string.parent_invoice_allocated),amount("allocatedMinor"))
+        }
+        val instructions=item.optJSONObject("paymentInstructions")
+        if(payable&&instructions!=null){
+            InvoiceSectionHeading(R.string.finance_transfer)
+            FinanceDocumentGroup { TransferDetails(instructions,showTitle=false) }
+        }else if(payable){
+            Text(stringResource(R.string.parent_invoice_cash),style=MaterialTheme.typography.bodySmall)
+        }
+        InvoiceSectionHeading(R.string.parent_invoice_information)
+        PolishGroup {
+            InvoiceIdentityRow(stringResource(R.string.parent_invoice_student),isolate(item.getString("studentName"))+" · "+isolate(item.getString("studentNumber")))
+            HorizontalDivider(Modifier.padding(horizontal=14.dp))
+            InvoiceIdentityRow(stringResource(R.string.parent_invoice_number),isolate(item.getString("invoiceNumber")))
+            HorizontalDivider(Modifier.padding(horizontal=14.dp))
+            InvoiceIdentityRow(stringResource(R.string.fee_payer),isolate(item.getString("payerName")))
+            HorizontalDivider(Modifier.padding(horizontal=14.dp))
+            InvoiceIdentityRow(stringResource(R.string.fee_month),period+" · "+stringResource(kind))
+        }
+        ConfirmedAt(item.getString("issuedAt"))
     } else {
+        Text(isolate(item.getString("studentName")), style = MaterialTheme.typography.titleLarge)
+        FinanceBalanceCard(stringResource(R.string.fee_balance), financeMoney(item.getLong("balanceMinor"),currency))
         Text(isolate(item.getString("invoiceNumber")), style = MaterialTheme.typography.bodyMedium)
         FinancePdfButton(model,"invoices",item.getString("id"),item.getString("invoiceNumber"))
         Text(pupilFinanceLabel(item))
         Text(isolate(item.getString("period")) + " · " + stringResource(kind))
         Text(stringResource(R.string.fee_payer) + " · " + isolate(item.getString("payerName")))
-        Text(due)
+        Text(stringResource(R.string.fee_due) + " · " + isolate(item.getString("dueDate")))
         Text(status)
         ConfirmedAt(item.getString("issuedAt"))
         FeeLineSummary(item.financeRows("lines"), currency)
         Text(stringResource(R.string.fee_total) + " · " + financeMoney(item.getLong("totalMinor"), currency))
         Text(stringResource(R.string.fee_allocated) + " · " + financeMoney(item.getLong("allocatedMinor"), currency))
+        item.optJSONObject("paymentInstructions")?.let { TransferDetails(it) }
     }
-    if(!guardian||item.getLong("balanceMinor")>0L&&item.getString("state")!="cancelled")item.optJSONObject("paymentInstructions")?.let { TransferDetails(it) }
     if(!guardian){
         TextButton(onClick = { snapshot = !snapshot }) { Text(stringResource(R.string.fee_snapshot)) }
         if (snapshot) item.optJSONObject("issueInstructions")?.let { TransferDetails(it) }
@@ -174,6 +203,27 @@ private fun InvoiceDocument(model: IdentityViewModel, item: JSONObject, thread: 
     }
     if (item.getBoolean("canInquire")) {
         StartConversation(model, "office", "accounts", "invoice", item.getString("id"), R.string.fee_ask, thread)
+    }
+}
+
+@Composable
+private fun InvoiceSectionHeading(label:Int){
+    Text(stringResource(label),modifier=Modifier.padding(start=4.dp,top=10.dp),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun InvoiceValueRow(label:String,value:String,total:Boolean=false){
+    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).padding(horizontal=14.dp,vertical=10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
+        Text(label,Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
+        Text(value,style=if(total)MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodySmall,textAlign=TextAlign.End,color=if(total)MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun InvoiceIdentityRow(label:String,value:String){
+    Column(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
+        Text(label,style=MaterialTheme.typography.bodyMedium)
+        SelectionContainer { Text(value,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
