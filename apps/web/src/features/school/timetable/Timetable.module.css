@@ -145,3 +145,15 @@
 .compactWeek .lesson time{font:600 .8rem/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
 .lessonDetails{display:grid;gap:4px;min-width:0}
 .compactWeek .emptyDay{padding:0 16px 12px;margin:0}
+
+/* Approved parent week: plain day section labels and a single grouped lesson list. */
+.page[data-guardian-view="true"] .compactWeek .day{background:transparent;overflow:visible;border-radius:0;opacity:1}
+.page[data-guardian-view="true"] .compactWeek .dayHead{padding:4px 4px 7px;color:var(--muted);gap:8px;display:flex;align-items:baseline;justify-content:space-between}
+.page[data-guardian-view="true"] .compactWeek .dayHead h3{font-size:14px;font-weight:550}
+.page[data-guardian-view="true"] .compactWeek .dayBody{background:var(--card);border-radius:13px;overflow:hidden}
+.page[data-guardian-view="true"] .compactWeek .lesson{padding:11px 14px;min-height:48px;gap:11px;grid-template-columns:72px minmax(0,1fr);position:relative;border:0}
+.page[data-guardian-view="true"] .compactWeek .lesson+.lesson:before{content:'';position:absolute;top:0;inset-inline-start:14px;inset-inline-end:0;height:.5px;background:var(--rule)}
+.page[data-guardian-view="true"] .compactWeek .lesson time{font:400 13px/1.35 system-ui,sans-serif;color:var(--muted)}
+.page[data-guardian-view="true"] .compactWeek .lesson time strong{font-size:15px;color:var(--ink)}
+.page[data-guardian-view="true"] .compactWeek .lessonDetails strong{font-size:16px;line-height:1.3}
+.page[data-guardian-view="true"] .compactWeek .emptyDay{min-height:48px;padding:11px 14px;display:flex;align-items:center;font-size:16px}

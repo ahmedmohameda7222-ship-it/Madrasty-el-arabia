@@ -155,19 +155,19 @@ export function WeekRows({locale,week,edit}:{
     <div className={css.dayGroups}>
     {week.days.filter(entry=>!day||entry.date===day).map(({date,teaching})=>{
       const lessons=week.slots.filter(slot=>slot.date===date).sort((a,b)=>a.start-b.start);
-      const hasTeaching=teaching||lessons.some(slot=>slot.teaching);
+      const hasTeaching=lessons.some(slot=>slot.teaching);
       return <article className={`${css.day} ${hasTeaching?"":css.dayOff}`} key={date}>
         <div className={css.dayHead}><h3>{dayLabel(date,locale)}</h3>
-          <span>{hasTeaching?(locale==="ar"?"يوم دراسة":"Unterricht"):(locale==="ar"?"إجازة":"Unterrichtsfrei")}</span></div>
+          <span>{hasTeaching?(locale==="ar"?"حصص":"Unterricht"):lessons.length?text.canceled:teaching?(locale==="ar"?"لا توجد حصص":"Keine Stunden"):(locale==="ar"?"إجازة":"Unterrichtsfrei")}</span></div>
         <div className={css.dayBody}>
           {lessons.length===0&&<p className={css.emptyDay}>{teaching
             ?(locale==="ar"?"مفيش حصص":"Keine Stunden"):text.canceled}</p>}
           {lessons.map(slot=><div className={css.lesson} key={slot.id}>
-            <time dir="ltr">{minutes(slot.start)} – {minutes(slot.end)}</time>
+            <time dir="ltr"><strong>{minutes(slot.start)}</strong><br/>{minutes(slot.end)}</time>
             <div className={css.lessonDetails}>
               <strong>{locale==="ar"?slot.subjectNameAr:slot.subjectNameDe}</strong>
-              <small>{locale==="ar"?slot.classNameAr:slot.classNameDe} · {slot.roomCode}</small>
-              <small>{slot.teacherName}</small>
+              <small>{(locale==="ar"?slot.roomNameAr:slot.roomNameDe)||slot.roomCode}{slot.teacherName&&<> · <bdi>{slot.teacherName}</bdi></>}</small>
+              {edit&&<small>{locale==="ar"?slot.classNameAr:slot.classNameDe}</small>}
               {slot.substitute&&<span className={css.badge}>{text.substitute}</span>}
               {!slot.teaching&&<span className={css.badge}>{text.canceled}</span>}
               {edit&&<button type="button" className="plain-button" onClick={()=>edit(slot.id,slot.date)}>{text.edit}</button>}

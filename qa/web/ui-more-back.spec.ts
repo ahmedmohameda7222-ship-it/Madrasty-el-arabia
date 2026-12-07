@@ -161,14 +161,14 @@ test("German More navigation works on mobile", async ({ page, context }) => {
           const warm=await context.newPage();
           try{
             await warm.goto(path,{waitUntil:"domcontentloaded"});
-            await expect(warm.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/);
+            await expect(warm.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/,{timeout:20000});
           }finally{await warm.close();}
         }
       }
       await direct.goto("/de/directory",{waitUntil:"domcontentloaded"});
       const contactBack = direct.getByRole("link", { name: "Zurück zu Kontakt", exact: true });
       await expect(contactBack).toHaveAttribute("href", "/de/school/messages?section=chat");
-      if(!performanceProduction)await expect(direct.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/);
+      if(!performanceProduction)await expect(direct.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/,{timeout:20000});
       await contactBack.click();
       // Keep the production bound; a cold dev destination may compile for >5s.
       await expect(direct).toHaveURL("/de/school/messages?section=chat",{timeout:performanceProduction?5_000:20_000});
@@ -203,7 +203,7 @@ test("guardian finance starts in Kinder and retains canonical tab through direct
       // Production acceptance retains cold navigation and the five-second bound.
       for(const path of ["/de/school/more/finance-reports","/de/school/more/invoices"]){
         const warm=await context.newPage();
-        try{await warm.goto(path,{waitUntil:"domcontentloaded"});await expect(warm.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/);}finally{await warm.close();}
+        try{await warm.goto(path,{waitUntil:"domcontentloaded"});await expect(warm.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/,{timeout:20000});}finally{await warm.close();}
       }
       await page.reload();
     }
