@@ -269,3 +269,47 @@ jobs:
           name: native-reference-populated
           path: ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/populated-*
           if-no-files-found: warn
+
+  exact-finance-reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      - run: pwsh -NoProfile -File qa/start-stack.ps1
+      - name: Verify the approved finance arithmetic on actual isolated data
+        env:
+          QA_SCREENSHOTS_ONLY: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/local.ps1 -Serve > "$RUNNER_TEMP/madrasty-exact-finance.log" 2>&1 &
+          web_pid=$!
+          trap 'kill "$web_pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
+          pnpm qa:web --project=${{ matrix.browser }} --output "$RUNNER_TEMP/native-reference-exact-finance" ui-reference-finance-exact.spec.ts
+      - if: failure()
+        run: tail -100 "$RUNNER_TEMP/madrasty-exact-finance.log" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-reference-exact-finance-${{ matrix.browser }}
+          path: ${{ runner.temp }}/native-reference-exact-finance
+          if-no-files-found: warn

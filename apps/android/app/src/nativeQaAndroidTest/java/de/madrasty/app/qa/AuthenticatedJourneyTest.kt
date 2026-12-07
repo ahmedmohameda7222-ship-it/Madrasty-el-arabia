@@ -636,7 +636,7 @@ class AuthenticatedJourneyTest {
             amount.performScrollTo().performTextReplacement("0")
             compose.onNode(hasClickAction() and hasText("Zahlung bestätigen",substring=false)).assertIsNotEnabled()
             assertEquals(original,read(invoicePath).getLong("balanceMinor"))
-            amount.performScrollTo().performTextReplacement("17.00")
+            amount.performScrollTo().performTextReplacement("20.00")
             click("Zahlung bestätigen")
             waitForText("Beleg erfasst")
             val after=read(invoicePath)
@@ -655,8 +655,24 @@ class AuthenticatedJourneyTest {
             compose.waitUntil(30_000){compose.onAllNodesWithText(receipt.getString("receiptNumber"),substring=true).fetchSemanticsNodes().isNotEmpty()}
             signOut()
 
-            instrumentation.runOnMainSync{showInvoice.value=true;receiptId.value=null;guardianNav.choose(SchoolTab.Children);guardianNav.open(WorkspacePage.Invoices(id=invoiceId))}
+            instrumentation.runOnMainSync{showInvoice.value=true;receiptId.value=null;guardianNav.choose(SchoolTab.Children);guardianNav.open(WorkspacePage.FinanceReport())}
             signIn("guardian-de",Persona.Guardian)
+            val summary=read("/finance/reports/summary")
+            assertEquals("payer",summary.getString("scope"))
+            val totals=summary.getJSONArray("totals").getJSONObject(0)
+            assertEquals(9000L,totals.getLong("collectibleMinor"))
+            assertEquals(2000L,totals.getLong("appliedMinor"))
+            assertEquals(7000L,totals.getLong("outstandingMinor"))
+            assertEquals(4500L,read("/finance/invoices/"+data.getString("secondInvoiceId")).getLong("balanceMinor"))
+            compose.waitUntil(30_000){compose.onAllNodesWithTag("finance-outstanding").fetchSemanticsNodes().size==1}
+            compose.onNodeWithTag("finance-outstanding").assertTextContains("70,00",substring=true)
+            compose.onNodeWithTag("finance-collectible").assertTextContains("90,00",substring=true)
+            compose.onNodeWithTag("finance-applied").assertTextContains("20,00",substring=true)
+            captureProfile("guardian-de-light-finance-exact")
+            val partialRow=hasClickAction() and hasText(initial.getString("invoiceNumber"),substring=true)
+            compose.waitUntil(30_000){compose.onAllNodes(partialRow).fetchSemanticsNodes().size==1}
+            compose.onNode(partialRow).performScrollTo().assertIsDisplayed().performClick()
+            compose.waitUntil(30_000){guardianNav.page==WorkspacePage.Invoices(id=invoiceId)}
             waitForText("Teilbezahlt")
             compose.onNodeWithText("Teilbezahlt",substring=false).performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("Zahlung bestätigen",substring=false).assertDoesNotExist()

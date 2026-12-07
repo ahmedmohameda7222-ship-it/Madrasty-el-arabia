@@ -90,15 +90,17 @@ internal fun FinancePayerSummary(totals: List<JSONObject>, onInvoices: () -> Uni
         Text(stringResource(R.string.finance_no_invoices), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.finance_no_invoices_hint), style = MaterialTheme.typography.bodyMedium)
     }
+    val locale=LocalConfiguration.current.locales[0]
     for (total in totals) {
         val currency = total.getString("currency")
+        fun money(key:String)=isolate(de.madrasty.app.ui.formatMoney(total.getLong(key),currency,locale))
         PolishGroup {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.fee_balance), style = MaterialTheme.typography.labelLarge)
-                Text(financeMoney(total.getLong("outstandingMinor"), currency), style = MaterialTheme.typography.headlineSmall)
+                Text(money("outstandingMinor"),modifier=Modifier.testTag("finance-outstanding"),style = MaterialTheme.typography.headlineSmall)
                 HorizontalDivider()
-                Text(stringResource(R.string.finance_fees_total) + " · " + financeMoney(total.getLong("collectibleMinor"), currency))
-                Text(stringResource(R.string.fee_paid) + " · " + financeMoney(total.getLong("appliedMinor"), currency))
+                Text(stringResource(R.string.finance_fees_total) + " · " + money("collectibleMinor"),modifier=Modifier.testTag("finance-collectible"))
+                Text(stringResource(R.string.fee_paid) + " · " + money("appliedMinor"),modifier=Modifier.testTag("finance-applied"))
             }
         }
     }

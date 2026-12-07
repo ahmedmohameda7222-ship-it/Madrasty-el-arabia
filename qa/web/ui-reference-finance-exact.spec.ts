@@ -1,0 +1,73 @@
+import {devices,expect,test} from "@playwright/test";
+import {schoolFixtures} from "../fixtures/school";
+import {setUpCalendar} from "../fixtures/calendar";
+import {schoolClock as clock} from "../fixtures/clock";
+import {fixtureApi} from "../support/api";
+import {localOrigin,performanceProduction} from "../support/target";
+import {invoiceDetail,invoicePreview,invoiceBatch} from "../../packages/contracts/src/finance/invoices";
+import {financeReportSummary} from "../../packages/contracts/src/finance/reports";
+
+// Dedicated disposable job: no reuse of other finance mutations or real school data.
+test("approved finance arithmetic uses actual issued invoices and applied receipt",async({browser},info)=>{
+  test.setTimeout(240_000);
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    let admin=await school.bearer("admin","admin");
+    const {ids}=await setUpCalendar(school,admin);
+    const payer=await school.bearer("guardian-ar","guardian"),other=await school.bearer("guardian-other","guardian");
+    const bank={beneficiary:"Musterschule QA",iban:"DE89370400440532013000",revision:0};
+    const factor=await school.localMfa("admin");
+    const challenge=(await fixtureApi(school,"/finance/bank/step-up",{method:"POST",token:admin,persona:"admin",status:201,body:{...bank,factorId:factor.factorId}})).payload.data;
+    const proof=(await fixtureApi(school,"/finance/bank/step-up",{method:"PATCH",token:admin,persona:"admin",body:{challengeId:challenge.challengeId,code:factor.code()}})).payload.data;
+    admin=proof.providerSession.access_token;
+    await fixtureApi(school,"/finance/bank",{method:"PUT",token:admin,persona:"admin",key:school.run+".reference-bank",body:{...bank,stepUpProof:proof.stepUpProof}});
+    const finance=await school.bearer("finance","admin");
+    const command=async(path:string,name:string,body:unknown,method:"POST"|"PUT"="POST",status=201)=>(await fixtureApi(school,path,{token:finance,persona:"admin",method,key:school.run+".reference-finance."+name,body,status})).payload.data;
+    const payerPath="/finance/children/"+ids.ahmed+"/payer";
+    const profile=(await fixtureApi(school,payerPath,{token:finance})).payload.data;
+    const guardian=profile.choices.find((choice:{displayName:string})=>choice.displayName==="سلمى عبد الرحمن محمد");
+    expect(guardian?.id).toBeTruthy();
+    await command(payerPath,"payer",{guardianId:guardian.id,effectiveFromMonth:clock.month,revision:profile.revision},"PUT",200);
+    const lineItems=[{titleAr:"رسوم التعليم الشهرية (اختبار)",titleDe:"Monatliche Unterrichtsgebühr (Demo)",amountMinor:3500},{titleAr:"الأنشطة والمراجعة (اختبار)",titleDe:"Aktivitäten und Wiederholung (Demo)",amountMinor:1000}];
+    const records=[];
+    for(const period of [clock.month,clock.nextMonth]){
+      const preview=invoicePreview.parse(await command("/finance/invoice-previews","preview-"+period,{kind:"manual",period,studentIds:[ids.ahmed],chargeSourceId:crypto.randomUUID(),lineItems}));
+      expect(preview.rows[0].outcome).toBe("ready");
+      const batch=invoiceBatch.parse(await command("/finance/invoice-batches","issue-"+period,{previewId:preview.previewId,revision:preview.revision}));
+      expect(batch.issuedIds).toHaveLength(1);
+      records.push(invoiceDetail.parse((await fixtureApi(school,"/finance/invoices/"+batch.issuedIds[0],{token:payer})).payload.data));
+    }
+    await command("/finance/receipts","payment",{externalReceiptRef:school.run+"-REFERENCE",method:"cash",receivedDate:clock.day,currency:"EUR",amountMinor:2000,verified:true,allocations:[{invoiceId:records[0].id,invoiceRevision:records[0].revision,amountMinor:2000}]});
+    const partial=invoiceDetail.parse((await fixtureApi(school,"/finance/invoices/"+records[0].id,{token:payer})).payload.data);
+    const open=invoiceDetail.parse((await fixtureApi(school,"/finance/invoices/"+records[1].id,{token:payer})).payload.data);
+    expect([partial.state,partial.totalMinor,partial.allocatedMinor,partial.balanceMinor]).toEqual(["partial",4500,2000,2500]);
+    expect([open.state,open.totalMinor,open.allocatedMinor,open.balanceMinor]).toEqual(["unpaid",4500,0,4500]);
+    const summary=financeReportSummary.parse((await fixtureApi(school,"/finance/reports/summary",{token:payer})).payload.data);
+    expect(summary.scope).toBe("payer");
+    expect(summary.totals).toHaveLength(1);
+    expect(summary.totals[0]).toMatchObject({currency:"EUR",collectibleMinor:9000,appliedMinor:2000,outstandingMinor:7000,invoiceCount:2});
+    await fixtureApi(school,"/finance/invoices/"+partial.id,{token:other,status:404});
+    await fixtureApi(school,"/finance/invoices/"+partial.id+"/pdf",{token:other,status:404});
+    for(const colorScheme of ["light","dark"] as const){
+      const ctx=await browser.newContext({...devices["iPhone 13"],viewport:{width:393,height:852},deviceScaleFactor:1,baseURL:localOrigin,locale:"de-DE",colorScheme});
+      try{
+        await ctx.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:payer,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+        const page=await ctx.newPage();
+        await page.goto("/de/school/more/finance-reports");
+        await expect(page.getByText("70,00 €",{exact:true})).toBeVisible({timeout:30000});
+        await expect(page.getByText("90,00 €",{exact:true})).toBeVisible();
+        await expect(page.getByText("20,00 €",{exact:true})).toBeVisible();
+        const preview=page.locator("[data-parent-open-invoices]");
+        await expect(preview.locator("[data-invoice-id]")).toHaveCount(2);
+        await expect(page.locator(".school-nav [aria-current=page]")).toHaveText("Kinder");
+        await page.screenshot({path:info.outputPath("finance-exact-de-"+colorScheme+"-393.png"),animations:"disabled"});
+        await preview.locator('[data-invoice-id="'+partial.id+'"]').click();
+        await expect(page.getByText(partial.invoiceNumber,{exact:true})).toBeVisible({timeout:30000});
+        await expect(page.locator('[data-invoice-section="balance"] strong')).toHaveText("25,00 €");
+        await expect(page.locator('[data-invoice-section="positions"] dl>div')).toHaveCount(4);
+        await page.screenshot({path:info.outputPath("invoice-exact-de-"+colorScheme+"-393.png"),animations:"disabled"});
+      }finally{await ctx.close();}
+    }
+  }finally{await school.close();}
+});
