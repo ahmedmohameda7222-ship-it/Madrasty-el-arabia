@@ -7,10 +7,12 @@ export const examKind=z.enum(["oral","written"]);
 export const examScore=z.number().min(0).max(1000000).multipleOf(.0001);
 const clock=examTime.nullable(),score=examScore.nullable(),maximum=examScore.min(.0001);
 const feedback=z.string().trim().min(1).max(3000).nullable();
-const examDraft=z.object({date:schoolDateSchema,time:clock,kind:examKind,title:z.string().trim().min(1).max(200),maxScore:maximum});
+export const examRoom=z.object({id,code:z.string(),nameAr:z.string(),nameDe:z.string()});
+export const examRoomQuery=z.object({offeringId:id,date:schoolDateSchema});
+const examDraft=z.object({roomId:id.nullable().optional(),date:schoolDateSchema,time:clock,kind:examKind,title:z.string().trim().min(1).max(200),maxScore:maximum});
 export const examCreate=examDraft.extend({offeringId:id});
 export const examChange=examDraft.extend({revision:revisionSchema});
-export const examAnnounce=z.object({revision:revisionSchema,date:schoolDateSchema,time:clock.optional()});
+export const examAnnounce=z.object({revision:revisionSchema,date:schoolDateSchema,time:clock.optional(),roomId:id.nullable().optional()});
 export const examAnnouncementReceipt=z.object({
   announcementId:id,revision:revisionSchema,date:schoolDateSchema,time:clock,
   change:z.enum(["initial","reschedule"]),announcedAt:z.iso.datetime(),
@@ -22,7 +24,7 @@ export const examEntry=examDraft.extend({
   yearId:id,yearStart:schoolDateSchema,yearEnd:schoolDateSchema,subjectId:id,subjectNameAr:z.string(),subjectNameDe:z.string(),
   revision:revisionSchema,announcementId:id.nullable(),announcementRevision:revisionSchema.nullable(),
   announcedDate:schoolDateSchema.nullable(),announcedTime:clock,announcedAt:z.iso.datetime().nullable(),announcementPending:z.boolean(),
-  scheduleGroup:examScheduleGroup.optional(),
+  scheduleGroup:examScheduleGroup.optional(),room:examRoom.nullable().optional(),announcedRoom:examRoom.nullable().optional(),
   resultId:id.nullable(),resultRevision:revisionSchema.nullable(),resultDate:schoolDateSchema.nullable(),
   resultScore:score,resultMaxScore:maximum.nullable(),resultFeedback:z.string().nullable(),resultPublishedAt:z.iso.datetime().nullable(),
   canEdit:z.boolean(),canAnnounce:z.boolean(),canReview:z.boolean(),canMark:z.boolean(),canPublish:z.boolean(),

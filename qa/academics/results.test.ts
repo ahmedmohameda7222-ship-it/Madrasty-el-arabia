@@ -22,13 +22,13 @@ async function withResultsFixture(work: (fixture: Awaited<ReturnType<typeof acqu
 
 async function acquire(school: ReturnType<typeof schoolFixtures>) {
   const admin = await school.bearer("admin", "admin");
-  const { offering, ids } = await setUpCalendar(school, admin);
+  const { offering, ids, room, command } = await setUpCalendar(school, admin);
   const [teacher, parent, stranger] = await Promise.all([
     school.bearer("teacher", "teacher"), school.bearer("guardian-ar", "guardian"), school.bearer("guardian-other", "guardian"),
   ]);
   const write = (method: "POST" | "PATCH" | "PUT", body: unknown, status = 200) =>
     ({ token: teacher, persona: "teacher", method, body, status, key: randomUUID() }) as const;
-  return { school, offering, ids, teacher, parent, stranger, write };
+  return { school, offering, ids, room, command, teacher, parent, stranger, write };
 }
 
 test("homework distinguishes a recorded zero, a half-point score and an unmarked pupil", () =>
@@ -56,9 +56,12 @@ test("homework distinguishes a recorded zero, a half-point score and an unmarked
   }));
 
 test("exam announcements and published scores are separate, and a family cannot read another class", () =>
-  withResultsFixture(async ({ school, offering, ids, teacher, parent, stranger, write }) => {
+  withResultsFixture(async ({ school, offering, ids, room, command, teacher, parent, stranger, write }) => {
+    const choices=`/academics/exams/rooms?offeringId=${offering.offeringId}&date=${clock.day}`;
+    assert.ok((await fixtureApi(school,choices,{token:teacher})).payload.data.some((value:{id:string})=>value.id===room.id));
+    await fixtureApi(school,choices,{token:parent,status:403});
     const created = await fixtureApi(school, "/academics/exams", write("POST", {
-      offeringId: offering.offeringId, date: clock.day, time: "11:00", kind: "oral", title: "QA oral exam", maxScore: 25,
+      offeringId: offering.offeringId, date: clock.day, time: "11:00", kind: "oral", title: "QA oral exam", maxScore: 25, roomId:room.id,
     }, 201));
     const path = `/academics/exams/${created.payload.data.id}`;
     const detail = `${path}?childId=${ids.ahmed}`;
@@ -67,6 +70,11 @@ test("exam announcements and published scores are separate, and a family cannot 
       revision: created.payload.data.revision, date: clock.day, time: "11:00",
     }));
     assert.equal(announcement.payload.data.change, "initial");
+    const official=examEntry.parse((await fixtureApi(school,detail,{token:parent})).payload.data);
+    assert.equal(official.announcedRoom?.id,room.id);
+    await command(`/school/rooms/${room.id}`,"rename-room",{code:"QA_RENAMED",nameAr:"قاعة جديدة",nameDe:"Neuer Raum",revision:room.revision},"PATCH");
+    assert.equal(examEntry.parse((await fixtureApi(school,detail,{token:parent})).payload.data).announcedRoom?.code,room.code);
+    await fixtureApi(school,"/academics/exams",write("POST",{offeringId:offering.offeringId,date:clock.day,time:"11:00",kind:"oral",title:"Room clash",maxScore:25,roomId:room.id},409));
     const roster = examRosterRow.array().parse((await fixtureApi(school, `${path}/marks`, { token: teacher })).payload.data);
     const pupil = roster.find((entry) => entry.studentId === ids.ahmed);
     assert.ok(pupil);

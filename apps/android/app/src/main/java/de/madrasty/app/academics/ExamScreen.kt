@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import de.madrasty.app.R
 import de.madrasty.app.identity.HttpFailure
 import de.madrasty.app.identity.IdentityViewModel
+import de.madrasty.app.school.records
 import de.madrasty.app.school.Field
 import de.madrasty.app.school.Submit
 import de.madrasty.app.school.schoolCommand
@@ -118,7 +119,7 @@ private fun ExamList(model:IdentityViewModel,scope:AssessmentContext,language:St
                     if(index>0)HorizontalDivider(Modifier.padding(horizontal=16.dp))
                     val subject=entry.getString(if(language=="de")"subjectNameDe" else "subjectNameAr")
                     val result=if(!entry.isNull("resultId")&&!entry.isNull("resultMaxScore"))" · "+examPoints(language,examValue(entry,"resultScore"),entry.getDouble("resultMaxScore")) else ""
-                    PolishRow(title=isolate(subject+" · "+entry.getString("title")),subtitle=stringResource(examKindLabel(entry.getString("kind")))+" · "+familyExamDate(entry.getString("announcedDate"),entry.string("announcedTime"),language)+result,onClick={selected=entry.getString("id");notice=null})
+                    PolishRow(title=isolate(subject+" · "+entry.getString("title")),subtitle=stringResource(examKindLabel(entry.getString("kind")))+" · "+familyExamDate(entry.getString("announcedDate"),entry.string("announcedTime"),language)+" · "+examRoomLabel(entry.optJSONObject("announcedRoom"),language)+result,onClick={selected=entry.getString("id");notice=null})
                 } }
             }}
         }
@@ -160,6 +161,7 @@ private fun ExamDetails(model:IdentityViewModel,item:JSONObject,language:String,
     val official=item.string("announcedDate")
     if(official==null)Text(stringResource(R.string.exam_not_announced))
     else Text((if(guardian&&item.optString("scheduleGroup")=="upcoming")examGroupHeading(language,"upcoming") else stringResource(R.string.exam_announced))+" · "+familyExamDate(official,item.string("announcedTime"),language))
+    Text(examRoomLabel(item.optJSONObject(if(guardian)"announcedRoom" else "room"),language))
     if(!guardian&&item.optBoolean("announcementPending")){
         Text(stringResource(R.string.exam_schedule_changes))
     }
@@ -203,9 +205,9 @@ private fun FamilyExamResult(item:JSONObject,language:String){
         Text(isolate(feedback))
     }
 }
-private data class ExamDraft(val title:String,val date:String,val time:String,val kind:String,val maximum:String)
+private data class ExamDraft(val title:String,val date:String,val time:String,val kind:String,val maximum:String,val roomId:String?=null)
 private fun JSONObject.examDraft()=ExamDraft(getString("title"),getString("date"),string("time").orEmpty(),getString("kind"),
-    BigDecimal.valueOf(getDouble("maxScore")).stripTrailingZeros().toPlainString())
+    BigDecimal.valueOf(getDouble("maxScore")).stripTrailingZeros().toPlainString(),string("roomId"))
 
 @Composable
 private fun ExamDraftForm(model:IdentityViewModel,offering:String,item:JSONObject?,cancel:()->Unit,saved:(String)->Unit){
@@ -219,6 +221,7 @@ private fun ExamDraftForm(model:IdentityViewModel,offering:String,item:JSONObjec
     if(teacher)PolishDateField(R.string.exam_date,draft.date){draft=draft.copy(date=it)}
     else Field(R.string.exam_date,draft.date){draft=draft.copy(date=it.take(10))}
     Field(R.string.exam_time,draft.time){draft=draft.copy(time=it.take(5))}
+    ExamRoomPicker(model,offering,draft.date,draft.roomId){draft=draft.copy(roomId=it)}
     Text(stringResource(R.string.exam_kind))
     val kinds: @Composable () -> Unit = {
         for(kind in listOf("oral","written")){
@@ -230,7 +233,7 @@ private fun ExamDraftForm(model:IdentityViewModel,offering:String,item:JSONObjec
     ScoreField(R.string.academic_maximum,draft.maximum){draft=draft.copy(maximum=it)}
     Submit(draft.title.isNotBlank()&&timetableDate(draft.date)&&validClock(draft.time)&&maximum!=null&&maximum>BigDecimal.ZERO&&maximum<=examMaximum){
         val body=JSONObject().put("title",draft.title.trim()).put("date",draft.date).put("time",draft.time.takeIf(String::isNotBlank)?:JSONObject.NULL)
-            .put("kind",draft.kind).put("maxScore",checkNotNull(maximum).toDouble())
+            .put("kind",draft.kind).put("maxScore",checkNotNull(maximum).toDouble()).put("roomId",draft.roomId?:JSONObject.NULL)
         val result=if(item==null)model.schoolCommand(attempts,"/academics/exams","POST",body.put("offeringId",offering))
         else model.schoolCommand(attempts,"/academics/exams/${item.getString("id")}","PATCH",body.put("revision",base))
         saved(result.getString("id"))
@@ -244,6 +247,7 @@ private fun ExamScheduleReview(model:IdentityViewModel,item:JSONObject,cancel:()
     val initial=remember{item.getInt("revision")}
     var day by remember{mutableStateOf(item.getString("date"))}
     var clock by remember{mutableStateOf(item.string("time").orEmpty())}
+    var roomId by remember{mutableStateOf(item.string("roomId"))}
     var preview by remember{mutableStateOf(false)}
     val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
     val current=initial==item.getInt("revision")
@@ -255,7 +259,7 @@ private fun ExamScheduleReview(model:IdentityViewModel,item:JSONObject,cancel:()
         Text(isolate(item.getString("title"))+" · "+stringResource(examKindLabel(item.getString("kind"))))
         Text(examDate(day,clock))
         Submit(current,R.string.exam_confirm_schedule,success=null){
-            val body=JSONObject().put("revision",initial).put("date",day).put("time",clock.takeIf(String::isNotBlank)?:JSONObject.NULL)
+            val body=JSONObject().put("revision",initial).put("date",day).put("time",clock.takeIf(String::isNotBlank)?:JSONObject.NULL).put("roomId",roomId?:JSONObject.NULL)
             try{
                 model.schoolCommand(attempts,"/academics/exams/${item.getString("id")}/announce","POST",body)
                 saved()
@@ -269,6 +273,7 @@ private fun ExamScheduleReview(model:IdentityViewModel,item:JSONObject,cancel:()
         if(teacher)PolishDateField(R.string.exam_date,day){day=it}
         else Field(R.string.exam_date,day){day=it.take(10)}
         Field(R.string.exam_time,clock){clock=it.take(5)}
+        ExamRoomPicker(model,item.getString("offeringId"),day,roomId){roomId=it}
         TextButton(enabled=current&&timetableDate(day)&&validClock(clock),onClick={preview=true}){
             Text(stringResource(R.string.exam_review_schedule))
         }
@@ -277,6 +282,18 @@ private fun ExamScheduleReview(model:IdentityViewModel,item:JSONObject,cancel:()
     }
 }
 
+private fun examRoomLabel(room:JSONObject?,language:String)=if(room==null)if(language=="de")"Raum nicht festgelegt" else "القاعة غير محددة" else room.getString("code")+" · "+room.getString(if(language=="de")"nameDe" else "nameAr")
+@Composable
+private fun ExamRoomPicker(model:IdentityViewModel,offering:String,date:String,selected:String?,change:(String?)->Unit){
+    if(!timetableDate(date))return
+    val language=if(LocalConfiguration.current.locales[0].language=="de")"de" else "ar"
+    val rooms=academicRead("/academics/exams/rooms?offeringId=$offering&date=$date",0){model.records(it)}
+    AsyncSurface(rooms){items->
+        Text(if(language=="de")"Raum" else "القاعة")
+        FilterChip(selected==null,onClick={change(null)},label={Text(examRoomLabel(null,language))})
+        items.forEach{room->FilterChip(selected==room.getString("id"),onClick={change(room.getString("id"))},label={Text(isolate(examRoomLabel(room,language)))})}
+    }
+}
 private fun examGroupHeading(language:String,group:String)=if(language=="de")when(group){"upcoming"->"Anstehende Prüfungen";"results"->"Prüfungsergebnisse";else->"Ergebnis ausstehend"} else when(group){"upcoming"->"الامتحانات القادمة";"results"->"نتائج الامتحانات";else->"بانتظار النتيجة"}
 private fun familyExamDate(date:String,time:String?,language:String):String{
     val day=java.time.LocalDate.parse(date).format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(Locale.forLanguageTag(language)))
