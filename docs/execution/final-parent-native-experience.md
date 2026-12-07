@@ -34,3 +34,5 @@ B4 attendance: database student/date uniqueness confirmed; existing approved_att
 B4 attendance follow-up: preserve explicit period chooser mode even before dates are chosen; month picker defaults to server current month until selection. Accumulated B2–B4 compile and focused local-unit CI requested without unrelated acceptance suites.
 
 CI 47759701548 web failed at FinanceReports.tsx:80 TS1005: guardian-only JSX fragment lacked its closing expression brace. Corrected the exact parse error; new build required. Android job was still running when inspected.
+
+B4 exams: server-authoritative guardian group filter and keyset pagination using school-local date/time, published result priority, official announced date/time, nearest-first upcoming and latest-first results/pending. Both clients use independent group sections and localized schedule; no future-result pending copy. Legacy staff list unchanged; B5 room display pending. Runtime acceptance pending.

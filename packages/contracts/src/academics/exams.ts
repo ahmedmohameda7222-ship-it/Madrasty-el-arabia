@@ -15,12 +15,14 @@ export const examAnnouncementReceipt=z.object({
   announcementId:id,revision:revisionSchema,date:schoolDateSchema,time:clock,
   change:z.enum(["initial","reschedule"]),announcedAt:z.iso.datetime(),
 });
-export const examListQuery=pageQuerySchema.extend({offeringId:id.optional(),classId:id.optional(),childId:id.optional()});
+export const examScheduleGroup=z.enum(["upcoming","results","pending"]);
+export const examListQuery=pageQuerySchema.extend({offeringId:id.optional(),classId:id.optional(),childId:id.optional(),group:examScheduleGroup.optional()});
 export const examEntry=examDraft.extend({
   id,offeringId:id,classId:id,classCode:z.string(),classNameAr:z.string(),classNameDe:z.string(),
   yearId:id,yearStart:schoolDateSchema,yearEnd:schoolDateSchema,subjectId:id,subjectNameAr:z.string(),subjectNameDe:z.string(),
   revision:revisionSchema,announcementId:id.nullable(),announcementRevision:revisionSchema.nullable(),
   announcedDate:schoolDateSchema.nullable(),announcedTime:clock,announcedAt:z.iso.datetime().nullable(),announcementPending:z.boolean(),
+  scheduleGroup:examScheduleGroup.optional(),
   resultId:id.nullable(),resultRevision:revisionSchema.nullable(),resultDate:schoolDateSchema.nullable(),
   resultScore:score,resultMaxScore:maximum.nullable(),resultFeedback:z.string().nullable(),resultPublishedAt:z.iso.datetime().nullable(),
   canEdit:z.boolean(),canAnnounce:z.boolean(),canReview:z.boolean(),canMark:z.boolean(),canPublish:z.boolean(),

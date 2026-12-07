@@ -110,6 +110,20 @@ private fun ExamList(model:IdentityViewModel,scope:AssessmentContext,language:St
         offering!=null->"&offeringId=${offering.getString("id")}"
         else->""
     }
+    if(child!=null){
+        for(group in listOf("upcoming","results","pending")){
+            Text(examGroupHeading(language,group),style=MaterialTheme.typography.titleMedium)
+            key(group){academicPages(model,"/academics/exams?limit=25&childId=$child&group=$group",version+changed){items->
+                PolishGroup { items.forEachIndexed{index,entry->
+                    if(index>0)HorizontalDivider(Modifier.padding(horizontal=16.dp))
+                    val subject=entry.getString(if(language=="de")"subjectNameDe" else "subjectNameAr")
+                    val result=if(!entry.isNull("resultId")&&!entry.isNull("resultMaxScore"))" · "+examPoints(language,examValue(entry,"resultScore"),entry.getDouble("resultMaxScore")) else ""
+                    PolishRow(title=isolate(subject+" · "+entry.getString("title")),subtitle=stringResource(examKindLabel(entry.getString("kind")))+" · "+familyExamDate(entry.getString("announcedDate"),entry.string("announcedTime"),language)+result,onClick={selected=entry.getString("id");notice=null})
+                } }
+            }}
+        }
+        return
+    }
     academicPages(model,"/academics/exams?limit=25$filter",version+changed){items->
         if(model.session?.actor?.persona != Persona.Admin && items.isNotEmpty()) PolishGroup {
             items.forEachIndexed { index, entry ->
@@ -141,15 +155,15 @@ private fun ExamDetails(model:IdentityViewModel,item:JSONObject,language:String,
     val maximum=item.getDouble("maxScore")
     Text(isolate(item.getString("title")),style=MaterialTheme.typography.titleLarge)
     val subject=item.getString(if(language=="ar")"subjectNameAr" else "subjectNameDe")
-    Text(isolate(item.getString("classCode"))+" · "+isolate(subject)+" · "+stringResource(examKindLabel(item.getString("kind"))))
+    Text((if(guardian)"" else isolate(item.getString("classCode"))+" · ")+isolate(subject)+" · "+stringResource(examKindLabel(item.getString("kind"))))
     if(!guardian)Text(stringResource(R.string.exam_date)+" · "+examDate(item.getString("date"),item.string("time")))
     val official=item.string("announcedDate")
     if(official==null)Text(stringResource(R.string.exam_not_announced))
-    else Text(stringResource(R.string.exam_announced)+" · "+examDate(official,item.string("announcedTime")))
+    else Text((if(guardian&&item.optString("scheduleGroup")=="upcoming")examGroupHeading(language,"upcoming") else stringResource(R.string.exam_announced))+" · "+familyExamDate(official,item.string("announcedTime"),language))
     if(!guardian&&item.optBoolean("announcementPending")){
         Text(stringResource(R.string.exam_schedule_changes))
     }
-    if(guardian)FamilyExamResult(item,language)
+    if(guardian){if(item.optString("scheduleGroup")!="upcoming")FamilyExamResult(item,language)}
     else{
         Text(stringResource(R.string.academic_maximum)+" · "+isolate(examNumber(language).format(maximum)))
         if(mode==null){
@@ -170,7 +184,7 @@ private fun ExamDetails(model:IdentityViewModel,item:JSONObject,language:String,
         }
         if(marks&&item.optBoolean("canReview"))ExamMarksScreen(model,item,language,version,updated)
     }
-    TextButton(onClick={updated(null)}){Text(stringResource(R.string.curriculum_refresh))}
+    if(!guardian)TextButton(onClick={updated(null)}){Text(stringResource(R.string.curriculum_refresh))}
 }
 
 @Composable
@@ -263,6 +277,11 @@ private fun ExamScheduleReview(model:IdentityViewModel,item:JSONObject,cancel:()
     }
 }
 
+private fun examGroupHeading(language:String,group:String)=if(language=="de")when(group){"upcoming"->"Anstehende Prüfungen";"results"->"Prüfungsergebnisse";else->"Ergebnis ausstehend"} else when(group){"upcoming"->"الامتحانات القادمة";"results"->"نتائج الامتحانات";else->"بانتظار النتيجة"}
+private fun familyExamDate(date:String,time:String?,language:String):String{
+    val day=java.time.LocalDate.parse(date).format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(Locale.forLanguageTag(language)))
+    return isolate(if(time.isNullOrBlank())day else "$day · $time")
+}
 private val examMaximum=BigDecimal("1000000")
 private val clockPattern=Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]")
 private fun validClock(time:String)=time.isEmpty()||clockPattern.matches(time)

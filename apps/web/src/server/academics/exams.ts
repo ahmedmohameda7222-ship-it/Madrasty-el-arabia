@@ -12,7 +12,7 @@ import { withActor,type ActorContext,type Transaction } from "@/server/db/scoped
 import { ApiError } from "@/server/http";
 import { academicReadScope } from "./curriculum";
 
-const position=z.object({date:schoolDateSchema,id:z.uuid()});
+const position=z.object({date:schoolDateSchema,id:z.uuid(),time:z.string().regex(/^\d{2}:\d{2}:\d{2}$/).optional(),group:z.enum(["upcoming","results","pending"]).optional()});
 function cursorFrom(value?:string){
   if(!value)return null;
   try{
@@ -20,13 +20,14 @@ function cursorFrom(value?:string){
     return position.parse(JSON.parse(Buffer.from(value,"base64url").toString("utf8")));
   }catch{throw new ApiError("validation",{cursor:"error.validation"});}
 }
+const scheduleGroup=(tx:Transaction)=>tx`case when result_id is not null then 'results' when announced_date>app.school_today() or (announced_date=app.school_today() and (announced_time is null or announced_time>= (now() at time zone (select timezone from app.timetable_week_info(null)))::time)) then 'upcoming' else 'pending' end`;
 const fields=(tx:Transaction)=>tx`id,offering_id as "offeringId",class_id as "classId",class_code as "classCode",
   class_name_ar as "classNameAr",class_name_de as "classNameDe",year_id as "yearId",year_start::text as "yearStart",year_end::text as "yearEnd",
   subject_id as "subjectId",subject_name_ar as "subjectNameAr",subject_name_de as "subjectNameDe",exam_date::text as date,
   left(exam_time::text,5) as time,exam_kind as kind,title,max_score::float8 as "maxScore",revision,
   announcement_id as "announcementId",announcement_revision as "announcementRevision",announced_date::text as "announcedDate",
   left(announced_time::text,5) as "announcedTime",to_char(announced_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "announcedAt",
-  announcement_pending as "announcementPending",result_id as "resultId",result_revision as "resultRevision",result_exam_date::text as "resultDate",
+  announcement_pending as "announcementPending",${scheduleGroup(tx)} as "scheduleGroup",result_id as "resultId",result_revision as "resultRevision",result_exam_date::text as "resultDate",
   result_score::float8 as "resultScore",result_max_score::float8 as "resultMaxScore",result_feedback as "resultFeedback",
   to_char(result_published_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "resultPublishedAt",
   can_edit as "canEdit",can_announce as "canAnnounce",can_review as "canReview",can_mark as "canMark",can_publish as "canPublish"`;
@@ -47,6 +48,21 @@ export function listExams(actor:ActorContext,input:z.infer<typeof examListQuery>
   return withActor(actor,async(tx)=>{
     await academicReadScope(tx,actor,input.childId);
     const cursor=cursorFrom(input.cursor);
+    if(input.group){
+      if(!input.childId||actor.persona!=="guardian")throw new ApiError("forbidden");
+      if(cursor&&(!cursor.time||cursor.group!==input.group))throw new ApiError("validation",{cursor:"error.validation"});
+      const ascending=input.group==="upcoming";
+      const orderDate=tx`case when result_id is not null then coalesce(result_exam_date,announced_date) else announced_date end`;
+      const orderTime=tx`coalesce(announced_time,time '23:59:59')`;
+      const order=ascending?tx`asc`:tx`desc`;
+      const compare=ascending?tx`>`:tx`<`;
+      const raw=await tx`select ${fields(tx)},(${orderDate})::text as "cursorDate",(${orderTime})::text as "cursorTime" from app.exam_projection(${input.childId}::uuid,${input.offeringId??null}::uuid,${input.classId??null}::uuid,null)
+        where (${scheduleGroup(tx)})=${input.group} and (${cursor?.id??null}::uuid is null or (${orderDate},${orderTime},id) ${compare} (${cursor?.date??null}::date,${cursor?.time??null}::time,${cursor?.id??null}::uuid))
+        order by ${orderDate} ${order},${orderTime} ${order},id ${order} limit ${input.limit+1}`;
+      const items=examEntry.array().parse(raw.slice(0,input.limit)),last=raw[input.limit-1];
+      return {items,nextCursor:raw.length>input.limit&&last?Buffer.from(JSON.stringify({date:last.cursorDate,time:last.cursorTime,id:last.id,group:input.group})).toString("base64url"):undefined};
+    }
+    if(cursor?.group)throw new ApiError("validation",{cursor:"error.validation"});
     const rows=examEntry.array().parse(await tx`select ${fields(tx)} from app.exam_projection(
       ${input.childId??null}::uuid,${input.offeringId??null}::uuid,${input.classId??null}::uuid,null)
       where (${cursor?.id??null}::uuid is null or (exam_date,id)<(${cursor?.date??null}::date,${cursor?.id??null}::uuid))
