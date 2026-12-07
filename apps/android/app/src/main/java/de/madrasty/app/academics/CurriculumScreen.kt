@@ -48,13 +48,15 @@ import de.madrasty.app.school.timetableObject
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.ScopeOption
+import de.madrasty.app.ui.GuardianChildPicker
+import de.madrasty.app.ui.rememberAuthorizedGuardianChild
 import de.madrasty.app.ui.isolate
 import org.json.JSONArray
 import org.json.JSONObject
 
 @Composable
 fun CurriculumScreen(model:IdentityViewModel,persona:Persona,initialChild:String?,initialLesson:String?,close:()->Unit){
-    var child by remember(initialChild){mutableStateOf(initialChild)}
     var refresh by remember{mutableStateOf(0)}
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle){
@@ -70,15 +72,13 @@ fun CurriculumScreen(model:IdentityViewModel,persona:Persona,initialChild:String
         if(persona==Persona.Guardian){
             val links=academicRead("/me/children?limit=100",refresh){model.records(it)}
             AsyncSurface(links){items->
-                val active=if(child==null)items.firstOrNull()?.getString("id") else child
-                items.forEach{item->
-                    val id=item.getString("id")
-                    FilterChip(active==id,onClick={child=id},label={Text(isolate(item.getString("displayName")))})
-                }
-                if(active!=null&&items.any{it.getString("id")==active}){
-                    key(active){CurriculumCatalog(model,persona,active,if(child==initialChild)initialLesson else null,refresh)}
-                }else if(child!=null)AsyncSurface<Unit>(AsyncState.Forbidden()){}
-                else Text(stringResource(R.string.empty))
+                val choices=items.map{ScopeOption(it.getString("id"),it.getString("displayName"))}
+                val selection=rememberAuthorizedGuardianChild(choices,initialChild)
+                val active=selection.id
+                if(active!=null){
+                    GuardianChildPicker(choices,active,stringResource(R.string.curriculum_title),selection.choose)
+                    key(active){CurriculumCatalog(model,persona,active,if(selection.allowInitial)initialLesson else null,refresh)}
+                }else Text(stringResource(R.string.empty))
             }
         }else CurriculumCatalog(model,persona,null,initialLesson,refresh)
     }

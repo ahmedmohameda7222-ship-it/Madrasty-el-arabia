@@ -23,6 +23,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import de.madrasty.app.ui.GuardianSelection
+import de.madrasty.app.ui.LocalGuardianSelection
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -300,7 +303,7 @@ internal fun SchoolWorkspace(model: IdentityViewModel, session: SchoolSession, s
     } else {
         MobileRoleTheme(session.actor.persona) {
             Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                SchoolWorkspaceContent(model, session, state)
+                CompositionLocalProvider(LocalGuardianSelection provides GuardianSelection(state.child){state.child=it}){SchoolWorkspaceContent(model, session, state)}
             }
         }
     }

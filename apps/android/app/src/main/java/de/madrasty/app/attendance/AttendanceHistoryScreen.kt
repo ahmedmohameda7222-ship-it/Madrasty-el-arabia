@@ -45,6 +45,9 @@ import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.PolishDateField
 import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.ScopeOption
+import de.madrasty.app.ui.GuardianChildPicker
+import de.madrasty.app.ui.rememberAuthorizedGuardianChild
 import de.madrasty.app.ui.isolate
 import org.json.JSONArray
 import org.json.JSONObject
@@ -160,12 +163,13 @@ private fun HistoryChildren(model:IdentityViewModel,child:String?,pick:(String)-
         values=loadAccountSurface({retry++}){model.records("/me/children?limit=100")}
     }
     AsyncSurface(values){children->
-        children.forEach{value->
-            val id=value.getString("id")
-            FilterChip(child==id,onClick={pick(id)},label={Text(isolate(value.getString("displayName")))})
-        }
-        if(child!=null&&children.any{it.getString("id")==child})content(child)
-        else AsyncSurface<Unit>(AsyncState.Forbidden()){}
+        val choices=children.map{ScopeOption(it.getString("id"),it.getString("displayName"))}
+        val selection=rememberAuthorizedGuardianChild(choices,child)
+        val active=selection.id
+        if(active!=null){
+            GuardianChildPicker(choices,active,stringResource(R.string.history_title),{selection.choose(it);pick(it)})
+            content(active)
+        }else Text(stringResource(R.string.empty))
     }
 }
 

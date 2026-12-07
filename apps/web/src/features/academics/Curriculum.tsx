@@ -12,6 +12,8 @@ import { useSchoolCommand } from "@/api/commands";
 import { TimetableRead,timetableError,useTimetableRead } from "@/features/school/timetable/shared";
 import { dictionary } from "@/i18n";
 import { useAccountScope } from "@/ui/AccountScope";
+import { useAuthorizedGuardianChild } from "@/features/school/useAuthorizedGuardianChild";
+import { GuardianChildMenu } from "@/features/school/GuardianChildMenu";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 
 const words={
@@ -52,7 +54,6 @@ export function Curriculum({locale,initialChild,initialLesson}:{
   locale:Locale;initialChild?:string;initialLesson?:string;
 }){
   const {persona}=useAccountScope(),text=words[locale],guardian=persona==="guardian";
-  const [child,setChild]=useState(initialChild??"");
   const [revision,setRevision]=useState(0);
   const childOptions=useTimetableRead(guardian?"/me/children?limit=100":null,children,revision);
   useEffect(()=>{
@@ -60,19 +61,13 @@ export function Curriculum({locale,initialChild,initialLesson}:{
     window.addEventListener("focus",refresh);
     return ()=>window.removeEventListener("focus",refresh);
   },[]);
-  const selected=guardian?childOptions.value?.data?.find((option)=>option.id===child)??(child?undefined:childOptions.value?.data?.[0]):undefined;
+  const childScope=useAuthorizedGuardianChild(childOptions.value?.data,initialChild,guardian);
+  const selected=childScope.selected;
   return <>
     <h1>{text.title}</h1>
-    {guardian&&<TimetableRead result={childOptions} locale={locale}>{(items)=>items.length?<label className="auth-card assessment-child-scope">{text.child}
-      <select value={selected?.id??""} onChange={(event)=>setChild(event.target.value)}>
-        {!selected&&<option value="">{dictionary(locale).choose}</option>}
-        {items.map((item)=><option key={item.id} value={item.id}>{item.displayName}</option>)}
-      </select>
-      <AcademicScopeValue>{selected?.displayName ?? dictionary(locale).choose}</AcademicScopeValue>
-    </label>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</TimetableRead>}
-    {guardian&&childOptions.value?.data&&child&&!selected&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
+    {guardian&&<TimetableRead result={childOptions} locale={locale}>{(items)=>items.length?<div className="guardian-inline-scope"><GuardianChildMenu locale={locale} choices={items} selected={selected} onSelect={childScope.choose}/></div>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</TimetableRead>}
     {(!guardian||selected)&&<CurriculumCatalog key={selected?.id??persona} locale={locale} revision={revision}
-      child={selected?.id} initialLesson={!child||child===initialChild?initialLesson:undefined}/>}
+      child={selected?.id} initialLesson={!guardian||childScope.allowInitial?initialLesson:undefined}/>}
   </>;
 }
 

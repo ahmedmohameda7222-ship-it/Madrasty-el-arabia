@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.ui.ScopeOption
+import de.madrasty.app.ui.GuardianChildPicker
+import de.madrasty.app.ui.rememberAuthorizedGuardianChild
 import de.madrasty.app.ui.isolate
 import org.json.JSONObject
 
@@ -35,22 +37,15 @@ internal fun AssessmentScope(
     allow:(JSONObject)->Boolean,content:@Composable (AssessmentContext)->Unit,
 ){
     if(persona==Persona.Guardian){
-        var child by remember(initialChild){mutableStateOf(initialChild)}
         val linked=academicRead("/me/children?limit=100",version){model.records(it)}
         AsyncSurface(linked){items->
-            val active=child?:items.firstOrNull()?.getString("id")
-            if (items.isNotEmpty()) {
-                items.find { it.getString("id") == active }?.let {
-                    Text(isolate(it.getString("displayName")), style = MaterialTheme.typography.titleMedium)
-                }
-                PolishScopeSelector(items.map { item -> ScopeOption(
-                    item.getString("id"), item.getString("displayName"), item.optJSONObject("currentClass")?.optString("code"),
-                ) }, active) { child = it }
-            }
-            if(active!=null&&items.any{it.getString("id")==active})key(active){
-                content(AssessmentContext(active,null,if(child==initialChild)initial else null))
-            }else if(child!=null)AsyncSurface<Unit>(AsyncState.Forbidden()){}
-            else Text(stringResource(R.string.empty))
+            val choices=items.map{ScopeOption(it.getString("id"),it.getString("displayName"))}
+            val selection=rememberAuthorizedGuardianChild(choices,initialChild)
+            val active=selection.id
+            if(active!=null){
+                GuardianChildPicker(choices,active,stringResource(R.string.academic_context),selection.choose)
+                key(active){content(AssessmentContext(active,null,if(selection.allowInitial)initial else null))}
+            }else Text(stringResource(R.string.empty))
         }
     }else{
         var offeringId by remember{mutableStateOf<String?>(null)}

@@ -36,6 +36,9 @@ import de.madrasty.app.identity.loadAccountSurface
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.ScopeOption
+import de.madrasty.app.ui.GuardianChildPicker
+import de.madrasty.app.ui.rememberAuthorizedGuardianChild
 import de.madrasty.app.ui.isolate
 import org.json.JSONArray
 import org.json.JSONObject
@@ -49,7 +52,6 @@ import java.util.Locale
 fun TimetableScreen(model: IdentityViewModel, persona: Persona, initialChild: String?, close: () -> Unit) {
     val language = LocalConfiguration.current.locales[0].language
     var refresh by remember { mutableStateOf(0) }
-    var chosenChild by remember(initialChild) { mutableStateOf(initialChild) }
     var dateText by remember { mutableStateOf("") }
     var date by remember { mutableStateOf("") }
     var classId by remember { mutableStateOf("") }
@@ -68,8 +70,9 @@ fun TimetableScreen(model: IdentityViewModel, persona: Persona, initialChild: St
     }
     val children = scheduleRead(if (persona == Persona.Guardian) "/me/children?limit=100" else null, refresh, model::records)
     val available = (children as? AsyncState.Ready)?.content
-    val child = if (chosenChild == null) available?.firstOrNull()?.getString("id")
-    else available?.find { it.getString("id") == chosenChild }?.getString("id")
+    val choices=available?.map{ScopeOption(it.getString("id"),it.getString("displayName"))}
+    val selection=rememberAuthorizedGuardianChild(choices,initialChild,persona==Persona.Guardian)
+    val child=selection.id
     val adminYears = scheduleRead(if (persona == Persona.Admin) "/school/years" else null,refresh,model::records)
     val activeYear=(adminYears as? AsyncState.Ready)?.content?.firstOrNull { it.getString("state") == "active" }
         ?: (adminYears as? AsyncState.Ready)?.content?.firstOrNull { it.getString("state") != "closed" }
@@ -106,11 +109,7 @@ fun TimetableScreen(model: IdentityViewModel, persona: Persona, initialChild: St
         Text(stringResource(R.string.timetable_title),style=MaterialTheme.typography.headlineMedium)
         if (persona == Persona.Guardian) AsyncSurface(children) { rows ->
             if (rows.isEmpty()) Text(stringResource(R.string.empty))
-            else Text(stringResource(R.string.timetable_child))
-            rows.forEach { row ->
-                val id = row.getString("id")
-                FilterChip(child == id, onClick = { chosenChild = id }, label = { Text(isolate(row.getString("displayName"))) })
-            }
+            else GuardianChildPicker(rows.map{ScopeOption(it.getString("id"),it.getString("displayName"))},child,stringResource(R.string.timetable_child),selection.choose)
         }
         if (persona == Persona.Admin && classId.isEmpty()) {
             Text(if (language == "de") "Klasse auswählen" else "اختار الفصل",
@@ -134,7 +133,6 @@ fun TimetableScreen(model: IdentityViewModel, persona: Persona, initialChild: St
                 }
             }
         }
-        if (path == null && chosenChild != null && available != null) AsyncSurface<Unit>(AsyncState.Forbidden()) {}
         if (path != null) {
             TextButton(enabled = monday != null, onClick = { monday?.let { openWeek(LocalDate.parse(it).minusWeeks(1).toString()) } }) {
                 Text(stringResource(R.string.timetable_previous))

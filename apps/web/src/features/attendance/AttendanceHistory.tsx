@@ -14,6 +14,8 @@ import { AcademicScopeValue } from "@/features/academics/shared";
 import { useAdminCommand } from "@/api/commands";
 import { dictionary,localizedError } from "@/i18n";
 import { useAccountScope } from "@/ui/AccountScope";
+import { useAuthorizedGuardianChild } from "@/features/school/useAuthorizedGuardianChild";
+import { GuardianChildMenu } from "@/features/school/GuardianChildMenu";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 import { TimetableRead,useTimetableRead } from "@/features/school/timetable/shared";
 import {readAttendanceHistoryFilters,writeAttendanceHistoryFilters} from "./history-context";
@@ -54,7 +56,6 @@ export function AttendanceHistory({locale,childId,classId,rowId}:{
 }){
   const text=copy[locale],{persona}=useAccountScope();
   const routeParams=useSearchParams();
-  const [child,setChild]=useState(childId??"");
   const [row,setRow]=useState(rowId);
   const [draft,setDraft]=useState(()=>readAttendanceHistoryFilters(routeParams));
   const [filter,setFilter]=useState(()=>readAttendanceHistoryFilters(routeParams));
@@ -77,7 +78,8 @@ export function AttendanceHistory({locale,childId,classId,rowId}:{
   if(filter.to)params.set("to",filter.to);
   if(!guardian&&filter.status)params.set("status",filter.status);
   if(!guardian&&classId)params.set("classId",classId);
-  const selectedChild=guardian?childOptions.value?.data?.find(({id})=>id===child):undefined;
+  const childScope=useAuthorizedGuardianChild(childOptions.value?.data,childId,guardian);
+  const selectedChild=childScope.selected;
   const current=selectedChild?.id;
 
   return <>
@@ -96,13 +98,7 @@ export function AttendanceHistory({locale,childId,classId,rowId}:{
         }
         else setValidation(dictionary(locale)["error.validation"]);
       }}>
-        {guardian&&<TimetableRead locale={locale} result={childOptions}>{(values)=><label className="assessment-child-scope">{text.child}
-          <select value={current??""} onChange={(event)=>setChild(event.target.value)}>
-            <option value="">{dictionary(locale).choose}</option>
-            {values.map((value)=><option key={value.id} value={value.id}>{value.displayName}</option>)}
-          </select>
-          <AcademicScopeValue>{selectedChild?.displayName ?? dictionary(locale).choose}</AcademicScopeValue>
-        </label>}</TimetableRead>}
+        {guardian&&<TimetableRead locale={locale} result={childOptions}>{(values)=>values.length?<div className="guardian-inline-scope"><GuardianChildMenu locale={locale} choices={values} selected={selectedChild} onSelect={childScope.choose}/></div>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</TimetableRead>}
         <label>{text.from}<input type="date" value={draft.from} onChange={(event)=>setDraft({...draft,from:event.target.value})}/></label>
         <label>{text.to}<input type="date" value={draft.to} onChange={(event)=>setDraft({...draft,to:event.target.value})}/></label>
         {!guardian&&<label>{text.status}<select value={draft.status} onChange={(event)=>setDraft({...draft,status:event.target.value})}>
@@ -112,8 +108,7 @@ export function AttendanceHistory({locale,childId,classId,rowId}:{
         <button className="plain-button" type="submit">{text.filter}</button>
         {validation&&<p role="alert">{validation}</p>}
       </form>
-      {guardian&&child&&childOptions.value?.data&&!current&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
-      {(!guardian||current)&&<HistoryRows locale={locale} child={current} params={params.toString()} refresh={refresh} open={teacher?setRow:undefined}/>}
+      {(!guardian||current)&&<HistoryRows key={current??persona} locale={locale} child={current} params={params.toString()} refresh={refresh} open={teacher?setRow:undefined}/>}
     </>}
   </>;
 }

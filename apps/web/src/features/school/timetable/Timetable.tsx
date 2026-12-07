@@ -6,6 +6,8 @@ import {
   type Locale, type TimetableSlot, type TimetableWeek,
 } from "@madrasty/contracts";
 import { useAccountScope } from "@/ui/AccountScope";
+import { useAuthorizedGuardianChild } from "@/features/school/useAuthorizedGuardianChild";
+import { GuardianChildMenu } from "@/features/school/GuardianChildMenu";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 import { TimetableEditor } from "./TimetableEditor";
 import { minutes, timetableWords, TimetableRead, useTimetableRead } from "./shared";
@@ -31,7 +33,6 @@ export function Timetable({locale,child,initialClass,initialYear}:{
 }){
   const text=timetableWords[locale],{persona}=useAccountScope();
   const admin=persona==="admin";
-  const [selection,setSelection]=useState(child??"");
   const [date,setDate]=useState("");
   const [classId,setClassId]=useState(initialClass??"");
   const [yearId,setYearId]=useState(initialYear??"");
@@ -39,8 +40,8 @@ export function Timetable({locale,child,initialClass,initialYear}:{
   const [edit,setEdit]=useState<{id:string;date:string}>();
   const [editor,setEditor]=useState(false);
   const own=useTimetableRead(persona==="guardian"?"/me/children?limit=100":null,children,reload);
-  const allowed=own.value?.data?.some(record=>record.id===selection)??false;
-  const chosen=selection?(allowed?selection:undefined):own.value?.data?.[0]?.id;
+  const childScope=useAuthorizedGuardianChild(own.value?.data,child,persona==="guardian");
+  const chosen=childScope.selected?.id;
 
   const yearList=useTimetableRead(admin?"/school/years":null,years);
   const activeYear=yearList.value?.data?.find(y=>y.state==="active")??
@@ -111,12 +112,8 @@ export function Timetable({locale,child,initialClass,initialYear}:{
     }</TimetableRead>}
 
     {persona==="guardian"&&<TimetableRead locale={locale} result={own}>{records=>
-      records.length>0?<section className={css.pickerPanel}><label>
-        {text.selectChild}<select value={chosen??""} onChange={e=>setSelection(e.target.value)}>
-          {records.map(record=><option value={record.id} key={record.id}>{record.displayName}</option>)}
-        </select></label></section>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>
+      records.length>0?<div className="guardian-inline-scope"><GuardianChildMenu locale={locale} choices={records} selected={childScope.selected} onSelect={childScope.choose}/></div>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>
     }</TimetableRead>}
-    {persona==="guardian"&&selection&&!chosen&&own.value?.data&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
 
     {canRead&&<section className={css.pickerPanel}>
       <div className={css.summary}>
