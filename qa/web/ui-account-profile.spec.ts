@@ -160,7 +160,7 @@ test("guardian settings contain only app preferences and Kinder omits redundant 
   await expect(user.locator('svg[viewBox="0 0 24 24"] circle[cx="12"][cy="7"][r="4"]')).toHaveCount(1);
   await expect(user.locator("svg path")).toHaveAttribute("d","M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2");
   const notification=header.locator(".notice-link");
-  await expect(notification).toHaveAttribute("href","/de/school/more/notifications");
+  await expect(notification).toHaveAttribute("href",/\/de\/school\/more\/notifications\?returnTo=%2Fde%2Fschool%2Fchildren/);
   await expect(notification.locator("svg path").nth(0)).toHaveAttribute("d","M10.268 21a2 2 0 0 0 3.464 0");
   await expect(notification.locator("svg path").nth(1)).toHaveAttribute("d","M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326");
   // Removing the shortcuts does not remove previously issued family URLs.

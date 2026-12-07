@@ -86,8 +86,9 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
   const showMoreBack = pathname.startsWith(`${root}/more/`) ||
     pathname === `/${locale}/directory` || pathname === `/${locale}/account/preferences`;
   const onProfile=pathname===`/${locale}/account/profile`;
+  const onNotifications=pathname===`${root}/more/notifications`;
   const returnTo=profileReturn(locale,routeParams.get("returnTo"));
-  const profileHref=`/${locale}/account/profile`+(onProfile?`?returnTo=${encodeURIComponent(returnTo)}`:`?returnTo=${encodeURIComponent(profileReturn(locale,pathname+(search?"?"+search:"")))}`);
+  const profileHref=`/${locale}/account/profile`+((onProfile||onNotifications)?`?returnTo=${encodeURIComponent(returnTo)}`:`?returnTo=${encodeURIComponent(profileReturn(locale,pathname+(search?"?"+search:"")))}`);
   const guardian=actor.persona==="guardian";
   const parentFinance=guardian&&[root+"/more/invoices",root+"/more/finance-reports"].includes(pathname);
   const parentInvoiceDetail=parentFinance&&pathname===root+"/more/invoices"&&childScope.safeParse(routeParams.get("invoice")).success;
@@ -106,7 +107,7 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
   const commSection=pathname===`/${locale}/directory`?"chat":pathname===`${root}/more/updates`?"home":[`${root}/more/news`,`${root}/more/broadcasts`].includes(pathname)?"feed":undefined;
   const showBack = onProfile || showMoreBack || Boolean(returnChild && (pathname.startsWith(`${root}/children/`) || pathname===`${root}/calendar`));
   const compactBack = actor.persona !== "admin" && pathname !== `/${locale}/directory` && showBack;
-  const active = resolveSchoolTab({persona:actor.persona,pathname,root,destinations,commSection,returnChild});
+  const active = resolveSchoolTab({persona:actor.persona,pathname,root,destinations,commSection,returnChild,overlayCaller:guardian&&(onProfile||onNotifications)?returnTo:undefined});
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -132,7 +133,7 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
     const area = main.current;
     if (!area) return;
     const route = search ? routePathname + "?" + search : routePathname;
-    if(active !== "more" && !commSection && !onProfile && !(guardian && active==="children" && pathname!==`${root}/children`))tabs.current.set(active, route);
+    if(active !== "more" && !commSection && !onProfile && !onNotifications && !(guardian && active==="children" && pathname!==`${root}/children`))tabs.current.set(active, route);
     const previous = positions.current.get(route);
     area.scrollTop = previous?.top ?? 0;
     const restoreFocus = () => {
@@ -170,10 +171,10 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
       area.removeEventListener("scroll", save);
       area.removeEventListener("focusin", save);
     };
-  }, [routePathname, search, active, commSection, actor.persona,onProfile,guardian,pathname,root]);
+  }, [routePathname, search, active, commSection, actor.persona,onProfile,onNotifications,guardian,pathname,root]);
 
   const scrollHeader = guardian && !chatViewport;
-  const header = <SchoolHeader locale={locale} brandHref={`${root}/home`} profileHref={profileHref} contextualBack={compactBack ? onProfile?profileBack:invoiceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&pathname.startsWith(`${root}/more/`)} compact/> : undefined}>{scopePicker}<NotificationLink locale={locale}/></SchoolHeader>;
+  const header = <SchoolHeader locale={locale} brandHref={`${root}/home`} profileHref={profileHref} contextualBack={compactBack ? (onProfile||guardian&&onNotifications)?profileBack:invoiceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} compact/> : undefined}>{scopePicker}<NotificationLink locale={locale} returnTo={guardian?(onProfile||onNotifications?returnTo:profileReturn(locale,pathname+(search?"?"+search:""))):undefined}/></SchoolHeader>;
   return (
     <div ref={shell} className="school-shell" data-persona={actor.persona} data-reference-kinder={guardian&&pathname===`${root}/children`?"true":undefined} data-scroll-header={scrollHeader ? "true" : undefined} data-contextual-back={compactBack ? "true" : undefined} data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>
       <a className="skip-link" href="#school-content">{text.skip}</a>
@@ -182,7 +183,7 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
         <nav className="school-nav" aria-label={text.navigation} data-columns={destinations.length}>
           {destinations.map((tab) => (
             <SchoolLink key={tab} href={tabs.current.get(tab) ?? `${root}/${tab}`} scroll={false}
-              aria-current={!onProfile&&active === tab ? "page" : undefined}
+              aria-current={(!onProfile||guardian)&&active === tab ? "page" : undefined}
               aria-describedby={tab==="messages"&&unreadMessages>0?"chat-nav-unread":undefined}
               aria-label={tab==="more"?moreLabel:tab==="messages"?(locale==="ar"?"التواصل":"Kontakt"):tab==="calendar"?(locale==="ar"?"التقويم":"Kalender"):locale==="de"&&tab==="attendance"?text[tab]:undefined}>
               {tab==="messages"?<span className="chat-nav-icon"><Icon name={tab}/>{unreadMessages>0&&<span className="chat-nav-count" aria-hidden="true">{unreadMessages>99?"99+":unreadMessages}</span>}</span> :tab==="more"&&guardian?<AccountIcon name="settings"/>:<Icon name={tab}/>}
@@ -201,7 +202,7 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
         <span id="chat-nav-unread" className="chat-nav-screenreader">{unreadMessages>0?(locale==="ar"?`${unreadMessages} رسائل غير مقروءة`:`${unreadMessages} ungelesene Nachrichten`):""}</span>
         <main id="school-content" ref={main} className="school-content" tabIndex={-1}>
           {scrollHeader && header}
-          {showBack && (onProfile||invoiceBack?<div className={compactBack?"shell-context-back":undefined}>{onProfile?profileBack:invoiceBack}</div>:<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&pathname.startsWith(`${root}/more/`)} className={compactBack ? "shell-context-back" : undefined} />)}
+          {showBack && (onProfile||guardian&&onNotifications||invoiceBack?<div className={compactBack?"shell-context-back":undefined}>{(onProfile||guardian&&onNotifications)?profileBack:invoiceBack}</div>:<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} className={compactBack ? "shell-context-back" : undefined} />)}
           {selectedScope && <p className="scope-label"><bdi>{selectedScope.label}</bdi>{selectedScope.detail && <> · <bdi>{selectedScope.detail}</bdi></>}</p>}
           {preserveDraftLanguage&&<div className="draft-language-action"><AppSettingsSheet locale={locale} languageOnly/></div>}
           <ChatThreadCountsContext.Provider value={threadCounts}>{children}</ChatThreadCountsContext.Provider>

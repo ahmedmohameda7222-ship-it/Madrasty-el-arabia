@@ -12,7 +12,7 @@ test("school header stays in one row at normal mobile text size in both locales"
     for (const locale of ["de", "ar"]) for (const width of [320, 390, 430]) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto(`/${locale}/school/more/homework`);
-      const header = page.locator(".school-shell > .school-header");
+      const header = page.locator(".school-shell .school-header");
       await expect(header).toBeVisible();
       const visible = await header.locator(".brand img, .brand span, .header-actions > a, .header-actions > button").evaluateAll((els) => els.map(el => {
         const box = el.getBoundingClientRect();

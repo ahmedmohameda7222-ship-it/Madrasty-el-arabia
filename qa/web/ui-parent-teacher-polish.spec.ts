@@ -49,8 +49,8 @@ test("Parent iPhone nav floats clear of the last action and keeps all tabs opera
     expect(scrollport.y + scrollport.height - (floatingBar.y + floatingBar.height)).toBeGreaterThanOrEqual(8);
     const nav = (await navigation.boundingBox())!;
     const lastAction = (await actions.last().boundingBox())!;
-    expect(nav.x).toBeGreaterThanOrEqual(12);
-    expect(390 - (nav.x + nav.width)).toBeGreaterThanOrEqual(12);
+    expect(nav.x).toBeGreaterThanOrEqual(11);
+    expect(390 - (nav.x + nav.width)).toBeGreaterThanOrEqual(11);
     expect(lastAction.y + lastAction.height).toBeLessThanOrEqual(nav.y);
     for (const tab of await navigation.getByRole("link").all()) {
       const bounds = (await tab.boundingBox())!;

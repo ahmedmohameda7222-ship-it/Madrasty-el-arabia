@@ -23,6 +23,13 @@ for (const locale of ["de","ar"]) {
     assert.equal(tab("home"),"home");
     assert.equal(tab("messages"),"messages");
   });
+  test(`${locale}: global overlays inherit the caller without changing child route ownership`,()=>{
+    for(const path of ["account/profile","school/more/notifications"]){
+      for(const [caller,owner] of [["children","children"],["more/finance-reports","children"],["calendar","calendar"],["messages","messages"],["more","more"],["home","home"]]){
+        assert.equal(resolveSchoolTab({persona:"guardian",pathname:"/"+locale+"/"+path,root,destinations,overlayCaller:root+"/"+caller}),owner);
+      }
+    }
+  });
   test(`${locale}: staff More ownership is unchanged`, () => {
     assert.equal(tab("more/homework",{persona:"teacher"}),"more");
     assert.equal(tab("more/invoices",{persona:"admin"}),"more");

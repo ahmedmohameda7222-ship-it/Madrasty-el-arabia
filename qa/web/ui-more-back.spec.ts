@@ -161,11 +161,14 @@ test("German More navigation works on mobile", async ({ page, context }) => {
         try{
           await warm.goto("/de/school/messages?section=chat");
           await expect(warm.locator(".school-content")).toBeVisible();
+          await warm.goto("/de/directory");
+          await expect(warm.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/);
         }finally{await warm.close();}
       }
       await direct.goto("/de/directory");
       const contactBack = direct.getByRole("link", { name: "Zurück zu Kontakt", exact: true });
       await expect(contactBack).toHaveAttribute("href", "/de/school/messages?section=chat");
+      if(!performanceProduction)await expect(direct.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/);
       await contactBack.click();
       // Keep the production bound; a cold dev destination may compile for >5s.
       await expect(direct).toHaveURL("/de/school/messages?section=chat",{timeout:performanceProduction?5_000:20_000});
@@ -195,6 +198,13 @@ test("guardian finance starts in Kinder and retains canonical tab through direct
     await expect(page.getByRole("link",{name:"Finanzen",exact:true})).toHaveCount(0);
     await page.goto("/de/school/children");
     const entry=page.getByRole("link",{name:"Finanzen",exact:true});
+    if(!performanceProduction){
+      // Compile the actual destination routes before measuring a real single tap.
+      // Production acceptance retains cold navigation and the five-second bound.
+      const warm=await context.newPage();
+      try{for(const path of ["/de/school/more/finance-reports","/de/school/more/invoices"]){await warm.goto(path);await expect(warm.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/);}}finally{await warm.close();}
+      await page.reload();
+    }
     await expect(entry).toHaveCount(1,{timeout:30_000});
     await expect(entry).toHaveAttribute("href",/\/more\/finance-reports\?returnChild=[^&]+$/);
     const area=page.locator(".school-content");
@@ -208,12 +218,12 @@ test("guardian finance starts in Kinder and retains canonical tab through direct
     expect(await page.evaluate(()=>document.scrollingElement?.scrollTop)).toBe(0);
     await area.evaluate(el=>el.scrollTop=0);
     await entry.click();
-    await expect(page).toHaveURL(/\/more\/finance-reports\?/);
+    await expect(page).toHaveURL(/\/more\/finance-reports\?/,{timeout:performanceProduction?5000:20000});
     await expect(selected).toHaveCount(1);
     await expect(selected).toHaveText("Kinder");
     await expect(page.locator("[data-parent-open-invoices]")).toBeVisible({timeout:30_000});
     await page.getByRole("navigation",{name:"Finanzen",exact:true}).getByRole("link",{name:"Rechnungen",exact:true}).click();
-    await expect(page).toHaveURL(/\/more\/invoices(?:\?|$)/);
+    await expect(page).toHaveURL(/\/more\/invoices(?:\?|$)/,{timeout:performanceProduction?5000:20000});
     await expect(selected).toHaveText("Kinder");
     await page.reload();
     await expect(selected).toHaveText("Kinder");
