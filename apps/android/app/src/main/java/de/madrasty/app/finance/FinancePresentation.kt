@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import de.madrasty.app.ui.PolishRow
 import de.madrasty.app.ui.isolate
 import java.time.YearMonth
@@ -133,17 +134,21 @@ internal fun ParentInvoiceRow(item:JSONObject,onClick:()->Unit){
 internal fun FinanceMonthPicker(value:String,onChange:(String)->Unit){
     val locale=LocalConfiguration.current.locales[0]
     val selected=runCatching{YearMonth.parse(value)}.getOrNull()
+    // Resolve labels in the owning screen's locale, not the separate dialog window.
+    val allMonthsLabel=stringResource(R.string.finance_all_months)
+    val chooseLabel=stringResource(R.string.finance_choose_month)
+    val closeLabel=stringResource(R.string.close)
     var open by remember{mutableStateOf(false)}
     var year by remember{mutableStateOf(selected?.year?:YearMonth.now().year)}
-    OutlinedButton(onClick={year=selected?.year?:YearMonth.now().year;open=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+    OutlinedButton(onClick={year=selected?.year?:YearMonth.now().year;open=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("finance-month-open")){
         Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.Start){
             Text(stringResource(R.string.fee_month),style=MaterialTheme.typography.labelLarge)
-            Text(selected?.format(DateTimeFormatter.ofPattern("LLLL yyyy",locale))?:stringResource(R.string.finance_all_months))
+            Text(selected?.format(DateTimeFormatter.ofPattern("LLLL yyyy",locale))?:allMonthsLabel)
         }
     }
-    if(open)AlertDialog(onDismissRequest={open=false},title={Text(stringResource(R.string.finance_choose_month))},text={
+    if(open)AlertDialog(onDismissRequest={open=false},title={Text(chooseLabel)},text={
         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            TextButton(onClick={onChange("");open=false},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(stringResource(R.string.finance_all_months))}
+            TextButton(onClick={open=false;onChange("")},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("finance-month-reset")){Text(allMonthsLabel)}
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
                 TextButton(enabled=year>1,onClick={year--}){Text("−")}
                 Text(year.toString(),style=MaterialTheme.typography.titleLarge)
@@ -153,11 +158,11 @@ internal fun FinanceMonthPicker(value:String,onChange:(String)->Unit){
                 Month.values().toList().chunked(3).forEach{months->
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
                         months.forEach{month->
-                            FilterChip(selected?.year==year&&selected.monthValue==month.value,onClick={onChange(YearMonth.of(year,month.value).toString());open=false},modifier=Modifier.weight(1f),label={Text(month.getDisplayName(TextStyle.SHORT,locale),maxLines=1)})
+                            FilterChip(selected?.year==year&&selected.monthValue==month.value,onClick={open=false;onChange(YearMonth.of(year,month.value).toString())},modifier=Modifier.weight(1f).testTag("finance-month-choice-"+month.value),label={Text(month.getDisplayName(TextStyle.SHORT,locale),maxLines=1)})
                         }
                     }
                 }
             }
         }
-    },confirmButton={TextButton(onClick={open=false}){Text(stringResource(R.string.close))}})
+    },confirmButton={TextButton(onClick={open=false}){Text(closeLabel)}})
 }

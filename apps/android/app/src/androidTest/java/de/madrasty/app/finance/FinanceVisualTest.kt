@@ -17,6 +17,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.assertTextContains
 import java.time.Month
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -71,14 +73,20 @@ class FinanceVisualTest {
                 SchoolTheme(darkMode=false){Surface{FinanceMonthPicker(chosen.value){chosen.value=it}}}
             }
         }
-        compose.onNode(hasClickAction() and hasText(YearMonth.of(2026,11).format(format))).assertIsDisplayed().performClick()
-        compose.onNode(hasClickAction() and hasText(Month.DECEMBER.getDisplayName(TextStyle.SHORT,locale),substring=false)).assertIsDisplayed().performClick()
-        compose.runOnIdle{assertTrue(chosen.value=="2026-12")}
-        compose.onNode(hasClickAction() and hasText(YearMonth.of(2026,12).format(format))).assertIsDisplayed().performClick()
-        val clear=compose.onNode(hasClickAction() and hasText(allMonths,substring=false))
-        compose.waitUntil(5_000){runCatching{clear.assertIsDisplayed()}.isSuccess}
-        clear.assertIsDisplayed().performClick()
-        compose.runOnIdle{assertTrue(chosen.value.isEmpty())}
+        val picker=compose.onNodeWithTag("finance-month-open")
+        try {
+            picker.assertIsDisplayed().assertTextContains(YearMonth.of(2026,11).format(format)).performClick()
+            compose.onNodeWithTag("finance-month-choice-12").assertIsDisplayed().assertTextContains(Month.DECEMBER.getDisplayName(TextStyle.SHORT,locale)).performClick()
+            compose.runOnIdle{assertTrue(chosen.value=="2026-12")}
+            compose.onNodeWithTag("finance-month-reset").assertDoesNotExist()
+            picker.assertIsDisplayed().assertTextContains(YearMonth.of(2026,12).format(format)).performClick()
+            compose.onNodeWithTag("finance-month-reset").assertIsDisplayed().assertTextContains(allMonths).performClick()
+            compose.runOnIdle{assertTrue(chosen.value.isEmpty())}
+            picker.assertIsDisplayed().assertTextContains(allMonths)
+        } catch(error:Throwable) {
+            System.err.println("Month picker semantics: "+compose.onAllNodes(hasClickAction(),useUnmergedTree=true).fetchSemanticsNodes().joinToString("\n"){it.config.toString()})
+            throw error
+        }
     }
 
     @OptIn(ExperimentalTestApi::class)
