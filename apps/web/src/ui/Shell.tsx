@@ -33,7 +33,7 @@ export function SchoolHeader({ locale, children, brandHref, notificationSettings
       {contextualBack && <div className="school-header-context">{contextualBack}</div>}
       <div className="header-actions">
         {children}
-        {profileHref?<SchoolLink href={profileHref} className="plain-button account-profile-action" aria-label={locale==="ar"?"الملف الشخصي":"Profil"}><AccountIcon name="profile"/></SchoolLink>:<AppSettingsSheet locale={locale}>{notificationSettings}</AppSettingsSheet>}
+        {profileHref?<SchoolLink href={profileHref} className="plain-button account-profile-action" aria-label={locale==="ar"?"الملف الشخصي":"Profil"}><AccountIcon name="user"/></SchoolLink>:<AppSettingsSheet locale={locale}>{notificationSettings}</AppSettingsSheet>}
       </div>
     </header>
   );

@@ -14,6 +14,7 @@ import {useAccountScope} from "@/ui/AccountScope";
 import {schoolResourceDestination} from "@/features/school/resourceDestination";
 import {AsyncSurface} from "@/ui/AsyncSurface";
 import {Icon} from "@/ui/Icon";
+import {AccountIcon} from "@/ui/AccountIcon";
 import {
   activateBrowserPush,browserPushSupported,detachBrowserPush,disableBrowserPush,prepareBrowserPush,reconcileBrowserPush,standaloneOnIPhone,
 } from "./push-device";
@@ -84,7 +85,7 @@ export function NotificationLink({locale}:{locale:Locale}){
   const amount=new Intl.NumberFormat(locale).format(count);
   return <Link className="plain-button notice-link" href={noticeURL(locale)}
     aria-label={count?`${labels.title} · ${labels.unread} ${amount}`:labels.title}>
-    <Icon name="bell"/>{count>0&&<span className="notice-count" aria-hidden="true">{count>99?"99+":amount}</span>}
+    <AccountIcon name="notification"/>{count>0&&<span className="notice-count" aria-hidden="true">{count>99?"99+":amount}</span>}
   </Link>;
 }
 

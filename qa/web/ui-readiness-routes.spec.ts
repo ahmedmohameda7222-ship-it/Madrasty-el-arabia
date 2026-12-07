@@ -80,8 +80,9 @@ for(const role of roles){
           const {payload}=await fixtureApi(school,"/me/children?limit=100",{token,persona:"guardian"});
           expect(payload.data).toHaveLength(role.children!);
           await discovery.goto(root+"/children");
-          await expect(discovery.locator(".guardian-family-actions a")).toHaveCount(3);
-          targets.push(...await linkTargets(discovery,".guardian-family-actions a","family-wide finance"));
+          await expect(discovery.locator(".guardian-family-actions")).toHaveCount(0);
+          // Existing family-wide deep links remain supported; they are no longer advertised in Kinder.
+          for(const route of ["invoices","finance-reports","enrollment-stops"])targets.push({href:root+"/more/"+route+"?returnFamily=1",source:"legacy family-wide direct route"});
           for(const child of payload.data as {id:string}[]){
             const href=root+"/children?child="+child.id;
             targets.push({href,source:"authorized child directory"});

@@ -353,7 +353,6 @@ export function Children({ locale, initialChild }: { locale: Locale; initialChil
           : chosen && <AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
       </section>
     ) }} />
-    {available.data&&<section className="auth-card guardian-family-actions"><h2>{locale==="ar"?"حسابات الأسرة":"Familienübersicht"}</h2><ul className="group-list">{([["invoices",locale==="ar"?"كل الفواتير":"Alle Rechnungen","receipt"],["finance-reports",locale==="ar"?"كل المدفوعات":"Meine Zahlungen","receipt"],["enrollment-stops",locale==="ar"?"التوقف المؤقت":"Teilnahmepausen","clock"]] as const).map(([route,label,icon])=><li key={route}><Link className="group-row guardian-family-action" href={`/${locale}/school/more/${route}?returnFamily=1`}><Icon name={icon}/><span>{label}</span><Icon name="chevron"/></Link></li>)}</ul></section>}
     </>;
 }
 

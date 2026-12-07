@@ -122,7 +122,7 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
  });
 }
 
-test("guardian settings contain only app preferences and preserve family-wide finance entry",async({page,context})=>{
+test("guardian settings contain only app preferences and Kinder omits redundant family overview",async({page,context})=>{
  test.setTimeout(90000);
  const school=schoolFixtures();
  try{
@@ -151,15 +151,24 @@ test("guardian settings contain only app preferences and preserve family-wide fi
   await savePreferences(selectedMail,selectedTheme);
   try{await page.reload();await expect(mail).toHaveValue(selectedMail);await expect(theme).toHaveValue(selectedTheme)}finally{await savePreferences(originalMail,originalTheme)}
   await page.goto("/de/school/children");
-  const family=main.locator(".guardian-family-actions");
-  for(const route of ["invoices","finance-reports","enrollment-stops"]){
-   const link=family.locator('a[href*="/school/more/'+route+'"]');
-   await expect(link).toBeVisible();
-   const url=new URL((await link.getAttribute("href"))!,localOrigin);
-   expect(url.searchParams.has("student")).toBe(false);
-   expect(url.searchParams.get("returnFamily")).toBe("1");
-  }
   await expect(main.locator(".guardian-child-panel a")).toHaveCount(14);
+  await expect(main.locator(".guardian-family-actions")).toHaveCount(0);
+  await expect(main.getByRole("heading",{name:"Familienübersicht",exact:true})).toHaveCount(0);
+  const header=page.locator(".school-header");
+  const user=header.locator(".account-profile-action");
+  await expect(user).toHaveAttribute("aria-label","Profil");
+  await expect(user.locator('svg[viewBox="0 0 24 24"] circle[cx="12"][cy="7"][r="4"]')).toHaveCount(1);
+  await expect(user.locator("svg path")).toHaveAttribute("d","M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2");
+  const notification=header.locator(".notice-link");
+  await expect(notification).toHaveAttribute("href","/de/school/more/notifications");
+  await expect(notification.locator("svg path").nth(0)).toHaveAttribute("d","M10.268 21a2 2 0 0 0 3.464 0");
+  await expect(notification.locator("svg path").nth(1)).toHaveAttribute("d","M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326");
+  // Removing the shortcuts does not remove previously issued family URLs.
+  for(const route of ["invoices","finance-reports","enrollment-stops"]){
+   const response=await page.goto("/de/school/more/"+route+"?returnFamily=1");
+   expect(response?.status()).toBe(200);
+   await expect(page.locator("main.school-content")).toBeVisible();
+  }
  }finally{await school.close();}
 });
 

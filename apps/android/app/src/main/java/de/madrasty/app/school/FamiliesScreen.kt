@@ -319,7 +319,7 @@ private fun RelationshipEditor(model: IdentityViewModel, record: JSONObject,
 fun ChildrenScreen(model: IdentityViewModel, chosen: String?, choose: (String) -> Unit,
     openTimetable: (String) -> Unit, openExcuse: (String) -> Unit, openHistory: (String) -> Unit, openCurriculum:(String)->Unit, openActivities:(String)->Unit, openHomework:(String)->Unit, openEvaluations:(String)->Unit, openExams:(String)->Unit, openReport:(String)->Unit, openInvoices:(String)->Unit, openFinance:(String)->Unit, openStop:(String)->Unit,
     openNews:()->Unit, openEvents:()->Unit,
-    openFamilyInvoices:(()->Unit)?=null,openFamilyFinance:(()->Unit)?=null,openFamilyStops:(()->Unit)?=null,openOffline:(()->Unit)?=null,
+    openOffline:(()->Unit)?=null,
 ) {
     var state by remember { mutableStateOf<Picker>(AsyncState.InitialLoading()) }
     var count by remember { mutableStateOf(0) }
@@ -345,8 +345,14 @@ fun ChildrenScreen(model: IdentityViewModel, chosen: String?, choose: (String) -
     }
     AsyncSurface(state) { records ->
         if (records.data.isEmpty()) Text(stringResource(R.string.empty))
-        val familyActions=listOfNotNull(openFamilyInvoices?.let{ChildAction(R.string.fee_invoices,R.drawable.ic_comms_compose,it)},openFamilyFinance?.let{ChildAction(R.string.finance_my_payments,R.drawable.ic_comms_compose,it)},openFamilyStops?.let{ChildAction(R.string.stop_title,R.drawable.ic_calendar,it)},openOffline?.let{ChildAction(R.string.drafts_on_device,R.drawable.ic_attendance,it)})
-        if(familyActions.isNotEmpty())ChildActionGroup(stringResource(R.string.profile_family_finance),familyActions)
+        // Keep access to locally stored drafts, which is not a family-finance shortcut.
+        openOffline?.let{open->
+            PolishGroup {
+                PolishRow(title=stringResource(R.string.drafts_on_device),
+                    leading={Icon(painterResource(R.drawable.ic_attendance),null,Modifier.size(20.dp),tint=MaterialTheme.colorScheme.primary)},
+                    trailing={Icon(painterResource(R.drawable.ic_comms_back),null,Modifier.size(18.dp).rotate(180f))},onClick=open)
+            }
+        }
         if (records.data.isNotEmpty() && (records.data.size > 1 || selectedId == null)) {
             GuardianChildDirectory(records.data.map { child -> ScopeOption(
                 child.getString("id"), child.getString("displayName"),
