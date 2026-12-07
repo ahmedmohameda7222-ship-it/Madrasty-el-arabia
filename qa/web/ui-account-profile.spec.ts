@@ -39,14 +39,20 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
    const target=new URL((await profile.getAttribute("href"))!,localOrigin);
    expect(target.pathname).toBe("/de/account/profile");
    expect(target.searchParams.get("returnTo")).toBe("/de/school/home");
-   // A real first tap must cross the independent account document boundary.
-   const [navigation]=await Promise.all([page.waitForNavigation({url:url=>url.pathname===target.pathname,waitUntil:"domcontentloaded"}),profile.click()]);
-   expect(navigation?.status()).toBe(200);
-   await expect(page).toHaveURL(/\/account\/profile(?:\?.*)?$/);
+   // The route must work on one real tap without requiring a document reload.
+   // Wait for the shell mount marker, not a sleep or second tap.
+   await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/);
+   const failedProfileResponses:number[]=[];
+   page.on("response",response=>{if(new URL(response.url()).pathname===target.pathname&&response.status()>=500)failedProfileResponses.push(response.status());});
+   await profile.click();
+   await expect(page).toHaveURL(/\/account\/profile(?:\?.*)?$/,{timeout:performanceProduction?5000:20000});
+   expect(failedProfileResponses).toEqual([]);
    const main=page.locator("#school-content");
    await expect(main.getByRole("heading",{name:"Profil",exact:true})).toBeVisible();
    await expect(main.locator('input:not([type="hidden"])')).toHaveCount(0);
-   await main.getByRole("button",{name:"Bearbeiten",exact:true}).first().click();
+   const edit=main.getByRole("button",{name:"Bearbeiten",exact:true}).first();
+   await expect(edit).toBeEnabled();
+   await edit.click();
    await expect(main.locator('input[name="name"]')).toBeVisible();
    const phone=main.locator('input[name="phone"]');
    const original=await phone.inputValue();
@@ -317,4 +323,31 @@ test("guardian edits the selected second child, never the first, and reloads con
    }
   }finally{await school.close()}
  }
+});
+
+test("server rendered profile never offers an inert edit action before hydration",async({page,context})=>{
+ test.setTimeout(90000);
+ const school=schoolFixtures();
+ let resume!:()=>void;
+ const gate=new Promise<void>(resolve=>{resume=resolve;});
+ let blocked=0;
+ try{
+  await school.seed();
+  const token=await school.bearer("guardian-de","guardian");
+  await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+  await page.route("**/_next/static/**",async route=>{
+   if(route.request().resourceType()==="script"){blocked++;await gate;}
+   await route.continue();
+  });
+  const result=await page.goto("/de/account/profile",{waitUntil:"commit"});
+  expect(result?.status()).toBe(200);
+  await expect(page.locator("#school-content").getByRole("heading",{name:"Profil",exact:true})).toBeVisible({timeout:30000});
+  const edit=page.getByRole("button",{name:"Bearbeiten",exact:true}).first();
+  await expect.poll(()=>blocked).toBeGreaterThan(0);
+  await expect(edit).toBeDisabled();
+  resume();
+  await expect(edit).toBeEnabled({timeout:30000});
+  await edit.click();
+  await expect(page.locator('#school-content input[name="name"]')).toBeVisible();
+ }finally{resume();await school.close();}
 });

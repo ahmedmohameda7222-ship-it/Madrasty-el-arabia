@@ -23,6 +23,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +45,7 @@ import androidx.compose.foundation.verticalScroll
 import de.madrasty.app.R
 import java.util.Locale
 
-internal val LocalChangeInterfaceLanguage = staticCompositionLocalOf<((String)->Unit)?> { null }
+internal val LocalChangeInterfaceLanguage = compositionLocalOf<((String)->Unit)?> { null }
 private val LocalNotificationSettings = staticCompositionLocalOf<(@Composable ()->Unit)?> { null }
 
 /** Update only composition locals; do not recreate Activity or key the screen by language. */
@@ -48,6 +53,10 @@ private val LocalNotificationSettings = staticCompositionLocalOf<(@Composable ()
 internal fun InterfaceLanguageProvider(language:String,change:(String)->Unit,notificationSettings:(@Composable ()->Unit)?=null,content:@Composable ()->Unit){
     val context=LocalContext.current
     val system=LocalConfiguration.current
+    // Keep callbacks stable across recompositions; the selected locale, not
+    // incidental lambda identity, should invalidate the language workspace.
+    val latestChange=rememberUpdatedState(change)
+    val stableChange=remember{ {selected:String -> latestChange.value(selected)} }
     val localized=remember(context,system,language){
         val configuration=Configuration(system).apply{setLocale(Locale.forLanguageTag(language))}
         val resources=context.createConfigurationContext(configuration).resources
@@ -57,7 +66,7 @@ internal fun InterfaceLanguageProvider(language:String,change:(String)->Unit,not
         LocalContext provides localized,
         LocalConfiguration provides localized.resources.configuration,
         LocalLayoutDirection provides if(language=="de") LayoutDirection.Ltr else LayoutDirection.Rtl,
-        LocalChangeInterfaceLanguage provides change,
+        LocalChangeInterfaceLanguage provides stableChange,
         LocalNotificationSettings provides notificationSettings,
         content=content,
     )
@@ -70,11 +79,14 @@ internal fun InterfaceSettingsAction(){
     var open by remember{mutableStateOf(false)}
     val language=LocalConfiguration.current.locales[0].language
     val title=stringResource(R.string.app_settings)
-    IconButton(onClick={open=true}){
+    val focus=LocalFocusManager.current
+    val keyboard=LocalSoftwareKeyboardController.current
+    val sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)
+    IconButton(onClick={focus.clearFocus();keyboard?.hide();open=true}){
         Icon(painterResource(R.drawable.ic_settings),contentDescription=title)
     }
     if(open){
-        ModalBottomSheet(onDismissRequest={open=false}){
+        ModalBottomSheet(onDismissRequest={open=false},sheetState=sheetState){
             InterfaceLanguageProvider(language, change, notifications) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=12.dp),
                     verticalArrangement=Arrangement.spacedBy(12.dp)){

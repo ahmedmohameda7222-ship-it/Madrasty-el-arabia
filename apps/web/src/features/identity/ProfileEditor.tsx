@@ -30,6 +30,10 @@ export function ProfileEditor({locale,initial,session}:{locale:Locale;initial:Ac
  const [assignments,setAssignments]=useState<z.infer<typeof teachingViewSchema>[]|null>(null);
  const [assignmentError,setAssignmentError]=useState(false);
  const [dirty,setDirty]=useState(false);
+ // The read-only server-rendered profile is immediately visible. Do not expose
+ // inert edit/select buttons until their client event handlers are mounted.
+ const [hydrated,setHydrated]=useState(false);
+ useEffect(()=>setHydrated(true),[]);
  function cancel(){if(busy||(dirty&&!window.confirm(t.discard)))return;setDirty(false);setEdit(null);setFeedback(undefined)}
  useEffect(()=>{
   if(!dirty&&!busy)return;
@@ -73,12 +77,12 @@ export function ProfileEditor({locale,initial,session}:{locale:Locale;initial:Ac
   <div className="profile-section-title"><h2><bdi>{c.displayName}</bdi></h2><button className="plain-button" onClick={()=>{if(editing){cancel();return}setSelected(null)}}>{dictionary(locale).back}</button></div>
   {editing===c.id?<form className="auth-form" onChange={()=>setDirty(true)} onSubmit={e=>void save(e,f=>({kind:"child",id:c.id,revision:edit!.revision,displayName:String(f.get("name")??""),birthDate:optional(f,"birth")}))}>
    <label>{t.name}<input name="name" required maxLength={200} defaultValue={c.displayName}/></label>{birthField(c.birthDate)}{buttons()}
-  </form>:<><dl>{row(t.birth,c.birthDate,true)}{row(t.age,c.age===null?null:new Intl.NumberFormat(locale).format(c.age)+" "+t.years)}{classes[c.id]&&row(t.class,classes[c.id])}</dl><button className="plain-button" onClick={()=>setEdit({target:c.id,revision:c.revision})}>{t.edit}</button></>}
+  </form>:<><dl>{row(t.birth,c.birthDate,true)}{row(t.age,c.age===null?null:new Intl.NumberFormat(locale).format(c.age)+" "+t.years)}{classes[c.id]&&row(t.class,classes[c.id])}</dl><button type="button" className="plain-button" disabled={!hydrated} onClick={()=>setEdit({target:c.id,revision:c.revision})}>{t.edit}</button></>}
  </>}
  return <div className="account-profile">
   <h1>{t.title}</h1>
   <section className="profile-identity"><AccountIcon name="profile"/><div><h2><bdi>{profile.displayName||t.missing}</bdi></h2><p>{dictionary(locale)[actor.persona]}</p></div></section>
-  <section className="auth-card profile-card"><div className="profile-section-title"><h2>{t.mine}</h2>{personal&&!editing&&<button className="plain-button" onClick={()=>{setEdit({target:"self",revision:personal.revision});setSelected(null)}}>{t.edit}</button>}</div>
+  <section className="auth-card profile-card"><div className="profile-section-title"><h2>{t.mine}</h2>{personal&&!editing&&<button type="button" className="plain-button" disabled={!hydrated} onClick={()=>{setEdit({target:"self",revision:personal.revision});setSelected(null)}}>{t.edit}</button>}</div>
   {editing==="self"&&personal?<form className="auth-form" onChange={()=>setDirty(true)} onSubmit={e=>void save(e,f=>{
    const common={revision:edit!.revision,displayName:String(f.get("name")??""),birthDate:optional(f,"birth"),phone:optional(f,"phone")};
    return profile.guardian?{kind:"guardian",...common,emergencyAddress:optional(f,"address")}:{kind:"staff",...common,address:optional(f,"address")};
@@ -89,7 +93,7 @@ export function ProfileEditor({locale,initial,session}:{locale:Locale;initial:Ac
    <label>{t.address}<textarea name="address" rows={2} maxLength={500} defaultValue={addr??""}/></label>
    {buttons()}
   </form>:<dl>{row(t.name,profile.displayName)}{row(t.email,profile.loginEmail,true)}{row(t.birth,personal?.birthDate,true)}{row(t.phone,personal?.phone,true)}{row(t.address,addr)}</dl>}</section>
-  {profile.guardian&&editing!=="self"&&<section className="auth-card profile-card">{child?childDetails(child):<><h2>{t.children}</h2>{profile.children.length===0?<p>{dictionary(locale).empty}</p>:<ul className="group-list">{profile.children.map(c=><li key={c.id}><button className="group-row profile-child-row" onClick={()=>{setSelected(c.id);setEdit(null)}}><span><bdi>{c.displayName}</bdi>{classes[c.id]&&<small>{classes[c.id]}</small>}</span><Icon name="chevron"/></button></li>)}</ul>}</>}</section>}
+  {profile.guardian&&editing!=="self"&&<section className="auth-card profile-card">{child?childDetails(child):<><h2>{t.children}</h2>{profile.children.length===0?<p>{dictionary(locale).empty}</p>:<ul className="group-list">{profile.children.map(c=><li key={c.id}><button type="button" className="group-row profile-child-row" disabled={!hydrated} onClick={()=>{setSelected(c.id);setEdit(null)}}><span><bdi>{c.displayName}</bdi>{classes[c.id]&&<small>{classes[c.id]}</small>}</span><Icon name="chevron"/></button></li>)}</ul>}</>}</section>}
   {!editing&&actor.persona==="teacher"&&<section className="auth-card profile-card"><h2>{t.teaching}</h2>{assignmentError?<><p role="alert">{dictionary(locale)["error.unavailable"]}</p><button className="plain-button" onClick={()=>setRefreshKey(v=>v+1)}>{t.reload}</button></>:assignments===null?<p>{dictionary(locale).loading}</p>:assignments.length===0?<p>{t.noTeaching}</p>:<dl>{assignments.map(a=> <div className="profile-data-row" key={a.id}><dt><bdi>{locale==="ar"?a.classNameAr:a.classNameDe}</bdi></dt><dd><bdi>{(locale==="ar"?a.subjectNameAr:a.subjectNameDe)||a.classCode}</bdi></dd></div>)}</dl>}</section>}
   {!editing&&<><section className="auth-card profile-card"><h2>{t.security}</h2><div className="profile-security-links">
    <Link href={`/${locale}/account/security?action=email&returnTo=${returnTo}`} className="group-row">{t.changeEmail}<Icon name="chevron"/></Link>

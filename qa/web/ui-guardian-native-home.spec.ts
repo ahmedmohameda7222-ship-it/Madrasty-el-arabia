@@ -104,6 +104,7 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
       const profileBack=profilePage.locator(".school-header-context .more-back-link");
       await expect(profileBack).toBeVisible();
       await expect(profileBack).toHaveAttribute("href","/de/school/home");
+      await expect(profilePage.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/);
       await profileBack.click();
       await expect(profilePage).toHaveURL(/\/de\/school\/home$/);
       await expect(profilePage.getByRole("heading",{name:"Hallo",exact:true})).toBeVisible();

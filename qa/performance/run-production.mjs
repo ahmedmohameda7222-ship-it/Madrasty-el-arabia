@@ -107,6 +107,14 @@ try{
       await run("pnpm",["qa:web","--project="+browser,"--timeout=120000","ui-guardian-native-home.spec.ts","ui-guardian-children.spec.ts","--grep","Parent home keeps the whole identity|Multi-child parent Home|guardian report link remains usable"]);
     }
     verifyApplicationTls();
+    // Real production-mode account acceptance is additional, never a
+    // replacement for the development suite or the baseline benchmarks.
+    if(process.env.QA_UNIFIED_PROFILE_ACCEPTANCE==="1"){
+      for(const browser of ["chromium","webkit"]){
+        await run("pnpm",["qa:web","--project="+browser,"ui-account-profile.spec.ts","--grep","header opens read-only own profile|server rendered profile never offers|guardian edits the selected second child"]);
+      }
+      verifyApplicationTls();
+    }
   }
 }finally{
   if(next?.pid){try{process.kill(-next.pid,"SIGTERM");}catch{ /* Already stopped. */ }}

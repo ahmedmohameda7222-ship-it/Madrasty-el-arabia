@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, type ReactNode, type MouseEventHandler } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { z } from "zod";
 import { dictionary } from "@/i18n";
 import { displayPath } from "@/i18n/presentation";
@@ -15,7 +15,6 @@ import { AccountIcon } from "./AccountIcon";
 import { profileReturn } from "./contextual-back";
 import { MoreBackLink } from "./MoreBackLink";
 import { SchoolLink } from "./SchoolLink";
-import { chatDrafts } from "@/features/comms/chat-drafts";
 import { useChatUnreadCount } from "@/features/comms/useChatUnreadCount";
 import { NotificationLink } from "@/features/comms/NotificationCenter";
 
@@ -23,7 +22,7 @@ type Destination = "home" | "students" | "attendance" | "children" | "messages" 
 const roleTab: Record<Persona, Destination> = { admin: "students", teacher: "attendance", guardian: "children" };
 const childScope = z.uuid();
 
-export function SchoolHeader({ locale, children, brandHref, notificationSettings, contextualBack, profileHref, profileOnClick }: { locale: Locale; children?: ReactNode; alternateHref?: string; brandHref?: string; notificationSettings?: ReactNode; contextualBack?: ReactNode; profileHref?:string; profileOnClick?:MouseEventHandler<HTMLAnchorElement> }) {
+export function SchoolHeader({ locale, children, brandHref, notificationSettings, contextualBack, profileHref }: { locale: Locale; children?: ReactNode; alternateHref?: string; brandHref?: string; notificationSettings?: ReactNode; contextualBack?: ReactNode; profileHref?:string }) {
   const text = dictionary(locale);
   return (
     <header className="school-header">
@@ -34,7 +33,7 @@ export function SchoolHeader({ locale, children, brandHref, notificationSettings
       {contextualBack && <div className="school-header-context">{contextualBack}</div>}
       <div className="header-actions">
         {children}
-        {profileHref?<SchoolLink href={profileHref} onClick={profileOnClick} className="plain-button account-profile-action" aria-label={locale==="ar"?"الملف الشخصي":"Profil"}><AccountIcon name="profile"/></SchoolLink>:<AppSettingsSheet locale={locale}>{notificationSettings}</AppSettingsSheet>}
+        {profileHref?<SchoolLink href={profileHref} className="plain-button account-profile-action" aria-label={locale==="ar"?"الملف الشخصي":"Profil"}><AccountIcon name="profile"/></SchoolLink>:<AppSettingsSheet locale={locale}>{notificationSettings}</AppSettingsSheet>}
       </div>
     </header>
   );
@@ -74,16 +73,6 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
   const positions = useRef(new Map<string, { top: number; focus: string | null }>());
   const tabs = useRef(new Map<Destination, string>());
   const root = `/${locale}/school`;
-  // A cold Home entry may use document navigation, but never discard an
-  // existing in-document route history or account-scoped chat draft.
-  const coldHome=useRef(pathname===`${root}/home`);
-  useLayoutEffect(()=>{if(pathname!==`${root}/home`)coldHome.current=false;},[pathname,root]);
-  const profileOnClick:MouseEventHandler<HTMLAnchorElement>=(event)=>{
-    if(pathname!==`${root}/home`||!coldHome.current||chatDrafts.hasPending(actor))return;
-    if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
-    event.preventDefault();
-    window.location.assign(event.currentTarget.href);
-  };
   const threadScreen=pathname===`${root}/messages`&&childScope.safeParse(routeParams.get("thread")).success;
   const chatViewport=threadScreen||pathname===`/${locale}/directory`;
   useLayoutEffect(()=>{
@@ -167,7 +156,7 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
   return (
     <div ref={shell} className="school-shell" data-persona={actor.persona} data-contextual-back={compactBack ? "true" : undefined} data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>
       <a className="skip-link" href="#school-content">{text.skip}</a>
-      <SchoolHeader locale={locale} brandHref={`${root}/home`} profileHref={profileHref} profileOnClick={profileOnClick} contextualBack={compactBack ? onProfile?profileBack:<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&pathname.startsWith(`${root}/more/`)} compact/> : undefined}>{scopePicker}<NotificationLink locale={locale}/></SchoolHeader>
+      <SchoolHeader locale={locale} brandHref={`${root}/home`} profileHref={profileHref} contextualBack={compactBack ? onProfile?profileBack:<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&pathname.startsWith(`${root}/more/`)} compact/> : undefined}>{scopePicker}<NotificationLink locale={locale}/></SchoolHeader>
       <div className="school-body">
         <nav className="school-nav" aria-label={text.navigation} data-columns={destinations.length}>
           {destinations.map((tab) => (

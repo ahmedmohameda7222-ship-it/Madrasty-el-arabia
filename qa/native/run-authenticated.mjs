@@ -114,6 +114,7 @@ try{
   } catch(error) {
     instrumentationFailure=error;
     console.error("Native instrumentation or exact result gate failed; independent media acceptance will still execute.");
+    try{console.error(command("adb",["logcat","-d","-s","MadrastyNativeQA:E","*:S"]));}catch{/* Emulator may already be gone. */}
   }
   // Preserve partial PNG evidence on failure; never count a failed run as passed.
   try {

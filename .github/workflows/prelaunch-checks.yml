@@ -695,6 +695,10 @@ jobs:
           for browser in chromium webkit; do
             pnpm qa:web --project="$browser" ui-account-profile.spec.ts || failures=$((failures+1))
           done
+          if [[ "$failures" -ne 0 ]]; then
+            # Only synthetic loopback QA. Avoid printing tokens, emails or credentials.
+            grep -E "GET /(ar|de)/account/profile|Error:|Fast Refresh|⨯" "$RUNNER_TEMP/madrasty-profile-web.log" | sed -E 's/[A-Za-z0-9_-]{32,}/[redacted]/g; s/([?&][^= ]+=)[^& ]+/\1[redacted]/g' | tail -n 100 || true
+          fi
           test "$failures" -eq 0
       - name: Upload unified profile visual evidence
         if: always()

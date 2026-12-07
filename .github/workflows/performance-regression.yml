@@ -349,6 +349,7 @@ jobs:
       - name: Measure real production build over trusted HTTPS and database TLS
         env:
           QA_PERFORMANCE_BASELINE: ${{ matrix.revision == 'baseline' && '1' || '0' }}
+          QA_UNIFIED_PROFILE_ACCEPTANCE: ${{ github.head_ref == 'feat/unified-profile-account-management' && matrix.revision == 'candidate' && '1' || '0' }}
         run: node qa/performance/run-production.mjs
       - uses: actions/upload-artifact@v4
         if: always()

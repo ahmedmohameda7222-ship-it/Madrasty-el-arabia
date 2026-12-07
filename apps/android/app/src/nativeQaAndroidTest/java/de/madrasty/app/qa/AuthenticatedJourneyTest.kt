@@ -665,11 +665,18 @@ class AuthenticatedJourneyTest {
                 denied(404){model.schoolRequest("/finance/receipts/$payerReceiptId")}
             }
             signOut()
+        }catch(failure:Throwable){
+            // Preserve the original failure location even if Activity teardown
+            // later encounters a Compose runtime exception. No fixture values.
+            android.util.Log.e("MadrastyNativeQA", "nativeFinancePaymentPersistsAndPayerReadsReceipt: "+failure.javaClass.name+" at "+failure.stackTrace.take(8).joinToString(" | "))
+            throw failure
         }finally{
             if(model.session!=null){
                 instrumentation.runOnMainSync{model.signOut(false)}
                 compose.waitUntil(45_000){!model.pending}
             }
+            // Let the signed-out composition finish before cancelling its model.
+            compose.waitForIdle()
             instrumentation.runOnMainSync{store.clear()}
         }
     }
@@ -899,11 +906,18 @@ class AuthenticatedJourneyTest {
             clickMonitor("Klasse A",true)
             compose.waitUntil(30_000){compose.onAllNodesWithText("Native official exam",substring=true).fetchSemanticsNodes().isNotEmpty()}
             compose.onNodeWithText("Native official exam",substring=true).performScrollTo().assertIsDisplayed()
+        }catch(failure:Throwable){
+            // Preserve the original failure location even if Activity teardown
+            // later encounters a Compose runtime exception. No fixture values.
+            android.util.Log.e("MadrastyNativeQA", "supervisorAttendanceShowsOnlyApprovedRecordsAndNoPrivateActions: "+failure.javaClass.name+" at "+failure.stackTrace.take(8).joinToString(" | "))
+            throw failure
         }finally{
             if(model.session!=null){
                 instrumentation.runOnMainSync{model.signOut(false)}
                 compose.waitUntil(45_000){!model.pending}
             }
+            // Let the signed-out composition finish before cancelling its model.
+            compose.waitForIdle()
             instrumentation.runOnMainSync{store.clear()}
         }
     }
