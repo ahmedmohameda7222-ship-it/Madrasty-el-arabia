@@ -486,3 +486,14 @@
 .guardian-child-options > button[aria-pressed="true"] { font-weight: 650; color: var(--primary); }
 .guardian-child-options bdi { min-inline-size: 0; overflow-wrap: anywhere; }
 .guardian-child-identity { background: var(--card); border: 1px solid var(--rule); border-radius: 18px; padding: 12px 16px; margin-block: 0 16px; }
+
+/* Approved compact Start updates and the new-conversation action. */
+.home-updates{display:grid;gap:8px;min-width:0;}
+.home-updates-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+.home-updates-heading h2{margin:0;}
+.home-updates-heading a{min-height:44px;display:inline-flex;align-items:center;color:var(--primary);}
+.home-updates-list{background:var(--surface);border-radius:16px;padding:0 12px;}
+.home-updates-list article{padding-block:12px;overflow-wrap:anywhere;}
+.home-updates-list article+article{border-block-start:1px solid var(--line);}
+.home-updates-list p{margin:4px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.comms-hub .final-new-chat{border-radius:50%;background:var(--primary);color:var(--surface);}

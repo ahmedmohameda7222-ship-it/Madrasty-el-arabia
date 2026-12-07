@@ -117,6 +117,7 @@ internal sealed interface WorkspacePage {
     data object Security : WorkspacePage
     data class Credential(val action:String):WorkspacePage
     data object Directory : WorkspacePage
+    data object Updates : WorkspacePage
     data class Thread(val id:String) : WorkspacePage
     data object MessageReports : WorkspacePage
     data object Bank : WorkspacePage
@@ -399,6 +400,14 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         is WorkspacePage.Credential -> SecurityScreen(model,session,page.action,state::back)
         WorkspacePage.Directory -> DirectoryScreen(model,state::openThread,state::openThreadWithDraft,state::back)
         is WorkspacePage.Thread -> ThreadScreen(model,page.id,state.chatDrafts,state::openReportSource,state::back)
+        WorkspacePage.Updates -> {
+            BackHandler(onBack=state::back)
+            Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                TextButton(onClick=state::back){Text(stringResource(R.string.back))}
+                Text(stringResource(R.string.comms_feed),style=MaterialTheme.typography.headlineMedium)
+                CommunicationFeed(model,session.actor.persona,{state.open(WorkspacePage.Broadcasts())},{state.open(WorkspacePage.Publication(PublicationSection.News,managed=true))},{state.open(WorkspacePage.Publication(PublicationSection.News,create=true))})
+            }
+        }
         WorkspacePage.MessageReports -> ReportQueue(model,state::back)
         WorkspacePage.Bank -> BankSettings(model,state::back)
         is WorkspacePage.FeeSettings -> FeeSettings(model,page.student,state::back,if(rights.bank)({state.open(WorkspacePage.Bank)})else null)
@@ -478,10 +487,10 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
 
 @Composable
 private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:SchoolNavigation,rights:SchoolRights){
-    val inboxActive=state.tab==SchoolTab.Messages&&state.communicationSection=="chat"
+    val inboxActive=state.tab==SchoolTab.Messages
     SchoolShell(session.actor,state.tab,state::choose,mayManageStudents=rights.students,scrollContent=!inboxActive && state.tab != SchoolTab.Attendance,unreadMessages=ChatUnreadCount(model),profileAction={state.open(WorkspacePage.Profile)},
         floatingAction={if(inboxActive)FloatingActionButton(onClick={state.open(WorkspacePage.Directory)}){
-            Icon(painterResource(R.drawable.ic_comms_compose),contentDescription=stringResource(R.string.comms_new_message))
+            Icon(painterResource(R.drawable.ic_comms_add),contentDescription=stringResource(R.string.comms_new_message))
         }},notificationAction={
         NotificationAction(model){state.open(WorkspacePage.Notifications())}
     }){tab->
@@ -508,6 +517,7 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                 openProfile={state.child=it;state.tab=SchoolTab.Children},
                 openAttendance={classId,date->state.attendanceClass=classId;state.attendanceDate=date;state.tab=SchoolTab.Attendance},
                 openSchedule={state.open(WorkspacePage.Timetable(it))},
+                 openUpdates={state.open(WorkspacePage.Updates)},
             )
             SchoolTab.Attendance -> DailySheetScreen(model,initialClass=state.attendanceClass,initialDate=state.attendanceDate,
                 openOffline={state.open(WorkspacePage.OfflineAttendance)},openHistory={classId,rowId->
@@ -529,17 +539,7 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
             }
             SchoolTab.Calendar -> SchoolPublicationScreen(model,PublicationSection.Events,null,{state.choose(SchoolTab.Home)},embedded=true)
             SchoolTab.More -> if(session.actor.persona==Persona.Guardian)AccountPreferencesContent(model) else SchoolSettings(model,session,state,rights)
-            SchoolTab.Messages -> {
-                TabRow(selectedTabIndex=if(state.communicationSection=="feed")1 else 0){
-                    for((section,label) in listOf("chat" to R.string.comms_chats,"feed" to R.string.comms_feed)){
-                        Tab(selected=state.communicationSection==section,onClick={state.communicationSection=section},text={Text(stringResource(label))})
-                    }
-                }
-                when(state.communicationSection){
-                    "feed"->CommunicationFeed(model,session.actor.persona,{state.open(WorkspacePage.Broadcasts())},{state.open(WorkspacePage.Publication(PublicationSection.News,managed=true))},{state.open(WorkspacePage.Publication(PublicationSection.News,create=true))})
-                    else->ThreadInbox(model,state.inbox,state::openThread)
-                }
-            }
+            SchoolTab.Messages -> ThreadInbox(model,state.inbox,state::openThread)
         }
     }
 }

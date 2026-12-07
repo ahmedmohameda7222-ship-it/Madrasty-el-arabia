@@ -3,7 +3,7 @@ export type BackContext = {
   guardianFallback?: boolean;
   child?: string;
   schoolClass?: { year: string; id: string };
-  communication?: "chat" | "feed" | "calendar";
+  communication?: "chat" | "feed" | "calendar" | "home";
 };
 
 export function contextualBack(context: BackContext, search: Pick<URLSearchParams, "get">) {
@@ -11,6 +11,8 @@ export function contextualBack(context: BackContext, search: Pick<URLSearchParam
   const base=`/${locale}/school`;
   if(child)return {kind:"child" as const,href:`${base}/children?child=${child}`};
   if(search.get("returnFamily")==="1")return {kind:"family" as const,href:`${base}/children`};
+  if(communication==="home")return {kind:"home" as const,href:`${base}/home`};
+  if(communication==="feed")return {kind:"updates" as const,href:`${base}/more/updates`};
   if(communication) {
     const params=new URLSearchParams();
     if(communication==="calendar") {

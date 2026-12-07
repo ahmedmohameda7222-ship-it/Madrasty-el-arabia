@@ -99,10 +99,10 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
     ? {year,id:classId} : undefined;
   const destinations: Destination[] = ["home", "messages", "calendar", "more"];
   if (actor.persona !== "admin" || mayManageStudents) destinations.splice(1,0,roleTab[actor.persona]);
-  const commSection=pathname===`/${locale}/directory`?"chat":[`${root}/more/news`,`${root}/more/broadcasts`].includes(pathname)?"feed":undefined;
+  const commSection=pathname===`/${locale}/directory`?"chat":pathname===`${root}/more/updates`?"home":[`${root}/more/news`,`${root}/more/broadcasts`].includes(pathname)?"feed":undefined;
   const showBack = onProfile || showMoreBack || Boolean(returnChild && pathname.startsWith(`${root}/children/`));
   const compactBack = actor.persona !== "admin" && pathname !== `/${locale}/directory` && showBack;
-  const active = commSection?"messages":destinations.find((tab) => pathname.startsWith(`${root}/${tab}/`) || pathname === `${root}/${tab}`) ?? (pathname.includes("/account/") || pathname.endsWith("/directory") ? "more" : "home");
+  const active = commSection==="home"||commSection==="feed"?"home":commSection?"messages":destinations.find((tab) => pathname.startsWith(`${root}/${tab}/`) || pathname === `${root}/${tab}`) ?? (pathname.includes("/account/") || pathname.endsWith("/directory") ? "more" : "home");
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;

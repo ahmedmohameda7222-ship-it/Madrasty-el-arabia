@@ -9,6 +9,7 @@ import { useAccountScope, useGuardianSelection } from "@/ui/AccountScope";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 import { RoleHero } from "@/ui/RoleHero";
 import { GuardianChildMenu } from "./GuardianChildMenu";
+import { HomeUpdates } from "../comms/HomeUpdates";
 import { Icon } from "@/ui/Icon";
 import { AdminWork } from "./WorkQueues";
 import { minutes, TimetableRead, useTimetableRead } from "./timetable/shared";
@@ -60,6 +61,7 @@ function TeacherHome({locale}:{locale:Locale}){
         </Link>
       </li>)}</ul>
     </section>}</TimetableRead>
+    <HomeUpdates locale={locale} refresh={refresh}/>
   </>;
 }
 
@@ -81,6 +83,7 @@ function GuardianHome({locale}:{locale:Locale}){
       <RoleHero persona="guardian" title={child.displayName} detail={classroom??text.children}
         titleContent={<GuardianChildMenu locale={locale} choices={rows} selected={child} onSelect={rememberChild}/>}
         action={{href:`${base}/children?child=${child.id}`,label:text.profile}} />
+      <HomeUpdates locale={locale} refresh={refresh}/>
       <section aria-label={`${text.today} · ${child.displayName}`}>
         <TodayLessons key={child.id} locale={locale} refresh={refresh} child={child.id}/>
       </section>

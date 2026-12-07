@@ -9,15 +9,12 @@ import {useAccountScope} from "@/ui/AccountScope";
 import {ThreadInbox} from "./ThreadInbox";
 const records=communicationFeedEntry.array();
 export function CommunicationHub({locale,section,thread}:{locale:Locale;section?:string;thread?:string}){
-  const ar=locale==="ar",root=`/${locale}/school/messages`;
-  const active=thread?"chat":section==="feed"?"feed":"chat";
-  const tabs=[["chat",ar?"المحادثات":"Chats"],["feed",ar?"المستجدات":"Aktuelles"]];
-  return <div className="comms-hub" data-chat-open={!!thread}>{!thread&&<header className="comms-hub-heading"><h1>{ar?"التواصل":"Kontakt"}</h1>{active==="chat"&&<Link className="comms-icon-button comms-compose-action" href={`/${locale}/directory`} aria-label={ar?"رسالة جديدة":"Neue Nachricht"}><Icon name="compose"/></Link>}</header>}
-    {!thread&&<nav className="comms-segments comms-hub-tabs" aria-label={ar?"أقسام التواصل":"Kontaktbereiche"}>{tabs.map(([key,label])=><Link className="plain-button" key={key} aria-current={active===key?"page":undefined} href={`${root}?section=${key}`}>{label}</Link>)}</nav>}
-    {active==="chat"?<ThreadInbox locale={locale} thread={thread}/>:<CommunicationFeed locale={locale}/>}
+  const ar=locale==="ar";
+  return <div className="comms-hub" data-chat-open={!!thread}>{!thread&&<header className="comms-hub-heading"><h1>{ar?"التواصل":"Kontakt"}</h1><Link className="comms-icon-button comms-compose-action final-new-chat" href={`/${locale}/directory`} aria-label={ar?"رسالة جديدة":"Neue Nachricht"}><Icon name="plus"/></Link></header>}
+    <ThreadInbox locale={locale} thread={thread}/>
   </div>;
 }
-function CommunicationFeed({locale}:{locale:Locale}){
+export function CommunicationFeed({locale}:{locale:Locale}){
   const ar=locale==="ar",actor=useAccountScope(),[filter,setFilter]=useState<"all"|"announcement"|"news">("all"),[refresh,setRefresh]=useState(0);
   const page=useAcademicPage(`/comms/feed?limit=25&locale=${locale}&filter=${filter}`,records,refresh);
   const options=useTimetableRead(actor.persona==="guardian"?null:"/school/publishing-options",publishingOptions);
@@ -29,9 +26,9 @@ function CommunicationFeed({locale}:{locale:Locale}){
     </div>
     <div className="comms-feed-toolbar"><h2>{ar?"المستجدات":"Aktuelles"}</h2>
       {write&&<details className="comms-publish-menu"><summary className="comms-icon-button" aria-label={ar?"نشر وإدارة":"Veröffentlichen & verwalten"}><Icon name="plus"/></summary><div className="comms-publish-menu-items">
-        <Link href={`/${locale}/school/more/news?create=1&from=hub`}>{ar?"خبر جديد":"Neue Neuigkeit"}</Link>
-        <Link href={`/${locale}/school/more/broadcasts?from=hub`}>{ar?"الإعلانات":"Mitteilungen"}</Link>
-        <Link href={`/${locale}/school/more/news?view=managed&from=hub`}>{ar?"إدارة الأخبار والمسودات":"Neuigkeiten und Entwürfe"}</Link>
+        <Link href={`/${locale}/school/more/news?create=1&from=updates`}>{ar?"خبر جديد":"Neue Neuigkeit"}</Link>
+        <Link href={`/${locale}/school/more/broadcasts?from=updates`}>{ar?"الإعلانات":"Mitteilungen"}</Link>
+        <Link href={`/${locale}/school/more/news?view=managed&from=updates`}>{ar?"إدارة الأخبار والمسودات":"Neuigkeiten und Entwürfe"}</Link>
       </div></details>}
       <button type="button" className="comms-icon-button" aria-label={ar?"تحديث":"Aktualisieren"} onClick={()=>setRefresh(n=>n+1)}><Icon name="retry"/></button>
     </div>

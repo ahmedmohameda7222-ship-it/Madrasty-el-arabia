@@ -9,7 +9,7 @@ test("explicit child profile context takes precedence over communication destina
 });
 test("communication deep links without child context still return to their own destination",()=>{
   assert.deepEqual(contextualBack({locale:"ar",communication:"feed"},new URLSearchParams("returnChild=untrusted")),{
-    kind:"communication",href:"/ar/school/messages?section=feed",
+    kind:"updates",href:"/ar/school/more/updates",
   });
   assert.deepEqual(contextualBack({locale:"de",communication:"calendar"},new URLSearchParams("month=2026-12&day=2026-12-05&classId=class-one&view=class&item=discard")),{
     kind:"calendar",href:"/de/school/calendar?month=2026-12&day=2026-12-05&classId=class-one&view=class",
@@ -30,4 +30,9 @@ test("family finance returns to unfiltered children and profile returns are rest
 
 test("profile back preserves family selection without accepting credential queries",()=>{
  assert.equal(profileReturn("de","/ar/school/more/families?family=f&studentQuery=Ali&token=secret"),"/de/school/more/families?family=f&studentQuery=Ali");
+});
+
+test("updates return to Start without losing child precedence",()=>{
+  assert.deepEqual(contextualBack({locale:"de",communication:"home"},new URLSearchParams()),{kind:"home",href:"/de/school/home"});
+  assert.deepEqual(contextualBack({locale:"de",communication:"home",child:"child-one"},new URLSearchParams()),{kind:"child",href:"/de/school/children?child=child-one"});
 });

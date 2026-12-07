@@ -32,6 +32,7 @@ export default async function SchoolPage({ params, searchParams }: {
 
   const specific = { admin: "students", teacher: "attendance", guardian: "children" } as const;
   if (!["home", "messages", "calendar", "more", specific[session.activePersona]].includes(tab)) notFound();
+  if (tab==="messages" && search.section==="feed" && !search.thread) redirect(`/${locale}/school/more/updates`);
   if (tab==="messages" && search.section==="calendar" && !search.thread) {
     const query=new URLSearchParams();
     for (const key of ["month","day","classId","view","item","add"] as const) { const value=search[key]; if(typeof value==="string"&&value)query.set(key,value); }

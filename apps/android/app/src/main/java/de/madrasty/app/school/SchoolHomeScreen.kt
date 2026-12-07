@@ -114,6 +114,7 @@ fun SchoolHomeScreen(
     openProfile: (String) -> Unit,
     openAttendance: (String, String?) -> Unit,
     openSchedule: (String?) -> Unit,
+    openUpdates: () -> Unit = openNews,
 ) {
     val locales = LocalConfiguration.current.locales
     val language = locales[0].language
@@ -121,9 +122,9 @@ fun SchoolHomeScreen(
     ProfileGreeting(model,refresh)
     when (persona) {
         Persona.Admin -> AdminHome(model,workDate,changeWorkDate,openQueue,openDirectory,openSetup,
-            openMore,addGuardian,openEvents,openNews,openIssue,openAnnouncement,language,refresh,openTasks,openFinance,openAttendanceReview,openOwnProfile,{openSchedule(null)},openNewsItem,openEventItem,createEvent)
-        Persona.Teacher -> TeacherHome(model,openAttendance,openSchedule,language,refresh)
-        Persona.Guardian -> GuardianHome(model,child,pickChild,openProfile,openSchedule,language,refresh)
+            openMore,addGuardian,openEvents,openUpdates,openIssue,openAnnouncement,language,refresh,openTasks,openFinance,openAttendanceReview,openOwnProfile,{openSchedule(null)},openNewsItem,openEventItem,createEvent)
+        Persona.Teacher -> { TeacherHome(model,openAttendance,openSchedule,language,refresh); HomeUpdates(model,language,refresh,openUpdates) }
+        Persona.Guardian -> GuardianHome(model,child,pickChild,openProfile,openSchedule,language,refresh,openUpdates)
     }
 }
 
@@ -251,22 +252,9 @@ private fun AdminHome(
                 }
             }
         }
-        Text(stringResource(R.string.admin_start_news),style=MaterialTheme.typography.titleMedium)
-        val recent=scheduleRead("/news?limit=3",refresh,model::records)
+        HomeUpdates(model,language,refresh,news)
         val upcoming=scheduleRead("/events?month="+today.take(7)+"&limit=60",refresh,model::records)
         DashboardPanel{
-            AsyncSurface(recent){rows->
-                rows.take(3).forEach{item->
-                    val copies=item.getJSONObject("copy")
-                    val title=(copies.optJSONObject(language)?:copies.optJSONObject(item.getString("sourceLocale")))?.optString("title").orEmpty()
-                    TextButton(onClick={openNewsItem(item.getString("id"))}){
-                        Column(Modifier.fillMaxWidth()){
-                            Text(isolate(title));Text(stringResource(R.string.school_news),style=MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                    HorizontalDivider()
-                }
-            }
             AsyncSurface(upcoming){rows->
                 rows.filter{item->
                     val timing=item.optJSONObject("timing")
@@ -285,7 +273,6 @@ private fun AdminHome(
                 }
             }
             Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                TextButton(onClick=news){Text(stringResource(R.string.school_news))}
                 TextButton(onClick=events){Text(stringResource(R.string.school_events))}
             }
         }
@@ -379,7 +366,7 @@ private fun TeacherHome(model: IdentityViewModel, attendance: (String,String?)->
 @Composable
 private fun GuardianHome(
     model:IdentityViewModel, chosen:String?, pick:(String)->Unit, profile:(String)->Unit,
-    schedule:(String?)->Unit, language:String, refresh:Int,
+    schedule:(String?)->Unit, language:String, refresh:Int, openUpdates:()->Unit,
 ) {
     val children = scheduleRead("/me/children?limit=100",refresh,model::records)
     AsyncSurface(children) { rows ->
@@ -392,6 +379,7 @@ private fun GuardianHome(
             val detail = classroom?.getString(if (language == "de") "nameDe" else "nameAr") ?: stringResource(R.string.nav_children)
             val choices = rows.map { ScopeOption(it.getString("id"),it.getString("displayName")) }
             GuardianRoleHero(child.getString("displayName"),detail,stringResource(R.string.home_child_action),choices,id,pick) { profile(id) }
+            HomeUpdates(model,language,refresh,openUpdates)
             androidx.compose.runtime.key(id) { HomeSchedule(model,id,schedule,language,refresh) }
         }
     }
@@ -515,4 +503,23 @@ private fun foregroundVersion(): Int {
         onDispose { lifecycle.removeObserver(observer) }
     }
     return version
+}
+
+@Composable
+private fun HomeUpdates(model:IdentityViewModel,language:String,refresh:Int,open:()->Unit){
+    val records=scheduleRead("/comms/feed?limit=2&locale="+(if(language=="de")"de" else "ar")+"&filter=all",refresh,model::records)
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+        Text(stringResource(R.string.comms_feed),style=MaterialTheme.typography.titleMedium)
+        TextButton(onClick=open){Text(if(language=="de")"Alle ansehen" else "عرض الكل")}
+    }
+    AsyncSurface(records){rows->
+        if(rows.isEmpty())Text(if(language=="de")"Keine aktuellen Einträge." else "لا توجد مستجدات حاليًا.",style=MaterialTheme.typography.bodySmall)
+        else DashboardPanel{
+            rows.take(2).forEachIndexed{index,item->
+                if(index>0)HorizontalDivider()
+                Text(isolate(item.getString("title")),style=MaterialTheme.typography.titleMedium)
+                Text(isolate(item.getString("body")),maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,style=MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
 }
