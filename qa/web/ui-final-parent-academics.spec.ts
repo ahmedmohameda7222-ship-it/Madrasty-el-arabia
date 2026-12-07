@@ -45,6 +45,10 @@ test("populated parent academic screens preserve actual results and dated rooms"
       await expect(subject).toContainText("QA_CURRICULUM");
       await capture(page,"curriculum-de-dark-320");
       await subject.click();
+      await expect(page.getByRole("heading",{name:"QA-Fall Fiqh",exact:true})).toBeVisible();
+      await expect(page.locator("main")).toContainText("QA_CURRICULUM");
+      await page.getByRole("button",{name:"Zurück zum Unterricht",exact:true}).click();
+      await page.locator(".reference-curriculum-group").filter({has:subject}).getByRole("button",{name:"Unterrichtsverlauf",exact:true}).click();
       const lesson=page.getByRole("button",{name:/QA-Fall Fiqh/});
       await expect(lesson).toContainText("QA_CURRICULUM");
       await lesson.click();
@@ -69,6 +73,8 @@ test("populated parent academic screens preserve actual results and dated rooms"
       const late=page.locator(".attendance-summary-counts").getByRole("button",{name:/Verspätet/});
       await expect(late).toContainText("1",{timeout:30000});
       await expect(page.locator(".attendance-ring strong")).toHaveText(new Intl.NumberFormat("de-DE",{style:"percent"}).format(1));
+      const labelFits=async(selector:string)=>expect(await page.locator(selector).evaluate(el=>el.getBoundingClientRect().height/parseFloat(getComputedStyle(el).lineHeight))).toBeLessThanOrEqual(1.15);
+      await labelFits(".attendance-period-row>span");
       await capture(page,"attendance-de-dark-320");
       await late.click();
       await expect(late).toHaveAttribute("aria-pressed","true");
@@ -132,6 +138,7 @@ test("populated parent academic screens preserve actual results and dated rooms"
       await row("Entschuldigt abwesend",number.format(data.attendance.absent_excused));
       await row("Unterrichtstag abgesagt",number.format(data.attendance.cancelled));
       await row("Anwesenheit",data.attendance.days?new Intl.NumberFormat("de-DE",{style:"percent",maximumFractionDigits:0}).format((data.attendance.present+data.attendance.late)/data.attendance.days):"—");
+      await labelFits(".reference-report-filters .reference-report-row>span");
       await capture(page,"report-collapsed-de-dark-320");
       expect(data.groups.length).toBeGreaterThan(0);
       for(const group of data.groups){
