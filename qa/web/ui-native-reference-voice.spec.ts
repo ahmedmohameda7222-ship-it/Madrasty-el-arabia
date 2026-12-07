@@ -9,7 +9,8 @@ import {localOrigin,performanceProduction} from "../support/target";
 test("controlled microphone PCM preview pauses, resumes, plays and discards",async({browser},info)=>{
   test.setTimeout(180000);
   const httpsDelivery=!!process.env.QA_NATIVE_VOICE_BROWSER;
-  const origin=httpsDelivery?"https://127.0.0.1:4301":localOrigin;
+  // Direct local dev origin preserves Next HMR transport; signed Storage remains real HTTPS.
+  const origin=localOrigin;
   const school=schoolFixtures();
   try{
     await school.seed();
@@ -25,7 +26,7 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
     const id=opened.payload.data.threadId;
     const context=await browser.newContext({...devices["iPhone 13"],viewport:{width:393,height:852},deviceScaleFactor:1,baseURL:origin,colorScheme:"light"});
     try{
-      await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:origin,httpOnly:true,secure:performanceProduction||httpsDelivery,sameSite:"Lax"}]);
+      await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:origin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
       const page=await context.newPage();
       let recipientToken:string|undefined;
       const root="/threads/"+id;
@@ -110,7 +111,9 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
         await expect(recorder).toHaveAttribute("data-recording-state","paused");
         const sentPcm=await pcm();
         expect(sentPcm.nonzero).toBeGreaterThan(0);
+        const signedPut=page.waitForResponse(response=>{const target=new URL(response.url());return target.origin==="https://127.0.0.1:55425"&&target.pathname.includes("/storage/v1/object/upload/sign/")&&response.request().method()==="PUT"&&response.ok();},{timeout:60000});
         await recorder.getByRole("button",{name:"Aufnahme senden",exact:true}).click();
+        await signedPut;
         let delivered:ReturnType<typeof chatMessage.parse>|undefined;
         await expect.poll(async()=>{
           const rows=chatMessage.array().parse((await fixtureApi(apiSchool,root+"/messages?mediaOnly=true&limit=100",{token,persona:"guardian"})).payload.data);
@@ -126,7 +129,7 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
         await expect.poll(()=>page.evaluate(()=>Reflect.get(window,"__qaControlledMic"))).toEqual({opened:2,stopped:2});
         const receiver=await browser.newContext({...devices["iPhone 13"],viewport:{width:393,height:852},deviceScaleFactor:1,baseURL:origin,colorScheme:"dark"});
         try{
-          await receiver.addCookies([{name:"madrasty-session",value:recipientToken,url:origin,httpOnly:true,secure:true,sameSite:"Lax"}]);
+          await receiver.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:recipientToken,url:origin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
           const received=await receiver.newPage();
           const rows=chatMessage.array().parse((await fixtureApi(apiSchool,root+"/messages?mediaOnly=true&limit=100",{token:recipientToken,persona:"teacher"})).payload.data);
           const copy=rows.filter(row=>row.id===sent.id);
