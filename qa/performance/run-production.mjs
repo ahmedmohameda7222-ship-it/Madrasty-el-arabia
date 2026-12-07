@@ -110,10 +110,14 @@ try{
     // Real production-mode account acceptance is additional, never a
     // replacement for the development suite or the baseline benchmarks.
     if(process.env.QA_UNIFIED_PROFILE_ACCEPTANCE==="1"){
+      const failures=[];
       for(const browser of ["chromium","webkit"]){
-        await run("pnpm",["qa:web","--project="+browser,"ui-account-profile.spec.ts","--grep","header opens read-only own profile|server rendered profile never offers|guardian edits the selected second child"]);
+        try{
+          await run("pnpm",["qa:web","--project="+browser,"ui-account-profile.spec.ts","--grep","header opens read-only own profile|server rendered profile never offers|guardian edits the selected second child"]);
+        }catch(error){failures.push(new Error(browser+" production profile acceptance failed",{cause:error}));}
       }
       verifyApplicationTls();
+      if(failures.length)throw new AggregateError(failures,"Production profile acceptance failed");
     }
   }
 }finally{

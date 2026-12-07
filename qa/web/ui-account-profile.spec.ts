@@ -66,10 +66,26 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
    await expect(main.locator('input:not([type="hidden"])')).toHaveCount(0);
    await main.getByRole("button",{name:"Bearbeiten",exact:true}).first().click();
    await phone.fill(changed);
-   await main.getByRole("button",{name:"Speichern",exact:true}).click();
-   await expect(phone).toHaveCount(0);
+   const name=main.locator('input[name="name"]');
+   const originalName=await name.inputValue();
    const getOwn=async()=> (await fixtureApi(school,"/account/profile",{token,persona})).payload.data;
-   expect((await getOwn())[persona==="guardian"?"guardian":"staff"].phone).toBe(changed);
+   const save=main.getByRole("button",{name:"Speichern",exact:true});
+   // The isolated production root administrator need not have an existing
+   // personal record. Exercise required-name validation before completing it.
+   if(!originalName.trim()){
+    expect(persona).toBe("admin");
+    const before=await getOwn();
+    await save.click();
+    expect(await name.evaluate((input:HTMLInputElement)=>input.validity.valueMissing)).toBe(true);
+    await expect(phone).toHaveValue(changed);
+    expect(await getOwn()).toEqual(before);
+    await name.fill("QA Administrator");
+   }
+   await save.click();
+   await expect(phone).toHaveCount(0);
+   const saved=await getOwn();
+   expect(saved[persona==="guardian"?"guardian":"staff"].phone).toBe(changed);
+   expect(saved.displayName).toBe(originalName.trim()||"QA Administrator");
    await page.reload();
    await expect(main.getByText(changed,{exact:true})).toBeVisible();
    await main.getByRole("button",{name:"Bearbeiten",exact:true}).first().click();
