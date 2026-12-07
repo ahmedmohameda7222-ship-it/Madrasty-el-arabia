@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -62,6 +64,7 @@ import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.ui.isolate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -316,7 +319,8 @@ private fun ChatMediaPreview(kind:ChatMediaKind,bytes:ByteArray){
 
 private class VoicePlayer {
     var device:MediaPlayer?=null
-    fun stop(){device?.release();device=null}
+    var prepared=false
+    fun stop(){val old=device;device=null;prepared=false;old?.release()}
 }
 
 @Composable
@@ -326,10 +330,21 @@ private fun VoicePreview(bytes:ByteArray){
     LaunchedEffect(bytes){waveform=withContext(Dispatchers.Default){voiceWaveform(bytes)}}
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     var playing by remember(bytes){mutableStateOf(false)}
+    var positionMs by remember(bytes){mutableIntStateOf(0)}
+    var seeking by remember(bytes){mutableStateOf(false)}
+    val durationMs=(waveform?.duration?.times(1000)?.toInt()?:0).coerceAtLeast(0)
+    LaunchedEffect(player,playing,seeking){
+        while(playing&&!seeking){
+            if(player.prepared)player.device?.let{device->
+                runCatching{device.currentPosition}.getOrNull()?.let{positionMs=it}
+            }
+            delay(100)
+        }
+    }
     var failed by remember(bytes){mutableStateOf(false)}
     DisposableEffect(player,lifecycle){
         val observer=LifecycleEventObserver{_,event->
-            if(event==Lifecycle.Event.ON_STOP){player.stop();playing=false}
+            if(event==Lifecycle.Event.ON_STOP){player.stop();playing=false;seeking=false;positionMs=0}
         }
         lifecycle.addObserver(observer)
         onDispose{lifecycle.removeObserver(observer);player.stop()}
@@ -341,13 +356,30 @@ private fun VoicePreview(bytes:ByteArray){
             wave.bars.forEachIndexed{index,level->
                 val h=maxOf(2.dp.toPx(),level*size.height*.9f)
                 val x=(index+.5f)*step
-                drawLine(color,Offset(x,(size.height-h)/2),Offset(x,(size.height+h)/2),strokeWidth=minOf(3.dp.toPx(),step*.65f),cap=StrokeCap.Round)
+                drawLine(if(index.toFloat()/wave.bars.size<positionMs.toFloat()/durationMs.coerceAtLeast(1))color else color.copy(alpha=.45f),Offset(x,(size.height-h)/2),Offset(x,(size.height+h)/2),strokeWidth=minOf(3.dp.toPx(),step*.65f),cap=StrokeCap.Round)
             }
         }
-        Text(isolate(voiceTime(wave.duration)),style=MaterialTheme.typography.labelSmall)
+        if(durationMs>0){
+            Slider(
+                value=positionMs.toFloat().coerceIn(0f,durationMs.toFloat())/durationMs,
+                onValueChange={fraction->
+                    seeking=true
+                    positionMs=(fraction*durationMs).toInt().coerceIn(0,durationMs)
+                },
+                onValueChangeFinished={
+                    if(player.prepared)player.device?.let{device->
+                        runCatching{device.seekTo(positionMs)}
+                            .onFailure{player.stop();playing=false;failed=true}
+                    }
+                    seeking=false
+                },
+                modifier=Modifier.fillMaxWidth().testTag("voice-preview-seek"),
+            )
+        }
+        Text(isolate(voiceTime(positionMs/1000.0)+" / "+voiceTime(wave.duration)),style=MaterialTheme.typography.labelSmall)
     }
     TextButton(onClick={
-        if(playing){player.stop();playing=false}
+        if(playing){player.stop();playing=false;seeking=false;positionMs=0}
         else{
             failed=false
             try{
@@ -364,8 +396,16 @@ private fun VoicePreview(bytes:ByteArray){
                     override fun getSize()=bytes.size.toLong()
                     override fun close()=Unit
                 })
-                device.setOnPreparedListener{if(player.device===it)it.start()}
-                device.setOnCompletionListener{if(player.device===it){player.stop();playing=false}}
+                device.setOnPreparedListener{
+                    if(player.device===it){
+                        player.prepared=true
+                        try{
+                            if(positionMs>0)it.seekTo(positionMs.coerceAtMost(it.duration.coerceAtLeast(0)))
+                            it.start()
+                        }catch(_:Exception){player.stop();playing=false;failed=true}
+                    }
+                }
+                device.setOnCompletionListener{if(player.device===it){player.stop();playing=false;seeking=false;positionMs=0}}
                 device.setOnErrorListener{failedPlayer,_,_->
                     if(player.device===failedPlayer){player.stop();playing=false;failed=true}
                     true

@@ -404,7 +404,7 @@ internal fun ChatMessageItem(
     var copyFailed by remember(message.getString("id")){mutableStateOf(false)}
     Row(Modifier.fillMaxWidth().bringIntoViewRequester(location),horizontalArrangement=if(own)Arrangement.End else Arrangement.Start){
     CommunicationBubble(own){
-    if(!own)Text(chatAuthor(message),style=MaterialTheme.typography.labelMedium)
+    if(!own&&(thread.optString("kind")!="direct"||message.optString("source")=="system"))Text(chatAuthor(message),style=MaterialTheme.typography.labelMedium)
     message.optJSONObject("reply")?.let{quote->
         TextButton(onClick={jump(quote)}){
             Text(stringResource(R.string.chat_quoted)+" · "+chatAuthor(quote)+
@@ -456,9 +456,9 @@ internal fun ChatMessageItem(
 
 @Composable
 internal fun CommunicationBubble(own:Boolean,content:@Composable ()->Unit){
-    Surface(modifier=Modifier.widthIn(max=320.dp),shape=RoundedCornerShape(18.dp),
+    Surface(modifier=Modifier.widthIn(max=320.dp),shape=RoundedCornerShape(14.dp),
         color=if(own)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant){
-        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){content()}
+        Column(Modifier.padding(horizontal=10.dp,vertical=6.dp),verticalArrangement=Arrangement.spacedBy(2.dp)){content()}
     }
 }
 

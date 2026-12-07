@@ -11,6 +11,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -983,6 +985,14 @@ class AuthenticatedJourneyTest {
                 throw problem
             }
             captureProfile("teacher-de-dark-voice-received")
+            val seek=compose.onNodeWithTag("voice-preview-seek")
+            compose.waitUntil(30_000){compose.onAllNodesWithTag("voice-preview-seek").fetchSemanticsNodes().size==1}
+            seek.assertIsDisplayed().performSemanticsAction(SemanticsActions.SetProgress){it(0.25f)}
+            compose.waitUntil(5_000){
+                val range=seek.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
+                range.current in 0.23f..0.27f
+            }
+            captureProfile("teacher-de-dark-voice-seek")
             clickText("Audio abspielen")
             textNode("Audio stoppen").assertIsDisplayed()
             textNode("Audio abspielen").assertIsDisplayed() // completion, not a stubbed player
