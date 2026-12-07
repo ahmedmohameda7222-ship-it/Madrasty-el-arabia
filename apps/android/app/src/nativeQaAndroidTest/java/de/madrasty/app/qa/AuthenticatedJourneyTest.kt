@@ -706,6 +706,7 @@ class AuthenticatedJourneyTest {
     @Test fun nativeCalendarDraftExitAndPublicationPersistAcrossRoles(){
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
+        lateinit var contentView:android.view.View
         val classroom=fixture.getJSONObject("attendance").getString("classId")
         val title="Native QA Elternabend "+classroom.take(8)
         val discarded="Native QA unsaved "+classroom.take(8)
@@ -737,6 +738,8 @@ class AuthenticatedJourneyTest {
         fun field(label:String)=compose.onNode(hasSetTextAction() and hasText(label,substring=false))
         try{
             compose.setContent {
+                val view=androidx.compose.ui.platform.LocalView.current
+                androidx.compose.runtime.SideEffect{contentView=view}
                 InterfaceLanguageProvider("de",{}) {
                     SchoolTheme(darkMode=false) {
                         Surface {
@@ -762,8 +765,20 @@ class AuthenticatedJourneyTest {
             click("Weiter bearbeiten",dialog=true)
             field("Titel").assertTextContains(discarded)
             // The real Android Back action must use the same guard as the header.
-            androidx.test.espresso.Espresso.closeSoftKeyboard()
-            androidx.test.espresso.Espresso.pressBack()
+            // Wait for the dismissed modal's actual window focus to return. Espresso's
+            // closeSoftKeyboard root picker can select the previous dialog root.
+            compose.waitUntil(30_000){compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty()}
+            if(android.os.Build.VERSION.SDK_INT>=30){
+                compose.runOnIdle{contentView.windowInsetsController?.hide(android.view.WindowInsets.Type.ime())}
+                compose.waitUntil(30_000){
+                    var ready=false
+                    instrumentation.runOnMainSync{
+                        ready=contentView.hasWindowFocus()&&contentView.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime())==false
+                    }
+                    ready
+                }
+            }else androidx.test.espresso.Espresso.closeSoftKeyboard()
+            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
             waitForText("Ungespeicherte Änderungen verwerfen?")
             click("Änderungen verwerfen",dialog=true)
             waitForText("Neue Veranstaltung")
