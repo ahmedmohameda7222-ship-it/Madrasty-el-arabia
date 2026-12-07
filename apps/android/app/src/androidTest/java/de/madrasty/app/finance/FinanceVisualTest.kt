@@ -75,7 +75,9 @@ class FinanceVisualTest {
         compose.onNode(hasClickAction() and hasText(Month.DECEMBER.getDisplayName(TextStyle.SHORT,locale),substring=false)).assertIsDisplayed().performClick()
         compose.runOnIdle{assertTrue(chosen.value=="2026-12")}
         compose.onNode(hasClickAction() and hasText(YearMonth.of(2026,12).format(format))).assertIsDisplayed().performClick()
-        compose.onNode(hasClickAction() and hasText(allMonths,substring=false)).assertIsDisplayed().performClick()
+        val clear=compose.onNode(hasClickAction() and hasText(allMonths,substring=false))
+        compose.waitUntil(5_000){runCatching{clear.assertIsDisplayed()}.isSuccess}
+        clear.assertIsDisplayed().performClick()
         compose.runOnIdle{assertTrue(chosen.value.isEmpty())}
     }
 

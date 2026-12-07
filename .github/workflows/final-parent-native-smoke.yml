@@ -30,7 +30,7 @@ jobs:
         run: |
           chmod +x apps/android/gradlew
           ./apps/android/gradlew -p apps/android :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --stacktrace
-      - name: Three focused real Compose interaction tests
+      - name: Three focused real Compose interaction tests including reachable month reset
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35

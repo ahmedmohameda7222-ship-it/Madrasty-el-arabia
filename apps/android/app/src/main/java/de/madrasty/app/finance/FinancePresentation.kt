@@ -1,6 +1,8 @@
 package de.madrasty.app.finance
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -140,17 +142,22 @@ internal fun FinanceMonthPicker(value:String,onChange:(String)->Unit){
         }
     }
     if(open)AlertDialog(onDismissRequest={open=false},title={Text(stringResource(R.string.finance_choose_month))},text={
-        Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            TextButton(onClick={onChange("");open=false},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(stringResource(R.string.finance_all_months))}
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
                 TextButton(enabled=year>1,onClick={year--}){Text("−")}
                 Text(year.toString(),style=MaterialTheme.typography.titleLarge)
                 TextButton(enabled=year<9999,onClick={year++}){Text("+")}
             }
-            FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                Month.values().forEach{month->
-                    FilterChip(selected?.year==year&&selected.monthValue==month.value,onClick={onChange(YearMonth.of(year,month.value).toString());open=false},label={Text(month.getDisplayName(TextStyle.SHORT,locale))})
+            Column(Modifier.heightIn(max=288.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                Month.values().toList().chunked(3).forEach{months->
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                        months.forEach{month->
+                            FilterChip(selected?.year==year&&selected.monthValue==month.value,onClick={onChange(YearMonth.of(year,month.value).toString());open=false},modifier=Modifier.weight(1f),label={Text(month.getDisplayName(TextStyle.SHORT,locale),maxLines=1)})
+                        }
+                    }
                 }
             }
         }
-    },confirmButton={TextButton(onClick={onChange("");open=false}){Text(stringResource(R.string.finance_all_months))}},dismissButton={TextButton(onClick={open=false}){Text(stringResource(R.string.close))}})
+    },confirmButton={TextButton(onClick={open=false}){Text(stringResource(R.string.close))}})
 }
