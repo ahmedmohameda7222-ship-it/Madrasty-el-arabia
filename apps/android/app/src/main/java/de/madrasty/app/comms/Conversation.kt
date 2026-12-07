@@ -128,6 +128,31 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
         val pending=outgoing?:return
         if(rows.any{it.string("clientMessageId")==pending.id})clearSent(pending)
     }
+    fun send(media:String?){
+        if(outgoing?.pending==true||forbidden||!thread.optBoolean("canReply"))return
+        val sending=outgoing?.copy(pending=true)?:Outgoing(UUID.randomUUID().toString(),typed.trim(),quote?.getString("id"),media,true)
+        outgoing=sending
+        drafts.write(id,NativeChatDraft(typed,quote,sending.id,sending.takeIf{it.media==null}))
+        scope.launch{
+            try{
+                val body=JSONObject().put("clientMessageId",sending.id)
+                if(sending.body.isNotEmpty())body.put("body",sending.body)
+                sending.media?.let{body.put("attachmentIds",JSONArray(listOf(it)))}
+                sending.replyTo?.let{body.put("replyToId",it)}
+                val result=model.chatCommand("$path/messages",body,"POST",sending.id)
+                drafts.acknowledge(id,sending.id)
+                if(!forbidden){
+                    acknowledged=result
+                    if(outgoing?.id==sending.id)clearSent(sending)
+                }
+            }catch(error:CancellationException){throw error}
+            catch(error:HttpFailure){
+                if(error.denied)deny()
+                else if(outgoing?.id==sending.id){outgoing=sending.copy(pending=false);if(error.status==409)changed()}
+            }
+            catch(_:Exception){if(outgoing?.id==sending.id)outgoing=sending.copy(pending=false)}
+        }
+    }
     if(forbidden){
         AsyncSurface<Unit>(AsyncState.Forbidden()){}
         return
@@ -214,7 +239,7 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
     MediaComposer(model,id,locked=outgoing?.pending==true,consumed=consumed,initialMenuOpen=restored?.openMedia==true,onReady={
         if(attachment!=it&&outgoing?.pending!=true)outgoing=null
         attachment=it
-    },onBusy={preparing=it}){recordVoice->
+    },onBusy={preparing=it},onSendReady={send(it)}){recordVoice->
     val persona = model.session?.actor?.persona
     ChatInputField(typed, outgoing?.pending != true, persona == Persona.Guardian || persona == Persona.Teacher) {
         editDraft(it)
@@ -222,28 +247,7 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
     }
     ChatSendAction(enabled=(typed.isNotBlank()||attachment!=null)&&!preparing&&outgoing?.pending!=true,failed=failed,
         onRecord=recordVoice.takeIf{typed.isBlank()&&attachment==null&&outgoing==null&&!preparing},onClick={
-        val sending=outgoing?.copy(pending=true)?:Outgoing(UUID.randomUUID().toString(),typed.trim(),quoted?.getString("id"),attachment,true)
-        outgoing=sending
-        drafts.write(id,NativeChatDraft(typed,quote,sending.id,sending.takeIf{it.media==null}))
-        scope.launch{
-            try{
-                val body=JSONObject().put("clientMessageId",sending.id)
-                if(sending.body.isNotEmpty())body.put("body",sending.body)
-                sending.media?.let{body.put("attachmentIds",JSONArray(listOf(it)))}
-                sending.replyTo?.let{body.put("replyToId",it)}
-                val result=model.chatCommand("$path/messages",body,"POST",sending.id)
-                drafts.acknowledge(id,sending.id)
-                if(!forbidden){
-                    acknowledged=result
-                    if(outgoing?.id==sending.id)clearSent(sending)
-                }
-            }catch(error:CancellationException){throw error}
-            catch(error:HttpFailure){
-                if(error.denied)deny()
-                else if(outgoing?.id==sending.id){outgoing=sending.copy(pending=false);if(error.status==409)changed()}
-            }
-            catch(_:Exception){if(outgoing?.id==sending.id)outgoing=sending.copy(pending=false)}
-        }
+        send(attachment)
     })
     }
     }

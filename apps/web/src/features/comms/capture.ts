@@ -103,5 +103,7 @@ export function voiceCapture(onLimit:()=>void){
     try{return encodeVoice(frames,count,context.sampleRate);}
     finally{close();}
   };
-  return {start,finish,close};
+  const pause=()=>{if(!stopped){worklet?.port.postMessage("pause");stream?.getAudioTracks().forEach(track=>{track.enabled=false;});}};
+  const resume=()=>{if(!stopped){stream?.getAudioTracks().forEach(track=>{track.enabled=true;});worklet?.port.postMessage("resume");}};
+  return {start,finish,close,pause,resume,elapsedSeconds:()=>Math.floor(count/context.sampleRate)};
 }

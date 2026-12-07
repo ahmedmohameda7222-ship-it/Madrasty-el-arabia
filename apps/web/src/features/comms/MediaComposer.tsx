@@ -51,14 +51,14 @@ function uploadFile(url:string,file:Blob,signal:AbortSignal,progress:(percent:nu
   });
 }
 
-export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onBusy,initialExpanded=false,showVoiceAction=false,inputField,primaryAction}:{
+export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onBusy,onSendReady,initialExpanded=false,showVoiceAction=false,inputField,primaryAction}:{
   locale:Locale;persona:Persona;thread:string;locked:boolean;consumed:string|undefined;
   onReady:(id?:string)=>void;onBusy:(busy:boolean)=>void;initialExpanded?:boolean;
-  showVoiceAction?:boolean;inputField?:ReactNode;primaryAction?:ReactNode;
+  showVoiceAction?:boolean;inputField?:ReactNode;primaryAction?:ReactNode;onSendReady?:(id:string)=>void;
 }){
   const labels=copy[locale],root=`/threads/${thread}/uploads` as const;
   const [draft,setDraft]=useState<Draft>(),[percent,setPercent]=useState(0),[working,setWorking]=useState(false);
-  const [mic,setMic]=useState<"idle"|"starting"|"recording"|"finishing">("idle"),[elapsed,setElapsed]=useState(0);
+  const [mic,setMic]=useState<"idle"|"starting"|"recording"|"paused"|"finishing">("idle"),[elapsed,setElapsed]=useState(0);
   const [error,setError]=useState<ErrorKey>();
   const [expanded,setExpanded]=useState(initialExpanded);
   // SSR can paint the composer before its recording handlers and lifecycle are ready.
@@ -66,6 +66,7 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
   const current=useRef<Draft>(undefined),capture=useRef<ReturnType<typeof voiceCapture>>(undefined);
   const token=useRef<Token>(undefined),upload=useRef<AbortController>(undefined),generation=useRef(0);
   const finishing=useRef(false),alive=useRef(false),captureStarts=useRef(0),photoInput=useRef<HTMLInputElement>(null),cameraInput=useRef<HTMLInputElement>(null);
+  const latestSend=useRef(onSendReady);latestSend.current=onSendReady;
   const headers=()=>webHeaders(persona);
   const updateDraft=(value?:Draft)=>{current.current=value;setDraft(value);};
 
@@ -90,14 +91,16 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
   },[consumed]);
   useEffect(()=>{
     if(mic!=="recording")return;
-    const timer=window.setInterval(()=>setElapsed(Math.min(180,Math.floor((Date.now()-captureStarts.current)/1000))),250);
+    const timer=window.setInterval(()=>setElapsed(capture.current?.elapsedSeconds()??0),250);
     return ()=>window.clearInterval(timer);
   },[mic]);
   useEffect(()=>onBusy(working||mic!=="idle"||!!draft&&!draft.readyId),[working,mic,draft,onBusy]);
   function preview(kind:Draft["kind"],file:Blob){
     token.current=undefined;
-    updateDraft({kind,file,preview:URL.createObjectURL(file),key:crypto.randomUUID(),sentBytes:false});
+    const entry:Draft={kind,file,preview:URL.createObjectURL(file),key:crypto.randomUUID(),sentBytes:false};
+    updateDraft(entry);
     setPercent(0);
+    return entry;
   }
   async function pick(file?:File){
     if(!file||working||current.current||capture.current)return;
@@ -109,19 +112,21 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
     }catch{if(alive.current&&version===generation.current)setError("unsupported");}
     finally{if(alive.current&&version===generation.current){setWorking(false);onBusy(false);}}
   }
-  async function stopRecording(recorder= capture.current){
+  async function stopRecording(recorder= capture.current,sendNow=false){
     if(!recorder||capture.current!==recorder||finishing.current)return;
     finishing.current=true;
     setMic("finishing");
     const version=generation.current;
+    let entry:Draft|undefined;
     try{
       const sound=await recorder.finish();
-      if(alive.current&&version===generation.current)preview("voice",sound);
+      if(alive.current&&version===generation.current)entry=preview("voice",sound);
     }catch{if(alive.current&&version===generation.current)setError("unsupported");}
     finally{
       if(capture.current===recorder){capture.current=undefined;finishing.current=false;}
       if(alive.current&&version===generation.current){setMic("idle");onBusy(false);}
     }
+    if(sendNow&&entry&&alive.current&&version===generation.current)void submit(entry);
   }
   async function record(){
     if(!alive.current||!interactive||locked||working||current.current||capture.current||mic!=="idle")return;
@@ -157,14 +162,16 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
     }
     token.current=undefined;updateDraft(undefined);setWorking(false);setError(undefined);onReady();onBusy(false);
   }
-  async function submit(){
-    const entry=current.current;
-    if(!entry||working||entry.readyId)return;
+  async function submit(entry=current.current){
+    if(!entry||entry!==current.current||upload.current||working||entry.readyId)return;
     const version=++generation.current,abort=new AbortController();
     upload.current=abort;setWorking(true);onBusy(true);setError(undefined);
     const finalize=(id:string)=>requestApi(`${root}/${id}`,mediaUploadState,{
       method:"POST",signal:abort.signal,headers:{...headers(),"Idempotency-Key":id},body:JSON.stringify({action:"finalize"}),
     });
+    const deliver=(mediaId:string)=>{
+      updateDraft({...entry,readyId:mediaId});onReady(mediaId);latestSend.current?.(mediaId);
+    };
     const resetUpload=()=>{
       entry.key=crypto.randomUUID();entry.uploadId=undefined;entry.sentBytes=false;token.current=undefined;
     };
@@ -174,7 +181,7 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
         const prior=await finalize(entry.uploadId);
         if(!stillCurrent())return;
         if(prior.data.state==="ready"){
-          updateDraft({...entry,readyId:prior.data.mediaId});onReady(prior.data.mediaId);return;
+          deliver(prior.data.mediaId);return;
         }
         if(prior.data.state==="failed"){setError("unsupported");return;}
         if(prior.data.state==="staged")entry.sentBytes=false;
@@ -205,7 +212,7 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
         const result=await finalize(entry.uploadId);
         if(!stillCurrent())return;
         if(result.data.state==="ready"){
-          entry.sentBytes=true;updateDraft({...entry,readyId:result.data.mediaId});onReady(result.data.mediaId);return;
+          entry.sentBytes=true;deliver(result.data.mediaId);return;
         }
         if(result.data.state==="failed"){setError("unsupported");return;}
         if(result.data.state==="cancelled"){
@@ -219,7 +226,7 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
         const result=await finalize(entry.uploadId);
         if(!stillCurrent())return;
         if(result.data.state==="ready"){
-          updateDraft({...entry,readyId:result.data.mediaId});onReady(result.data.mediaId);return;
+          deliver(result.data.mediaId);return;
         }
         if(result.data.state==="failed"){setError("unsupported");return;}
         if(result.data.state==="cancelled"){
@@ -250,12 +257,15 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
       {expanded&&<div className="comms-attachment-menu" role="group" aria-label={locale==="ar"?"المرفقات":"Anhänge"}>
         <button type="button" disabled={!interactive||locked||working} onClick={()=>{setExpanded(false);photoInput.current?.click();}}><Icon name="photo"/>{labels.gallery}</button>
         <button type="button" disabled={!interactive||locked||working} onClick={()=>{setExpanded(false);cameraInput.current?.click();}}><Icon name="camera"/>{labels.camera}</button>
-        <button type="button" disabled={!interactive||locked||working} onClick={()=>{setExpanded(false);void record();}}><Icon name="mic"/>{labels.record}</button>
       </div>}
     </>}
     {mic!=="idle"&&<div className="header-actions" role="group">
       <span dir="ltr" aria-label={labels.recording}>{Math.floor(elapsed/60)}:{String(elapsed%60).padStart(2,"0")}</span>
-      <button className="plain-button" type="button" disabled={mic!=="recording"} onClick={()=>void stopRecording()}>{labels.stop}</button>
+      <button className="plain-button" type="button" disabled={mic!=="recording"&&mic!=="paused"} onClick={()=>{
+        if(mic==="recording"){capture.current?.pause();setMic("paused");}
+        else if(mic==="paused"){capture.current?.resume();setMic("recording");}
+      }}>{mic==="paused"?(locale==="ar"?"استئناف":"Fortsetzen"):(locale==="ar"?"إيقاف مؤقت":"Pause")}</button>
+      <button className="comms-icon-button comms-send-button" type="button" aria-label={locale==="ar"?"إرسال التسجيل":"Aufnahme senden"} disabled={mic!=="recording"&&mic!=="paused"} onClick={()=>void stopRecording(capture.current,true)}><Icon name="sendUp"/></button>
       <button className="plain-button" type="button" onClick={cancelRecording}>{labels.cancel}</button>
     </div>}
     {draft&&<div className="auth-form">
@@ -263,7 +273,7 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
         <VoiceDraftPreview file={draft.file} src={draft.preview} label={labels.audio}/>}
       <div className="header-actions">
         {!draft.readyId&&<button className="plain-button" type="button" disabled={working||locked} onClick={()=>void submit()}>
-          {error==="failed"?labels.retry:labels.upload}
+          {error==="failed"?labels.retry:locale==="ar"?"إرسال":"Senden"}
         </button>}
         <button className="plain-button" type="button" disabled={locked} onClick={discard}>{labels.discard}</button>
       </div>
@@ -273,6 +283,7 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
     {error&&!idle&&<p role="alert">{labels[error]}</p>}
   </div>
     {inputField}
+    {idle&&<button type="button" className="comms-icon-button comms-camera-shortcut" aria-label={labels.camera} disabled={!interactive||locked} onClick={()=>{setExpanded(false);cameraInput.current?.click();}}><Icon name="camera"/></button>}
     {showVoiceAction&&!draft&&mic==="idle"&&!working?
       <button className="comms-icon-button comms-send-button" type="button" disabled={!interactive||locked}
         aria-label={locale==="ar"?"تسجيل رسالة صوتية":"Sprachnachricht aufnehmen"} onClick={()=>void record()}><Icon name="mic"/></button>:
