@@ -74,6 +74,9 @@ test("payer overview previews actual scoped open invoices and preserves return c
       console.log("POPULATED_REFERENCE finance-ar-dark-320 "+(await page.screenshot({type:"jpeg",quality:42,animations:"disabled"})).toString("base64"));
       await preview.locator("[data-invoice-id]").first().click();
       await expect(page.getByRole("heading",{name:"تفاصيل الفاتورة",exact:true})).toBeVisible();
+      await expect(page.getByText(rows[0].invoiceNumber,{exact:true})).toBeVisible({timeout:30000});
+      await expect(page.getByRole("link",{name:"تحميل الفاتورة PDF",exact:true})).toHaveAttribute("href",`/api/v1/finance/invoices/${rows[0].id}/pdf?locale=ar`);
+      expect(await page.locator(".school-content").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
       await page.screenshot({path:info.outputPath("invoice-detail-ar-dark-320.png"),animations:"disabled"});
       console.log("POPULATED_REFERENCE invoice-detail-ar-dark-320 "+(await page.screenshot({type:"jpeg",quality:42,animations:"disabled"})).toString("base64"));
       const ret=page.locator(".school-header-context").getByRole("link",{name:"نظرة عامة",exact:true});
@@ -109,6 +112,7 @@ test("payer overview previews actual scoped open invoices and preserves return c
         expect(doc.response.headers.get("content-type")).toContain("application/pdf");
         await page.locator(`[data-invoice-id="${paid.id}"]`).click();
         await expect(page.getByRole("heading",{name:"تفاصيل الفاتورة",exact:true})).toBeVisible();
+        await expect(page.getByText(paid.invoiceNumber,{exact:true})).toBeVisible({timeout:30000});
         await expect(page.getByText("بيانات التحويل وقت الإصدار",{exact:true})).toHaveCount(0);
       }
     }finally{await context.close();}
