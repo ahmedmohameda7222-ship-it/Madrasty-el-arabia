@@ -32,8 +32,12 @@ test("guardian overlays retain caller tab and restore the exact protected route"
             await expect(nav).toHaveAccessibleName(owner);
             console.log("Overlay reload",path);
             await page.reload({timeout:30000});
+            await expect(page.locator(".school-shell")).toHaveAttribute("data-platform","ios");
             await expect(nav).toHaveAccessibleName(owner);
-            await page.locator(".school-header-context .more-back-link:visible, .school-content > .more-back-link:visible, .shell-context-back .more-back-link:visible").first().click({timeout:15000});
+            const back=page.locator(".school-header-context .more-back-link:visible, .school-content > .more-back-link:visible, .shell-context-back .more-back-link:visible");
+            await expect(back).toHaveCount(1);
+            await expect(back).toHaveAttribute("href",caller);
+            await back.click({timeout:15000});
             await expect(page).toHaveURL(url=>url.pathname===caller,{timeout:performanceProduction?5000:20000});
             await expect(nav).toHaveAccessibleName(owner);
           }
