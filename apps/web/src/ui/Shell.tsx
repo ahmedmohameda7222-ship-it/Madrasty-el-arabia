@@ -172,10 +172,12 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
     };
   }, [routePathname, search, active, commSection, actor.persona,onProfile,guardian,pathname,root]);
 
+  const scrollHeader = guardian && !chatViewport;
+  const header = <SchoolHeader locale={locale} brandHref={`${root}/home`} profileHref={profileHref} contextualBack={compactBack ? onProfile?profileBack:invoiceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&pathname.startsWith(`${root}/more/`)} compact/> : undefined}>{scopePicker}<NotificationLink locale={locale}/></SchoolHeader>;
   return (
-    <div ref={shell} className="school-shell" data-persona={actor.persona} data-contextual-back={compactBack ? "true" : undefined} data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>
+    <div ref={shell} className="school-shell" data-persona={actor.persona} data-scroll-header={scrollHeader ? "true" : undefined} data-contextual-back={compactBack ? "true" : undefined} data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>
       <a className="skip-link" href="#school-content">{text.skip}</a>
-      <SchoolHeader locale={locale} brandHref={`${root}/home`} profileHref={profileHref} contextualBack={compactBack ? onProfile?profileBack:invoiceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&pathname.startsWith(`${root}/more/`)} compact/> : undefined}>{scopePicker}<NotificationLink locale={locale}/></SchoolHeader>
+      {!scrollHeader && header}
       <div className="school-body">
         <nav className="school-nav" aria-label={text.navigation} data-columns={destinations.length}>
           {destinations.map((tab) => (
@@ -198,6 +200,7 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
         </nav>
         <span id="chat-nav-unread" className="chat-nav-screenreader">{unreadMessages>0?(locale==="ar"?`${unreadMessages} رسائل غير مقروءة`:`${unreadMessages} ungelesene Nachrichten`):""}</span>
         <main id="school-content" ref={main} className="school-content" tabIndex={-1}>
+          {scrollHeader && header}
           {showBack && (onProfile||invoiceBack?<div className={compactBack?"shell-context-back":undefined}>{onProfile?profileBack:invoiceBack}</div>:<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&pathname.startsWith(`${root}/more/`)} className={compactBack ? "shell-context-back" : undefined} />)}
           {selectedScope && <p className="scope-label"><bdi>{selectedScope.label}</bdi>{selectedScope.detail && <> · <bdi>{selectedScope.detail}</bdi></>}</p>}
           {preserveDraftLanguage&&<div className="draft-language-action"><AppSettingsSheet locale={locale} languageOnly/></div>}

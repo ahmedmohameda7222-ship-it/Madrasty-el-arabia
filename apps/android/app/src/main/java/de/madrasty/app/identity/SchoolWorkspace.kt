@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.Scaffold
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import de.madrasty.app.ui.SchoolNavigationBar
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.key
 import androidx.compose.foundation.clickable
@@ -166,6 +170,18 @@ private fun WorkspacePage.isLegacyAcademicPage()=when(this){
     else->false
 }
 
+/** Tab ownership affects presentation only; rights.allows and server checks remain authoritative. */
+internal fun workspaceTabOwner(page: WorkspacePage, persona: Persona, caller: SchoolTab): SchoolTab =
+    if (persona != Persona.Guardian) caller else when (page) {
+        is WorkspacePage.Timetable, is WorkspacePage.Report, is WorkspacePage.Exams,
+        is WorkspacePage.Evaluations, is WorkspacePage.Homework, is WorkspacePage.AcademicWork,
+        is WorkspacePage.Curriculum, is WorkspacePage.AttendanceHistory, is WorkspacePage.Excuse,
+        is WorkspacePage.Stops, is WorkspacePage.FinanceReport, is WorkspacePage.Invoices,
+        is WorkspacePage.Receipts, WorkspacePage.OfflineAttendance -> SchoolTab.Children
+        is WorkspacePage.Thread, WorkspacePage.Directory -> SchoolTab.Messages
+        else -> caller
+    }
+
 @Stable
 internal class SchoolNavigation {
     var communicationSection by mutableStateOf("chat")
@@ -193,6 +209,12 @@ internal class SchoolNavigation {
         tab = next
         attendanceClass = null
         attendanceDate = null
+    }
+    fun activeTab(persona: Persona): SchoolTab = (previous + page).fold(tab) { caller, next -> workspaceTabOwner(next, persona, caller) }
+    fun switchRoot(next: SchoolTab) {
+        previous.clear()
+        page = WorkspacePage.Tabs
+        choose(next)
     }
     fun openWork(target: SchoolWorkTarget) {
         open(when(target){
@@ -395,6 +417,7 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         }else key(page.id){ThreadScreen(model,page.id,state.chatDrafts,state::openReportSource,state::back)}
         return
     }
+    val body: @Composable () -> Unit = {
     InterfaceLanguageWorkspace(action=null) {
     when(page){
         WorkspacePage.Tabs -> SchoolTabs(model,session,state,rights)
@@ -489,6 +512,13 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         is WorkspacePage.Queue -> SchoolWorkQueueScreen(model,page.selection,state::openWork,state::back)
     }
     }
+    }
+    if (session.actor.persona == Persona.Guardian && page !is WorkspacePage.Credential && page != WorkspacePage.Security) {
+        val counts = ChatThreadCounts(model,state.inbox.countRevision)
+        Scaffold(contentWindowInsets = WindowInsets(0,0,0,0),
+            bottomBar = { SchoolNavigationBar(session.actor.persona,state.activeTab(session.actor.persona),state::switchRoot,counts.unread) }
+        ) { insets -> Box(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)) { body() } }
+    } else body()
 }
 
 @Composable
@@ -536,17 +566,16 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                 openHomework={state.open(WorkspacePage.Homework(it))},openEvaluations={state.open(WorkspacePage.Evaluations(it))},
                 openExams={state.open(WorkspacePage.Exams(it))},openReport={state.open(WorkspacePage.Report(it))},
                 openInvoices={state.open(WorkspacePage.Invoices(student=it))},
-                openFinance={state.open(WorkspacePage.FinanceReport(it))},
+                openFinance={state.open(WorkspacePage.FinanceReport())},
                 openStop={state.open(WorkspacePage.Stops(student=it))},
                 openNews={state.open(WorkspacePage.Publication(PublicationSection.News))},
-                openEvents={state.choose(SchoolTab.Calendar)},
+                openEvents={state.open(WorkspacePage.Publication(PublicationSection.Events))},
                 openOffline={state.open(WorkspacePage.OfflineAttendance)})
             SchoolTab.Students -> if(rights.students){
                 FamiliesScreen(model,openEnrollment={state.open(WorkspacePage.Enrollment(it))},openImport={state.open(WorkspacePage.Import())},openPayer=if(rights.billing)({state.open(WorkspacePage.FeeSettings(it))})else null,openInvoices=if(rights.invoiceViewer)({state.open(WorkspacePage.Invoices(student=it))})else null,openStops=if(rights.stopManager)({state.open(WorkspacePage.Stops(student=it))})else null)
             }
             SchoolTab.Calendar -> SchoolPublicationScreen(model,PublicationSection.Events,null,{state.choose(SchoolTab.Home)},embedded=true)
             SchoolTab.More -> if(session.actor.persona==Persona.Guardian){
-                PolishGroup { OpenPage(state,WorkspacePage.FinanceReport(),R.string.parent_finance,true) }
                 AccountPreferencesContent(model)
             } else SchoolSettings(model,session,state,rights)
             SchoolTab.Messages -> ThreadInbox(model,state.inbox,state::openThread,counts.archivedThreads)

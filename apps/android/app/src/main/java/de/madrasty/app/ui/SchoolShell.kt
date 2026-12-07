@@ -129,30 +129,7 @@ fun SchoolShell(
                 )
             },
             bottomBar = {
-                NavigationBar(containerColor = if (polished) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface) {
-                    tabs.forEach { tab ->
-                        val settings=tab==SchoolTab.More&&actor.persona==Persona.Guardian
-                        val fullLabel = stringResource(if(settings) R.string.nav_settings else tab.label)
-                        val visibleLabel = if (polished && tab == SchoolTab.Attendance) {
-                            stringResource(R.string.nav_attendance_compact)
-                        } else if(settings) stringResource(R.string.nav_settings_compact) else fullLabel
-                        val abbreviated = visibleLabel != fullLabel
-                        NavigationBarItem(
-                            selected = active == tab,
-                            modifier = if (abbreviated) Modifier.semantics { contentDescription = fullLabel } else Modifier,
-                            onClick = { changeTab(tab) },
-                            icon = {
-                                if(tab==SchoolTab.Messages&&unreadMessages>0){
-                                    val unreadLabel=stringResource(R.string.comms_unread_badge,unreadMessages)
-                                    BadgedBox(badge={Badge(Modifier.semantics{contentDescription=unreadLabel}){Text(if(unreadMessages>99)"99+" else unreadMessages.toString())}}){SchoolIcon(tab.icon)}
-                                }else SchoolIcon(if(settings) R.drawable.ic_account_settings else tab.icon)
-                            },
-                            label = {
-                                Text(visibleLabel, modifier = if (abbreviated) Modifier.clearAndSetSemantics {} else Modifier)
-                            },
-                        )
-                    }
-                }
+                SchoolNavigationBar(actor.persona, active, changeTab, unreadMessages, mayManageStudents)
             },
         ) { insets ->
             Box(Modifier.fillMaxSize().padding(insets).imePadding()) {
@@ -197,4 +174,34 @@ fun SchoolShell(
 @Composable
 private fun SchoolIcon(icon: Int) {
     androidx.compose.material3.Icon(painterResource(icon), null, Modifier.size(24.dp))
+}
+
+@Composable
+internal fun SchoolNavigationBar(persona: Persona, active: SchoolTab, changeTab: (SchoolTab) -> Unit, unreadMessages: Int = 0, mayManageStudents: Boolean = true) {
+    val tabs = tabsFor(persona).filter { it != SchoolTab.Students || mayManageStudents }
+    val polished = persona != Persona.Admin
+    NavigationBar(containerColor = if (polished) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface) {
+        tabs.forEach { tab ->
+            val settings=tab==SchoolTab.More&&persona==Persona.Guardian
+            val fullLabel = stringResource(if(settings) R.string.nav_settings else tab.label)
+            val visibleLabel = if (polished && tab == SchoolTab.Attendance) {
+                stringResource(R.string.nav_attendance_compact)
+            } else if(settings) stringResource(R.string.nav_settings_compact) else fullLabel
+            val abbreviated = visibleLabel != fullLabel
+            NavigationBarItem(
+                selected = active == tab,
+                modifier = if (abbreviated) Modifier.semantics { contentDescription = fullLabel } else Modifier,
+                onClick = { changeTab(tab) },
+                icon = {
+                    if(tab==SchoolTab.Messages&&unreadMessages>0){
+                        val unreadLabel=stringResource(R.string.comms_unread_badge,unreadMessages)
+                        BadgedBox(badge={Badge(Modifier.semantics{contentDescription=unreadLabel}){Text(if(unreadMessages>99)"99+" else unreadMessages.toString())}}){SchoolIcon(tab.icon)}
+                    }else SchoolIcon(if(settings) R.drawable.ic_account_settings else tab.icon)
+                },
+                label = {
+                    Text(visibleLabel, modifier = if (abbreviated) Modifier.clearAndSetSemantics {} else Modifier)
+                },
+            )
+        }
+    }
 }

@@ -14,3 +14,8 @@
 | P2–P9 | NOT STARTED | No production visual parity or device acceptance claimed. |
 
 Ruling: use route ownership independent of authorization; child-context calendar link carries existing returnChild; canonical finance uses existing overview without student query; existing child-specific legacy URL remains authorized at server. Root Kinder tab does not cache child-owned descendant URL. This is a scoped first P1 change, not a phase-complete checkpoint. Native/scroll/overlay work still mandatory. No merge or deployment approval.
+
+## Second scoped change (P1 / P7, NOT accepted)
+- Source inspection confirmed the PWA school header sat outside its existing scroll owner and Compose rendered all descendant pages outside the bottom navigation. Moved the one guardian header into the existing scroll owner on normal pages (thread/directory exceptions); added an actual wheel-from-toolbar assertion in existing fixture test. Production touch/long report/keyboard and visual measurement still NOT RUN.
+- Compose uses a shared existing Material navigation bar and typed child-owned route resolver; retains caller stack for Back/shared overlays, leaves chat and credential flows fullscreen and staff navigation unchanged. Canonical finance menu under Kinder with unfiltered payer scope. Native unit tests added; compile and instrumented screenshots not yet verified. Existing ChildrenScreen callback signature kept for compatibility.
+- First SHA performance-regression compile/typecheck job 146557950180 succeeded; integration and domain jobs were still running at last poll. New candidate requires own CI.

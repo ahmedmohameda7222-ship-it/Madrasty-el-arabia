@@ -183,6 +183,16 @@ test("guardian finance starts in Kinder and retains canonical tab through direct
     const entry=page.getByRole("link",{name:"Finanzen",exact:true});
     await expect(entry).toHaveCount(1,{timeout:30_000});
     await expect(entry).toHaveAttribute("href",/\/more\/finance-reports\?returnChild=[^&]+$/);
+    const area=page.locator(".school-content");
+    const toolbar=area.locator(".school-header");
+    await expect(toolbar).toHaveCount(1);
+    const bounds=await toolbar.boundingBox();
+    expect(bounds).not.toBeNull();
+    await page.mouse.move(bounds!.x+bounds!.width/2,bounds!.y+bounds!.height/2);
+    await page.mouse.wheel(0,300);
+    await expect.poll(()=>area.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+    expect(await page.evaluate(()=>document.scrollingElement?.scrollTop)).toBe(0);
+    await area.evaluate(el=>el.scrollTop=0);
     await entry.click();
     await expect(page).toHaveURL(/\/more\/finance-reports\?/);
     await expect(selected).toHaveCount(1);
