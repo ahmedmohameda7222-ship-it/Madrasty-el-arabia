@@ -633,3 +633,11 @@
 .attendance-summary-counts button[aria-pressed=true]{background:var(--inset);border-radius:10px;font-weight:650}
 .attendance-summary-counts button strong{margin-inline-start:auto}
 .attendance-dot{flex:none;width:9px;height:9px;border-radius:50%}
+
+/* Actual microphone amplitude, paused PCM preview, and resume/send/discard.
+   Do not add a decorative synthetic waveform. */
+.comms-recording-panel{display:grid;gap:8px;min-inline-size:0;background:var(--card);border-radius:13px;padding:8px 12px}
+.comms-recording-progress{display:flex;align-items:center;gap:8px;min-inline-size:0;font-variant-numeric:tabular-nums}
+.comms-recording-progress .chat-voice-wave{flex:1;color:var(--primary)}
+.comms-recording-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.comms-recording-actions>.comms-send-button{flex:none}

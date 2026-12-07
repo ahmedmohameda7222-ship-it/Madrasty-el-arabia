@@ -53,6 +53,7 @@ export function voiceCapture(onLimit:()=>void){
   let stream:MediaStream|undefined,worklet:AudioWorkletNode|undefined,source:MediaStreamAudioSourceNode|undefined;
   let stopped=false,limitReached=false,count=0,flush:(()=>void)|undefined;
   let frames:Float32Array[]=[];
+  const peaks:number[]=[];
   const limit=Math.floor(context.sampleRate*voiceMaxMilliseconds/1000);
   const close=()=>{
     if(stopped)return;
@@ -81,10 +82,12 @@ export function voiceCapture(onLimit:()=>void){
       mute.gain.value=0;
       worklet.port.onmessage=({data})=>{
         if(stopped)return;
-        if(data==="finished"){flush?.();return;}
+        if(data==="finished"||data==="paused"){flush?.();return;}
         if(!(data instanceof Float32Array)||limitReached)return;
         const frame=data.length>limit-count?data.slice(0,limit-count):data;
         frames.push(frame);count+=frame.length;
+        let peak=0;for(const sample of frame)peak=Math.max(peak,Math.abs(sample));
+        peaks.push(peak);if(peaks.length>34)peaks.shift();
         if(count>=limit){limitReached=true;onLimit();}
       };
       source.connect(worklet).connect(mute).connect(context.destination);
@@ -103,7 +106,20 @@ export function voiceCapture(onLimit:()=>void){
     try{return encodeVoice(frames,count,context.sampleRate);}
     finally{close();}
   };
-  const pause=()=>{if(!stopped){worklet?.port.postMessage("pause");stream?.getAudioTracks().forEach(track=>{track.enabled=false;});}};
+  const pause=async()=>{
+    if(stopped||!worklet)throw new Error("recording unavailable");
+    // The worklet flushes its partial block before acknowledging pause. Keep
+    // all frames for the eventual final WAV; the snapshot is not the final upload.
+    await new Promise<void>((resolve)=>{
+      const timer=window.setTimeout(()=>resolve(),300);
+      flush=()=>{window.clearTimeout(timer);resolve();};
+      worklet?.port.postMessage("pause");
+      stream?.getAudioTracks().forEach(track=>{track.enabled=false;});
+    });
+    flush=undefined;
+    if(stopped||!count)return undefined;
+    return encodeVoice(frames,count,context.sampleRate);
+  };
   const resume=()=>{if(!stopped){stream?.getAudioTracks().forEach(track=>{track.enabled=true;});worklet?.port.postMessage("resume");}};
-  return {start,finish,close,pause,resume,elapsedSeconds:()=>Math.floor(count/context.sampleRate)};
+  return {start,finish,close,pause,resume,elapsedSeconds:()=>Math.floor(count/context.sampleRate),waveform:()=>peaks.slice()};
 }

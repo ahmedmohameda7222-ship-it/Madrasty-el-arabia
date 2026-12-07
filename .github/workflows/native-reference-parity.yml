@@ -55,6 +55,7 @@ jobs:
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
       - run: pwsh -NoProfile -File qa/start-stack.ps1
+      - run: node --test qa/final-parent/voice-worklet.test.mjs
       - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
       - name: Verify guardian navigation in real isolated QA app
         env:

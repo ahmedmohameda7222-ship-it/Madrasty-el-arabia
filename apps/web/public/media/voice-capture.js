@@ -7,16 +7,26 @@ class MadrastyVoiceCapture extends AudioWorkletProcessor {
     this.paused = false;
     this.port.onmessage = ({ data }) => {
       if (this.stopped) return;
-      if (data === "pause") { this.paused = true; return; }
+      if (data === "pause") {
+        this.paused = true;
+        this.flush();
+        this.port.postMessage("paused");
+        return;
+      }
       if (data === "resume") { this.paused = false; return; }
       if (data !== "finish") return;
-      if (this.used) {
-        const last = this.block.slice(0, this.used);
-        this.port.postMessage(last, [last.buffer]);
-      }
+      this.flush();
       this.stopped = true;
       this.port.postMessage("finished");
     };
+  }
+
+  flush() {
+    if (!this.used) return;
+    const last = this.block.slice(0, this.used);
+    this.port.postMessage(last, [last.buffer]);
+    this.block = new Float32Array(2048);
+    this.used = 0;
   }
 
   process(inputs) {
