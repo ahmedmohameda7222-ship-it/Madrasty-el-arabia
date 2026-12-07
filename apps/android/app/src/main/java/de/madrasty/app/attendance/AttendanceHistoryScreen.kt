@@ -188,7 +188,7 @@ private fun AttendanceHistoryList(model:IdentityViewModel,child:String?,classId:
     var draft by remember(date){mutableStateOf(HistoryFilters(from=date,to=date))}
     var active by remember(date){mutableStateOf(HistoryFilters(from=date,to=date))}
     var period by remember(date){mutableStateOf(if(child!=null&&date.isEmpty())"current_month" else "custom")}
-    val path=(if(child==null)"/attendance/history" else "/children/$child/attendance")+"?"+active.query(classId)+(if(child!=null&&period=="current_month")"&period=current_month" else "")
+    val path=(if(child==null)"/attendance/history" else "/children/$child/attendance")+"?"+active.query(classId)+(if(child!=null&&(period=="current_month"||(period=="month"&&active.from.isEmpty()&&active.to.isEmpty())))"&period=current_month" else "")
     var retry by remember{mutableStateOf(0)}
     var state by remember(path,model.attendanceNetworkRevision){
         mutableStateOf<AsyncState<WirePage<HistoryItems>>>(AsyncState.InitialLoading())

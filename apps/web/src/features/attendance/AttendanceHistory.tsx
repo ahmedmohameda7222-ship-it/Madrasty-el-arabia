@@ -60,14 +60,15 @@ export function AttendanceHistory({locale,childId,classId,rowId}:{
   const [draft,setDraft]=useState(()=>readAttendanceHistoryFilters(routeParams));
   const [filter,setFilter]=useState(()=>readAttendanceHistoryFilters(routeParams));
   const [validation,setValidation]=useState("");
-  const [period,setPeriod]=useState(()=>routeParams.get("period")==="all"?"all":draft.from||draft.to?"custom":"current_month");
+  const readPeriod=()=>{const p=routeParams.get("period");return p&&["all","month","custom","current_month"].includes(p)?p:routeParams.get("from")||routeParams.get("to")?"custom":"current_month";};
+  const [period,setPeriod]=useState(readPeriod);
   const guardian=persona==="guardian";
   const teacher=persona==="teacher";
   const [refresh,setRefresh]=useState(0);
   useEffect(()=>{
     const restored=readAttendanceHistoryFilters(routeParams);
     setDraft(restored);setFilter(restored);
-    setPeriod(routeParams.get("period")==="all"?"all":restored.from||restored.to?(routeParams.get("period")==="month"?"month":"custom"):"current_month");
+    setPeriod(readPeriod());
   },[routeParams]);
   const childOptions=useTimetableRead(guardian?"/me/children?limit=100":null,childrenSchema,refresh);
   useEffect(()=>{
@@ -79,7 +80,7 @@ export function AttendanceHistory({locale,childId,classId,rowId}:{
   if(filter.from)params.set("from",filter.from);
   if(filter.to)params.set("to",filter.to);
   if(filter.status)params.set("status",filter.status);
-  if(guardian&&period==="current_month")params.set("period","current_month");
+  if(guardian&&(period==="current_month"||(period==="month"&&!filter.from&&!filter.to)))params.set("period","current_month");
   if(!guardian&&classId)params.set("classId",classId);
   const childScope=useAuthorizedGuardianChild(childOptions.value?.data,childId,guardian);
   const selectedChild=childScope.selected;

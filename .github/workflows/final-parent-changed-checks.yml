@@ -17,7 +17,8 @@ jobs:
       - run: npm install --global pnpm@11.25.0
       - run: pnpm install --frozen-lockfile
       - run: pnpm check:types
-      - run: pnpm exec tsx --test qa/final-parent/greeting.test.ts
+      - run: pnpm exec tsx --test qa/final-parent/*.test.ts
+      - run: node --test qa/final-parent/voice-worklet.test.mjs
       - run: pnpm build:web
   android:
     runs-on: ubuntu-latest
