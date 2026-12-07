@@ -58,11 +58,11 @@ test("populated parent academic screens preserve actual results and dated rooms"
       page=await open(`/de/school/children/${child}/attendance?period=custom&from=${clock.day}&to=${clock.day}`);
       const late=page.locator(".attendance-summary-counts").getByRole("button",{name:/Verspätet/});
       await expect(late).toContainText("1",{timeout:30000});
-      await expect(page.locator(".attendance-ring strong")).toHaveText("100%");
+      await expect(page.locator(".attendance-ring strong")).toHaveText(new Intl.NumberFormat("de-DE",{style:"percent"}).format(1));
       await late.click();
       await expect(late).toHaveAttribute("aria-pressed","true");
       await expect(page.locator(".guardian-attendance-history")).toContainText("Verspätet");
-      await expect(page.locator(".attendance-ring strong")).toHaveText("100%");
+      await expect(page.locator(".attendance-ring strong")).toHaveText(new Intl.NumberFormat("de-DE",{style:"percent"}).format(1));
       await narrow(page);await page.close();
 
       // Dated override from the curriculum fixture must also appear in the weekly timetable.
