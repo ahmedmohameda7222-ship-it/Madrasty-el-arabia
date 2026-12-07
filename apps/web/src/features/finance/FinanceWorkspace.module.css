@@ -281,3 +281,30 @@
 .workspace[data-finance-audience="guardian"] .recordList{border:0;border-radius:13px}
 
 @media(max-width:959px){.workspace[data-finance-audience="guardian"] h1{font-size:2.125rem;font-weight:750;line-height:1.13;letter-spacing:-1.1px}.workspace[data-finance-audience="guardian"] h2{font-size:21px;font-weight:720;letter-spacing:-.3px}}
+
+/* Approved payer invoice: one balance/PDF group, positions including totals,
+   transfer rows, then identity. Real receipt/inquiry actions remain below. */
+.guardianInvoice{display:grid;gap:21px;min-inline-size:0}
+.guardianInvoice>section{min-inline-size:0}
+.workspace[data-finance-audience="guardian"] .guardianInvoice h2{margin:0 4px 6px;font-size:14px;line-height:1.35;letter-spacing:0;font-weight:600;color:var(--muted)}
+.guardianInvoiceGroup{border:0;border-radius:13px;background:var(--card);margin:0;min-inline-size:0;overflow:hidden}
+.guardianInvoiceBalance{display:grid;gap:4px;padding:17px 15px 19px}
+.guardianInvoiceBalance small,.guardianInvoiceBalance p{font-size:14px;color:var(--muted)}
+.guardianInvoiceBalance strong{font-size:36px;font-weight:750;line-height:1.15;letter-spacing:-.7px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.guardianPdfRow{display:flex;align-items:center;gap:11px;padding:12px 15px;min-block-size:48px;color:var(--ink);font-size:16px;text-decoration:none}
+.guardianPdfRow>svg{flex:none;color:var(--primary)}
+.guardianPdfRow>span:nth-child(2){flex:1;min-inline-size:0}
+.guardianInvoiceValues>div,.guardianInvoiceIdentity>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);align-items:center;gap:10px;position:relative;padding:12px 14px;min-block-size:48px;font-size:16px}
+.guardianInvoiceValues>div+div::before,.guardianInvoiceIdentity>div+div::before{content:"";position:absolute;inset-block-start:0;inset-inline-start:14px;inset-inline-end:0;block-size:.5px;background:var(--rule)}
+.guardianInvoiceValues dt,.guardianInvoiceIdentity dt{min-inline-size:0;overflow-wrap:anywhere}
+.guardianInvoiceValues dd,.guardianInvoiceIdentity dd{margin:0;color:var(--muted);font-size:14px;text-align:end;min-inline-size:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.guardianInvoiceValues dd strong{color:var(--ink)}
+.guardianInvoiceIdentity>div{grid-template-columns:minmax(0,1fr);gap:4px}
+.guardianInvoiceIdentity dd{text-align:start}
+.guardianInvoiceTransfer{padding:0 14px}
+.guardianInvoiceTransfer :global(.copy-value){min-block-size:60px;padding-block:10px}
+.guardianInvoiceTransfer :global(.copy-value)>span:first-child{font-size:16px;color:var(--ink)}
+.guardianInvoiceTransfer :global(.copy-value)>bdi{font-size:13px;font-weight:400;color:var(--muted)}
+.guardianInvoiceTransfer :global(.copy-value)>button{color:var(--muted)}
+.guardianInvoiceTransfer :global(.copy-value):last-of-type{border-block-end:0}
+.guardianInvoiceTransfer .secondary{padding:9px 0;font-size:13px;color:var(--muted)}

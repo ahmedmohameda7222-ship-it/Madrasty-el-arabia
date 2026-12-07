@@ -4,7 +4,7 @@ import {localOrigin,performanceProduction} from "../support/target";
 import {ensureReferenceSchool} from "../fixtures/native-reference";
 import {fixtureApi} from "../support/api";
 import {schoolClock as clock} from "../fixtures/clock";
-import {invoiceSummary} from "../../packages/contracts/src/finance/invoices";
+import {invoiceDetail,invoiceSummary} from "../../packages/contracts/src/finance/invoices";
 
 test("guardian Kinder opens the single two-tab finance workspace",async({browser})=>{
   test.setTimeout(180_000);
@@ -75,10 +75,32 @@ test("payer overview previews actual scoped open invoices and preserves return c
       await preview.locator("[data-invoice-id]").first().click();
       await expect(page.getByRole("heading",{name:"تفاصيل الفاتورة",exact:true})).toBeVisible();
       await expect(page.getByText(rows[0].invoiceNumber,{exact:true})).toBeVisible({timeout:30000});
-      await expect(page.getByRole("link",{name:"تحميل الفاتورة PDF",exact:true})).toHaveAttribute("href",`/api/v1/finance/invoices/${rows[0].id}/pdf?locale=ar`);
+      const actual=invoiceDetail.parse((await fixtureApi(school,`/finance/invoices/${rows[0].id}`,{token,persona:"guardian"})).payload.data);
+      const sections=["balance","positions",...(actual.paymentInstructions&&actual.balanceMinor>0&&actual.state!=="cancelled"?["transfer"]:[]),"information"];
+      expect(await page.locator("[data-invoice-section]").evaluateAll(nodes=>nodes.map(node=>node.getAttribute("data-invoice-section")))).toEqual(sections);
+      await expect(page.locator('[data-invoice-section="balance"]').getByRole("link",{name:"تحميل الفاتورة PDF",exact:true})).toHaveAttribute("href",`/api/v1/finance/invoices/${rows[0].id}/pdf?locale=ar`);
+      const positions=page.locator('[data-invoice-section="positions"] dl>div');
+      await expect(positions).toHaveCount(actual.lines.length+2);
+      const money=new Intl.NumberFormat("ar-EG",{style:"currency",currency:actual.currency});
+      const scale=10**(money.resolvedOptions().maximumFractionDigits??2);
+      await expect(page.locator('[data-invoice-section="balance"] strong')).toHaveText(money.format(actual.balanceMinor/scale));
+      await expect(positions.nth(actual.lines.length).locator("dd")).toHaveText(money.format(actual.totalMinor/scale));
+      await expect(positions.nth(actual.lines.length+1).locator("dd")).toHaveText(money.format(actual.allocatedMinor/scale));
       expect(await page.locator(".school-content").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
       await page.screenshot({path:info.outputPath("invoice-detail-ar-dark-320.png"),animations:"disabled"});
       console.log("POPULATED_REFERENCE invoice-detail-ar-dark-320 "+(await page.screenshot({type:"jpeg",quality:42,animations:"disabled"})).toString("base64"));
+      const german=await browser.newContext({...devices["iPhone 13"],viewport:{width:393,height:852},deviceScaleFactor:1,baseURL:localOrigin,locale:"de-DE",colorScheme:"dark"});
+      try{
+        await german.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+        const detail=await german.newPage();
+        await detail.goto(`/de/school/more/invoices?invoice=${actual.id}`);
+        await expect(detail.getByText(actual.invoiceNumber,{exact:true})).toBeVisible({timeout:30000});
+        await expect(detail.locator('[data-invoice-section="balance"]').getByRole("link",{name:"Rechnung als PDF",exact:true})).toBeVisible();
+        expect(await detail.locator(".school-content").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+        await detail.screenshot({path:info.outputPath("invoice-detail-de-dark-393.png"),animations:"disabled"});
+        await detail.locator('[data-invoice-section="information"]').scrollIntoViewIfNeeded();
+        await detail.screenshot({path:info.outputPath("invoice-detail-information-de-dark-393.png"),animations:"disabled"});
+      }finally{await german.close();}
       const ret=page.locator(".school-header-context").getByRole("link",{name:"نظرة عامة",exact:true});
       await expect(ret).toBeVisible();
       await ret.click();
@@ -114,6 +136,7 @@ test("payer overview previews actual scoped open invoices and preserves return c
         await expect(page.getByRole("heading",{name:"تفاصيل الفاتورة",exact:true})).toBeVisible();
         await expect(page.getByText(paid.invoiceNumber,{exact:true})).toBeVisible({timeout:30000});
         await expect(page.getByText("بيانات التحويل وقت الإصدار",{exact:true})).toHaveCount(0);
+        await expect(page.locator('[data-invoice-section="transfer"]')).toHaveCount(0);
       }
     }finally{await context.close();}
   }finally{await school.close();}
