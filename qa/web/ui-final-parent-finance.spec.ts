@@ -49,7 +49,7 @@ test("guardian Kinder opens the single two-tab finance workspace",async({browser
   }finally{await school.close();}
 });
 
-test("payer overview previews actual scoped open invoices and preserves return context",async({browser})=>{
+test("payer overview previews actual scoped open invoices and preserves return context",async({browser},info)=>{
   test.setTimeout(180_000);
   const school=schoolFixtures();
   try{
@@ -67,8 +67,12 @@ test("payer overview previews actual scoped open invoices and preserves return c
       await expect(preview.locator("[data-invoice-id]")).toHaveCount(rows.length,{timeout:30000});
       expect(await preview.locator("[data-invoice-id]").evaluateAll(nodes=>nodes.map(node=>node.getAttribute("data-invoice-id")))).toEqual(rows.map(row=>row.id));
       expect(await page.locator(".school-content").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+      await page.screenshot({path:info.outputPath("finance-populated-ar-dark-320.png"),animations:"disabled"});
+      console.log("POPULATED_REFERENCE finance-ar-dark-320 "+(await page.screenshot({type:"jpeg",quality:42,animations:"disabled"})).toString("base64"));
       await preview.locator("[data-invoice-id]").first().click();
       await expect(page.getByRole("heading",{name:"تفاصيل الفاتورة",exact:true})).toBeVisible();
+      await page.screenshot({path:info.outputPath("invoice-detail-ar-dark-320.png"),animations:"disabled"});
+      console.log("POPULATED_REFERENCE invoice-detail-ar-dark-320 "+(await page.screenshot({type:"jpeg",quality:42,animations:"disabled"})).toString("base64"));
       const ret=page.locator(".school-header-context").getByRole("link",{name:"نظرة عامة",exact:true});
       await expect(ret).toBeVisible();
       await ret.click();
@@ -93,6 +97,8 @@ test("payer overview previews actual scoped open invoices and preserves return c
       const childRows=invoiceSummary.array().parse((await fixtureApi(school,`/finance/invoices?limit=25&studentId=${child}`,{token})).payload.data);
       await expect(page.locator("[data-invoice-id]")).toHaveCount(childRows.length);
       expect(await page.locator("[data-invoice-id]").evaluateAll(nodes=>nodes.map(node=>node.getAttribute("data-invoice-id")))).toEqual(childRows.map(row=>row.id));
+      await page.screenshot({path:info.outputPath("invoice-list-ar-dark-320.png"),animations:"disabled"});
+      console.log("POPULATED_REFERENCE invoice-list-ar-dark-320 "+(await page.screenshot({type:"jpeg",quality:42,animations:"disabled"})).toString("base64"));
       // Paid document remains an authorized PDF; no historical bank instruction appears in the parent detail.
       const paid=childRows.find(row=>row.state==="paid");
       if(paid){

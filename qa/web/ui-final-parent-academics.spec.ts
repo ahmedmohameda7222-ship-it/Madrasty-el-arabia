@@ -4,10 +4,11 @@ import {localOrigin,performanceProduction} from "../support/target";
 import {fixtureApi} from "../support/api";
 import {schoolClock as clock,curriculumFixtureDay} from "../fixtures/clock";
 import {curriculumOffering} from "../../packages/contracts/src/academics/curriculum";
+import {academicReport} from "../../packages/contracts/src/academics/reports";
 import {familyAttendanceHistory} from "../../packages/contracts/src/attendance/history";
 
-test("populated parent academic screens preserve actual results and dated rooms",async({browser})=>{
-  test.setTimeout(180_000);
+test("populated parent academic screens preserve actual results and dated rooms",async({browser},info)=>{
+  test.setTimeout(300_000);
   const school=schoolFixtures();
   try{
     // Run after the existing attendance/curriculum/results domain cases in the same disposable school.
@@ -19,13 +20,21 @@ test("populated parent academic screens preserve actual results and dated rooms"
       const open=async(path:string)=>{const page=await context.newPage();await page.goto(path);return page;};
       const narrow=async(page:Page)=>expect(await page.locator(".school-content").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
       const child=ids.ahmed;
+      const capture=async(page:Page,name:string)=>{
+        await narrow(page);
+        await expect(page.locator(".school-nav [aria-current=page]")).toHaveText("Kinder");
+        await expect(page.locator(".school-shell")).toHaveAttribute("data-platform","ios");
+        await page.evaluate(()=>document.fonts.ready);
+        await page.screenshot({path:info.outputPath(name+".png"),animations:"disabled"});
+        console.log("POPULATED_REFERENCE "+name+" "+(await page.screenshot({type:"jpeg",quality:42,animations:"disabled"})).toString("base64"));
+      };
       // Real graded homework: a recorded zero is not an absent result.
       let page=await open("/de/school/more/homework?child="+child);
       const homework=page.locator(".homework-subject-group").filter({hasText:"QA homework"});
       await expect(homework).toHaveCount(1,{timeout:30000});
       const work=homework.getByRole("button",{name:/QA homework/});
       await expect(work).toContainText("0/20");
-      await narrow(page);await page.close();
+      await capture(page,"homework-de-dark-320");await page.close();
 
       const offerings=curriculumOffering.array().parse((await fixtureApi(school,"/academics/offerings?childId="+child,{token,persona:"guardian"})).payload.data);
       const offering=offerings.find(item=>item.nextPlanned?.titleDe==="QA-Fall Fiqh");
@@ -34,13 +43,14 @@ test("populated parent academic screens preserve actual results and dated rooms"
       const subject=page.getByRole("button",{name:/QA-Fall Fiqh/});
       await expect(subject).toBeVisible({timeout:30000});
       await expect(subject).toContainText("QA_CURRICULUM");
+      await capture(page,"curriculum-de-dark-320");
       await subject.click();
       const lesson=page.getByRole("button",{name:/QA-Fall Fiqh/});
       await expect(lesson).toContainText("QA_CURRICULUM");
       await lesson.click();
       await expect(page.getByRole("heading",{name:"QA-Fall Fiqh",exact:true})).toBeVisible();
       await expect(page.locator("main")).toContainText("QA_CURRICULUM");
-      await narrow(page);await page.close();
+      await capture(page,"curriculum-detail-de-dark-320");await page.close();
 
       // Upcoming and published groups must be based on the announcement snapshot, not drafts.
       page=await open("/de/school/more/exams?child="+child);
@@ -50,7 +60,7 @@ test("populated parent academic screens preserve actual results and dated rooms"
       const upcoming=page.getByRole("button",{name:/Future exam/});
       await expect(upcoming).toBeVisible();
       await expect(upcoming).not.toContainText("Ergebnis noch nicht veröffentlicht");
-      await narrow(page);await page.close();
+      await capture(page,"exams-de-dark-320");await page.close();
 
       // The summary is authoritative across the entire period, including while filtering one status.
       const history=familyAttendanceHistory.parse((await fixtureApi(school,`/children/${child}/attendance?from=${clock.day}&to=${clock.day}&limit=1`,{token,persona:"guardian"})).payload.data);
@@ -59,6 +69,7 @@ test("populated parent academic screens preserve actual results and dated rooms"
       const late=page.locator(".attendance-summary-counts").getByRole("button",{name:/Verspätet/});
       await expect(late).toContainText("1",{timeout:30000});
       await expect(page.locator(".attendance-ring strong")).toHaveText(new Intl.NumberFormat("de-DE",{style:"percent"}).format(1));
+      await capture(page,"attendance-de-dark-320");
       await late.click();
       await expect(late).toHaveAttribute("aria-pressed","true");
       await expect(page.locator(".guardian-attendance-history")).toContainText("Verspätet");
@@ -85,6 +96,7 @@ test("populated parent academic screens preserve actual results and dated rooms"
       await expect(week.getByRole("button",{name:dayLabel,exact:true})).toHaveAttribute("aria-pressed","true",{timeout:30000});
       await expect(week).toContainText("Zweiter Raum");
       await expect(week).toContainText("09:15");
+      await capture(page,"weekly-de-dark-320");
       await expect(week.getByRole("group",{name:"Wochentage"}).getByRole("button")).toHaveCount(7);
       await page.getByRole("button",{name:"Nächste Woche"}).click();
       await expect(page).not.toHaveURL(url=>url.searchParams.get("weekOf")===curriculumFixtureDay);
@@ -98,6 +110,59 @@ test("populated parent academic screens preserve actual results and dated rooms"
       await expect(page).toHaveURL(url=>!url.searchParams.has("weekOf"));
       await expect(date).toContainText(new Intl.DateTimeFormat("de-DE",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"UTC"}).format(new Date(clock.weekOf+"T12:00:00Z")));
       await narrow(page);await page.close();
+
+      // Read the same authorized report as the UI; compare real confirmed
+      // counts and actual scores, never the static preview's demo totals.
+      const period={from:clock.startsOn,to:clock.day};
+      const query=new URLSearchParams(period);
+      const data=academicReport.parse((await fixtureApi(school,`/academics/reports/students/${child}?${query}`,{token,persona:"guardian"})).payload.data);
+      page=await open(`/de/school/more/reports?child=${child}&${query}`);
+      const panel=page.locator(".reference-report-panel");
+      const attendance=panel.locator("dl.reference-report-group").first();
+      await expect(attendance).toBeVisible({timeout:30000});
+      const number=new Intl.NumberFormat("de-DE",{maximumFractionDigits:4});
+      const row=async(label:string,value:string)=>{
+        const metric=attendance.locator(".reference-report-row").filter({has:page.getByText(label,{exact:true})});
+        await expect(metric.locator("dd")).toHaveText(value);
+      };
+      await row("Tage mit bestätigtem Status",number.format(data.attendance.days));
+      await row("Anwesend",number.format(data.attendance.present));
+      await row("Verspätet",number.format(data.attendance.late));
+      await row("Unentschuldigt abwesend",number.format(data.attendance.absent_unexcused));
+      await row("Entschuldigt abwesend",number.format(data.attendance.absent_excused));
+      await row("Unterrichtstag abgesagt",number.format(data.attendance.cancelled));
+      await row("Anwesenheit",data.attendance.days?new Intl.NumberFormat("de-DE",{style:"percent",maximumFractionDigits:0}).format((data.attendance.present+data.attendance.late)/data.attendance.days):"—");
+      await capture(page,"report-collapsed-de-dark-320");
+      expect(data.groups.length).toBeGreaterThan(0);
+      for(const group of data.groups){
+        const subject=data.subjects.find(item=>item.id===group.subjectId)!;
+        const section=panel.locator(".reference-report-subject-group").filter({has:page.getByRole("button",{name:subject.nameDe,exact:true})});
+        await section.getByRole("button",{name:subject.nameDe,exact:true}).click();
+        await expect(section.getByRole("button",{name:subject.nameDe,exact:true})).toHaveAttribute("aria-expanded","true");
+        const metric=async(label:string,value:string)=>{
+          await expect(section.locator(".reference-report-row").filter({has:page.getByText(label,{exact:true})}).locator("dd")).toHaveText(value);
+        };
+        await metric("Erteilter Unterricht",number.format(group.teachingCount));
+        await metric("Hausaufgaben",number.format(group.homework.assigned));
+        await metric("Erfasste Wertungen",number.format(group.homework.scored));
+        await metric("Durchschnitt der Hausaufgaben von 20",group.homework.mean===null?"—":number.format(group.homework.mean));
+      }
+      await capture(page,"report-expanded-de-dark-320");
+      const trigger=page.getByRole("button",{name:/Zeitraum/});
+      await trigger.click();
+      const dialog=page.getByRole("dialog",{name:"Zeitraum"});
+      await expect(dialog).toBeVisible();
+      await dialog.getByLabel("Ab Datum").fill(clock.homeworkDue);
+      await dialog.getByLabel("Bis Datum").fill(clock.day);
+      await expect(dialog.getByRole("button",{name:"Anwenden"})).toBeDisabled();
+      await dialog.getByRole("button",{name:"Abbrechen"}).click();
+      await expect(dialog).toBeHidden();
+      await expect(attendance).toBeVisible();
+      await page.reload();
+      await expect(attendance).toBeVisible({timeout:30000});
+      await row("Tage mit bestätigtem Status",number.format(data.attendance.days));
+      await narrow(page);
+      await page.close();
     }finally{await context.close();}
   }finally{await school.close();}
 });
