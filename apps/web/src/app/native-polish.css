@@ -808,3 +808,16 @@
 .reference-curriculum-row>span{display:grid;gap:4px;flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.35}
 .reference-curriculum-row small{color:var(--muted);font-size:13px}
 .reference-curriculum-row>svg{width:14px;height:20px;flex:none;color:var(--muted)}
+
+/* Group upcoming announcements by the actual announced school date. */
+.reference-exam-section{display:grid;gap:8px;min-width:0}
+.reference-exam-section h2{margin:8px 4px 0;font-size:21px;font-weight:720;letter-spacing:-.3px}
+.reference-exam-section h3{margin:10px 4px 6px;font-size:14px;color:var(--muted);font-weight:550}
+.reference-exam-group{background:var(--card);border-radius:13px;overflow:hidden}
+.reference-exam-row{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:12px 14px;box-sizing:border-box;border:0;background:transparent;color:var(--ink);font:inherit;text-align:start;position:relative}
+.reference-exam-row+.reference-exam-row:before{content:'';position:absolute;inset-block-start:0;inset-inline-start:14px;inset-inline-end:0;height:.5px;background:var(--rule)}
+.reference-exam-row>span:first-child{display:grid;gap:4px;flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.35}
+.reference-exam-row small{color:var(--muted);font-size:13px}
+.reference-exam-score{font-weight:650;flex:none;font-variant-numeric:tabular-nums}
+.reference-exam-chevron{color:var(--muted);flex:none;font-size:24px}
+[dir=rtl] .reference-exam-chevron{transform:scaleX(-1)}

@@ -124,3 +124,7 @@ Ruling: use route ownership independent of authorization; child-context calendar
 
 ### Continuation: private voice browser acceptance (candidate)
 - Add separate isolated Chromium/WebKit HTTPS provider lanes, using the existing disposable native Auth/storage TLS harness with trusted runner CA (no trust bypass, no production data). Ordinary development microphone preview/pause/resume/discard checks remain unchanged. New HTTPS path populates a real authorized teacher thread with actual two-way text messages, captures inbox and conversation, records a second non-silent input, sends through actual signed storage and message API, independently reads sender and teacher attachments, validates recipient playback/decoded waveform and denies unrelated guardian. Only physical microphone acquisition is controlled in test. Exact run pending; this is not a completion claim.
+
+### Continuation: native curriculum and guardian examination groups (candidate)
+- Align Android guardian subject sections with approved separate latest delivered/next planned/history actions, using real preview lesson IDs; missing previews have no fake click. Group actual authorized history rows, localize detail dates; preserve staff CRUD and API filters.
+- PWA examination layout now groups upcoming rows by actual announced date, displays results as distinct trailing values, retains original titles, kind, room and score, and localizes result dates. No invented schedule values or draft exposure. Requires fresh screenshot/functional verification; exact fixture differences remain noted.

@@ -13,6 +13,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -129,10 +132,19 @@ private fun CurriculumCatalog(model:IdentityViewModel,persona:Persona,child:Stri
             }else{
                 if(groups.size>1)groups.forEach{group->FilterChip(active?.getString("classId")==group.getString("classId"),onClick={enrollment=group.getString("classId")},label={Text(isolate(group.getString("className$suffix")+" · "+group.getString("yearStart").take(4)))})}
                 if(active==null)Text(stringResource(R.string.empty))
-                else de.madrasty.app.ui.PolishGroup{
-                    items.filter{it.getString("classId")==active.getString("classId")}.forEachIndexed{index,item->
-                        if(index>0)HorizontalDivider(Modifier.padding(horizontal=16.dp))
-                        de.madrasty.app.ui.PolishRow(title=isolate(item.getString("subjectName$suffix")),subtitle=(if(language=="de")"Zuletzt unterrichtet: " else "آخر درس مسجل: ")+preview(item.optJSONObject("lastTaught"))+"\n"+(if(language=="de")"Nächste Stunde: " else "الدرس القادم: ")+preview(item.optJSONObject("nextPlanned")),onClick={offeringId=item.getString("id")})
+                else items.filter{it.getString("classId")==active.getString("classId")}.forEach{item->
+                    Text(isolate(item.getString("subjectName$suffix")),style=MaterialTheme.typography.titleLarge)
+                    de.madrasty.app.ui.PolishGroup{
+                        listOf(
+                            (if(language=="de")"Zuletzt unterrichtet" else "آخر درس") to item.optJSONObject("lastTaught"),
+                            (if(language=="de")"Nächste Stunde" else "الدرس القادم") to item.optJSONObject("nextPlanned")
+                        ).forEachIndexed{index,(label,lesson)->
+                            if(index>0)HorizontalDivider(Modifier.padding(horizontal=16.dp))
+                            if(lesson!=null)de.madrasty.app.ui.PolishRow(title=label,subtitle=isolate(preview(lesson)),onClick={lessonId=lesson.getString("id")})
+                            else ListItem(headlineContent={Text(label)},supportingContent={Text("—")},colors=ListItemDefaults.colors(containerColor=Color.Transparent))
+                        }
+                        HorizontalDivider(Modifier.padding(horizontal=16.dp))
+                        de.madrasty.app.ui.PolishRow(title=if(language=="de")"Unterrichtsverlauf" else "سجل الدروس",onClick={offeringId=item.getString("id")})
                     }
                 }
             }
@@ -192,10 +204,17 @@ private fun OfferingLessons(
     val offeringId=offering.getString("id")
     val path="/academics/lessons?limit=25&offeringId=$offeringId$filter"
     val items=academicPages(model,path,refresh){rows->
-        rows.forEach{lesson->
+        if(filter.contains("childId="))de.madrasty.app.ui.PolishGroup{
+            rows.forEachIndexed{index,lesson->
+                if(index>0)HorizontalDivider(Modifier.padding(horizontal=16.dp))
+                val delivered=lesson.string("latestDeliveryDate")
+                val date=delivered?:lesson.string("plannedDate")
+                val location=lessonLocationLabel(lesson.optJSONObject(if(delivered!=null)"deliveryLocation" else "plannedLocation"),language)
+                de.madrasty.app.ui.PolishRow(title=isolate(lessonText(lesson,language).title),subtitle=isolate(listOfNotNull(date?.let{reportDate(it,language)},location).joinToString(" · ")),onClick={open(lesson.getString("id"))})
+            }
+        }else rows.forEach{lesson->
             TextButton(onClick={open(lesson.getString("id"))}){Text(isolate(lessonText(lesson,language).title))}
             lesson.string("plannedDate")?.let{Text(isolate(it))}
-            if(filter.contains("childId="))Text(isolate(lessonLocationLabel(lesson.optJSONObject(if(lesson.string("latestDeliveryDate")!=null)"deliveryLocation" else "plannedLocation"),language)))
         }
     }
     if(offering.getBoolean("canPlan")){
@@ -295,7 +314,7 @@ private fun CurriculumLessonDetail(model:IdentityViewModel,value:JSONObject,cont
     val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
     if(context!=null)Text(offeringLabel(context,language))
     AcademicLessonBody(value,language)
-    value.string("plannedDate")?.let{Text(stringResource(R.string.curriculum_planned)+" · "+isolate(it)+" · "+isolate(lessonLocationLabel(value.optJSONObject("plannedLocation"),language)))}
+    value.string("plannedDate")?.let{Text(stringResource(R.string.curriculum_planned)+" · "+isolate(reportDate(it,language))+" · "+isolate(lessonLocationLabel(value.optJSONObject("plannedLocation"),language)))}
     val publication=value.string("publishedAt")
     if(publication==null)Text(stringResource(R.string.curriculum_draft))
     else{
@@ -304,7 +323,7 @@ private fun CurriculumLessonDetail(model:IdentityViewModel,value:JSONObject,cont
     }
     val delivered=value.string("latestDeliveryDate")
     if(delivered==null)Text(stringResource(R.string.curriculum_delivery_pending))
-    else Text(stringResource(R.string.curriculum_delivery)+" · "+isolate(delivered)+" · "+isolate(lessonLocationLabel(value.optJSONObject("deliveryLocation"),language)))
+    else Text(stringResource(R.string.curriculum_delivery)+" · "+isolate(reportDate(delivered,language))+" · "+isolate(lessonLocationLabel(value.optJSONObject("deliveryLocation"),language)))
     if(value.getBoolean("canEdit")){
         if(editing)LessonForm(model,value.getString("offeringId"),language,value,emptyList(),{editing=false}){
             editing=false;preview=null;notice=R.string.saved;changed()
