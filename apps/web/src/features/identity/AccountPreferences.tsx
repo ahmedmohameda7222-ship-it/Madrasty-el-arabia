@@ -98,7 +98,7 @@ export function AccountPreferences({ locale, initial, embedded=false, session }:
         <div className="reference-preference-account">
           <Link className="reference-preference-link" href={`/${locale}/account/profile?returnTo=${returnTo}`}><AccountIcon name="user"/><span>{ar?"الملف الشخصي":"Profil"}</span><Icon name="chevron"/></Link>
           <Link className="reference-preference-link" href={`/${locale}/school/more/notifications?returnTo=${returnTo}`}><AccountIcon name="notification"/><span>{ar?"الإشعارات":"Mitteilungen"}</span><Icon name="chevron"/></Link>
-          <SessionControls locale={locale} session={session}/>
+          <SessionControls locale={locale} session={session} showRoleSwitch={false}/>
         </div>
       </section>}
       <section className={grouped?"reference-preference-device":"auth-card"}>

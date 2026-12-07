@@ -115,7 +115,7 @@ export function SignInForm({ locale, destination, refreshable }: { locale: Local
   );
 }
 
-export function SessionControls({ locale, session }: { locale: Locale; session: SchoolSession }) {
+export function SessionControls({ locale, session, showRoleSwitch = true }: { locale: Locale; session: SchoolSession; showRoleSwitch?: boolean }) {
   const text = labels[locale];
   const [pending, setPending] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -168,7 +168,7 @@ export function SessionControls({ locale, session }: { locale: Locale; session: 
 
   return (
     <div className="session-controls">
-      {!signingOut && session.personas.length > 1 && (
+      {!signingOut && showRoleSwitch && session.personas.length > 1 && (
         <label>{text.switch}
           <select value={session.activePersona} disabled={pending}
             onChange={(event) => void switchPersona(event.target.value as Persona)}>
