@@ -76,6 +76,10 @@
 
 - Added API-to-reminder controlled clock rollback probes for homework and important event, date-only 09:00, Europe/Berlin DST date/timed math, early/duplicate/expired, scoped recipient counts, rescheduling and withdrawal, optional event exclusion. No external send. Exact runtime pending.
 
+## N3/N0 — bounded fan-out continuation
+- Existing exam/result projection no longer truncates at 50 destinations: deterministic chunks preserve the original first-chunk key. Device set freezes on first enumeration; each pass still processes at most 12 devices, ordered by attempts. Progress batches do not consume the failure budget, total claims remain observable; per-device retry exhaustion bounded. New registrations do not receive old in-flight pushes.
+- Added rollback-only 85-device test helper using actual claim/submission/completion functions and controlled accepted outcomes. Must be called by test and verified; no actual provider send.
+
 ## Phase and gate status
 | Phase | State |
 | --- | --- |

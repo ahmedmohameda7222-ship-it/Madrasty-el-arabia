@@ -277,7 +277,7 @@ begin
   if destination is null then raise exception 'Expected bound synthetic session'; end if;
   begin
     update app.delivery_job j set state='queued',lease_id=lease,lease_until=now()+interval '2 minutes',
-      due_at=now()-interval '1 minute',attempts=1,failure_key=null where j.id=job.id;
+      due_at=now()-interval '1 minute',attempts=1,failure_key=null,push_snapshot_at=null,push_progress_batches=0,push_terminal_count=0 where j.id=job.id;
     if probe in ('devices','uncertain_lease','invalid_device','retry_device','stale_device') then
       insert into app.push_subscription(installation_id,platform,account_id,session_id,persona,endpoint_hash,subscription,delivery_guard,expires_at)
       values(device,'android',job.recipient_id,session_ref,job.recipient_persona::app.persona,
@@ -387,3 +387,59 @@ end
 $$;
 revoke all on function qa.probe_school_reminder(text,uuid,text) from public;
 grant execute on function qa.probe_school_reminder(text,uuid,text) to madrasty_qa_fixture;
+
+create or replace function qa.probe_push_fanout(run text,principal_name text,notice_key text,session_ref uuid)
+returns jsonb language plpgsql security definer set search_path=pg_catalog
+as $$
+declare job app.delivery_job%rowtype;
+declare lease uuid;
+declare device record;
+declare destination text;
+declare batch integer;
+declare sent integer:=0;
+declare observed jsonb;
+declare installation uuid;
+begin
+  select j.* into job from app.delivery_job j join app.notification n on n.id=j.notice_id
+    join qa.actor a on a.account_id=j.recipient_id and n.recipient_id=a.account_id
+    where a.run_id=run and a.principal=principal_name and n.logical_key=notice_key and j.channel='push';
+  if not found then raise exception 'Expected real synthetic push job'; end if;
+  select lower(u.email) into destination from app.session_binding s
+    join app.account a on a.id=s.account_id join auth.users u on u.id=a.provider_subject
+    where s.provider_session_id=session_ref and s.account_id=job.recipient_id
+      and s.active_persona::text=job.recipient_persona and s.revoked_at is null
+      and u.email=run||'.'||principal_name||'@madrasty.invalid';
+  if destination is null then raise exception 'Expected bound synthetic session'; end if;
+  begin
+    update app.delivery_job j set state='queued',lease_id=null,lease_until=null,due_at=now()-interval '100 years',
+      attempts=0,push_progress_batches=0,push_snapshot_at=null,push_terminal_count=0,failure_key=null where j.id=job.id;
+    for batch in 1..85 loop
+      installation:=gen_random_uuid();
+      insert into app.push_subscription(installation_id,platform,account_id,session_id,persona,endpoint_hash,subscription,delivery_guard,expires_at)
+      values(installation,'android',job.recipient_id,session_ref,job.recipient_persona::app.persona,
+        sha256(convert_to(installation::text,'UTF8')),jsonb_build_object('token','qa-isolated-never-submit-'||installation),gen_random_uuid(),now()+interval '1 day');
+    end loop;
+    for batch in 1..10 loop
+      select j.lease_id into lease from app.claim_delivery_jobs(1) j where j.id=job.id;
+      if lease is null then exit; end if;
+      for device in select d.installation_id,d.guard from app.delivery_push_devices(job.id,lease) d limit 12 loop
+        if not app.start_push_submission(job.id,lease,device.installation_id,device.guard,destination) then
+          raise exception 'Expected eligible installation';
+        end if;
+        perform app.finish_push_submission(job.id,lease,device.installation_id,device.guard,'accepted','qa-provider-accepted',null,false);
+        sent:=sent+1;
+      end loop;
+      if app.complete_push_delivery_job(job.id,lease,0)='accepted' then exit; end if;
+      update app.delivery_job j set due_at=now()-interval '100 years' where j.id=job.id and j.state='queued';
+    end loop;
+    select jsonb_build_object('sent',sent,'attemptRows',(select count(*) from app.push_delivery_attempt a where a.job_id=j.id),
+      'state',j.state,'claims',j.attempts,'progressBatches',j.push_progress_batches)
+      into observed from app.delivery_job j where j.id=job.id;
+    raise exception using errcode='QA001',message='Rollback fanout probe';
+  exception when sqlstate 'QA001' then return observed;
+    when others then return jsonb_build_object('sqlstate',SQLSTATE);
+  end;
+end
+$$;
+revoke all on function qa.probe_push_fanout(text,text,text,uuid) from public;
+grant execute on function qa.probe_push_fanout(text,text,text,uuid) to madrasty_qa_fixture;
