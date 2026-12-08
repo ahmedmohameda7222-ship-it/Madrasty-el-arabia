@@ -24,15 +24,17 @@ test("approved finance arithmetic uses actual issued invoices and applied receip
     await fixtureApi(school,"/finance/bank",{method:"PUT",token:admin,persona:"admin",key:school.run+".reference-bank",body:{...bank,stepUpProof:proof.stepUpProof}});
     const finance=await school.bearer("finance","admin");
     const command=async(path:string,name:string,body:unknown,method:"POST"|"PUT"="POST",status=201)=>(await fixtureApi(school,path,{token:finance,persona:"admin",method,key:school.run+".reference-finance."+name,body,status})).payload.data;
-    const payerPath="/finance/children/"+ids.ahmed+"/payer";
-    const profile=(await fixtureApi(school,payerPath,{token:finance})).payload.data;
-    const guardian=profile.choices.find((choice:{displayName:string})=>choice.displayName==="سلمى عبد الرحمن محمد");
-    expect(guardian?.id).toBeTruthy();
-    await command(payerPath,"payer",{guardianId:guardian.id,effectiveFromMonth:clock.month,revision:profile.revision},"PUT",200);
+    for(const studentId of [ids.ahmed,ids.omar]){
+      const payerPath="/finance/children/"+studentId+"/payer";
+      const profile=(await fixtureApi(school,payerPath,{token:finance})).payload.data;
+      const guardian=profile.choices.find((choice:{displayName:string})=>choice.displayName==="سلمى عبد الرحمن محمد");
+      expect(guardian?.id).toBeTruthy();
+      await command(payerPath,"payer-"+studentId,{guardianId:guardian.id,effectiveFromMonth:clock.month,revision:profile.revision},"PUT",200);
+    }
     const lineItems=[{titleAr:"رسوم التعليم الشهرية (اختبار)",titleDe:"Monatliche Unterrichtsgebühr (Demo)",amountMinor:3500},{titleAr:"الأنشطة والمراجعة (اختبار)",titleDe:"Aktivitäten und Wiederholung (Demo)",amountMinor:1000}];
     const records=[];
-    for(const period of [clock.month,clock.nextMonth]){
-      const preview=invoicePreview.parse(await command("/finance/invoice-previews","preview-"+period,{kind:"manual",period,studentIds:[ids.ahmed],chargeSourceId:crypto.randomUUID(),lineItems}));
+    for(const [studentId,period] of [[ids.ahmed,clock.month],[ids.omar,clock.nextMonth]]){
+      const preview=invoicePreview.parse(await command("/finance/invoice-previews","preview-"+period,{kind:"manual",period,studentIds:[studentId],chargeSourceId:crypto.randomUUID(),lineItems}));
       expect(preview.rows[0].outcome).toBe("ready");
       const batch=invoiceBatch.parse(await command("/finance/invoice-batches","issue-"+period,{previewId:preview.previewId,revision:preview.revision}));
       expect(batch.issuedIds).toHaveLength(1);
@@ -47,8 +49,21 @@ test("approved finance arithmetic uses actual issued invoices and applied receip
     expect(summary.scope).toBe("payer");
     expect(summary.totals).toHaveLength(1);
     expect(summary.totals[0]).toMatchObject({currency:"EUR",collectibleMinor:9000,appliedMinor:2000,outstandingMinor:7000,invoiceCount:2});
-    await fixtureApi(school,"/finance/invoices/"+partial.id,{token:other,status:404});
-    await fixtureApi(school,"/finance/invoices/"+partial.id+"/pdf",{token:other,status:404});
+    expect(partial.studentId).toBe(ids.ahmed);
+    expect(open.studentId).toBe(ids.omar);
+    for(const [studentId,appliedMinor,outstandingMinor] of [[ids.ahmed,2000,2500],[ids.omar,0,4500]] as const){
+      const scoped=financeReportSummary.parse((await fixtureApi(school,"/finance/reports/summary?studentId="+studentId,{token:payer})).payload.data);
+      expect(scoped.scope).toBe("payer");
+      expect(scoped.totals).toHaveLength(1);
+      expect(scoped.totals[0]).toMatchObject({currency:"EUR",collectibleMinor:4500,appliedMinor,outstandingMinor,invoiceCount:1});
+    }
+    const linkedNonPayer=await school.bearer("guardian-de","guardian");
+    for(const token of [other,linkedNonPayer]){
+      for(const record of [partial,open]){
+        await fixtureApi(school,"/finance/invoices/"+record.id,{token,status:404});
+        await fixtureApi(school,"/finance/invoices/"+record.id+"/pdf",{token,status:404});
+      }
+    }
     for(const colorScheme of ["light","dark"] as const){
       const ctx=await browser.newContext({...devices["iPhone 13"],viewport:{width:393,height:852},deviceScaleFactor:1,baseURL:localOrigin,locale:"de-DE",colorScheme});
       try{
