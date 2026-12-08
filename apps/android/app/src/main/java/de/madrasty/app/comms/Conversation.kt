@@ -9,6 +9,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -41,6 +42,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,6 +58,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -204,7 +213,25 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
             if(follow&&term.isEmpty()&&!timelineScroll.isScrollInProgress)timelineScroll.scrollTo(extent)
         }
     }
-    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().testTag("chat-timeline-viewport")){
+    val motif=remember{PathParser().parsePathString(SchoolChatMotif).toPath()}
+    val motifColor=MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=.12f)
+    val wallpaper=MaterialTheme.colorScheme.surface
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().testTag("chat-timeline-viewport").drawBehind{
+        drawRect(wallpaper)
+        val unit=1.dp.toPx()
+        val tile=170.dp.toPx()
+        var y=0f
+        while(y<size.height){
+            var x=0f
+            while(x<size.width){
+                withTransform({translate(left=x,top=y);scale(scaleX=unit,scaleY=unit,pivot=Offset.Zero)}){
+                    drawPath(motif,color=motifColor,style=Stroke(width=1.4f,join=StrokeJoin.Round))
+                }
+                x+=tile
+            }
+            y+=tile
+        }
+    }){
     // The scroll child measures unbounded content but fills at least the
     // viewport. Bottom arrangement only consumes spare space for short chats.
     Column(Modifier.fillMaxWidth().verticalScroll(timelineScroll).heightIn(min=maxHeight),verticalArrangement=Arrangement.spacedBy(8.dp,Alignment.Bottom)){
@@ -432,9 +459,10 @@ internal fun ChatMessageItem(
     val hasContent=message.string("body")!=null||media.length()>0
     if(!hasContent&&message.getString("source")=="human")Text(stringResource(R.string.chat_message_redacted))
     val actionLabel=stringResource(R.string.chat_reactions)
-    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-        Text(isolate(Instant.parse(message.getString("createdAt")).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(LocalConfiguration.current.locales[0])))+(if(own)" · "+stringResource(if(message.optBoolean("counterpartRead"))R.string.chat_read else R.string.chat_sent) else ""),modifier=Modifier.weight(1f,fill=false),style=MaterialTheme.typography.labelSmall)
-        IconButton(onClick={actions=!actions},modifier=Modifier.size(48.dp).semantics{contentDescription=actionLabel}){Text("⋯",style=MaterialTheme.typography.titleLarge)}
+    val stamp=isolate(Instant.parse(message.getString("createdAt")).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(LocalConfiguration.current.locales[0])))+(if(own)" · "+stringResource(if(message.optBoolean("counterpartRead"))R.string.chat_read else R.string.chat_sent) else "")
+    TextButton(onClick={actions=!actions},modifier=Modifier.heightIn(min=48.dp).testTag("chat-message-timestamp-actions").semantics{contentDescription=actionLabel},
+        contentPadding=PaddingValues(horizontal=4.dp,vertical=0.dp),colors=ButtonDefaults.textButtonColors(contentColor=LocalContentColor.current)){
+        Text(stamp,style=MaterialTheme.typography.labelSmall)
     }
     if(actions){
     if(message.optBoolean("replyable")&&thread.optBoolean("canReply")){
@@ -467,6 +495,9 @@ internal fun CommunicationBubble(own:Boolean,content:@Composable ()->Unit){
     }
 }
 
+// The original school doodle path from the approved native reference HTML.
+// Compose renders it as a noninteractive tiled background in the timeline.
+private const val SchoolChatMotif="M13 18q10-6 22 0v23q-12-5-22 0zm22 0q11-6 21 0v23q-12-5-21 0zM35 18v23M103 10l5 8 9 2-6 6 1 9-9-4-8 4 2-9-7-6 10-2zM70 64l15-22 7 5-15 22-10 5zm11-16 7 5M120 67h24v27h-24zM124 74h15m-15 6h12m-12 6h15M23 104l10-17 10 17-10 7zM33 87v-8M81 122a12 12 0 1 1-24 0 12 12 0 1 1 24 0zm-12-7v8l5 3M132 137q-5-13-15-2-2 9 15 18 17-10 14-18-9-10-14 2zM7 64h12m-6-6v12M149 22l9 9m-9 0 9-9M9 151l6-3 5 5-5 5zM96 96l8 3-3 8-8-3z"
 private val availableEmojis=listOf("👍","❤️","😂","😮","😢","🙏")
 
 @Composable
