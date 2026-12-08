@@ -41,9 +41,16 @@ const copy={
 } as const;
 
 const listSchema=noticeRecord.array();
+function contextText(value:{title?:string;child?:string;subject?:string;date?:string},locale:Locale){
+  return [value.title,value.child,value.subject,value.date?new Intl.DateTimeFormat(locale==="de"?"de-DE":"ar-EG",{dateStyle:"medium",timeZone:"UTC"}).format(new Date(value.date+"T12:00:00Z")):undefined].filter(Boolean).join(" · ");
+}
 const changed="madrasty-notices-changed";
 const noticeURL=(locale:Locale,returnTo?:string,notice?:string)=>{const params=new URLSearchParams();if(returnTo)params.set("returnTo",profileReturn(locale,returnTo));if(notice)params.set("notice",notice);return `/${locale}/school/more/notifications`+(params.size?"?"+params:"");};
 export function NotificationLink({locale,returnTo}:{locale:Locale;returnTo?:string}){
+  const actor=useAccountScope();
+  return <ScopedNotificationLink key={JSON.stringify([actor.accountId,actor.sessionId,actor.persona])} locale={locale} returnTo={returnTo}/>;
+}
+function ScopedNotificationLink({locale,returnTo}:{locale:Locale;returnTo?:string}){
   const actor=useAccountScope(),labels=copy[locale];
   const [count,setCount]=useState(0);
   useEffect(()=>{
@@ -100,7 +107,7 @@ function ScopedNotificationCenter({locale,selected}:{locale:Locale;selected?:str
   const returnTo=useSearchParams().get("returnTo")??undefined;
   const [onlyUnread,setOnlyUnread]=useState(false),[refresh,setRefresh]=useState(0);
   const [busy,setBusy]=useState<string>(),[error,setError]=useState("");
-  const rows=useAcademicPage(selected?null:`/notifications?limit=25&unread=${onlyUnread}&locale=${locale}`,listSchema,refresh,true);
+  const rows=useAcademicPage(selected?null:`/notifications?limit=25&unread=${onlyUnread}&locale=${locale}`,listSchema,refresh,true,true);
   const [read,setRead]=useState<Record<string,string>>({});
   function wake(){setRefresh((old)=>old+1);}
   useEffect(()=>{
@@ -160,6 +167,8 @@ function ScopedNotificationCenter({locale,selected}:{locale:Locale;selected?:str
             return <li key={entry.id} className="timetable-day">
               <Link className="group-row" href={noticeURL(locale,returnTo,entry.id)}>
                 {unread?<strong>{entry.title}</strong>:<span>{entry.title}</span>}
+                {entry.contexts?.map((context,index)=>contextText(context,locale)?<small key={index}><bdi>{contextText(context,locale)}</bdi></small>:null)}
+                {entry.contexts?.length===0&&<small>{labels.unavailable}</small>}
                 <small><bdi>{new Date(entry.createdAt).toLocaleString(locale==="ar"?"ar":"de-DE")}</bdi></small>
               </Link>
               {entry.superseded&&<small>{labels.updated}</small>}
@@ -179,7 +188,7 @@ function NoticeDetail({locale,selected,returnTo}:{locale:Locale;selected:string;
   useEffect(()=>{
     const abort=new AbortController();
     const route=`/notifications/${selected}` as const;
-    void requestApi(route,noticeDestination,{headers:{"X-School-Persona":persona},signal:abort.signal})
+    void requestApi(`${route}?locale=${locale}`,noticeDestination,{headers:{"X-School-Persona":persona},signal:abort.signal})
       .then(async({data})=>{
         if(abort.signal.aborted)return;
         setValue(data);
@@ -200,14 +209,14 @@ function NoticeDetail({locale,selected,returnTo}:{locale:Locale;selected:string;
       });
     return ()=>abort.abort();
   },[selected,persona,retry,locale,router]);
-  const links=value?.state==="open"?value.targets.map((item)=>({item,href:schoolResourceDestination(locale,item)})):[];
+  const links=value?.state==="open"?value.targets.map((item,index)=>({item,href:schoolResourceDestination(locale,item),context:value.contexts?.[index]})):[];
   return <div className="auth-form">
     <Link className="plain-button" href={noticeURL(locale,returnTo)}>{labels.back}</Link>
     {error&&<AsyncSurface locale={locale} state={{kind:"error",message:error,retry:()=>{setError("");setRetry((n)=>n+1);}}}/>}
     {!value&&!error&&<AsyncSurface locale={locale} state={{kind:"initialLoading"}}/>}
     {value&&!links.length&&<p>{labels.unavailable}</p>}
-    {links.length>0&&<ul className="group-list">{links.map(({item,href},index)=><li key={`${item.kind}/${item.id}/${index}`}>
-      <Link className="plain-button" href={href!}>{labels[item.kind]} {links.length>1&&new Intl.NumberFormat(locale).format(index+1)}</Link>
+    {links.length>0&&<ul className="group-list">{links.map(({item,href,context},index)=><li key={`${item.kind}/${item.id}/${index}`}>
+      <Link className="plain-button" href={href!}>{labels[item.kind]} {context&&contextText(context,locale)?<bdi> · {contextText(context,locale)}</bdi>:links.length>1&&new Intl.NumberFormat(locale).format(index+1)}</Link>
     </li>)}</ul>}
   </div>;
 }
