@@ -39,7 +39,8 @@ export function profileReturn(locale:"ar"|"de",value:string|null):string{
   const path=url.pathname.replace(/^\/(ar|de)\//,`/${locale}/`);
   if(!/^\/(ar|de)\/(school\/[a-zA-Z0-9/-]+|directory|staff\/(access|invitations))$/.test(path))return home;
   const params=new URLSearchParams();
-  for(const [key,val] of url.searchParams)if(returnKeys.has(key)&&val.length<=256)params.append(key,val);
+  const invoiceContext=path===`/${locale}/school/more/invoices`;
+  for(const [key,val] of url.searchParams)if((returnKeys.has(key)||invoiceContext&&["invoice","state","returnFinanceOverview"].includes(key))&&val.length<=256)params.append(key,val);
   return path+(params.size?"?"+params:"");
  }catch{return home}
 }
