@@ -82,6 +82,61 @@ test("approved finance arithmetic uses actual issued invoices and applied receip
         await expect(page.locator('[data-invoice-section="balance"] strong')).toHaveText("25,00 €");
         await expect(page.locator('[data-invoice-section="positions"] dl>div')).toHaveCount(4);
         await page.screenshot({path:info.outputPath("invoice-exact-de-"+colorScheme+"-393.png"),animations:"disabled"});
+        // Preserve the academic child context while independently filtering payer invoices.
+        await page.goto("/de/school/children?child="+ids.ahmed);
+        await expect(page.locator(".guardian-child-identity h2")).toBeVisible({timeout:30000});
+        const entry=page.locator("#child-action-finance-reports");
+        await expect(entry).toHaveAttribute("href","/de/school/more/finance-reports?returnChild="+ids.ahmed);
+        await entry.click();
+        await expect(page).toHaveURL(url=>url.pathname.endsWith("/finance-reports")&&url.searchParams.get("returnChild")===ids.ahmed&&!url.searchParams.has("student"));
+        await expect(preview.locator("[data-invoice-id]")).toHaveCount(2);
+        const select=async(label:string,option:string)=>{
+          await page.getByRole("button",{name:new RegExp("^"+label)}).click();
+          const sheet=page.getByRole("dialog",{name:label,exact:true});
+          await expect(sheet).toBeVisible();
+          await sheet.getByRole("button",{name:option,exact:true}).click();
+          await expect(sheet).toBeHidden();
+        };
+        const assertRows=async(expected:string[])=>{
+          const rows=page.locator("[data-invoice-id]");
+          await expect(rows).toHaveCount(expected.length);
+          for(const id of expected)await expect(page.locator('[data-invoice-id="'+id+'"]')).toBeVisible();
+          await expect(page.locator(".school-nav [aria-current=page]")).toHaveText("Kinder");
+        };
+        await select("Geltungsbereich",open.studentName);
+        await expect(page).toHaveURL(url=>url.searchParams.get("student")===ids.omar&&url.searchParams.get("returnChild")===ids.ahmed);
+        await assertRows([open.id]);
+        await page.screenshot({path:info.outputPath("finance-second-child-de-"+colorScheme+"-393.png"),animations:"disabled"});
+        await page.getByRole("navigation",{name:"Finanzen",exact:true}).getByRole("link",{name:"Rechnungen",exact:true}).click();
+        await expect(page).toHaveURL(url=>url.pathname.endsWith("/invoices")&&url.searchParams.get("student")===ids.omar&&url.searchParams.get("returnChild")===ids.ahmed);
+        await assertRows([open.id]);
+        await select("Geltungsbereich",partial.studentName);
+        await assertRows([partial.id]);
+        await select("Geltungsbereich","Alle meine Kinder");
+        await assertRows([partial.id,open.id]);
+        const label=(period:string)=>new Intl.DateTimeFormat("de-DE",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(period+"-01T00:00:00Z"));
+        await select("Monat",label(clock.month));
+        await assertRows([partial.id]);
+        await expect(page).toHaveURL(url=>url.searchParams.get("period")===clock.month);
+        await select("Monat",label(clock.nextMonth));
+        await assertRows([open.id]);
+        await select("Monat","Alle Monate");
+        await assertRows([partial.id,open.id]);
+        await select("Status","Teilweise bezahlt");
+        await assertRows([partial.id]);
+        await select("Status","Unbezahlt");
+        await assertRows([open.id]);
+        await select("Status","Offen");
+        await assertRows([partial.id,open.id]);
+        for(const state of ["Bezahlt","Storniert"]){
+          await select("Status",state);
+          await assertRows([]);
+          await expect(page.getByText("Keine Rechnungen für diese Auswahl.",{exact:true})).toBeVisible();
+        }
+        await select("Status","Alle");
+        await assertRows([partial.id,open.id]);
+        await page.screenshot({path:info.outputPath("finance-all-invoices-de-"+colorScheme+"-393.png"),animations:"disabled"});
+
       }finally{await ctx.close();}
     }
   }finally{await school.close();}
