@@ -56,9 +56,18 @@ for(const locale of ["ar","de"] as const){
         expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
         await page.screenshot({path:"qa-artifacts/notification-reliability/"+locale+"-"+width+".png",animations:"disabled"});
       }
+      // Observe real network lifecycle without logging credentials or bodies.
+      const threadPath="/api/v1/threads/"+thread;
+      const started=Date.now();
+      const relevant=(url:string)=>new URL(url).pathname===threadPath;
+      page.on("request",request=>{if(relevant(request.url()))console.info("notification-thread GET started",locale,Date.now()-started);});
+      page.on("response",response=>{if(relevant(response.url()))console.info("notification-thread GET status",locale,response.status(),Date.now()-started);});
+      page.on("requestfailed",request=>{if(relevant(request.url()))console.info("notification-thread GET failed",locale,request.failure()?.errorText,Date.now()-started);});
       await link.click();
       await expect.poll(()=>new URL(page.url()).searchParams.get("thread"),{timeout:20000}).toBe(thread);
-      await expect(page.locator(".comms-message-area")).toBeVisible();
+      await expect(page.locator(".comms-message-area")).toBeVisible({timeout:5000});
+      await expect(page.locator(".comms-message-area").getByText("Synthetic notification refresh "+id,{exact:true})).toBeVisible({timeout:10000});
+      console.info("notification-to-message ready ms",locale,Date.now()-started);
       const detail=(await fixtureApi(school,"/notifications/"+fresh,{token:guardian})).payload.data;
       expect(detail.state).toBe("open");
       const notices=(await fixtureApi(school,"/notifications?limit=100",{token:guardian})).payload.data;

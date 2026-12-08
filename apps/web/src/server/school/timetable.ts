@@ -283,11 +283,20 @@ async function affectedOccurrence(tx:Transaction,slot:TimetableSlot):Promise<Aff
   const first=date.toISOString().slice(0,10);
   return first<slot.untilExclusive?{classId:slot.classId,assignmentId:slot.assignmentId,date:first}:null;
 }
-async function notifyTimetable(tx:Transaction,actor:ActorContext,slot:TimetableSlot,change:"added"|"changed"|"cancelled",scope:"series"|"single"|"future",affected:(AffectedTimetable|null)[]){
+async function notifyTimetable(tx:Transaction,actor:ActorContext,slot:TimetableSlot,change:"added"|"changed"|"cancelled",scope:"series"|"single"|"future",affected:(AffectedTimetable|null)[],previousSlotId?:string){
   const audiences=[...new Map(affected.filter((a):a is AffectedTimetable=>a!==null).map(a=>[JSON.stringify(a),a])).values()];
   if(!audiences.length)return;
+  let occurrenceRevision:number|undefined;
+  if(scope==="single"){
+    const [occurrence]=await tx<{revision:number}[]>`select revision from app.weekly_slot_override
+      where slot_id=${slot.id} and local_date=${audiences[0].date}::date`;
+    if(!occurrence)throw new ApiError("internal");
+    occurrenceRevision=occurrence.revision;
+  }
   await appendEvent(tx,{type:"school.timetable_changed",actorId:actor.accountId,aggregateId:slot.id,
-    payload:{slotId:slot.id,revision:slot.revision,change,scope,audiences}});
+    payload:{slotId:slot.id,revision:slot.revision,change,scope,audiences,
+      ...(occurrenceRevision!==undefined?{occurrenceRevision}:{}),
+      ...(previousSlotId?{previousSlotId}:{})}});
 }
 
 export function saveTimetable(actor: ActorContext,key: string | null,input: z.infer<typeof timetableSaveInput>) {
@@ -436,7 +445,7 @@ export function updateSlot(actor: ActorContext,id: string,key: string | null,inp
           await notifyTimetable(tx,actor,saved,"cancel" in input?"cancelled":"changed",input.scope,[
             {classId:before.classId,assignmentId:prior?.assignmentId??before.assignmentId,date:input.date},
             {classId:saved.classId,assignmentId:"slot" in input?input.slot.assignmentId:saved.assignmentId,date:input.date},
-          ]);
+          ],saved.id!==before.id?before.id:undefined);
         }
         return saved;
       }

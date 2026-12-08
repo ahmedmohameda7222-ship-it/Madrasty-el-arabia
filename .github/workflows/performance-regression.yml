@@ -85,7 +85,7 @@ jobs:
             POLISH_CAPTURE_STAGE=after pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/expanded" ui-guardian-learning-polish.spec.ts ui-parent-teacher-polish.spec.ts ui-teacher-academic-polish.spec.ts ui-teacher-attendance-polish.spec.ts ui-guardian-children.spec.ts ui-guardian-native-home.spec.ts ui-academic-empty.spec.ts || suite_status=1
           fi
           if [[ "${{ github.event_name == 'pull_request' && github.head_ref == 'fix/notification-reliability-coverage' }}" == "true" ]]; then
-            pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/notifications" ui-notification-reliability.spec.ts || suite_status=1
+            pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/notifications" ui-notification-reliability.spec.ts || suite_status=1
           fi
           exit "$suite_status"
       - name: Print browser/server failure diagnostics
@@ -101,6 +101,7 @@ jobs:
           path: |
             qa-artifacts/performance/
             qa-artifacts/notification-reliability/
+            ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/notifications/**/trace.zip
             qa-artifacts/parent-teacher-polish/
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/**/error-context.md
           if-no-files-found: warn
@@ -140,6 +141,35 @@ jobs:
           done
           pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/ops/dispatch.test.ts || suite_status=1
           exit "$suite_status"
+
+  notification-upgrade:
+    # Separate clean hosted runner; never touch a linked database or provider.
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/notification-reliability-coverage' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Reserve isolated QA fixture ports
+        env:
+          LOCALAPPDATA: ${{ runner.temp }}
+        run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - name: Apply only pending migrations to seeded baseline and verify preserved history
+        shell: bash
+        run: bash qa/ops/notification-upgrade.sh
 
   readiness-comparison:
     # Only the owner-authorized readiness initiative needs this extra paired run.

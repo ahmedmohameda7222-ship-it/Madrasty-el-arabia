@@ -21,7 +21,7 @@ begin
       and u.email_confirmed_at is not null
   ) then raise exception 'Expected a confirmed synthetic QA identity'; end if;
   if name not in ('admin', 'admin-two', 'office', 'finance', 'supervisor', 'teacher', 'teacher-other',
-    'substitute', 'dual-role', 'guardian-ar', 'guardian-de', 'guardian-other') then
+    'substitute', 'dual-role', 'guardian-ar', 'guardian-de', 'guardian-other', 'guardian-race') then
     raise exception 'Unknown QA principal';
   end if;
 
@@ -41,13 +41,14 @@ begin
         when 'dual-role' then 'محمود صالح'
       end, 'teacher', 'مدرس', 'Lehrkraft', '2026-01-01');
   end if;
-  if name in ('guardian-ar', 'guardian-de', 'guardian-other', 'dual-role') then
+  if name in ('guardian-ar', 'guardian-de', 'guardian-other', 'dual-role', 'guardian-race') then
     insert into app.persona_grant (account_id, persona) values (account, 'guardian');
     insert into app.guardian_profile (account_id, source_namespace, external_key, display_name, contact_email, correspondence_locale)
       values (account, run, name, case name
           when 'guardian-ar' then 'سلمى عبد الرحمن محمد'
           when 'guardian-de' then 'Johanna Marie Sophie von Hohenlohe-Langenburg-Wiśniewska-Kowalczyk'
           when 'guardian-other' then 'أمينة'
+          when 'guardian-race' then 'QA Notification Race Guardian'
           when 'dual-role' then 'محمود صالح'
         end, run || '.' || name || '@madrasty.invalid',
         case when name = 'guardian-ar' then 'ar' else 'de' end);
@@ -278,7 +279,7 @@ begin
   begin
     update app.delivery_job j set state='queued',lease_id=lease,lease_until=now()+interval '2 minutes',
       due_at=now()-interval '1 minute',attempts=1,failure_key=null,push_snapshot_at=null,push_progress_batches=0,push_terminal_count=0 where j.id=job.id;
-    if probe in ('devices','uncertain_lease','invalid_device','retry_device','stale_device') then
+    if probe in ('devices','uncertain_lease','invalid_device','retry_device','stale_device','revoked_scope') then
       insert into app.push_subscription(installation_id,platform,account_id,session_id,persona,endpoint_hash,subscription,delivery_guard,expires_at)
       values(device,'android',job.recipient_id,session_ref,job.recipient_persona::app.persona,
         sha256(convert_to(device::text,'UTF8')),jsonb_build_object('token','qa-isolated-never-submit-'||device),guard,now()+interval '1 day');
@@ -286,7 +287,12 @@ begin
       select count(*) into second_count from app.delivery_push_devices(job.id,lease);
       started:=app.start_push_submission(job.id,lease,device,guard,destination);
       restarted:=app.start_push_submission(job.id,lease,device,guard,destination);
-      if probe='invalid_device' then
+      if probe='revoked_scope' then
+        select jsonb_build_object('current',app.delivery_job_current(j),'first',first_count,
+          'started',started,'duplicateStart',restarted,'attemptRows',
+          (select count(*) from app.push_delivery_attempt a where a.job_id=j.id))
+          into observed from app.delivery_job j where j.id=job.id;
+      elsif probe='invalid_device' then
         perform app.finish_push_submission(job.id,lease,device,guard,'failed',null,'provider_rejected',true);
         observed:=jsonb_build_object('removed',not exists(select 1 from app.push_subscription p where p.installation_id=device),
           'terminal',app.complete_push_delivery_job(job.id,lease,0));
@@ -360,6 +366,10 @@ begin
       perform app.materialize_due_school_reminders(30);
     elsif probe='due' then
       update app.school_reminder s set due_at=now()-interval '1 minute' where s.event_id=selected;
+      perform app.materialize_due_school_reminders(30);
+    elsif probe='disabled' then
+      update app.school_reminder_policy p set enabled=false where p.kind=scheduled.kind;
+      update app.school_reminder r set due_at=now()-interval '1 minute' where r.event_id=selected;
       perform app.materialize_due_school_reminders(30);
     elsif probe='expired' then
       update app.school_reminder s set due_at=now()-interval '7 hours' where s.event_id=selected;

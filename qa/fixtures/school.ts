@@ -8,7 +8,7 @@ export const principals = [
   "admin", "admin-two", "office", "finance", "supervisor", "teacher", "teacher-other",
   "substitute", "dual-role", "guardian-ar", "guardian-de", "guardian-other",
 ] as const;
-export type Principal = typeof principals[number];
+export type Principal = typeof principals[number] | "guardian-race";
 export type Persona = "admin" | "teacher" | "guardian";
 type Token = { access_token: string };
 type Reference = { principal: string; ref: string };
@@ -127,6 +127,16 @@ export function schoolFixtures() {
     return tokens.access_token;
   }
 
+  // Dedicated notification race account, created only by the relevant isolated test.
+  async function seedNotificationGuardian(){
+    if(performanceProduction)throw new Error("Notification race account is local-only");
+    const principal="guardian-race" as const;
+    assert.ok(!(await references())[principal],"Expected a new notification race principal");
+    const user=await auth<{id:string}>("/admin/users","POST",{email:fixtureEmail(run,principal),password,email_confirm:true},service,true);
+    await sql`select qa.seed_actor(${run},${principal},${user.id}::uuid)`;
+    return {accountId:(await references())[principal],token:await bearer(principal,"guardian")};
+  }
+
   // A genuinely unlinked guardian, in the disposable collision namespace only.
   // Avoid a browser-intercepted list response that may be bypassed by a worker.
   async function unlinkedGuardian() {
@@ -206,12 +216,12 @@ export function schoolFixtures() {
     }}[]>`select qa.notification_source_evidence(${run},${principal},${resourceId}::uuid) as evidence`;
     return row.evidence;
   }
-  async function probeNotificationPush(principal:Principal,noticeKey:string,token:string,probe:"devices"|"exhausted_lease"|"uncertain_lease"|"invalid_device"|"retry_device"|"stale_device"){
+  async function probeNotificationPush(principal:Principal,noticeKey:string,token:string,probe:"devices"|"exhausted_lease"|"uncertain_lease"|"invalid_device"|"retry_device"|"stale_device"|"revoked_scope"){
     const {session_id}=JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString("utf8")) as {session_id:string};
     const [row]=await sql<{evidence:Record<string,unknown>}[]>`select qa.probe_notification_push(${run},${principal},${noticeKey},${session_id}::uuid,${probe}) as evidence`;
     return row.evidence;
   }
-  async function probeSchoolReminder(resourceId:string,probe:"snapshot"|"early"|"due"|"expired"){
+  async function probeSchoolReminder(resourceId:string,probe:"snapshot"|"early"|"due"|"expired"|"disabled"){
     const [row]=await sql<{evidence:any}[]>`select qa.probe_school_reminder(${run},${resourceId}::uuid,${probe}) as evidence`;
     return row.evidence;
   }
@@ -225,7 +235,7 @@ export function schoolFixtures() {
     const [row]=await sql<{evidence:Record<string,unknown>}[]>`select qa.probe_device_lifecycle(${run},${session(first)}::uuid,${session(second)}::uuid) as evidence`;
     return row.evidence;
   }
-  return { origin: target.origin, run, collisionRun, references, seed, purgeUnused, bearer, localMfa, expireSession, seedHistoricalBillingStart, unlinkedGuardian, unassuredAdmin, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout, probeDeviceLifecycle,
+  return { origin: target.origin, run, collisionRun, references, seed, seedNotificationGuardian, purgeUnused, bearer, localMfa, expireSession, seedHistoricalBillingStart, unlinkedGuardian, unassuredAdmin, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout, probeDeviceLifecycle,
     close: () => sql.end() };
 }
 

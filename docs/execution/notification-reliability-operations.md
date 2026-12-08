@@ -24,5 +24,22 @@ Use the existing worker-secret-protected GET /api/v1/internal/dispatch health re
 - For previously attempted jobs inspect terminal and per-device attempt history. Never retry accepted or uncertain outcomes automatically. Only explicitly approved, current, safely retryable, unsubmitted work qualifies for a bounded recovery batch. Preserve original logical keys and idempotency; do not generate new keys to bypass deduplication.
 - Review dry-run counts, maximum batch size, rate/backoff and affected cohorts with owner. Execute only after explicit approval and verify aggregate outcomes before another batch. No direct SQL mass reset or indiscriminate replay.
 
+## Read-only recovery inventory and classification
+
+Take a consistent read-only snapshot under the authorized operational identity; do not call the dispatch endpoint, claim functions, projection/materialization functions, or attempt-start functions to build an inventory. Use the reviewed pure delivery-currentness checks only if their definitions and read-only behavior have been verified on the deployed schema. Otherwise mark eligibility unknown rather than approximating it from a job status. Do not query or print raw destination credentials.
+
+Classify per logical job and, for push fan-out, per frozen device attempt. Report separate counts of jobs and attempts, grouped by event kind, channel, persona and age bucket, with oldest age. In the following precedence order each attempt receives one recovery category:
+
+| Classification | Evidence and handling |
+| --- | --- |
+| Accepted | Provider acceptance recorded; exclude from all replay candidates even if another device failed. Not proof of display. |
+| Uncertain / in flight | Submission started without definitive failure or acceptance, unknown network outcome or live lease; reconcile separately, never blindly retry. |
+| Stale / unauthorized | Authoritative source revision/state or current recipient scope fails; exclude even if queue state says pending. |
+| Expired | Reminder deadline or applicable catch-up horizon passed; exclude, never shift deadline to make it eligible. |
+| Current, eligible, safely retryable | Current source and scope, valid consent/session and device for push, not expired, no accepted/uncertain submission, approved recipient/channel, retry budget and backoff permit attempt. Inventory only. |
+| Current, not eligible / unknown | No eligible device, provider not configured, blocked recipient, exhausted budget or insufficient evidence; separately count reason, do not enqueue. |
+
+Also report unprojected outbox events separately; do not convert them to jobs as part of this exercise. Reconcile category totals against the snapshot job/attempt totals, preserve existing notices/read history, and obtain separate owner approval for any recovery. Re-evaluate currentness, lease and recipient eligibility immediately before a future approved action because snapshot counts are not authorization to send.
+
 ## Rollback
 Stop new dispatch if authorized and necessary to prevent further unintended sends. Preserve audit/outbox, notices, job/attempt and reminder histories; never delete already delivered records to pretend a send did not happen. Restore a compatible reviewed code/worker version only after checking migration compatibility. Prefer a forward corrective migration over destructive down-migration. Reconcile all in-flight/uncertain attempts before resuming; never resend an unknown submission. Document exact SHA, schema state, affected scope, evidence and recovery approval.

@@ -62,6 +62,10 @@ test("class event draft, publication, idempotency, update and withdrawal preserv
   await project(school,"guardian-ar",draft.id,"school.publication_changed");
   const notice=await visible(school,"guardian-ar",parent,draft.id,"school_publication","event");
   await visible(school,"teacher",teacher,draft.id,"school_publication","event");
+  for(const [principal,persona,token] of [["guardian-ar","guardian",parent],["teacher","teacher",teacher]] as const){
+    const attempt=await school.probeNotificationPush(principal,`publication:${draft.id}:${published.revision}:${persona}`,token,"devices");
+    assert.deepEqual(attempt,{first:1,second:1,started:true,duplicateStart:false,attemptRows:1,terminal:"accepted"});
+  }
   const detail=(await fixtureApi(school,"/notifications/"+notice+"?locale=de",{token:parent})).payload.data;
   assert.equal(detail.contexts[0].title,"QA notification event");
   assert.equal(detail.contexts[0].date,clock.nextMonth+"-24");
@@ -99,6 +103,23 @@ test("class event draft, publication, idempotency, update and withdrawal preserv
   assert.ok(withdrawn.notices.some(n=>n.template==="school_publication_withdrawn"&&!n.superseded),"withdrawal has an explicit safe notice");
   assert.equal((await fixtureApi(school,"/notifications/"+notice,{token:parent})).payload.data.state,"unavailable");
   await absent(school,"guardian-other",draft.id);
+}));
+
+test("school-wide event projects for both classes and supports eligible scoped push",()=>scenario(async(school,_,admin)=>{
+  const draft=(await fixtureApi(school,"/events",command(admin,"admin","POST",{
+    audience:{kind:"school"},sourceLocale:"de",copy:{de:{title:"QA school-wide event",body:"Synthetic event"}},
+    timing:{start:{date:clock.nextMonth+"-26",time:null},end:null,allDay:true}
+  },[200,201]))).payload.data;
+  const published=(await fixtureApi(school,"/events/"+draft.id,command(admin,"admin","PATCH",{action:"publish",revision:draft.revision}))).payload.data;
+  await project(school,"guardian-ar",draft.id,"school.publication_changed");
+  for(const [principal,persona] of [["guardian-ar","guardian"],["guardian-other","guardian"],["teacher","teacher"],["teacher-other","teacher"]] as const){
+    const token=await school.bearer(principal,persona);
+    await visible(school,principal,token,draft.id,"school_publication","event");
+    if(principal==="guardian-ar"||principal==="teacher"){
+      const attempt=await school.probeNotificationPush(principal,`publication:${draft.id}:${published.revision}:${persona}`,token,"devices");
+      assert.deepEqual(attempt,{first:1,second:1,started:true,duplicateStart:false,attemptRows:1,terminal:"accepted"});
+    }
+  }
 }));
 
 test("school-wide news publication reaches both classes and active teachers",()=>scenario(async(school,_,admin)=>{
@@ -154,6 +175,50 @@ test("homework assignment and material deadline change produce guardian notices"
   await fixtureApi(school,path,command(teacher,"teacher","PATCH",{...body,dueOn:clock.nextMonth+"-25",revision:unchanged.revision}));
   await project(school,"guardian-ar",created.id,"homework.changed");
   await visible(school,"guardian-ar",parent,created.id,"homework_updated","homework",ids.ahmed);
+  await absent(school,"guardian-other",created.id);
+}));
+
+test("revoked guardian loses projected homework context, submission eligibility and due reminder",()=>scenario(async(school,{offering,ids},admin)=>{
+  const fresh=await school.seedNotificationGuardian();
+  const guardians=(await fixtureApi(school,"/school/guardians?query="+encodeURIComponent("QA Notification Race Guardian"),{token:admin})).payload.data;
+  const profile=guardians.find((g:{displayName:string})=>g.displayName==="QA Notification Race Guardian");
+  assert.ok(profile);
+  const link=(await fixtureApi(school,"/school/guardian-links",command(admin,"admin","POST",{
+    guardianId:profile.id,studentId:ids.ahmed,approvalReason:"QA authorized notification race"
+  },[200,201]))).payload.data;
+  assert.equal(link.state,"approved");
+  const parent=await school.bearer("guardian-ar","guardian"),teacher=await school.bearer("teacher","teacher");
+  const created=(await fixtureApi(school,"/academics/homework",command(teacher,"teacher","POST",{
+    offeringId:offering.offeringId,title:"QA revocation reminder "+randomUUID(),instructions:"Synthetic",lessonId:null,issuedOn:clock.day,dueOn:clock.homeworkDue
+  },201))).payload.data;
+  await project(school,"guardian-race",created.id,"homework.changed");
+  const notice=await visible(school,"guardian-race",fresh.token,created.id,"homework_assigned","homework",ids.ahmed);
+  const still=await visible(school,"guardian-ar",parent,created.id,"homework_assigned","homework",ids.ahmed);
+  const key="homework:"+created.id+":"+created.revision+":0";
+  const accepted=await school.probeNotificationPush("guardian-race",key,fresh.token,"devices");
+  assert.deepEqual(accepted,{first:1,second:1,started:true,duplicateStart:false,attemptRows:1,terminal:"accepted"});
+  const before=await school.probeSchoolReminder(created.id,"due");
+  assert.equal(before.state,"materialized");
+  assert.ok(before.recipients.some((row:{principal:string})=>row.principal==="guardian-race"));
+  const revoke=command(admin,"admin","POST",{revision:link.revision,reason:"QA end approved relationship"});
+  await fixtureApi(school,"/school/guardian-links/"+link.id+"/revoke",revoke);
+  await fixtureApi(school,"/school/guardian-links/"+link.id+"/revoke",revoke);
+  await fixtureApi(school,"/me/children/"+ids.ahmed,{token:fresh.token,status:404});
+  const hidden=(await fixtureApi(school,"/notifications/"+notice,{token:fresh.token})).payload.data;
+  assert.equal(hidden.state,"unavailable");
+  const inbox=(await fixtureApi(school,"/notifications?limit=100",{token:fresh.token})).payload.data;
+  assert.deepEqual(inbox.find((row:{id:string})=>row.id===notice)?.contexts,[]);
+  assert.deepEqual(await school.probeNotificationPush("guardian-race",key,fresh.token,"revoked_scope"),
+    {current:false,first:0,started:false,duplicateStart:false,attemptRows:0});
+  assert.equal((await fixtureApi(school,"/notifications/"+still,{token:parent})).payload.data.state,"open");
+  const after=await school.probeSchoolReminder(created.id,"due");
+  assert.equal(after.state,"materialized");assert.equal(after.first,after.second);
+  assert.ok(!after.recipients.some((row:{principal:string})=>row.principal==="guardian-race"));
+  const retained=after.recipients.find((row:{principal:string})=>row.principal==="guardian-ar");
+  assert.ok(retained);
+  assert.deepEqual(retained.targets.map((v:{childId:string})=>v.childId).sort(),[ids.ahmed,ids.omar].sort());
+  const disabled=await school.probeSchoolReminder(created.id,"disabled");
+  assert.equal(disabled.state,"cancelled");assert.equal(disabled.first,0);assert.equal(disabled.second,0);
   await absent(school,"guardian-other",created.id);
 }));
 
@@ -341,6 +406,139 @@ test("exam results and evaluation notify only on actual publication and correcti
   await absent(school,"guardian-other",evaluation.id);
 }));
 
+
+test("independent dated timetable changes remain current until superseded on the same occurrence",()=>scenario(async(school,{year,apple,offering,room,ids},admin)=>{
+  const dates=[clock.nextMonth+"-10",clock.nextMonth+"-17",clock.nextMonth+"-24"];
+  const weekday=new Date(dates[0]+"T12:00:00Z").getUTCDay()||7;
+  const draft={assignmentId:offering.id,roomId:room.id,weekday,start:1200,end:1230,from:dates[0],untilExclusive:clock.endsExclusive};
+  const preview=(await fixtureApi(school,"/school/timetable/preview",{token:admin,persona:"admin",method:"POST",
+    body:{yearId:year.id,slots:[draft]}})).payload.data;
+  assert.ok(preview.canSave);
+  const slot=(await fixtureApi(school,"/school/timetable",command(admin,"admin","POST",
+    {yearId:year.id,yearRevision:preview.yearRevision,slots:[preview.entries[0].slot]},[200,201]))).payload.data.ids[0];
+  const parent=await school.bearer("guardian-ar","guardian"),teacher=await school.bearer("teacher","teacher");
+  const path="/school/timetable/"+slot;
+  await project(school,"guardian-ar",slot,"school.timetable_changed");
+  const first=(await fixtureApi(school,path,command(admin,"admin","PATCH",{revision:1,date:dates[0],scope:"single",cancel:true}))).payload.data;
+  const secondCommand=command(admin,"admin","PATCH",{revision:first.revision,date:dates[1],scope:"single",cancel:true});
+  const second=(await fixtureApi(school,path,secondCommand)).payload.data;
+  await fixtureApi(school,path,secondCommand);
+  await fixtureApi(school,path,command(admin,"admin","PATCH",{revision:second.revision,date:dates[1],scope:"single",cancel:true}));
+  // Both independent writes precede worker dispatch.
+  const snapshot=await school.notificationSourceEvidence("guardian-ar",slot);
+  const events=snapshot.events.filter(e=>e.type==="school.timetable_changed");
+  assert.equal(events.length,3,"series + two material dated changes only");
+  const datedIds=events.slice(1).map(e=>e.id);
+  const secret=process.env.SCHOOL_WORKER_SECRET;assert.ok(secret);
+  for(let i=0;i<24;i++){
+    const current=await school.notificationSourceEvidence("guardian-ar",slot);
+    if(datedIds.every(id=>current.events.some(e=>e.id===id&&e.state==="projected")))break;
+    await fixtureApi(school,"/internal/dispatch",{method:"POST",token:secret});
+  }
+  async function currentDates(principal:Principal,token:string,expected:string[]){
+    const evidence=await school.notificationSourceEvidence(principal,slot);
+    const notices=evidence.notices.filter(n=>n.template==="timetable_changed"&&!n.superseded);
+    assert.equal(notices.length,expected.length);
+    const page=(await fixtureApi(school,"/notifications?limit=100",{token})).payload.data;
+    const seen:string[]=[];
+    for(const notice of notices){
+      assert.ok(page.some((row:{id:string})=>row.id===notice.id));
+      const detail=(await fixtureApi(school,"/notifications/"+notice.id,{token})).payload.data;
+      assert.equal(detail.state,"open");
+      const targets=detail.targets.filter((t:{kind:string;id:string;childId?:string})=>t.kind==="timetable"&&t.id===apple.id&&(principal!=="guardian-ar"||t.childId===ids.ahmed));
+      assert.equal(targets.length,1);
+      seen.push(targets[0].date);
+    }
+    assert.deepEqual(seen.sort(),[...expected].sort());
+    return notices;
+  }
+  const both=await currentDates("guardian-ar",parent,dates.slice(0,2));
+  assert.deepEqual(both.map(n=>n.eventId).sort(),[...datedIds].sort());
+  await currentDates("teacher",teacher,dates.slice(0,2));
+  await absent(school,"guardian-other",slot);
+  const third=(await fixtureApi(school,path,command(admin,"admin","PATCH",{revision:second.revision,date:dates[2],scope:"single",cancel:true}))).payload.data;
+  await project(school,"guardian-ar",slot,"school.timetable_changed");
+  const all=await currentDates("guardian-ar",parent,dates);
+  assert.ok(both.every(n=>all.some(row=>row.id===n.id)),"another occurrence cannot supersede a dated notice");
+  const nextDay=new Date(dates[0]+"T12:00:00Z");nextDay.setUTCDate(nextDay.getUTCDate()+1);
+  const restored={...draft,from:dates[0],untilExclusive:nextDay.toISOString().slice(0,10),start:1230,end:1260};
+  const review=(await fixtureApi(school,"/school/timetable/preview",{token:admin,persona:"admin",method:"POST",
+    body:{yearId:year.id,editingId:slot,slots:[restored]}})).payload.data;
+  assert.ok(review.canSave);
+  const changed=(await fixtureApi(school,path,command(admin,"admin","PATCH",{revision:third.revision,date:dates[0],scope:"single",
+    yearRevision:review.yearRevision,slot:review.entries[0].slot}))).payload.data;
+  await project(school,"guardian-ar",slot,"school.timetable_changed");
+  const after=await currentDates("guardian-ar",parent,dates);
+  assert.equal(after.filter(n=>all.some(old=>old.id===n.id)).length,2,"only same-date notice is superseded");
+  const truncated=(await fixtureApi(school,path,command(admin,"admin","PATCH",{revision:changed.revision,date:dates[1],scope:"future",cancel:true}))).payload.data;
+  await project(school,"guardian-ar",slot,"school.timetable_changed");
+  const afterTruncate=await currentDates("guardian-ar",parent,dates.slice(0,2));
+  assert.equal(afterTruncate.filter(n=>after.some(old=>old.id===n.id)).length,1,"prior dated change survives a future truncation");
+  await fixtureApi(school,path,command(admin,"admin","PATCH",{revision:truncated.revision,cancel:true}));
+  await project(school,"guardian-ar",slot,"school.timetable_changed");
+  await currentDates("guardian-ar",parent,[dates[0]]);
+  await absent(school,"guardian-other",slot);
+}));
+
+test("visible future substitute addition and staff revocation notify affected timetable recipients only",()=>scenario(async(school,{year,apple,offering,room,ids},admin)=>{
+  const day=clock.nextMonth+"-12",cancelDay=clock.nextMonth+"-19";
+  const weekday=new Date(day+"T12:00:00Z").getUTCDay()||7;
+  const draft={assignmentId:offering.id,roomId:room.id,weekday,start:1280,end:1310,from:day,untilExclusive:clock.endsExclusive};
+  const preview=(await fixtureApi(school,"/school/timetable/preview",{token:admin,persona:"admin",method:"POST",
+    body:{yearId:year.id,slots:[draft]}})).payload.data;
+  assert.ok(preview.canSave);
+  const slot=(await fixtureApi(school,"/school/timetable",command(admin,"admin","POST",
+    {yearId:year.id,yearRevision:preview.yearRevision,slots:[preview.entries[0].slot]},[200,201]))).payload.data.ids[0];
+  const parent=await school.bearer("guardian-ar","guardian"),teacher=await school.bearer("teacher","teacher");
+  await project(school,"guardian-ar",slot,"school.timetable_changed");
+  await fixtureApi(school,"/school/timetable/"+slot,command(admin,"admin","PATCH",{revision:1,date:cancelDay,scope:"single",cancel:true}));
+  await project(school,"guardian-ar",slot,"school.timetable_changed");
+  const staff=(await fixtureApi(school,"/staff/provision",{token:admin,persona:"admin",method:"POST",status:201,body:{
+    role:"teacher",displayName:"QA Notification Substitute",email:"qa-"+school.run+"-notice-substitute@madrasty.invalid",
+    password:"QA-notification-substitute-2026",workPhone:null,correspondenceLocale:"de",capabilities:[]
+  }})).payload.data;
+  const week=async(date:string)=>(await fixtureApi(school,"/school/timetable?weekOf="+date+"&childId="+ids.ahmed,{token:parent})).payload.data.slots;
+  const original=(await week(day)).find((v:{id:string;date:string})=>v.id===slot&&v.date===day);
+  assert.ok(original);assert.equal(original.substitute,false);
+  const add=async(from:string,untilExclusive:string,capabilities:string[])=>{
+    const assignments=(await fixtureApi(school,"/school/classes/"+apple.id+"/assignments",{token:admin})).payload.data;
+    const active=assignments.find((a:{id:string})=>a.id===offering.id);assert.ok(active);
+    const input=command(admin,"admin","POST",{staffId:staff.staffId,from,untilExclusive,capabilities,revision:active.revision},[200,201]);
+    const path="/school/assignments/"+offering.id+"/substitutes";
+    const saved=(await fixtureApi(school,path,input)).payload.data;
+    assert.equal((await fixtureApi(school,path,input)).payload.data.id,saved.id);
+    return saved;
+  };
+  const events=async()=>(await school.notificationSourceEvidence("guardian-ar",slot)).events.filter(e=>e.type==="school.timetable_changed");
+  const before=(await events()).length;
+  await add(clock.nextMonth+"-01",clock.nextMonth+"-02",["academics.log"]);
+  await add(cancelDay,clock.nextMonth+"-20",["academics.log"]);
+  await add(clock.nextMonth+"-26",clock.nextMonth+"-27",["academics.plan"]);
+  assert.equal((await events()).length,before,"no slot, cancelled occurrence, and non-teaching capability do not notify");
+  await add(day,clock.nextMonth+"-13",["academics.log"]);
+  const changed=(await week(day)).find((v:{id:string;date:string})=>v.id===slot&&v.date===day);
+  assert.ok(changed);assert.equal(changed.substitute,true);assert.notEqual(changed.teacherName,original.teacherName);
+  assert.equal((await events()).length,before+1);
+  const addition=await project(school,"guardian-ar",slot,"school.timetable_changed");
+  const added=addition.events.filter(e=>e.type==="school.timetable_changed").at(-1)!;
+  const notice=addition.notices.find(n=>n.eventId===added.id&&!n.superseded);assert.ok(notice);
+  const detail=(await fixtureApi(school,"/notifications/"+notice.id,{token:parent})).payload.data;
+  assert.equal(detail.state,"open");
+  assert.ok(detail.targets.some((v:{kind:string;id:string;childId?:string;date:string})=>v.kind==="timetable"&&v.id===apple.id&&v.childId===ids.ahmed&&v.date===day));
+  assert.ok((await school.notificationSourceEvidence("teacher",slot)).notices.some(n=>n.eventId===added.id&&!n.superseded));
+  await absent(school,"guardian-other",slot);
+  const grants=(await fixtureApi(school,"/staff/"+staff.accountId+"/grants",{token:admin})).payload.data;
+  await fixtureApi(school,"/staff/"+staff.accountId+"/deactivate",command(admin,"admin","POST",{scope:"staff",reason:"QA end substitute assignment",revision:grants.revision}));
+  const restored=(await week(day)).find((v:{id:string;date:string})=>v.id===slot&&v.date===day);
+  assert.ok(restored);assert.equal(restored.substitute,false);assert.equal(restored.teacherName,original.teacherName);
+  assert.equal((await events()).length,before+2,"only the actual visible substitution is revoked");
+  const removed=await project(school,"guardian-ar",slot,"school.timetable_changed");
+  const latest=removed.events.filter(e=>e.type==="school.timetable_changed").at(-1)!;
+  assert.ok(removed.notices.find(n=>n.id===notice.id)?.superseded);
+  const fresh=removed.notices.find(n=>n.eventId===latest.id&&!n.superseded);assert.ok(fresh);
+  assert.equal((await fixtureApi(school,"/notifications/"+fresh.id,{token:parent})).payload.data.state,"open");
+  await absent(school,"guardian-other",slot);
+}));
 
 test("assignment shortening produces a real timetable cancellation for affected families",()=>scenario(async(school,{year,apple,offering,room,ids},admin)=>{
   const day=clock.nextMonth+"-26",cutoff=clock.nextMonth+"-25";

@@ -23,7 +23,10 @@ const paymentFields={
 };
 
 export const communicationPayloads={
-  "school.timetable_changed":z.object({slotId:id,revision,change:z.enum(["added","changed","cancelled"]),scope:z.enum(["series","single","future"]),origin:z.literal("assignment").optional(),audiences:z.object({classId:id,assignmentId:id,date:schoolDate}).strict().array().min(1).max(2)}).strict(),
+  "school.timetable_changed":z.object({slotId:id,revision,change:z.enum(["added","changed","cancelled"]),scope:z.enum(["series","single","future"]),occurrenceRevision:z.int().positive().optional(),previousSlotId:id.optional(),origin:z.enum(["assignment","substitute"]).optional(),substituteId:id.optional(),substituteRevision:z.int().positive().optional(),substituteState:z.enum(["assigned","revoked"]).optional(),audiences:z.object({classId:id,assignmentId:id,date:schoolDate}).strict().array().min(1).max(2)}).strict().refine(value=>value.origin==='substitute'
+    ? value.substituteId!==undefined&&value.substituteRevision!==undefined&&value.substituteState!==undefined&&value.scope==='future'
+    : value.substituteId===undefined&&value.substituteRevision===undefined&&value.substituteState===undefined,
+    {message:'Substitute transitions require complete identity, revision and state'}),
   "school.calendar_day_changed":z.object({yearId:id,classId:id.nullable(),date:schoolDate,revision,
     change:z.enum(["change","reset"]),classes:z.object({id,teaching:z.boolean()}).strict().array().min(1)}).strict(),
   "homework.changed":z.object({homeworkId:id,classId:id,offeringId:id,date:schoolDate,dueDate:schoolDate,revision,

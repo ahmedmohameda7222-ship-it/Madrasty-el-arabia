@@ -51,6 +51,21 @@ test("an online guardian excuse locks their pupil, bulk marking skips it, and co
       ...write(teacher, "teacher", "confirm-arrival"), body: { revision: excused.revision, status: "late", confirm: true },
     });
     assert.equal(attendanceRowDetail.parse(arrival.payload.data).row.status, "late");
+    // Project the committed arrival before later approval can change its source revision.
+    let arrivalEvidence=await school.notificationSourceEvidence("guardian-ar",excused.id);
+    assert.equal(arrivalEvidence.events.filter(e=>e.type==="attendance.arrival_confirmed").length,1);
+    for(let i=0;i<24&&!arrivalEvidence.events.some(e=>e.type==="attendance.arrival_confirmed"&&e.state==="projected");i++){
+      await fixtureApi(school,"/internal/dispatch",{method:"POST",token:process.env.SCHOOL_WORKER_SECRET});
+      arrivalEvidence=await school.notificationSourceEvidence("guardian-ar",excused.id);
+    }
+    assert.ok(arrivalEvidence.events.some(e=>e.type==="attendance.arrival_confirmed"&&e.state==="projected"));
+    const arrivalNotices=arrivalEvidence.notices.filter(n=>n.template==="arrival_confirmed"&&!n.superseded);
+    assert.equal(arrivalNotices.length,1);
+    const arrivalNotice=(await fixtureApi(school,"/notifications/"+arrivalNotices[0].id,{token:guardian})).payload.data;
+    assert.equal(arrivalNotice.state,"open");
+    assert.ok(arrivalNotice.targets.some((t:{kind:string;id:string;childId?:string})=>t.kind==="attendance"&&t.id===excused.id&&t.childId===ids.ahmed));
+    assert.equal((await school.notificationSourceEvidence("guardian-other",excused.id)).notices.length,0);
+
     await fixtureApi(school, childPath, {
       ...write(guardian, "guardian", randomUUID()), status: 409, body: { schoolDate: clock.day, reason },
     });
@@ -75,4 +90,61 @@ test("an online guardian excuse locks their pupil, bulk marking skips it, and co
   } finally {
     await school.close();
   }
+});
+
+// Use the separate fixture class so the existing arrival/present history is preserved.
+test("unapproved absence is silent; approved absence and correction are scoped and idempotent",async()=>{
+  const school=schoolFixtures();
+  try{
+    const admin=await school.bearer("admin","admin");
+    const {berry,ids}=await setUpCalendar(school,admin);
+    const teacher=await school.bearer("teacher-other","teacher"),guardian=await school.bearer("guardian-other","guardian");
+    const write=(method:"POST"|"PATCH",name:string,body?:unknown)=>({method,token:teacher,persona:"teacher" as const,key:school.run+".absence-notice."+name,body});
+    const path="/attendance/classes/"+berry.id+"/days/"+clock.day;
+    const opened=attendanceSheetSchema.parse((await fixtureApi(school,path+"/open",write("POST","open"))).payload.data);
+    const pupil=opened.rows.find(row=>row.studentId===ids.other);assert.ok(pupil);
+    assert.equal(opened.state,"open");
+    await fixtureApi(school,"/attendance/sheets/"+opened.id+"/rows",write("PATCH","mark",{edits:[{rowId:pupil.id,revision:pupil.revision,status:"absent_unexcused"}]}));
+    await fixtureApi(school,"/internal/dispatch",{method:"POST",token:process.env.SCHOOL_WORKER_SECRET});
+    const draft=await school.notificationSourceEvidence("guardian-other",pupil.id);
+    assert.equal(draft.events.filter(e=>e.type==="attendance.unexcused_confirmed").length,0);
+    assert.equal(draft.notices.length,0);
+    const ready=attendanceSheetSchema.parse((await fixtureApi(school,path,{token:teacher})).payload.data);
+    const approve=write("POST","approve",{approvalRevision:ready.approvalRevision,expectedRows:ready.rows.map(row=>({rowId:row.id,revision:row.revision}))});
+    const count=async()=>(await fixtureApi(school,"/notifications/count",{token:guardian})).payload.data.unread as number;
+    const before=await count();
+    const approved=attendanceSheetSchema.parse((await fixtureApi(school,"/attendance/sheets/"+opened.id+"/approve",approve)).payload.data);
+    await fixtureApi(school,"/attendance/sheets/"+opened.id+"/approve",approve);
+    const project=async(type:string)=>{
+      for(let i=0;i<24;i++){
+        const evidence=await school.notificationSourceEvidence("guardian-other",pupil.id);
+        const matches=evidence.events.filter(e=>e.type===type);
+        if(matches.length===1&&matches[0].state==="projected")return evidence;
+        await fixtureApi(school,"/internal/dispatch",{method:"POST",token:process.env.SCHOOL_WORKER_SECRET});
+      }
+      assert.fail("Attendance notification did not project: "+type);
+    };
+    const evidence=await project("attendance.unexcused_confirmed");
+    const notices=evidence.notices.filter(n=>n.template==="attendance_unexcused"&&!n.superseded);
+    assert.equal(notices.length,1);
+    const notice=notices[0];
+    const detail=(await fixtureApi(school,"/notifications/"+notice.id,{token:guardian})).payload.data;
+    assert.equal(detail.state,"open");
+    assert.ok(detail.targets.some((v:{kind:string;id:string;childId?:string})=>v.kind==="attendance"&&v.id===pupil.id&&v.childId===ids.other));
+    assert.ok(await count()>=before+1);
+    const unread=await count();
+    const read=await fixtureApi(school,"/notifications/"+notice.id,{method:"PATCH",persona:"guardian",token:guardian,body:{read:true}});
+    assert.ok(read.payload.data.readAt);assert.equal(await count(),unread-1);
+    const stored=approved.rows.find(row=>row.id===pupil.id);assert.ok(stored);
+    const correction=write("POST","correct",{revision:stored.revision,status:"present",reason:"Synthetic attendance correction"});
+    const correctedPath="/attendance/rows/"+pupil.id+"/corrections";
+    await fixtureApi(school,correctedPath,correction);
+    await fixtureApi(school,correctedPath,correction);
+    const after=await project("attendance.corrected");
+    assert.ok(after.notices.find(n=>n.id===notice.id)?.superseded);
+    const current=after.notices.filter(n=>n.template==="attendance_corrected"&&!n.superseded);
+    assert.equal(current.length,1);
+    assert.equal((await fixtureApi(school,"/notifications/"+current[0].id,{token:guardian})).payload.data.state,"open");
+    assert.equal((await school.notificationSourceEvidence("guardian-ar",pupil.id)).notices.length,0);
+  }finally{await school.close();}
 });
