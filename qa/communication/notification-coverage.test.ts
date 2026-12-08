@@ -340,3 +340,35 @@ test("exam results and evaluation notify only on actual publication and correcti
   await visible(school,"guardian-ar",parent,evaluation.id,"result_corrected","evaluation",ids.omar);
   await absent(school,"guardian-other",evaluation.id);
 }));
+
+
+test("assignment shortening produces a real timetable cancellation for affected families",()=>scenario(async(school,{year,apple,offering,room,ids},admin)=>{
+  const day=clock.nextMonth+"-26",cutoff=clock.nextMonth+"-25";
+  const weekday=new Date(day+"T12:00:00Z").getUTCDay()||7;
+  const preview=(await fixtureApi(school,"/school/timetable/preview",{token:admin,persona:"admin",method:"POST",
+    body:{yearId:year.id,slots:[{assignmentId:offering.id,roomId:room.id,weekday,start:1160,end:1190,from:day,untilExclusive:clock.endsExclusive}]}})).payload.data;
+  assert.ok(preview.canSave);
+  const slot=(await fixtureApi(school,"/school/timetable",command(admin,"admin","POST",
+    {yearId:year.id,yearRevision:preview.yearRevision,slots:[preview.entries[0].slot]},[200,201]))).payload.data.ids[0];
+  const parent=await school.bearer("guardian-ar","guardian"),teacher=await school.bearer("teacher","teacher");
+  await project(school,"guardian-ar",slot,"school.timetable_changed");
+  const original=(await school.notificationSourceEvidence("guardian-ar",slot)).notices.find(n=>n.template==="timetable_changed"&&!n.superseded);
+  assert.ok(original);
+  const assignments=(await fixtureApi(school,"/school/classes/"+apple.id+"/assignments",{token:admin})).payload.data;
+  const active=assignments.find((a:{id:string})=>a.id===offering.id);
+  assert.ok(active);
+  const change=command(admin,"admin","PATCH",{revision:active.revision,untilExclusive:cutoff});
+  await fixtureApi(school,"/school/assignments/"+offering.id,change);
+  await fixtureApi(school,"/school/assignments/"+offering.id,change);
+  await project(school,"guardian-ar",slot,"school.timetable_changed");
+  const evidence=await school.notificationSourceEvidence("guardian-ar",slot);
+  assert.equal(evidence.events.filter(e=>e.type==="school.timetable_changed").length,2,"exactly one indirect cancellation");
+  assert.ok(evidence.notices.find(n=>n.id===original.id)?.superseded);
+  const current=evidence.notices.filter(n=>n.template==="timetable_changed"&&!n.superseded);
+  assert.equal(current.length,1);
+  const detail=(await fixtureApi(school,"/notifications/"+current[0].id,{token:parent})).payload.data;
+  assert.equal(detail.state,"open");
+  assert.ok(detail.targets.some((t:{kind:string;id:string;childId?:string;date:string})=>t.kind==="timetable"&&t.id===apple.id&&t.date===day&&t.childId===ids.ahmed));
+  assert.equal((await school.notificationSourceEvidence("teacher",slot)).notices.filter(n=>n.template==="timetable_changed"&&!n.superseded).length,1,"teacher retains current class access through primary assignment");
+  await absent(school,"guardian-other",slot);
+}));

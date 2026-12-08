@@ -133,3 +133,6 @@ The branch is not release-ready solely from the preceding passing run. Re-evalua
 
 ### Verification 6de3983
 - Native run 48156493012: Android build and both 320/390 authenticated journeys GREEN, including new eleventh inbox/child navigation test. Chromium, WebKit and static GREEN on performance run 48156493074. Domain job 147797361297: 19/20 communication tests passed; lifecycle missing X-School-Persona on authenticated PUT, which requireActor rejects before session/config validation. Corrected test headers, retained explicit missing-persona denial and wrong-session denial, added DELETE assertion. No authorization change. Retest required.
+
+### N3 indirect timetable audit
+- Existing trim_assignment_slots trigger cancels or trims weekly_slot on assignment shortening/revocation (including staff grant revocation) without passing through explicit timetable command. New nested trigger writes same typed cancellation outbox event only for future material changes in active school year with actual actor context; no duplicate for direct edits. Recipient resolution for this origin uses current assigned class teachers, not a revoked teacher. Existing parent roster/date checks retained. Regression appended to actual assignment/timetable API flow, pending CI. Background actorless changes and substitute-only staff index changes remain separate policy limitations.

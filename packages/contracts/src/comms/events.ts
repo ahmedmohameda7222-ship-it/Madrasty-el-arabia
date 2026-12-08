@@ -23,7 +23,7 @@ const paymentFields={
 };
 
 export const communicationPayloads={
-  "school.timetable_changed":z.object({slotId:id,revision,change:z.enum(["added","changed","cancelled"]),scope:z.enum(["series","single","future"]),audiences:z.object({classId:id,assignmentId:id,date:schoolDate}).strict().array().min(1).max(2)}).strict(),
+  "school.timetable_changed":z.object({slotId:id,revision,change:z.enum(["added","changed","cancelled"]),scope:z.enum(["series","single","future"]),origin:z.literal("assignment").optional(),audiences:z.object({classId:id,assignmentId:id,date:schoolDate}).strict().array().min(1).max(2)}).strict(),
   "school.calendar_day_changed":z.object({yearId:id,classId:id.nullable(),date:schoolDate,revision,
     change:z.enum(["change","reset"]),classes:z.object({id,teaching:z.boolean()}).strict().array().min(1)}).strict(),
   "homework.changed":z.object({homeworkId:id,classId:id,offeringId:id,date:schoolDate,dueDate:schoolDate,revision,
