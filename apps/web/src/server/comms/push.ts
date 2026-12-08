@@ -26,7 +26,10 @@ export function schoolPushOptions(){
     senderId:process.env.FCM_ANDROID_SENDER_ID,firebaseAppId:process.env.FCM_ANDROID_APP_ID,
   });
   const firebase=android.success?android.data:null;
-  return {web:web.success?web.data:null,android:firebase&&firebase.firebaseAppId.split(":")[1]===firebase.senderId?firebase:null};
+  return {
+    web:web.success&&process.env.WEB_PUSH_PRIVATE_KEY&&process.env.WEB_PUSH_SUBJECT?web.data:null,
+    android:firebase&&process.env.FCM_SERVICE_ACCOUNT_B64&&firebase.firebaseAppId.split(":")[1]===firebase.senderId?firebase:null,
+  };
 }
 type Installation=z.infer<typeof pushInstallation>;
 export function pushInstallationStatus(actor:ActorContext,input:Installation){

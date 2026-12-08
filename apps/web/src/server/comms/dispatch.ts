@@ -70,10 +70,8 @@ async function mailEnvelope(job:Job){
 }
 
 async function dispatchEmail(job:Job):Promise<Finished>{
-  if(!emailProviderConfigured())return {state:"retry",failure:"provider_unavailable"};
-  let prepared:{envelope:MailEnvelope;locale:Locale}|null;
-  try{prepared=await mailEnvelope(job);}
-  catch{return {state:"retry",failure:"provider_unavailable"};}
+  if(!emailProviderConfigured())return {state:"failed",failure:"provider_config",retryable:true};
+  const prepared=await mailEnvelope(job);
   if(!prepared)return {state:"suppressed",failure:"scope_changed"};
   const {envelope,locale}=prepared;
   if(!allowAuthMail(envelope.to))return {state:"suppressed",failure:"destination_unapproved"};
@@ -99,7 +97,10 @@ async function deliverPush(job:Job,device:Device){
     await finish({state:"suppressed",failure:"destination_unapproved"});
     return undefined;
   }
-  if(!(device.platform==="web"?webPushConfigured():fcmConfigured()))return 60;
+  if(!(device.platform==="web"?webPushConfigured():fcmConfigured())){
+    await finish({state:"failed",failure:"provider_config",retryable:true});
+    return undefined;
+  }
   const started=await withDeliveryWorker(async(tx)=>{
     const [row]=await tx<{started:boolean}[]>`select app.start_push_submission(${job.id},${job.lease_id},${id},${guard},${device.email}) as started`;
     return row.started;
@@ -121,7 +122,10 @@ async function dispatchPush(job:Job){
   let wait=0;
   for(let index=0;index<devices.length;index+=4){
     const outcomes=await Promise.allSettled(devices.slice(index,index+4).map((device)=>deliverPush(job,device)));
-    for(const outcome of outcomes)if(outcome.status==="fulfilled"&&outcome.value!==undefined)wait=Math.max(wait,outcome.value);
+    for(const outcome of outcomes){
+      if(outcome.status==="rejected")throw outcome.reason;
+      if(outcome.value!==undefined)wait=Math.max(wait,outcome.value);
+    }
   }
   return withDeliveryWorker(async(tx)=>{
     const [row]=await tx<{state:string|null}[]>`
@@ -148,9 +152,18 @@ export async function dispatchSchoolDelivery(){
   const errorCounts:Record<string,number>={};
   for(let index=0;index<jobs.length;index+=3){
     const outcomes=await Promise.allSettled(jobs.slice(index,index+3).map(async(job)=>{
-      if(job.channel==="push")return dispatchPush(job);
-      const result=await dispatchEmail(job);
-      return await complete(job,result)?result.state:null;
+      try{
+        if(job.channel==="push")return await dispatchPush(job);
+        const result=await dispatchEmail(job);
+        return await complete(job,result)?result.state:null;
+      }catch(error){
+        // Commit bounded recovery separately. A persisted submission without
+        // provider confirmation becomes uncertain, never an automatic resend.
+        await withDeliveryWorker(async tx=>{
+          await tx`select app.recover_delivery_failure(${job.id},${job.lease_id},${"worker_"+errorClass(error)})`;
+        }).catch(()=>undefined); // expired lease recovery remains the fallback.
+        throw error;
+      }
     }));
     for(const outcome of outcomes){
       if(outcome.status==="fulfilled"&&outcome.value==="accepted")accepted++;
@@ -159,7 +172,36 @@ export async function dispatchSchoolDelivery(){
     }
   }
   if(errors)console.warn("School dispatch failures",{errors,errorCounts});
-  return {claimed:jobs.length,accepted,suppressed,pending,errors,errorCounts,projection,automaticBilling};
+  const workerFailed=errors>0||"state" in projection||"state" in automaticBilling;
+  await withDeliveryWorker(async tx=>{
+    await tx`select app.record_notification_worker_run(${!workerFailed},${errors})`;
+  });
+  return {claimed:jobs.length,accepted,suppressed,pending,errors,errorCounts,projection,automaticBilling,
+    status:workerFailed?"degraded":"processed"};
+}
+
+export async function notificationWorkerHealth(){
+  const [snapshot]=await withDeliveryWorker(tx=>tx<{metrics:Record<string,unknown>}[]>`select app.notification_worker_health() as metrics`);
+  const metrics=snapshot.metrics as {
+    lastRunAt:string|null;lastSuccessfulRunAt:string|null;lastRunErrors:number;
+    lastRunHealthy:boolean|null;projection:{pending:number;retrying:number;failed:number;invalid:number;lagSeconds:number};
+    queue:{queued:number;overdue:number;oldestDueSeconds:number;uncertain:number;failed:number};
+    devices:{eligible:number;web:number;android:number;accounts:number;activeAccounts:number};
+  };
+  const providers={web:webPushConfigured(),android:fcmConfigured(),email:emailProviderConfigured()};
+  const reasons:string[]=[];
+  if(!providers.web)reasons.push("web_push_unconfigured");
+  if(!providers.android)reasons.push("android_push_unconfigured");
+  if(!providers.email)reasons.push("email_unconfigured");
+  if(!metrics.devices.eligible)reasons.push("no_eligible_devices");
+  if(!metrics.lastRunAt||Date.now()-Date.parse(metrics.lastRunAt)>6*60*1000)reasons.push("worker_stale");
+  if(metrics.lastRunHealthy===false||metrics.lastRunErrors>0)reasons.push("worker_failed");
+  if(metrics.projection.failed||metrics.projection.retrying||metrics.projection.invalid)reasons.push("projection_errors");
+  if(metrics.projection.lagSeconds>240)reasons.push("projection_lag");
+  if(metrics.queue.oldestDueSeconds>600||metrics.queue.overdue>100)reasons.push("delivery_backlog");
+  if(metrics.queue.uncertain)reasons.push("delivery_uncertain");
+  if(metrics.queue.failed)reasons.push("delivery_failed");
+  return {...metrics,providers,reasons,status:reasons.length?"degraded":"healthy"};
 }
 
 export async function applyProviderEmailEvent(request:Request){

@@ -33,6 +33,11 @@
 
 - Exact-head 6205ffc / run 48147047072: static type checks/build passed; isolated DB startup failed (migration/database category; actual SQLSTATE hidden by existing safe log policy). Source inspection found four malformed dollar quote delimiters in newly generated school-day functions (replacement-string escaping); repaired. Added safe startup diagnostics limited to migration filename and SQLSTATE. No raw logs/credentials. Native workflow enabled for branch Android build and existing native authenticated journeys; unrelated reference/voice/browser duplicate jobs skipped on this branch.
 
+## N0/N4/N8 worker implementation (GREEN pending)
+- Provider configuration absence classified explicitly; registration options require both sending and client config presence. No allowlist change. Per-device rejection now reaches sanitized dispatch recovery, uncertain submissions terminal, stale attempts suppressed, throttle reason preserved.
+- Projection failure after eight retries terminal failed; future-issued homework deferred to school-local midnight. Worker-only aggregate GET /internal/dispatch reports heartbeat, projection lag/errors, queue states/claims, eligible devices, per-channel outcomes and sanitized failure classes; degraded thresholds: >6m heartbeat, >4m projection lag, >10m due job or >100 due jobs, missing provider/device, projection/worker errors. No retired admin queue reinstated. HTTP POST remains compatible; response status field is processed/degraded (not provider delivery proof).
+- Health tests pending; no raw credential access, linked writes or real provider send.
+
 ## N0/N4/N8 additional regressions
 - Added local rollback probes for invalid installation removal, stale guard rejection, 429-style controlled retry with preserved reason/backoff, and protected aggregate worker health with missing provider config. Added dispatch smoke to domain CI. Tests are unverified until run; direct SQL probes do not prove external transport.
 

@@ -3943,6 +3943,18 @@ paths:
         default:
           $ref: '#/components/responses/AuthError'
   /internal/dispatch:
+    get:
+      operationId: readNotificationWorkerHealth
+      summary: Read sanitized aggregate worker health
+      security: [{ schoolWorker: [] }]
+      responses:
+        '200':
+          description: Aggregate delivery health; status distinguishes degraded from healthy
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"type":"object","required":["status","providers","reasons","projection","queue","devices","lastRunAt"],"properties":{"status":{"enum":["healthy","degraded"]},"providers":{"type":"object"},"reasons":{"type":"array","items":{"type":"string"}},"projection":{"type":"object"},"queue":{"type":"object"},"devices":{"type":"object"},"lastRunAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]}}}}}
+        default:
+          $ref: '#/components/responses/AuthError'
     post:
       operationId: dispatchSchoolDelivery
       summary: Claim bounded due school delivery work
