@@ -68,9 +68,9 @@ jobs:
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
           suite_status=0
-          pnpm qa:web --project=${{ matrix.browser }} --timeout=180000 ui-more-back.spec.ts ui-final-parent-finance.spec.ts --grep "guardian finance starts|guardian Kinder opens|German More navigation" || suite_status=1
-          pnpm qa:web --project=${{ matrix.browser }} --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/native-reference" ui-native-reference-capture.spec.ts || suite_status=1
-          pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/native-reference/voice" ui-native-reference-voice.spec.ts || suite_status=1
+          pnpm qa:web --project=${{ matrix.browser }} --timeout=180000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/native-reference/navigation" ui-more-back.spec.ts ui-final-parent-finance.spec.ts --grep "guardian finance starts|guardian Kinder opens|German More navigation" || suite_status=1
+          pnpm qa:web --project=${{ matrix.browser }} --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/native-reference/screens" ui-native-reference-capture.spec.ts || suite_status=1
+          pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/native-reference/voice" ui-native-reference-voice.spec.ts || suite_status=1
           exit "$suite_status"
       - if: failure()
         run: tail -100 "$RUNNER_TEMP/madrasty-native-reference.log" || true
