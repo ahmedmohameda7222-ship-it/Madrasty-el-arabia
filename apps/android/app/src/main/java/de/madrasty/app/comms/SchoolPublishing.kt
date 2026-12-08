@@ -89,7 +89,7 @@ private class PublicationFeedState(today:LocalDate,initialManaged:Boolean=false)
 }
 
 @Composable
-internal fun SchoolPublicationScreen(model:IdentityViewModel,section:PublicationSection,initial:String?,close:()->Unit,initialCreate:Boolean=false,embedded:Boolean=false,initialManaged:Boolean=false){
+internal fun SchoolPublicationScreen(model:IdentityViewModel,section:PublicationSection,initial:String?,close:()->Unit,initialCreate:Boolean=false,embedded:Boolean=false,initialManaged:Boolean=false,initialDay:String?=null,initialClass:String?=null){
     val language=LocalContext.current.resources.configuration.locales[0].language.let{if(it=="de")"de" else "ar"}
     val locale=Locale.forLanguageTag(language)
     var selected by remember(initial){mutableStateOf(initial)}
@@ -121,7 +121,10 @@ internal fun SchoolPublicationScreen(model:IdentityViewModel,section:Publication
         if(!embedded||selected!=null||creating||editing)TextButton(onClick=::back){Text(stringResource(R.string.back))}
         if(!embedded)Text(stringResource(section.heading),style=MaterialTheme.typography.headlineMedium)
         AsyncSurface(calendar){options->
-            val filter=remember(section,initialManaged){PublicationFeedState(options.date,initialManaged&&options.canCompose)}
+            val filter=remember(section,initialManaged,initialDay,initialClass){PublicationFeedState(options.date,initialManaged&&options.canCompose).apply{
+                initialDay?.let{value->runCatching{LocalDate.parse(value)}.getOrNull()?.let{day=it;month=YearMonth.from(it)}}
+                classId=initialClass?.takeIf{value->options.classes.any{it.id==value}}?:""
+            }}
             val id=selected
             when{
                 id!=null->{

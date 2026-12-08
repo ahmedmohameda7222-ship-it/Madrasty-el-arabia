@@ -30,7 +30,7 @@ internal fun schoolResourceFromUri(uri: Uri?): SchoolResourceLink? {
     val child = uri.getQueryParameter("child")
     val date = uri.getQueryParameter("date")
     if ((child != null) != (kind in childKinds) || child != null && !resourceId.matches(child) ||
-        (date != null) != (kind == SchoolResourceKind.ATTENDANCE) ||
+        (date != null) != (kind in setOf(SchoolResourceKind.ATTENDANCE,SchoolResourceKind.CALENDAR_DAY)) ||
         date != null && (date.length != 10 || runCatching { LocalDate.parse(date) }.isFailure)) return null
     return SchoolResourceLink(kind,parts[3],child,date)
 }

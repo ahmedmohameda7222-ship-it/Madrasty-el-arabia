@@ -1,5 +1,5 @@
 // Generated from packages/contracts/openapi.yaml by pnpm generate:contracts.
-export const schoolResourceKindValues=["notice","thread","broadcast","child","attendance","exam","evaluation","activity","homework","invoice","receipt","fee_stop","news","event"] as const;
+export const schoolResourceKindValues=["notice","thread","broadcast","child","attendance","exam","evaluation","activity","homework","invoice","receipt","fee_stop","news","event","calendar_day"] as const;
 export type SchoolResourceKind=typeof schoolResourceKindValues[number];
 
 export interface SchoolResourceLink {

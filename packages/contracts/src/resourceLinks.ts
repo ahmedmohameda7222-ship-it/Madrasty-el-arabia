@@ -8,5 +8,5 @@ export const schoolResourceLinkSchema=z.object({
 }).strict().superRefine((value,ctx)=>{
   const childRequired=childKinds.some((kind)=>kind===value.kind);
   if(Boolean(value.childId)!==childRequired)ctx.addIssue({code:"custom",path:["childId"],message:"resource relationship"});
-  if(Boolean(value.date)!==(value.kind==="attendance"))ctx.addIssue({code:"custom",path:["date"],message:"attendance date"});
+  if(Boolean(value.date)!==(["attendance","calendar_day"].includes(value.kind)))ctx.addIssue({code:"custom",path:["date"],message:"resource date"});
 }) satisfies z.ZodType<SchoolResourceLink>;
