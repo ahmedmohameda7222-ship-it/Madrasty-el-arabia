@@ -23,6 +23,10 @@ const paymentFields={
 };
 
 export const communicationPayloads={
+  "homework.changed":z.object({homeworkId:id,classId:id,offeringId:id,date:schoolDate,dueDate:schoolDate,revision,
+    change:z.enum(["initial","update"])}).strict(),
+  "school.publication_changed":z.object({publicationId:id,kind:z.enum(["news","event"]),classId:id.nullable(),previousClassId:id.nullable(),
+    date:schoolDate.nullable(),revision,change:z.enum(["publish","update","withdraw"])}).strict(),
   "family.link_approved":familyLink,
   "family.link_revoked":familyLink,
   "attendance.arrival_confirmed":z.object({...attendance,status:attendanceStatus,precedingExcuse:z.boolean()}).strict(),

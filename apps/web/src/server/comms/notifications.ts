@@ -22,6 +22,10 @@ const labels:Record<NotificationTemplate,Record<Locale,string>>={
   payment_recorded:{ar:"اتسجّل السداد",de:"Zahlung erfasst"},
   payment_reversed:{ar:"اتحدّث سجل السداد",de:"Zahlung aktualisiert"},
   fee_stop_changed:{ar:"تحديث طلب عدم الاستمرار",de:"Antrag zur Abmeldung aktualisiert"},
+  homework_assigned:{ar:"واجب جديد",de:"Neue Hausaufgabe"},
+  homework_updated:{ar:"تحديث الواجب",de:"Hausaufgabe aktualisiert"},
+  school_publication:{ar:"منشور جديد من المدرسة",de:"Neuer Schulbeitrag"},
+  school_publication_withdrawn:{ar:"تم سحب منشور من المدرسة",de:"Schulbeitrag zurückgezogen"},
   school_update:{ar:"تحديث من المدرسة",de:"Neuigkeiten von der Schule"},
 };
 const cursorSchema=z.object({id:z.uuid(),createdAt:z.iso.datetime()});
