@@ -76,6 +76,25 @@ test("approved finance arithmetic uses actual issued invoices and applied receip
         let preview=page.locator("[data-parent-open-invoices]");
         await expect(preview.locator("[data-invoice-id]")).toHaveCount(2);
         await expect(page.locator(".school-nav [aria-current=page]")).toHaveText("Kinder");
+        for(const [record,state] of [[partial,"Teilweise bezahlt"],[open,"Offen"]] as const){
+          const row=preview.locator('[data-invoice-id="'+record.id+'"]');
+          await expect(row.getByText(record.studentName,{exact:true})).toBeVisible();
+          await expect(row.getByText(record.invoiceNumber,{exact:true})).toBeVisible();
+          await expect(row.locator("[data-state]")).toHaveText(state);
+          await expect(row.getByText("45,00 €",{exact:true})).toBeVisible();
+          await expect(row.getByText("Rechnungsbetrag",{exact:true})).toHaveCount(0);
+          const geometry=await row.evaluate(el=>{
+            const name=el.querySelector("span:first-child strong")!.getBoundingClientRect();
+            const status=el.querySelector("[data-state]")!.getBoundingClientRect();
+            const amount=el.querySelector("span:nth-child(2) strong")!.getBoundingClientRect();
+            return {statusBelowName:status.top>=name.bottom-1,nonoverlap:Math.max(name.right,status.right)<=amount.left+1,overflow:el.scrollWidth-el.clientWidth,height:el.getBoundingClientRect().height};
+          });
+          expect(geometry.statusBelowName).toBe(true);
+          expect(geometry.nonoverlap).toBe(true);
+          expect(geometry.overflow).toBeLessThanOrEqual(1);
+          expect(geometry.height).toBeGreaterThanOrEqual(44);
+        }
+        await expect(preview.locator('[data-invoice-id="'+partial.id+'"]')).toContainText("25,00 €");
         await page.screenshot({path:info.outputPath("finance-exact-de-"+colorScheme+"-393.png"),animations:"disabled"});
         await preview.locator('[data-invoice-id="'+partial.id+'"]').click();
         await expect(page.getByText(partial.invoiceNumber,{exact:true})).toBeVisible({timeout:30000});
