@@ -36,12 +36,13 @@ test("a dated transfer preserves the old class", async () => {
     // The authorized enrollment history intentionally retains its transfer reason.
     assert.equal(history.find((item) => item.classId === apple.id)?.effectiveFrom, effectiveDate);
     // Actual dated exam producers and reminder targeting must follow the transfer,
-    // not the child's present-day class. Use separate subject in the old class.
+    // not the child's present-day class. Reuse the exact shared Berry subject fixture
+    // (also used later by the exam-room/calendar regression) and idempotency key.
     const staff=(await fixtureApi(school,"/school/staff",{token:admin})).payload.data;
     const other=staff.find((row:{accountId:string})=>row.accountId===ids["teacher-other"]);assert.ok(other);
     const subjects=(await fixtureApi(school,"/school/subjects",{token:admin})).payload.data;
     const subject=subjects.find((row:{code:string})=>row.code==="FIQH");assert.ok(subject);
-    const oldOffering=await command("/school/classes/"+berry.id+"/assignments","transfer-notice-offering",{
+    const oldOffering=await command("/school/classes/"+berry.id+"/assignments","exam-calendar-subject",{
       staffId:other.id,kind:"subject",subjectId:subject.id,from:clock.startsOn,untilExclusive:clock.endsExclusive,
       capabilities:["academics.plan","academics.log","academics.grade","academics.publish"]
     });

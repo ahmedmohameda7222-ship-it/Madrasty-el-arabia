@@ -63,7 +63,13 @@ for(const locale of ["ar","de"] as const){
       page.on("request",request=>{if(relevant(request.url()))console.info("notification-thread GET started",locale,Date.now()-started);});
       page.on("response",response=>{if(relevant(response.url()))console.info("notification-thread GET status",locale,response.status(),Date.now()-started);});
       page.on("requestfailed",request=>{if(relevant(request.url()))console.info("notification-thread GET failed",locale,request.failure()?.errorText,Date.now()-started);});
-      await link.click();
+      // URL commitment does not imply the authenticated thread read has finished.
+      // Bound the real request separately; the fresh-inbox and render assertions remain.
+      const [threadRead]=await Promise.all([
+        page.waitForResponse(response=>relevant(response.url())&&response.request().method()==="GET",{timeout:20000}),
+        link.click(),
+      ]);
+      expect(threadRead.status(),"authorized destination GET must succeed").toBe(200);
       await expect.poll(()=>new URL(page.url()).searchParams.get("thread"),{timeout:20000}).toBe(thread);
       await expect(page.locator(".comms-message-area")).toBeVisible({timeout:5000});
       await expect(page.locator(".comms-message-area").getByText("Synthetic notification refresh "+id,{exact:true})).toBeVisible({timeout:10000});
