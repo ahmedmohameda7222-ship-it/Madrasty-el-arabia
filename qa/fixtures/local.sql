@@ -247,3 +247,67 @@ as $$
 $$;
 revoke all on function qa.notification_source_evidence(text,text,uuid) from public;
 grant execute on function qa.notification_source_evidence(text,text,uuid) to madrasty_qa_fixture;
+
+
+-- Rollback-only probe of a real job produced by the isolated chat API.
+-- The synthetic installation and provider outcomes never leave this transaction.
+create or replace function qa.probe_notification_push(run text, principal_name text, notice_key text, session_ref uuid, probe text)
+returns jsonb language plpgsql security definer set search_path=pg_catalog
+as $$
+declare job app.delivery_job%rowtype;
+declare lease uuid:=gen_random_uuid();
+declare device uuid:=gen_random_uuid();
+declare guard uuid:=gen_random_uuid();
+declare destination text;
+declare first_count integer;
+declare second_count integer;
+declare started boolean;
+declare restarted boolean;
+declare observed jsonb;
+begin
+  select j.* into job from app.delivery_job j join app.notification n on n.id=j.notice_id
+    join qa.actor a on a.account_id=j.recipient_id and n.recipient_id=a.account_id
+    where a.run_id=run and a.principal=principal_name and n.logical_key=notice_key and j.channel='push';
+  if not found then raise exception 'Expected real synthetic push job'; end if;
+  select lower(u.email) into destination from app.session_binding s
+    join app.account a on a.id=s.account_id join auth.users u on u.id=a.provider_subject
+    where s.provider_session_id=session_ref and s.account_id=job.recipient_id
+      and s.active_persona::text=job.recipient_persona and s.revoked_at is null
+      and u.email=run||'.'||principal_name||'@madrasty.invalid';
+  if destination is null then raise exception 'Expected bound synthetic session'; end if;
+  begin
+    update app.delivery_job j set state='queued',lease_id=lease,lease_until=now()+interval '2 minutes',
+      due_at=now()-interval '1 minute',attempts=1,failure_key=null where j.id=job.id;
+    if probe='devices' or probe='uncertain_lease' then
+      insert into app.push_subscription(installation_id,platform,account_id,session_id,persona,endpoint_hash,subscription,delivery_guard,expires_at)
+      values(device,'android',job.recipient_id,session_ref,job.recipient_persona::app.persona,
+        sha256(convert_to(device::text,'UTF8')),jsonb_build_object('token','qa-isolated-never-submit-'||device),guard,now()+interval '1 day');
+      select count(*) into first_count from app.delivery_push_devices(job.id,lease);
+      select count(*) into second_count from app.delivery_push_devices(job.id,lease);
+      started:=app.start_push_submission(job.id,lease,device,guard,destination);
+      restarted:=app.start_push_submission(job.id,lease,device,guard,destination);
+      if probe='devices' then
+        perform app.finish_push_submission(job.id,lease,device,guard,'accepted','qa-provider-accepted',null,false);
+        observed:=jsonb_build_object('first',first_count,'second',second_count,'started',started,'duplicateStart',restarted,
+          'attemptRows',(select count(*) from app.push_delivery_attempt a where a.job_id=job.id),
+          'terminal',app.complete_push_delivery_job(job.id,lease,0));
+      end if;
+    end if;
+    if probe in ('exhausted_lease','uncertain_lease') then
+      update app.delivery_job j set attempts=6,lease_until=now()-interval '1 second' where j.id=job.id;
+      -- A queue claim is an executable operation, not a string/source assertion.
+      -- Other fixture-job changes are rolled back with the entire probe.
+      perform 1 from app.claim_delivery_jobs(30);
+      select jsonb_build_object('state',j.state,'claims',j.attempts,'leased',j.lease_id is not null,
+        'attemptState',(select a.state from app.push_delivery_attempt a where a.job_id=j.id and a.installation_id=device))
+      into observed from app.delivery_job j where j.id=job.id;
+    end if;
+    if observed is null then raise exception 'Unknown push probe'; end if;
+    raise exception using errcode='QA001',message='Rollback synthetic delivery probe';
+  exception when sqlstate 'QA001' then return observed;
+    when others then return jsonb_build_object('sqlstate',SQLSTATE);
+  end;
+end
+$$;
+revoke all on function qa.probe_notification_push(text,text,text,uuid,text) from public;
+grant execute on function qa.probe_notification_push(text,text,text,uuid,text) to madrasty_qa_fixture;

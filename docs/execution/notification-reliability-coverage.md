@@ -18,6 +18,8 @@
 - F08 remains unchanged pending isolated runtime reproduction. Live function definition rechecked read-only.
 - No production writes or deployments performed.
 
+- Added rollback-only direct SQL probes for an eligible synthetic installation on the real chat-generated job, duplicate submission guard, expired exhausted lease and uncertain delivery. Controlled SQL outcomes only; NOT real provider delivery. Runtime checks pending.
+
 ## N1/N2 regression-first
 - Added six actual API mutation/projection/inbox tests for class event lifecycle, school news, school-day closure/reset, homework assignment/change, first homework mark/correction and first activity mark.
 - Local-only evidence records source events and recipient notices without private payloads. Runtime RED pending; no N1/N2 producer code included in this commit.

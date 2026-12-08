@@ -50,6 +50,20 @@ test("a guardian and teacher exchange one private message, read and react withou
     assert.equal(pushJobs[0].state,"suppressed","no-device push must terminate rather than repeatedly lease");
     assert.equal(pushJobs[0].failure,"no_eligible_device");
     assert.equal(pushJobs[0].attempts,0,"no per-device submission without an eligible device");
+    // Exercise the real SQL claim/attempt functions on this actual message job.
+    // The local-only probe rolls back all state, including the synthetic device.
+    assert.deepEqual(await school.probeNotificationPush("teacher",noticeKey,teacher,"devices"),{
+      first:1,second:1,started:true,duplicateStart:false,attemptRows:1,terminal:"accepted",
+    });
+    const exhausted=await school.probeNotificationPush("teacher",noticeKey,teacher,"exhausted_lease");
+    assert.ok(["failed","suppressed"].includes(String(exhausted.state)),JSON.stringify(exhausted));
+    assert.equal(exhausted.claims,6,"exhausted lease cannot increment claims indefinitely");
+    assert.equal(exhausted.leased,false);
+    const uncertain=await school.probeNotificationPush("teacher",noticeKey,teacher,"uncertain_lease");
+    assert.equal(uncertain.state,"uncertain","unknown provider outcome is not safe to resubmit");
+    assert.equal(uncertain.attemptState,"uncertain");
+    assert.equal(uncertain.leased,false);
+
     const teacherNotices=(await fixtureApi(school,"/notifications?limit=100",{token:teacher})).payload.data;
     const messageNotices=teacherNotices.filter((entry:{template:string})=>entry.template==="human_message");
     let matches=0;

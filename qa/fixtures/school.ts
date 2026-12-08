@@ -206,7 +206,12 @@ export function schoolFixtures() {
     }}[]>`select qa.notification_source_evidence(${run},${principal},${resourceId}::uuid) as evidence`;
     return row.evidence;
   }
-  return { origin: target.origin, run, collisionRun, references, seed, purgeUnused, bearer, localMfa, expireSession, seedHistoricalBillingStart, unlinkedGuardian, unassuredAdmin, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence,
+  async function probeNotificationPush(principal:Principal,noticeKey:string,token:string,probe:"devices"|"exhausted_lease"|"uncertain_lease"){
+    const {session_id}=JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString("utf8")) as {session_id:string};
+    const [row]=await sql<{evidence:Record<string,unknown>}[]>`select qa.probe_notification_push(${run},${principal},${noticeKey},${session_id}::uuid,${probe}) as evidence`;
+    return row.evidence;
+  }
+  return { origin: target.origin, run, collisionRun, references, seed, purgeUnused, bearer, localMfa, expireSession, seedHistoricalBillingStart, unlinkedGuardian, unassuredAdmin, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush,
     close: () => sql.end() };
 }
 
