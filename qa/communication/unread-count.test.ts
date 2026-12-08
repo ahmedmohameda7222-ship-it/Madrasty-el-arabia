@@ -14,10 +14,17 @@ test("unread chat badge is account-scoped and reflects read and archive changes"
     const target=directory.find((c:{displayName:string})=>c.displayName==="يوسف عبد الرحمن محمود").target;
     const count=async(token:string)=>(await fixtureApi(school,"/threads/count",{token})).payload.data.unread as number;
     const archiveCount=async(token:string)=>(await fixtureApi(school,"/threads/count",{token})).payload.data.archivedThreads as number;
+    // Fixtures share the same accounts across suites; establish a read, active
+    // thread before measuring a new unread thread, even after an earlier test fails.
+    const existing=(await fixtureApi(school,"/threads",{token:guardian,persona:"guardian",method:"POST",key:randomUUID(),body:{target}})).payload.data.threadId;
+    const existingPath="/threads/"+existing;
+    const prior=(await fixtureApi(school,existingPath+"/messages?limit=1",{token:teacher})).payload.data[0];
+    await fixtureApi(school,existingPath+"/state",{token:teacher,persona:"teacher",method:"PATCH",body:{archived:false,...(prior?{readThroughSeq:prior.sequence}:{})}});
     const baseline=await count(teacher),adminBase=await count(admin);
     const archiveBase=await archiveCount(teacher),adminArchiveBase=await archiveCount(admin);
     assert.ok(Number.isInteger(archiveBase));
     const id=randomUUID(),thread=(await fixtureApi(school,"/threads",{token:guardian,persona:"guardian",method:"POST",key:id,body:{target,firstMessage:{clientMessageId:id,body:"Badge test"}}})).payload.data.threadId;
+    assert.equal(thread,existing);
     const path="/threads/"+thread;
     assert.equal(await count(teacher),baseline+1);
     assert.equal(await count(admin),adminBase);

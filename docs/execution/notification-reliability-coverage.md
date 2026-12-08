@@ -8,11 +8,15 @@
 - Ruling: GitHub connector branch is the isolated change workspace; local checkout unavailable (DNS failure), PostgreSQL/Docker/pnpm not present in the chat sandbox. Use official isolated GitHub Actions QA stack for executable regressions; no production writes. No independent reviewer dispatched.
 
 ## N0 — in progress (not verified)
-- F07: live `app.delivery_push_devices(uuid,uuid)` returns OUT column installation_id and uses `ON CONFLICT(job_id,installation_id)`. Confirmed PK `push_delivery_attempt_pkey PRIMARY KEY (job_id,installation_id)`. Runtime reproduction pending.
+- F07: live `app.delivery_push_devices(uuid,uuid)` returns OUT column installation_id and uses `ON CONFLICT(job_id,installation_id)`. Confirmed PK `push_delivery_attempt_pkey PRIMARY KEY (job_id,installation_id)`. Isolated RED confirmed: run 48140133834 / job 147739183236, queued instead of suppressed. Named constraint migration added; GREEN pending.
 - F08: live `app.refresh_invoice_reminders(uuid,uuid)` declares milestone and uses `ON CONFLICT(invoice_id,milestone)`. Confirmed PK `invoice_reminder_pkey PRIMARY KEY (invoice_id,milestone)`. Runtime reproduction pending.
 - Regression-first changes: local-only QA evidence helper, actual authorized teacher message -> dispatch -> push no-device terminal and readable in-app notice; actual authorized future invoice -> rollback-only direct function probe -> actual dispatch and payer-only notification assertion. No final notice manually inserted.
-- Tests: NOT RUN locally. CI must demonstrate RED before production function changes. Existing finance/communication assertions retained.
+- Tests: NOT RUN locally. Isolated domain RED observed (A08 queued instead of suppressed); contracts, school, policy and academics passed; static, Chromium and WebKit passed on PR merge ref, not exact HEAD. Finance not reached. Subsequent CI checks exact branch SHA and runs all domain suites even if one fails. Existing finance/communication assertions retained.
 - Next: inspect exact-head CI and diagnose focused failures; add new migration only after reproduction. Investigate delivery rejection accounting, bounded retries, lease recovery and provider failures.
+
+- Follow-up: shared synthetic thread state contaminated unread-count baseline after the RED assertion interrupted the first chat test; explicitly establish a read, unarchived thread before measuring the delta (all original assertions retained). Verify next run.
+- F08 remains unchanged pending isolated runtime reproduction. Live function definition rechecked read-only.
+- No production writes or deployments performed.
 
 ## Phase and gate status
 | Phase | State |
@@ -28,4 +32,4 @@
 | N8 | NOT STARTED |
 | N9 | NOT STARTED |
 
-A01–A07 NOT RUN; A08 and A10 regression assertions added, NOT RUN; A09, A11–A17 NOT RUN; A18 physical iPhone PWA/Android NOT RUN. No acceptance gate claimed passed.
+A01–A07 NOT RUN; A08 FAIL (RED observed); A10 invoice assertion NOT RUN; A09, A11–A17 NOT RUN; A18 physical iPhone PWA/Android NOT RUN. No acceptance gate claimed passed.
