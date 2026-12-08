@@ -101,6 +101,17 @@ export function FeeLines({locale,lines,currency}:{locale:Locale;lines:FeeLine[];
 /** Shared payer/admin invoice row. Partial balances remain separate from the invoice total. */
 export function InvoiceSummaryRow({locale,item,href,staff=false}:{locale:Locale;item:z.infer<typeof invoiceSummary>;href:string;staff?:boolean}){
   const text=billingCopy[locale],outstanding=staff&&item.balanceMinor>0;
+  if(!staff)return <Link className={`${css.recordRow} ${css.payerInvoiceRow}`} href={href} data-invoice-id={item.id}>
+    <span className={css.payerInvoiceIdentity}>
+      <strong><bdi>{item.studentName}</bdi></strong>
+      <small><bdi>{financeDate(item.period,locale,"month")}</bdi> · <bdi>{item.invoiceNumber}</bdi></small>
+      <small data-state={item.state}>{text[item.state]}</small>
+    </span>
+    <span className={css.payerInvoiceValue}>
+      <strong aria-label={text.total+": "+financeAmount(item.totalMinor,item.currency,locale)}><bdi dir="ltr">{financeAmount(item.totalMinor,item.currency,locale)}</bdi></strong>
+      {item.state==="partial"&&<small>{locale==="ar"?"متبقي":"Offen"}: <bdi dir="ltr">{financeAmount(item.balanceMinor,item.currency,locale)}</bdi></small>}
+    </span><span className={css.chevron} aria-hidden="true"/>
+  </Link>;
   return <Link className={`${css.recordRow} ${css.invoiceRow}`} href={href} data-invoice-id={item.id}>
     <span><strong><bdi>{item.studentName}</bdi></strong><small><bdi>{financeDate(item.period,locale,"month")}</bdi> · <bdi>{item.invoiceNumber}</bdi></small></span>
     <span className={css.recordValue}><small>{outstanding?text.balance:text.total}</small><strong><bdi dir="ltr">{financeAmount(outstanding?item.balanceMinor:item.totalMinor,item.currency,locale)}</bdi></strong><small data-state={item.state}>{text[item.state]}</small>{!staff&&item.state==="partial"&&<small>{text.balance}: <bdi dir="ltr">{financeAmount(item.balanceMinor,item.currency,locale)}</bdi></small>}</span><span className={css.chevron} aria-hidden="true"/>
