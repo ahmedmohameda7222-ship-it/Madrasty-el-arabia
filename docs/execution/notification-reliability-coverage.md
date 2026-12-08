@@ -130,3 +130,6 @@ A01–A07 NOT RUN; A08 automated PASS at 9cd7546 (RED 472451f → GREEN 9cd7546)
 - Added real exam publication-to-worker fixture, dedicated eleventh authenticated native journey with actual bell/list/child selection/navigation, Kinder ownership and back, read state, opaque wake + real API read refresh, account switch denial, and Arabic/German light/dark screenshots. Exact test-name/count gate expanded from ten to eleven. Physical delivery not simulated; runtime evidence pending.
 
 The branch is not release-ready solely from the preceding passing run. Re-evaluate the exact candidate, do not mark a skipped gate as passing, do not merge without the owner's separate approval. See [operational runbook](./notification-reliability-operations.md).
+
+### Verification 6de3983
+- Native run 48156493012: Android build and both 320/390 authenticated journeys GREEN, including new eleventh inbox/child navigation test. Chromium, WebKit and static GREEN on performance run 48156493074. Domain job 147797361297: 19/20 communication tests passed; lifecycle missing X-School-Persona on authenticated PUT, which requireActor rejects before session/config validation. Corrected test headers, retained explicit missing-persona denial and wrong-session denial, added DELETE assertion. No authorization change. Retest required.
