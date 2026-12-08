@@ -24,6 +24,9 @@
 - Added six actual API mutation/projection/inbox tests for class event lifecycle, school news, school-day closure/reset, homework assignment/change, first homework mark/correction and first activity mark.
 - Local-only evidence records source events and recipient notices without private payloads. Runtime RED pending; no N1/N2 producer code included in this commit.
 
+## N7 regression-first
+- Real authenticated Chromium/WebKit inbox test: committed teacher message -> dispatch -> recipient notice -> opaque SW wake signal -> visible row within 5 seconds -> tap actual thread -> read state persisted. Arabic/German and 320/393/430px screenshots. No fake API or provider delivery claim. RED pending.
+
 ## Phase and gate status
 | Phase | State |
 | --- | --- |
@@ -34,7 +37,7 @@
 | N4 | NOT STARTED |
 | N5 | NOT STARTED |
 | N6 | NOT STARTED |
-| N7 | NOT STARTED |
+| N7 | Regression test added — NOT RUN |
 | N8 | NOT STARTED |
 | N9 | NOT STARTED |
 
