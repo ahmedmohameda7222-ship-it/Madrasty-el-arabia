@@ -162,7 +162,7 @@ test("German More navigation works on mobile", async ({ page, context }) => {
 
 // Isolate the independently entered directory from the homework journey:
 // the shared test deadline previously expired during directory hydration.
-test("German directory direct entry returns to Kontakt on mobile", async ({page:direct,context})=>{
+test("German More navigation: direct directory returns to Kontakt on mobile", async ({page:direct,context})=>{
   const school=schoolFixtures();
   try{
     await school.seed();
