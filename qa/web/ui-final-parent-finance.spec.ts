@@ -16,8 +16,18 @@ test("guardian Kinder opens the single two-tab finance workspace",async({browser
     const context=await browser.newContext({...devices["iPhone 13"],baseURL:localOrigin,locale:"de-DE"});
     try{
       await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+      // Match the independently passing canonical navigation case: compile
+      // development destinations before the source document, retaining cold production.
+      if(!performanceProduction){
+        for(const path of ["/de/school/children","/de/school/more/finance-reports","/de/school/more/invoices"]){
+          const warm=await context.newPage();
+          try{await warm.goto(path,{waitUntil:"domcontentloaded"});await expect(warm.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/,{timeout:20000});}
+          finally{await warm.close();}
+        }
+      }
       const page=await context.newPage();
       await page.goto("/de/school/more");
+      if(!performanceProduction)await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/);
       await expect(page.locator(".school-nav [aria-current=page]")).toHaveAttribute("aria-label","Einstellungen");
       await expect(page.locator(".school-nav [aria-current=page]")).toHaveAttribute("href","/de/school/more");
       await expect(page.getByRole("link",{name:"Finanzen",exact:true})).toHaveCount(0);
