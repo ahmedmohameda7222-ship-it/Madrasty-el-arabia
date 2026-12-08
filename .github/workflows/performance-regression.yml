@@ -26,6 +26,8 @@ jobs:
         run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
+      - name: Exercise configured browser push permission and offline branches with controlled transport
+        run: pnpm exec tsx --tsconfig apps/web/tsconfig.json --test qa/ops/browser-push-client.test.ts
       - name: Parse every tracked QA TypeScript test and harness
         run: node qa/readiness/check-qa-syntax.mjs
       - run: pnpm check:types
@@ -331,6 +333,49 @@ jobs:
         with:
           name: readiness-observed-role-routes
           path: qa-artifacts/readiness/
+          if-no-files-found: warn
+
+  notification-production:
+    # Private disposable hosted-runner stack only; no preview/deployment.
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/notification-reliability-coverage' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Reserve isolated QA fixture ports
+        env:
+          LOCALAPPDATA: ${{ runner.temp }}
+        run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - name: Install pinned dependencies, browsers and certificate tooling
+        run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium webkit
+          sudo apt-get update
+          sudo apt-get install -y libnss3-tools
+      - run: pwsh -NoProfile -File qa/start-stack.ps1
+      - name: Verify real compiled notification navigation over trusted HTTPS and database TLS
+        env:
+          QA_NOTIFICATION_ACCEPTANCE: "1"
+        run: node qa/performance/run-production.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: notification-production-evidence
+          path: |
+            qa-artifacts/notification-reliability/
+            ${{ runner.temp }}/notification-production/**/trace.zip
+            ${{ runner.temp }}/notification-production/**/error-context.md
           if-no-files-found: warn
 
   readiness-production-comparison:

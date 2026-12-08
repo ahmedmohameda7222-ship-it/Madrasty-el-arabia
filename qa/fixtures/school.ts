@@ -230,12 +230,68 @@ export function schoolFixtures() {
     const [row]=await sql<{evidence:Record<string,unknown>}[]>`select qa.probe_push_fanout(${run},${principal},${noticeKey},${session_id}::uuid) as evidence`;
     return row.evidence;
   }
+  // Two real restricted worker connections, overlapping transactions and
+  // rollback-only claims. No transport is called and no claim persists.
+  async function probeConcurrentClaims(resourceId:string){
+    if(performanceProduction)throw new Error("Concurrent claim probe requires the local QA worker binding");
+    const workerUrl=new URL(binding("DELIVERY_WORKER_DATABASE_URL"));
+    assert.equal(workerUrl.protocol,"postgresql:");assert.equal(workerUrl.hostname,"127.0.0.1");
+    assert.equal(workerUrl.port,"55422");assert.equal(workerUrl.username,"madrasty_qa_delivery");
+    assert.equal(workerUrl.pathname,"/postgres");assert.ok(workerUrl.password);
+    assert.equal(workerUrl.search,"");assert.equal(workerUrl.hash,"");
+    const [fixture]=await sql<{source_id:string;jobs:{id:string;channel:string}[]}[]>`select * from qa.concurrent_claim_fixture(${run},${resourceId}::uuid)`;
+    assert.ok(fixture.jobs.length>=4,"real exam must create due email and push work for multiple guardians");
+    assert.deepEqual([...new Set(fixture.jobs.map(j=>j.channel))].sort(),["email","push"]);
+    const worker=postgres(workerUrl.href,{max:2,prepare:false,connect_timeout:5});
+    const rollback=new Error("Rollback isolated concurrent claim");
+    const claimed=async<T>(maximum:number,observe:(rows:{id:string;lease:string;channel:string}[],pid:number)=>Promise<T>)=>{
+      let output:T|undefined;
+      try{
+        await worker.begin(async tx=>{
+          const [identity]=await tx<{restricted:boolean;pid:number}[]>`select not(rolsuper or rolbypassrls) as restricted,pg_backend_pid() as pid
+            from pg_roles where rolname=session_user`;
+          assert.equal(identity.restricted,true);
+          await tx`select set_config('role','app_delivery_worker',true),set_config('statement_timeout','8000ms',true)`;
+          const rows=await tx<{id:string;lease:string;channel:string}[]>`select id,lease_id as lease,channel from app.claim_delivery_jobs(${maximum})`;
+          output=await observe(rows,identity.pid);
+          throw rollback;
+        });
+      }catch(error){if(error!==rollback)throw error;}
+      return output as T;
+    };
+    const ids=(rows:{id:string}[])=>rows.map(row=>row.id).sort();
+    const expected=fixture.jobs.map(row=>row.id);
+    try{
+      return await sql.begin(async isolation=>{
+        await isolation`select qa.lock_other_claim_fixture_jobs(${run},${fixture.source_id}::uuid)`;
+        const overlapping=await claimed(2,async(first,firstPid)=>{
+          assert.deepEqual(ids(first),expected.slice(0,2).sort(),"oldest due jobs claimed first");
+          assert.ok(first.every(row=>row.lease));
+          // First transaction still holds its leases/row locks while second
+          // claims from the same real queue on a different PostgreSQL backend.
+          return claimed(2,async(second,secondPid)=>{
+            assert.notEqual(firstPid,secondPid);
+            assert.deepEqual(ids(second),expected.slice(2,4).sort(),"locked oldest jobs must not starve other due work");
+            assert.ok(second.every(row=>row.lease));
+            assert.equal(new Set([...first,...second].map(row=>row.id)).size,4);
+            assert.equal(new Set([...first,...second].map(row=>row.lease)).size,4);
+            return {first: first.length,second:second.length,distinct:4,overlappingBackends:true};
+          });
+        });
+        const restored=await claimed(4,async(rows)=>{
+          assert.deepEqual(ids(rows),expected.slice(0,4).sort(),"rollback must preserve original queue");
+          return rows.length;
+        });
+        return {...overlapping,restored,channels:["email","push"]};
+      });
+    }finally{await worker.end({timeout:5});}
+  }
   async function probeDeviceLifecycle(first:string,second:string){
     const session=(token:string)=>(JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString("utf8")) as {session_id:string}).session_id;
     const [row]=await sql<{evidence:Record<string,unknown>}[]>`select qa.probe_device_lifecycle(${run},${session(first)}::uuid,${session(second)}::uuid) as evidence`;
     return row.evidence;
   }
-  return { origin: target.origin, run, collisionRun, references, seed, seedNotificationGuardian, purgeUnused, bearer, localMfa, expireSession, seedHistoricalBillingStart, unlinkedGuardian, unassuredAdmin, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout, probeDeviceLifecycle,
+  return { origin: target.origin, run, collisionRun, references, seed, seedNotificationGuardian, purgeUnused, bearer, localMfa, expireSession, seedHistoricalBillingStart, unlinkedGuardian, unassuredAdmin, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout, probeConcurrentClaims, probeDeviceLifecycle,
     close: () => sql.end() };
 }
 

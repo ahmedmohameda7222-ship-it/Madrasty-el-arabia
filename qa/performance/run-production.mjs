@@ -90,7 +90,19 @@ try{
     ready=await health(ca).catch(()=>false);if(!ready)await delay(2000);
   }
   assert.ok(ready,"production HTTPS health endpoint unavailable");
-  if(process.env.QA_NATIVE_REFERENCE_ACCEPTANCE==="1"){
+  if(process.env.QA_NOTIFICATION_ACCEPTANCE==="1"){
+    // Measure cold notification navigation on the real compiled application,
+    // with the same trusted local HTTPS/TLS setup and without providers.
+    const failures=[];
+    for(const browser of ["chromium","webkit"]){
+      try{
+        await run("pnpm",["qa:web","--project="+browser,"--timeout=120000","--trace","retain-on-failure",
+          "--output",join(process.env.RUNNER_TEMP,"notification-production",browser),"ui-notification-reliability.spec.ts"]);
+      }catch(error){failures.push(new Error(browser+" production notification acceptance failed",{cause:error}));}
+      verifyApplicationTls();
+    }
+    if(failures.length)throw new AggregateError(failures,"Notification production acceptance failed");
+  }else if(process.env.QA_NATIVE_REFERENCE_ACCEPTANCE==="1"){
     // Dedicated branch acceptance, over the exact same production HTTPS/TLS harness.
     // No development prewarming and no relaxation of the cold navigation bounds.
     const failures=[];

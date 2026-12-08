@@ -332,6 +332,18 @@ test("important event reminders are opt-in, due once, revision-scoped and expire
   assert.deepEqual(await school.probeSchoolReminder(optional.id,"snapshot"),[]);
 }));
 
+test("overlapping restricted workers claim distinct oldest email and push work without starvation",()=>scenario(async(school,{offering})=>{
+  const teacher=await school.bearer("teacher","teacher");
+  const day=clock.nextMonth+"-28";
+  const created=(await fixtureApi(school,"/academics/exams",command(teacher,"teacher","POST",{
+    offeringId:offering.offeringId,date:day,time:null,kind:"written",title:"QA concurrent claim "+randomUUID(),maxScore:10
+  },201))).payload.data;
+  await fixtureApi(school,"/academics/exams/"+created.id+"/announce",command(teacher,"teacher","POST",{revision:created.revision,date:day}));
+  assert.deepEqual(await school.probeConcurrentClaims(created.id),{
+    first:2,second:2,distinct:4,overlappingBackends:true,restored:4,channels:["email","push"]
+  });
+}));
+
 test("exam announcement, reschedule and reminder follow the current announced revision only",()=>scenario(async(school,{offering,ids})=>{
   const teacher=await school.bearer("teacher","teacher"),parent=await school.bearer("guardian-ar","guardian");
   const day=clock.nextMonth+"-18",next=clock.nextMonth+"-19";

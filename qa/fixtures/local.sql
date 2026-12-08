@@ -514,3 +514,46 @@ end
 $$;
 revoke all on function qa.probe_device_lifecycle(text,uuid,uuid) from public;
 grant execute on function qa.probe_device_lifecycle(text,uuid,uuid) to madrasty_qa_fixture;
+
+-- Local-only concurrency acceptance. Project an actual committed QA exam once;
+-- no fabricated jobs, provider traffic, direct state rewrites or live replay.
+create or replace function qa.concurrent_claim_fixture(run text,target uuid)
+returns table(source_id uuid,jobs jsonb) language plpgsql security definer set search_path=pg_catalog
+as $$
+declare source uuid;
+begin
+  if run !~ '^qa-[0-9a-f]{32}$' then raise exception 'Expected local synthetic namespace'; end if;
+  select e.id into strict source from app.outbox_event e join qa.actor a on a.account_id=e.actor_id and a.run_id=run
+    where e.aggregate_id=target and e.type='exam.published';
+  if exists(select 1 from app.notification_projection p where p.event_id=source and p.state<>'pending') then
+    raise exception 'Expected fresh committed producer event';
+  end if;
+  if app.consume_notification_event(source,true)<>'projected' then raise exception 'Expected real exam projection'; end if;
+  return query select source,coalesce(jsonb_agg(jsonb_build_object('id',j.id,'channel',j.channel) order by j.due_at,j.id),'[]'::jsonb)
+    from app.delivery_job j where j.event_id=source and j.state='queued' and j.lease_id is null and j.due_at<=now();
+end
+$$;
+
+-- Hold other local QA queue rows in a separate transaction, leaving only
+-- this event's jobs available. The locks are released without changing rows.
+create or replace function qa.lock_other_claim_fixture_jobs(run text,source uuid)
+returns integer language plpgsql security definer set search_path=pg_catalog
+as $$
+declare locked integer;
+begin
+  if run !~ '^qa-[0-9a-f]{32}$' or not exists(
+    select 1 from app.outbox_event e join qa.actor a on a.account_id=e.actor_id and a.run_id=run
+    where e.id=source and e.type='exam.published') then raise exception 'Expected local exam event'; end if;
+  if exists(select 1 from app.delivery_job j left join app.account a on a.id=j.recipient_id
+      left join auth.users u on u.id=a.provider_subject
+      where j.state='queued' and (u.email is null or lower(u.email) not like '%@madrasty.invalid')) then
+    raise exception 'Refusing queue probe outside synthetic recipients';
+  end if;
+  perform j.id from app.delivery_job j where j.state='queued' and j.event_id is distinct from source
+    order by j.id for update;
+  get diagnostics locked=row_count;
+  return locked;
+end
+$$;
+revoke all on function qa.concurrent_claim_fixture(text,uuid),qa.lock_other_claim_fixture_jobs(text,uuid) from public;
+grant execute on function qa.concurrent_claim_fixture(text,uuid),qa.lock_other_claim_fixture_jobs(text,uuid) to madrasty_qa_fixture;
