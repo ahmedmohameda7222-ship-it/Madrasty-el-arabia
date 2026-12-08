@@ -155,11 +155,20 @@ test("German More navigation works on mobile", async ({ page, context }) => {
 
     await expect(page.getByRole("heading",{name:"Kinder",exact:true})).toBeVisible();
 
-    // A direct-entry fallback is a separate document, not a navigation
-    // racing the preceding history restoration in WebKit.
-    const direct=await context.newPage();
-    try{
-      await direct.setViewportSize({width:320,height:844});
+  } finally {
+    await school.close();
+  }
+});
+
+// Isolate the independently entered directory from the homework journey:
+// the shared test deadline previously expired during directory hydration.
+test("German directory direct entry returns to Kontakt on mobile", async ({page:direct,context})=>{
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    const token=await school.bearer("guardian-de","guardian");
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+    await direct.setViewportSize({width:320,height:844});
       // Development-only precompilation controls for the existing cold HMR race.
       // Keep direct-entry cold navigation intact in production acceptance.
       if(!performanceProduction){
@@ -179,8 +188,6 @@ test("German More navigation works on mobile", async ({ page, context }) => {
       // Keep the production bound; a cold dev destination may compile for >5s.
       await expect(direct).toHaveURL("/de/school/messages?section=chat",{timeout:performanceProduction?5_000:20_000});
       await expect(direct.locator(".school-content")).toBeVisible();
-    }finally{await direct.close();}
-
   } finally {
     await school.close();
   }
