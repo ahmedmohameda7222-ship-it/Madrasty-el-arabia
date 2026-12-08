@@ -30,8 +30,8 @@
 - Added six actual API mutation/projection/inbox tests for class event lifecycle, school news, school-day closure/reset, homework assignment/change, first homework mark/correction and first activity mark.
 - Local-only evidence records source events and recipient notices without private payloads. Runtime RED pending; no N1/N2 producer code included in this commit.
 
-## N7 regression-first
-- Real authenticated Chromium/WebKit inbox test: committed teacher message -> dispatch -> recipient notice -> opaque SW wake signal -> visible row within 5 seconds -> tap actual thread -> read state persisted. Arabic/German and 320/393/430px screenshots. No fake API or provider delivery claim. RED pending.
+## N7 — refresh implementation (GREEN pending)
+- Real authenticated Chromium/WebKit inbox test: committed teacher message -> dispatch -> recipient notice -> opaque SW wake signal -> visible row within 5 seconds -> tap actual thread -> read state persisted. Arabic/German and 320/393/430px screenshots. No fake API or provider delivery claim. Chromium RED confirmed on wake (real projected notice row absent within five seconds). Web list now subscribes to both change/wake signals, foreground/online/visibility and 25-second polling; 150ms coalescing, retain authorized content on refresh error, reset local state on actor/session/persona switch. Android list observes push revision, resume and polling; read actions signal count refresh. Pagination preservation and device instrumentation remain outstanding.
 
 ## Phase and gate status
 | Phase | State |

@@ -90,17 +90,35 @@ export function NotificationLink({locale,returnTo}:{locale:Locale;returnTo?:stri
 }
 
 export function NotificationCenter({locale,selected}:{locale:Locale;selected?:string}){
+  const actor=useAccountScope();
+  return <ScopedNotificationCenter key={JSON.stringify([actor.accountId,actor.sessionId,actor.persona])} locale={locale} selected={selected}/>;
+}
+function ScopedNotificationCenter({locale,selected}:{locale:Locale;selected?:string}){
   const labels=copy[locale],{persona}=useAccountScope();
   const returnTo=useSearchParams().get("returnTo")??undefined;
   const [onlyUnread,setOnlyUnread]=useState(false),[refresh,setRefresh]=useState(0);
   const [busy,setBusy]=useState<string>(),[error,setError]=useState("");
-  const rows=useAcademicPage(selected?null:`/notifications?limit=25&unread=${onlyUnread}&locale=${locale}`,listSchema,refresh);
+  const rows=useAcademicPage(selected?null:`/notifications?limit=25&unread=${onlyUnread}&locale=${locale}`,listSchema,refresh,true);
   const [read,setRead]=useState<Record<string,string>>({});
   function wake(){setRefresh((old)=>old+1);}
   useEffect(()=>{
-    window.addEventListener("focus",wake);window.addEventListener("online",wake);
-    return ()=>{window.removeEventListener("focus",wake);window.removeEventListener("online",wake);};
-  },[]);
+    if(selected)return;
+    let scheduled:number|undefined;
+    function schedule(){
+      if(document.hidden||!navigator.onLine||scheduled!==undefined)return;
+      scheduled=window.setTimeout(()=>{scheduled=undefined;wake();},150);
+    }
+    const signals=[changed,"madrasty-communication-wake","focus","online"];
+    for(const signal of signals)window.addEventListener(signal,schedule);
+    document.addEventListener("visibilitychange",schedule);
+    const timer=window.setInterval(schedule,25000);
+    return ()=>{
+      for(const signal of signals)window.removeEventListener(signal,schedule);
+      document.removeEventListener("visibilitychange",schedule);
+      window.clearInterval(timer);
+      if(scheduled!==undefined)window.clearTimeout(scheduled);
+    };
+  },[selected]);
   async function mark(id:string){
     if(busy)return;
     setBusy(id);setError("");

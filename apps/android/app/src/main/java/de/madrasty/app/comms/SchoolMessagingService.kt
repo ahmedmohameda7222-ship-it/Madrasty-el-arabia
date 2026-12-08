@@ -34,6 +34,7 @@ internal fun verifiedPushNotice(context:Context,intent:Intent?):String?{
 // Process-local opaque signal only; the foreground UI always rechecks account/persona APIs.
 private val pushRevision=MutableStateFlow(0)
 internal val schoolPushRevision=pushRevision.asStateFlow()
+internal fun signalNoticeChanged(){pushRevision.update{it+1}}
 
 class SchoolMessagingService:FirebaseMessagingService(){
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
@@ -45,7 +46,7 @@ class SchoolMessagingService:FirebaseMessagingService(){
         val locale=message.data["locale"]?.takeIf{it in listOf("ar","de")}?:return
         val context=applicationContext
         if(guard!=currentAndroidDeliveryGuard(context)||!androidPushAllowed(context))return
-        pushRevision.update{it+1}
+        signalNoticeChanged()
         val configuration=Configuration(resources.configuration).apply{setLocale(Locale.forLanguageTag(locale))}
         val localized=createConfigurationContext(configuration)
         val manager=getSystemService(NotificationManager::class.java)

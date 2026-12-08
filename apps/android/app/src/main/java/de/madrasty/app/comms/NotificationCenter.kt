@@ -142,10 +142,25 @@ internal fun NotificationCenter(
 ){
     val language=if(LocalContext.current.resources.configuration.locales[0].language=="de")"de" else "ar"
     val time=DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withLocale(Locale.forLanguageTag(language)).withZone(ZoneId.systemDefault())
-    var selected by remember(initial){mutableStateOf(initial)}
-    var onlyUnread by remember{mutableStateOf(false)}
-    var refresh by remember{mutableIntStateOf(0)}
-    var read by remember{mutableStateOf(emptySet<String>())}
+    val actor=model.session?.actor
+    val lifecycle=LocalLifecycleOwner.current.lifecycle
+    val push by schoolPushRevision.collectAsState()
+    var selected by remember(actor,initial){mutableStateOf(initial)}
+    var onlyUnread by remember(actor){mutableStateOf(false)}
+    var refresh by remember(actor){mutableIntStateOf(0)}
+    var read by remember(actor){mutableStateOf(emptySet<String>())}
+    DisposableEffect(lifecycle,actor){
+        val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_RESUME)refresh++}
+        lifecycle.addObserver(observer)
+        onDispose{lifecycle.removeObserver(observer)}
+    }
+    LaunchedEffect(actor,selected){
+        if(actor==null||selected!=null)return@LaunchedEffect
+        while(true){
+            delay(25000)
+            if(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))refresh++
+        }
+    }
     fun back(){
         if(selected==null||initial!=null)close()
         else {selected=null;refresh++}
@@ -166,9 +181,10 @@ internal fun NotificationCenter(
             Submit(true,R.string.comms_mark_all,success=null){
                 model.noticeObject("/notifications/read-all",method="POST")
                 refresh++
+                signalNoticeChanged()
             }
         }
-        academicPages(model,"/notifications?limit=25&locale=$language&unread=$onlyUnread",refresh+model.attendanceNetworkRevision){rows->
+        academicPages(model,"/notifications?limit=25&locale=$language&unread=$onlyUnread",refresh+model.attendanceNetworkRevision+push){rows->
             val visible=rows.filter{!onlyUnread||it.getString("id") !in read}
             if(rows.isNotEmpty()&&visible.isEmpty())Text(stringResource(R.string.empty))
             visible.forEach{row->
@@ -184,6 +200,7 @@ internal fun NotificationCenter(
                     if(unread)Submit(true,R.string.notices_mark,success=null){
                         markNotice(model,id)
                         read=read+id
+                        signalNoticeChanged()
                     }
                 }
             }
@@ -197,7 +214,7 @@ private fun NoticeDetail(model:IdentityViewModel,id:String,open:(JSONObject)->Bo
     var unavailable by remember(id){mutableStateOf(false)}
     val detail=academicRead("/notifications/$id",0){path->
         val opened=model.noticeObject(path)
-        try{markNotice(model,id)}
+        try{markNotice(model,id);signalNoticeChanged()}
         catch(cancelled:CancellationException){throw cancelled}
         catch(error:HttpFailure){
             if(error.status!=404&&error.status!=403)throw error
