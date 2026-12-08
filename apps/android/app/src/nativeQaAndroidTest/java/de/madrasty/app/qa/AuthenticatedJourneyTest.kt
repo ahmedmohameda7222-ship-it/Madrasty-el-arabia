@@ -944,6 +944,20 @@ class AuthenticatedJourneyTest {
             val lastMessage=compose.onNodeWithText(greeting,substring=true).fetchSemanticsNode().boundsInRoot
             assertTrue("Short chat must anchor to the composer",viewport.bottom-lastMessage.bottom in 0f..(viewport.height*.35f))
             captureProfile("guardian-de-dark-conversation-populated")
+            val timestamps=compose.onAllNodesWithTag("chat-message-timestamp-actions")
+            timestamps.assertCountEquals(2)
+            compose.onAllNodesWithText("⋯",substring=false).fetchSemanticsNodes().let { nodes ->
+                // The toolbar still has one legitimate conversation menu; no per-message ellipsis.
+                assertTrue("No permanent bubble ellipses",nodes.size<=1)
+            }
+            timestamps[1].performClick()
+            waitForText("Antworten")
+            timestamps[1].performClick()
+            compose.onNodeWithText("Antworten",substring=false).assertDoesNotExist()
+            compose.onNodeWithText(greeting,substring=true).performTouchInput { longClick() }
+            waitForText("Antworten")
+            timestamps[1].performClick()
+            compose.onNodeWithText("Antworten",substring=false).assertDoesNotExist()
             val reply="Native QA actual Android reply"
             compose.onNodeWithTag("chat-input").performTextInput(reply)
             compose.onNodeWithTag("chat-send-action").assertIsEnabled().performClick()
