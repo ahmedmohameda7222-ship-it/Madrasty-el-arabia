@@ -5,13 +5,14 @@ const id=z.uuid();
 export const notificationTemplate=z.enum([
   "broadcast","human_message","child_linked","arrival_confirmed","attendance_unexcused","attendance_corrected",
   "exam_scheduled","result_published","result_corrected","invoice_issued","invoice_reminder","payment_recorded",
-  "payment_reversed","fee_stop_changed","school_update","homework_assigned","homework_updated","school_publication","school_publication_withdrawn","school_day_changed",
+  "payment_reversed","fee_stop_changed","school_update","homework_assigned","homework_updated","school_publication","school_publication_withdrawn","school_day_changed","timetable_changed",
 ]);
 export const noticeTarget=z.discriminatedUnion("kind",[
   z.object({kind:z.enum(["thread","broadcast","child","invoice","receipt","fee_stop","news","event"]),id}),
   z.object({kind:z.enum(["exam","evaluation","activity","homework"]),id,childId:id}),
   z.object({kind:z.literal("attendance"),id,childId:id,date:schoolDateSchema}),
   z.object({kind:z.literal("calendar_day"),id,date:schoolDateSchema}),
+  z.object({kind:z.literal("timetable"),id,childId:id.optional(),date:schoolDateSchema}),
 ]);
 export const noticeTargets=noticeTarget.array().max(50);
 export const noticeDestination=z.discriminatedUnion("state",[

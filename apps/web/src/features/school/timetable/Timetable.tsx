@@ -37,7 +37,7 @@ export function Timetable({locale,child,initialClass,initialYear}:{
   const admin=persona==="admin";
   const guardian=persona==="guardian";
   const search=useSearchParams();
-  const [staffDate,setStaffDate]=useState("");
+  const [staffDate,setStaffDate]=useState(()=>schoolDateSchema.safeParse(search.get("weekOf")).data??"");
   const date=guardian?(schoolDateSchema.safeParse(search.get("weekOf")).data??""):staffDate;
   const picker=useRef<HTMLDialogElement>(null),pickerTrigger=useRef<HTMLButtonElement>(null);
   function setDate(next:string){

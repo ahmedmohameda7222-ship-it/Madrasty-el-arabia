@@ -26,7 +26,7 @@ const copy={
     denied:"السماح بإشعارات الجهاز موقوف في إعداداته.",pushUnavailable:"إشعارات الجهاز غير متاحة. الإشعارات داخل التطبيق والبريد شغّالين حسب إعداداتك.",
     install:"على iPhone اختار إضافة إلى الشاشة الرئيسية من قائمة المشاركة في Safari، وبعدها افتح التطبيق من الأيقونة.",
     offer:"فعّل الإشعارات لو عايز تعرف مواعيد الدراسة والواجبات والرسائل الجديدة من غير ما تفتح التطبيق. تقدر توقفها في أي وقت.",later:"مش دلوقتي",notConfigured:"إشعارات الجهاز لسه مش متاحة من المدرسة. صندوق الإشعارات داخل التطبيق شغّال.",
-    news:"أخبار المدرسة",event:"الحدث المدرسي",calendar_day:"يوم الدراسة",thread:"المحادثة",broadcast:"الإعلان",child:"ملف الطالب",attendance:"سجل الحضور",exam:"الامتحان",evaluation:"التقييم",
+    news:"أخبار المدرسة",event:"الحدث المدرسي",calendar_day:"يوم الدراسة",timetable:"جدول الحصص",thread:"المحادثة",broadcast:"الإعلان",child:"ملف الطالب",attendance:"سجل الحضور",exam:"الامتحان",evaluation:"التقييم",
     homework:"الواجب",activity:"النشاط",invoice:"الفاتورة",receipt:"الإيصال",fee_stop:"طلب عدم الاستمرار"},
   de:{title:"Benachrichtigungen",unread:"Ungelesen",all:"Alle Benachrichtigungen",mark:"Als gelesen markieren",markAll:"Alle als gelesen markieren",open:"Benachrichtigung öffnen",
     updated:"Aktualisiert",back:"Zurück zu den Benachrichtigungen",refresh:"Aktualisieren",unavailable:"Die Details sind für dein Konto derzeit nicht verfügbar.",
@@ -36,7 +36,7 @@ const copy={
     pushUnavailable:"Gerätebenachrichtigungen sind nicht verfügbar. Mitteilungen in der App und per E-Mail bleiben verfügbar.",
     install:"Wähle in Safari im Teilen-Menü „Zum Home-Bildschirm“ und öffne die App anschließend über ihr Symbol.",
     offer:"Erhalte Hinweise auf Schultermine, Aufgaben und neue Nachrichten, auch wenn die App geschlossen ist. Du kannst sie jederzeit wieder ausschalten.",later:"Nicht jetzt",notConfigured:"Gerätebenachrichtigungen sind noch nicht eingerichtet. Das Postfach in der App bleibt verfügbar.",
-    news:"Schulnachrichten",event:"Veranstaltung",calendar_day:"Schultag",thread:"Unterhaltung",broadcast:"Mitteilung",child:"Schülerprofil",attendance:"Anwesenheit",exam:"Prüfung",evaluation:"Beurteilung",
+    news:"Schulnachrichten",event:"Veranstaltung",calendar_day:"Schultag",timetable:"Stundenplan",thread:"Unterhaltung",broadcast:"Mitteilung",child:"Schülerprofil",attendance:"Anwesenheit",exam:"Prüfung",evaluation:"Beurteilung",
     homework:"Hausaufgabe",activity:"Aktivität",invoice:"Rechnung",receipt:"Beleg",fee_stop:"Abmeldeantrag"},
 } as const;
 

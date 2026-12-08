@@ -59,13 +59,19 @@
 - Web provider-key mismatch no longer unsubscribes during settings preparation; rotation only on explicit enable; epoch checks before/after subscribe/bind and serialized guard writes prevent late account-switch writes. Android checks binding epoch and OS permission before persisting a returned guard.
 - Needs exact-head permission/lifecycle tests, including two accounts/two installations, denied/revoked/rotation and offline behavior. No physical consent claimed.
 
+## N3 — explicit timetable command coverage (pending CI)
+- Timetable creation and recurring/one-off/future edits and cancellation now emit typed transactional events after existing locks, validation and revision checks. Exact no-op saves/cancellations return existing revision; no events for purely past schedule ranges.
+- Current-revision projection includes linked children enrolled on affected date and currently eligible assigned/delegated teachers, deterministic chunked targets, old/new scopes on move, generic notice title, authorized child/week navigation on both clients. Conservative supersession of previous revision; separate dated changes on same recurring slot require further review.
+- Added real authorized save → outbox → projection → class/teacher positive and unrelated guardian negative → cancellation → idempotency/no-op regression. Runtime not yet verified.
+- Indirect timetable changes from staff revocation/assignment trimming, full producer matrix and cross-role tests remain to audit.
+
 ## Phase and gate status
 | Phase | State |
 | --- | --- |
 | N0 | IN PROGRESS — regression tests added, runtime unverified |
 | N1 | Partial GREEN — news/day passed; event lifecycle retest pending |
 | N2 | Initial homework/activity coverage GREEN; broader gates pending |
-| N3 | NOT STARTED |
+| N3 | Timetable command coverage implemented; full matrix and tests pending |
 | N4 | Config metadata checked; provider classification and tests pending CI |
 | N5 | Onboarding and binding safeguards implemented; tests pending |
 | N6 | NOT STARTED |

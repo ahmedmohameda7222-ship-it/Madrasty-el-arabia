@@ -19,7 +19,8 @@ internal enum class SchoolResourceKind(val wire: String) {
     FEE_STOP("fee_stop"),
     NEWS("news"),
     EVENT("event"),
-    CALENDAR_DAY("calendar_day");
+    CALENDAR_DAY("calendar_day"),
+    TIMETABLE("timetable");
 
     companion object {
         fun fromWire(wire: String) = entries.first { it.wire == wire }

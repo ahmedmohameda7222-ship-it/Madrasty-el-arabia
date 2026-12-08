@@ -172,3 +172,31 @@ test("first visible assessed activity zero is notified, null and unchanged score
   assert.equal((await school.notificationSourceEvidence("guardian-ar",created.id)).events.filter(e=>e.type==="result.published").length,1);
   await absent(school,"guardian-other",created.id);
 }));
+
+test("timetable save and one-off cancellation notify affected class and teacher without duplicates",()=>scenario(async(school,{year,apple,offering,room,ids},admin)=>{
+  const day=clock.nextMonth+"-28",weekday=new Date(day+"T12:00:00Z").getUTCDay()||7;
+  const preview=(await fixtureApi(school,"/school/timetable/preview",{token:admin,persona:"admin",method:"POST",
+    body:{yearId:year.id,slots:[{assignmentId:offering.id,roomId:room.id,weekday,start:1110,end:1140,from:day,untilExclusive:clock.endsExclusive}]}})).payload.data;
+  assert.ok(preview.canSave);
+  const created=(await fixtureApi(school,"/school/timetable",command(admin,"admin","POST",
+    {yearId:year.id,yearRevision:preview.yearRevision,slots:[preview.entries[0].slot]},[200,201]))).payload.data.ids[0];
+  const parent=await school.bearer("guardian-ar","guardian"),teacher=await school.bearer("teacher","teacher");
+  await project(school,"guardian-ar",created,"school.timetable_changed");
+  const check=async(principal:Principal,token:string,child?:string)=>{
+    const evidence=await school.notificationSourceEvidence(principal,created);
+    const notices=evidence.notices.filter(n=>n.template==="timetable_changed"&&!n.superseded);
+    assert.equal(notices.length,1);
+    const detail=(await fixtureApi(school,"/notifications/"+notices[0].id,{token})).payload.data;
+    assert.equal(detail.state,"open");
+    assert.ok(detail.targets.some((t:{kind:string;id:string;childId?:string;date:string})=>t.kind==="timetable"&&t.id===apple.id&&t.date===day&&(!child||t.childId===child)));
+  };
+  await check("guardian-ar",parent,ids.ahmed);await check("teacher",teacher);
+  await absent(school,"guardian-other",created);
+  const patch=command(admin,"admin","PATCH",{revision:1,date:day,scope:"single",cancel:true});
+  const cancelled=(await fixtureApi(school,"/school/timetable/"+created,patch)).payload.data;
+  await project(school,"guardian-ar",created,"school.timetable_changed");
+  await fixtureApi(school,"/school/timetable/"+created,patch);
+  await fixtureApi(school,"/school/timetable/"+created,command(admin,"admin","PATCH",{revision:cancelled.revision,date:day,scope:"single",cancel:true}));
+  assert.equal((await school.notificationSourceEvidence("guardian-ar",created)).events.length,2);
+  await check("guardian-ar",parent,ids.ahmed);await absent(school,"guardian-other",created);
+}));

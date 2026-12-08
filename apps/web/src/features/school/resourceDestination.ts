@@ -7,6 +7,7 @@ export function schoolResourceDestination(locale:Locale,target:SchoolResourceLin
     case "thread":return `${root}/messages?thread=${id}`;
     case "news":return `${root}/more/news?item=${id}`;
     case "event":return `${root}/calendar?item=${id}`;
+    case "timetable":return `${root}/more/timetable?weekOf=${target.date}${target.childId?`&child=${target.childId}&weekDay=${target.date}`:""}`;
     case "calendar_day":return `${root}/calendar?month=${target.date?.slice(0,7)}&day=${target.date}&classId=${id}`;
     case "broadcast":return `${root}/more/broadcasts?announcement=${id}`;
     case "child":return `${root}/children?child=${id}`;

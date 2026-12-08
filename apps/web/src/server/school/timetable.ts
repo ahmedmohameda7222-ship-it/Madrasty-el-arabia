@@ -6,7 +6,7 @@ import {
   type timetableWeekQuery,
 } from "@madrasty/contracts";
 import type { z } from "zod";
-import { appendAudit } from "@/server/db/outbox";
+import { appendAudit,appendEvent } from "@/server/db/outbox";
 import { commitCommand, hashCommand, requireRevision } from "@/server/db/commands";
 import { withActor, type ActorContext, type Transaction } from "@/server/db/scoped";
 import { ApiError } from "@/server/http";
@@ -269,6 +269,27 @@ async function insertSlot(tx: Transaction,draft: DraftSlot) {
   return slot.id;
 }
 
+type AffectedTimetable={classId:string;assignmentId:string;date:string};
+function sameLesson(a:TimetableSlot,b:DraftSlot){
+  return a.assignmentId===b.assignmentId&&a.roomId===b.roomId&&a.weekday===b.weekday&&a.start===b.start&&a.end===b.end
+    &&(b.subjectId===undefined||a.subjectId===b.subjectId);
+}
+async function affectedOccurrence(tx:Transaction,slot:TimetableSlot):Promise<AffectedTimetable|null>{
+  const [day]=await tx<{today:string}[]>`select app.school_today()::text as today`;
+  if(!day?.today)return null;
+  const from=slot.from>day.today?slot.from:day.today;
+  const date=new Date(from+"T12:00:00Z");
+  date.setUTCDate(date.getUTCDate()+((slot.weekday-(date.getUTCDay()||7)+7)%7));
+  const first=date.toISOString().slice(0,10);
+  return first<slot.untilExclusive?{classId:slot.classId,assignmentId:slot.assignmentId,date:first}:null;
+}
+async function notifyTimetable(tx:Transaction,actor:ActorContext,slot:TimetableSlot,change:"added"|"changed"|"cancelled",scope:"series"|"single"|"future",affected:(AffectedTimetable|null)[]){
+  const audiences=[...new Map(affected.filter((a):a is AffectedTimetable=>a!==null).map(a=>[JSON.stringify(a),a])).values()];
+  if(!audiences.length)return;
+  await appendEvent(tx,{type:"school.timetable_changed",actorId:actor.accountId,aggregateId:slot.id,
+    payload:{slotId:slot.id,revision:slot.revision,change,scope,audiences}});
+}
+
 export function saveTimetable(actor: ActorContext,key: string | null,input: z.infer<typeof timetableSaveInput>) {
   return commitCommand(actor,"school.timetable.create",key,hashCommand(input),{
     authorize:async(tx)=>{await timetableEditor(tx,actor);await yearRecord(tx,input.yearId);},
@@ -279,6 +300,8 @@ export function saveTimetable(actor: ActorContext,key: string | null,input: z.in
       for(const draft of input.slots){
         const id=await insertSlot(tx,draft);
         await appendAudit(tx,{action:"school.timetable_added",aggregateId:id});
+        const saved=await getSlot(tx,id);
+        await notifyTimetable(tx,actor,saved,"added","series",[await affectedOccurrence(tx,saved)]);
         ids.push(id);
       }
       return {ids};
@@ -327,7 +350,12 @@ async function changeOccurrence(tx:Transaction,before:TimetableSlot,input:Occurr
   await assertOccurrence(tx,before,date);
   if("slot" in input && input.slot.weekday!==before.weekday)throw new ApiError("conflict");
   if(input.scope==="single"){
+    const [existing]=await tx<{cancelled:boolean;assignmentId:string|null;roomId:string|null;subjectId:string|null;start:number|null;end:number|null}[]>`
+      select v.cancelled,v.assignment_id as "assignmentId",v.room_id as "roomId",o.subject_id as "subjectId",
+        v.starts_minute as start,v.ends_minute as end from app.weekly_slot_override v
+        left join app.class_subject o on o.id=v.offering_id where v.slot_id=${before.id} and v.local_date=${date}::date`;
     if("cancel" in input){
+      if(existing?.cancelled)return before;
       await tx`insert into app.weekly_slot_override(slot_id,local_date,cancelled)
         values(${before.id},${date}::date,true)
         on conflict(slot_id,local_date) do update set cancelled=true,assignment_id=null,
@@ -336,6 +364,10 @@ async function changeOccurrence(tx:Transaction,before:TimetableSlot,input:Occurr
       const draft={...input.slot,from:date,untilExclusive:dayAfter(date)};
       checkReview(await preview(tx,before.yearId,[draft],before.id),input.yearRevision,[input.slot]);
       await checkSingleCollision(tx,before,date,draft);
+      const effective=existing&&!existing.cancelled?{...before,...existing}:before;
+      if(!existing?.cancelled&&effective.assignmentId===draft.assignmentId&&effective.roomId===draft.roomId
+        &&effective.start===draft.start&&effective.end===draft.end
+        &&(draft.subjectId===undefined||effective.subjectId===draft.subjectId))return before;
       const offeringId=await offeringFor(tx,draft);
       const [origin]=await tx<{offeringId:string|null}[]>`
         select offering_id as "offeringId" from app.teaching_assignment where id=${draft.assignmentId}`;
@@ -358,6 +390,11 @@ async function changeOccurrence(tx:Transaction,before:TimetableSlot,input:Occurr
 
   // Future edits split the recurrence at the selected day's occurrence.
   // Past dates, other weekdays and prior one-off changes remain intact.
+  if("slot" in input&&sameLesson(before,input.slot)){
+    const draft={...input.slot,from:date,untilExclusive:before.untilExclusive};
+    checkReview(await preview(tx,before.yearId,[draft],before.id),input.yearRevision,[input.slot]);
+    return before;
+  }
   const earlier={...before,untilExclusive:date};
   if(containsWeekday(earlier)){
     await tx`update app.weekly_slot set effective_until=${date}::date,
@@ -392,19 +429,34 @@ export function updateSlot(actor: ActorContext,id: string,key: string | null,inp
       const year=await yearRecord(tx,before.yearId);
       requireRevision(before.revision,input.revision);
       if(before.canceled || year.state==="closed")throw new ApiError("conflict");
-      if("date" in input)return changeOccurrence(tx,before,input);
+      if("date" in input){
+        const [prior]=await tx<{assignmentId:string|null}[]>`select assignment_id as "assignmentId" from app.weekly_slot_override where slot_id=${id} and local_date=${input.date}::date and not cancelled`;
+        const saved=await changeOccurrence(tx,before,input);
+        if(saved.id!==before.id||saved.revision!==before.revision){
+          await notifyTimetable(tx,actor,saved,"cancel" in input?"cancelled":"changed",input.scope,[
+            {classId:before.classId,assignmentId:prior?.assignmentId??before.assignmentId,date:input.date},
+            {classId:saved.classId,assignmentId:"slot" in input?input.slot.assignmentId:saved.assignmentId,date:input.date},
+          ]);
+        }
+        return saved;
+      }
       if("cancel" in input){
         await tx`update app.weekly_slot set canceled_at=now(),revision=revision+1 where id=${id}`;
       } else {
         const draft=input.slot;
         checkReview(await preview(tx,before.yearId,[draft],id),input.yearRevision,[draft]);
+        if(sameLesson(before,draft)&&before.from===draft.from&&before.untilExclusive===draft.untilExclusive)return before;
         const offeringId=await offeringFor(tx,draft);
         await tx`update app.weekly_slot set assignment_id=${draft.assignmentId},offering_id=coalesce(${offeringId}::uuid,offering_id),room_id=${draft.roomId},weekday=${draft.weekday},
           starts_minute=${draft.start},ends_minute=${draft.end},effective_from=${draft.from}::date,
           effective_until=${draft.untilExclusive}::date,revision=revision+1 where id=${id}`;
       }
       await appendAudit(tx,{action:"cancel" in input?"school.timetable_canceled":"school.timetable_changed",aggregateId:id});
-      return getSlot(tx,id);
+      const saved=await getSlot(tx,id);
+      await notifyTimetable(tx,actor,saved,"cancel" in input?"cancelled":"changed","series",[
+        await affectedOccurrence(tx,before),...("cancel" in input?[]:[await affectedOccurrence(tx,saved)])
+      ]);
+      return saved;
     },
   });
 }

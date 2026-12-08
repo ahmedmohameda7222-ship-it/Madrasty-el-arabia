@@ -246,6 +246,7 @@ private fun targetLabel(kind:String):Int?=when(kind){
     "news"->R.string.school_news
     "event"->R.string.school_events
     "calendar_day"->R.string.school_events
+    "timetable"->R.string.timetable_title
     "child"->R.string.nav_children
     "attendance"->R.string.nav_attendance
     "homework"->R.string.homework_title
