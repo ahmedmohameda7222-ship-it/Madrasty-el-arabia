@@ -22,6 +22,10 @@
 
 - Exact-head run 48142647608 static passed; domain contracts/school/policy/academics/communication passed, finance RED as above. Chromium failed existing guardian Kinder navigation test at ui-more-back.spec.ts:226 (URL remained /school/more; no frontend change in that revision). Root cause not established; must reproduce focused before changing navigation. WebKit still running at this checkpoint.
 
+- Exact-head run 48144170597 / domain 147753512179: future invoice reminder and full finance suite passed; eligible-device rollback probe passed before the next assertion; exhausted lease RED (claims=7, state=queued). All six N1/N2 API scenarios RED on missing outbox producers. Chromium still failed preexisting Kinder navigation; notification wake test log to inspect.
+- New bounded lease migration: expired uncertain sends become terminal uncertain; exhausted claims terminal failed rather than claiming again; sanitized rejected dispatch error classes/count. No migration executed on linked database.
+- Initial homework and assessed activity result producers now accept initial and correction; first score zero allowed, no null first mark. Existing correction handling retained. Runtime GREEN pending.
+
 ## N1/N2 regression-first
 - Added six actual API mutation/projection/inbox tests for class event lifecycle, school news, school-day closure/reset, homework assignment/change, first homework mark/correction and first activity mark.
 - Local-only evidence records source events and recipient notices without private payloads. Runtime RED pending; no N1/N2 producer code included in this commit.

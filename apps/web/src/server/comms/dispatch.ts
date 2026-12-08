@@ -22,6 +22,11 @@ type Device={
 type Finished=TransportResult|{state:"suppressed";failure:"scope_changed"|"destination_unapproved"};
 const isInvite=(job:Job)=>job.kind==="invite_guardian"||job.kind==="invite_teacher";
 const uncertain:Finished={state:"uncertain",failure:"confirmation_lost"};
+// Never serialize driver/provider errors (they may contain private request data).
+function errorClass(error:unknown){
+  const code=typeof error==="object"&&error!==null&&"code" in error?error.code:undefined;
+  return typeof code==="string"&&/^[0-9A-Z]{5}$/.test(code)?code:"internal_error";
+}
 
 const invitationStore:InvitationDispatchStore={
   load:(inviteId,generation)=>withInviteWorker(async(tx)=>{
@@ -139,7 +144,8 @@ export async function dispatchSchoolDelivery(){
     await tx`select app.expire_school_broadcast_previews(40),app.expire_push_installations(40)`;
     return jobSchema.array().parse(await tx`select * from app.claim_delivery_jobs(6)`);
   });
-  let accepted=0,suppressed=0,pending=0;
+  let accepted=0,suppressed=0,pending=0,errors=0;
+  const errorCounts:Record<string,number>={};
   for(let index=0;index<jobs.length;index+=3){
     const outcomes=await Promise.allSettled(jobs.slice(index,index+3).map(async(job)=>{
       if(job.channel==="push")return dispatchPush(job);
@@ -149,10 +155,11 @@ export async function dispatchSchoolDelivery(){
     for(const outcome of outcomes){
       if(outcome.status==="fulfilled"&&outcome.value==="accepted")accepted++;
       else if(outcome.status==="fulfilled"&&outcome.value==="suppressed")suppressed++;
-      else pending++;
+      else {pending++;if(outcome.status==="rejected"){errors++;const key=errorClass(outcome.reason);errorCounts[key]=(errorCounts[key]??0)+1;}}
     }
   }
-  return {claimed:jobs.length,accepted,suppressed,pending,projection,automaticBilling};
+  if(errors)console.warn("School dispatch failures",{errors,errorCounts});
+  return {claimed:jobs.length,accepted,suppressed,pending,errors,errorCounts,projection,automaticBilling};
 }
 
 export async function applyProviderEmailEvent(request:Request){

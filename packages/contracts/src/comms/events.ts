@@ -12,8 +12,8 @@ const academic={sourceId:id,studentId:id,classId:id,date:schoolDate,revision};
 const publishedResult=z.discriminatedUnion("sourceKind",[
   z.object({...academic,sourceKind:z.literal("exam"),batchId:id,publicationId:id,change:z.enum(["initial","correction"])}).strict(),
   z.object({...academic,sourceKind:z.literal("evaluation"),batchId:id,publicationId:id,change:z.enum(["initial","correction"])}).strict(),
-  z.object({...academic,sourceKind:z.literal("homework"),change:z.literal("correction")}).strict(),
-  z.object({...academic,sourceKind:z.literal("activity"),change:z.literal("correction")}).strict(),
+  z.object({...academic,sourceKind:z.literal("homework"),change:z.enum(["initial","correction"])}).strict(),
+  z.object({...academic,sourceKind:z.literal("activity"),change:z.enum(["initial","correction"])}).strict(),
 ]);
 const stop=z.object({requestId:id,studentId:id,requesterId:id,startMonth:billingMonth,endMonthExclusive:billingMonth.nullable(),
   state:stopState,revision}).strict();
