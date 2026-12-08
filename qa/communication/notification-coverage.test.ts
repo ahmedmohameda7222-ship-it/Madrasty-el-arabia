@@ -129,6 +129,12 @@ test("homework assignment and material deadline change produce guardian notices"
   const created=(await fixtureApi(school,"/academics/homework",command(teacher,"teacher","POST",{...body,offeringId:offering.offeringId},201))).payload.data;
   await project(school,"guardian-ar",created.id,"homework.changed");
   await visible(school,"guardian-ar",parent,created.id,"homework_assigned","homework",ids.ahmed);
+  const scheduled=await school.probeSchoolReminder(created.id,"snapshot");
+  assert.equal(scheduled.length,1);assert.equal(scheduled[0].state,"scheduled");
+  const reminder=await school.probeSchoolReminder(created.id,"due");
+  assert.equal(reminder.state,"materialized");assert.equal(reminder.first,reminder.second);
+  assert.equal(reminder.recipients.filter((v:{principal:string})=>v.principal==="guardian-other").length,0);
+  assert.equal(reminder.recipients.filter((v:{principal:string})=>v.principal==="guardian-ar").length,1);
   await absent(school,"guardian-other",created.id);
   const path="/academics/homework/"+created.id;
   const unchanged=(await fixtureApi(school,path,command(teacher,"teacher","PATCH",{...body,revision:created.revision}))).payload.data;
@@ -204,4 +210,42 @@ test("timetable save and one-off cancellation notify affected class and teacher 
   await fixtureApi(school,"/school/timetable/"+created,command(admin,"admin","PATCH",{revision:cancelled.revision,date:day,scope:"single",cancel:true}));
   assert.equal((await school.notificationSourceEvidence("guardian-ar",created)).events.length,2);
   await check("guardian-ar",parent,ids.ahmed);await absent(school,"guardian-other",created);
+}));
+
+test("important event reminders are opt-in, due once, revision-scoped and expire after missed window",()=>scenario(async(school,{apple},admin)=>{
+  const body={audience:{kind:"class",classId:apple.id},sourceLocale:"de",copy:{de:{title:"QA important event",body:"Synthetic reminder"}},
+    timing:{start:{date:clock.nextMonth+"-22",time:null},end:null,allDay:true,reminderEnabled:true}};
+  const draft=(await fixtureApi(school,"/events",command(admin,"admin","POST",body,[200,201]))).payload.data;
+  const path="/events/"+draft.id;
+  const published=(await fixtureApi(school,path,command(admin,"admin","PATCH",{action:"publish",revision:draft.revision}))).payload.data;
+  assert.equal(published.timing.reminderEnabled,true);
+  await project(school,"guardian-ar",draft.id,"school.publication_changed");
+  const snapshot=await school.probeSchoolReminder(draft.id,"snapshot");
+  assert.equal(snapshot.length,1);
+  assert.equal(snapshot[0].state,"scheduled");
+  assert.equal(snapshot[0].dueLocal,clock.nextMonth+"-21T09:00");
+  assert.equal(snapshot[0].dueInFuture,true);
+  const early=await school.probeSchoolReminder(draft.id,"early");
+  assert.equal(early.state,"scheduled");assert.equal(early.first,0);assert.equal(early.second,0);
+  assert.equal(early.dstDateOnly,true);assert.equal(early.dstTimed,true);
+  const due=await school.probeSchoolReminder(draft.id,"due");
+  assert.equal(due.state,"materialized");assert.ok(due.first>0);assert.equal(due.first,due.second);
+  assert.equal(due.recipients.filter((v:{principal:string})=>v.principal==="guardian-ar").length,1);
+  assert.equal(due.recipients.filter((v:{principal:string})=>v.principal==="teacher").length,1);
+  assert.equal(due.recipients.filter((v:{principal:string})=>v.principal==="guardian-other").length,0);
+  const expired=await school.probeSchoolReminder(draft.id,"expired");
+  assert.equal(expired.state,"expired");assert.equal(expired.first,0);
+  const rescheduled=(await fixtureApi(school,path,command(admin,"admin","PATCH",{action:"save",revision:published.revision,...body,
+    timing:{...body.timing,start:{date:clock.nextMonth+"-23",time:null}}}))).payload.data;
+  await project(school,"guardian-ar",draft.id,"school.publication_changed");
+  const changed=await school.probeSchoolReminder(draft.id,"snapshot");
+  assert.deepEqual(changed.map((s:{state:string})=>s.state),["cancelled","scheduled"]);
+  assert.equal(changed[1].dueLocal,clock.nextMonth+"-22T09:00");
+  await fixtureApi(school,path,command(admin,"admin","PATCH",{action:"withdraw",revision:rescheduled.revision}));
+  await project(school,"guardian-ar",draft.id,"school.publication_changed");
+  assert.deepEqual((await school.probeSchoolReminder(draft.id,"snapshot")).map((s:{state:string})=>s.state),["cancelled","cancelled"]);
+  const optional=(await fixtureApi(school,"/events",command(admin,"admin","POST",{...body,timing:{...body.timing,reminderEnabled:false}},[200,201]))).payload.data;
+  await fixtureApi(school,"/events/"+optional.id,command(admin,"admin","PATCH",{action:"publish",revision:optional.revision}));
+  await project(school,"guardian-ar",optional.id,"school.publication_changed");
+  assert.deepEqual(await school.probeSchoolReminder(optional.id,"snapshot"),[]);
 }));

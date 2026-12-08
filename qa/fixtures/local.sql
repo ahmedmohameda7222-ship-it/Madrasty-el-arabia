@@ -329,3 +329,61 @@ end
 $$;
 revoke all on function qa.probe_notification_push(text,text,text,uuid,text) from public;
 grant execute on function qa.probe_notification_push(text,text,text,uuid,text) to madrasty_qa_fixture;
+
+-- Controlled-time, rollback-only reminder checks. The source must have been
+-- committed by an isolated QA principal via the real application API.
+create or replace function qa.probe_school_reminder(run text,target uuid,probe text)
+returns jsonb language plpgsql security definer set search_path=pg_catalog
+as $$
+declare scheduled app.school_reminder%rowtype;
+declare observed jsonb;
+declare selected uuid;
+declare first_total integer;
+declare second_total integer;
+begin
+  if run !~ '^qa-[0-9a-f]{32}$' or not exists(
+    select 1 from app.outbox_event e join qa.actor a on a.account_id=e.actor_id and a.run_id=run
+      where e.aggregate_id=target and e.type in ('exam.published','homework.changed','school.publication_changed'))
+    then raise exception 'Expected committed QA resource event'; end if;
+  if probe='snapshot' then
+    return coalesce((select jsonb_agg(jsonb_build_object('revision',s.resource_revision,'state',s.state,
+      'date',s.local_start::date,'dueLocal',to_char(s.due_at at time zone s.timezone,'YYYY-MM-DD"T"HH24:MI'),
+      'deadline',s.deadline_at,'dueInFuture',s.due_at>now()) order by s.resource_revision)
+      from app.school_reminder s where s.resource_id=target),'[]'::jsonb);
+  end if;
+  select s.* into scheduled from app.school_reminder s where s.resource_id=target and s.state='scheduled'
+    order by s.resource_revision desc limit 1;
+  if not found then return jsonb_build_object('error','not_scheduled'); end if;
+  selected:=scheduled.event_id;
+  begin
+    if probe='early' then
+      perform app.materialize_due_school_reminders(30);
+    elsif probe='due' then
+      update app.school_reminder s set due_at=now()-interval '1 minute' where s.event_id=selected;
+      perform app.materialize_due_school_reminders(30);
+    elsif probe='expired' then
+      update app.school_reminder s set due_at=now()-interval '7 hours' where s.event_id=selected;
+      perform app.materialize_due_school_reminders(30);
+    else raise exception 'Unknown reminder probe'; end if;
+    select count(*) into first_total from app.notification n where n.event_id=selected and
+      n.template_key in ('exam_reminder','homework_reminder','school_event_reminder');
+    perform app.materialize_due_school_reminders(30);
+    select count(*) into second_total from app.notification n where n.event_id=selected and
+      n.template_key in ('exam_reminder','homework_reminder','school_event_reminder');
+    select jsonb_build_object('state',s.state,'first',first_total,'second',second_total,
+      'recipients',coalesce((select jsonb_agg(jsonb_build_object('principal',a.principal,'persona',n.recipient_persona,'targets',n.targets)
+        order by a.principal,n.recipient_persona) from app.notification n join qa.actor a on a.account_id=n.recipient_id and a.run_id=run
+        where n.event_id=selected and n.template_key in ('exam_reminder','homework_reminder','school_event_reminder')),'[]'::jsonb),
+      'dstDateOnly',(select w.due_at='2026-03-28T08:00:00Z'::timestamptz from app.school_reminder_window(
+        '2026-03-29 00:00'::timestamp,'Europe/Berlin',true,24,1,'09:00') w),
+      'dstTimed',(select w.due_at='2026-03-28T08:00:00Z'::timestamptz and w.deadline_at='2026-03-29T08:00:00Z'::timestamptz
+        from app.school_reminder_window('2026-03-29 10:00'::timestamp,'Europe/Berlin',false,24,1,'09:00') w))
+    into observed from app.school_reminder s where s.event_id=selected;
+    raise exception using errcode='QA001',message='Rollback reminder probe';
+  exception when sqlstate 'QA001' then return observed;
+    when others then return jsonb_build_object('sqlstate',SQLSTATE);
+  end;
+end
+$$;
+revoke all on function qa.probe_school_reminder(text,uuid,text) from public;
+grant execute on function qa.probe_school_reminder(text,uuid,text) to madrasty_qa_fixture;

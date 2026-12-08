@@ -211,7 +211,11 @@ export function schoolFixtures() {
     const [row]=await sql<{evidence:Record<string,unknown>}[]>`select qa.probe_notification_push(${run},${principal},${noticeKey},${session_id}::uuid,${probe}) as evidence`;
     return row.evidence;
   }
-  return { origin: target.origin, run, collisionRun, references, seed, purgeUnused, bearer, localMfa, expireSession, seedHistoricalBillingStart, unlinkedGuardian, unassuredAdmin, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush,
+  async function probeSchoolReminder(resourceId:string,probe:"snapshot"|"early"|"due"|"expired"){
+    const [row]=await sql<{evidence:any}[]>`select qa.probe_school_reminder(${run},${resourceId}::uuid,${probe}) as evidence`;
+    return row.evidence;
+  }
+  return { origin: target.origin, run, collisionRun, references, seed, purgeUnused, bearer, localMfa, expireSession, seedHistoricalBillingStart, unlinkedGuardian, unassuredAdmin, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder,
     close: () => sql.end() };
 }
 

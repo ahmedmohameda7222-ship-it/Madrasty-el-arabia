@@ -74,6 +74,8 @@
 
 - a50a810 run 48150594758: static GREEN; domain/Chromium/WebKit and native journeys stopped before API tests on SQLSTATE 42601 applying timetable migration 20261208193500. Replaced bare date alias with explicit affected_day, added stale projector guard and safe statement-index/grammar-token diagnostics; exact syntax cause still pending confirmation. No test skipped or production change.
 
+- Added API-to-reminder controlled clock rollback probes for homework and important event, date-only 09:00, Europe/Berlin DST date/timed math, early/duplicate/expired, scoped recipient counts, rescheduling and withdrawal, optional event exclusion. No external send. Exact runtime pending.
+
 ## Phase and gate status
 | Phase | State |
 | --- | --- |
