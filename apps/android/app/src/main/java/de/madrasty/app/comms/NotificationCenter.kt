@@ -243,6 +243,8 @@ private fun NoticeDetail(model:IdentityViewModel,id:String,open:(JSONObject)->Bo
 private fun targetLabel(kind:String):Int?=when(kind){
     "thread"->R.string.nav_messages
     "broadcast"->R.string.broadcast_title
+    "news"->R.string.school_news
+    "event"->R.string.school_events
     "child"->R.string.nav_children
     "attendance"->R.string.nav_attendance
     "homework"->R.string.homework_title

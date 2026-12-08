@@ -236,6 +236,8 @@ internal class SchoolNavigation {
         val page=when(target.getString("kind")){
             "thread"->WorkspacePage.Thread(id)
             "broadcast"->WorkspacePage.Broadcasts(id)
+            "news"->WorkspacePage.Publication(PublicationSection.News,id)
+            "event"->WorkspacePage.Publication(PublicationSection.Events,id)
             "child"->{
                 back()
                 choose(SchoolTab.Children)

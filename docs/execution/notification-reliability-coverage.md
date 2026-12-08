@@ -28,7 +28,7 @@
 
 ## N1/N2 — publication and homework implementation (GREEN pending)
 - Transactional typed publication and homework events added; identical valid saves return current revision, drafts do not emit. New scope/currentness functions preserve existing class-reading/roster visibility; school-wide uses current enrolled linked guardians and active teachers, class scope uses current assignment; removed audiences receive generic withdrawal only if previously notified. No new mail category. New assignment targets chunked into groups of 50 (no silent truncation for that producer).
-- New migration updates existing live-equivalent projector and delivery currentness without reinstating retired applicant flows; rebuilds partial event index. Initial results require non-null score at projection. New resource target contracts and routing must be completed before push.
+- New migration updates existing live-equivalent projector and delivery currentness without reinstating retired applicant flows; rebuilds partial event index. Initial results require non-null score at projection. New news/event target contracts, web destinations and Android native publication detail routing added. Existing pre-baseline OpenAPI/generated application discrepancy preserved (retired applicant); verify generated consistency separately.
 - Future-issued homework waits for visibility date (deferred scheduling efficiency still needs review). School-day producer and timetable remain outstanding.
 
 ## N1/N2 regression-first

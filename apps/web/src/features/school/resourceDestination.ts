@@ -5,6 +5,8 @@ export function schoolResourceDestination(locale:Locale,target:SchoolResourceLin
   switch(target.kind){
     case "notice":return `${root}/more/notifications?notice=${id}`;
     case "thread":return `${root}/messages?thread=${id}`;
+    case "news":return `${root}/more/news?item=${id}`;
+    case "event":return `${root}/calendar?item=${id}`;
     case "broadcast":return `${root}/more/broadcasts?announcement=${id}`;
     case "child":return `${root}/children?child=${id}`;
     case "attendance":return `${root}/children/${target.childId}/attendance?row=${id}`;
