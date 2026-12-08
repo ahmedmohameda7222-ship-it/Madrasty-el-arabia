@@ -15,12 +15,13 @@ export const noticeTarget=z.discriminatedUnion("kind",[
   z.object({kind:z.literal("timetable"),id,childId:id.optional(),date:schoolDateSchema}),
 ]);
 export const noticeTargets=noticeTarget.array().max(50);
+export const noticeContext=z.object({title:z.string().optional(),child:z.string().optional(),subject:z.string().optional(),date:schoolDateSchema.optional()});
 export const noticeDestination=z.discriminatedUnion("state",[
-  z.object({state:z.literal("open"),targets:noticeTargets.min(1)}),
+  z.object({state:z.literal("open"),targets:noticeTargets.min(1),contexts:noticeContext.array().max(50).optional()}),
   z.object({state:z.literal("unavailable")}),
 ]);
 export const noticeRecord=z.object({
-  id,template:notificationTemplate,title:z.string(),createdAt:z.iso.datetime(),readAt:z.iso.datetime().nullable(),superseded:z.boolean(),
+  id,template:notificationTemplate,title:z.string(),createdAt:z.iso.datetime(),readAt:z.iso.datetime().nullable(),superseded:z.boolean(),contexts:noticeContext.array().max(3).optional(),
 });
 export const noticeQuery=pageQuerySchema.extend({unread:z.enum(["1","0","true","false"]).optional(),locale:localeSchema.default("ar")});
 export const noticeRead=z.object({read:z.literal(true)});

@@ -51,9 +51,9 @@ export function unreadNoticeCount(actor:ActorContext){
 export function listNotices(actor:ActorContext,input:z.infer<typeof noticeQuery>){
   const start=decodeCursor(input.cursor),unread=input.unread==="true"||input.unread==="1";
   return withActor(actor,async(tx)=>{
-    const rows=await tx<{id:string;template:string;createdAt:string;readAt:string|null;superseded:boolean}[]>`
+    const rows=await tx<{id:string;template:string;createdAt:string;readAt:string|null;superseded:boolean;contexts:unknown}[]>`
       select id,template_key as template,to_char(created_at at time zone 'UTC',${timestamp}) as "createdAt",
-        to_char(read_at at time zone 'UTC',${timestamp}) as "readAt",superseded
+        to_char(read_at at time zone 'UTC',${timestamp}) as "readAt",superseded,app.notice_context(n.id,${input.locale},3) as contexts
       from app.notice_inbox() n where (not ${unread} or (n.read_at is null and not n.superseded))
         and (${start?.id??null}::uuid is null or (n.created_at,n.id)<(${start?.createdAt??null}::timestamptz,${start?.id??null}::uuid))
       order by created_at desc,id desc limit ${input.limit+1}`;
@@ -75,11 +75,11 @@ export function markNoticeRead(actor:ActorContext,id:string){
   });
 }
 
-export function openNotice(actor:ActorContext,id:string){
+export function openNotice(actor:ActorContext,id:string,locale:Locale="ar"){
   return withActor(actor,async(tx)=>{
-    const [row]=await tx<{targets:unknown}[]>`select targets from app.open_school_notice(${id})`;
+    const [row]=await tx<{targets:unknown;contexts:unknown}[]>`select targets,app.notice_context(${id},${locale},50) as contexts from app.open_school_notice(${id})`;
     const targets=row?noticeTargets.parse(row.targets):[];
-    return noticeDestination.parse(targets.length?{state:"open",targets}:{state:"unavailable"});
+    return noticeDestination.parse(targets.length?{state:"open",targets,contexts:row?.contexts}:{state:"unavailable"});
   });
 }
 
