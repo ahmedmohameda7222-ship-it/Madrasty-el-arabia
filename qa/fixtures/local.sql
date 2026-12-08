@@ -278,7 +278,7 @@ begin
   begin
     update app.delivery_job j set state='queued',lease_id=lease,lease_until=now()+interval '2 minutes',
       due_at=now()-interval '1 minute',attempts=1,failure_key=null where j.id=job.id;
-    if probe='devices' or probe='uncertain_lease' then
+    if probe in ('devices','uncertain_lease','invalid_device','retry_device','stale_device') then
       insert into app.push_subscription(installation_id,platform,account_id,session_id,persona,endpoint_hash,subscription,delivery_guard,expires_at)
       values(device,'android',job.recipient_id,session_ref,job.recipient_persona::app.persona,
         sha256(convert_to(device::text,'UTF8')),jsonb_build_object('token','qa-isolated-never-submit-'||device),guard,now()+interval '1 day');
@@ -286,7 +286,25 @@ begin
       select count(*) into second_count from app.delivery_push_devices(job.id,lease);
       started:=app.start_push_submission(job.id,lease,device,guard,destination);
       restarted:=app.start_push_submission(job.id,lease,device,guard,destination);
-      if probe='devices' then
+      if probe='invalid_device' then
+        perform app.finish_push_submission(job.id,lease,device,guard,'failed',null,'provider_rejected',true);
+        observed:=jsonb_build_object('removed',not exists(select 1 from app.push_subscription p where p.installation_id=device),
+          'terminal',app.complete_push_delivery_job(job.id,lease,0));
+      elsif probe='retry_device' then
+        perform app.finish_push_submission(job.id,lease,device,guard,'retry',null,'provider_throttled',false);
+        perform app.complete_push_delivery_job(job.id,lease,600);
+        select jsonb_build_object('state',j.state,'failure',j.failure_key,'leased',j.lease_id is not null,
+          'backoff',j.due_at>=now()+interval '10 minutes')
+          into observed from app.delivery_job j where j.id=job.id;
+      elsif probe='stale_device' then
+        perform app.finish_push_submission(job.id,lease,device,guard,'retry',null,'provider_unavailable',false);
+        update app.push_subscription p set delivery_guard=gen_random_uuid() where p.installation_id=device;
+        -- A changed installation guard must never authorize the previous attempt.
+        restarted:=app.start_push_submission(job.id,lease,device,guard,destination);
+        select count(*) into second_count from app.delivery_push_devices(job.id,lease);
+        observed:=jsonb_build_object('oldGuardStarted',restarted,'remaining',second_count,
+          'terminal',app.complete_push_delivery_job(job.id,lease,0));
+      elsif probe='devices' then
         perform app.finish_push_submission(job.id,lease,device,guard,'accepted','qa-provider-accepted',null,false);
         observed:=jsonb_build_object('first',first_count,'second',second_count,'started',started,'duplicateStart',restarted,
           'attemptRows',(select count(*) from app.push_delivery_attempt a where a.job_id=job.id),

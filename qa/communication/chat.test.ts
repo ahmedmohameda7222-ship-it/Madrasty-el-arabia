@@ -55,6 +55,11 @@ test("a guardian and teacher exchange one private message, read and react withou
     assert.deepEqual(await school.probeNotificationPush("teacher",noticeKey,teacher,"devices"),{
       first:1,second:1,started:true,duplicateStart:false,attemptRows:1,terminal:"accepted",
     });
+    assert.deepEqual(await school.probeNotificationPush("teacher",noticeKey,teacher,"invalid_device"),{removed:true,terminal:"failed"});
+    assert.deepEqual(await school.probeNotificationPush("teacher",noticeKey,teacher,"retry_device"),
+      {state:"queued",failure:"provider_throttled",leased:false,backoff:true});
+    assert.deepEqual(await school.probeNotificationPush("teacher",noticeKey,teacher,"stale_device"),
+      {oldGuardStarted:false,remaining:0,terminal:"suppressed"});
     const exhausted=await school.probeNotificationPush("teacher",noticeKey,teacher,"exhausted_lease");
     assert.ok(["failed","suppressed"].includes(String(exhausted.state)),JSON.stringify(exhausted));
     assert.equal(exhausted.claims,6,"exhausted lease cannot increment claims indefinitely");

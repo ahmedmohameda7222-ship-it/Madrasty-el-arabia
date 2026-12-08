@@ -33,6 +33,9 @@
 
 - Exact-head 6205ffc / run 48147047072: static type checks/build passed; isolated DB startup failed (migration/database category; actual SQLSTATE hidden by existing safe log policy). Source inspection found four malformed dollar quote delimiters in newly generated school-day functions (replacement-string escaping); repaired. Added safe startup diagnostics limited to migration filename and SQLSTATE. No raw logs/credentials. Native workflow enabled for branch Android build and existing native authenticated journeys; unrelated reference/voice/browser duplicate jobs skipped on this branch.
 
+## N0/N4/N8 additional regressions
+- Added local rollback probes for invalid installation removal, stale guard rejection, 429-style controlled retry with preserved reason/backoff, and protected aggregate worker health with missing provider config. Added dispatch smoke to domain CI. Tests are unverified until run; direct SQL probes do not prove external transport.
+
 ## N1/N2 regression-first
 - Added six actual API mutation/projection/inbox tests for class event lifecycle, school news, school-day closure/reset, homework assignment/change, first homework mark/correction and first activity mark.
 - Local-only evidence records source events and recipient notices without private payloads. Runtime RED pending; no N1/N2 producer code included in this commit.

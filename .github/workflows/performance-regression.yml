@@ -138,6 +138,7 @@ jobs:
           for suite in contracts school policy academics communication finance; do
             pnpm "qa:$suite" || suite_status=1
           done
+          pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/ops/dispatch.test.ts || suite_status=1
           exit "$suite_status"
 
   readiness-comparison:
