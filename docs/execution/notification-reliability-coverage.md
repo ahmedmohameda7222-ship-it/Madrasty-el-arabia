@@ -95,3 +95,34 @@
 | N9 | NOT STARTED |
 
 A01–A07 NOT RUN; A08 automated PASS at 9cd7546 (RED 472451f → GREEN 9cd7546); A10 invoice RED 42702, GREEN pending; A09, A11–A17 NOT RUN; A18 physical iPhone PWA/Android NOT RUN. No acceptance gate claimed passed.
+
+## Latest consolidated verification checkpoint (supersedes earlier provisional status)
+
+- **Verified candidate**: `bb38241a498ca52a04cde785bd4c6a68eb4c4119`. Official performance run [48153563768](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/actions/runs/48153563768): domain job 147786987608 **155 passed, zero failed** (93 contracts, 15 school, 11 policy, 17 academics, 17 communication, 1 finance, 1 dispatch), static 147786987259, Chromium 147786987890 and WebKit 147786986880 successful. Native run [48153563687](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/actions/runs/48153563687): Android build 147786782895 successful; authenticated 320/390 journeys still running at this recorded checkpoint. Unrelated skipped readiness/production/reference jobs are not acceptance evidence.
+- Verified at this SHA: named conflict fixes, no-device terminal/readable notice, controlled eligible SQL submission, invalid installation and throttling, stale guard, exhausted and uncertain lease, frozen 85-device fan-out in eight claims, class publication lifecycle, school-wide publication, school-day reset, homework assignment/update and zero/correction, initial activity zero, explicit timetable cancellation, academic/event reminder scheduling and controlled DST/expiry, worker health denial/degraded status. Actual Web notification refresh and Arabic/German browser layouts tested by dedicated spec; existing navigation suites remain.
+- Earlier native 390dp run 48151330746/job 147778937937 failed calendar editor IME-hidden wait. Native rerun is still evidence-required; previous failures are not erased by green compilation.
+- Descendant changes after verified SHA: extracted actual push submission orchestration and tested controlled transport outcomes/HTTP classifiers; Android data-only HIGH priority for time-sensitive user-visible notices, not a delivery guarantee. Added exam announcement/reschedule/reminder and real exam result/evaluation/activity correction plus authorized context assertions. Added rollback-only real two-account/two-installation binding test, rotation/revocation and missing-provider API assertions. These descendant changes require exact-head CI.
+- Full producer inventory and indirect timetable/staff change audit, complete per-event/per-persona/per-platform assertions, native notification-specific screenshot/interaction coverage, controlled upgrade-from-deployed-schema check and independent reviewer remain incomplete. Physical devices and provider acceptance remain unverified. No production operation has been performed.
+
+| Gate | Latest verified evidence or outstanding requirement |
+| --- | --- |
+| A01 | PARTIAL: actual school-wide in-app projection; eligible push tested separately, not every event/platform. |
+| A02 | PASS on bb38241: class event positive/negative scope. |
+| A03 | PARTIAL: actual draft/update/withdrawal, calendar closure/reset and timetable add/single cancel passed; indirect staffing/series change cases not exhausted. |
+| A04 | PARTIAL: existing exam domain behavior passed; added end-to-end notification assertions and supersession migration awaiting exact-head results. |
+| A05 | PASS on bb38241: actual assignment, due-date update, first zero grade and correction. New child-context assertions awaiting rerun. |
+| A06 | PARTIAL: first activity mark passed; new activity/evaluation correction projection assertions awaiting CI. |
+| A07 | PARTIAL: existing attendance, finance, broadcast/chat domain regressions passed; complete notification-specific producer matrix outstanding. |
+| A08 | PASS on bb38241: real message, terminal no_eligible_device, readable inbox. |
+| A09 | PARTIAL: actual SQL claim/attempt/completion and 85-device rollback probe passed; new controlled transport orchestration awaiting CI; no real provider acceptance. |
+| A10 | PASS on bb38241: conflict-safe push and future invoice reminder regressions. |
+| A11 | PARTIAL: unrelated class/guardian, revoked-link persona and payer isolation checks passed; new lifecycle checks awaiting CI; complete race/transfer matrix outstanding. |
+| A12 | PARTIAL: bounded retry/expiry, throttling, uncertain and multi-device fan-out SQL probes passed; controlled transport classifier tests awaiting CI. |
+| A13 | PARTIAL: homework/event early/due/duplicate/expiry/reschedule/withdrawal/DST passed; exam reminder and revoked-at-due coverage need confirmation. |
+| A14 | PARTIAL: Chromium/WebKit refresh and navigation passed; native notification-specific acceptance and screenshots remain incomplete. |
+| A15 | PARTIAL: onboarding and client guard implementation built; actual binding probe added, awaiting CI; OS permission and installed-device behavior not proven. |
+| A16 | PASS on bb38241 for protected worker health/degraded configuration and sanitized aggregate fields; real cron/provider validation outstanding. |
+| A17 | NOT COMPLETE: final candidate differs from verified SHA, native journeys pending, independent review unavailable. |
+| A18 | NOT RUN: owner physical iPhone PWA and Android evidence required. |
+
+The branch is not release-ready solely from the preceding passing run. Re-evaluate the exact candidate, do not mark a skipped gate as passing, do not merge without the owner's separate approval. See [operational runbook](./notification-reliability-operations.md).
