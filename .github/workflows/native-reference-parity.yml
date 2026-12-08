@@ -71,6 +71,7 @@ jobs:
           pnpm qa:web --project=${{ matrix.browser }} --timeout=180000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/native-reference/navigation" ui-more-back.spec.ts ui-final-parent-finance.spec.ts --grep "guardian finance starts|guardian Kinder opens|German More navigation" || suite_status=1
           pnpm qa:web --project=${{ matrix.browser }} --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/native-reference/screens" ui-native-reference-capture.spec.ts || suite_status=1
           pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/native-reference/voice" ui-native-reference-voice.spec.ts || suite_status=1
+          pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/native-reference/chat-actions" ui-communication-chat.spec.ts --grep "direct chat presents sent and received bubbles|a touch long press exposes message actions" || suite_status=1
           exit "$suite_status"
       - if: failure()
         run: tail -100 "$RUNNER_TEMP/madrasty-native-reference.log" || true
@@ -304,7 +305,7 @@ jobs:
           web_pid=$!
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
-          pnpm qa:web --project=${{ matrix.browser }} --output "$RUNNER_TEMP/native-reference-exact-finance" ui-reference-finance-exact.spec.ts
+          pnpm qa:web --project=${{ matrix.browser }} --trace retain-on-failure --output "$RUNNER_TEMP/native-reference-exact-finance" ui-reference-finance-exact.spec.ts
       - if: failure()
         run: tail -100 "$RUNNER_TEMP/madrasty-exact-finance.log" || true
       - uses: actions/upload-artifact@v4
