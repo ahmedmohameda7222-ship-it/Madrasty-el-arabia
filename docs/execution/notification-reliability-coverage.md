@@ -18,12 +18,16 @@
 - F08 remains unchanged pending isolated runtime reproduction. Live function definition rechecked read-only.
 - No production writes or deployments performed.
 
+## N1/N2 regression-first
+- Added six actual API mutation/projection/inbox tests for class event lifecycle, school news, school-day closure/reset, homework assignment/change, first homework mark/correction and first activity mark.
+- Local-only evidence records source events and recipient notices without private payloads. Runtime RED pending; no N1/N2 producer code included in this commit.
+
 ## Phase and gate status
 | Phase | State |
 | --- | --- |
 | N0 | IN PROGRESS — regression tests added, runtime unverified |
-| N1 | NOT STARTED |
-| N2 | NOT STARTED |
+| N1 | Regression tests added — NOT RUN |
+| N2 | Regression tests added — NOT RUN |
 | N3 | NOT STARTED |
 | N4 | NOT STARTED |
 | N5 | NOT STARTED |

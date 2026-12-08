@@ -225,3 +225,25 @@ end
 $$;
 revoke all on function qa.probe_future_invoice_reminders(text,uuid) from public;
 grant execute on function qa.probe_future_invoice_reminders(text,uuid) to madrasty_qa_fixture;
+
+
+-- Local-only evidence for committed resource events; return no private payloads.
+create or replace function qa.notification_source_evidence(run text, principal_name text, target uuid)
+returns jsonb language sql stable security definer set search_path=pg_catalog
+as $$
+  with events as (
+    select e.id,e.type,e.occurred_at,p.state,p.issue_key
+    from app.outbox_event e join qa.actor a on a.account_id=e.actor_id and a.run_id=run
+    left join app.notification_projection p on p.event_id=e.id
+    where e.aggregate_id=target or e.payload->>'sourceId'=target::text
+  ), notices as (
+    select distinct n.id,n.template_key,n.superseded_at is not null as superseded,n.event_id
+    from app.notification n join events e on e.id=n.event_id
+    join qa.actor a on a.account_id=n.recipient_id and a.run_id=run and a.principal=principal_name
+  )
+  select jsonb_build_object(
+    'events',coalesce((select jsonb_agg(jsonb_build_object('id',id,'type',type,'state',state,'issue',issue_key) order by occurred_at,id) from events),'[]'::jsonb),
+    'notices',coalesce((select jsonb_agg(jsonb_build_object('id',id,'template',template_key,'superseded',superseded,'eventId',event_id) order by id) from notices),'[]'::jsonb))
+$$;
+revoke all on function qa.notification_source_evidence(text,text,uuid) from public;
+grant execute on function qa.notification_source_evidence(text,text,uuid) to madrasty_qa_fixture;

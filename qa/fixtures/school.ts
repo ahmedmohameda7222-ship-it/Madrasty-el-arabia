@@ -199,7 +199,14 @@ export function schoolFixtures() {
     const [row]=await sql<{state:string}[]>`select qa.probe_future_invoice_reminders(${run},${invoiceId}::uuid) as state`;
     return row.state;
   }
-  return { origin: target.origin, run, collisionRun, references, seed, purgeUnused, bearer, localMfa, expireSession, seedHistoricalBillingStart, unlinkedGuardian, unassuredAdmin, password, notificationPushEvidence, probeFutureInvoiceReminders,
+  async function notificationSourceEvidence(principal:Principal, resourceId:string){
+    const [row]=await sql<{evidence:{
+      events:{id:string;type:string;state:string|null;issue:string|null}[];
+      notices:{id:string;template:string;superseded:boolean;eventId:string}[];
+    }}[]>`select qa.notification_source_evidence(${run},${principal},${resourceId}::uuid) as evidence`;
+    return row.evidence;
+  }
+  return { origin: target.origin, run, collisionRun, references, seed, purgeUnused, bearer, localMfa, expireSession, seedHistoricalBillingStart, unlinkedGuardian, unassuredAdmin, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence,
     close: () => sql.end() };
 }
 

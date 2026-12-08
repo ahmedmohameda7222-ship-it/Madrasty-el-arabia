@@ -1,0 +1,164 @@
+import assert from "node:assert/strict";
+import {randomUUID} from "node:crypto";
+import {test} from "node:test";
+import {schoolClock as clock} from "../fixtures/clock";
+import {setUpCalendar} from "../fixtures/calendar";
+import {schoolFixtures,type FixtureSchool,type Principal,type Persona} from "../fixtures/school";
+import {fixtureApi} from "../support/api";
+
+async function scenario(work:(school:FixtureSchool,fixture:Awaited<ReturnType<typeof setUpCalendar>>,admin:string)=>Promise<void>){
+  const school=schoolFixtures();
+  try{
+    const admin=await school.bearer("admin","admin");
+    await work(school,await setUpCalendar(school,admin),admin);
+  }finally{await school.close();}
+}
+function command(token:string,persona:Persona,method:"POST"|"PATCH"|"PUT"|"DELETE",body:unknown,status:number|number[]=200){
+  return {token,persona,method,body,status,key:randomUUID()} as const;
+}
+async function project(school:FixtureSchool,principal:Principal,resource:string,expected:string){
+  const secret=process.env.SCHOOL_WORKER_SECRET;
+  assert.ok(secret);
+  const event=(await school.notificationSourceEvidence(principal,resource)).events.filter(row=>row.type===expected).at(-1);
+  assert.ok(event,"committed mutation must emit "+expected);
+  for(let i=0;i<24;i++){
+    const snapshot=await school.notificationSourceEvidence(principal,resource);
+    const state=snapshot.events.find(row=>row.id===event.id);
+    if(state?.state==="projected")return snapshot;
+    assert.notEqual(state?.state,"invalid","event contract rejected its own producer");
+    await fixtureApi(school,"/internal/dispatch",{method:"POST",token:secret});
+  }
+  assert.fail("event was not projected: "+JSON.stringify((await school.notificationSourceEvidence(principal,resource)).events));
+}
+async function visible(school:FixtureSchool,principal:Principal,token:string,resource:string,template:string,targetKind:string,child?:string){
+  const evidence=await school.notificationSourceEvidence(principal,resource);
+  const matches=evidence.notices.filter(n=>n.template===template&&!n.superseded);
+  assert.equal(matches.length,1,"exactly one current "+template+" per recipient");
+  const item=matches[0];
+  const page=(await fixtureApi(school,"/notifications?limit=100&locale=de",{token})).payload.data;
+  assert.ok(page.some((row:{id:string})=>row.id===item.id),"notice is readable in recipient inbox");
+  const detail=(await fixtureApi(school,"/notifications/"+item.id,{token})).payload.data;
+  assert.equal(detail.state,"open");
+  assert.ok(detail.targets.some((t:{kind:string;id:string;childId?:string})=>t.kind===targetKind&&t.id===resource&&(!child||t.childId===child)));
+  return item.id;
+}
+async function absent(school:FixtureSchool,principal:Principal,resource:string){
+  assert.equal((await school.notificationSourceEvidence(principal,resource)).notices.length,0,"unrelated recipient must receive no notice");
+}
+
+test("class event draft, publication, idempotency, update and withdrawal preserve audience",()=>scenario(async(school,{apple},admin)=>{
+  const parent=await school.bearer("guardian-ar","guardian"),teacher=await school.bearer("teacher","teacher");
+  const outsider=await school.bearer("guardian-other","guardian");
+  const body={audience:{kind:"class",classId:apple.id},sourceLocale:"de",copy:{de:{title:"QA notification event",body:"Synthetic event"}},
+    timing:{start:{date:clock.nextMonth+"-24",time:null},end:null,allDay:true}};
+  const draft=(await fixtureApi(school,"/events",command(admin,"admin","POST",body,[200,201]))).payload.data;
+  const path="/events/"+draft.id;
+  assert.equal((await school.notificationSourceEvidence("guardian-ar",draft.id)).events.length,0,"draft is not an event producer");
+  await fixtureApi(school,path,{token:parent,status:404});
+  const publish=command(admin,"admin","PATCH",{action:"publish",revision:draft.revision});
+  const published=(await fixtureApi(school,path,publish)).payload.data;
+  assert.equal((await fixtureApi(school,path,publish)).payload.data.revision,published.revision);
+  await project(school,"guardian-ar",draft.id,"school.publication_changed");
+  const notice=await visible(school,"guardian-ar",parent,draft.id,"school_publication","event");
+  await visible(school,"teacher",teacher,draft.id,"school_publication","event");
+  await absent(school,"guardian-other",draft.id);
+  await absent(school,"teacher-other",draft.id);
+  assert.equal((await fixtureApi(school,"/notifications/"+notice,{token:outsider})).payload.data.state,"unavailable");
+  const unchanged=(await fixtureApi(school,path,command(admin,"admin","PATCH",{action:"save",revision:published.revision,...body}))).payload.data;
+  assert.equal((await school.notificationSourceEvidence("guardian-ar",draft.id)).events.length,1,"no-op must not emit");
+  const changed=(await fixtureApi(school,path,command(admin,"admin","PATCH",{action:"save",revision:unchanged.revision,...body,
+    copy:{de:{title:"Updated QA event",body:"Synthetic event"}}}))).payload.data;
+  await project(school,"guardian-ar",draft.id,"school.publication_changed");
+  assert.equal((await school.notificationSourceEvidence("guardian-ar",draft.id)).events.length,2);
+  await fixtureApi(school,path,command(admin,"admin","PATCH",{action:"withdraw",revision:changed.revision}));
+  await project(school,"guardian-ar",draft.id,"school.publication_changed");
+  const withdrawn=await school.notificationSourceEvidence("guardian-ar",draft.id);
+  assert.equal(withdrawn.events.length,3);
+  assert.ok(withdrawn.notices.some(n=>n.template==="school_publication_withdrawn"&&!n.superseded),"withdrawal has an explicit safe notice");
+  assert.equal((await fixtureApi(school,"/notifications/"+notice,{token:parent})).payload.data.state,"unavailable");
+  await absent(school,"guardian-other",draft.id);
+}));
+
+test("school-wide news publication reaches both classes and active teachers",()=>scenario(async(school,_,admin)=>{
+  const draft=(await fixtureApi(school,"/news",command(admin,"admin","POST",{
+    audience:{kind:"school"},sourceLocale:"ar",copy:{ar:{title:"QA news",body:"Synthetic school news"}}
+  },[200,201]))).payload.data;
+  await fixtureApi(school,"/news/"+draft.id,command(admin,"admin","PATCH",{action:"publish",revision:draft.revision}));
+  await project(school,"guardian-ar",draft.id,"school.publication_changed");
+  for(const [principal,persona] of [["guardian-ar","guardian"],["guardian-other","guardian"],["teacher","teacher"],["teacher-other","teacher"]] as const){
+    const token=await school.bearer(principal,persona);
+    await visible(school,principal,token,draft.id,"school_publication","news");
+  }
+  await absent(school,"admin",draft.id);
+}));
+
+test("school day closure and reset are distinct from a calendar event and scoped to the affected class",()=>scenario(async(school,{year,apple},admin)=>{
+  const date=clock.nextMonth+"-26",path="/school/years/"+year.id+"/days/"+date;
+  const day=(await fixtureApi(school,path,command(admin,"admin","PUT",{classId:apple.id,teaching:false,reason:"QA notice closure",revision:0},[200,201]))).payload.data;
+  await project(school,"guardian-ar",day.id,"school.calendar_day_changed");
+  const notice=(await school.notificationSourceEvidence("guardian-ar",day.id)).notices.filter(n=>n.template==="school_day_changed");
+  assert.equal(notice.length,1);
+  assert.equal((await school.notificationSourceEvidence("teacher",day.id)).notices.length,1);
+  await absent(school,"guardian-other",day.id);
+  const unchanged=(await fixtureApi(school,path,command(admin,"admin","PUT",{classId:apple.id,teaching:false,reason:"QA notice closure",revision:day.revision},[200,201]))).payload.data;
+  assert.equal((await school.notificationSourceEvidence("guardian-ar",day.id)).events.length,1);
+  await fixtureApi(school,path,command(admin,"admin","DELETE",{classId:apple.id,revision:unchanged.revision}));
+  await project(school,"guardian-ar",day.id,"school.calendar_day_changed");
+  assert.equal((await school.notificationSourceEvidence("guardian-ar",day.id)).events.length,2);
+  await absent(school,"guardian-other",day.id);
+}));
+
+test("homework assignment and material deadline change produce guardian notices",()=>scenario(async(school,{offering,ids},admin)=>{
+  const teacher=await school.bearer("teacher","teacher"),parent=await school.bearer("guardian-ar","guardian");
+  const body={title:"QA assignment",instructions:"Synthetic assignment",lessonId:null,issuedOn:clock.day,dueOn:clock.homeworkDue};
+  const created=(await fixtureApi(school,"/academics/homework",command(teacher,"teacher","POST",{...body,offeringId:offering.offeringId},201))).payload.data;
+  await project(school,"guardian-ar",created.id,"homework.changed");
+  await visible(school,"guardian-ar",parent,created.id,"homework_assigned","homework",ids.ahmed);
+  await absent(school,"guardian-other",created.id);
+  const path="/academics/homework/"+created.id;
+  const unchanged=(await fixtureApi(school,path,command(teacher,"teacher","PATCH",{...body,revision:created.revision}))).payload.data;
+  assert.equal((await school.notificationSourceEvidence("guardian-ar",created.id)).events.length,1);
+  await fixtureApi(school,path,command(teacher,"teacher","PATCH",{...body,dueOn:clock.nextMonth+"-25",revision:unchanged.revision}));
+  await project(school,"guardian-ar",created.id,"homework.changed");
+  await visible(school,"guardian-ar",parent,created.id,"homework_updated","homework",ids.ahmed);
+  await absent(school,"guardian-other",created.id);
+}));
+
+test("first recorded homework zero is notified; blank and no-op are not",()=>scenario(async(school,{offering,ids},admin)=>{
+  const teacher=await school.bearer("teacher","teacher"),parent=await school.bearer("guardian-ar","guardian");
+  const created=(await fixtureApi(school,"/academics/homework",command(teacher,"teacher","POST",{
+    offeringId:offering.offeringId,title:"QA first grade",instructions:"Synthetic",lessonId:null,issuedOn:clock.day,dueOn:clock.homeworkDue,
+  },201))).payload.data;
+  const path="/academics/homework/"+created.id+"/grades";
+  const roster=(await fixtureApi(school,path,{token:teacher})).payload.data;
+  const pupil=roster.find((r:{studentId:string})=>r.studentId===ids.ahmed);
+  assert.ok(pupil);
+  const first=(await fixtureApi(school,path+"/"+ids.ahmed,command(teacher,"teacher","PATCH",{revision:pupil.revision,score:0}))).payload.data;
+  await project(school,"guardian-ar",created.id,"result.published");
+  await visible(school,"guardian-ar",parent,created.id,"result_published","homework",ids.ahmed);
+  await fixtureApi(school,path+"/"+ids.ahmed,command(teacher,"teacher","PATCH",{revision:first.revision,score:0}));
+  assert.equal((await school.notificationSourceEvidence("guardian-ar",created.id)).events.filter(e=>e.type==="result.published").length,1);
+  await fixtureApi(school,path+"/"+ids.ahmed,command(teacher,"teacher","PATCH",{revision:first.revision,score:5,reasonIfCorrection:"QA correction"}));
+  await project(school,"guardian-ar",created.id,"result.published");
+  await visible(school,"guardian-ar",parent,created.id,"result_corrected","homework",ids.ahmed);
+  await absent(school,"guardian-other",created.id);
+}));
+
+test("first visible assessed activity zero is notified, null and unchanged scores are not",()=>scenario(async(school,{offering,ids},admin)=>{
+  const teacher=await school.bearer("teacher","teacher"),parent=await school.bearer("guardian-ar","guardian");
+  const created=(await fixtureApi(school,"/academics/activities",command(teacher,"teacher","POST",{
+    offeringId:offering.offeringId,date:clock.day,title:"QA first visible activity "+randomUUID(),maxScore:10,
+  },201))).payload.data;
+  const path="/academics/activities/"+created.id+"/marks";
+  const roster=(await fixtureApi(school,path,{token:teacher})).payload.data;
+  const pupil=roster.find((r:{studentId:string})=>r.studentId===ids.ahmed);
+  assert.ok(pupil);
+  await fixtureApi(school,path+"/"+ids.ahmed,command(teacher,"teacher","PUT",{revision:pupil.revision,score:null}));
+  assert.equal((await school.notificationSourceEvidence("guardian-ar",created.id)).events.filter(e=>e.type==="result.published").length,0);
+  const first=(await fixtureApi(school,path+"/"+ids.ahmed,command(teacher,"teacher","PUT",{revision:pupil.revision,score:0}))).payload.data;
+  await project(school,"guardian-ar",created.id,"result.published");
+  await visible(school,"guardian-ar",parent,created.id,"result_published","activity",ids.ahmed);
+  await fixtureApi(school,path+"/"+ids.ahmed,command(teacher,"teacher","PUT",{revision:first.revision,score:0}));
+  assert.equal((await school.notificationSourceEvidence("guardian-ar",created.id)).events.filter(e=>e.type==="result.published").length,1);
+  await absent(school,"guardian-other",created.id);
+}));
