@@ -687,7 +687,7 @@ class AuthenticatedJourneyTest {
             captureProfile("guardian-de-light-finance-exact")
             // Select the real second payer child from the rendered dialog.
             click("Geltungsbereich")
-            val childChoice=hasClickAction() and hasText(secondInvoice.getString("studentName"),substring=true)
+            val childChoice=hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and hasText(secondInvoice.getString("studentName"),substring=true)
             compose.waitUntil(30_000){compose.onAllNodes(childChoice).fetchSemanticsNodes().size==1}
             compose.onNode(childChoice).performScrollTo().performClick()
             compose.waitUntil(30_000){
