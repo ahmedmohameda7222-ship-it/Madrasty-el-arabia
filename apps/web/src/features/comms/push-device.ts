@@ -12,6 +12,14 @@ const marker=z.object({owner:z.string(),guard:z.uuid(),confirmed:z.number()});
 const path="/me/push-subscriptions" as const;
 
 let bindingEpoch=0;
+let guardWrites:Promise<void>=Promise.resolve();
+let detaching=false;
+const dismissed=new Set<string>();
+function serializedGuard(task:()=>Promise<void>){
+  const result=guardWrites.then(task);
+  guardWrites=result.catch(()=>undefined);
+  return result;
+}
 
 function installation(){
   const existing=z.uuid().safeParse(localStorage.getItem(installationKey));
@@ -66,8 +74,9 @@ function decodePublicKey(base64:string){
   return Uint8Array.from(atob(padded),(symbol)=>symbol.charCodeAt(0));
 }
 
-async function bind(actor:AccountPartition,subscription:PushSubscription,signal?:AbortSignal){
-  const epoch=bindingEpoch,identity=await owner(actor),installationId=installation();
+async function bind(actor:AccountPartition,subscription:PushSubscription,signal?:AbortSignal,epoch=bindingEpoch){
+  const identity=await owner(actor),installationId=installation();
+  if(signal?.aborted||epoch!==bindingEpoch||detaching)throw new Error("Push account changed");
   const keys=subscription.toJSON().keys;
   if(!keys?.p256dh||!keys.auth)throw new Error("Subscription keys missing");
   const {data}=await requestApi(path,pushReceipt,{
@@ -78,8 +87,12 @@ async function bind(actor:AccountPartition,subscription:PushSubscription,signal?
   });
   if(signal?.aborted)throw signal.reason;
   if(epoch!==bindingEpoch)throw new Error("Push account changed");
-  await writeDeliveryGuard(data.guard);
-  localStorage.setItem(storageKey,JSON.stringify({owner:identity,guard:data.guard,confirmed:Date.now()}));
+  await serializedGuard(async()=>{
+    if(signal?.aborted||epoch!==bindingEpoch||detaching)throw new Error("Push account changed");
+    await writeDeliveryGuard(data.guard);
+    if(signal?.aborted||epoch!==bindingEpoch||detaching){await writeDeliveryGuard(null);throw new Error("Push account changed");}
+    localStorage.setItem(storageKey,JSON.stringify({owner:identity,guard:data.guard,confirmed:Date.now()}));
+  });
 }
 export async function prepareBrowserPush(actor:AccountPartition,signal:AbortSignal){
   if(!browserPushSupported()||!standaloneOnIPhone())return null;
@@ -90,19 +103,25 @@ export async function prepareBrowserPush(actor:AccountPartition,signal:AbortSign
   if(signal.aborted||!service.active||!data.web)return null;
   const applicationServerKey=decodePublicKey(data.web.publicKey);
   const previous=await service.pushManager.getSubscription();
-  if(previous?.options.applicationServerKey){
-    const oldKey=new Uint8Array(previous.options.applicationServerKey);
-    if(oldKey.length!==applicationServerKey.length||oldKey.some((byte,index)=>byte!==applicationServerKey[index])){
-      await previous.unsubscribe();
-    }
-  }
-  return {service,applicationServerKey};
+  const oldKey=previous?.options.applicationServerKey?new Uint8Array(previous.options.applicationServerKey):undefined;
+  const needsRotation=!!previous&&(!oldKey||oldKey.length!==applicationServerKey.length||oldKey.some((byte,index)=>byte!==applicationServerKey[index]));
+  return {service,applicationServerKey,needsRotation};
 }
 export async function activateBrowserPush(actor:AccountPartition,option:NonNullable<Awaited<ReturnType<typeof prepareBrowserPush>>>){
   if(Notification.permission==="denied")return "denied" as const;
+  const epoch=bindingEpoch;
+  if(detaching)throw new Error("Push account changed");
   try{
+    if(option.needsRotation){
+      // Provider key rotation is performed only after explicit user opt-in.
+      const old=await option.service.pushManager.getSubscription();
+      if(epoch!==bindingEpoch||detaching)throw new Error("Push account changed");
+      await old?.unsubscribe();
+    }
+    if(epoch!==bindingEpoch||detaching)throw new Error("Push account changed");
     const subscription=await option.service.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:option.applicationServerKey});
-    await bind(actor,subscription);
+    if(epoch!==bindingEpoch||detaching)throw new Error("Push account changed");
+    await bind(actor,subscription,undefined,epoch);
     return "enabled" as const;
   }catch(error){
     if(error instanceof DOMException&&error.name==="NotAllowedError")return "denied" as const;
@@ -139,15 +158,19 @@ export async function reconcileBrowserPush(actor:AccountPartition,signal?:AbortS
 
 export async function detachBrowserPush(unsubscribe=true){
   bindingEpoch++;
+  const epoch=bindingEpoch;
+  detaching=true;
   try{localStorage.removeItem(storageKey);}catch{ /* local provider storage is optional */ }
   const badge=navigator as Navigator&{clearAppBadge?:()=>Promise<void>};
   void badge.clearAppBadge?.().catch(()=>undefined);
-  await writeDeliveryGuard(null).catch(()=>undefined);
-  if(unsubscribe){
-    const service=await registration();
-    const subscription=await service?.pushManager.getSubscription();
-    await subscription?.unsubscribe().catch(()=>undefined);
-  }
+  try{
+    await serializedGuard(()=>writeDeliveryGuard(null)).catch(()=>undefined);
+    if(unsubscribe&&epoch===bindingEpoch){
+      const service=await registration();
+      const subscription=await service?.pushManager.getSubscription();
+      if(epoch===bindingEpoch)await subscription?.unsubscribe().catch(()=>undefined);
+    }
+  }finally{if(epoch===bindingEpoch)detaching=false;}
 }
 export async function disableBrowserPush(actor:AccountPartition){
   const payload={installationId:installation(),platform:"web"};
@@ -155,4 +178,23 @@ export async function disableBrowserPush(actor:AccountPartition){
     detachBrowserPush(),
     requestApi(path,pushStatus,{method:"DELETE",headers:webHeaders(actor.persona),body:JSON.stringify(payload)}),
   ]);
+}
+
+async function onboardingKey(actor:AccountPartition){
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([actor.accountId,actor.persona])));
+  return "madrasty.push.onboarding."+Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,"0")).join("");
+}
+export async function dismissPushOnboarding(actor:AccountPartition){
+  const key=await onboardingKey(actor);dismissed.add(key);
+  try{localStorage.setItem(key,"dismissed");}catch{ /* in-memory dismissal remains effective */ }
+}
+export async function pushOnboardingState(actor:AccountPartition,signal:AbortSignal){
+  if(typeof crypto.subtle==="undefined")return null;
+  const key=await onboardingKey(actor);
+  if(dismissed.has(key)||localStorage.getItem(key)==="dismissed")return null;
+  const {data}=await requestApi(path,pushOptions,{headers:{"X-School-Persona":actor.persona},signal});
+  if(signal.aborted||!data.web)return null;
+  if(!standaloneOnIPhone())return "install" as const;
+  if(!browserPushSupported()||Notification.permission==="denied")return null;
+  return await reconcileBrowserPush(actor,signal) ? null : "offer" as const;
 }

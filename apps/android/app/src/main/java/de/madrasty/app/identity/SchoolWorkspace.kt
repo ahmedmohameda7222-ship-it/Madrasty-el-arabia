@@ -558,6 +558,7 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                 openAttendance={classId,date->state.attendanceClass=classId;state.attendanceDate=date;state.tab=SchoolTab.Attendance},
                 openSchedule={state.open(WorkspacePage.Timetable(it))},
                  openUpdates={state.open(WorkspacePage.Updates)},
+                 openNotificationPreferences={state.open(WorkspacePage.Account)},
             )
             SchoolTab.Attendance -> DailySheetScreen(model,initialClass=state.attendanceClass,initialDate=state.attendanceDate,
                 openOffline={state.open(WorkspacePage.OfflineAttendance)},openHistory={classId,rowId->

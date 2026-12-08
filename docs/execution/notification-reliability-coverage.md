@@ -54,6 +54,11 @@
 - Native workflow adds explicit PR exact-head checkout for Android build and authenticated journeys; unrelated workflows skipped on this PR.
 - Finance named-constraint fix verified GREEN on d1696 and bbc549. A10 isolated regression passed, not production replay.
 
+## N5 — consent and device lifecycle (implementation pending verification)
+- Authenticated web and Android home offer a dismissible localized entry into existing notification preferences, scoped to account/persona on this installation, only when sending configuration exists; no automatic OS prompt. iPhone Safari Add to Home Screen instructions, missing-config state and account-keyed preferences.
+- Web provider-key mismatch no longer unsubscribes during settings preparation; rotation only on explicit enable; epoch checks before/after subscribe/bind and serialized guard writes prevent late account-switch writes. Android checks binding epoch and OS permission before persisting a returned guard.
+- Needs exact-head permission/lifecycle tests, including two accounts/two installations, denied/revoked/rotation and offline behavior. No physical consent claimed.
+
 ## Phase and gate status
 | Phase | State |
 | --- | --- |
@@ -62,7 +67,7 @@
 | N2 | Initial homework/activity coverage GREEN; broader gates pending |
 | N3 | NOT STARTED |
 | N4 | Config metadata checked; provider classification and tests pending CI |
-| N5 | NOT STARTED |
+| N5 | Onboarding and binding safeguards implemented; tests pending |
 | N6 | NOT STARTED |
 | N7 | Regression test added — NOT RUN |
 | N8 | Protected health / bounded worker recovery implemented; CI pending |

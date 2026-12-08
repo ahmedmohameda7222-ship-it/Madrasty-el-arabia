@@ -16,7 +16,7 @@ import {schoolResourceDestination} from "@/features/school/resourceDestination";
 import {AsyncSurface} from "@/ui/AsyncSurface";
 import {AccountIcon} from "@/ui/AccountIcon";
 import {
-  activateBrowserPush,browserPushSupported,detachBrowserPush,disableBrowserPush,prepareBrowserPush,reconcileBrowserPush,standaloneOnIPhone,
+  activateBrowserPush,browserPushSupported,detachBrowserPush,disableBrowserPush,prepareBrowserPush,reconcileBrowserPush,standaloneOnIPhone,dismissPushOnboarding,pushOnboardingState,
 } from "./push-device";
 
 const copy={
@@ -24,7 +24,8 @@ const copy={
     refresh:"تحديث",unavailable:"التفاصيل مش متاحة لحسابك حاليًا.",preferences:"تفضيلات الحساب",correspondence:"لغة المراسلات",
     ar:"العربية",de:"الألمانية",device:"إشعارات الجهاز",enable:"تفعيل على الجهاز ده",disable:"إيقاف على الجهاز ده",enabled:"إشعارات الجهاز مفعّلة.",
     denied:"السماح بإشعارات الجهاز موقوف في إعداداته.",pushUnavailable:"إشعارات الجهاز غير متاحة. الإشعارات داخل التطبيق والبريد شغّالين حسب إعداداتك.",
-    install:"على iPhone افتح التطبيق من أيقونته على الشاشة الرئيسية عشان تفعّل إشعارات الجهاز.",
+    install:"على iPhone اختار إضافة إلى الشاشة الرئيسية من قائمة المشاركة في Safari، وبعدها افتح التطبيق من الأيقونة.",
+    offer:"فعّل الإشعارات لو عايز تعرف مواعيد الدراسة والواجبات والرسائل الجديدة من غير ما تفتح التطبيق. تقدر توقفها في أي وقت.",later:"مش دلوقتي",notConfigured:"إشعارات الجهاز لسه مش متاحة من المدرسة. صندوق الإشعارات داخل التطبيق شغّال.",
     news:"أخبار المدرسة",event:"الحدث المدرسي",calendar_day:"يوم الدراسة",thread:"المحادثة",broadcast:"الإعلان",child:"ملف الطالب",attendance:"سجل الحضور",exam:"الامتحان",evaluation:"التقييم",
     homework:"الواجب",activity:"النشاط",invoice:"الفاتورة",receipt:"الإيصال",fee_stop:"طلب عدم الاستمرار"},
   de:{title:"Benachrichtigungen",unread:"Ungelesen",all:"Alle Benachrichtigungen",mark:"Als gelesen markieren",markAll:"Alle als gelesen markieren",open:"Benachrichtigung öffnen",
@@ -33,7 +34,8 @@ const copy={
     enable:"Auf diesem Gerät aktivieren",disable:"Auf diesem Gerät deaktivieren",enabled:"Gerätebenachrichtigungen sind aktiviert.",
     denied:"Gerätebenachrichtigungen sind in den Einstellungen blockiert.",
     pushUnavailable:"Gerätebenachrichtigungen sind nicht verfügbar. Mitteilungen in der App und per E-Mail bleiben verfügbar.",
-    install:"Öffne die Web-App auf dem iPhone über den Home-Bildschirm, um Gerätebenachrichtigungen zu aktivieren.",
+    install:"Wähle in Safari im Teilen-Menü „Zum Home-Bildschirm“ und öffne die App anschließend über ihr Symbol.",
+    offer:"Erhalte Hinweise auf Schultermine, Aufgaben und neue Nachrichten, auch wenn die App geschlossen ist. Du kannst sie jederzeit wieder ausschalten.",later:"Nicht jetzt",notConfigured:"Gerätebenachrichtigungen sind noch nicht eingerichtet. Das Postfach in der App bleibt verfügbar.",
     news:"Schulnachrichten",event:"Veranstaltung",calendar_day:"Schultag",thread:"Unterhaltung",broadcast:"Mitteilung",child:"Schülerprofil",attendance:"Anwesenheit",exam:"Prüfung",evaluation:"Beurteilung",
     homework:"Hausaufgabe",activity:"Aktivität",invoice:"Rechnung",receipt:"Beleg",fee_stop:"Abmeldeantrag"},
 } as const;
@@ -210,10 +212,32 @@ function NoticeDetail({locale,selected,returnTo}:{locale:Locale;selected:string;
   </div>;
 }
 
+// An invitation to settings, never an automatic browser/OS permission prompt.
+export function NotificationOnboarding({locale}:{locale:Locale}){
+  const actor=useAccountScope(),labels=copy[locale];
+  const [offer,setOffer]=useState<"install"|"offer"|null>(null);
+  useEffect(()=>{
+    const abort=new AbortController();setOffer(null);
+    void pushOnboardingState(actor,abort.signal).then(result=>{
+      if(!abort.signal.aborted)setOffer(result);
+    }).catch(()=>undefined);
+    return ()=>abort.abort();
+  },[actor.accountId,actor.sessionId,actor.persona]);
+  if(!offer)return null;
+  return <section className="auth-card auth-form" aria-label={labels.device}>
+    <h2>{labels.device}</h2><p>{offer==="install"?labels.install:labels.offer}</p>
+    <Link className="plain-button" href={`/${locale}/account/preferences`}>{labels.preferences}</Link>
+    <button className="plain-button" type="button" onClick={()=>{setOffer(null);void dismissPushOnboarding(actor).catch(()=>undefined);}}>{labels.later}</button>
+  </section>;
+}
 export function PushPreferences({locale}:{locale:Locale}){
+  const actor=useAccountScope();
+  return <ScopedPushPreferences key={JSON.stringify([actor.accountId,actor.sessionId,actor.persona])} locale={locale}/>;
+}
+function ScopedPushPreferences({locale}:{locale:Locale}){
   const actor=useAccountScope(),labels=copy[locale];
   const [option,setOption]=useState<Awaited<ReturnType<typeof prepareBrowserPush>>>();
-  const [state,setState]=useState<"loading"|"enabled"|"denied"|"disabled"|"unavailable"|"install">("loading");
+  const [state,setState]=useState<"loading"|"enabled"|"denied"|"disabled"|"unavailable"|"notConfigured"|"install">("loading");
   const [preference,setPreference]=useState<Locale>();
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
   useEffect(()=>{
@@ -227,9 +251,9 @@ export function PushPreferences({locale}:{locale:Locale}){
       const finish=setTimeout(()=>{if(!abort.signal.aborted)setState((old)=>old==="loading"?"unavailable":old);},5000);
       void prepareBrowserPush(actor,abort.signal).then(async(output)=>{
         if(abort.signal.aborted)return;
-        if(!output){setState("unavailable");return;}
+        if(!output){setState("notConfigured");return;}
         setOption(output);
-        const active=await reconcileBrowserPush(actor,abort.signal).catch(()=>false);
+        const active=output.needsRotation?false:await reconcileBrowserPush(actor,abort.signal).catch(()=>false);
         if(!abort.signal.aborted)setState(active?"enabled":Notification.permission==="denied"?"denied":"disabled");
       }).catch(()=>{if(!abort.signal.aborted)setState("unavailable");}).finally(()=>clearTimeout(finish));
     }
@@ -249,6 +273,7 @@ export function PushPreferences({locale}:{locale:Locale}){
     {preference&&<p>{labels.correspondence} · {labels[preference]}</p>}
     {state==="install"&&<p>{labels.install}</p>}
     {state==="unavailable"&&<p>{labels.pushUnavailable}</p>}
+    {state==="notConfigured"&&<p>{labels.notConfigured}</p>}
     {state==="denied"&&<p>{labels.denied}</p>}
     {state==="enabled"&&<p role="status">{labels.enabled}</p>}
     {(state==="enabled"||state==="disabled")&&<button className="plain-button" type="button" disabled={busy}

@@ -259,6 +259,34 @@ private fun targetLabel(kind:String):Int?=when(kind){
 }
 
 @Composable
+internal fun NotificationOnboarding(model:IdentityViewModel,openPreferences:()->Unit){
+    val actor=model.session?.actor?:return
+    val context=LocalContext.current.applicationContext
+    var show by remember(actor){mutableStateOf(false)}
+    LaunchedEffect(actor,model.attendanceNetworkRevision){
+        if(pushOnboardingDismissed(context,actor))return@LaunchedEffect
+        try{
+            val options=androidPushSettings(model)
+            if(model.session?.actor==actor&&options!=null&&!reconcileAndroidPush(context,model,actor))show=true
+        }catch(cancelled:CancellationException){throw cancelled}
+        catch(_:Exception){show=false}
+    }
+    if(show)Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
+        Text(stringResource(R.string.notices_device),style=MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.notices_onboarding))
+        FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+            TextButton(onClick={dismissPushOnboarding(context,actor);show=false;openPreferences()}){
+                Text(stringResource(R.string.account_preferences))
+            }
+            TextButton(onClick={dismissPushOnboarding(context,actor);show=false}){
+                Text(stringResource(R.string.notices_later))
+            }
+        }
+        HorizontalDivider()
+    }
+}
+
+@Composable
 internal fun DeviceNotificationSettings(model:IdentityViewModel,locale:String,preferences:(()->Unit)?=null){
     val context=LocalContext.current.applicationContext
     val actor=model.session?.actor?:return
