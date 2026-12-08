@@ -60,7 +60,7 @@ test("direct chat presents sent and received bubbles and compact actions", async
     await expect(footer.locator(".comms-message-actions")).not.toHaveAttribute("open","");
     await expect(page.locator(".comms-composer textarea")).toBeVisible();
     await expect(page.locator(".school-nav")).toBeHidden();
-    await expect(page.locator(".school-header").getByRole("link",{name:"Profil",exact:true})).toBeVisible();
+    await expect(page.locator(".school-header")).toBeHidden();
     await expect(page.locator(".school-header").getByRole("button",{name:"App-Einstellungen",exact:true})).toHaveCount(0);
     const area=page.locator(".comms-message-area");
     const composer=page.locator(".comms-composer");
@@ -84,6 +84,9 @@ test("direct chat presents sent and received bubbles and compact actions", async
     await optionsTrigger.click();
     const optionsSheet=page.getByRole("dialog",{name:"Chat-Optionen",exact:true});
     await expect(optionsSheet).toBeVisible();
+    const profileEntry=optionsSheet.getByRole("link",{name:"Profil",exact:true});
+    await expect(profileEntry).toBeVisible();
+    expect(new URL((await profileEntry.getAttribute("href"))!,localOrigin).searchParams.get("returnTo")).toBe("/de/school/messages?thread="+thread);
     expect((await area.boundingBox())!.height).toBe(beforeOptions);
     await optionsSheet.getByRole("button",{name:"Geteilte Medien",exact:true}).click();
     const gallery=page.getByRole("dialog",{name:"Geteilte Medien"});
