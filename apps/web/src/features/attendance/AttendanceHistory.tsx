@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import {useSearchParams} from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   approvedAttendanceEntry, attendanceCancellationSchema, attendanceCorrectionSchema, attendanceRevisionHistory, attendanceStatus,
   childSummarySchema, familyAttendanceHistory, staffAttendanceQuery,
@@ -42,6 +42,30 @@ const copy={
 } as const;
 
 type Filters={from:string;to:string;status:string};
+
+// Keep native calendar interaction and ISO query values, while displaying the
+// selected school date independently of the browser's own field locale.
+function AttendanceDateField({locale,label,type,value,onChange}:{locale:Locale;label:string;type:"date"|"month";value:string;onChange:(value:string)=>void}){
+  const id="attendance-date-"+useId().replace(/[^a-zA-Z0-9_-]/g,"");
+  const language=locale==="ar"?"ar-EG":"de-DE";
+  const [nativeMonth,setNativeMonth]=useState(true);
+  useEffect(()=>{
+    if(type==="month"){const probe=document.createElement("input");probe.type="month";setNativeMonth(probe.type==="month");}
+  },[type]);
+  const monthFallback=type==="month"&&!nativeMonth;
+  const iso=type==="month"?value+"-01":value;
+  const day=new Date(iso+"T12:00:00Z");
+  const valid=!!value&&!Number.isNaN(day.getTime())&&day.toISOString().slice(0,10)===iso;
+  const prompt=type==="month"?(locale==="ar"?"اختيار شهر":"Monat wählen"):(locale==="ar"?"اختيار التاريخ":"Datum wählen");
+  const display=valid?new Intl.DateTimeFormat(language,type==="month"
+    ?{month:"long",year:"numeric",timeZone:"UTC"}
+    :{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"UTC"}).format(day):prompt;
+  return <label>{label}
+    <input type={monthFallback?"date":type} value={valid?(monthFallback?iso:value):""} lang={language} dir="ltr"
+      aria-label={label} aria-describedby={id} onChange={event=>onChange(monthFallback?event.target.value.slice(0,7):event.target.value)}/>
+    <small id={id} className="date-format-hint"><bdi>{display}</bdi></small>
+  </label>;
+}
 
 const childrenSchema=childSummarySchema.array();
 const staffRows=approvedAttendanceEntry.array();
@@ -118,14 +142,19 @@ export function AttendanceHistory({locale,childId,classId,rowId}:{
           <option value="all">{locale==="ar"?"الكل":"Alle"}</option>
           <option value="custom">{locale==="ar"?"فترة مخصصة":"Benutzerdefiniert"}</option>
         </select><Icon name="chevron"/></label>}
-        {guardian&&period==="month"&&<label>{locale==="ar"?"الشهر":"Monat"}<input type="month" value={draft.from.slice(0,7)} onChange={event=>{
-          const month=event.target.value;if(!/^\d{4}-\d{2}$/.test(month))return;
+        {guardian&&period==="month"&&<AttendanceDateField locale={locale} label={locale==="ar"?"الشهر":"Monat"} type="month" value={draft.from.slice(0,7)} onChange={month=>{
+          if(!month){applyGuardian({...draft,from:"",to:""},"month");return;}
+          if(!/^\d{4}-\d{2}$/.test(month))return;
           const [year,m]=month.split("-").map(Number);const last=new Date(Date.UTC(year,m,0)).getUTCDate();
           applyGuardian({...draft,from:month+"-01",to:month+"-"+String(last).padStart(2,"0")},"month");
-        }}/></label>}
-        {(!guardian||period==="custom")&&<>
-          <label>{text.from}<input type="date" value={draft.from} onChange={(event)=>guardian?applyGuardian({...draft,from:event.target.value}):setDraft({...draft,from:event.target.value})}/></label>
-          <label>{text.to}<input type="date" value={draft.to} onChange={(event)=>guardian?applyGuardian({...draft,to:event.target.value}):setDraft({...draft,to:event.target.value})}/></label>
+        }}/>}
+        {guardian&&period==="custom"&&<>
+          <AttendanceDateField locale={locale} label={text.from} type="date" value={draft.from} onChange={from=>applyGuardian({...draft,from})}/>
+          <AttendanceDateField locale={locale} label={text.to} type="date" value={draft.to} onChange={to=>applyGuardian({...draft,to})}/>
+        </>}
+        {!guardian&&<>
+          <label>{text.from}<input type="date" value={draft.from} onChange={event=>setDraft({...draft,from:event.target.value})}/></label>
+          <label>{text.to}<input type="date" value={draft.to} onChange={event=>setDraft({...draft,to:event.target.value})}/></label>
         </>}
         {!guardian&&<label>{text.status}<select value={draft.status} onChange={(event)=>setDraft({...draft,status:event.target.value})}>
           <option value="">{text.all}</option>

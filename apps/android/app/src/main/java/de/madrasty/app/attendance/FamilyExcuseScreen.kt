@@ -45,6 +45,7 @@ import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.PolishDateField
 import de.madrasty.app.ui.isolate
+import de.madrasty.app.ui.formatSchoolDate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -69,7 +70,8 @@ fun FamilyExcuseScreen(model:IdentityViewModel,child:String,initialDate:String?=
     val base="/children/$child/attendance/excuses"
     val result=scheduleRead(base+if(day.isEmpty())"" else "?date=$day",refresh+model.attendanceNetworkRevision,model::timetableObject)
     val confirmed=(result as? AsyncState.Ready)?.content
-    val language=androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language
+    val uiLocale=androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val language=uiLocale.language
     suspend fun persist(record:JSONObject){
         val date=record.getString("schoolDate")
         records=records+(date to record)
@@ -126,7 +128,7 @@ fun FamilyExcuseScreen(model:IdentityViewModel,child:String,initialDate:String?=
             val receipts=data.getJSONArray("receipts").tableRows()
             val teaching=data.getBoolean("teachingDay")
             Text(isolate(data.getJSONObject("child").getString("displayName")),style=MaterialTheme.typography.titleLarge)
-            Text(isolate(date))
+            Text(isolate(formatSchoolDate(date,uiLocale)))
             if(storageFailed)Text(stringResource(R.string.offline_storage_failed))
             if(!teaching)Text(stringResource(R.string.excuse_closed))
             if(current!=null && teaching && receipts.none {it.getString("state")=="pending"}){

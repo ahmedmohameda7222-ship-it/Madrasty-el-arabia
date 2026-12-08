@@ -77,12 +77,39 @@ test("populated parent academic screens preserve actual results and dated rooms"
       await expect(page.locator(".attendance-ring strong")).toHaveText(new Intl.NumberFormat("de-DE",{style:"percent"}).format(1));
       const labelFits=async(selector:string)=>expect(await page.locator(selector).evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);return new Set(Array.from(range.getClientRects(),rect=>Math.round(rect.top))).size;})).toBe(1);
       await labelFits(".attendance-period-row:not(.attendance-status-row)>span");
+      const dateContext=async(screen:Page,label:string,expected:string,value:string)=>{
+        const field=screen.getByLabel(label,{exact:true});
+        await expect(field).toHaveValue(value);
+        const description=await field.getAttribute("aria-describedby");
+        expect(description,"localized date field must expose its actual value").toMatch(/^attendance-date-/);
+        await expect(screen.locator("#"+description)).toHaveText(expected);
+      };
+      const dateLabel=(locale:string)=>new Intl.DateTimeFormat(locale,{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"UTC"}).format(new Date(clock.day+"T12:00:00Z"));
+      await dateContext(page,"Ab Datum",dateLabel("de-DE"),clock.day);
+      await dateContext(page,"Bis Datum",dateLabel("de-DE"),clock.day);
       await capture(page,"attendance-de-dark-320");
       await late.click();
       await expect(late).toHaveAttribute("aria-pressed","true");
       await expect(page.locator(".guardian-attendance-history")).toContainText("Verspätet");
       await expect(page.locator(".attendance-ring strong")).toHaveText(new Intl.NumberFormat("de-DE",{style:"percent"}).format(1));
+      await page.locator(".attendance-period-row:not(.attendance-status-row) select").selectOption("month");
+      const monthField=page.getByLabel("Monat",{exact:true});
+      const supportsMonth=await page.evaluate(()=>{const probe=document.createElement("input");probe.type="month";return probe.type==="month";});
+      await expect(monthField).toHaveAttribute("type",supportsMonth?"month":"date");
+      await monthField.fill(supportsMonth?clock.month:clock.day);
+      await expect.poll(()=>new URL(page.url()).searchParams.get("from")).toBe(clock.startsOn);
+      const monthEnd=new Date(new Date(clock.nextMonth+"-01T12:00:00Z").getTime()-86400000).toISOString().slice(0,10);
+      await expect.poll(()=>new URL(page.url()).searchParams.get("to")).toBe(monthEnd);
+      await dateContext(page,"Monat",new Intl.DateTimeFormat("de-DE",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(clock.startsOn+"T12:00:00Z")),supportsMonth?clock.month:clock.startsOn);
       await narrow(page);await page.close();
+
+      page=await open(`/ar/school/children/${child}/attendance?period=custom&from=${clock.day}&to=${clock.day}`);
+      await dateContext(page,"من تاريخ",dateLabel("ar-EG"),clock.day);
+      await dateContext(page,"إلى تاريخ",dateLabel("ar-EG"),clock.day);
+      await expect(page.locator(".school-nav [aria-current=page]")).toHaveAttribute("href",/\/school\/children(?:\?|$)/);
+      await narrow(page);
+      await page.screenshot({path:info.outputPath("attendance-ar-dark-320.png"),animations:"disabled"});
+      await page.close();
 
       // Dated override from the curriculum fixture must also appear in the weekly timetable.
       page=await open("/de/school/more/timetable?child="+child);

@@ -502,10 +502,18 @@ class AuthenticatedJourneyTest {
 
             signIn("guardian-de",Persona.Guardian)
             waitForText("Grund der Abwesenheit")
+            val localizedDate=de.madrasty.app.ui.isolate(de.madrasty.app.ui.formatSchoolDate(date,java.util.Locale.GERMAN))
+            compose.onNodeWithText(de.madrasty.app.ui.isolate(date),substring=false,useUnmergedTree=true).assertDoesNotExist()
+            compose.onNodeWithText(localizedDate,substring=false,useUnmergedTree=true).assertExists()
+            captureProfile("guardian-de-light-excuse-edit")
             compose.onNode(hasSetTextAction() and hasText("Grund der Abwesenheit",substring=false))
                 .performScrollTo().performTextInput(reason)
             click("Entschuldigung an die Schule senden")
-            waitForText("Entschuldigung eingegangen")
+            try{waitForText("Entschuldigung eingegangen")}
+            catch(failure:Throwable){
+                runCatching{captureProfile("guardian-de-light-excuse-send-failure")}
+                throw failure
+            }
             compose.onNodeWithText("Entschuldigung eingegangen").performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("Entschuldigung an die Schule senden").assertDoesNotExist()
             val receipt=read("$excuse?date=$date").getJSONArray("receipts")
@@ -515,6 +523,12 @@ class AuthenticatedJourneyTest {
             val preliminary=read(history)
             assertEquals(0,preliminary.getJSONArray("entries").length())
             assertEquals(1,preliminary.getJSONArray("ownPreliminary").length())
+            instrumentation.runOnMainSync{showHistory.value=true}
+            val pendingDate=hasClickAction() and hasText(localizedDate,substring=false)
+            compose.waitUntil(30_000){compose.onAllNodes(pendingDate).fetchSemanticsNodes().size==1}
+            compose.onNode(pendingDate).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(de.madrasty.app.ui.isolate(date),substring=false,useUnmergedTree=true).assertDoesNotExist()
+            captureProfile("guardian-de-light-attendance-preliminary")
             runBlocking{denied(404){model.schoolRequest("/children/"+id("other")+"/attendance?from=$date&to=$date")}}
             signOut()
 

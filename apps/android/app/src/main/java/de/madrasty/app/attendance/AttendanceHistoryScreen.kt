@@ -53,6 +53,7 @@ import de.madrasty.app.school.timetableObject
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.PolishDateField
+import de.madrasty.app.ui.formatSchoolDate
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.ScopeOption
 import de.madrasty.app.ui.GuardianChildPicker
@@ -229,7 +230,7 @@ private fun AttendanceHistoryList(model:IdentityViewModel,child:String?,classId:
             Text(stringResource(R.string.history_preliminary),style=MaterialTheme.typography.titleMedium)
             page.data.preliminary.forEach{item->
                 val date=item.getString("schoolDate")
-                TextButton(onClick={openExcuse(date)}){Text(isolate(date))}
+                TextButton(onClick={openExcuse(date)}){Text(isolate(formatSchoolDate(date,java.util.Locale.forLanguageTag(language))))}
             }
         }
         if(page.data.entries.isEmpty())Text(stringResource(R.string.history_no_approved))
