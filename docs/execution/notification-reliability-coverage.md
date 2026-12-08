@@ -78,7 +78,7 @@
 
 ## N3/N0 — bounded fan-out continuation
 - Existing exam/result projection no longer truncates at 50 destinations: deterministic chunks preserve the original first-chunk key. Device set freezes on first enumeration; each pass still processes at most 12 devices, ordered by attempts. Progress batches do not consume the failure budget, total claims remain observable; per-device retry exhaustion bounded. New registrations do not receive old in-flight pushes.
-- Added rollback-only 85-device test helper using actual claim/submission/completion functions and controlled accepted outcomes. Must be called by test and verified; no actual provider send.
+- Added rollback-only 85-device test helper using actual claim/submission/completion functions and controlled accepted outcomes. Chat domain regression now invokes it and asserts all 85 attempts complete in eight claims/seven continuations; runtime verification pending; no actual provider send.
 
 ## Phase and gate status
 | Phase | State |
