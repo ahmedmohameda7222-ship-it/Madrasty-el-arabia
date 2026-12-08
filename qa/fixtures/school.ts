@@ -220,7 +220,12 @@ export function schoolFixtures() {
     const [row]=await sql<{evidence:Record<string,unknown>}[]>`select qa.probe_push_fanout(${run},${principal},${noticeKey},${session_id}::uuid) as evidence`;
     return row.evidence;
   }
-  return { origin: target.origin, run, collisionRun, references, seed, purgeUnused, bearer, localMfa, expireSession, seedHistoricalBillingStart, unlinkedGuardian, unassuredAdmin, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout,
+  async function probeDeviceLifecycle(first:string,second:string){
+    const session=(token:string)=>(JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString("utf8")) as {session_id:string}).session_id;
+    const [row]=await sql<{evidence:Record<string,unknown>}[]>`select qa.probe_device_lifecycle(${run},${session(first)}::uuid,${session(second)}::uuid) as evidence`;
+    return row.evidence;
+  }
+  return { origin: target.origin, run, collisionRun, references, seed, purgeUnused, bearer, localMfa, expireSession, seedHistoricalBillingStart, unlinkedGuardian, unassuredAdmin, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout, probeDeviceLifecycle,
     close: () => sql.end() };
 }
 

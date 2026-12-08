@@ -443,3 +443,64 @@ end
 $$;
 revoke all on function qa.probe_push_fanout(text,text,text,uuid) from public;
 grant execute on function qa.probe_push_fanout(text,text,text,uuid) to madrasty_qa_fixture;
+
+-- Exercises the actual binding/status/revocation functions without external
+-- providers or durable fixture installations. Both sessions must be real QA sessions.
+create or replace function qa.probe_device_lifecycle(run text,first_session uuid,second_session uuid)
+returns jsonb language plpgsql security definer set search_path=pg_catalog
+as $$
+declare first_account uuid;
+declare second_account uuid;
+declare one uuid:=gen_random_uuid();
+declare two uuid:=gen_random_uuid();
+declare endpoint_one text:='qa-never-send-'||one;
+declare endpoint_two text:='qa-never-send-'||two;
+declare initial_guard uuid;
+declare refreshed_guard uuid;
+declare rotated_guard uuid;
+declare switched_guard uuid;
+declare observed jsonb;
+declare owned boolean;
+declare foreign_status boolean;
+declare foreign_delete_preserved boolean;
+declare other_device_preserved boolean;
+declare revoked boolean;
+begin
+  if run !~ '^qa-[0-9a-f]{32}$' then raise exception 'Expected synthetic QA run'; end if;
+  select s.account_id into strict first_account from app.session_binding s join qa.actor a on a.account_id=s.account_id
+    where a.run_id=run and a.principal='guardian-ar' and s.provider_session_id=first_session and s.active_persona='guardian' and s.revoked_at is null;
+  select s.account_id into strict second_account from app.session_binding s join qa.actor a on a.account_id=s.account_id
+    where a.run_id=run and a.principal='guardian-de' and s.provider_session_id=second_session and s.active_persona='guardian' and s.revoked_at is null;
+  begin
+    perform set_config('app.account_id',first_account::text,true),set_config('app.session_id',first_session::text,true),
+      set_config('app.persona','guardian',true),set_config('app.request_id',gen_random_uuid()::text,true),set_config('app.assurance','aal1',true);
+    if not app.guard_actor() then raise exception 'QA first actor unavailable'; end if;
+    initial_guard:=app.bind_push_installation(one,'android',endpoint_one,jsonb_build_object('token',endpoint_one));
+    refreshed_guard:=app.bind_push_installation(one,'android',endpoint_one,jsonb_build_object('token',endpoint_one));
+    perform app.bind_push_installation(two,'android',endpoint_two,jsonb_build_object('token',endpoint_two));
+    owned:=app.push_installation_enabled(one,'android') and app.push_installation_enabled(two,'android');
+    endpoint_one:=endpoint_one||'-rotated';
+    rotated_guard:=app.bind_push_installation(one,'android',endpoint_one,jsonb_build_object('token',endpoint_one));
+    perform set_config('app.account_id',second_account::text,true),set_config('app.session_id',second_session::text,true);
+    if not app.guard_actor() then raise exception 'QA second actor unavailable'; end if;
+    foreign_status:=app.push_installation_enabled(one,'android');
+    perform app.revoke_push_installation(one,'android');
+    foreign_delete_preserved:=exists(select 1 from app.push_subscription p where p.installation_id=one and p.account_id=first_account and p.delivery_guard=rotated_guard);
+    switched_guard:=app.bind_push_installation(one,'android',endpoint_one,jsonb_build_object('token',endpoint_one));
+    if not app.push_installation_enabled(one,'android') then raise exception 'Expected switched binding'; end if;
+    perform set_config('app.account_id',first_account::text,true),set_config('app.session_id',first_session::text,true);
+    other_device_preserved:=app.push_installation_enabled(two,'android') and not app.push_installation_enabled(one,'android');
+    perform app.revoke_push_installation(two,'android');
+    revoked:=not app.push_installation_enabled(two,'android') and not exists(select 1 from app.push_subscription p where p.installation_id=two);
+    observed:=jsonb_build_object('owned',owned,'idempotentGuard',initial_guard=refreshed_guard,
+      'rotationChangedGuard',rotated_guard<>initial_guard,'foreignStatus',foreign_status,
+      'foreignDeletePreserved',foreign_delete_preserved,'switchChangedGuard',switched_guard<>rotated_guard,
+      'otherDevicePreserved',other_device_preserved,'revoked',revoked);
+    raise exception using errcode='QA001',message='Rollback lifecycle probe';
+  exception when sqlstate 'QA001' then return observed;
+    when others then return jsonb_build_object('sqlstate',SQLSTATE);
+  end;
+end
+$$;
+revoke all on function qa.probe_device_lifecycle(text,uuid,uuid) from public;
+grant execute on function qa.probe_device_lifecycle(text,uuid,uuid) to madrasty_qa_fixture;
