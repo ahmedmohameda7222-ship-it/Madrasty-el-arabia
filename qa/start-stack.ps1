@@ -89,6 +89,14 @@ if ($LASTEXITCODE -ne 0) {
   if ($hostedQa -and $found -contains 'port conflict') {
     & node (Join-Path $PSScriptRoot 'readiness/runner-ports.mjs') diagnose $startLog
   }
+  if ($hostedQa -and $found -contains 'migration or database failure') {
+    # Never print the raw CLI output, SQL statement, details or credential-bearing
+    # context. Only extract migration filename and PostgreSQL SQLSTATE identifiers.
+    $lastMigration = @([regex]::Matches($raw, 'Applying migration ([0-9]{14}_[a-zA-Z0-9_-]+\.sql)') | ForEach-Object { $_.Groups[1].Value }) | Select-Object -Last 1
+    $states = @([regex]::Matches($raw, 'SQLSTATE[ :]+([0-9A-Z]{5})') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+    if ($lastMigration) { Write-Warning ("Last migration: " + $lastMigration) }
+    if ($states.Count -gt 0) { Write-Warning ("Migration SQLSTATE: " + ($states -join ',')) }
+  }
   throw "Local QA startup failed. Inspect $startLog privately."
 }
 

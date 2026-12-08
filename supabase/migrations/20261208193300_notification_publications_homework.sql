@@ -132,7 +132,7 @@ revoke all on function app.notification_publication_audience(uuid),app.notificat
 -- stale transition if that class has changed again before delivery.
 create function app.notification_day_targets(body jsonb)
 returns table(account_id uuid,persona text,class_id uuid) language sql stable set search_path=pg_catalog
-as $
+as $$
   select distinct a.account_id,a.persona,c.id from jsonb_array_elements(body->'classes') item
     join app.school_class c on c.id=(item->>'id')::uuid and c.year_id=(body->>'yearId')::uuid
     join app.school_year y on y.id=c.year_id and y.state='active'
@@ -140,11 +140,11 @@ as $
     where (body->>'date')::date>=app.school_today()
       and (body->>'date')::date>=y.starts_on and (body->>'date')::date<y.ends_exclusive
       and app.is_teaching_day(c.id,(body->>'date')::date)=(item->>'teaching')::boolean
-$;
+$$;
 
 create function app.project_day_notification(source uuid,target uuid,body jsonb)
 returns void language plpgsql volatile set search_path=pg_catalog
-as $
+as $$
 declare recipient record;
 declare author uuid;
 begin
@@ -162,7 +162,7 @@ begin
       'school_day_changed','school',target,(body->>'revision')::integer,recipient.destinations,false,true);
   end loop;
 end
-$;
+$$;
 revoke all on function app.notification_day_targets(jsonb),app.project_day_notification(uuid,uuid,jsonb) from public;
 
 CREATE OR REPLACE FUNCTION app.project_communications(source uuid)

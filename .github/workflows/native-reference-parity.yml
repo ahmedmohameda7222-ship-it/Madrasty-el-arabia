@@ -1,7 +1,7 @@
 name: Native reference parity
 on:
   push:
-    branches: [fix/native-reference-parity]
+    branches: [fix/native-reference-parity, fix/notification-reliability-coverage]
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,6 +33,7 @@ jobs:
           path: apps/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: warn
   guardian-navigation:
+    if: github.ref != 'refs/heads/fix/notification-reliability-coverage'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -83,6 +84,7 @@ jobs:
           if-no-files-found: warn
 
   authenticated-voice-delivery:
+    if: github.ref != 'refs/heads/fix/notification-reliability-coverage'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -120,6 +122,7 @@ jobs:
           if-no-files-found: warn
 
   production-navigation:
+    if: github.ref != 'refs/heads/fix/notification-reliability-coverage'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
