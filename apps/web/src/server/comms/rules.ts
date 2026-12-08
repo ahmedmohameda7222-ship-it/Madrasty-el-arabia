@@ -15,9 +15,9 @@ export function projectSchoolNotifications(){
       const [result]=await tx<{state:string}[]>`select app.consume_notification_event(${row.id},${valid}) as state`;
       if(result.state==="projected")projected++;
     }
-    const [scheduled]=await tx<{chatWindows:number;invoiceReminders:number;absenceCorrections:number}[]>`
+    const [scheduled]=await tx<{chatWindows:number;invoiceReminders:number;absenceCorrections:number;schoolReminders:number}[]>`
       select app.sweep_chat_episodes(12) as "chatWindows",app.materialize_due_invoice_reminders(18) as "invoiceReminders",
-        app.materialize_absence_corrections(18) as "absenceCorrections"`;
+        app.materialize_absence_corrections(18) as "absenceCorrections",app.materialize_due_school_reminders(18) as "schoolReminders"`;
     const [metrics]=await tx<{retryCount:number;invalidCount:number;oldestLagSeconds:number}[]>`
       select retry_count as "retryCount",invalid_count as "invalidCount",oldest_lag_seconds as "oldestLagSeconds"
       from app.notification_projection_metrics()`;

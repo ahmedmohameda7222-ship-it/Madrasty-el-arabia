@@ -340,6 +340,7 @@ private fun PublicationEditor(
     var ar by remember{mutableStateOf(ContentFields.read(arValue))}
     var de by remember{mutableStateOf(ContentFields.read(deValue))}
     var allDay by remember{mutableStateOf(initialTime?.optBoolean("allDay")?:true)}
+    var reminderEnabled by remember{mutableStateOf(initialTime?.optBoolean("reminderEnabled")?:false)}
     var hasEnd by remember{mutableStateOf(initialTime?.optJSONObject("end")!=null)}
     var startDate by remember{mutableStateOf(initialTime?.optJSONObject("start")?.optString("date")?:calendar.date.toString())}
     var startTime by remember{mutableStateOf(initialTime?.optJSONObject("start")?.string("time")?:"09:00")}
@@ -354,7 +355,7 @@ private fun PublicationEditor(
     var confirmation by remember{mutableStateOf(false)}
     var busy by remember{mutableStateOf(false)}
     var confirmDiscard by remember{mutableStateOf(false)}
-    fun snapshot()=PublicationDraftSnapshot(classKey,original,ar.title,ar.body,de.title,de.body,allDay,hasEnd,startDate,startTime,endDate,endTime)
+    fun snapshot()=PublicationDraftSnapshot(classKey,original,ar.title,ar.body,de.title,de.body,allDay,hasEnd,startDate,startTime,endDate,endTime,reminderEnabled)
     val exitGuard=remember{PublicationDraftExit(snapshot())}
     val requestExit=rememberUpdatedState<()->Unit>({
         when(exitGuard.request(snapshot(),busy)){
@@ -383,7 +384,7 @@ private fun PublicationEditor(
         if(de.complete)text.put("de",de.json())
         val content=JSONObject().put("audience",audience).put("copy",text).put("sourceLocale",original)
         if(section==PublicationSection.Events){
-            val timing=JSONObject().put("start",moment(startDate,startTime,allDay)).put("allDay",allDay)
+            val timing=JSONObject().put("start",moment(startDate,startTime,allDay)).put("allDay",allDay).put("reminderEnabled",reminderEnabled)
                 .put("end",if(hasEnd)moment(if(allDay)nextDate(endDate) else endDate,endTime,allDay)else JSONObject.NULL)
             content.put("timing",timing)
         }
@@ -466,6 +467,7 @@ private fun PublicationEditor(
             Text(isolate(calendar.timezone))
             FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)){
                 FilterChip(allDay,onClick={allDay=!allDay},label={Text(stringResource(R.string.publish_all_day))})
+                FilterChip(reminderEnabled,onClick={reminderEnabled=!reminderEnabled},label={Text(stringResource(R.string.publish_reminder))})
                 FilterChip(hasEnd,onClick={hasEnd=!hasEnd},label={Text(stringResource(R.string.publish_add_end))})
             }
             PickDate(R.string.publish_start,startDate,calendar.date){startDate=it}

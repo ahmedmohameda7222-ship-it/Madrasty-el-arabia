@@ -5,4 +5,5 @@
     <string name="chat_copy_text">نسخ النص</string>
     <string name="notices_onboarding">فعّل الإشعارات علشان تعرف مواعيد الدراسة والواجبات والرسائل الجديدة. تقدر توقفها في أي وقت.</string>
     <string name="notices_later">مش دلوقتي</string>
+    <string name="publish_reminder">تذكير قبل الحدث</string>
 </resources>

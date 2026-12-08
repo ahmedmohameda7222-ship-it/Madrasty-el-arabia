@@ -13,7 +13,7 @@ const content=z.object({audience:publishingAudience,sourceLocale:localeSchema,co
 type Content=z.infer<typeof content>;
 const complete=(input:Content)=>input.copy[input.sourceLocale]!==undefined;
 const moment=z.object({date:schoolDateSchema,time:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable()});
-export const eventTiming=z.object({start:moment,end:moment.nullable(),allDay:z.boolean()}).superRefine((value,ctx)=>{
+export const eventTiming=z.object({start:moment,end:moment.nullable(),allDay:z.boolean(),reminderEnabled:z.boolean().optional()}).superRefine((value,ctx)=>{
   if(value.allDay!==!value.start.time)ctx.addIssue({code:"custom",path:["start","time"],message:"error.validation"});
   if(value.end){
     if(value.allDay!==!value.end.time)ctx.addIssue({code:"custom",path:["end","time"],message:"error.validation"});

@@ -67,6 +67,11 @@
 
 - d907f55 run 48148790985 / domain 147770158122: class-event test progressed to dual-role guardian assertion; earlier qa/policy/privacy.test.ts deliberately revokes that actor's approved family link. Corrected to require zero when current resource read denies, one only if still authorized. Teacher persona negative passed; other coverage tests remained green. Native exact-head Android build (147769955497) passed; authenticated journeys still running at this checkpoint.
 
+## N6 — durable school reminders (implementation, not yet tested)
+- Proposed defaults: timed exams/events 24h absolute lead; date-only exams/homework/all-day events previous local day 09:00; configurable internal per-kind policy, default enabled for academic types, events require explicit important-event opt-in. No historical backfill, 10-minute minimum lead after publication, six-hour bounded catch-up and no reminder after start/deadline. Existing invoice reminder policy unchanged.
+- Additive persisted event opt-in with backward-compatible writer overload; localized Web/Android editor; scheduled work keyed by source/revision, currentness check at materialization and send, distinct immediate/reminder keys and chunked child targets. Old versions cancelled and notices superseded. No production migration or send.
+- A13 controlled-clock/runtime verification pending. Android timetable external resource parser now permits dated optional-child target.
+
 ## Phase and gate status
 | Phase | State |
 | --- | --- |
@@ -76,7 +81,7 @@
 | N3 | Timetable command coverage implemented; full matrix and tests pending |
 | N4 | Config metadata checked; provider classification and tests pending CI |
 | N5 | Onboarding and binding safeguards implemented; tests pending |
-| N6 | NOT STARTED |
+| N6 | Scheduled reminders implemented; controlled-clock tests pending |
 | N7 | Regression test added — NOT RUN |
 | N8 | Protected health / bounded worker recovery implemented; CI pending |
 | N9 | NOT STARTED |

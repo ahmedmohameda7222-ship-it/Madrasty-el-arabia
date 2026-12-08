@@ -18,16 +18,16 @@ const fields=(tx:Transaction)=>tx`id,class_id as "classId",class_ar as "classAr"
   to_char(published_at at time zone 'UTC',${utc}) as "publishedAt",
   to_char(changed_at at time zone 'UTC',${utc}) as "updatedAt",to_char(sort_at at time zone 'UTC',${utc}) as "sortAt",
   starts_local::date::text as "startDate",left(starts_local::time::text,5) as "startTime",
-  ends_local::date::text as "endDate",left(ends_local::time::text,5) as "endTime",timezone,all_day as "allDay"`;
+  ends_local::date::text as "endDate",left(ends_local::time::text,5) as "endTime",timezone,all_day as "allDay",case when starts_local is not null then app.publishing_event_reminder(id) else null end as "reminderEnabled"`;
 type Row={
   id:string;classId:string|null;startDate:string|null;startTime:string|null;endDate:string|null;endTime:string|null;
-  allDay:boolean|null;sortAt:string;canEdit:boolean;
+  allDay:boolean|null;reminderEnabled:boolean|null;sortAt:string;canEdit:boolean;
 };
 function shape(kind:Kind,row:Row){
   const audience=row.classId?{kind:"class",classId:row.classId}:{kind:"school"};
   return schoolPublishingEntry.parse({
     ...row,kind,audience,
-    ...(kind==="event"?{timing:{allDay:row.allDay,start:{date:row.startDate,time:row.allDay?null:row.startTime},
+    ...(kind==="event"?{timing:{allDay:row.allDay,reminderEnabled:row.reminderEnabled??false,start:{date:row.startDate,time:row.allDay?null:row.startTime},
       end:row.endDate?{date:row.endDate,time:row.allDay?null:row.endTime}:null}}:{}),
   });
 }
@@ -102,7 +102,7 @@ export async function writeSchoolPublishing(actor:ActorContext,kind:Kind,key:str
         ${kind},${target??null}::uuid,${revision}::integer,${operation},${classId}::uuid,
         ${content?.sourceLocale??null}::text,${content?tx.json(content.copy):null}::jsonb,
         ${timing?stamp(timing.start):null}::timestamp,${timing?.end?stamp(timing.end):null}::timestamp,
-        ${timing?.allDay??null}::boolean)`;
+        ${timing?.allDay??null}::boolean,${timing?.reminderEnabled??null}::boolean)`;
       if(!row)throw new ApiError("stale_revision");
       const receipt=schoolPublishingReceipt.parse(row);
       const action=operation==="save"?"saved":operation==="publish"?"published":"withdrawn";
