@@ -72,6 +72,8 @@
 - Additive persisted event opt-in with backward-compatible writer overload; localized Web/Android editor; scheduled work keyed by source/revision, currentness check at materialization and send, distinct immediate/reminder keys and chunked child targets. Old versions cancelled and notices superseded. No production migration or send.
 - A13 controlled-clock/runtime verification pending. Android timetable external resource parser now permits dated optional-child target.
 
+- a50a810 run 48150594758: static GREEN; domain/Chromium/WebKit and native journeys stopped before API tests on SQLSTATE 42601 applying timetable migration 20261208193500. Replaced bare date alias with explicit affected_day, added stale projector guard and safe statement-index/grammar-token diagnostics; exact syntax cause still pending confirmation. No test skipped or production change.
+
 ## Phase and gate status
 | Phase | State |
 | --- | --- |

@@ -96,6 +96,11 @@ if ($LASTEXITCODE -ne 0) {
     $states = @([regex]::Matches($raw, 'SQLSTATE[ :]+([0-9A-Z]{5})') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
     if ($lastMigration) { Write-Warning ("Last migration: " + $lastMigration) }
     if ($states.Count -gt 0) { Write-Warning ("Migration SQLSTATE: " + ($states -join ',')) }
+    # Safe numeric location and SQL grammar keyword diagnostics; never print arbitrary identifiers or raw SQL.
+    $statement = [regex]::Match($raw, 'At statement:\s*(\d+)')
+    if ($statement.Success) { Write-Warning ("Migration statement number: " + $statement.Groups[1].Value) }
+    $syntax = [regex]::Match($raw, 'syntax error at or near "(day|as|where|when|then|else|end|return|select|from|join|on|group|order|limit|union|case|\)|\(|;|,)"', 'IgnoreCase')
+    if ($syntax.Success) { Write-Warning ("Migration grammar token: " + $syntax.Groups[1].Value) }
   }
   throw "Local QA startup failed. Inspect $startLog privately."
 }

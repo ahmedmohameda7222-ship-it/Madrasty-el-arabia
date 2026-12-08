@@ -18,21 +18,21 @@ returns table(account_id uuid,persona text,destination jsonb)
 language sql stable set search_path=pg_catalog
 as $$
   with affected as (
-    select (x->>'classId')::uuid class_id,(x->>'assignmentId')::uuid assignment_id,(x->>'date')::date day
+    select (x->>'classId')::uuid class_id,(x->>'assignmentId')::uuid assignment_id,(x->>'date')::date as affected_day
     from jsonb_array_elements(body->'audiences') x
     where (body->>'slotId')::uuid=target and exists(
       select 1 from app.weekly_slot l join app.school_year y on y.id=l.year_id
       where l.id=target and l.revision=(body->>'revision')::int and y.state='active')
       and (x->>'date')::date>=app.school_today()
   )
-  select distinct g.account_id,'guardian'::text,app.communication_target('timetable',a.class_id,e.student_id,a.day)
+  select distinct g.account_id,'guardian'::text,app.communication_target('timetable',a.class_id,e.student_id,a.affected_day)
   from affected a join app.enrollment e on e.class_id=a.class_id and e.voided_at is null
-    and a.day>=e.effective_from and a.day<e.effective_until
+    and a.affected_day>=e.effective_from and a.affected_day<e.effective_until
     cross join lateral app.communication_guardians(e.student_id) g
   union
-  select distinct p.account_id,'teacher'::text,app.communication_target('timetable',a.class_id,null,a.day)
+  select distinct p.account_id,'teacher'::text,app.communication_target('timetable',a.class_id,null,a.affected_day)
   from affected a join app.teaching_assignment t on t.id=a.assignment_id and t.class_id=a.class_id
-    join app.staff_profile p on app.teacher_applies(t.id,p.id,a.day)
+    join app.staff_profile p on app.teacher_applies(t.id,p.id,a.affected_day)
   where app.profile_active_at(p,app.school_today()) and app.communication_account_current(p.account_id,'teacher')
 $$;
 
@@ -41,6 +41,7 @@ returns void language plpgsql volatile set search_path=pg_catalog
 as $$
 declare recipient record;
 begin
+  if not exists(select 1 from app.weekly_slot l where l.id=target and l.revision=(body->>'revision')::int) then return; end if;
   update app.notification n set superseded_at=now()
     where n.superseded_at is null and n.template_key='timetable_changed' and exists(
       select 1 from app.outbox_event e where e.id=n.event_id and e.aggregate_id=target and e.type='school.timetable_changed'
