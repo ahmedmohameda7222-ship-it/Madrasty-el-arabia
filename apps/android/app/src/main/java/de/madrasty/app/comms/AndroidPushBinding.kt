@@ -19,11 +19,13 @@ import org.json.JSONObject
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 private const val CHANNEL_ENDPOINT="/me/push-subscriptions"
 private const val CONFIRMATION_INTERVAL=24*60*60*1000L
+private val bindingEpoch=AtomicLong(0)
 private fun preferences(context:Context)=context.getSharedPreferences("school-push-binding",Context.MODE_PRIVATE)
 
 internal data class AndroidPushSettings(val projectId:String,val appId:String,val senderId:String,val apiKey:String)
@@ -58,6 +60,7 @@ internal fun requireAndroidPushRefresh(context:Context){
 }
 
 internal fun detachAndroidPush(context:Context){
+    bindingEpoch.incrementAndGet()
     preferences(context).edit().remove("owner").remove("deliveryGuard").remove("confirmedAt").apply()
     context.getSystemService(NotificationManager::class.java)?.cancelAll()
     runCatching{FirebaseMessaging.getInstance().isAutoInitEnabled=false}
@@ -89,15 +92,16 @@ private suspend fun <T> Task<T>.awaitValue():T=suspendCancellableCoroutine{conti
 }
 
 internal suspend fun bindAndroidPush(context:Context,model:IdentityViewModel,expected:SchoolPartition,settings:AndroidPushSettings){
+    val epoch=bindingEpoch.get()
     require(androidPushAllowed(context))
     if(model.session?.actor!=expected)throw HttpFailure(403,"forbidden")
     val client=messaging(context,settings)
     val token=client.token.awaitValue()
-    if(model.session?.actor!=expected||!androidPushAllowed(context))throw HttpFailure(403,"forbidden")
+    if(model.session?.actor!=expected||epoch!=bindingEpoch.get()||!androidPushAllowed(context))throw HttpFailure(403,"forbidden")
     val body=JSONObject().put("platform","android").put("installationId",installation(context))
         .put("sessionId",expected.sessionId).put("token",token)
     val data=decodeData(model.schoolRequest(CHANNEL_ENDPOINT,body,"PUT")){it as JSONObject}.data
-    if(model.session?.actor!=expected)throw HttpFailure(403,"forbidden")
+    if(model.session?.actor!=expected||epoch!=bindingEpoch.get()||!androidPushAllowed(context))throw HttpFailure(403,"forbidden")
     val guard=UUID.fromString(data.getString("guard")).toString()
     preferences(context).edit().putString("owner",ownerStamp(expected)).putString("deliveryGuard",guard)
         .putLong("confirmedAt",System.currentTimeMillis()).apply()
@@ -141,4 +145,13 @@ internal suspend fun reconcileAndroidPush(context:Context,model:IdentityViewMode
         if(problem.status in listOf(401,403)&&model.session?.actor==expected)detachAndroidPush(context)
         throw problem
     }
+}
+
+private fun onboardingKey(actor:SchoolPartition):String{
+    val hash=MessageDigest.getInstance("SHA-256").digest("${actor.accountId}/${actor.persona.name}".toByteArray(Charsets.UTF_8))
+    return "onboarding."+Base64.encodeToString(hash,Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+}
+internal fun pushOnboardingDismissed(context:Context,actor:SchoolPartition)=preferences(context).getBoolean(onboardingKey(actor),false)
+internal fun dismissPushOnboarding(context:Context,actor:SchoolPartition){
+    preferences(context).edit().putBoolean(onboardingKey(actor),true).apply()
 }

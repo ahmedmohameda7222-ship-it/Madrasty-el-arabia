@@ -114,10 +114,15 @@ function writeGrades(actor:ActorContext,id:string,key:string|null,rows:Inputs[],
       await appendAudits(tx,changed.map((row)=>({
         action:row.correction?"academics.homework_corrected":"academics.homework_scored",aggregateId:row.rosterId,
       })));
-      await appendEvents(tx,changed.filter((row)=>row.correction).map((row)=>({
+      // A first non-null score (including zero) is visible immediately. Feedback-only
+      // initial writes must not be reported as a published grade.
+      const visible=await tx<{rosterId:string;score:number|null}[]>`select roster_id as "rosterId",score::float8 as score
+        from app.homework_grade_rows(${id}) where visible`;
+      const scored=new Set(visible.filter(row=>row.score!==null).map(row=>row.rosterId));
+      await appendEvents(tx,changed.filter((row)=>row.correction||scored.has(row.rosterId)).map((row)=>({
         type:"result.published",aggregateId:row.rosterId,actorId:actor.accountId,
         payload:{sourceKind:"homework",sourceId:id,studentId:row.studentId,classId:homework.classId,date:homework.issuedOn,
-          revision:row.revision,change:"correction"},
+          revision:row.revision,change:row.correction?"correction":"initial"},
       })));
       const [summary]=await tx<{graded:number;total:number}[]>`select count(*) filter(where score is not null)::int as graded,
         count(*)::int as total from app.homework_grade_rows(${id})`;

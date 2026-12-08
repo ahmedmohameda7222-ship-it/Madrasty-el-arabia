@@ -16,7 +16,11 @@ internal enum class SchoolResourceKind(val wire: String) {
     APPLICATION("application"),
     INVOICE("invoice"),
     RECEIPT("receipt"),
-    FEE_STOP("fee_stop");
+    FEE_STOP("fee_stop"),
+    NEWS("news"),
+    EVENT("event"),
+    CALENDAR_DAY("calendar_day"),
+    TIMETABLE("timetable");
 
     companion object {
         fun fromWire(wire: String) = entries.first { it.wire == wire }

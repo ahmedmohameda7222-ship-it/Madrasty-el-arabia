@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect,useState,type ReactNode } from "react";
+import { useEffect,useRef,useState,type ReactNode } from "react";
 import type { z } from "zod";
 import type { CurriculumOffering,Locale } from "@madrasty/contracts";
 import { ApiResponseError,requestApi,requestInitialRead } from "@/api/client";
@@ -11,7 +11,7 @@ import { Icon } from "@/ui/Icon";
 
 const denied=(error:unknown)=>error instanceof ApiResponseError&&[401,403,404].includes(error.status);
 
-export function useAcademicPage<T>(path:`/${string}`|null,schema:z.ZodType<T[]>,refresh:number,retainOnRefreshError=false){
+export function useAcademicPage<T>(path:`/${string}`|null,schema:z.ZodType<T[]>,refresh:number,retainOnRefreshError=false,preservePagination=false){
   const {accountId,sessionId,persona}=useAccountScope();
   const scope=JSON.stringify([accountId,sessionId,persona,path]);
   const [read,setRead]=useState<{scope:string;refresh:number;items?:T[];cursor?:string;error?:unknown}>();
@@ -19,20 +19,35 @@ export function useAcademicPage<T>(path:`/${string}`|null,schema:z.ZodType<T[]>,
   const [busy,setBusy]=useState<string>();
   const [notice,setNotice]=useState<{scope:string;error:unknown}>();
   const visible=read?.scope===scope?read:undefined;
+  const latest=useRef(visible);
+  latest.current=visible;
+  const [loading,setLoading]=useState(false);
   useEffect(()=>{
     if(!path)return;
     const abort=new AbortController();
+    const loaded=preservePagination?(latest.current?.items?.length??0):0;
+    if(preservePagination)setLoading(true);
     const read=refresh===0&&retry===0
       ? requestInitialRead(scope,path,schema,persona,abort.signal)
       : requestApi(path,schema,{signal:abort.signal,headers:{"X-School-Persona":persona}});
-    read.then(
+    read.then(async(result)=>{
+      if(!preservePagination)return result;
+      let items=result.data,cursor=result.meta?.nextCursor;
+      while(!abort.signal.aborted&&cursor&&items.length<loaded){
+        const next=await requestApi(`${path}&cursor=${encodeURIComponent(cursor)}`,schema,{signal:abort.signal,headers:{"X-School-Persona":persona}});
+        items=[...items,...next.data];
+        if(cursor===next.meta?.nextCursor)throw new Error("Pagination cursor did not advance");
+        cursor=next.meta?.nextCursor;
+      }
+      return {data:items,meta:{...result.meta,nextCursor:cursor}};
+    }).then(
       ({data,meta})=>{if(!abort.signal.aborted){setRead({scope,refresh,items:data,cursor:meta?.nextCursor});if(retainOnRefreshError)setNotice(undefined);}},
       (error)=>{if(!abort.signal.aborted){if(retainOnRefreshError&&!denied(error)){setRead(old=>old?.scope===scope&&old.items?old:{scope,refresh,error});setNotice({scope,error});}else setRead({scope,refresh,error});}},
-    );
+    ).finally(()=>{if(!abort.signal.aborted)setLoading(false);});
     return ()=>abort.abort();
-  },[path,persona,refresh,retry,schema,scope,retainOnRefreshError]);
+  },[path,persona,refresh,retry,schema,scope,retainOnRefreshError,preservePagination]);
   async function more(){
-    if(!path||!visible?.cursor||busy===scope)return;
+    if(!path||!visible?.cursor||busy===scope||(preservePagination&&loading))return;
     setBusy(scope);setNotice(undefined);
     try{
       const {data,meta}=await requestApi(`${path}&cursor=${encodeURIComponent(visible.cursor)}`,schema,{headers:{"X-School-Persona":persona}});
@@ -42,7 +57,7 @@ export function useAcademicPage<T>(path:`/${string}`|null,schema:z.ZodType<T[]>,
       else setNotice({scope,error});
     }finally{setBusy(current=>current===scope?undefined:current);}
   }
-  return {visible,retry:()=>setRetry((count)=>count+1),more,busy:busy===scope,notice:notice?.scope===scope?notice.error:undefined};
+  return {visible,retry:()=>setRetry((count)=>count+1),more,busy:busy===scope||(preservePagination&&loading),notice:notice?.scope===scope?notice.error:undefined};
 }
 
 export function offeringText(value:CurriculumOffering,locale:Locale){

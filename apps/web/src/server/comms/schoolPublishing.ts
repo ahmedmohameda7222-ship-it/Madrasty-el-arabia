@@ -5,7 +5,7 @@ import {
 } from "@madrasty/contracts";
 import {z} from "zod";
 import {commitCommand,hashCommand} from "@/server/db/commands";
-import {appendAudit} from "@/server/db/outbox";
+import {appendAudit,appendEvent} from "@/server/db/outbox";
 import {withActor,type ActorContext,type Transaction} from "@/server/db/scoped";
 import {ApiError} from "@/server/http";
 
@@ -18,16 +18,16 @@ const fields=(tx:Transaction)=>tx`id,class_id as "classId",class_ar as "classAr"
   to_char(published_at at time zone 'UTC',${utc}) as "publishedAt",
   to_char(changed_at at time zone 'UTC',${utc}) as "updatedAt",to_char(sort_at at time zone 'UTC',${utc}) as "sortAt",
   starts_local::date::text as "startDate",left(starts_local::time::text,5) as "startTime",
-  ends_local::date::text as "endDate",left(ends_local::time::text,5) as "endTime",timezone,all_day as "allDay"`;
+  ends_local::date::text as "endDate",left(ends_local::time::text,5) as "endTime",timezone,all_day as "allDay",case when starts_local is not null then app.publishing_event_reminder(id) else null end as "reminderEnabled"`;
 type Row={
   id:string;classId:string|null;startDate:string|null;startTime:string|null;endDate:string|null;endTime:string|null;
-  allDay:boolean|null;sortAt:string;canEdit:boolean;
+  allDay:boolean|null;reminderEnabled:boolean|null;sortAt:string;canEdit:boolean;
 };
 function shape(kind:Kind,row:Row){
   const audience=row.classId?{kind:"class",classId:row.classId}:{kind:"school"};
   return schoolPublishingEntry.parse({
     ...row,kind,audience,
-    ...(kind==="event"?{timing:{allDay:row.allDay,start:{date:row.startDate,time:row.allDay?null:row.startTime},
+    ...(kind==="event"?{timing:{allDay:row.allDay,reminderEnabled:row.reminderEnabled??false,start:{date:row.startDate,time:row.allDay?null:row.startTime},
       end:row.endDate?{date:row.endDate,time:row.allDay?null:row.endTime}:null}}:{}),
   });
 }
@@ -97,15 +97,24 @@ export async function writeSchoolPublishing(actor:ActorContext,kind:Kind,key:str
   const result=await commitCommand(actor,`comms.${kind}.${operation}`,key,hashCommand({id:target??null,...input}),{
     authorize,
     mutate:async(tx)=>{
+      const previous=target?await read(tx,kind,target):null;
       const [row]=await tx`select id,revision from app.write_school_publication(
         ${kind},${target??null}::uuid,${revision}::integer,${operation},${classId}::uuid,
         ${content?.sourceLocale??null}::text,${content?tx.json(content.copy):null}::jsonb,
         ${timing?stamp(timing.start):null}::timestamp,${timing?.end?stamp(timing.end):null}::timestamp,
-        ${timing?.allDay??null}::boolean)`;
+        ${timing?.allDay??null}::boolean,${timing?.reminderEnabled??null}::boolean)`;
       if(!row)throw new ApiError("stale_revision");
       const receipt=schoolPublishingReceipt.parse(row);
       const action=operation==="save"?"saved":operation==="publish"?"published":"withdrawn";
       await appendAudit(tx,{action:`comms.${kind}_${action}`,aggregateId:receipt.id,metadata:{revision:receipt.revision}});
+      const current=await read(tx,kind,receipt.id);
+      if(current.revision!==previous?.revision&&(current.state==="published"||previous?.state==="published"&&current.state==="withdrawn")){
+        await appendEvent(tx,{type:"school.publication_changed",aggregateId:current.id,actorId:actor.accountId,
+          payload:{publicationId:current.id,kind,classId:current.audience.kind==="class"?current.audience.classId:null,
+            previousClassId:previous?.audience.kind==="class"?previous.audience.classId:null,
+            date:current.kind==="event"?current.timing.start.date:null,revision:current.revision,
+            change:current.state==="withdrawn"?"withdraw":previous?.state==="published"?"update":"publish"}});
+      }
       return receipt;
     },
   });

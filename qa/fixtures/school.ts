@@ -8,7 +8,7 @@ export const principals = [
   "admin", "admin-two", "office", "finance", "supervisor", "teacher", "teacher-other",
   "substitute", "dual-role", "guardian-ar", "guardian-de", "guardian-other",
 ] as const;
-export type Principal = typeof principals[number];
+export type Principal = typeof principals[number] | "guardian-race";
 export type Persona = "admin" | "teacher" | "guardian";
 type Token = { access_token: string };
 type Reference = { principal: string; ref: string };
@@ -127,6 +127,16 @@ export function schoolFixtures() {
     return tokens.access_token;
   }
 
+  // Dedicated notification race account, created only by the relevant isolated test.
+  async function seedNotificationGuardian(){
+    if(performanceProduction)throw new Error("Notification race account is local-only");
+    const principal="guardian-race" as const;
+    assert.ok(!(await references())[principal],"Expected a new notification race principal");
+    const user=await auth<{id:string}>("/admin/users","POST",{email:fixtureEmail(run,principal),password,email_confirm:true},service,true);
+    await sql`select qa.seed_actor(${run},${principal},${user.id}::uuid)`;
+    return {accountId:(await references())[principal],token:await bearer(principal,"guardian")};
+  }
+
   // A genuinely unlinked guardian, in the disposable collision namespace only.
   // Avoid a browser-intercepted list response that may be bypassed by a worker.
   async function unlinkedGuardian() {
@@ -190,7 +200,98 @@ export function schoolFixtures() {
     assert.match(row.start,/^\d{4}-\d{2}$/);
     return row.start;
   }
-  return { origin: target.origin, run, collisionRun, references, seed, purgeUnused, bearer, localMfa, expireSession, seedHistoricalBillingStart, unlinkedGuardian, unassuredAdmin, password,
+  async function notificationPushEvidence(principal:Principal, noticeKey:string){
+    const [row]=await sql<{evidence:{state:string;failure:string|null;claims:number;attempts:number}[]}[]>
+      `select qa.notification_push_evidence(${run},${principal},${noticeKey}) as evidence`;
+    return row.evidence;
+  }
+  async function probeFutureInvoiceReminders(invoiceId:string){
+    const [row]=await sql<{state:string}[]>`select qa.probe_future_invoice_reminders(${run},${invoiceId}::uuid) as state`;
+    return row.state;
+  }
+  async function notificationSourceEvidence(principal:Principal, resourceId:string){
+    const [row]=await sql<{evidence:{
+      events:{id:string;type:string;state:string|null;issue:string|null}[];
+      notices:{id:string;template:string;superseded:boolean;eventId:string;persona:string}[];
+    }}[]>`select qa.notification_source_evidence(${run},${principal},${resourceId}::uuid) as evidence`;
+    return row.evidence;
+  }
+  async function probeNotificationPush(principal:Principal,noticeKey:string,token:string,probe:"devices"|"exhausted_lease"|"uncertain_lease"|"invalid_device"|"retry_device"|"stale_device"|"revoked_scope"){
+    const {session_id}=JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString("utf8")) as {session_id:string};
+    const [row]=await sql<{evidence:Record<string,unknown>}[]>`select qa.probe_notification_push(${run},${principal},${noticeKey},${session_id}::uuid,${probe}) as evidence`;
+    return row.evidence;
+  }
+  async function probeSchoolReminder(resourceId:string,probe:"snapshot"|"early"|"due"|"expired"|"disabled"){
+    const [row]=await sql<{evidence:any}[]>`select qa.probe_school_reminder(${run},${resourceId}::uuid,${probe}) as evidence`;
+    return row.evidence;
+  }
+  async function probePushFanout(principal:Principal,noticeKey:string,token:string){
+    const {session_id}=JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString("utf8")) as {session_id:string};
+    const [row]=await sql<{evidence:Record<string,unknown>}[]>`select qa.probe_push_fanout(${run},${principal},${noticeKey},${session_id}::uuid) as evidence`;
+    return row.evidence;
+  }
+  // Two real restricted worker connections, overlapping transactions and
+  // rollback-only claims. No transport is called and no claim persists.
+  async function probeConcurrentClaims(resourceId:string){
+    if(performanceProduction)throw new Error("Concurrent claim probe requires the local QA worker binding");
+    const workerUrl=new URL(binding("DELIVERY_WORKER_DATABASE_URL"));
+    assert.equal(workerUrl.protocol,"postgresql:");assert.equal(workerUrl.hostname,"127.0.0.1");
+    assert.equal(workerUrl.port,"55422");assert.equal(workerUrl.username,"madrasty_qa_delivery");
+    assert.equal(workerUrl.pathname,"/postgres");assert.ok(workerUrl.password);
+    assert.equal(workerUrl.search,"");assert.equal(workerUrl.hash,"");
+    const [fixture]=await sql<{source_id:string;jobs:{id:string;channel:string}[]}[]>`select * from qa.concurrent_claim_fixture(${run},${resourceId}::uuid)`;
+    assert.ok(fixture.jobs.length>=4,"real exam must create due email and push work for multiple guardians");
+    assert.deepEqual([...new Set(fixture.jobs.map(j=>j.channel))].sort(),["email","push"]);
+    const worker=postgres(workerUrl.href,{max:2,prepare:false,connect_timeout:5});
+    const rollback=new Error("Rollback isolated concurrent claim");
+    const claimed=async<T>(maximum:number,observe:(rows:{id:string;lease:string;channel:string}[],pid:number)=>Promise<T>)=>{
+      let output:T|undefined;
+      try{
+        await worker.begin(async tx=>{
+          const [identity]=await tx<{restricted:boolean;pid:number}[]>`select not(rolsuper or rolbypassrls) as restricted,pg_backend_pid() as pid
+            from pg_roles where rolname=session_user`;
+          assert.equal(identity.restricted,true);
+          await tx`select set_config('role','app_delivery_worker',true),set_config('statement_timeout','8000ms',true)`;
+          const rows=await tx<{id:string;lease:string;channel:string}[]>`select id,lease_id as lease,channel from app.claim_delivery_jobs(${maximum})`;
+          output=await observe(rows,identity.pid);
+          throw rollback;
+        });
+      }catch(error){if(error!==rollback)throw error;}
+      return output as T;
+    };
+    const ids=(rows:{id:string}[])=>rows.map(row=>row.id).sort();
+    const expected=fixture.jobs.map(row=>row.id);
+    try{
+      return await sql.begin(async isolation=>{
+        await isolation`select qa.lock_other_claim_fixture_jobs(${run},${fixture.source_id}::uuid)`;
+        const overlapping=await claimed(2,async(first,firstPid)=>{
+          assert.deepEqual(ids(first),expected.slice(0,2).sort(),"oldest due jobs claimed first");
+          assert.ok(first.every(row=>row.lease));
+          // First transaction still holds its leases/row locks while second
+          // claims from the same real queue on a different PostgreSQL backend.
+          return claimed(2,async(second,secondPid)=>{
+            assert.notEqual(firstPid,secondPid);
+            assert.deepEqual(ids(second),expected.slice(2,4).sort(),"locked oldest jobs must not starve other due work");
+            assert.ok(second.every(row=>row.lease));
+            assert.equal(new Set([...first,...second].map(row=>row.id)).size,4);
+            assert.equal(new Set([...first,...second].map(row=>row.lease)).size,4);
+            return {first: first.length,second:second.length,distinct:4,overlappingBackends:true};
+          });
+        });
+        const restored=await claimed(4,async(rows)=>{
+          assert.deepEqual(ids(rows),expected.slice(0,4).sort(),"rollback must preserve original queue");
+          return rows.length;
+        });
+        return {...overlapping,restored,channels:["email","push"]};
+      });
+    }finally{await worker.end({timeout:5});}
+  }
+  async function probeDeviceLifecycle(first:string,second:string){
+    const session=(token:string)=>(JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString("utf8")) as {session_id:string}).session_id;
+    const [row]=await sql<{evidence:Record<string,unknown>}[]>`select qa.probe_device_lifecycle(${run},${session(first)}::uuid,${session(second)}::uuid) as evidence`;
+    return row.evidence;
+  }
+  return { origin: target.origin, run, collisionRun, references, seed, seedNotificationGuardian, purgeUnused, bearer, localMfa, expireSession, seedHistoricalBillingStart, unlinkedGuardian, unassuredAdmin, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout, probeConcurrentClaims, probeDeviceLifecycle,
     close: () => sql.end() };
 }
 

@@ -4,21 +4,24 @@ import {localeSchema,pageQuerySchema,schoolDateSchema} from "../http";
 const id=z.uuid();
 export const notificationTemplate=z.enum([
   "broadcast","human_message","child_linked","arrival_confirmed","attendance_unexcused","attendance_corrected",
-  "exam_scheduled","result_published","result_corrected","invoice_issued","invoice_reminder","payment_recorded",
-  "payment_reversed","fee_stop_changed","school_update",
+  "exam_scheduled","exam_reminder","homework_reminder","school_event_reminder","result_published","result_corrected","invoice_issued","invoice_reminder","payment_recorded",
+  "payment_reversed","fee_stop_changed","school_update","homework_assigned","homework_updated","school_publication","school_publication_withdrawn","school_day_changed","timetable_changed",
 ]);
 export const noticeTarget=z.discriminatedUnion("kind",[
-  z.object({kind:z.enum(["thread","broadcast","child","invoice","receipt","fee_stop"]),id}),
+  z.object({kind:z.enum(["thread","broadcast","child","invoice","receipt","fee_stop","news","event"]),id}),
   z.object({kind:z.enum(["exam","evaluation","activity","homework"]),id,childId:id}),
   z.object({kind:z.literal("attendance"),id,childId:id,date:schoolDateSchema}),
+  z.object({kind:z.literal("calendar_day"),id,date:schoolDateSchema}),
+  z.object({kind:z.literal("timetable"),id,childId:id.optional(),date:schoolDateSchema}),
 ]);
 export const noticeTargets=noticeTarget.array().max(50);
+export const noticeContext=z.object({title:z.string().optional(),child:z.string().optional(),subject:z.string().optional(),date:schoolDateSchema.optional()});
 export const noticeDestination=z.discriminatedUnion("state",[
-  z.object({state:z.literal("open"),targets:noticeTargets.min(1)}),
+  z.object({state:z.literal("open"),targets:noticeTargets.min(1),contexts:noticeContext.array().max(50).optional()}),
   z.object({state:z.literal("unavailable")}),
 ]);
 export const noticeRecord=z.object({
-  id,template:notificationTemplate,title:z.string(),createdAt:z.iso.datetime(),readAt:z.iso.datetime().nullable(),superseded:z.boolean(),
+  id,template:notificationTemplate,title:z.string(),createdAt:z.iso.datetime(),readAt:z.iso.datetime().nullable(),superseded:z.boolean(),contexts:noticeContext.array().max(3).optional(),
 });
 export const noticeQuery=pageQuerySchema.extend({unread:z.enum(["1","0","true","false"]).optional(),locale:localeSchema.default("ar")});
 export const noticeRead=z.object({read:z.literal(true)});

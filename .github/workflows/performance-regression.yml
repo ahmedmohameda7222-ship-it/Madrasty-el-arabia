@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'fix/notification-reliability-coverage' || github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -26,6 +26,8 @@ jobs:
         run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
+      - name: Exercise configured browser push permission and offline branches with controlled transport
+        run: pnpm exec tsx --tsconfig apps/web/tsconfig.json --test qa/ops/browser-push-client.test.ts
       - name: Parse every tracked QA TypeScript test and harness
         run: node qa/readiness/check-qa-syntax.mjs
       - run: pnpm check:types
@@ -50,7 +52,7 @@ jobs:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'fix/notification-reliability-coverage' || github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -84,6 +86,9 @@ jobs:
           if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) }}" == "true" ]]; then
             POLISH_CAPTURE_STAGE=after pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/expanded" ui-guardian-learning-polish.spec.ts ui-parent-teacher-polish.spec.ts ui-teacher-academic-polish.spec.ts ui-teacher-attendance-polish.spec.ts ui-guardian-children.spec.ts ui-guardian-native-home.spec.ts ui-academic-empty.spec.ts || suite_status=1
           fi
+          if [[ "${{ github.event_name == 'pull_request' && github.head_ref == 'fix/notification-reliability-coverage' }}" == "true" ]]; then
+            pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/notifications" ui-notification-reliability.spec.ts || suite_status=1
+          fi
           exit "$suite_status"
       - name: Print browser/server failure diagnostics
         if: failure()
@@ -97,6 +102,8 @@ jobs:
           name: performance-evidence-${{ matrix.browser }}
           path: |
             qa-artifacts/performance/
+            qa-artifacts/notification-reliability/
+            ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/notifications/**/trace.zip
             qa-artifacts/parent-teacher-polish/
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/**/error-context.md
           if-no-files-found: warn
@@ -107,7 +114,7 @@ jobs:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'fix/notification-reliability-coverage' || github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -130,9 +137,41 @@ jobs:
           web_pid=$!
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
+          suite_status=0
           for suite in contracts school policy academics communication finance; do
-            pnpm "qa:$suite"
+            pnpm "qa:$suite" || suite_status=1
           done
+          pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/ops/dispatch.test.ts || suite_status=1
+          exit "$suite_status"
+
+  notification-upgrade:
+    # Separate clean hosted runner; never touch a linked database or provider.
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/notification-reliability-coverage' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Reserve isolated QA fixture ports
+        env:
+          LOCALAPPDATA: ${{ runner.temp }}
+        run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - name: Apply only pending migrations to seeded baseline and verify preserved history
+        shell: bash
+        run: bash qa/ops/notification-upgrade.sh
 
   readiness-comparison:
     # Only the owner-authorized readiness initiative needs this extra paired run.
@@ -294,6 +333,49 @@ jobs:
         with:
           name: readiness-observed-role-routes
           path: qa-artifacts/readiness/
+          if-no-files-found: warn
+
+  notification-production:
+    # Private disposable hosted-runner stack only; no preview/deployment.
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/notification-reliability-coverage' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Reserve isolated QA fixture ports
+        env:
+          LOCALAPPDATA: ${{ runner.temp }}
+        run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - name: Install pinned dependencies, browsers and certificate tooling
+        run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium webkit
+          sudo apt-get update
+          sudo apt-get install -y libnss3-tools
+      - run: pwsh -NoProfile -File qa/start-stack.ps1
+      - name: Verify real compiled notification navigation over trusted HTTPS and database TLS
+        env:
+          QA_NOTIFICATION_ACCEPTANCE: "1"
+        run: node qa/performance/run-production.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: notification-production-evidence
+          path: |
+            qa-artifacts/notification-reliability/
+            ${{ runner.temp }}/notification-production/**/trace.zip
+            ${{ runner.temp }}/notification-production/**/error-context.md
           if-no-files-found: warn
 
   readiness-production-comparison:

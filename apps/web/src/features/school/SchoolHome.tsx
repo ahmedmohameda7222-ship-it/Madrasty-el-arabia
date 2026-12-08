@@ -10,6 +10,7 @@ import { AsyncSurface } from "@/ui/AsyncSurface";
 import { RoleHero } from "@/ui/RoleHero";
 import { GuardianChildMenu } from "./GuardianChildMenu";
 import { HomeUpdates } from "../comms/HomeUpdates";
+import { NotificationOnboarding } from "../comms/NotificationCenter";
 import { Icon } from "@/ui/Icon";
 import { AdminWork } from "./WorkQueues";
 import { minutes, TimetableRead, useTimetableRead } from "./timetable/shared";
@@ -28,8 +29,8 @@ const myTeaching=teachingViewSchema.array(), myChildren=childSummarySchema.array
 
 export function SchoolHome({locale,asOf}:{locale:Locale;asOf?:string}){
   const {persona}=useAccountScope();
-  return persona==="admin"?<AdminWork locale={locale} initialDay={asOf}/>:
-    persona==="teacher"?<TeacherHome locale={locale}/>:<GuardianHome locale={locale}/>;
+  return <><NotificationOnboarding locale={locale}/>{persona==="admin"?<AdminWork locale={locale} initialDay={asOf}/>:
+    persona==="teacher"?<TeacherHome locale={locale}/>:<GuardianHome locale={locale}/>}</>;
 }
 
 function useHomeRefresh(){

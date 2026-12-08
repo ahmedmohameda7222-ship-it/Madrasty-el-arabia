@@ -139,7 +139,7 @@ internal sealed interface WorkspacePage {
     data class Broadcasts(val announcement:String?=null) : WorkspacePage
     data class Notifications(val notice:String?=null) : WorkspacePage
     data class ResourceUnavailable(val retry: SchoolResourceLink? = null) : WorkspacePage
-    data class Publication(val section:PublicationSection,val item:String?=null,val create:Boolean=false,val managed:Boolean=false) : WorkspacePage
+    data class Publication(val section:PublicationSection,val item:String?=null,val create:Boolean=false,val managed:Boolean=false,val day:String?=null,val classId:String?=null) : WorkspacePage
     data object Access : WorkspacePage
     data object Calendar : WorkspacePage
     data class Enrollment(val student:String?=null) : WorkspacePage
@@ -155,7 +155,7 @@ internal sealed interface WorkspacePage {
     data class Report(val pupil:String?=null) : WorkspacePage
     data class Evaluations(val child:String?=null,val entry:String?=null) : WorkspacePage
     data class Exams(val child:String?=null,val entry:String?=null) : WorkspacePage
-    data class Timetable(val child: String? = null) : WorkspacePage
+    data class Timetable(val child: String? = null,val date:String?=null) : WorkspacePage
     data class Invitations(val batch: String? = null, val id: String? = null) : WorkspacePage
     data class Import(val job: String? = null) : WorkspacePage
     data class Assignments(val classTarget: SchoolWorkTarget.ClassAssignment? = null) : WorkspacePage
@@ -236,6 +236,10 @@ internal class SchoolNavigation {
         val page=when(target.getString("kind")){
             "thread"->WorkspacePage.Thread(id)
             "broadcast"->WorkspacePage.Broadcasts(id)
+            "news"->WorkspacePage.Publication(PublicationSection.News,id)
+            "event"->WorkspacePage.Publication(PublicationSection.Events,id)
+            "timetable"->WorkspacePage.Timetable(childId,target.getString("date"))
+            "calendar_day"->WorkspacePage.Publication(PublicationSection.Events,day=target.getString("date"),classId=id)
             "child"->{
                 back()
                 choose(SchoolTab.Children)
@@ -475,7 +479,7 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         }
         is WorkspacePage.Notifications -> NotificationCenter(model,page.notice,state::openNoticeTarget,
             {state.open(WorkspacePage.Account)},state::back)
-        is WorkspacePage.Publication -> SchoolPublicationScreen(model,page.section,page.item,state::back,initialCreate=page.create,initialManaged=page.managed)
+        is WorkspacePage.Publication -> SchoolPublicationScreen(model,page.section,page.item,state::back,initialCreate=page.create,initialManaged=page.managed,initialDay=page.day,initialClass=page.classId)
         WorkspacePage.Access -> StaffAccessScreen(model,session,state::back)
         WorkspacePage.Calendar -> CalendarScreen(model,state::back)
         is WorkspacePage.Enrollment -> EnrollmentScreen(model,rights.school,rights.students,state::back,page.student)
@@ -503,7 +507,7 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         is WorkspacePage.Homework -> HomeworkScreen(model,session.actor.persona,page.child,page.work,
             {child,lesson->state.open(WorkspacePage.Curriculum(child,lesson))},{state.open(WorkspacePage.Gradebook(it))},state::openThread,state::back)
         is WorkspacePage.Gradebook -> GradebookScreen(model,page.work,{state.open(WorkspacePage.Homework(work=it))},state::back)
-        is WorkspacePage.Timetable -> TimetableScreen(model,session.actor.persona,page.child,state::back)
+        is WorkspacePage.Timetable -> TimetableScreen(model,session.actor.persona,page.child,state::back,page.date)
         is WorkspacePage.Assignments -> StaffAssignmentsScreen(model,page.classTarget,state::back)
         is WorkspacePage.Invitations -> StaffInvitationsScreen(model,rights.teacherInvites,page.batch,page.id,state::back)
         is WorkspacePage.Import -> ImportScreen(model,{state.open(WorkspacePage.Invitations(it))},page.job,state::back)
@@ -555,6 +559,7 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                 openAttendance={classId,date->state.attendanceClass=classId;state.attendanceDate=date;state.tab=SchoolTab.Attendance},
                 openSchedule={state.open(WorkspacePage.Timetable(it))},
                  openUpdates={state.open(WorkspacePage.Updates)},
+                 openNotificationPreferences={state.open(WorkspacePage.Account)},
             )
             SchoolTab.Attendance -> DailySheetScreen(model,initialClass=state.attendanceClass,initialDate=state.attendanceDate,
                 openOffline={state.open(WorkspacePage.OfflineAttendance)},openHistory={classId,rowId->

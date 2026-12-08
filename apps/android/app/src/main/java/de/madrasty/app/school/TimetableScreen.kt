@@ -54,11 +54,11 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 @Composable
-fun TimetableScreen(model: IdentityViewModel, persona: Persona, initialChild: String?, close: () -> Unit) {
+fun TimetableScreen(model: IdentityViewModel, persona: Persona, initialChild: String?, close: () -> Unit, initialDate:String?=null) {
     val language = LocalConfiguration.current.locales[0].language
     var refresh by remember { mutableStateOf(0) }
-    var dateText by rememberSaveable { mutableStateOf("") }
-    var date by rememberSaveable { mutableStateOf("") }
+    var dateText by rememberSaveable(initialDate) { mutableStateOf(initialDate.orEmpty()) }
+    var date by rememberSaveable(initialDate) { mutableStateOf(initialDate.orEmpty()) }
     var classId by remember { mutableStateOf("") }
     var yearId by remember { mutableStateOf("") }
     var editId by remember { mutableStateOf<String?>(null) }

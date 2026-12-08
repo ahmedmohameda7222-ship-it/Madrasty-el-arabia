@@ -2,7 +2,7 @@ import "server-only";
 import { homeworkEntry,schoolDateSchema,type homeworkChange,type homeworkCreate,type homeworkListQuery } from "@madrasty/contracts";
 import { z } from "zod";
 import { commitCommand,hashCommand } from "@/server/db/commands";
-import { appendAudit } from "@/server/db/outbox";
+import { appendAudit,appendEvent } from "@/server/db/outbox";
 import { withActor,type ActorContext,type Transaction } from "@/server/db/scoped";
 import { ApiError } from "@/server/http";
 import { academicReadScope } from "./curriculum";
@@ -64,12 +64,19 @@ export function writeHomework(actor:ActorContext,key:string|null,input:HomeworkD
       if(!scope.allowed)throw new ApiError("not_found");
     },
     mutate:async(tx)=>{
+      const previous=id?await homeworkRecord(tx,id):null;
       const [saved]=await tx<{id:string}[]>`select id from app.write_homework(
         ${id??null}::uuid,${offering}::uuid,${input.lessonId}::uuid,${input.title},${input.instructions},${input.issuedOn}::date,
         ${input.dueOn}::date,${revision}::integer)`;
       if(!saved)throw new ApiError("stale_revision");
       await appendAudit(tx,{action:id?"academics.homework_updated":"academics.homework_assigned",aggregateId:saved.id});
-      return homeworkRecord(tx,saved.id);
+      const current=await homeworkRecord(tx,saved.id);
+      if(!previous||previous.revision!==current.revision){
+        await appendEvent(tx,{type:"homework.changed",aggregateId:current.id,actorId:actor.accountId,
+          payload:{homeworkId:current.id,classId:current.classId,offeringId:current.offeringId,date:current.issuedOn,
+            dueDate:current.dueOn,revision:current.revision,change:previous?"update":"initial"}});
+      }
+      return current;
     },
   });
 }

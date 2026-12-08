@@ -401,16 +401,33 @@ private suspend fun IdentityViewModel.curriculumPage(path:String)=decodeData(sch
 }
 @Composable
 internal fun academicPages(
-    model:IdentityViewModel,path:String,refresh:Int,emptyMessage:String?=null,render:@Composable (List<JSONObject>)->Unit,
+    model:IdentityViewModel,path:String,refresh:Int,emptyMessage:String?=null,preservePagination:Boolean=false,render:@Composable (List<JSONObject>)->Unit,
 ):List<JSONObject>?{
     var retry by remember{mutableStateOf(0)}
-    var state by remember(path){mutableStateOf<AsyncState<WirePage<List<JSONObject>>>>(AsyncState.InitialLoading())}
-    LaunchedEffect(path,refresh,retry){state=loadAccountSurface({retry++}){model.curriculumPage(path)}}
+    val actor=model.session?.actor
+    var state by remember(path,actor){mutableStateOf<AsyncState<WirePage<List<JSONObject>>>>(AsyncState.InitialLoading())}
+    var refreshing by remember(path,actor){mutableStateOf(false)}
+    LaunchedEffect(path,actor,refresh,retry){
+        val loaded=if(preservePagination)(state as? AsyncState.Ready)?.content?.data?.size?:0 else 0
+        refreshing=true
+        try{
+            state=loadAccountSurface({retry++}){
+                var page=model.curriculumPage(path)
+                while(preservePagination&&page.data.size<loaded&&page.nextCursor!=null){
+                    val cursor=page.nextCursor!!
+                    val next=model.curriculumPage("$path&cursor=${Uri.encode(cursor)}")
+                    check(next.nextCursor!=cursor){"Pagination cursor did not advance"}
+                    page=WirePage(page.data+next.data,next.nextCursor)
+                }
+                page
+            }
+        }finally{refreshing=false}
+    }
     AsyncSurface(state){page->
         if(page.data.isEmpty())Text(emptyMessage?:stringResource(R.string.empty))
         render(page.data)
         page.nextCursor?.let{cursor->
-            Submit(true,R.string.staff_more,success=null){
+            Submit(!preservePagination||!refreshing,R.string.staff_more,success=null){
                 try{
                     val next=model.curriculumPage("$path&cursor=${Uri.encode(cursor)}")
                     if((state as? AsyncState.Ready)?.content==page)state=AsyncState.Ready(WirePage(page.data+next.data,next.nextCursor))

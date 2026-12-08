@@ -16,7 +16,7 @@ test("a dated transfer preserves the old class", async () => {
   const school = schoolFixtures();
   try {
     const admin = await school.bearer("admin", "admin");
-    const { apple, berry, ids } = await setUpCalendar(school, admin);
+    const { apple, berry, ids, offering, command } = await setUpCalendar(school, admin);
     const historyPath = `/school/students/${ids.other}/enrollments`;
     const read = async () => enrollmentSchema.array().parse((await fixtureApi(school, historyPath, { token: admin })).payload.data);
     const original = (await read()).find((item) => item.classId === berry.id);
@@ -35,6 +35,47 @@ test("a dated transfer preserves the old class", async () => {
     assert.equal(history.find((item) => item.classId === apple.id)?.effectiveFrom, effectiveDate);
     // The authorized enrollment history intentionally retains its transfer reason.
     assert.equal(history.find((item) => item.classId === apple.id)?.effectiveFrom, effectiveDate);
+    // Actual dated exam producers and reminder targeting must follow the transfer,
+    // not the child's present-day class. Reuse the exact shared Berry subject fixture
+    // (also used later by the exam-room/calendar regression) and idempotency key.
+    const staff=(await fixtureApi(school,"/school/staff",{token:admin})).payload.data;
+    const other=staff.find((row:{accountId:string})=>row.accountId===ids["teacher-other"]);assert.ok(other);
+    const subjects=(await fixtureApi(school,"/school/subjects",{token:admin})).payload.data;
+    const subject=subjects.find((row:{code:string})=>row.code==="FIQH");assert.ok(subject);
+    const oldOffering=await command("/school/classes/"+berry.id+"/assignments","exam-calendar-subject",{
+      staffId:other.id,kind:"subject",subjectId:subject.id,from:clock.startsOn,untilExclusive:clock.endsExclusive,
+      capabilities:["academics.plan","academics.log","academics.grade","academics.publish"]
+    });
+    const guardian=await school.bearer("guardian-other","guardian"),oldTeacher=await school.bearer("teacher-other","teacher"),newTeacher=await school.bearer("teacher","teacher");
+    const beforeDay=shiftDays(effectiveDate,-1);
+    for(const [name,day,offeringId,teacher,expected] of [
+      ["old-before",beforeDay,oldOffering.offeringId,oldTeacher,true],
+      ["new-before",beforeDay,offering.offeringId,newTeacher,false],
+      ["old-after",effectiveDate,oldOffering.offeringId,oldTeacher,false],
+      ["new-after",effectiveDate,offering.offeringId,newTeacher,true]
+    ] as const){
+      const write=(suffix:string,body:unknown,status:number)=>({method:"POST" as const,persona:"teacher" as const,token:teacher,key:school.run+".transfer-notice."+name+"."+suffix,body,status});
+      const exam=(await fixtureApi(school,"/academics/exams",write("draft",{offeringId,date:day,time:null,kind:"written",title:"QA transfer "+name,maxScore:10},201))).payload.data;
+      await fixtureApi(school,"/academics/exams/"+exam.id+"/announce",write("publish",{revision:exam.revision,date:day},200));
+      let evidence=await school.notificationSourceEvidence("guardian-other",exam.id);
+      for(let i=0;i<24&&!evidence.events.some(e=>e.type==="exam.published"&&e.state==="projected");i++){
+        await fixtureApi(school,"/internal/dispatch",{method:"POST",token:process.env.SCHOOL_WORKER_SECRET});
+        evidence=await school.notificationSourceEvidence("guardian-other",exam.id);
+      }
+      assert.ok(evidence.events.some(e=>e.type==="exam.published"&&e.state==="projected"));
+      const notices=evidence.notices.filter(n=>n.template==="exam_scheduled"&&!n.superseded);
+      assert.equal(notices.length,expected?1:0,name+" dated audience");
+      if(expected){
+        const detail=(await fixtureApi(school,"/notifications/"+notices[0].id,{token:guardian})).payload.data;
+        assert.equal(detail.state,"open");
+        assert.ok(detail.targets.some((v:{id:string;childId?:string})=>v.id===exam.id&&v.childId===ids.other));
+      }
+      const due=await school.probeSchoolReminder(exam.id,"due");
+      assert.equal(due.state,"materialized");assert.equal(due.first,due.second);
+      const matching=due.recipients.filter((row:{principal:string})=>row.principal==="guardian-other");
+      assert.equal(matching.length,expected?1:0,name+" due audience");
+      if(expected)assert.ok(matching[0].targets.some((v:{childId:string})=>v.childId===ids.other));
+    }
   } finally {
     await school.close();
   }

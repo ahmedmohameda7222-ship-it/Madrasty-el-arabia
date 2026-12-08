@@ -12,8 +12,8 @@ const academic={sourceId:id,studentId:id,classId:id,date:schoolDate,revision};
 const publishedResult=z.discriminatedUnion("sourceKind",[
   z.object({...academic,sourceKind:z.literal("exam"),batchId:id,publicationId:id,change:z.enum(["initial","correction"])}).strict(),
   z.object({...academic,sourceKind:z.literal("evaluation"),batchId:id,publicationId:id,change:z.enum(["initial","correction"])}).strict(),
-  z.object({...academic,sourceKind:z.literal("homework"),change:z.literal("correction")}).strict(),
-  z.object({...academic,sourceKind:z.literal("activity"),change:z.literal("correction")}).strict(),
+  z.object({...academic,sourceKind:z.literal("homework"),change:z.enum(["initial","correction"])}).strict(),
+  z.object({...academic,sourceKind:z.literal("activity"),change:z.enum(["initial","correction"])}).strict(),
 ]);
 const stop=z.object({requestId:id,studentId:id,requesterId:id,startMonth:billingMonth,endMonthExclusive:billingMonth.nullable(),
   state:stopState,revision}).strict();
@@ -23,6 +23,16 @@ const paymentFields={
 };
 
 export const communicationPayloads={
+  "school.timetable_changed":z.object({slotId:id,revision,change:z.enum(["added","changed","cancelled"]),scope:z.enum(["series","single","future"]),occurrenceRevision:z.int().positive().optional(),previousSlotId:id.optional(),origin:z.enum(["assignment","substitute"]).optional(),substituteId:id.optional(),substituteRevision:z.int().positive().optional(),substituteState:z.enum(["assigned","revoked"]).optional(),audiences:z.object({classId:id,assignmentId:id,date:schoolDate}).strict().array().min(1).max(2)}).strict().refine(value=>value.origin==='substitute'
+    ? value.substituteId!==undefined&&value.substituteRevision!==undefined&&value.substituteState!==undefined&&value.scope==='future'
+    : value.substituteId===undefined&&value.substituteRevision===undefined&&value.substituteState===undefined,
+    {message:'Substitute transitions require complete identity, revision and state'}),
+  "school.calendar_day_changed":z.object({yearId:id,classId:id.nullable(),date:schoolDate,revision,
+    change:z.enum(["change","reset"]),classes:z.object({id,teaching:z.boolean()}).strict().array().min(1)}).strict(),
+  "homework.changed":z.object({homeworkId:id,classId:id,offeringId:id,date:schoolDate,dueDate:schoolDate,revision,
+    change:z.enum(["initial","update"])}).strict(),
+  "school.publication_changed":z.object({publicationId:id,kind:z.enum(["news","event"]),classId:id.nullable(),previousClassId:id.nullable(),
+    date:schoolDate.nullable(),revision,change:z.enum(["publish","update","withdraw"])}).strict(),
   "family.link_approved":familyLink,
   "family.link_revoked":familyLink,
   "attendance.arrival_confirmed":z.object({...attendance,status:attendanceStatus,precedingExcuse:z.boolean()}).strict(),

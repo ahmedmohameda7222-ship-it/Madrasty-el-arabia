@@ -21,7 +21,7 @@ begin
       and u.email_confirmed_at is not null
   ) then raise exception 'Expected a confirmed synthetic QA identity'; end if;
   if name not in ('admin', 'admin-two', 'office', 'finance', 'supervisor', 'teacher', 'teacher-other',
-    'substitute', 'dual-role', 'guardian-ar', 'guardian-de', 'guardian-other') then
+    'substitute', 'dual-role', 'guardian-ar', 'guardian-de', 'guardian-other', 'guardian-race') then
     raise exception 'Unknown QA principal';
   end if;
 
@@ -41,13 +41,14 @@ begin
         when 'dual-role' then 'محمود صالح'
       end, 'teacher', 'مدرس', 'Lehrkraft', '2026-01-01');
   end if;
-  if name in ('guardian-ar', 'guardian-de', 'guardian-other', 'dual-role') then
+  if name in ('guardian-ar', 'guardian-de', 'guardian-other', 'dual-role', 'guardian-race') then
     insert into app.persona_grant (account_id, persona) values (account, 'guardian');
     insert into app.guardian_profile (account_id, source_namespace, external_key, display_name, contact_email, correspondence_locale)
       values (account, run, name, case name
           when 'guardian-ar' then 'سلمى عبد الرحمن محمد'
           when 'guardian-de' then 'Johanna Marie Sophie von Hohenlohe-Langenburg-Wiśniewska-Kowalczyk'
           when 'guardian-other' then 'أمينة'
+          when 'guardian-race' then 'QA Notification Race Guardian'
           when 'dual-role' then 'محمود صالح'
         end, run || '.' || name || '@madrasty.invalid',
         case when name = 'guardian-ar' then 'ar' else 'de' end);
@@ -178,3 +179,381 @@ end
 $$;
 revoke all on function qa.seed_historical_billing_start(text) from public;
 grant execute on function qa.seed_historical_billing_start(text) to madrasty_qa_fixture;
+
+
+-- Notification diagnostics are installed only in the isolated QA stack.
+-- Restrict every probe to the synthetic actor's own fixture run; no payloads,
+-- provider credentials, subscriptions or private content leave the database.
+create or replace function qa.notification_push_evidence(run text, principal_name text, notice_key text)
+returns jsonb language sql stable security definer set search_path=pg_catalog
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'state',j.state,'failure',j.failure_key,'claims',j.attempts,
+    'attempts',(select count(*) from app.push_delivery_attempt a where a.job_id=j.id)
+  ) order by j.id),'[]'::jsonb)
+  from app.delivery_job j
+  join app.notification n on n.id=j.notice_id
+  join qa.actor a on a.account_id=n.recipient_id and a.account_id=j.recipient_id
+  where a.run_id=run and a.principal=principal_name
+    and n.logical_key=notice_key and j.channel='push'
+$$;
+revoke all on function qa.notification_push_evidence(text,text,text) from public;
+grant execute on function qa.notification_push_evidence(text,text,text) to madrasty_qa_fixture;
+
+create or replace function qa.probe_future_invoice_reminders(run text, target uuid)
+returns text language plpgsql security definer set search_path=pg_catalog
+as $$
+declare source uuid;
+begin
+  select e.id into source from app.outbox_event e
+    join app.invoice i on i.id=e.aggregate_id
+    join qa.actor a on a.account_id=i.payer_account_id
+  where i.id=target and a.run_id=run and e.type='invoice.issued'
+    and i.due_date > app.school_today()+3;
+  if source is null then raise exception 'Expected an issued future QA invoice'; end if;
+  -- Execute the real function, and roll back all probe effects even on success.
+  -- The subsequent API dispatch is responsible for durable projection.
+  begin
+    perform app.refresh_invoice_reminders(target,source);
+    if not exists(select 1 from app.invoice_reminder r where r.invoice_id=target and r.event_id=source) then
+      raise exception using errcode='QA002', message='Expected a future reminder';
+    end if;
+    raise exception using errcode='QA001', message='Rollback successful isolated probe';
+  exception when sqlstate 'QA001' then return 'ok';
+    when others then return SQLSTATE;
+  end;
+end
+$$;
+revoke all on function qa.probe_future_invoice_reminders(text,uuid) from public;
+grant execute on function qa.probe_future_invoice_reminders(text,uuid) to madrasty_qa_fixture;
+
+
+-- Local-only evidence for committed resource events; return no private payloads.
+create or replace function qa.notification_source_evidence(run text, principal_name text, target uuid)
+returns jsonb language sql stable security definer set search_path=pg_catalog
+as $$
+  with events as (
+    select e.id,e.type,e.occurred_at,p.state,p.issue_key
+    from app.outbox_event e join qa.actor a on a.account_id=e.actor_id and a.run_id=run
+    left join app.notification_projection p on p.event_id=e.id
+    where e.aggregate_id=target or e.payload->>'sourceId'=target::text
+  ), notices as (
+    select distinct n.id,n.template_key,n.superseded_at is not null as superseded,n.event_id,n.recipient_persona
+    from app.notification n join events e on e.id=n.event_id
+    join qa.actor a on a.account_id=n.recipient_id and a.run_id=run and a.principal=principal_name
+  )
+  select jsonb_build_object(
+    'events',coalesce((select jsonb_agg(jsonb_build_object('id',id,'type',type,'state',state,'issue',issue_key) order by occurred_at,id) from events),'[]'::jsonb),
+    'notices',coalesce((select jsonb_agg(jsonb_build_object('id',id,'template',template_key,'superseded',superseded,'eventId',event_id,'persona',recipient_persona) order by id) from notices),'[]'::jsonb))
+$$;
+revoke all on function qa.notification_source_evidence(text,text,uuid) from public;
+grant execute on function qa.notification_source_evidence(text,text,uuid) to madrasty_qa_fixture;
+
+
+-- Rollback-only probe of a real job produced by the isolated chat API.
+-- The synthetic installation and provider outcomes never leave this transaction.
+create or replace function qa.probe_notification_push(run text, principal_name text, notice_key text, session_ref uuid, probe text)
+returns jsonb language plpgsql security definer set search_path=pg_catalog
+as $$
+declare job app.delivery_job%rowtype;
+declare lease uuid:=gen_random_uuid();
+declare device uuid:=gen_random_uuid();
+declare guard uuid:=gen_random_uuid();
+declare destination text;
+declare first_count integer;
+declare second_count integer;
+declare started boolean;
+declare restarted boolean;
+declare observed jsonb;
+begin
+  select j.* into job from app.delivery_job j join app.notification n on n.id=j.notice_id
+    join qa.actor a on a.account_id=j.recipient_id and n.recipient_id=a.account_id
+    where a.run_id=run and a.principal=principal_name and n.logical_key=notice_key and j.channel='push';
+  if not found then raise exception 'Expected real synthetic push job'; end if;
+  select lower(u.email) into destination from app.session_binding s
+    join app.account a on a.id=s.account_id join auth.users u on u.id=a.provider_subject
+    where s.provider_session_id=session_ref and s.account_id=job.recipient_id
+      and s.active_persona::text=job.recipient_persona and s.revoked_at is null
+      and u.email=run||'.'||principal_name||'@madrasty.invalid';
+  if destination is null then raise exception 'Expected bound synthetic session'; end if;
+  begin
+    update app.delivery_job j set state='queued',lease_id=lease,lease_until=now()+interval '2 minutes',
+      due_at=now()-interval '1 minute',attempts=1,failure_key=null,push_snapshot_at=null,push_progress_batches=0,push_terminal_count=0 where j.id=job.id;
+    if probe in ('devices','uncertain_lease','invalid_device','retry_device','stale_device','revoked_scope') then
+      insert into app.push_subscription(installation_id,platform,account_id,session_id,persona,endpoint_hash,subscription,delivery_guard,expires_at)
+      values(device,'android',job.recipient_id,session_ref,job.recipient_persona::app.persona,
+        sha256(convert_to(device::text,'UTF8')),jsonb_build_object('token','qa-isolated-never-submit-'||device),guard,now()+interval '1 day');
+      select count(*) into first_count from app.delivery_push_devices(job.id,lease);
+      select count(*) into second_count from app.delivery_push_devices(job.id,lease);
+      started:=app.start_push_submission(job.id,lease,device,guard,destination);
+      restarted:=app.start_push_submission(job.id,lease,device,guard,destination);
+      if probe='revoked_scope' then
+        select jsonb_build_object('current',app.delivery_job_current(j),'first',first_count,
+          'started',started,'duplicateStart',restarted,'attemptRows',
+          (select count(*) from app.push_delivery_attempt a where a.job_id=j.id))
+          into observed from app.delivery_job j where j.id=job.id;
+      elsif probe='invalid_device' then
+        perform app.finish_push_submission(job.id,lease,device,guard,'failed',null,'provider_rejected',true);
+        observed:=jsonb_build_object('removed',not exists(select 1 from app.push_subscription p where p.installation_id=device),
+          'terminal',app.complete_push_delivery_job(job.id,lease,0));
+      elsif probe='retry_device' then
+        perform app.finish_push_submission(job.id,lease,device,guard,'retry',null,'provider_throttled',false);
+        perform app.complete_push_delivery_job(job.id,lease,600);
+        select jsonb_build_object('state',j.state,'failure',j.failure_key,'leased',j.lease_id is not null,
+          'backoff',j.due_at>=now()+interval '10 minutes')
+          into observed from app.delivery_job j where j.id=job.id;
+      elsif probe='stale_device' then
+        perform app.finish_push_submission(job.id,lease,device,guard,'retry',null,'provider_unavailable',false);
+        update app.push_subscription p set delivery_guard=gen_random_uuid() where p.installation_id=device;
+        -- A changed installation guard must never authorize the previous attempt.
+        restarted:=app.start_push_submission(job.id,lease,device,guard,destination);
+        select count(*) into second_count from app.delivery_push_devices(job.id,lease);
+        observed:=jsonb_build_object('oldGuardStarted',restarted,'remaining',second_count,
+          'terminal',app.complete_push_delivery_job(job.id,lease,0));
+      elsif probe='devices' then
+        perform app.finish_push_submission(job.id,lease,device,guard,'accepted','qa-provider-accepted',null,false);
+        observed:=jsonb_build_object('first',first_count,'second',second_count,'started',started,'duplicateStart',restarted,
+          'attemptRows',(select count(*) from app.push_delivery_attempt a where a.job_id=job.id),
+          'terminal',app.complete_push_delivery_job(job.id,lease,0));
+      end if;
+    end if;
+    if probe in ('exhausted_lease','uncertain_lease') then
+      update app.delivery_job j set attempts=6,lease_until=now()-interval '1 second' where j.id=job.id;
+      -- A queue claim is an executable operation, not a string/source assertion.
+      -- Other fixture-job changes are rolled back with the entire probe.
+      perform 1 from app.claim_delivery_jobs(30);
+      select jsonb_build_object('state',j.state,'claims',j.attempts,'leased',j.lease_id is not null,
+        'attemptState',(select a.state from app.push_delivery_attempt a where a.job_id=j.id and a.installation_id=device))
+      into observed from app.delivery_job j where j.id=job.id;
+    end if;
+    if observed is null then raise exception 'Unknown push probe'; end if;
+    raise exception using errcode='QA001',message='Rollback synthetic delivery probe';
+  exception when sqlstate 'QA001' then return observed;
+    when others then return jsonb_build_object('sqlstate',SQLSTATE);
+  end;
+end
+$$;
+revoke all on function qa.probe_notification_push(text,text,text,uuid,text) from public;
+grant execute on function qa.probe_notification_push(text,text,text,uuid,text) to madrasty_qa_fixture;
+
+-- Controlled-time, rollback-only reminder checks. The source must have been
+-- committed by an isolated QA principal via the real application API.
+create or replace function qa.probe_school_reminder(run text,target uuid,probe text)
+returns jsonb language plpgsql security definer set search_path=pg_catalog
+as $$
+declare scheduled app.school_reminder%rowtype;
+declare observed jsonb;
+declare selected uuid;
+declare first_total integer;
+declare second_total integer;
+begin
+  if run !~ '^qa-[0-9a-f]{32}$' or not exists(
+    select 1 from app.outbox_event e join qa.actor a on a.account_id=e.actor_id and a.run_id=run
+      where e.aggregate_id=target and e.type in ('exam.published','homework.changed','school.publication_changed'))
+    then raise exception 'Expected committed QA resource event'; end if;
+  if probe='snapshot' then
+    return coalesce((select jsonb_agg(jsonb_build_object('revision',s.resource_revision,'state',s.state,
+      'date',s.local_start::date,'dueLocal',to_char(s.due_at at time zone s.timezone,'YYYY-MM-DD"T"HH24:MI'),
+      'deadline',s.deadline_at,'dueInFuture',s.due_at>now()) order by s.resource_revision)
+      from app.school_reminder s where s.resource_id=target),'[]'::jsonb);
+  end if;
+  select s.* into scheduled from app.school_reminder s where s.resource_id=target and s.state='scheduled'
+    order by s.resource_revision desc limit 1;
+  if not found then return jsonb_build_object('error','not_scheduled'); end if;
+  selected:=scheduled.event_id;
+  begin
+    if probe='early' then
+      perform app.materialize_due_school_reminders(30);
+    elsif probe='due' then
+      update app.school_reminder s set due_at=now()-interval '1 minute' where s.event_id=selected;
+      perform app.materialize_due_school_reminders(30);
+    elsif probe='disabled' then
+      update app.school_reminder_policy p set enabled=false where p.kind=scheduled.kind;
+      update app.school_reminder r set due_at=now()-interval '1 minute' where r.event_id=selected;
+      perform app.materialize_due_school_reminders(30);
+    elsif probe='expired' then
+      update app.school_reminder s set due_at=now()-interval '7 hours' where s.event_id=selected;
+      perform app.materialize_due_school_reminders(30);
+    else raise exception 'Unknown reminder probe'; end if;
+    select count(*) into first_total from app.notification n where n.event_id=selected and
+      n.template_key in ('exam_reminder','homework_reminder','school_event_reminder');
+    perform app.materialize_due_school_reminders(30);
+    select count(*) into second_total from app.notification n where n.event_id=selected and
+      n.template_key in ('exam_reminder','homework_reminder','school_event_reminder');
+    select jsonb_build_object('state',s.state,'first',first_total,'second',second_total,
+      'recipients',coalesce((select jsonb_agg(jsonb_build_object('principal',a.principal,'persona',n.recipient_persona,'targets',n.targets)
+        order by a.principal,n.recipient_persona) from app.notification n join qa.actor a on a.account_id=n.recipient_id and a.run_id=run
+        where n.event_id=selected and n.template_key in ('exam_reminder','homework_reminder','school_event_reminder')),'[]'::jsonb),
+      'dstDateOnly',(select w.due_at='2026-03-28T08:00:00Z'::timestamptz from app.school_reminder_window(
+        '2026-03-29 00:00'::timestamp,'Europe/Berlin',true,24,1,'09:00') w),
+      'dstTimed',(select w.due_at='2026-03-28T08:00:00Z'::timestamptz and w.deadline_at='2026-03-29T08:00:00Z'::timestamptz
+        from app.school_reminder_window('2026-03-29 10:00'::timestamp,'Europe/Berlin',false,24,1,'09:00') w))
+    into observed from app.school_reminder s where s.event_id=selected;
+    raise exception using errcode='QA001',message='Rollback reminder probe';
+  exception when sqlstate 'QA001' then return observed;
+    when others then return jsonb_build_object('sqlstate',SQLSTATE);
+  end;
+end
+$$;
+revoke all on function qa.probe_school_reminder(text,uuid,text) from public;
+grant execute on function qa.probe_school_reminder(text,uuid,text) to madrasty_qa_fixture;
+
+create or replace function qa.probe_push_fanout(run text,principal_name text,notice_key text,session_ref uuid)
+returns jsonb language plpgsql security definer set search_path=pg_catalog
+as $$
+declare job app.delivery_job%rowtype;
+declare lease uuid;
+declare device record;
+declare destination text;
+declare batch integer;
+declare sent integer:=0;
+declare observed jsonb;
+declare installation uuid;
+begin
+  select j.* into job from app.delivery_job j join app.notification n on n.id=j.notice_id
+    join qa.actor a on a.account_id=j.recipient_id and n.recipient_id=a.account_id
+    where a.run_id=run and a.principal=principal_name and n.logical_key=notice_key and j.channel='push';
+  if not found then raise exception 'Expected real synthetic push job'; end if;
+  select lower(u.email) into destination from app.session_binding s
+    join app.account a on a.id=s.account_id join auth.users u on u.id=a.provider_subject
+    where s.provider_session_id=session_ref and s.account_id=job.recipient_id
+      and s.active_persona::text=job.recipient_persona and s.revoked_at is null
+      and u.email=run||'.'||principal_name||'@madrasty.invalid';
+  if destination is null then raise exception 'Expected bound synthetic session'; end if;
+  begin
+    update app.delivery_job j set state='queued',lease_id=null,lease_until=null,due_at=now()-interval '100 years',
+      attempts=0,push_progress_batches=0,push_snapshot_at=null,push_terminal_count=0,failure_key=null where j.id=job.id;
+    for batch in 1..85 loop
+      installation:=gen_random_uuid();
+      insert into app.push_subscription(installation_id,platform,account_id,session_id,persona,endpoint_hash,subscription,delivery_guard,expires_at)
+      values(installation,'android',job.recipient_id,session_ref,job.recipient_persona::app.persona,
+        sha256(convert_to(installation::text,'UTF8')),jsonb_build_object('token','qa-isolated-never-submit-'||installation),gen_random_uuid(),now()+interval '1 day');
+    end loop;
+    for batch in 1..10 loop
+      select j.lease_id into lease from app.claim_delivery_jobs(1) j where j.id=job.id;
+      if lease is null then exit; end if;
+      for device in select d.installation_id,d.guard from app.delivery_push_devices(job.id,lease) d limit 12 loop
+        if not app.start_push_submission(job.id,lease,device.installation_id,device.guard,destination) then
+          raise exception 'Expected eligible installation';
+        end if;
+        perform app.finish_push_submission(job.id,lease,device.installation_id,device.guard,'accepted','qa-provider-accepted',null,false);
+        sent:=sent+1;
+      end loop;
+      if app.complete_push_delivery_job(job.id,lease,0)='accepted' then exit; end if;
+      update app.delivery_job j set due_at=now()-interval '100 years' where j.id=job.id and j.state='queued';
+    end loop;
+    select jsonb_build_object('sent',sent,'attemptRows',(select count(*) from app.push_delivery_attempt a where a.job_id=j.id),
+      'state',j.state,'claims',j.attempts,'progressBatches',j.push_progress_batches)
+      into observed from app.delivery_job j where j.id=job.id;
+    raise exception using errcode='QA001',message='Rollback fanout probe';
+  exception when sqlstate 'QA001' then return observed;
+    when others then return jsonb_build_object('sqlstate',SQLSTATE);
+  end;
+end
+$$;
+revoke all on function qa.probe_push_fanout(text,text,text,uuid) from public;
+grant execute on function qa.probe_push_fanout(text,text,text,uuid) to madrasty_qa_fixture;
+
+-- Exercises the actual binding/status/revocation functions without external
+-- providers or durable fixture installations. Both sessions must be real QA sessions.
+create or replace function qa.probe_device_lifecycle(run text,first_session uuid,second_session uuid)
+returns jsonb language plpgsql security definer set search_path=pg_catalog
+as $$
+declare first_account uuid;
+declare second_account uuid;
+declare one uuid:=gen_random_uuid();
+declare two uuid:=gen_random_uuid();
+declare endpoint_one text:='qa-never-send-'||one;
+declare endpoint_two text:='qa-never-send-'||two;
+declare initial_guard uuid;
+declare refreshed_guard uuid;
+declare rotated_guard uuid;
+declare switched_guard uuid;
+declare observed jsonb;
+declare owned boolean;
+declare foreign_status boolean;
+declare foreign_delete_preserved boolean;
+declare other_device_preserved boolean;
+declare revoked boolean;
+begin
+  if run !~ '^qa-[0-9a-f]{32}$' then raise exception 'Expected synthetic QA run'; end if;
+  select s.account_id into strict first_account from app.session_binding s join qa.actor a on a.account_id=s.account_id
+    where a.run_id=run and a.principal='guardian-ar' and s.provider_session_id=first_session and s.active_persona='guardian' and s.revoked_at is null;
+  select s.account_id into strict second_account from app.session_binding s join qa.actor a on a.account_id=s.account_id
+    where a.run_id=run and a.principal='guardian-de' and s.provider_session_id=second_session and s.active_persona='guardian' and s.revoked_at is null;
+  begin
+    perform set_config('app.account_id',first_account::text,true),set_config('app.session_id',first_session::text,true),
+      set_config('app.persona','guardian',true),set_config('app.request_id',gen_random_uuid()::text,true),set_config('app.assurance','aal1',true);
+    if not app.guard_actor() then raise exception 'QA first actor unavailable'; end if;
+    initial_guard:=app.bind_push_installation(one,'android',endpoint_one,jsonb_build_object('token',endpoint_one));
+    refreshed_guard:=app.bind_push_installation(one,'android',endpoint_one,jsonb_build_object('token',endpoint_one));
+    perform app.bind_push_installation(two,'android',endpoint_two,jsonb_build_object('token',endpoint_two));
+    owned:=app.push_installation_enabled(one,'android') and app.push_installation_enabled(two,'android');
+    endpoint_one:=endpoint_one||'-rotated';
+    rotated_guard:=app.bind_push_installation(one,'android',endpoint_one,jsonb_build_object('token',endpoint_one));
+    perform set_config('app.account_id',second_account::text,true),set_config('app.session_id',second_session::text,true);
+    if not app.guard_actor() then raise exception 'QA second actor unavailable'; end if;
+    foreign_status:=app.push_installation_enabled(one,'android');
+    perform app.revoke_push_installation(one,'android');
+    foreign_delete_preserved:=exists(select 1 from app.push_subscription p where p.installation_id=one and p.account_id=first_account and p.delivery_guard=rotated_guard);
+    switched_guard:=app.bind_push_installation(one,'android',endpoint_one,jsonb_build_object('token',endpoint_one));
+    if not app.push_installation_enabled(one,'android') then raise exception 'Expected switched binding'; end if;
+    perform set_config('app.account_id',first_account::text,true),set_config('app.session_id',first_session::text,true);
+    other_device_preserved:=app.push_installation_enabled(two,'android') and not app.push_installation_enabled(one,'android');
+    perform app.revoke_push_installation(two,'android');
+    revoked:=not app.push_installation_enabled(two,'android') and not exists(select 1 from app.push_subscription p where p.installation_id=two);
+    observed:=jsonb_build_object('owned',owned,'idempotentGuard',initial_guard=refreshed_guard,
+      'rotationChangedGuard',rotated_guard<>initial_guard,'foreignStatus',foreign_status,
+      'foreignDeletePreserved',foreign_delete_preserved,'switchChangedGuard',switched_guard<>rotated_guard,
+      'otherDevicePreserved',other_device_preserved,'revoked',revoked);
+    raise exception using errcode='QA001',message='Rollback lifecycle probe';
+  exception when sqlstate 'QA001' then return observed;
+    when others then return jsonb_build_object('sqlstate',SQLSTATE);
+  end;
+end
+$$;
+revoke all on function qa.probe_device_lifecycle(text,uuid,uuid) from public;
+grant execute on function qa.probe_device_lifecycle(text,uuid,uuid) to madrasty_qa_fixture;
+
+-- Local-only concurrency acceptance. Project an actual committed QA exam once;
+-- no fabricated jobs, provider traffic, direct state rewrites or live replay.
+create or replace function qa.concurrent_claim_fixture(run text,target uuid)
+returns table(source_id uuid,jobs jsonb) language plpgsql security definer set search_path=pg_catalog
+as $$
+declare source uuid;
+begin
+  if run !~ '^qa-[0-9a-f]{32}$' then raise exception 'Expected local synthetic namespace'; end if;
+  select e.id into strict source from app.outbox_event e join qa.actor a on a.account_id=e.actor_id and a.run_id=run
+    where e.aggregate_id=target and e.type='exam.published';
+  if exists(select 1 from app.notification_projection p where p.event_id=source and p.state<>'pending') then
+    raise exception 'Expected fresh committed producer event';
+  end if;
+  if app.consume_notification_event(source,true)<>'projected' then raise exception 'Expected real exam projection'; end if;
+  return query select source,coalesce(jsonb_agg(jsonb_build_object('id',j.id,'channel',j.channel) order by j.due_at,j.id),'[]'::jsonb)
+    from app.delivery_job j where j.event_id=source and j.state='queued' and j.lease_id is null and j.due_at<=now();
+end
+$$;
+
+-- Hold other local QA queue rows in a separate transaction, leaving only
+-- this event's jobs available. The locks are released without changing rows.
+create or replace function qa.lock_other_claim_fixture_jobs(run text,source uuid)
+returns integer language plpgsql security definer set search_path=pg_catalog
+as $$
+declare locked integer;
+begin
+  if run !~ '^qa-[0-9a-f]{32}$' or not exists(
+    select 1 from app.outbox_event e join qa.actor a on a.account_id=e.actor_id and a.run_id=run
+    where e.id=source and e.type='exam.published') then raise exception 'Expected local exam event'; end if;
+  if exists(select 1 from app.delivery_job j left join app.account a on a.id=j.recipient_id
+      left join auth.users u on u.id=a.provider_subject
+      where j.state='queued' and (u.email is null or lower(u.email) not like '%@madrasty.invalid')) then
+    raise exception 'Refusing queue probe outside synthetic recipients';
+  end if;
+  perform j.id from app.delivery_job j where j.state='queued' and j.event_id is distinct from source
+    order by j.id for update;
+  get diagnostics locked=row_count;
+  return locked;
+end
+$$;
+revoke all on function qa.concurrent_claim_fixture(text,uuid),qa.lock_other_claim_fixture_jobs(text,uuid) from public;
+grant execute on function qa.concurrent_claim_fixture(text,uuid),qa.lock_other_claim_fixture_jobs(text,uuid) to madrasty_qa_fixture;

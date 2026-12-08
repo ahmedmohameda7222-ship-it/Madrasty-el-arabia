@@ -14,6 +14,9 @@ const labels:Record<NotificationTemplate,Record<Locale,string>>={
   arrival_confirmed:{ar:"اتأكد وصول الطالب",de:"Ankunft bestätigt"},
   attendance_unexcused:{ar:"إشعار حضور",de:"Anwesenheitshinweis"},
   attendance_corrected:{ar:"اتحدّث سجل الحضور",de:"Anwesenheit aktualisiert"},
+  exam_reminder:{ar:"تذكير بموعد امتحان",de:"Erinnerung an eine Prüfung"},
+  homework_reminder:{ar:"تذكير بتسليم الواجب",de:"Erinnerung an eine Hausaufgabe"},
+  school_event_reminder:{ar:"تذكير بحدث مدرسي مهم",de:"Erinnerung an einen Schultermin"},
   exam_scheduled:{ar:"تحديث موعد امتحان",de:"Prüfungstermin aktualisiert"},
   result_published:{ar:"اتنشرت نتيجة جديدة",de:"Ein neues Ergebnis wurde veröffentlicht"},
   result_corrected:{ar:"اتحدّثت نتيجة",de:"Ein Ergebnis wurde aktualisiert"},
@@ -22,6 +25,12 @@ const labels:Record<NotificationTemplate,Record<Locale,string>>={
   payment_recorded:{ar:"اتسجّل السداد",de:"Zahlung erfasst"},
   payment_reversed:{ar:"اتحدّث سجل السداد",de:"Zahlung aktualisiert"},
   fee_stop_changed:{ar:"تحديث طلب عدم الاستمرار",de:"Antrag zur Abmeldung aktualisiert"},
+  homework_assigned:{ar:"واجب جديد",de:"Neue Hausaufgabe"},
+  homework_updated:{ar:"تحديث الواجب",de:"Hausaufgabe aktualisiert"},
+  school_publication:{ar:"منشور جديد من المدرسة",de:"Neuer Schulbeitrag"},
+  school_publication_withdrawn:{ar:"تم سحب منشور من المدرسة",de:"Schulbeitrag zurückgezogen"},
+  timetable_changed:{ar:"اتغيّر جدول الحصص",de:"Stundenplan geändert"},
+  school_day_changed:{ar:"تغيير في يوم الدراسة",de:"Schultag geändert"},
   school_update:{ar:"تحديث من المدرسة",de:"Neuigkeiten von der Schule"},
 };
 const cursorSchema=z.object({id:z.uuid(),createdAt:z.iso.datetime()});
@@ -42,9 +51,9 @@ export function unreadNoticeCount(actor:ActorContext){
 export function listNotices(actor:ActorContext,input:z.infer<typeof noticeQuery>){
   const start=decodeCursor(input.cursor),unread=input.unread==="true"||input.unread==="1";
   return withActor(actor,async(tx)=>{
-    const rows=await tx<{id:string;template:string;createdAt:string;readAt:string|null;superseded:boolean}[]>`
+    const rows=await tx<{id:string;template:string;createdAt:string;readAt:string|null;superseded:boolean;contexts:unknown}[]>`
       select id,template_key as template,to_char(created_at at time zone 'UTC',${timestamp}) as "createdAt",
-        to_char(read_at at time zone 'UTC',${timestamp}) as "readAt",superseded
+        to_char(read_at at time zone 'UTC',${timestamp}) as "readAt",superseded,app.notice_context(n.id,${input.locale},3) as contexts
       from app.notice_inbox() n where (not ${unread} or (n.read_at is null and not n.superseded))
         and (${start?.id??null}::uuid is null or (n.created_at,n.id)<(${start?.createdAt??null}::timestamptz,${start?.id??null}::uuid))
       order by created_at desc,id desc limit ${input.limit+1}`;
@@ -66,11 +75,11 @@ export function markNoticeRead(actor:ActorContext,id:string){
   });
 }
 
-export function openNotice(actor:ActorContext,id:string){
+export function openNotice(actor:ActorContext,id:string,locale:Locale="ar"){
   return withActor(actor,async(tx)=>{
-    const [row]=await tx<{targets:unknown}[]>`select targets from app.open_school_notice(${id})`;
+    const [row]=await tx<{targets:unknown;contexts:unknown}[]>`select targets,app.notice_context(${id},${locale},50) as contexts from app.open_school_notice(${id})`;
     const targets=row?noticeTargets.parse(row.targets):[];
-    return noticeDestination.parse(targets.length?{state:"open",targets}:{state:"unavailable"});
+    return noticeDestination.parse(targets.length?{state:"open",targets,contexts:row?.contexts}:{state:"unavailable"});
   });
 }
 

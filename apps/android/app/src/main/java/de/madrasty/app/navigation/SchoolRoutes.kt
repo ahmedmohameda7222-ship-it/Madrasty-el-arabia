@@ -29,8 +29,8 @@ internal fun schoolResourceFromUri(uri: Uri?): SchoolResourceLink? {
         uri.getQueryParameters("child").size > 1 || uri.getQueryParameters("date").size > 1) return null
     val child = uri.getQueryParameter("child")
     val date = uri.getQueryParameter("date")
-    if ((child != null) != (kind in childKinds) || child != null && !resourceId.matches(child) ||
-        (date != null) != (kind == SchoolResourceKind.ATTENDANCE) ||
+    if ((kind != SchoolResourceKind.TIMETABLE && (child != null) != (kind in childKinds)) || child != null && !resourceId.matches(child) ||
+        (date != null) != (kind in setOf(SchoolResourceKind.ATTENDANCE,SchoolResourceKind.CALENDAR_DAY,SchoolResourceKind.TIMETABLE)) ||
         date != null && (date.length != 10 || runCatching { LocalDate.parse(date) }.isFailure)) return null
     return SchoolResourceLink(kind,parts[3],child,date)
 }

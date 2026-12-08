@@ -168,9 +168,9 @@ export function setActivityMark(actor:ActorContext,id:string,student:string,key:
       const result=activityMarkReceipt.parse(row);
       if(result.changed&&result.markId){
         await appendAudit(tx,{action:result.correction?"academics.activity_corrected":"academics.activity_scored",aggregateId:result.markId});
-        if(result.correction)await appendEvent(tx,{
+        if(result.correction||result.score!==null)await appendEvent(tx,{
           type:"result.published",aggregateId:result.markId,actorId:actor.accountId,
-          payload:{sourceKind:"activity",sourceId:id,studentId:student,classId:activity.classId,date:activity.date,revision:result.revision,change:"correction"},
+          payload:{sourceKind:"activity",sourceId:id,studentId:student,classId:activity.classId,date:activity.date,revision:result.revision,change:result.correction?"correction":"initial"},
         });
       }
       return result;

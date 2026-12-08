@@ -6,6 +6,7 @@ internal data class PublicationDraftSnapshot(
     val titleAr:String, val bodyAr:String, val titleDe:String, val bodyDe:String,
     val allDay:Boolean, val hasEnd:Boolean,
     val startDate:String, val startTime:String, val endDate:String, val endTime:String,
+    val reminderEnabled:Boolean=false,
 )
 
 internal enum class PublicationExit { Leave, ConfirmDiscard, Stay }

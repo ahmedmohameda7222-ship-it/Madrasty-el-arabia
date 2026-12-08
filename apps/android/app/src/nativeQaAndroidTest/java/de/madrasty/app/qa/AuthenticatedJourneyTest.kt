@@ -234,6 +234,114 @@ class AuthenticatedJourneyTest {
         }
     }
 
+    @Test fun nativeNoticeInboxRefreshReadAndAuthorizedChildNavigation(){
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        val language=mutableStateOf("de")
+        val dark=mutableStateOf(false)
+        val nav=mutableStateOf(SchoolNavigation())
+        val evidence=fixture.getJSONObject("notifications")
+        val notice=evidence.getString("scheduled")
+        val result=evidence.getString("resultNotice")
+        val exam=evidence.getString("examId")
+        val title="Native official exam"
+        instrumentation.runOnMainSync{
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
+        }
+        fun signIn(principal:String){
+            compose.runOnIdle{model.signIn(email(principal),password)}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            assertEquals(Persona.Guardian,model.session?.actor?.persona)
+            assertNull(model.failure)
+        }
+        fun signOut(){
+            compose.runOnIdle{model.signOut(false)}
+            compose.waitUntil(45_000){!model.pending&&model.session==null}
+            assertNull(model.failure)
+        }
+        fun objectAt(path:String,body:JSONObject?=null,method:String="GET")=
+            runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest(path,body,method)).getJSONObject("data")}
+        fun rows()=runBlocking(Dispatchers.Main.immediate){array(model.schoolRequest("/notifications?limit=100"))}
+        fun unread(id:String):Boolean{
+            val all=rows()
+            val entry=(0 until all.length()).map(all::getJSONObject).first{it.getString("id")==id}
+            return entry.isNull("readAt")
+        }
+        fun clickTag(tag:String){
+            compose.waitUntil(30_000){compose.onAllNodesWithTag(tag).fetchSemanticsNodes().size==1}
+            val button=compose.onNodeWithTag(tag)
+            if(!button.isDisplayed())button.performScrollTo()
+            button.assertIsDisplayed().assertIsEnabled().performClick()
+        }
+        fun clickText(label:String){
+            val target=hasClickAction() and hasText(label,substring=false) and isEnabled()
+            compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
+            val button=compose.onNode(target)
+            if(!button.isDisplayed())button.performScrollTo()
+            button.performClick()
+        }
+        try{
+            compose.setContent{
+                InterfaceLanguageProvider(language.value,{language.value=it}){
+                    SchoolTheme(darkMode=dark.value){Surface{
+                        val session=model.session
+                        if(session!=null)key(session.actor,nav.value){SchoolWorkspace(model,session,nav.value)}
+                    }}
+                }
+            }
+            signIn("guardian-ar")
+            assertTrue(unread(notice))
+            assertTrue(unread(result))
+            val before=objectAt("/notifications/count").getInt("unread")
+            assertTrue(before>=2)
+            clickTag("notice-bell")
+            waitForText("Benachrichtigungen")
+            for(lang in listOf("de","ar"))for(mode in listOf(false,true)){
+                compose.runOnIdle{language.value=lang;dark.value=mode}
+                compose.waitUntil(30_000){compose.onAllNodesWithTag("notice-open-"+notice).fetchSemanticsNodes().size==1}
+                compose.onNodeWithTag("notice-open-"+notice).performScrollTo().assertIsDisplayed()
+                captureProfile("notice-inbox-"+lang+"-"+(if(mode)"dark" else "light"))
+            }
+            compose.runOnIdle{language.value="de";dark.value=false}
+            clickTag("notice-open-"+notice)
+            val destination=objectAt("/notifications/"+notice+"?locale=de").getJSONArray("targets")
+            assertEquals(2,destination.length())
+            val childIndex=(0 until destination.length()).first{destination.getJSONObject(it).getString("childId")==id("ahmed")}
+            compose.waitUntil(30_000){compose.onAllNodesWithTag("notice-target-"+childIndex).fetchSemanticsNodes().size==1}
+            assertFalse(unread(notice))
+            captureProfile("notice-child-selection-de")
+            clickTag("notice-target-"+childIndex)
+            compose.waitUntil(30_000){nav.value.page==WorkspacePage.Exams(id("ahmed"),exam)}
+            assertEquals(SchoolTab.Children,nav.value.activeTab(Persona.Guardian))
+            compose.waitUntil(30_000){compose.onAllNodesWithText(title,substring=true).fetchSemanticsNodes().isNotEmpty()}
+            captureProfile("notice-exam-authorized-de")
+            clickText("Zurück")
+            compose.waitUntil(30_000){nav.value.page is WorkspacePage.Notifications}
+            waitForText("Benachrichtigungen")
+            clickText("Ungelesen")
+            compose.waitUntil(30_000){compose.onAllNodesWithTag("notice-open-"+result).fetchSemanticsNodes().size==1}
+            compose.onNodeWithTag("notice-open-"+notice).assertDoesNotExist()
+            // Simulate only the opaque foreground wake; use real API state and
+            // actual Compose refresh, not a fake provider or fabricated notice.
+            objectAt("/notifications/"+result,JSONObject().put("read",true),"PATCH")
+            compose.runOnIdle{de.madrasty.app.comms.signalNoticeChanged()}
+            compose.waitUntil(30_000){compose.onAllNodesWithTag("notice-open-"+result).fetchSemanticsNodes().isEmpty()}
+            assertFalse(unread(result))
+            assertTrue(objectAt("/notifications/count").getInt("unread")<=before-2)
+            signOut()
+            compose.runOnIdle{nav.value=SchoolNavigation().apply{open(WorkspacePage.Notifications(notice))}}
+            signIn("guardian-other")
+            waitForText("Die Details sind für dein Konto derzeit nicht verfügbar.")
+            assertEquals("unavailable",objectAt("/notifications/"+notice).getString("state"))
+            compose.onAllNodesWithText(title,substring=true).assertCountEquals(0)
+            captureProfile("notice-unavailable-de")
+        }finally{
+            if(model.session!=null){instrumentation.runOnMainSync{model.signOut(false)};compose.waitUntil(45_000){!model.pending}}
+            compose.waitForIdle()
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
     @Test fun germanLoginChildReportBackAndLogoutUseRealApis(){
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel

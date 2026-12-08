@@ -1,18 +1,22 @@
 name: Native reference parity
 on:
   push:
-    branches: [fix/native-reference-parity]
+    branches: [fix/native-reference-parity, fix/notification-reliability-coverage]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   android:
+    if: github.event_name != 'pull_request' || github.head_ref == 'fix/notification-reliability-coverage'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -33,6 +37,7 @@ jobs:
           path: apps/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: warn
   guardian-navigation:
+    if: github.event_name != 'pull_request' && github.ref != 'refs/heads/fix/notification-reliability-coverage'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -43,7 +48,7 @@ jobs:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -83,6 +88,7 @@ jobs:
           if-no-files-found: warn
 
   authenticated-voice-delivery:
+    if: github.event_name != 'pull_request' && github.ref != 'refs/heads/fix/notification-reliability-coverage'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -93,7 +99,7 @@ jobs:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -120,13 +126,14 @@ jobs:
           if-no-files-found: warn
 
   production-navigation:
+    if: github.event_name != 'pull_request' && github.ref != 'refs/heads/fix/notification-reliability-coverage'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -153,6 +160,7 @@ jobs:
           if-no-files-found: warn
 
   native-authenticated-journeys:
+    if: github.event_name != 'pull_request' || github.head_ref == 'fix/notification-reliability-coverage'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -163,7 +171,7 @@ jobs:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -220,6 +228,7 @@ jobs:
 
 
   populated-acceptance:
+    if: github.event_name != 'pull_request' && github.ref != 'refs/heads/fix/notification-reliability-coverage'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -272,6 +281,7 @@ jobs:
           if-no-files-found: warn
 
   exact-finance-reference:
+    if: github.event_name != 'pull_request' && github.ref != 'refs/heads/fix/notification-reliability-coverage'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -282,7 +292,7 @@ jobs:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "24"

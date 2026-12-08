@@ -115,11 +115,13 @@ fun SchoolHomeScreen(
     openAttendance: (String, String?) -> Unit,
     openSchedule: (String?) -> Unit,
     openUpdates: () -> Unit = openNews,
+    openNotificationPreferences: () -> Unit = {},
 ) {
     val locales = LocalConfiguration.current.locales
     val language = locales[0].language
     val refresh = foregroundVersion()
     ProfileGreeting(model,refresh)
+    de.madrasty.app.comms.NotificationOnboarding(model,openNotificationPreferences)
     when (persona) {
         Persona.Admin -> AdminHome(model,workDate,changeWorkDate,openQueue,openDirectory,openSetup,
             openMore,addGuardian,openEvents,openUpdates,openIssue,openAnnouncement,language,refresh,openTasks,openFinance,openAttendanceReview,openOwnProfile,{openSchedule(null)},openNewsItem,openEventItem,createEvent)

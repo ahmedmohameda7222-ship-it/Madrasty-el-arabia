@@ -2,7 +2,7 @@ import "server-only";
 import {broadcastCopy,type Locale,type NotificationTemplate} from "@madrasty/contracts";
 import {ApiError} from "@/server/http";
 import type {MailEnvelope} from "./providers/email";
-import type {PushEnvelope} from "./providers/webPush";
+export {genericPushEnvelope} from "./providers/push-attempt";
 
 const copy={
   ar:{
@@ -43,7 +43,3 @@ export function schoolMailEnvelope(to:string,locale:Locale,notice:string|null,te
   return {to,subject:title,text:`${text.generic}\n\n${text.open}\n${link}`};
 }
 
-export function genericPushEnvelope(locale:Locale,noticeId:string,deviceGuard:string):PushEnvelope{
-  const text=copy[locale];
-  return {locale,noticeId,deviceGuard,title:text.school,body:text.school_update};
-}

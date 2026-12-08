@@ -254,6 +254,13 @@ test("issued fees, payer privacy and checked receipts affect one child and prese
     }));
     assert.equal(futurePauseBatch.issuedIds.length,1);
     const preissued=futurePauseBatch.issuedIds[0];
+    assert.equal(await school.probeFutureInvoiceReminders(preissued),"ok","real future-invoice reminder function must not raise SQLSTATE 42702");
+    for(let i=0;i<24;i++){
+      if((await financeNotices(payer,"invoice_issued",preissued)).length)break;
+      await fixtureApi(school,"/internal/dispatch",{method:"POST",token:process.env.SCHOOL_WORKER_SECRET});
+    }
+    assert.equal((await financeNotices(payer,"invoice_issued",preissued)).length,1,"future invoice must project exactly once before enrollment pause");
+    assert.equal((await financeNotices(nonpayer,"invoice_issued",preissued)).length,0,"future invoice notice is payer-only");
 
     const stop = enrollmentStop.parse((await fixtureApi(school, "/enrollment-stops", {
       method: "POST", token: payer, persona: "guardian", key: `${school.run}.pause-omar`, status: [200, 201],
@@ -261,6 +268,21 @@ test("issued fees, payer privacy and checked receipts affect one child and prese
     })).payload.data);
     assert.equal(stop.startMonth, clock.nextMonth);
     assert.equal(stop.state, "approved");
+    for(let i=0;i<24;i++){
+      if((await financeNotices(payer,"fee_stop_changed",stop.id)).length)break;
+      await fixtureApi(school,"/internal/dispatch",{method:"POST",token:process.env.SCHOOL_WORKER_SECRET});
+    }
+    const stopNotices=await financeNotices(payer,"fee_stop_changed",stop.id);
+    assert.equal(stopNotices.length,1,"approved stop notifies the actual requester");
+    assert.equal((await financeNotices(nonpayer,"fee_stop_changed",stop.id)).length,0,"other linked guardian is not the requester");
+    const repeatedStop=enrollmentStop.parse((await fixtureApi(school,"/enrollment-stops",{
+      method:"POST",token:payer,persona:"guardian",key:`${school.run}.pause-omar`,status:[200,201],
+      body:{studentId:ids.omar,lastAttendanceMonth:clock.month,duration:"one_month",reason:"Synthetic school break"}
+    })).payload.data);
+    assert.equal(repeatedStop.id,stop.id);
+    await fixtureApi(school,"/internal/dispatch",{method:"POST",token:process.env.SCHOOL_WORKER_SECRET});
+    assert.deepEqual(await financeNotices(payer,"fee_stop_changed",stop.id),stopNotices);
+
     assert.equal(stop.canDecide, false);
     const currentAfterPause=invoiceDetail.parse((await fixtureApi(school,`/finance/invoices/${omar.id}`,{token:payer})).payload.data);
     assert.equal(currentAfterPause.state,currentBeforePause.state,"pause does not change the current month");
@@ -390,6 +412,16 @@ test("issued fees, payer privacy and checked receipts affect one child and prese
     const ownAfter=(await fixtureApi(school,`/finance/receipts/${afterRefund.receiptIds[0]}`,{token:payer})).payload.data;
     assert.equal(ownAfter.amountMinor,current.totalMinor);
     assert.equal(ownAfter.refunds[0].amountMinor,100);
+    for(let i=0;i<24;i++){
+      if((await financeNotices(payer,"payment_reversed",afterRefund.receiptIds[0])).length)break;
+      await fixtureApi(school,"/internal/dispatch",{method:"POST",token:process.env.SCHOOL_WORKER_SECRET});
+    }
+    const refundNotices=await financeNotices(payer,"payment_reversed",afterRefund.receiptIds[0]);
+    assert.equal(refundNotices.length,1,"refund reversal projects to the authorized payer receipt");
+    assert.equal((await financeNotices(nonpayer,"payment_reversed",afterRefund.receiptIds[0])).length,0);
+    await fixtureApi(school,"/internal/dispatch",{method:"POST",token:process.env.SCHOOL_WORKER_SECRET});
+    assert.deepEqual(await financeNotices(payer,"payment_reversed",afterRefund.receiptIds[0]),refundNotices);
+
     await fixtureApi(school,refundPath,{token:finance,persona:"admin",method:"POST",key:school.run+".stale-refund",body:refundInput,status:409});
 
 

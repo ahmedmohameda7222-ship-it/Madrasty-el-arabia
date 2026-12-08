@@ -20,7 +20,7 @@ const words={
   ar:{news:"أخبار المدرسة",event:"تقويم الأحداث",write:"منشور جديد",writeEvent:"حدث جديد",managed:"إدارة المنشورات",
     feed:"المنشورات المنشورة",draft:"مسودة",published:"منشور",withdrawn:"مسحوب",school:"المدرسة كلها",class:"الفصل",
     allClasses:"كل الفصول",audience:"الجمهور",original:"لغة النص الأصلي",ar:"العربية",de:"الألمانية",title:"العنوان",body:"النص",
-    start:"البداية",end:"النهاية",allDay:"طوال اليوم",endDate:"آخر يوم",endOptional:"إضافة نهاية",
+    start:"البداية",end:"النهاية",allDay:"طوال اليوم",reminder:"تذكير قبل الحدث",endDate:"آخر يوم",endOptional:"إضافة نهاية",
     preview:"معاينة",edit:"تعديل",save:"حفظ",publish:"نشر",withdraw:"سحب من العرض",back:"رجوع",open:"عرض التفاصيل",
     saved:"اتحفِظ التعديل.",publishedDone:"اتنشر.",withdrawnDone:"اتسحب من العرض.",busy:"جارٍ الحفظ",
     previous:"الشهر السابق",next:"الشهر التالي",month:"كل أحداث الشهر",today:"النهارده",emptyDay:"مفيش أحداث في اليوم ده.",
@@ -28,7 +28,7 @@ const words={
   de:{news:"Schulnachrichten",event:"Veranstaltungskalender",write:"Neuer Beitrag",writeEvent:"Neue Veranstaltung",managed:"Beiträge verwalten",
     feed:"Veröffentlichte Beiträge",draft:"Entwurf",published:"Veröffentlicht",withdrawn:"Zurückgezogen",school:"Ganze Schule",class:"Klasse",
     allClasses:"Alle Klassen",audience:"Zielgruppe",original:"Originalsprache",ar:"Arabisch",de:"Deutsch",title:"Titel",body:"Text",
-    start:"Beginn",end:"Ende",allDay:"Ganztägig",endDate:"Letzter Tag",endOptional:"Ende hinzufügen",
+    start:"Beginn",end:"Ende",allDay:"Ganztägig",reminder:"Vor dem Termin erinnern",endDate:"Letzter Tag",endOptional:"Ende hinzufügen",
     preview:"Vorschau",edit:"Bearbeiten",save:"Speichern",publish:"Veröffentlichen",withdraw:"Zurückziehen",back:"Zurück",open:"Details öffnen",
     saved:"Änderung gespeichert.",publishedDone:"Veröffentlicht.",withdrawnDone:"Zurückgezogen.",busy:"Wird gespeichert",
     previous:"Vorheriger Monat",next:"Nächster Monat",month:"Alle Veranstaltungen des Monats",today:"Heute",emptyDay:"An diesem Tag gibt es keine Veranstaltungen.",
@@ -232,6 +232,7 @@ function PublishingEditor({locale,kind,options,record,dismiss}:{
   const [endDate,setEndDate]=useState(originalTiming?.end?(originalTiming.allDay?asInclusiveEnd(originalTiming.end.date):originalTiming.end.date):"");
   const [endTime,setEndTime]=useState(originalTiming?.end?.time??"10:00");
   const [allDay,setAllDay]=useState(originalTiming?.allDay??true);
+  const [reminderEnabled,setReminderEnabled]=useState(originalTiming?.reminderEnabled??false);
   const [hasEnd,setHasEnd]=useState(!!originalTiming?.end);
   const [review,setReview]=useState<PublishingContent>(),[signed,setSigned]=useState(false);
   const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
@@ -240,7 +241,7 @@ function PublishingEditor({locale,kind,options,record,dismiss}:{
     copy:Object.fromEntries(originalLocales.filter((key)=>copy[key].title.trim()||copy[key].body.trim()).map((key)=>[key,copy[key]])),
   };
   const draft=kind==="news"?newsDraft.safeParse(candidate):eventDraft.safeParse({...candidate,
-    timing:{start:{date:startDate,time:allDay?null:startTime},end:hasEnd?{date:allDay&&/^\d{4}-\d{2}-\d{2}$/.test(endDate)?asExclusiveEnd(endDate):endDate,time:allDay?null:endTime}:null,allDay},
+    timing:{start:{date:startDate,time:allDay?null:startTime},end:hasEnd?{date:allDay&&/^\d{4}-\d{2}-\d{2}$/.test(endDate)?asExclusiveEnd(endDate):endDate,time:allDay?null:endTime}:null,allDay,reminderEnabled},
   });
   function preview(event:FormEvent){
     event.preventDefault();
@@ -311,6 +312,7 @@ function PublishingEditor({locale,kind,options,record,dismiss}:{
       {kind==="event"&&<fieldset className="auth-form" disabled={busy}>
         <legend>{options.timezone}</legend>
         <label><input type="checkbox" checked={allDay} onChange={(event)=>setAllDay(event.target.checked)}/>{text.allDay}</label>
+        <label><input type="checkbox" checked={reminderEnabled} onChange={(event)=>setReminderEnabled(event.target.checked)}/>{text.reminder}</label>
         <label>{text.start}<input dir="ltr" type="date" required value={startDate} onChange={(event)=>setStartDate(event.target.value)}/></label>
         {!allDay&&<label>{text.start}<input dir="ltr" type="time" required value={startTime} onChange={(event)=>setStartTime(event.target.value)}/></label>}
         <label><input type="checkbox" checked={hasEnd} onChange={(event)=>{setHasEnd(event.target.checked);
