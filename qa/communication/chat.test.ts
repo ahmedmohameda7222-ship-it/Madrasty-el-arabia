@@ -34,6 +34,30 @@ test("a guardian and teacher exchange one private message, read and react withou
     const first = chatMessage.parse((await fixtureApi(school, `${path}/messages`, send)).payload.data);
     const replay = chatMessage.parse((await fixtureApi(school, `${path}/messages`, send)).payload.data);
     assert.equal(first.id, replay.id);
+    // The real message must project a persistent notice and a terminal push
+    // job for the synthetic teacher, who has no enrolled push installation.
+    // Run before marking the message read so read suppression cannot mask the bug.
+    const secret=process.env.SCHOOL_WORKER_SECRET;
+    assert.ok(secret);
+    const noticeKey="chat:"+first.id;
+    for(let i=0;i<24;i++){
+      await fixtureApi(school,"/internal/dispatch",{method:"POST",token:secret});
+      const jobs=await school.notificationPushEvidence("teacher",noticeKey);
+      if(jobs.length===1&&jobs[0].state!=="queued")break;
+    }
+    const pushJobs=await school.notificationPushEvidence("teacher",noticeKey);
+    assert.equal(pushJobs.length,1,"exactly one push job for the real message");
+    assert.equal(pushJobs[0].state,"suppressed","no-device push must terminate rather than repeatedly lease");
+    assert.equal(pushJobs[0].failure,"no_eligible_device");
+    assert.equal(pushJobs[0].attempts,0,"no per-device submission without an eligible device");
+    const teacherNotices=(await fixtureApi(school,"/notifications?limit=100",{token:teacher})).payload.data;
+    const messageNotices=teacherNotices.filter((entry:{template:string})=>entry.template==="human_message");
+    let matches=0;
+    for(const entry of messageNotices){
+      const detail=(await fixtureApi(school,"/notifications/"+entry.id,{token:teacher})).payload.data;
+      if(detail.targets?.some((t:{kind:string;id:string})=>t.kind==="thread"&&t.id===thread.payload.data.threadId))matches++;
+    }
+    assert.ok(matches>=1,"in-app notice remains readable despite no eligible push device");
     const unreadList = (await fixtureApi(school, "/threads?unread=true&includeEmpty=false&limit=100", {token: teacher})).payload.data;
     assert.ok(unreadList.some((row: {id:string;unread:number}) => row.id === thread.payload.data.threadId && row.unread > 0));
     assert.ok(unreadList.every((row: {unread:number}) => row.unread > 0));

@@ -190,7 +190,16 @@ export function schoolFixtures() {
     assert.match(row.start,/^\d{4}-\d{2}$/);
     return row.start;
   }
-  return { origin: target.origin, run, collisionRun, references, seed, purgeUnused, bearer, localMfa, expireSession, seedHistoricalBillingStart, unlinkedGuardian, unassuredAdmin, password,
+  async function notificationPushEvidence(principal:Principal, noticeKey:string){
+    const [row]=await sql<{evidence:{state:string;failure:string|null;claims:number;attempts:number}[]}[]>
+      `select qa.notification_push_evidence(${run},${principal},${noticeKey}) as evidence`;
+    return row.evidence;
+  }
+  async function probeFutureInvoiceReminders(invoiceId:string){
+    const [row]=await sql<{state:string}[]>`select qa.probe_future_invoice_reminders(${run},${invoiceId}::uuid) as state`;
+    return row.state;
+  }
+  return { origin: target.origin, run, collisionRun, references, seed, purgeUnused, bearer, localMfa, expireSession, seedHistoricalBillingStart, unlinkedGuardian, unassuredAdmin, password, notificationPushEvidence, probeFutureInvoiceReminders,
     close: () => sql.end() };
 }
 

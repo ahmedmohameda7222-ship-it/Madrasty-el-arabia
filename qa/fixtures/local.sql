@@ -178,3 +178,50 @@ end
 $$;
 revoke all on function qa.seed_historical_billing_start(text) from public;
 grant execute on function qa.seed_historical_billing_start(text) to madrasty_qa_fixture;
+
+
+-- Notification diagnostics are installed only in the isolated QA stack.
+-- Restrict every probe to the synthetic actor's own fixture run; no payloads,
+-- provider credentials, subscriptions or private content leave the database.
+create or replace function qa.notification_push_evidence(run text, principal_name text, notice_key text)
+returns jsonb language sql stable security definer set search_path=pg_catalog
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'state',j.state,'failure',j.failure_key,'claims',j.attempts,
+    'attempts',(select count(*) from app.push_delivery_attempt a where a.job_id=j.id)
+  ) order by j.id),'[]'::jsonb)
+  from app.delivery_job j
+  join app.notification n on n.id=j.notice_id
+  join qa.actor a on a.account_id=n.recipient_id and a.account_id=j.recipient_id
+  where a.run_id=run and a.principal=principal_name
+    and n.logical_key=notice_key and j.channel='push'
+$$;
+revoke all on function qa.notification_push_evidence(text,text,text) from public;
+grant execute on function qa.notification_push_evidence(text,text,text) to madrasty_qa_fixture;
+
+create or replace function qa.probe_future_invoice_reminders(run text, target uuid)
+returns text language plpgsql security definer set search_path=pg_catalog
+as $$
+declare source uuid;
+begin
+  select e.id into source from app.outbox_event e
+    join app.invoice i on i.id=e.aggregate_id
+    join qa.actor a on a.account_id=i.payer_account_id
+  where i.id=target and a.run_id=run and e.type='invoice.issued'
+    and i.due_date > app.school_today()+3;
+  if source is null then raise exception 'Expected an issued future QA invoice'; end if;
+  -- Execute the real function, and roll back all probe effects even on success.
+  -- The subsequent API dispatch is responsible for durable projection.
+  begin
+    perform app.refresh_invoice_reminders(target,source);
+    if not exists(select 1 from app.invoice_reminder r where r.invoice_id=target and r.event_id=source) then
+      raise exception using errcode='QA002', message='Expected a future reminder';
+    end if;
+    raise exception using errcode='QA001', message='Rollback successful isolated probe';
+  exception when sqlstate 'QA001' then return 'ok';
+    when others then return SQLSTATE;
+  end;
+end
+$$;
+revoke all on function qa.probe_future_invoice_reminders(text,uuid) from public;
+grant execute on function qa.probe_future_invoice_reminders(text,uuid) to madrasty_qa_fixture;

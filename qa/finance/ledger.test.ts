@@ -254,6 +254,13 @@ test("issued fees, payer privacy and checked receipts affect one child and prese
     }));
     assert.equal(futurePauseBatch.issuedIds.length,1);
     const preissued=futurePauseBatch.issuedIds[0];
+    assert.equal(await school.probeFutureInvoiceReminders(preissued),"ok","real future-invoice reminder function must not raise SQLSTATE 42702");
+    for(let i=0;i<24;i++){
+      if((await financeNotices(payer,"invoice_issued",preissued)).length)break;
+      await fixtureApi(school,"/internal/dispatch",{method:"POST",token:process.env.SCHOOL_WORKER_SECRET});
+    }
+    assert.equal((await financeNotices(payer,"invoice_issued",preissued)).length,1,"future invoice must project exactly once before enrollment pause");
+    assert.equal((await financeNotices(nonpayer,"invoice_issued",preissued)).length,0,"future invoice notice is payer-only");
 
     const stop = enrollmentStop.parse((await fixtureApi(school, "/enrollment-stops", {
       method: "POST", token: payer, persona: "guardian", key: `${school.run}.pause-omar`, status: [200, 201],
