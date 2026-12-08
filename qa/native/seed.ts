@@ -66,13 +66,17 @@ try{
   // payment itself to the authenticated delegated finance Compose journey.
   const financeCommand=async(path:string,name:string,body:unknown,method:"POST"|"PUT"="POST")=>
     (await fixtureApi(school,path,{token:admin,persona:"admin",method,key:school.run+".native-finance."+name,body,status:[200,201]})).payload.data;
-  const payerPath="/finance/children/"+ids.ahmed+"/payer";
-  const payer=(await fixtureApi(school,payerPath,{token:admin,persona:"admin"})).payload.data;
-  const designated=payer.choices.find((choice:{displayName:string})=>choice.displayName==="Johanna Marie Sophie von Hohenlohe-Langenburg-Wiśniewska-Kowalczyk");
-  assert.ok(designated,"native QA payer must be a linked guardian");
-  const active=[...payer.designations].filter((entry:{effectiveFromMonth:string})=>entry.effectiveFromMonth<=schoolClock.month)
-    .sort((a:{effectiveFromMonth:string},b:{effectiveFromMonth:string})=>b.effectiveFromMonth.localeCompare(a.effectiveFromMonth))[0];
-  if(active?.guardianId!==designated.id)await financeCommand(payerPath,"payer",{guardianId:designated.id,effectiveFromMonth:schoolClock.month,revision:payer.revision},"PUT");
+  // Match the exact browser reference: both children already belong to this
+  // guardian in the isolated fixture; no new family relationships are created.
+  for(const studentId of [ids.ahmed,ids.omar]){
+    const payerPath="/finance/children/"+studentId+"/payer";
+    const payer=(await fixtureApi(school,payerPath,{token:admin,persona:"admin"})).payload.data;
+    const designated=payer.choices.find((choice:{displayName:string})=>choice.displayName==="سلمى عبد الرحمن محمد");
+    assert.ok(designated,"native QA payer must be a linked guardian");
+    const active=[...payer.designations].filter((entry:{effectiveFromMonth:string})=>entry.effectiveFromMonth<=schoolClock.month)
+      .sort((a:{effectiveFromMonth:string},b:{effectiveFromMonth:string})=>b.effectiveFromMonth.localeCompare(a.effectiveFromMonth))[0];
+    if(active?.guardianId!==designated.id)await financeCommand(payerPath,"payer-"+studentId,{guardianId:designated.id,effectiveFromMonth:schoolClock.month,revision:payer.revision},"PUT");
+  }
   const preview=await financeCommand("/finance/invoice-previews","preview",{kind:"manual",period:schoolClock.month,studentIds:[ids.ahmed],chargeSourceId:crypto.randomUUID(),
     lineItems:[{titleAr:"رسوم التعليم الشهرية (اختبار)",titleDe:"Monatliche Unterrichtsgebühr (Demo)",amountMinor:3500},{titleAr:"الأنشطة والمراجعة (اختبار)",titleDe:"Aktivitäten und Wiederholung (Demo)",amountMinor:1000}]});
   assert.equal(preview.rows[0]?.outcome,"ready");
@@ -81,13 +85,13 @@ try{
   const invoiceId=batch.issuedIds[0];
   const invoice=(await fixtureApi(school,"/finance/invoices/"+invoiceId,{token:admin,persona:"admin"})).payload.data;
   assert.equal(invoice.balanceMinor,4500);assert.equal(invoice.state,"unpaid");assert.equal(invoice.receiptIds.length,0);
-  const secondPreview=await financeCommand("/finance/invoice-previews","second-preview",{kind:"manual",period:schoolClock.nextMonth,studentIds:[ids.ahmed],chargeSourceId:crypto.randomUUID(),lineItems:invoice.lines});
+  const secondPreview=await financeCommand("/finance/invoice-previews","second-preview",{kind:"manual",period:schoolClock.nextMonth,studentIds:[ids.omar],chargeSourceId:crypto.randomUUID(),lineItems:invoice.lines});
   assert.equal(secondPreview.rows[0]?.outcome,"ready");
   const secondBatch=await financeCommand("/finance/invoice-batches","second-issue",{previewId:secondPreview.previewId,revision:secondPreview.revision});
   assert.equal(secondBatch.issuedIds.length,1);
   const secondInvoiceId=secondBatch.issuedIds[0];
   const secondInvoice=(await fixtureApi(school,"/finance/invoices/"+secondInvoiceId,{token:admin,persona:"admin"})).payload.data;
-  assert.equal(secondInvoice.balanceMinor,4500);assert.equal(secondInvoice.state,"unpaid");
+  assert.equal(secondInvoice.balanceMinor,4500);assert.equal(secondInvoice.state,"unpaid");assert.equal(secondInvoice.studentId,ids.omar);assert.equal(invoice.studentId,ids.ahmed);
   const options=(await fixtureApi(school,"/finance/receipt-options",{token:admin,persona:"admin"})).payload.data;
   assert.equal(options.cashEnabled,true,"isolated native payment fixture requires cash enabled");
   // Populate an actual authorized teacher/guardian conversation through normal
