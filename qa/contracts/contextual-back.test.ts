@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {contextualBack,profileReturn} from "../../apps/web/src/ui/contextual-back";
+import {contextualBack,profileReturn,invoiceListReturn} from "../../apps/web/src/ui/contextual-back";
 
 test("explicit child profile context takes precedence over communication destination",()=>{
   assert.deepEqual(contextualBack({locale:"de",child:"child-one",communication:"feed"},new URLSearchParams()),{
@@ -35,4 +35,15 @@ test("profile back preserves family selection without accepting credential queri
 test("updates return to Start without losing child precedence",()=>{
   assert.deepEqual(contextualBack({locale:"de",communication:"home"},new URLSearchParams()),{kind:"home",href:"/de/school/home"});
   assert.deepEqual(contextualBack({locale:"de",communication:"home",child:"child-one"},new URLSearchParams()),{kind:"child",href:"/de/school/children?child=child-one"});
+});
+
+test("account overlay preserves invoice identity and source overview context",()=>{
+ const route="/ar/school/more/invoices?invoice=invoice-one&student=child-two&period=2026-12&returnChild=child-one&returnFinanceOverview=1";
+ const result=profileReturn("de",route+"&token=secret&returnTo=https%3A%2F%2Fevil.invalid");
+ assert.equal(result,route.replace("/ar/","/de/"));
+ assert.equal(invoiceListReturn("de",new URL(result,"https://school.invalid").searchParams),"/de/school/more/finance-reports?student=child-two&period=2026-12&returnChild=child-one");
+});
+test("account overlay preserves invoice status only on the invoice route",()=>{
+ assert.equal(profileReturn("ar","/de/school/more/invoices?state=partial&student=child-one&code=secret"),"/ar/school/more/invoices?state=partial&student=child-one");
+ assert.equal(profileReturn("ar","/de/school/home?state=secret&invoice=unrelated&returnFinanceOverview=1"),"/ar/school/home");
 });
