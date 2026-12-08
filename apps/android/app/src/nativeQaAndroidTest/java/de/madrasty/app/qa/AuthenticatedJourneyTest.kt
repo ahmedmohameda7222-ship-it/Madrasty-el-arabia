@@ -505,6 +505,8 @@ class AuthenticatedJourneyTest {
             val localizedDate=de.madrasty.app.ui.isolate(de.madrasty.app.ui.formatSchoolDate(date,java.util.Locale.GERMAN))
             compose.onNodeWithText(de.madrasty.app.ui.isolate(date),substring=false,useUnmergedTree=true).assertDoesNotExist()
             compose.onNodeWithText(localizedDate,substring=false,useUnmergedTree=true).assertExists()
+            compose.onNodeWithText("Tag der Abwesenheit",substring=false,useUnmergedTree=true).assertExists()
+            compose.onNodeWithText("YYYY-MM-DD",substring=true,useUnmergedTree=true).assertDoesNotExist()
             captureProfile("guardian-de-light-excuse-edit")
             compose.onNode(hasSetTextAction() and hasText("Grund der Abwesenheit",substring=false))
                 .performScrollTo().performTextInput(reason)

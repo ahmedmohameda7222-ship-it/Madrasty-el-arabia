@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="excuse_title">عذر الغياب</string>
-    <string name="excuse_date">يوم الغياب (YYYY-MM-DD)</string>
+    <string name="excuse_date">يوم الغياب</string>
     <string name="excuse_reason">سبب الغياب</string>
     <string name="excuse_draft">عذر غير مُرسل</string>
     <string name="excuse_send">إرسال العذر للمدرسة</string>

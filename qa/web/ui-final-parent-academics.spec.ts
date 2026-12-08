@@ -77,6 +77,26 @@ test("populated parent academic screens preserve actual results and dated rooms"
       await expect(page.locator(".attendance-ring strong")).toHaveText(new Intl.NumberFormat("de-DE",{style:"percent"}).format(1));
       const labelFits=async(selector:string)=>expect(await page.locator(selector).evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);return new Set(Array.from(range.getClientRects(),rect=>Math.round(rect.top))).size;})).toBe(1);
       await labelFits(".attendance-period-row:not(.attendance-status-row)>span");
+      const selectedLabelFits=async(screen:Page,selector:string)=>{
+        const row=screen.locator(selector);
+        await expect(row.locator(".attendance-select-value")).toBeVisible();
+        const layout=await row.evaluate(el=>{
+          const value=el.querySelector<HTMLElement>(".attendance-select-value")!,select=el.querySelector("select")!;
+          const range=document.createRange();range.selectNodeContents(value);
+          const box=value.getBoundingClientRect(),rowBox=el.getBoundingClientRect();
+          return {text:value.textContent,option:select.selectedOptions[0]?.textContent,
+            overflow:value.scrollWidth-value.clientWidth,
+            inside:Array.from(range.getClientRects()).every(rect=>rect.left>=box.left-1&&rect.right<=box.right+1&&rect.top>=box.top-1&&rect.bottom<=box.bottom+1),
+            realControl:document.elementFromPoint(rowBox.x+rowBox.width/2,rowBox.y+rowBox.height/2)===select,
+            targetHeight:select.getBoundingClientRect().height};
+        });
+        expect(layout.text).toBe(layout.option);
+        expect(layout.inside).toBe(true);
+        expect(layout.overflow).toBeLessThanOrEqual(1);
+        expect(layout.realControl).toBe(true);
+        expect(layout.targetHeight).toBeGreaterThanOrEqual(44);
+      };
+      await selectedLabelFits(page,".attendance-period-row:not(.attendance-status-row)");
       const dateContext=async(screen:Page,label:string,expected:string,value:string)=>{
         const field=screen.getByLabel(label,{exact:true});
         await expect(field).toHaveValue(value);
@@ -90,6 +110,12 @@ test("populated parent academic screens preserve actual results and dated rooms"
       await capture(page,"attendance-de-dark-320");
       await late.click();
       await expect(late).toHaveAttribute("aria-pressed","true");
+      await expect(page.locator(".guardian-attendance-history")).toContainText("Verspätet");
+      await page.locator(".attendance-status-row select").selectOption("absent_unexcused");
+      await expect(page.locator(".attendance-status-row .attendance-select-value")).toHaveText("Unentschuldigt abwesend");
+      await page.locator(".attendance-status-row").scrollIntoViewIfNeeded();
+      await selectedLabelFits(page,".attendance-status-row");
+      await page.locator(".attendance-status-row select").selectOption("late");
       await expect(page.locator(".guardian-attendance-history")).toContainText("Verspätet");
       await expect(page.locator(".attendance-ring strong")).toHaveText(new Intl.NumberFormat("de-DE",{style:"percent"}).format(1));
       await page.locator(".attendance-period-row:not(.attendance-status-row) select").selectOption("month");
@@ -106,6 +132,7 @@ test("populated parent academic screens preserve actual results and dated rooms"
       page=await open(`/ar/school/children/${child}/attendance?period=custom&from=${clock.day}&to=${clock.day}`);
       await dateContext(page,"من تاريخ",dateLabel("ar-EG"),clock.day);
       await dateContext(page,"إلى تاريخ",dateLabel("ar-EG"),clock.day);
+      await selectedLabelFits(page,".attendance-period-row:not(.attendance-status-row)");
       await expect(page.locator(".attendance-ring strong")).toHaveText(new Intl.NumberFormat("ar",{style:"percent"}).format(1),{timeout:30000});
       await expect(page.locator(".school-nav [aria-current=page]")).toHaveAttribute("href",/\/school\/children(?:\?|$)/);
       await narrow(page);

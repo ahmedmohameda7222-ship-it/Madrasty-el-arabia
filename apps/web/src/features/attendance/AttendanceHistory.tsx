@@ -86,6 +86,8 @@ export function AttendanceHistory({locale,childId,classId,rowId}:{
   const [validation,setValidation]=useState("");
   const readPeriod=()=>{const p=routeParams.get("period");return p&&["all","month","custom","current_month"].includes(p)?p:routeParams.get("from")||routeParams.get("to")?"custom":"current_month";};
   const [period,setPeriod]=useState(readPeriod);
+  const periodLabel=locale==="ar"?"الفترة":"Zeitraum";
+  const periodOptions=[["current_month",locale==="ar"?"هذا الشهر":"Dieser Monat"],["month",locale==="ar"?"اختيار شهر":"Monat wählen"],["all",locale==="ar"?"الكل":"Alle"],["custom",locale==="ar"?"فترة مخصصة":"Benutzerdefiniert"]] as const;
   const guardian=persona==="guardian";
   const teacher=persona==="teacher";
   const [refresh,setRefresh]=useState(0);
@@ -134,14 +136,11 @@ export function AttendanceHistory({locale,childId,classId,rowId}:{
         else setValidation(dictionary(locale)["error.validation"]);
       }}>
         {guardian&&<TimetableRead locale={locale} result={childOptions}>{(values)=>values.length?<div className="guardian-inline-scope"><GuardianChildMenu locale={locale} choices={values} selected={selectedChild} onSelect={childScope.choose}/></div>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</TimetableRead>}
-        {guardian&&<label className="attendance-period-row"><Icon name="calendar"/><span>{locale==="ar"?"الفترة":"Zeitraum"}</span><select value={period} onChange={event=>{
-          const mode=event.target.value;applyGuardian({...draft,from:"",to:""},mode);
-        }}>
-          <option value="current_month">{locale==="ar"?"هذا الشهر":"Dieser Monat"}</option>
-          <option value="month">{locale==="ar"?"اختيار شهر":"Monat wählen"}</option>
-          <option value="all">{locale==="ar"?"الكل":"Alle"}</option>
-          <option value="custom">{locale==="ar"?"فترة مخصصة":"Benutzerdefiniert"}</option>
-        </select><Icon name="chevron"/></label>}
+        {guardian&&<label className="attendance-period-row"><Icon name="calendar"/><span>{periodLabel}</span>
+          <bdi className="attendance-select-value" aria-hidden="true">{periodOptions.find(([value])=>value===period)?.[1]??periodOptions[0][1]}</bdi>
+          <select aria-label={periodLabel} value={period} onChange={event=>{
+            const mode=event.target.value;applyGuardian({...draft,from:"",to:""},mode);
+          }}>{periodOptions.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select><Icon name="chevron"/></label>}
         {guardian&&period==="month"&&<AttendanceDateField locale={locale} label={locale==="ar"?"الشهر":"Monat"} type="month" value={draft.from.slice(0,7)} onChange={month=>{
           if(!month){applyGuardian({...draft,from:"",to:""},"month");return;}
           if(!/^\d{4}-\d{2}$/.test(month))return;
@@ -247,6 +246,7 @@ function AttendanceSummary({locale,summary,selected,change}:{locale:Locale;summa
   const total=statuses.reduce((sum,key)=>sum+summary[key],0);
   const ratio=total?(summary.present+summary.late)/total:0;
   const colors=["#25834a","#b7791f","#3475bb","#b84646"];
+  const statusOptions=[["",copy[locale].all],...[...statuses,"cancelled" as const].map(status=>[status,copy[locale][status]] as const)] as const;
   return <>
     <section className="attendance-summary">
     <div className="attendance-ring">
@@ -257,7 +257,9 @@ function AttendanceSummary({locale,summary,selected,change}:{locale:Locale;summa
     </div>
     {!total&&<p>{copy[locale].empty}</p>}
     </section>
-    <label className="attendance-period-row attendance-status-row"><span>{locale==="ar"?"الحالة":"Status"}</span><select aria-label={copy[locale].status} value={selected} onChange={event=>change(event.target.value)}><option value="">{copy[locale].all}</option>{[...statuses,"cancelled" as const].map(status=><option key={status} value={status}>{copy[locale][status]}</option>)}</select><Icon name="chevron"/></label>
+    <label className="attendance-period-row attendance-status-row"><span>{locale==="ar"?"الحالة":"Status"}</span>
+      <bdi className="attendance-select-value" aria-hidden="true">{statusOptions.find(([value])=>value===selected)?.[1]??copy[locale].all}</bdi>
+      <select aria-label={copy[locale].status} value={selected} onChange={event=>change(event.target.value)}>{statusOptions.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select><Icon name="chevron"/></label>
   </>;
 }
 
