@@ -8,17 +8,19 @@
 - Ruling: GitHub connector branch is the isolated change workspace; local checkout unavailable (DNS failure), PostgreSQL/Docker/pnpm not present in the chat sandbox. Use official isolated GitHub Actions QA stack for executable regressions; no production writes. No independent reviewer dispatched.
 
 ## N0 — in progress (not verified)
-- F07: live `app.delivery_push_devices(uuid,uuid)` returns OUT column installation_id and uses `ON CONFLICT(job_id,installation_id)`. Confirmed PK `push_delivery_attempt_pkey PRIMARY KEY (job_id,installation_id)`. Isolated RED confirmed: run 48140133834 / job 147739183236, queued instead of suppressed. Named constraint migration added; GREEN pending.
-- F08: live `app.refresh_invoice_reminders(uuid,uuid)` declares milestone and uses `ON CONFLICT(invoice_id,milestone)`. Confirmed PK `invoice_reminder_pkey PRIMARY KEY (invoice_id,milestone)`. Runtime reproduction pending.
+- F07: live `app.delivery_push_devices(uuid,uuid)` returns OUT column installation_id and uses `ON CONFLICT(job_id,installation_id)`. Confirmed PK `push_delivery_attempt_pkey PRIMARY KEY (job_id,installation_id)`. Isolated RED confirmed: run 48140133834 / job 147739183236, queued instead of suppressed. Named constraint migration verified GREEN: exact HEAD 9cd75466240825067bd88267254763c2f9faf475, run 48142647608, domain job 147748198251, all 9 communication tests passed (including no-device terminal and original chat assertions).
+- F08: live `app.refresh_invoice_reminders(uuid,uuid)` declares milestone and uses `ON CONFLICT(invoice_id,milestone)`. Confirmed PK `invoice_reminder_pkey PRIMARY KEY (invoice_id,milestone)`. Isolated direct real future-invoice function returned SQLSTATE 42702 (run 48142647608/job 147748198251, qa/finance/ledger.test.ts:257). Named-constraint migration added; GREEN pending.
 - Regression-first changes: local-only QA evidence helper, actual authorized teacher message -> dispatch -> push no-device terminal and readable in-app notice; actual authorized future invoice -> rollback-only direct function probe -> actual dispatch and payer-only notification assertion. No final notice manually inserted.
 - Tests: NOT RUN locally. Isolated domain RED observed (A08 queued instead of suppressed); contracts, school, policy and academics passed; static, Chromium and WebKit passed on PR merge ref, not exact HEAD. Finance not reached. Subsequent CI checks exact branch SHA and runs all domain suites even if one fails. Existing finance/communication assertions retained.
 - Next: inspect exact-head CI and diagnose focused failures; add new migration only after reproduction. Investigate delivery rejection accounting, bounded retries, lease recovery and provider failures.
 
 - Follow-up: shared synthetic thread state contaminated unread-count baseline after the RED assertion interrupted the first chat test; explicitly establish a read, unarchived thread before measuring the delta (all original assertions retained). Verify next run.
-- F08 remains unchanged pending isolated runtime reproduction. Live function definition rechecked read-only.
+- F08 isolated RED confirmed, then corrected in a new migration. Linked schema rechecked read-only; no historical migration edited.
 - No production writes or deployments performed.
 
 - Added rollback-only direct SQL probes for an eligible synthetic installation on the real chat-generated job, duplicate submission guard, expired exhausted lease and uncertain delivery. Controlled SQL outcomes only; NOT real provider delivery. Runtime checks pending.
+
+- Exact-head run 48142647608 static passed; domain contracts/school/policy/academics/communication passed, finance RED as above. Chromium failed existing guardian Kinder navigation test at ui-more-back.spec.ts:226 (URL remained /school/more; no frontend change in that revision). Root cause not established; must reproduce focused before changing navigation. WebKit still running at this checkpoint.
 
 ## N1/N2 regression-first
 - Added six actual API mutation/projection/inbox tests for class event lifecycle, school news, school-day closure/reset, homework assignment/change, first homework mark/correction and first activity mark.
@@ -41,4 +43,4 @@
 | N8 | NOT STARTED |
 | N9 | NOT STARTED |
 
-A01–A07 NOT RUN; A08 FAIL (RED observed); A10 invoice assertion NOT RUN; A09, A11–A17 NOT RUN; A18 physical iPhone PWA/Android NOT RUN. No acceptance gate claimed passed.
+A01–A07 NOT RUN; A08 automated PASS at 9cd7546 (RED 472451f → GREEN 9cd7546); A10 invoice RED 42702, GREEN pending; A09, A11–A17 NOT RUN; A18 physical iPhone PWA/Android NOT RUN. No acceptance gate claimed passed.
