@@ -101,6 +101,26 @@ test("approved finance arithmetic uses actual issued invoices and applied receip
         await expect(page.locator('[data-invoice-section="balance"] strong')).toHaveText("25,00 €");
         await expect(page.locator('[data-invoice-section="positions"] dl>div')).toHaveCount(4);
         await page.screenshot({path:info.outputPath("invoice-exact-de-"+colorScheme+"-393.png"),animations:"disabled"});
+        if(colorScheme==="light"){
+          const current=new URL(page.url()),caller=current.pathname+current.search;
+          expect(current.searchParams.get("invoice")).toBe(partial.id);
+          expect(current.searchParams.get("returnFinanceOverview")).toBe("1");
+          for(const [selector,path] of [[".account-profile-action","/de/account/profile"],[".notice-link","/de/school/more/notifications"]]){
+            const link=page.locator(".school-header "+selector);
+            await expect(link).toBeVisible();
+            expect(new URL((await link.getAttribute("href"))!,localOrigin).searchParams.get("returnTo")).toBe(caller);
+            await link.click();
+            await expect(page).toHaveURL(url=>url.pathname===path,{timeout:30000});
+            await expect(page.locator(".school-nav [aria-current=page]")).toHaveText("Kinder");
+            const back=page.locator(".school-header-context .more-back-link:visible, .school-content > .more-back-link:visible, .shell-context-back .more-back-link:visible");
+            await expect(back).toHaveCount(1);
+            await expect(back).toHaveAttribute("href",caller);
+            await back.click();
+            await expect(page).toHaveURL(new URL(caller,localOrigin).href,{timeout:30000});
+            await expect(page.locator('[data-invoice-section="balance"] strong')).toHaveText("25,00 €");
+            await expect(page.locator(".school-nav [aria-current=page]")).toHaveText("Kinder");
+          }
+        }
         // Independently entered Kinder journey: close the invoice document so
         // a pending Next dev reload cannot interrupt the new document navigation.
         // Keep the same authenticated context, fixture and appearance.
