@@ -8,7 +8,8 @@ import {emailProviderConfigured,sendEmail,verifyEmailEvent,type MailEnvelope} fr
 import {fcmConfigured,sendAndroidPush} from "./providers/fcm";
 import {sendWebPush,webPushConfigured} from "./providers/webPush";
 import type {TransportResult} from "./providers/result";
-import {genericPushEnvelope,invitationEnvelope,schoolMailEnvelope} from "./templates";
+import {invitationEnvelope,schoolMailEnvelope} from "./templates";
+import {genericPushEnvelope,runPushAttempt} from "./providers/push-attempt";
 import {projectSchoolNotifications} from "./rules";
 
 const jobSchema=z.object({
@@ -21,7 +22,6 @@ type Device={
 };
 type Finished=TransportResult|{state:"suppressed";failure:"scope_changed"|"destination_unapproved"};
 const isInvite=(job:Job)=>job.kind==="invite_guardian"||job.kind==="invite_teacher";
-const uncertain:Finished={state:"uncertain",failure:"confirmation_lost"};
 // Never serialize driver/provider errors (they may contain private request data).
 function errorClass(error:unknown){
   const code=typeof error==="object"&&error!==null&&"code" in error?error.code:undefined;
@@ -93,27 +93,19 @@ async function deliverPush(job:Job,device:Device){
         ${result.state==="failed"&&result.invalidInstallation===true})`;
     });
   }
-  if(!device.email||!allowAuthMail(device.email)){
-    await finish({state:"suppressed",failure:"destination_unapproved"});
-    return undefined;
-  }
-  if(!(device.platform==="web"?webPushConfigured():fcmConfigured())){
-    await finish({state:"failed",failure:"provider_config",retryable:true});
-    return undefined;
-  }
-  const started=await withDeliveryWorker(async(tx)=>{
-    const [row]=await tx<{started:boolean}[]>`select app.start_push_submission(${job.id},${job.lease_id},${id},${guard},${device.email}) as started`;
-    return row.started;
+  return runPushAttempt({
+    approved:!!device.email&&allowAuthMail(device.email),
+    configured:device.platform==="web"?webPushConfigured():fcmConfigured(),
+    start:()=>withDeliveryWorker(async(tx)=>{
+      const [row]=await tx<{started:boolean}[]>`select app.start_push_submission(${job.id},${job.lease_id},${id},${guard},${device.email}) as started`;
+      return row.started;
+    }),
+    send:()=>{
+      const payload=genericPushEnvelope(localeSchema.parse(device.locale),device.notice_id,guard);
+      return device.platform==="web"?sendWebPush(device.subscription,payload):sendAndroidPush(device.subscription,payload);
+    },
+    finish,
   });
-  if(!started){
-    await finish({state:"suppressed",failure:"scope_changed"});
-    return undefined;
-  }
-  const payload=genericPushEnvelope(localeSchema.parse(device.locale),device.notice_id,guard);
-  const result=await (device.platform==="web"?sendWebPush(device.subscription,payload):sendAndroidPush(device.subscription,payload))
-    .catch(()=>uncertain);
-  await finish(result);
-  return result.state==="retry"?result.after??0:undefined;
 }
 
 async function dispatchPush(job:Job){

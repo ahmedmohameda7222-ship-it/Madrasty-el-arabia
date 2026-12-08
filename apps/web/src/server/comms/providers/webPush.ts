@@ -2,9 +2,9 @@ import "server-only";
 import webPush from "web-push";
 import {webPushSubscription} from "@madrasty/contracts";
 import {browserPushEndpoint} from "../push";
-import {providerDelay,type TransportResult} from "./result";
-
-export type PushEnvelope={noticeId:string;deviceGuard:string;locale:"ar"|"de";title:string;body:string};
+import type {TransportResult} from "./result";
+import {classifyPushFailure,type PushEnvelope} from "./push-attempt";
+export type {PushEnvelope} from "./push-attempt";
 export function webPushConfigured(){
   return Boolean(process.env.WEB_PUSH_SUBJECT&&process.env.WEB_PUSH_PUBLIC_KEY&&process.env.WEB_PUSH_PRIVATE_KEY);
 }
@@ -24,12 +24,7 @@ export async function sendWebPush(credentials:unknown,envelope:PushEnvelope):Pro
     return {state:"accepted"};
   }catch(problem){
     if(problem instanceof webPush.WebPushError){
-      const status=problem.statusCode;
-      if(status===404||status===410)return {state:"failed",failure:"provider_rejected",invalidInstallation:true};
-      if(status===429)return {state:"retry",failure:"provider_throttled",after:providerDelay(String(problem.headers["retry-after"]??""))};
-      if(status===401||status===403)return {state:"failed",failure:"provider_config",retryable:true};
-      if(status>=500)return {state:"uncertain",failure:"confirmation_lost"};
-      return {state:"failed",failure:"provider_rejected"};
+      return classifyPushFailure("web",problem.statusCode,String(problem.headers["retry-after"]??""));
     }
     return {state:"uncertain",failure:"confirmation_lost"};
   }

@@ -2,7 +2,8 @@ import "server-only";
 import {JWT} from "google-auth-library";
 import {z} from "zod";
 import type {PushEnvelope} from "./webPush";
-import {providerDelay,type TransportResult} from "./result";
+import type {TransportResult} from "./result";
+import {androidPushRequest,classifyPushFailure} from "./push-attempt";
 
 const credentials=z.object({type:z.literal("service_account"),client_email:z.email(),private_key:z.string().startsWith("-----BEGIN PRIVATE KEY-----")});
 const registration=z.object({token:z.string().min(30).max(4096).regex(/^[A-Za-z0-9_:\-]+$/)});
@@ -31,7 +32,7 @@ export async function sendAndroidPush(stored:unknown,envelope:PushEnvelope):Prom
     const reply=await fetch(`https://fcm.googleapis.com/v1/projects/${project}/messages:send`,{
       method:"POST",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(10000),
       headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},
-      body:JSON.stringify({message:{token:device.data.token,data:envelope,android:{ttl:"86400s",priority:"NORMAL"}}}),
+      body:JSON.stringify(androidPushRequest(device.data.token,envelope)),
     });
     if(reply.ok){
       const sent=message.safeParse(await reply.json());
@@ -39,13 +40,9 @@ export async function sendAndroidPush(stored:unknown,envelope:PushEnvelope):Prom
     }
     if(reply.status===404){
       const error=errors.safeParse(await reply.json().catch(()=>undefined));
-      return {state:"failed",failure:"provider_rejected",
-        invalidInstallation:error.success&&!!error.data.error.details?.some((item)=>item.errorCode==="UNREGISTERED")};
+      return classifyPushFailure("android",404,undefined,error.success&&!!error.data.error.details?.some((item)=>item.errorCode==="UNREGISTERED"));
     }
     await reply.body?.cancel().catch(()=>undefined);
-    if(reply.status===429)return {state:"retry",failure:"provider_throttled",after:providerDelay(reply.headers.get("retry-after"))};
-    if(reply.status===401||reply.status===403)return {state:"failed",failure:"provider_config",retryable:true};
-    if(reply.status>=500)return {state:"uncertain",failure:"confirmation_lost"};
-    return {state:"failed",failure:"provider_rejected"};
+    return classifyPushFailure("android",reply.status,reply.headers.get("retry-after"));
   }catch{return {state:"uncertain",failure:"confirmation_lost"};}
 }
