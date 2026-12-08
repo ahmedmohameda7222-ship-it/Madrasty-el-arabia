@@ -65,6 +65,8 @@
 - Added real authorized save → outbox → projection → class/teacher positive and unrelated guardian negative → cancellation → idempotency/no-op regression. Runtime not yet verified.
 - Indirect timetable changes from staff revocation/assignment trimming, full producer matrix and cross-role tests remain to audit.
 
+- d907f55 run 48148790985 / domain 147770158122: class-event test progressed to dual-role guardian assertion; earlier qa/policy/privacy.test.ts deliberately revokes that actor's approved family link. Corrected to require zero when current resource read denies, one only if still authorized. Teacher persona negative passed; other coverage tests remained green. Native exact-head Android build (147769955497) passed; authenticated journeys still running at this checkpoint.
+
 ## Phase and gate status
 | Phase | State |
 | --- | --- |
