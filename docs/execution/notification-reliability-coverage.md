@@ -125,4 +125,8 @@ A01–A07 NOT RUN; A08 automated PASS at 9cd7546 (RED 472451f → GREEN 9cd7546)
 | A17 | NOT COMPLETE: final candidate differs from verified SHA, native journeys pending, independent review unavailable. |
 | A18 | NOT RUN: owner physical iPhone PWA and Android evidence required. |
 
+### Android notification-specific acceptance
+- bb38241 native 320/390 authenticated journeys both completed successfully (run 48153563687; jobs 147786783448/147786783557). Prior IME timeout did not reproduce on that candidate. No unrelated native test removed.
+- Added real exam publication-to-worker fixture, dedicated eleventh authenticated native journey with actual bell/list/child selection/navigation, Kinder ownership and back, read state, opaque wake + real API read refresh, account switch denial, and Arabic/German light/dark screenshots. Exact test-name/count gate expanded from ten to eleven. Physical delivery not simulated; runtime evidence pending.
+
 The branch is not release-ready solely from the preceding passing run. Re-evaluate the exact candidate, do not mark a skipped gate as passing, do not merge without the owner's separate approval. See [operational runbook](./notification-reliability-operations.md).

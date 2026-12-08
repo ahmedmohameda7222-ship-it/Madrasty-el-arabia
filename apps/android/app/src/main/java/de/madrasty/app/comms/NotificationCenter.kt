@@ -37,6 +37,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -103,7 +104,7 @@ internal fun NotificationAction(model:IdentityViewModel,open:()->Unit){
         }
     }
     val label=if(count>0)stringResource(R.string.notices_count,count)else stringResource(R.string.notices_title)
-    IconButton(onClick=open){
+    IconButton(onClick=open,modifier=Modifier.testTag("notice-bell")){
         BadgedBox(badge={if(count>0)Badge{Text(if(count>99)"99+" else NumberFormat.getIntegerInstance().format(count))}}){
             Icon(painterResource(R.drawable.ic_header_bell),contentDescription=label)
         }
@@ -203,7 +204,7 @@ internal fun NotificationCenter(
                     }
                     Text(isolate(time.format(Instant.parse(row.getString("createdAt")))),style=MaterialTheme.typography.bodySmall)
                     if(corrected)Text(stringResource(R.string.notices_corrected))
-                    TextButton(onClick={selected=id}){Text(stringResource(R.string.notices_open))}
+                    TextButton(onClick={selected=id},modifier=Modifier.testTag("notice-open-"+id)){Text(stringResource(R.string.notices_open))}
                     if(unread)Submit(true,R.string.notices_mark,success=null){
                         markNotice(model,id)
                         read=read+id
@@ -240,7 +241,7 @@ private fun NoticeDetail(model:IdentityViewModel,id:String,open:(JSONObject)->Bo
         }else for(index in 0 until targets.length()){
             val target=targets.getJSONObject(index)
             val label=targetLabel(target.getString("kind"))
-            if(label!=null)TextButton(onClick={if(!open(target))unavailable=true}){
+            if(label!=null)TextButton(onClick={if(!open(target))unavailable=true},modifier=Modifier.testTag("notice-target-"+index)){
                 val order=if(targets.length()>1)" "+isolate(NumberFormat.getIntegerInstance().format(index+1))else ""
                 val context=item.optJSONArray("contexts")?.optJSONObject(index)?.let{noticeContextText(it,language)}.orEmpty()
                 Text(stringResource(label)+if(context.isNotBlank())" · "+isolate(context) else order)

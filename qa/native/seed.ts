@@ -62,6 +62,22 @@ try{
   await fixtureApi(school,`/academics/exams/${exam.id}/results/publish`,{...command("publish-exam"),body:{revision:announced.revision,reviewedRows:[{studentId:ids.ahmed,revision:mark.revision}]},status:200});
   const report=(await fixtureApi(school,`/school/monitor/classes/${apple.id}/students/${ids.ahmed}`,{token:admin,persona:"admin"})).payload.data;
   assert.equal(report.exams.find((record:{id:string})=>record.id===exam.id)?.score,16.5);
+  // Real committed exam events -> worker -> actual guardian inbox. No provider
+  // secrets are present in the isolated native server environment.
+  const worker=process.env.SCHOOL_WORKER_SECRET;assert.ok(worker);
+  let scheduled:string|undefined,resultNotice:string|undefined;
+  for(let i=0;i<24;i++){
+    const evidence=await school.notificationSourceEvidence("guardian-ar",exam.id);
+    scheduled=evidence.notices.find(n=>n.template==="exam_scheduled"&&!n.superseded)?.id;
+    resultNotice=evidence.notices.find(n=>n.template==="result_published"&&!n.superseded)?.id;
+    if(scheduled&&resultNotice)break;
+    await fixtureApi(school,"/internal/dispatch",{method:"POST",token:worker});
+  }
+  assert.ok(scheduled&&resultNotice,"actual exam notices must be projected before native QA");
+  const noticesToken=await school.bearer("guardian-ar","guardian");
+  const destination=(await fixtureApi(school,"/notifications/"+scheduled,{token:noticesToken})).payload.data;
+  assert.equal(destination.state,"open");
+  assert.equal(destination.targets.length,2);
   // Seed the invoice with normal administrative commands, leaving the
   // payment itself to the authenticated delegated finance Compose journey.
   const financeCommand=async(path:string,name:string,body:unknown,method:"POST"|"PUT"="POST")=>
@@ -107,6 +123,7 @@ try{
     await fixtureApi(school,"/threads/"+thread+"/messages",{token,persona,method:"POST",key,status:201,body:{clientMessageId:key,body}});
   }
   await writeFile(output,JSON.stringify({emails,password:school.password,ids,chat:{thread,greeting,initial},finance:{invoiceId,secondInvoiceId,amountMinor:4500,paymentMinor:2000},
+    notifications:{examId:exam.id,scheduled,resultNotice},
     monitorStudent:report.student.name,
     rootMfa:{id:factor.id,secret:factor.secret},attendance:{classId:apple.id,date:schoolClock.day},
     monitorAttendance:{date:day,classId:apple.id,otherClassId:berry.id,rowId:approved.rows[0].id,names:approved.rows.map((row:{displayName:string})=>row.displayName)}}),{flag:"wx",mode:0o600});
