@@ -184,7 +184,7 @@ internal fun NotificationCenter(
                 signalNoticeChanged()
             }
         }
-        academicPages(model,"/notifications?limit=25&locale=$language&unread=$onlyUnread",refresh+model.attendanceNetworkRevision+push){rows->
+        academicPages(model,"/notifications?limit=25&locale=$language&unread=$onlyUnread",refresh+model.attendanceNetworkRevision+push,preservePagination=true){rows->
             val visible=rows.filter{!onlyUnread||it.getString("id") !in read}
             if(rows.isNotEmpty()&&visible.isEmpty())Text(stringResource(R.string.empty))
             visible.forEach{row->
@@ -194,6 +194,13 @@ internal fun NotificationCenter(
                     val unread=row.isNull("readAt")&&id !in read&&!corrected
                     HorizontalDivider()
                     Text(isolate(row.getString("title")),style=if(unread)MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge)
+                    row.optJSONArray("contexts")?.let{contexts->
+                        for(index in 0 until contexts.length()){
+                            val context=noticeContextText(contexts.getJSONObject(index),language)
+                            if(context.isNotBlank())Text(isolate(context),style=MaterialTheme.typography.bodySmall)
+                        }
+                        if(contexts.length()==0)Text(stringResource(R.string.notices_unavailable),style=MaterialTheme.typography.bodySmall)
+                    }
                     Text(isolate(time.format(Instant.parse(row.getString("createdAt")))),style=MaterialTheme.typography.bodySmall)
                     if(corrected)Text(stringResource(R.string.notices_corrected))
                     TextButton(onClick={selected=id}){Text(stringResource(R.string.notices_open))}
@@ -212,7 +219,8 @@ internal fun NotificationCenter(
 @Composable
 private fun NoticeDetail(model:IdentityViewModel,id:String,open:(JSONObject)->Boolean){
     var unavailable by remember(id){mutableStateOf(false)}
-    val detail=academicRead("/notifications/$id",0){path->
+    val language=if(LocalContext.current.resources.configuration.locales[0].language=="de")"de" else "ar"
+    val detail=academicRead("/notifications/$id?locale=$language",0){path->
         val opened=model.noticeObject(path)
         try{markNotice(model,id);signalNoticeChanged()}
         catch(cancelled:CancellationException){throw cancelled}
@@ -234,10 +242,16 @@ private fun NoticeDetail(model:IdentityViewModel,id:String,open:(JSONObject)->Bo
             val label=targetLabel(target.getString("kind"))
             if(label!=null)TextButton(onClick={if(!open(target))unavailable=true}){
                 val order=if(targets.length()>1)" "+isolate(NumberFormat.getIntegerInstance().format(index+1))else ""
-                Text(stringResource(label)+order)
+                val context=item.optJSONArray("contexts")?.optJSONObject(index)?.let{noticeContextText(it,language)}.orEmpty()
+                Text(stringResource(label)+if(context.isNotBlank())" · "+isolate(context) else order)
             }
         }
     }
+}
+
+private fun noticeContextText(value:JSONObject,language:String):String{
+    val date=value.optString("date","").takeIf{it.isNotBlank()}?.let{runCatching{java.time.LocalDate.parse(it).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.forLanguageTag(language)))}.getOrNull()}
+    return listOfNotNull(value.optString("title","").takeIf{it.isNotBlank()},value.optString("child","").takeIf{it.isNotBlank()},value.optString("subject","").takeIf{it.isNotBlank()},date).joinToString(" · ")
 }
 
 private fun targetLabel(kind:String):Int?=when(kind){
