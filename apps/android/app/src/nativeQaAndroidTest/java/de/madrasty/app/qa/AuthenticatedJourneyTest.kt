@@ -656,14 +656,22 @@ class AuthenticatedJourneyTest {
             signOut()
 
             instrumentation.runOnMainSync{showInvoice.value=true;receiptId.value=null;guardianNav.choose(SchoolTab.Children);guardianNav.open(WorkspacePage.FinanceReport())}
-            signIn("guardian-de",Persona.Guardian)
+            signIn("guardian-ar",Persona.Guardian)
             val summary=read("/finance/reports/summary")
             assertEquals("payer",summary.getString("scope"))
             val totals=summary.getJSONArray("totals").getJSONObject(0)
             assertEquals(9000L,totals.getLong("collectibleMinor"))
             assertEquals(2000L,totals.getLong("appliedMinor"))
             assertEquals(7000L,totals.getLong("outstandingMinor"))
-            assertEquals(4500L,read("/finance/invoices/"+data.getString("secondInvoiceId")).getLong("balanceMinor"))
+            val secondId=data.getString("secondInvoiceId")
+            val secondInvoice=read("/finance/invoices/"+secondId)
+            assertEquals(4500L,secondInvoice.getLong("balanceMinor"))
+            assertEquals(id("omar"),secondInvoice.getString("studentId"))
+            assertEquals(id("ahmed"),initial.getString("studentId"))
+            for((child,expected) in listOf(id("ahmed") to listOf(4500L,2000L,2500L),id("omar") to listOf(4500L,0L,4500L))){
+                val scoped=read("/finance/reports/summary?studentId="+child).getJSONArray("totals").getJSONObject(0)
+                assertEquals(expected,listOf(scoped.getLong("collectibleMinor"),scoped.getLong("appliedMinor"),scoped.getLong("outstandingMinor")))
+            }
             compose.waitUntil(30_000){compose.onAllNodesWithTag("finance-outstanding").fetchSemanticsNodes().size==1}
             compose.onNodeWithTag("finance-outstanding").assertTextContains("70,00",substring=true)
             compose.onNodeWithTag("finance-collectible").assertTextContains("90,00",substring=true)
@@ -677,6 +685,26 @@ class AuthenticatedJourneyTest {
             compose.onNode(partialRow).assertTextContains("45,00",substring=true)
             compose.onNode(secondRow).assertTextContains("45,00",substring=true)
             captureProfile("guardian-de-light-finance-exact")
+            // Select the real second payer child from the rendered dialog.
+            click("Geltungsbereich")
+            val childChoice=hasClickAction() and hasText(secondInvoice.getString("studentName"),substring=true)
+            compose.waitUntil(30_000){compose.onAllNodes(childChoice).fetchSemanticsNodes().size==1}
+            compose.onNode(childChoice).performScrollTo().performClick()
+            compose.waitUntil(30_000){
+                compose.onAllNodes(hasTestTag("finance-outstanding") and hasText("45,00",substring=true)).fetchSemanticsNodes().size==1 &&
+                    compose.onAllNodes(secondRow).fetchSemanticsNodes().size==1 &&
+                    compose.onAllNodes(partialRow).fetchSemanticsNodes().isEmpty()
+            }
+            assertEquals(SchoolTab.Children,guardianNav.activeTab(Persona.Guardian))
+            compose.onNode(hasText("Kinder",substring=false) and isSelected()).assertIsDisplayed()
+            captureProfile("guardian-de-light-finance-second-child")
+            click("Geltungsbereich")
+            click("Alle meine Kinder")
+            compose.waitUntil(30_000){
+                compose.onAllNodes(hasTestTag("finance-outstanding") and hasText("70,00",substring=true)).fetchSemanticsNodes().size==1 &&
+                    compose.onAllNodes(partialRow).fetchSemanticsNodes().size==1 &&
+                    compose.onAllNodes(secondRow).fetchSemanticsNodes().size==1
+            }
             compose.onNode(partialRow).performScrollTo().assertIsDisplayed().performClick()
             compose.waitUntil(30_000){guardianNav.page==WorkspacePage.Invoices(id=invoiceId)}
             waitForText("Teilbezahlt")
@@ -712,13 +740,16 @@ class AuthenticatedJourneyTest {
 
             // The unrelated guardian receives neither document, even with IDs.
             instrumentation.runOnMainSync{receiptId.value=null;showInvoice.value=false}
-            signIn("guardian-other",Persona.Guardian)
-            runBlocking{
-                denied(404){model.schoolRequest(invoicePath)}
-                denied(404){model.schoolRequest("/finance/receipts/$storedId")}
-                denied(404){model.schoolRequest("/finance/receipts/$payerReceiptId")}
+            for(principal in listOf("guardian-other","guardian-de")){
+                signIn(principal,Persona.Guardian)
+                runBlocking{
+                    denied(404){model.schoolRequest(invoicePath)}
+                    denied(404){model.schoolRequest("/finance/invoices/$secondId")}
+                    denied(404){model.schoolRequest("/finance/receipts/$storedId")}
+                    denied(404){model.schoolRequest("/finance/receipts/$payerReceiptId")}
+                }
+                signOut()
             }
-            signOut()
         }catch(failure:Throwable){
             // Preserve the original failure location even if Activity teardown
             // later encounters a Compose runtime exception. No fixture values.
