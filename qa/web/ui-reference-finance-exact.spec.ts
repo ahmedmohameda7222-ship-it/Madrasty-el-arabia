@@ -131,7 +131,7 @@ test("approved finance arithmetic uses actual issued invoices and applied receip
         for(const state of ["Bezahlt","Storniert"]){
           await select("Status",state);
           await assertRows([]);
-          await expect(page.getByText("Keine Rechnungen für diese Auswahl.",{exact:true})).toBeVisible();
+          await expect(page.getByText("Hier erscheinen die Rechnungen Ihrer Kinder, sobald sie ausgestellt sind.",{exact:true})).toBeVisible();
         }
         await select("Status","Alle");
         await assertRows([partial.id,open.id]);
