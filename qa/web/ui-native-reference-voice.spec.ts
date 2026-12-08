@@ -74,6 +74,17 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
       await page.evaluate(()=>{
         const state={opened:0,stopped:0};
         const trace:string[]=[];
+        // Retain every acquired track and observe native stop through the interface,
+        // not an expando on a potentially recreated WebKit DOM wrapper.
+        const acquired=new Map<string,MediaStreamTrack>();
+        const releaseSource=new Map<string,()=>void>();
+        const nativeStop=MediaStreamTrack.prototype.stop;
+        MediaStreamTrack.prototype.stop=function(){
+          nativeStop.call(this);
+          const release=releaseSource.get(this.id);
+          if(release){releaseSource.delete(this.id);state.stopped++;release();}
+        };
+        Object.defineProperty(window,"__qaVoiceTracks",{value:acquired,configurable:true});
         let sourceClosing:Promise<void>=Promise.resolve();
         Object.defineProperty(window,"__qaVoiceTrace",{value:trace,configurable:true});
         const note=(stage:string,problem:unknown)=>trace.push(stage+":"+(problem instanceof Error?problem.name+" "+problem.message:String(problem)));
@@ -90,7 +101,8 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
           oscillator.frequency.value=440;gain.gain.value=.18;
           oscillator.connect(gain).connect(sink);oscillator.start();await source.resume();state.opened++;
           for(const track of sink.stream.getTracks()){
-            const stop=track.stop.bind(track);track.stop=()=>{stop();state.stopped++;oscillator.stop();sourceClosing=source.close().then(()=>{trace.push("controlled source closed");},problem=>note("controlled source close",problem));};
+            acquired.set(track.id,track);
+            releaseSource.set(track.id,()=>{trace.push("controlled track stopped:"+track.readyState);oscillator.stop();sourceClosing=source.close().then(()=>{trace.push("controlled source closed");},problem=>note("controlled source close",problem));});
           }
           trace.push("controlled microphone opened");return sink.stream;
           }catch(problem){note("controlled microphone",problem);throw problem;}
@@ -139,7 +151,19 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
       await recorder.getByRole("button",{name:"Aufnahme verwerfen",exact:true}).click();
       await expect(mic).toBeEnabled();
       await expect(composer.locator("textarea")).toBeVisible();
-      await expect.poll(()=>page.evaluate(()=>Reflect.get(window,"__qaControlledMic"))).toEqual({opened:1,stopped:1});
+      const assertReleased=async(count:number)=>{
+        try{
+          await expect.poll(()=>page.evaluate(()=>({
+            ...Reflect.get(window,"__qaControlledMic"),
+            states:Array.from((Reflect.get(window,"__qaVoiceTracks") as Map<string,MediaStreamTrack>).values(),track=>track.readyState)
+          }))).toEqual({opened:count,stopped:count,states:Array(count).fill("ended")});
+          await page.evaluate(()=>Reflect.get(window,"__qaVoiceSourceClosed")());
+        }catch(problem){
+          console.error("VOICE_RELEASE_DIAGNOSTICS",await page.evaluate(()=>({trace:Reflect.get(window,"__qaVoiceTrace"),state:Reflect.get(window,"__qaControlledMic"),tracks:Array.from((Reflect.get(window,"__qaVoiceTracks") as Map<string,MediaStreamTrack>).values(),track=>({state:track.readyState,enabled:track.enabled}))})));
+          throw problem;
+        }
+      };
+      await assertReleased(1);
       if(httpsDelivery&&recipientToken){
         const prior=chatMessage.array().parse((await fixtureApi(apiSchool,root+"/messages?mediaOnly=true&limit=100",{token,persona:"guardian"})).payload.data);
         await page.evaluate(()=>Reflect.get(window,"__qaVoiceSourceClosed")());
@@ -167,7 +191,7 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
         expect(media.contentType).toBe("audio/wav");
         expect(media.durationMs).toBeGreaterThan(0);
         expect(media.bytes).toBe(sentPcm.size);
-        await expect.poll(()=>page.evaluate(()=>Reflect.get(window,"__qaControlledMic"))).toEqual({opened:2,stopped:2});
+        await assertReleased(2);
         const receiver=await browser.newContext({...devices["iPhone 13"],viewport:{width:393,height:852},deviceScaleFactor:1,baseURL:origin,colorScheme:"dark"});
         try{
           const received=await receiver.newPage();
