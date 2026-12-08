@@ -305,7 +305,7 @@ test("exam announcement, reschedule and reminder follow the current announced re
 test("exam results and evaluation notify only on actual publication and correction",()=>scenario(async(school,{offering,ids})=>{
   const teacher=await school.bearer("teacher","teacher"),parent=await school.bearer("guardian-ar","guardian");
   const exam=(await fixtureApi(school,"/academics/exams",command(teacher,"teacher","POST",{
-    offeringId:offering.offeringId,date:clock.day,kind:"written",title:"QA result notification",maxScore:10,
+    offeringId:offering.offeringId,date:clock.day,time:null,kind:"written",title:"QA result notification",maxScore:10,
   },201))).payload.data;
   const path="/academics/exams/"+exam.id;
   const published=(await fixtureApi(school,path+"/announce",command(teacher,"teacher","POST",{revision:exam.revision,date:clock.day}))).payload.data;
@@ -327,16 +327,16 @@ test("exam results and evaluation notify only on actual publication and correcti
   await absent(school,"guardian-other",exam.id);
   const content={title:"QA private evaluation",strengths:"QA confidential strengths",improvements:"",participation:4,understanding:4,preparation:3};
   const evaluation=(await fixtureApi(school,"/academics/evaluations",command(teacher,"teacher","POST",{
-    ...content,offeringId:offering.offeringId,studentId:ids.ahmed,periodStart:clock.startsOn,periodEnd:clock.day,
+    ...content,offeringId:offering.offeringId,studentId:ids.omar,periodStart:clock.startsOn,periodEnd:clock.day,
   },201))).payload.data;
   const ep="/academics/evaluations/"+evaluation.id;
   assert.equal((await school.notificationSourceEvidence("guardian-ar",evaluation.id)).events.length,0);
   const pub=(await fixtureApi(school,ep+"/publish",command(teacher,"teacher","POST",{revision:evaluation.revision}))).payload.data;
   await project(school,"guardian-ar",evaluation.id,"result.published");
-  const en=await visible(school,"guardian-ar",parent,evaluation.id,"result_published","evaluation",ids.ahmed);
+  const en=await visible(school,"guardian-ar",parent,evaluation.id,"result_published","evaluation",ids.omar);
   assert.ok(!JSON.stringify((await fixtureApi(school,"/notifications/"+en,{token:parent})).payload.data).includes(content.strengths));
   await fixtureApi(school,ep+"/correct",command(teacher,"teacher","POST",{revision:pub.revision,changes:{...content,participation:5},reason:"QA correction"}));
   await project(school,"guardian-ar",evaluation.id,"result.published");
-  await visible(school,"guardian-ar",parent,evaluation.id,"result_corrected","evaluation",ids.ahmed);
+  await visible(school,"guardian-ar",parent,evaluation.id,"result_corrected","evaluation",ids.omar);
   await absent(school,"guardian-other",evaluation.id);
 }));
