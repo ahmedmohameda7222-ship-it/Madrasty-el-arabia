@@ -362,14 +362,18 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
     {cursor&&<button type="button" className="plain-button" onClick={()=>void older()} disabled={paging}>{text.older}</button>}
     {failure&&<p role="alert">{failure}</p>}
     {!rows.length&&<p className="comms-empty-thread" role="status">{term?(locale==="ar"?"لا توجد رسائل مطابقة":"Keine passenden Nachrichten"):(locale==="ar"?"لا توجد رسائل بعد":"Noch keine Nachrichten")}</p> }
-    <ol className="comms-timeline">{rows.map((original,index)=>{const pending=Object.prototype.hasOwnProperty.call(optimistic,original.id);const message=pending?{...original,reactions:projectReaction(original.reactions,optimistic[original.id]??null)}:original;const date=new Date(message.createdAt);const newDay=index===0||new Date(rows[index-1]!.createdAt).toDateString()!==date.toDateString();return <Fragment key={message.id}>{newDay&&<li className="comms-day-divider">{date.toLocaleDateString(locale==="ar"?"ar":"de-DE",{day:"numeric",month:"long",year:"numeric"})}</li>}<li id={`message-${message.id}`} tabIndex={-1} data-own={message.own} data-highlight={highlight===message.id} className="comms-message">
+    <ol className="comms-timeline">{rows.map((original,index)=>{const pending=Object.prototype.hasOwnProperty.call(optimistic,original.id);const message=pending?{...original,reactions:projectReaction(original.reactions,optimistic[original.id]??null)}:original;const date=new Date(message.createdAt);const stamp=date.toLocaleTimeString(locale==="ar"?"ar":"de-DE",{hour:"2-digit",minute:"2-digit"});const status=message.own?(message.counterpartRead?text.seen:text.sent):"";const newDay=index===0||new Date(rows[index-1]!.createdAt).toDateString()!==date.toDateString();return <Fragment key={message.id}>{newDay&&<li className="comms-day-divider">{date.toLocaleDateString(locale==="ar"?"ar":"de-DE",{day:"numeric",month:"long",year:"numeric"})}</li>}<li id={`message-${message.id}`} tabIndex={-1} data-own={message.own} data-highlight={highlight===message.id} className="comms-message">
       {!message.own&&(thread.kind!=="direct"||message.source==="system")&&<strong className="comms-message-author"><bdi>{message.authorName??text.school}</bdi></strong>}
       {message.reply&&<button type="button" className="plain-button" aria-label={text.target} onClick={()=>{
         if(message.reply)void jump(message.reply);
       }}><bdi>{message.reply.authorName??text.school}</bdi>{message.reply.preview&&<> · <bdi>{message.reply.preview}</bdi></>}</button>}
       {message.body&&<p dir="auto" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}
         onPointerDown={beginPress} onPointerMove={movePress} onPointerUp={event=>{const origin=swipe.current;swipe.current=null;cancelPress();if(origin?.pointerId===event.pointerId&&thread.canReply&&message.replyable){const dx=event.clientX-origin.x,dy=event.clientY-origin.y;if(Math.abs(dx)>=64&&Math.abs(dx)>Math.abs(dy)*1.5)reply(message);}}} onPointerCancel={()=>{swipe.current=null;cancelPress();}} onPointerLeave={()=>{swipe.current=null;cancelPress();}}
-        onContextMenu={(event)=>{if(press.current)event.preventDefault();}}>{message.body}</p>}
+        onContextMenu={(event)=>{
+          event.preventDefault();cancelPress();swipe.current=null;
+          const actions=event.currentTarget.closest(".comms-message")?.querySelector<HTMLDetailsElement>(".comms-message-actions");
+          if(actions){pauseFollow();actions.open=true;}
+        }}>{message.body}</p>}
       {message.attachments.map((file)=><PrivateChatMedia key={file.id} locale={locale} kind={file.kind} durationMs={file.durationMs}
         path={`/api/v1/threads/${thread.id}/media/${file.id}`}/>)}
       {message.source==="human"&&!message.body&&!message.attachments.length&&<p>{reportCopy[locale].removed}</p>}
@@ -377,8 +381,8 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
         {message.reactions.map((entry)=><button type="button" className="comms-reaction-chip" key={entry.emoji} aria-pressed={entry.mine} disabled={pending}
           onClick={()=>void react(message,entry.emoji)}>{entry.emoji} {entry.count}</button>)}
       </div>}
-      <div className="comms-message-footer"><small className="comms-message-time"><bdi>{new Date(message.createdAt).toLocaleTimeString(locale==="ar"?"ar":"de-DE",{hour:"2-digit",minute:"2-digit"})}</bdi>{message.own&&<> · {message.counterpartRead?text.seen:text.sent}</>}</small>
-      <details className="comms-message-actions" onToggle={(event)=>{const details=event.currentTarget;if(event.target!==details||!details.open)return;pauseFollow();requestAnimationFrame(()=>{if(details.isConnected&&details.open)details.scrollIntoView({block:"nearest",inline:"nearest"});});}}><summary onClick={pauseFollow} aria-label={locale==="ar"?"إجراءات الرسالة":"Nachrichtenoptionen"}>⋯</summary>
+      <div className="comms-message-footer">
+      <details className="comms-message-actions" onToggle={(event)=>{const details=event.currentTarget;if(event.target!==details||!details.open)return;pauseFollow();requestAnimationFrame(()=>{if(details.isConnected&&details.open)details.scrollIntoView({block:"nearest",inline:"nearest"});});}}><summary onClick={pauseFollow} aria-label={[locale==="ar"?"إجراءات الرسالة":"Nachrichtenoptionen",stamp,status].filter(Boolean).join(" · ")}><small className="comms-message-time"><bdi>{stamp}</bdi>{status&&<> · {status}</>}</small></summary>
       <div className="header-actions">
         {thread.canReply&&message.replyable&&<button type="button" className="plain-button" onClick={()=>reply(message)}>{text.reply}</button>}
         {message.body&&<button type="button" className="plain-button" onClick={()=>void copyBody(message)}>{locale==="ar"?"نسخ النص":"Text kopieren"}</button>}
