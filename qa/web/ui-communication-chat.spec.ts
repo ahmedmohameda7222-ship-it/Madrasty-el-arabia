@@ -49,6 +49,15 @@ test("direct chat presents sent and received bubbles and compact actions", async
     const layout=await footer.evaluate(el=>{const stamp=el.querySelector(".comms-message-time")!.getBoundingClientRect(),actions=el.querySelector("summary")!.getBoundingClientRect();return {gap:Math.abs(stamp.y+stamp.height/2-actions.y-actions.height/2),target:actions.height};});
     expect(layout.gap,"timestamp and actions share the same compact row").toBeLessThanOrEqual(8);
     expect(layout.target).toBeGreaterThanOrEqual(44);
+    const timestamp=footer.locator(".comms-message-actions>summary");
+    await expect(timestamp).not.toContainText("⋯");
+    await expect(timestamp).toHaveAccessibleName(/Nachrichtenoptionen · /);
+    await timestamp.focus();
+    await timestamp.press("Enter");
+    await expect(footer.locator(".comms-message-actions")).toHaveAttribute("open","");
+    await expect(footer.getByRole("button",{name:"Text kopieren"})).toBeVisible();
+    await timestamp.press("Enter");
+    await expect(footer.locator(".comms-message-actions")).not.toHaveAttribute("open","");
     await expect(page.locator(".comms-composer textarea")).toBeVisible();
     await expect(page.locator(".school-nav")).toBeHidden();
     await expect(page.locator(".school-header").getByRole("link",{name:"Profil",exact:true})).toBeVisible();
@@ -303,6 +312,11 @@ test("a touch long press exposes message actions and copies the actual message t
     await message.dispatchEvent("pointerup",{pointerType:"touch",pointerId:1,isPrimary:true,button:0});
     await bubble.getByRole("button",{name:"Text kopieren"}).click();
     await expect(page.locator("html")).toHaveAttribute("data-qa-copied",body);
+    await actions.locator(":scope > summary").click();
+    await expect(actions).not.toHaveAttribute("open","");
+    await message.dispatchEvent("contextmenu",{button:2});
+    await expect(actions).toHaveAttribute("open","");
+    await expect(bubble.getByRole("button",{name:"Text kopieren"})).toBeVisible();
   }finally{await school.close();}
 });
 
