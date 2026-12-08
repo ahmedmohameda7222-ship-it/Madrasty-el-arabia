@@ -15,6 +15,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -141,7 +142,12 @@ internal fun ParentInvoiceRow(item:JSONObject,onClick:()->Unit){
     }
     fun amount(key:String)=isolate(money.format(java.math.BigDecimal(financePlainAmount(item.getLong(key),currency))))
     val reference=isolate(period)+" · "+isolate(item.getString("invoiceNumber"))
-    PolishRow(title=isolate(item.getString("studentName")),subtitle=reference+"\n"+stringResource(R.string.fee_total)+" · "+amount("totalMinor")+" · "+stringResource(status)+(if(state=="partial")"\n"+stringResource(R.string.fee_balance)+" · "+amount("balanceMinor") else ""),onClick=onClick)
+    PolishRow(title=isolate(item.getString("studentName")),subtitle=reference+"\n"+stringResource(status),trailing={
+        Column(Modifier.widthIn(max=120.dp),horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(3.dp)){
+            Text(amount("totalMinor"),modifier=Modifier.testTag("payer-invoice-total"),style=MaterialTheme.typography.titleSmall,textAlign=TextAlign.End)
+            if(state=="partial")Text(stringResource(R.string.parent_finance_open)+" · "+amount("balanceMinor"),modifier=Modifier.testTag("payer-invoice-remainder"),style=MaterialTheme.typography.labelSmall,textAlign=TextAlign.End)
+        }
+    },onClick=onClick)
 }
 
 @Composable
@@ -156,7 +162,7 @@ internal fun FinanceMonthPicker(value:String,onChange:(String)->Unit){
     var year by remember{mutableStateOf(selected?.year?:YearMonth.now().year)}
     OutlinedButton(onClick={year=selected?.year?:YearMonth.now().year;open=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("finance-month-open")){
         Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.Start){
-            Text(stringResource(R.string.fee_month),style=MaterialTheme.typography.labelLarge)
+            Text(chooseLabel,style=MaterialTheme.typography.labelLarge)
             Text(selected?.format(DateTimeFormatter.ofPattern("LLLL yyyy",locale))?:allMonthsLabel)
         }
     }
