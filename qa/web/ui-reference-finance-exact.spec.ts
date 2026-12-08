@@ -68,12 +68,12 @@ test("approved finance arithmetic uses actual issued invoices and applied receip
       const ctx=await browser.newContext({...devices["iPhone 13"],viewport:{width:393,height:852},deviceScaleFactor:1,baseURL:localOrigin,locale:"de-DE",colorScheme});
       try{
         await ctx.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:payer,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
-        const page=await ctx.newPage();
+        let page=await ctx.newPage();
         await page.goto("/de/school/more/finance-reports");
         await expect(page.getByText("70,00 €",{exact:true})).toBeVisible({timeout:30000});
         await expect(page.getByText("90,00 €",{exact:true})).toBeVisible();
         await expect(page.getByText("20,00 €",{exact:true})).toBeVisible();
-        const preview=page.locator("[data-parent-open-invoices]");
+        let preview=page.locator("[data-parent-open-invoices]");
         await expect(preview.locator("[data-invoice-id]")).toHaveCount(2);
         await expect(page.locator(".school-nav [aria-current=page]")).toHaveText("Kinder");
         await page.screenshot({path:info.outputPath("finance-exact-de-"+colorScheme+"-393.png"),animations:"disabled"});
@@ -82,7 +82,12 @@ test("approved finance arithmetic uses actual issued invoices and applied receip
         await expect(page.locator('[data-invoice-section="balance"] strong')).toHaveText("25,00 €");
         await expect(page.locator('[data-invoice-section="positions"] dl>div')).toHaveCount(4);
         await page.screenshot({path:info.outputPath("invoice-exact-de-"+colorScheme+"-393.png"),animations:"disabled"});
-        // Preserve the academic child context while independently filtering payer invoices.
+        // Independently entered Kinder journey: close the invoice document so
+        // a pending Next dev reload cannot interrupt the new document navigation.
+        // Keep the same authenticated context, fixture and appearance.
+        await page.close();
+        page=await ctx.newPage();
+        preview=page.locator("[data-parent-open-invoices]");
         await page.goto("/de/school/children?child="+ids.ahmed);
         await expect(page.locator(".guardian-child-identity h2")).toBeVisible({timeout:30000});
         const entry=page.locator("#child-action-finance-reports");
