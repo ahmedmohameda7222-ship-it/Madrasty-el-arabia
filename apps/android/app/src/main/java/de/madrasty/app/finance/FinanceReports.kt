@@ -69,6 +69,7 @@ internal fun FinanceReports(
         if(!staff){
             ParentFinanceTabs(true){(switchInvoices?:openInvoices)(filters.student,filters.period.ifBlank{null})}
             FinanceMonthPicker(filters.period){value->draft=draft.copy(period=value);filters=draft;version++}
+            FinanceScopePicker(model,filters.student){student->draft=draft.copy(student=student);filters=draft;version++}
         }
         if(staff && openBilling!=null){
             val billing=academicRead("/finance/automatic-billing",version){model.financeObject(it)}
@@ -79,7 +80,7 @@ internal fun FinanceReports(
         }
         AsyncSurface(read) { data ->
             if (data.getString("scope") == "payer") {
-                FinancePayerSummary(data.financeRows("totals")) { (switchInvoices?:openInvoices)(filters.student, filters.period.ifBlank { null }) }
+                FinancePayerSummary(data.financeRows("totals"))
                 Text(stringResource(R.string.finance_recent_open),style=MaterialTheme.typography.titleMedium)
                 val previewPath="/finance/invoices?limit=3&state=open"+(filters.student?.let{"&studentId="+Uri.encode(it)}?:"")+(filters.period.takeIf(::validBillingMonth)?.let{"&period="+Uri.encode(it)}?:"")
                 val preview=academicRead(previewPath,version+model.attendanceNetworkRevision){model.records(it)}
@@ -90,6 +91,7 @@ internal fun FinanceReports(
                         ParentInvoiceRow(item){val id=item.getString("id");if(openPreviewInvoice!=null)openPreviewInvoice(id,filters.student,filters.period.ifBlank{null})else openInvoice(id)}
                     }}
                 }
+                TextButton(onClick={ (switchInvoices?:openInvoices)(filters.student, filters.period.ifBlank{null}) }){Text(stringResource(R.string.finance_my_invoices))}
                 var showHistory by remember { mutableStateOf(false) }
                 TextButton(onClick = { showHistory = !showHistory }) { Text(stringResource(R.string.finance_invoice_history)) }
                 if (showHistory) {
@@ -99,7 +101,6 @@ internal fun FinanceReports(
                         for (row in rows) ReportLine(row, openInvoice, openReceipt, null)
                     }
                 }
-                if (filters.student != null) TextButton(onClick = { filters = filters.copy(student = null); draft = filters; version++ }) { Text(stringResource(R.string.finance_my_children)) }
                 return@AsyncSurface
             }
             TextButton(onClick = { showFilters = !showFilters }) { Text(stringResource(R.string.finance_filters)) }

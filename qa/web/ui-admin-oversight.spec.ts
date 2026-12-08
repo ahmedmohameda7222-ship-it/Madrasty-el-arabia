@@ -18,6 +18,14 @@ test("Admin sees class list first, then a read-only class dashboard and student 
   await school.seed();
   const admin=await school.bearer("admin","admin");
   const {apple,ids}=await setUpCalendar(school,admin);
+  // The recorded failing browser reached the correct student URL but was still
+  // loading. In dev only, isolate cold route compilation with a real authorized
+  // API request; the actual browser must still fetch and render the profile.
+  if(!performanceProduction){
+   const started=performance.now();
+   await fixtureApi(school,`/school/monitor/classes/${apple.id}/students/${ids.ahmed}`,{token:admin,persona:"admin"});
+   console.log("Admin student route dev compile/read ms",Math.round(performance.now()-started));
+  }
   await signInAdmin(context,admin);
   await page.goto("/de/school/more/oversight");
   await expect(page.getByRole("heading",{name:"Klassen",exact:true})).toBeVisible();
@@ -27,8 +35,20 @@ test("Admin sees class list first, then a read-only class dashboard and student 
   await expect(page.getByText("Nur ansehen")).toBeVisible();
   await expect(page.getByRole("button",{name:"Prüfung hinzufügen"})).toHaveCount(0);
   await page.getByRole("button",{name:"Schüler",exact:true}).click();
+  const studentReads:string[]=[];
+  const started=performance.now();
+  const record=(url:string,event:string)=>{
+   const path=new URL(url).pathname;
+   if(/\/api\/v1\/school\/monitor\/classes\/[^/]+\/students\/[^/]+$/.test(path))
+    studentReads.push(Math.round(performance.now()-started)+"ms "+event);
+  };
+  page.on("request",request=>record(request.url(),"request"));
+  page.on("response",response=>record(response.url(),"response "+response.status()));
+  page.on("requestfailed",request=>record(request.url(),"failed "+request.failure()?.errorText));
   await page.getByRole("button",{name:"Schülerprofil ansehen"}).first().click();
-  await expect(page.getByRole("heading",{name:"Schülerprofil",exact:true})).toBeVisible();
+  try{
+   await expect(page.getByRole("heading",{name:"Schülerprofil",exact:true})).toBeVisible();
+  }finally{console.log("Admin student profile browser lifecycle",studentReads);}
   await expect(page.getByText("Noch kein veröffentlichtes Ergebnis").first()).toBeVisible();
   await page.getByRole("button",{name:"Zurück zur Klasse"}).click();
   await expect(page.getByRole("heading",{name:"Klassenübersicht",exact:true})).toBeVisible();

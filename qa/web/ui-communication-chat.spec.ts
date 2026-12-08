@@ -8,7 +8,7 @@ import { fixtureApi } from "../support/api";
 import { fixtureEmail, localOrigin } from "../support/target";
 
 test("direct chat presents sent and received bubbles and compact actions", async ({page})=>{
-  test.setTimeout(90000);
+  test.setTimeout(120000);
   const school=schoolFixtures();
   try {
     await school.seed();
@@ -49,9 +49,18 @@ test("direct chat presents sent and received bubbles and compact actions", async
     const layout=await footer.evaluate(el=>{const stamp=el.querySelector(".comms-message-time")!.getBoundingClientRect(),actions=el.querySelector("summary")!.getBoundingClientRect();return {gap:Math.abs(stamp.y+stamp.height/2-actions.y-actions.height/2),target:actions.height};});
     expect(layout.gap,"timestamp and actions share the same compact row").toBeLessThanOrEqual(8);
     expect(layout.target).toBeGreaterThanOrEqual(44);
+    const timestamp=footer.locator(".comms-message-actions>summary");
+    await expect(timestamp).not.toContainText("⋯");
+    await expect(timestamp).toHaveAccessibleName(/Nachrichtenoptionen · /);
+    await timestamp.focus();
+    await timestamp.press("Enter");
+    await expect(footer.locator(".comms-message-actions")).toHaveAttribute("open","");
+    await expect(footer.getByRole("button",{name:"Text kopieren"})).toBeVisible();
+    await timestamp.press("Enter");
+    await expect(footer.locator(".comms-message-actions")).not.toHaveAttribute("open","");
     await expect(page.locator(".comms-composer textarea")).toBeVisible();
     await expect(page.locator(".school-nav")).toBeHidden();
-    await expect(page.locator(".school-header").getByRole("link",{name:"Profil",exact:true})).toBeVisible();
+    await expect(page.locator(".school-header")).toBeHidden();
     await expect(page.locator(".school-header").getByRole("button",{name:"App-Einstellungen",exact:true})).toHaveCount(0);
     const area=page.locator(".comms-message-area");
     const composer=page.locator(".comms-composer");
@@ -75,6 +84,9 @@ test("direct chat presents sent and received bubbles and compact actions", async
     await optionsTrigger.click();
     const optionsSheet=page.getByRole("dialog",{name:"Chat-Optionen",exact:true});
     await expect(optionsSheet).toBeVisible();
+    const profileEntry=optionsSheet.getByRole("link",{name:"Profil",exact:true});
+    await expect(profileEntry).toBeVisible();
+    expect(new URL((await profileEntry.getAttribute("href"))!,localOrigin).searchParams.get("returnTo")).toBe("/de/school/messages?thread="+thread);
     expect((await area.boundingBox())!.height).toBe(beforeOptions);
     await optionsSheet.getByRole("button",{name:"Geteilte Medien",exact:true}).click();
     const gallery=page.getByRole("dialog",{name:"Geteilte Medien"});
@@ -95,6 +107,39 @@ test("direct chat presents sent and received bubbles and compact actions", async
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
     mkdirSync("qa-artifacts/ui-after",{recursive:true});
     await page.screenshot({path:"qa-artifacts/ui-after/communication-chat-de-390.png",animations:"disabled"});
+    // Archive via the actual UI, then open the authorized archived row and
+    // verify Profile preserves the caller, including the archive context.
+    await optionsTrigger.click();
+    const archivedWrite=page.waitForResponse(response=>new URL(response.url()).pathname.endsWith("/threads/"+thread+"/state")&&response.request().method()==="PATCH"&&response.ok());
+    await optionsSheet.getByRole("button",{name:"Für mich archivieren",exact:true}).click();
+    await archivedWrite;
+    await expect(optionsSheet.getByRole("button",{name:"In Unterhaltungen zurückholen",exact:true})).toBeVisible();
+    await optionsSheet.getByRole("button",{name:"Schließen",exact:true}).click();
+    await page.locator(".comms-thread-toolbar a.comms-icon-button").click();
+    const archive=page.getByRole("button",{name:"Archiviert",exact:true});
+    await expect(archive).toBeVisible();
+    await archive.click();
+    await expect(archive).toHaveAttribute("aria-pressed","true");
+    await expect(row).toBeVisible({timeout:20000});
+    await row.click();
+    await expect.poll(()=>new URL(page.url()).searchParams.get("thread")).toBe(thread);
+    const caller=new URL(page.url()).pathname+new URL(page.url()).search;
+    expect(new URL(page.url()).searchParams.get("archived")).toBe("1");
+    await optionsTrigger.click();
+    const archivedProfile=optionsSheet.getByRole("link",{name:"Profil",exact:true});
+    await expect(archivedProfile).toBeVisible();
+    expect(new URL((await archivedProfile.getAttribute("href"))!,localOrigin).searchParams.get("returnTo")).toBe(caller);
+    await archivedProfile.click();
+    await expect(page).toHaveURL(url=>url.pathname==="/de/account/profile",{timeout:30000});
+    const back=page.locator(".school-header-context .more-back-link:visible, .school-content > .more-back-link:visible, .shell-context-back .more-back-link:visible");
+    await expect(back).toHaveCount(1);
+    await expect(back).toHaveAttribute("href",caller);
+    await back.click();
+    await expect(page).toHaveURL(new URL(caller,localOrigin).href,{timeout:30000});
+    await expect(page.locator(".comms-message[data-own=false]").filter({hasText:"Guten Tag"})).toBeVisible();
+    await page.locator(".comms-thread-toolbar a.comms-icon-button").click();
+    await expect(archive).toHaveAttribute("aria-pressed","true");
+    await expect(row).toBeVisible({timeout:20000});
   }finally{await school.close();}
 });
 
@@ -303,6 +348,11 @@ test("a touch long press exposes message actions and copies the actual message t
     await message.dispatchEvent("pointerup",{pointerType:"touch",pointerId:1,isPrimary:true,button:0});
     await bubble.getByRole("button",{name:"Text kopieren"}).click();
     await expect(page.locator("html")).toHaveAttribute("data-qa-copied",body);
+    await actions.locator(":scope > summary").click();
+    await expect(actions).not.toHaveAttribute("open","");
+    await message.dispatchEvent("contextmenu",{button:2});
+    await expect(actions).toHaveAttribute("open","");
+    await expect(bubble.getByRole("button",{name:"Text kopieren"})).toBeVisible();
   }finally{await school.close();}
 });
 
@@ -403,8 +453,10 @@ test("mobile chat composer keeps media actions collapsed until requested",async(
       expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
       console.info("Composer scenario",scenario.locale,"profile return");
       const threadPath="/"+scenario.locale+"/school/messages?thread="+thread;
-      const profileEntry=page.locator(".school-header .account-profile-action");
-      await expect(profileEntry).toHaveCount(1);
+      await expect(page.locator(".school-header")).toBeHidden();
+      await page.locator(".comms-thread-options-trigger").click();
+      const profileEntry=page.locator(".comms-chat-options .comms-profile-menu-action");
+      await expect(profileEntry).toBeVisible();
       expect(new URL((await profileEntry.getAttribute("href"))!,localOrigin).searchParams.get("returnTo")).toBe(threadPath);
       await page.evaluate(()=>Object.defineProperty(window,"__qaProfileDraftDocument",{value:"same-document",configurable:true}));
       await profileEntry.click();

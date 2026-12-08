@@ -3,6 +3,7 @@
 import css from "./FinanceWorkspace.module.css";
 import {FinanceDateField,financeDate} from "./FinanceDateField";
 import {ParentFinanceTabs} from "./FinanceNavigation";
+import {ParentFinanceFilters} from "./ParentFinanceFilters";
 import {useSearchParams} from "next/navigation";
 
 import Link from "next/link";
@@ -21,9 +22,10 @@ import {TransferDetails} from "./TransferDetails";
 import {receiptCopy} from "./receipt-ui";
 
 const rows=invoiceSummary.array();
-export function InvoiceDetails({locale,invoice,student,period,canPost,canIssue=false,staff=true,initialState,initialQuery=""}:{locale:Locale;staff?:boolean;invoice?:string;student?:string;period?:string;canPost:boolean;canIssue?:boolean;initialState?:string;initialQuery?:string}){
+export function InvoiceDetails({locale,invoice,student:initialStudent,period,canPost,canIssue=false,staff=true,initialState,initialQuery=""}:{locale:Locale;staff?:boolean;invoice?:string;student?:string;period?:string;canPost:boolean;canIssue?:boolean;initialState?:string;initialQuery?:string}){
   const text=billingCopy[locale],root=`/${locale}/school/more/invoices`;
   const [month,setMonth]=useState(period??""),[state,setState]=useState<string>(initialState==="open"||invoiceState.safeParse(initialState).success?initialState??"":""),[query,setQuery]=useState(initialQuery.slice(0,100)),[search,setSearch]=useState(initialQuery.slice(0,100));
+  const [student,setStudent]=useState(initialStudent);
   const valid=billingMonth.safeParse(month),filter=invoiceState.safeParse(state);
   const route=useSearchParams();
   const params=new URLSearchParams();
@@ -56,6 +58,7 @@ export function InvoiceDetails({locale,invoice,student,period,canPost,canIssue=f
     {!staff&&!invoice&&<ParentFinanceTabs locale={locale} section="invoices" student={student} period={valid.data}/>}
     {invoice?<>{staff&&<Link className="plain-button" href={listHref}>{text.back}</Link>}
       <TimetableRead locale={locale} result={details}>{(item)=><div className={css.invoiceDetail}>
+        {!staff?<GuardianInvoiceDocument locale={locale} item={item}/>:<>
         <p className={css.secondary}>{text[item.kind]} · <bdi>{financeDate(item.period,locale,"month")}</bdi></p>
         <div className={css.invoiceBalance}>
           <small>{text.balance}</small>
@@ -82,13 +85,14 @@ export function InvoiceDetails({locale,invoice,student,period,canPost,canIssue=f
         {item.paymentInstructions&&(staff||item.balanceMinor>0&&item.state!=="cancelled")&&(staff?<details className={css.disclosure}><summary>{locale==="ar"?"بيانات التحويل الحالية":"Aktuelle Überweisungsdaten"}</summary><TransferDetails locale={locale} details={item.paymentInstructions} showTitle={false} guidance={false}/></details>:<TransferDetails locale={locale} details={item.paymentInstructions}/>)}
         {staff&&item.issueInstructions&&<details className={css.disclosure}><summary>{text.issueSnapshot}</summary><TransferDetails locale={locale} details={item.issueInstructions} showTitle={false} guidance={false}/></details>}
         {!item.paymentInstructions&&item.balanceMinor>0&&item.state!=="cancelled"&&<p className={css.secondary}>{locale==="ar"?"السداد نقدًا لدى المدرسة":"Barzahlung bei der Schule"}</p>}
+        </>}
         {item.receiptIds.length>0&&<ul className={css.recordList}>{item.receiptIds.map((id,index)=><li key={id}>
           <Link className={css.recordRow} href={`/${locale}/school/more/receipts?receipt=${id}&invoice=${item.id}${suffix}`}><span>{receiptCopy[locale].open} {index+1}</span><span className={css.chevron} aria-hidden="true"/></Link>
         </li>)}</ul>}
         {staff&&canIssue&&item.correction&&<InvoiceCorrection key={item.id+":"+item.revision} locale={locale} item={item} root={root} suffix={suffix} refresh={()=>setRevision(n=>n+1)}/>}
         {item.canInquire&&<StartConversation locale={locale} label={text.ask} target={{kind:"office",id:"accounts"}}
           context={{kind:"invoice",id:item.id}}/>}
-        <ConfirmedAt locale={locale} value={item.issuedAt}/>
+        {staff&&<ConfirmedAt locale={locale} value={item.issuedAt}/>}
       </div>}</TimetableRead>
     </>:<>
       {canIssue&&<Link className="primary-button" href={`/${locale}/school/more/issue-invoices${valid.success?"?period="+valid.data:""}`}>{locale==="ar"?"+ إنشاء فاتورة":"+ Rechnung erstellen"}</Link>}
@@ -101,10 +105,7 @@ export function InvoiceDetails({locale,invoice,student,period,canPost,canIssue=f
         <label>{text.status}<select value={state} onChange={(event)=>setState(event.target.value)}>
           <option value="">{text.allStates}</option><option value="open">{locale==="ar"?"غير مدفوعة بالكامل":"Offene Rechnungen"}</option>{invoiceState.options.map((key)=><option value={key} key={key}>{text[key]}</option>)}
         </select></label>
-      </div></details></div>:<div className={css.panel}>
-        <FinanceDateField locale={locale} label={text.period} type="month" value={month} onChange={event=>setMonth(event.target.value)}/>
-        <label>{text.status}<select value={state} onChange={event=>setState(event.target.value)}><option value="">{locale==="ar"?"الكل":"Alle"}</option><option value="open">{locale==="ar"?"مستحقة":"Offen"}</option><option value="paid">{text.paid}</option><option value="cancelled">{text.cancelled}</option>{(state==="unpaid"||state==="partial")&&<option value={state}>{text[state]}</option>}</select></label>
-      </div>}
+      </div></details></div>:<ParentFinanceFilters locale={locale} month={valid.data} student={student} status={state} onMonth={value=>setMonth(value??"")} onStudent={setStudent} onStatus={setState}/>}
       <AcademicPageItems locale={locale} page={list} emptyMessage={locale==="ar"?(staff?"لا توجد فواتير تطابق الاختيار.":"لا توجد فواتير لأطفالك في الفترة المختارة. ستظهر هنا عند إصدارها."):(staff?"Keine Rechnungen für diese Auswahl.":"Hier erscheinen die Rechnungen Ihrer Kinder, sobald sie ausgestellt sind.")}>{(invoices)=><ul className={css.recordList}>
         {invoices.map((item)=><li key={item.id}>
           <InvoiceSummaryRow locale={locale} item={item} staff={staff} href={`${root}?invoice=${item.id}${suffix}`}/>
@@ -113,6 +114,47 @@ export function InvoiceDetails({locale,invoice,student,period,canPost,canIssue=f
       </ul>}</AcademicPageItems>
     </>}
   </section>;
+}
+
+function GuardianInvoiceDocument({locale,item}:{locale:Locale;item:InvoiceDetail}){
+  const ar=locale==="ar",text=billingCopy[locale],amount=(minor:number)=>financeAmount(minor,item.currency,locale);
+  const payable=item.balanceMinor>0&&item.state!=="cancelled";
+  return <div className={css.guardianInvoice}>
+    <section className={css.guardianInvoiceGroup} data-invoice-section="balance">
+      <div className={css.guardianInvoiceBalance}>
+        <small>{text.balance}</small>
+        <strong><bdi dir="ltr">{amount(item.balanceMinor)}</bdi></strong>
+        <p>{text[item.state]} · {ar?"استحقاق":"Fällig"} <bdi>{financeDate(item.dueDate,locale)}</bdi></p>
+      </div>
+      <a className={css.guardianPdfRow} href={`/api/v1/finance/invoices/${item.id}/pdf?locale=${locale}`} download>
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></svg>
+        <span>{ar?"تحميل الفاتورة PDF":"Rechnung als PDF"}</span><span className={css.chevron} aria-hidden="true"/>
+      </a>
+    </section>
+    <section data-invoice-section="positions">
+      <h2>{text.lineItems}</h2>
+      <dl className={css.guardianInvoiceGroup+" "+css.guardianInvoiceValues}>
+        {item.lines.map((line,index)=><div key={index}><dt><bdi>{ar?line.titleAr:line.titleDe}</bdi></dt><dd><bdi dir="ltr">{amount(line.amountMinor)}</bdi></dd></div>)}
+        <div><dt>{text.total}</dt><dd><strong><bdi dir="ltr">{amount(item.totalMinor)}</bdi></strong></dd></div>
+        <div><dt>{text.allocated}</dt><dd><bdi dir="ltr">{amount(item.allocatedMinor)}</bdi></dd></div>
+      </dl>
+    </section>
+    {payable&&item.paymentInstructions&&<section data-invoice-section="transfer">
+      <h2>{ar?"بيانات التحويل":"Überweisungsdaten"}</h2>
+      <div className={css.guardianInvoiceGroup+" "+css.guardianInvoiceTransfer}><TransferDetails locale={locale} details={item.paymentInstructions} showTitle={false}/></div>
+    </section>}
+    {payable&&!item.paymentInstructions&&<p className={css.secondary}>{ar?"السداد نقدًا لدى المدرسة":"Barzahlung bei der Schule"}</p>}
+    <section data-invoice-section="information">
+      <h2>{ar?"معلومات الفاتورة":"Rechnungsinformationen"}</h2>
+      <dl className={css.guardianInvoiceGroup+" "+css.guardianInvoiceIdentity}>
+        <div><dt>{ar?"الطالب":"Schüler"}</dt><dd><bdi>{item.studentName}</bdi> · <bdi>{item.studentNumber}</bdi></dd></div>
+        <div><dt>{ar?"رقم الفاتورة":"Rechnungsnummer"}</dt><dd><bdi>{item.invoiceNumber}</bdi></dd></div>
+        <div><dt>{text.payer}</dt><dd><bdi>{item.payerName}</bdi></dd></div>
+        <div><dt>{text.period}</dt><dd><bdi>{financeDate(item.period,locale,"month")}</bdi> · {text[item.kind]}</dd></div>
+      </dl>
+      <ConfirmedAt locale={locale} value={item.issuedAt}/>
+    </section>
+  </div>;
 }
 
 function InvoiceCorrection({locale,item,root,suffix,refresh}:{locale:Locale;item:InvoiceDetail;root:string;suffix:string;refresh:()=>void}){

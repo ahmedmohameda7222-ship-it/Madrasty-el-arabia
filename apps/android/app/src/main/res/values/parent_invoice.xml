@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="parent_invoice_balance">المبلغ المتبقي</string>
+    <string name="parent_invoice_due">استحقاق</string>
+    <string name="parent_invoice_pdf">تحميل الفاتورة PDF</string>
+    <string name="parent_invoice_positions">بنود الفاتورة</string>
+    <string name="parent_invoice_total">إجمالي الفاتورة</string>
+    <string name="parent_invoice_allocated">المبلغ المسجّل</string>
+    <string name="parent_invoice_information">معلومات الفاتورة</string>
+    <string name="parent_invoice_student">الطالب</string>
+    <string name="parent_invoice_number">رقم الفاتورة</string>
+    <string name="parent_invoice_cash">السداد نقدًا لدى المدرسة</string>
+    <string name="parent_finance_scope">النطاق</string>
+    <string name="parent_finance_all_children">كل أبنائي</string>
+    <string name="parent_finance_selected_child">الطالب المحدد</string>
+</resources>

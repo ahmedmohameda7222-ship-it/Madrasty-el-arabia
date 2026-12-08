@@ -58,8 +58,12 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
 }){
   const labels=copy[locale],root=`/threads/${thread}/uploads` as const;
   const [draft,setDraft]=useState<Draft>(),[percent,setPercent]=useState(0),[working,setWorking]=useState(false);
-  const [mic,setMic]=useState<"idle"|"starting"|"recording"|"paused"|"finishing">("idle"),[elapsed,setElapsed]=useState(0);
+  const [mic,setMic]=useState<"idle"|"starting"|"recording"|"pausing"|"paused"|"finishing">("idle"),[elapsed,setElapsed]=useState(0);
   const [error,setError]=useState<ErrorKey>();
+  const [wave,setWave]=useState<number[]>([]);
+  const [pausedPreview,setPausedPreview]=useState<{file:Blob;src:string}>();
+  const pausedUrl=useRef<string>(undefined);
+  function clearPausedPreview(){if(pausedUrl.current)URL.revokeObjectURL(pausedUrl.current);pausedUrl.current=undefined;setPausedPreview(undefined);}
   const [expanded,setExpanded]=useState(initialExpanded);
   const attachmentSheet=useRef<HTMLDialogElement>(null);
   // SSR can paint the composer before its recording handlers and lifecycle are ready.
@@ -78,9 +82,10 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
       generation.current++;
       upload.current?.abort();capture.current?.close();capture.current=undefined;finishing.current=false;
       if(current.current)URL.revokeObjectURL(current.current.preview);
+      if(pausedUrl.current)URL.revokeObjectURL(pausedUrl.current);pausedUrl.current=undefined;
       current.current=undefined;token.current=undefined;
     };
-    function pageHidden(){release();setDraft(undefined);setWorking(false);setMic("idle");setExpanded(false);onBusy(false);onReady();}
+    function pageHidden(){release();setDraft(undefined);setPausedPreview(undefined);setWave([]);setWorking(false);setMic("idle");setExpanded(false);onBusy(false);onReady();}
     window.addEventListener("pagehide",pageHidden);
     return ()=>{alive.current=false;window.removeEventListener("pagehide",pageHidden);release();};
   },[onBusy,onReady]);
@@ -92,7 +97,7 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
   },[consumed]);
   useEffect(()=>{
     if(mic!=="recording")return;
-    const timer=window.setInterval(()=>setElapsed(capture.current?.elapsedSeconds()??0),250);
+    const timer=window.setInterval(()=>{setElapsed(capture.current?.elapsedSeconds()??0);setWave(capture.current?.waveform()??[]);},250);
     return ()=>window.clearInterval(timer);
   },[mic]);
   useEffect(()=>onBusy(working||mic!=="idle"||!!draft&&!draft.readyId),[working,mic,draft,onBusy]);
@@ -116,7 +121,7 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
   async function stopRecording(recorder= capture.current,sendNow=false){
     if(!recorder||capture.current!==recorder||finishing.current)return;
     finishing.current=true;
-    setMic("finishing");
+    clearPausedPreview();setMic("finishing");
     const version=generation.current;
     let entry:Draft|undefined;
     try{
@@ -133,7 +138,7 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
     if(!alive.current||!interactive||locked||working||current.current||capture.current||mic!=="idle")return;
     setExpanded(false);
     const version=++generation.current;
-    setError(undefined);setElapsed(0);setMic("starting");onBusy(true);
+    clearPausedPreview();setWave([]);setError(undefined);setElapsed(0);setMic("starting");onBusy(true);
     try{
       const recorder=voiceCapture(()=>{if(alive.current&&generation.current===version)void stopRecording(recorder);});
       capture.current=recorder;
@@ -149,8 +154,29 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
       }
     }
   }
+  async function pauseRecording(){
+    const recorder=capture.current,version=generation.current;
+    if(!recorder||mic!=="recording")return;
+    setMic("pausing");
+    try{
+      const file=await recorder.pause();
+      if(!alive.current||version!==generation.current||capture.current!==recorder||finishing.current)return;
+      setElapsed(recorder.elapsedSeconds());setWave(recorder.waveform());
+      if(file){const src=URL.createObjectURL(file);pausedUrl.current=src;setPausedPreview({file,src});}
+      setMic("paused");
+    }catch{if(alive.current&&version===generation.current&&capture.current===recorder&&!finishing.current){setError("unsupported");cancelRecording();}}
+  }
+  function resumeRecording(){if(mic!=="paused"||!capture.current)return;clearPausedPreview();capture.current.resume();setMic("recording");}
   function cancelRecording(){
-    generation.current++;capture.current?.close();capture.current=undefined;finishing.current=false;setMic("idle");onBusy(false);
+    clearPausedPreview();setWave([]);
+    const version=++generation.current,recorder=capture.current;
+    finishing.current=true;setMic("finishing");
+    // WebKit can reject a new AudioContext while the prior one is still closing.
+    // Keep the new microphone action unavailable until real teardown resolves.
+    void (recorder?.close()??Promise.resolve()).finally(()=>{
+      if(capture.current===recorder){capture.current=undefined;finishing.current=false;}
+      if(alive.current&&generation.current===version){setMic("idle");onBusy(false);}
+    });
   }
   function discard(){
     generation.current++;upload.current?.abort();upload.current=undefined;
@@ -255,7 +281,7 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
     if(expanded&&idle&&interactive&&!locked&&!dialog.open)dialog.showModal();
     else if((!expanded||!idle||locked)&&dialog.open)dialog.close();
   },[expanded,idle,interactive,locked]);
-  return <><div className="comms-media" data-idle={idle} data-expanded={expanded}>
+  return <><div className="comms-media" data-idle={idle} data-expanded={expanded} data-recording={mic!=="idle"}>
     {!draft&&mic==="idle"&&<>
       <button type="button" className="comms-icon-button comms-attach-button" aria-label={locale==="ar"?"إضافة مرفق":"Anhang hinzufügen"} aria-expanded={expanded} aria-haspopup="dialog"
         disabled={!interactive||locked||working} onClick={()=>setExpanded(value=>!value)}><Icon name={expanded?"close":"plus"}/></button>
@@ -269,18 +295,21 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
         </div>
       </dialog>
     </>}
-    {mic!=="idle"&&<div className="header-actions" role="group">
-      <span dir="ltr" aria-label={labels.recording}>{Math.floor(elapsed/60)}:{String(elapsed%60).padStart(2,"0")}</span>
-      <button className="plain-button" type="button" disabled={mic!=="recording"&&mic!=="paused"} onClick={()=>{
-        if(mic==="recording"){capture.current?.pause();setMic("paused");}
-        else if(mic==="paused"){capture.current?.resume();setMic("recording");}
-      }}>{mic==="paused"?(locale==="ar"?"استئناف":"Fortsetzen"):(locale==="ar"?"إيقاف مؤقت":"Pause")}</button>
+    {mic!=="idle"&&<div className="comms-recording-panel" role="group" data-recording-state={mic}>
+      {mic==="paused"&&pausedPreview?<VoiceDraftPreview file={pausedPreview.file} src={pausedPreview.src} label={labels.audio} locale={locale}/>:<div className="comms-recording-progress">
+        <span className="comms-recording-dot" aria-hidden="true"/><span dir="ltr" aria-label={labels.recording}>{Math.floor(elapsed/60)}:{String(elapsed%60).padStart(2,"0")}</span>
+        <div className="chat-voice-wave" dir="ltr" aria-hidden="true">{wave.map((peak,i)=><span key={i} style={{height:Math.max(3,peak*36)+"px"}}/>)}</div>
+      </div>}
+      <div className="comms-recording-actions">
+      <button className="comms-icon-button comms-recording-discard" type="button" aria-label={labels.cancel} onClick={cancelRecording}><Icon name="trash"/></button>
+      <button className="comms-icon-button" type="button" aria-label={mic==="paused"?(locale==="ar"?"استئناف":"Fortsetzen"):(locale==="ar"?"إيقاف مؤقت":"Pause")} disabled={mic!=="recording"&&mic!=="paused"} onClick={()=>{if(mic==="recording")void pauseRecording();else if(mic==="paused")resumeRecording();}}><Icon name={mic==="paused"?"mic":"pause"}/></button>
       <button className="comms-icon-button comms-send-button" type="button" aria-label={locale==="ar"?"إرسال التسجيل":"Aufnahme senden"} disabled={mic!=="recording"&&mic!=="paused"} onClick={()=>void stopRecording(capture.current,true)}><Icon name="sendUp"/></button>
-      <button className="plain-button" type="button" onClick={cancelRecording}>{labels.cancel}</button>
+ 
+      </div>
     </div>}
     {draft&&<div className="auth-form">
       {draft.kind==="photo"?<img src={draft.preview} alt={labels.photo} width={240} style={{maxWidth:"100%",objectFit:"contain"}}/>:
-        <VoiceDraftPreview file={draft.file} src={draft.preview} label={labels.audio}/>}
+        <VoiceDraftPreview file={draft.file} src={draft.preview} label={labels.audio} locale={locale}/>}
       <div className="header-actions">
         {!draft.readyId&&<button className="plain-button" type="button" disabled={working||locked} onClick={()=>void submit()}>
           {error==="failed"?labels.retry:locale==="ar"?"إرسال":"Senden"}
@@ -292,12 +321,12 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
     {draft?.readyId&&<p role="status">{labels.ready}</p>}
     {error&&!idle&&<p role="alert">{labels[error]}</p>}
   </div>
-    {inputField}
+    {mic==="idle"&&inputField}
     {idle&&<button type="button" className="comms-icon-button comms-camera-shortcut" aria-label={labels.camera} disabled={!interactive||locked} onClick={()=>{setExpanded(false);cameraInput.current?.click();}}><Icon name="camera"/></button>}
     {showVoiceAction&&!draft&&mic==="idle"&&!working?
       <button className="comms-icon-button comms-send-button" type="button" disabled={!interactive||locked}
         aria-label={locale==="ar"?"تسجيل رسالة صوتية":"Sprachnachricht aufnehmen"} onClick={()=>void record()}><Icon name="mic"/></button>:
-      primaryAction}
+      mic==="idle"?primaryAction:null}
     {error&&idle&&<p className="comms-media-error" role="alert">{labels[error]}</p>}
   </>;
 }

@@ -11,6 +11,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -267,9 +269,11 @@ class AuthenticatedJourneyTest {
             val child=array(actual).getJSONObject(0).getString("displayName")
             compose.onNode(hasClickAction() and hasText("Kinder",substring=false)).performClick()
             waitForText("Lernbericht")
+            captureProfile("guardian-de-light-kinder")
             compose.onNodeWithText("Lernbericht",substring=false).performScrollTo().assertIsDisplayed().performClick()
             waitForText("Zurück")
             compose.waitUntil(30_000){compose.onAllNodesWithText(child,substring=true).fetchSemanticsNodes().isNotEmpty()}
+            captureProfile("guardian-de-light-report")
             compose.onNodeWithText("Zurück",substring=false).performClick()
             waitForText("Lernbericht")
             compose.onNodeWithText("Lernbericht",substring=false).performScrollTo().assertIsDisplayed()
@@ -498,10 +502,20 @@ class AuthenticatedJourneyTest {
 
             signIn("guardian-de",Persona.Guardian)
             waitForText("Grund der Abwesenheit")
+            val localizedDate=de.madrasty.app.ui.isolate(de.madrasty.app.ui.formatSchoolDate(date,java.util.Locale.GERMAN))
+            compose.onNodeWithText(de.madrasty.app.ui.isolate(date),substring=false,useUnmergedTree=true).assertDoesNotExist()
+            compose.onNodeWithText(localizedDate,substring=false,useUnmergedTree=true).assertExists()
+            compose.onNodeWithText("Tag der Abwesenheit",substring=false,useUnmergedTree=true).assertExists()
+            compose.onNodeWithText("YYYY-MM-DD",substring=true,useUnmergedTree=true).assertDoesNotExist()
+            captureProfile("guardian-de-light-excuse-edit")
             compose.onNode(hasSetTextAction() and hasText("Grund der Abwesenheit",substring=false))
                 .performScrollTo().performTextInput(reason)
             click("Entschuldigung an die Schule senden")
-            waitForText("Entschuldigung eingegangen")
+            try{waitForText("Entschuldigung eingegangen")}
+            catch(failure:Throwable){
+                runCatching{captureProfile("guardian-de-light-excuse-send-failure")}
+                throw failure
+            }
             compose.onNodeWithText("Entschuldigung eingegangen").performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("Entschuldigung an die Schule senden").assertDoesNotExist()
             val receipt=read("$excuse?date=$date").getJSONArray("receipts")
@@ -511,6 +525,12 @@ class AuthenticatedJourneyTest {
             val preliminary=read(history)
             assertEquals(0,preliminary.getJSONArray("entries").length())
             assertEquals(1,preliminary.getJSONArray("ownPreliminary").length())
+            instrumentation.runOnMainSync{showHistory.value=true}
+            val pendingDate=hasClickAction() and hasText(localizedDate,substring=false)
+            compose.waitUntil(30_000){compose.onAllNodes(pendingDate).fetchSemanticsNodes().size==1}
+            compose.onNode(pendingDate).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(de.madrasty.app.ui.isolate(date),substring=false,useUnmergedTree=true).assertDoesNotExist()
+            captureProfile("guardian-de-light-attendance-preliminary")
             runBlocking{denied(404){model.schoolRequest("/children/"+id("other")+"/attendance?from=$date&to=$date")}}
             signOut()
 
@@ -543,6 +563,7 @@ class AuthenticatedJourneyTest {
             signIn("guardian-de",Persona.Guardian)
             waitForText("Entschuldigt abwesend")
             compose.onNodeWithText("Entschuldigt abwesend",substring=false).performScrollTo().assertIsDisplayed()
+            captureProfile("guardian-de-light-attendance-approved")
             val persisted=read(history)
             assertEquals(0,persisted.getJSONArray("ownPreliminary").length())
             val entries=persisted.getJSONArray("entries")
@@ -573,6 +594,7 @@ class AuthenticatedJourneyTest {
         val invoicePath="/finance/invoices/$invoiceId"
         val receiptId=mutableStateOf<String?>(null)
         val showInvoice=mutableStateOf(false)
+        val guardianNav=SchoolNavigation()
         instrumentation.runOnMainSync{
             val app=context.applicationContext as Application
             model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
@@ -602,7 +624,8 @@ class AuthenticatedJourneyTest {
                             val receipt=receiptId.value
                             if(session?.actor?.persona==Persona.Admin&&session.assurance=="aal2" ||
                                 session?.actor?.persona==Persona.Guardian){
-                                if(showInvoice.value) InvoiceDetails(model,invoiceId,null,null,{}, {},{receiptId.value=it;showInvoice.value=false},null,{})
+                                if(session.actor.persona==Persona.Guardian&&showInvoice.value)SchoolWorkspace(model,session,guardianNav)
+                                else if(showInvoice.value) InvoiceDetails(model,invoiceId,null,null,{}, {},{receiptId.value=it;showInvoice.value=false},null,{})
                                 else if(receipt!=null) ReceiptDetails(model,receipt,{showInvoice.value=true},{showInvoice.value=true})
                                 else if(session?.actor?.persona==Persona.Admin) RecordPayment(model,invoiceId,{receiptId.value=it},{},{})
                             }
@@ -629,7 +652,7 @@ class AuthenticatedJourneyTest {
             amount.performScrollTo().performTextReplacement("0")
             compose.onNode(hasClickAction() and hasText("Zahlung bestätigen",substring=false)).assertIsNotEnabled()
             assertEquals(original,read(invoicePath).getLong("balanceMinor"))
-            amount.performScrollTo().performTextReplacement("17.00")
+            amount.performScrollTo().performTextReplacement("20.00")
             click("Zahlung bestätigen")
             waitForText("Beleg erfasst")
             val after=read(invoicePath)
@@ -648,11 +671,67 @@ class AuthenticatedJourneyTest {
             compose.waitUntil(30_000){compose.onAllNodesWithText(receipt.getString("receiptNumber"),substring=true).fetchSemanticsNodes().isNotEmpty()}
             signOut()
 
-            instrumentation.runOnMainSync{showInvoice.value=true;receiptId.value=null}
-            signIn("guardian-de",Persona.Guardian)
+            instrumentation.runOnMainSync{showInvoice.value=true;receiptId.value=null;guardianNav.choose(SchoolTab.Children);guardianNav.open(WorkspacePage.FinanceReport())}
+            signIn("guardian-ar",Persona.Guardian)
+            val summary=read("/finance/reports/summary")
+            assertEquals("payer",summary.getString("scope"))
+            val totals=summary.getJSONArray("totals").getJSONObject(0)
+            assertEquals(9000L,totals.getLong("collectibleMinor"))
+            assertEquals(2000L,totals.getLong("appliedMinor"))
+            assertEquals(7000L,totals.getLong("outstandingMinor"))
+            val secondId=data.getString("secondInvoiceId")
+            val secondInvoice=read("/finance/invoices/"+secondId)
+            assertEquals(4500L,secondInvoice.getLong("balanceMinor"))
+            assertEquals(id("omar"),secondInvoice.getString("studentId"))
+            assertEquals(id("ahmed"),initial.getString("studentId"))
+            for((child,expected) in listOf(id("ahmed") to listOf(4500L,2000L,2500L),id("omar") to listOf(4500L,0L,4500L))){
+                val scoped=read("/finance/reports/summary?studentId="+child).getJSONArray("totals").getJSONObject(0)
+                assertEquals(expected,listOf(scoped.getLong("collectibleMinor"),scoped.getLong("appliedMinor"),scoped.getLong("outstandingMinor")))
+            }
+            compose.waitUntil(30_000){compose.onAllNodesWithTag("finance-outstanding").fetchSemanticsNodes().size==1}
+            compose.onNodeWithTag("finance-outstanding").assertTextContains("70,00",substring=true)
+            compose.onNodeWithTag("finance-collectible").assertTextContains("90,00",substring=true)
+            compose.onNodeWithTag("finance-applied").assertTextContains("20,00",substring=true)
+            val partialRow=hasClickAction() and hasText(initial.getString("invoiceNumber"),substring=true)
+            val secondRow=hasClickAction() and hasText(read("/finance/invoices/"+data.getString("secondInvoiceId")).getString("invoiceNumber"),substring=true)
+            compose.waitUntil(30_000){compose.onAllNodes(partialRow).fetchSemanticsNodes().size==1&&compose.onAllNodes(secondRow).fetchSemanticsNodes().size==1}
+            compose.onAllNodesWithTag("payer-invoice-total",useUnmergedTree=true).assertCountEquals(2)
+            compose.onAllNodesWithTag("payer-invoice-remainder",useUnmergedTree=true).assertCountEquals(1)
+            compose.onNodeWithTag("payer-invoice-remainder",useUnmergedTree=true).assertTextContains("25,00",substring=true)
+            compose.onNode(partialRow).assertTextContains("45,00",substring=true)
+            compose.onNode(secondRow).assertTextContains("45,00",substring=true)
+            captureProfile("guardian-de-light-finance-exact")
+            // Select the real second payer child from the rendered dialog.
+            click("Geltungsbereich")
+            val childChoice=hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and hasText(secondInvoice.getString("studentName"),substring=true)
+            compose.waitUntil(30_000){compose.onAllNodes(childChoice).fetchSemanticsNodes().size==1}
+            compose.onNode(childChoice).performScrollTo().performClick()
+            compose.waitUntil(30_000){
+                compose.onAllNodes(hasTestTag("finance-outstanding") and hasText("45,00",substring=true)).fetchSemanticsNodes().size==1 &&
+                    compose.onAllNodes(secondRow).fetchSemanticsNodes().size==1 &&
+                    compose.onAllNodes(partialRow).fetchSemanticsNodes().isEmpty()
+            }
+            assertEquals(SchoolTab.Children,guardianNav.activeTab(Persona.Guardian))
+            compose.onNode(hasText("Kinder",substring=false) and isSelected()).assertIsDisplayed()
+            captureProfile("guardian-de-light-finance-second-child")
+            click("Geltungsbereich")
+            click("Alle meine Kinder")
+            compose.waitUntil(30_000){
+                compose.onAllNodes(hasTestTag("finance-outstanding") and hasText("70,00",substring=true)).fetchSemanticsNodes().size==1 &&
+                    compose.onAllNodes(partialRow).fetchSemanticsNodes().size==1 &&
+                    compose.onAllNodes(secondRow).fetchSemanticsNodes().size==1
+            }
+            compose.onNode(partialRow).performScrollTo().assertIsDisplayed().performClick()
+            compose.waitUntil(30_000){guardianNav.page==WorkspacePage.Invoices(id=invoiceId)}
             waitForText("Teilbezahlt")
             compose.onNodeWithText("Teilbezahlt",substring=false).performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("Zahlung bestätigen",substring=false).assertDoesNotExist()
+            assertEquals(SchoolTab.Children,guardianNav.activeTab(Persona.Guardian))
+            compose.onNode(hasText("Kinder",substring=false) and isSelected()).assertIsDisplayed()
+            compose.onNodeWithText("Rechnung als PDF",substring=false).performScrollTo().assertIsDisplayed()
+            captureProfile("guardian-de-light-invoice-partial")
+            compose.onNodeWithText("Rechnungsinformationen",substring=false).performScrollTo().assertIsDisplayed()
+            captureProfile("guardian-de-light-invoice-information")
             val payerInvoice=read(invoicePath)
             assertEquals(original-payment,payerInvoice.getLong("balanceMinor"))
             assertEquals(1,payerInvoice.getJSONArray("receiptIds").length())
@@ -660,7 +739,9 @@ class AuthenticatedJourneyTest {
             assertNotEquals(storedId,payerReceiptId)
             runBlocking{denied(404){model.schoolRequest("/finance/receipts/$storedId")}}
             click("Beleg öffnen 1")
-            compose.waitUntil(30_000){receiptId.value==payerReceiptId}
+            compose.waitUntil(30_000){guardianNav.page==WorkspacePage.Receipts(id=payerReceiptId)}
+            assertEquals(SchoolTab.Children,guardianNav.activeTab(Persona.Guardian))
+            compose.onNode(hasText("Kinder",substring=false) and isSelected()).assertIsDisplayed()
             val payerReceipt=read("/finance/receipts/$payerReceiptId")
             assertEquals("payer",payerReceipt.getString("scope"))
             assertEquals(payment,payerReceipt.getLong("appliedMinor"))
@@ -670,17 +751,21 @@ class AuthenticatedJourneyTest {
             assertEquals(invoiceId,payerReceipt.getJSONArray("allocations").getJSONObject(0).getString("invoiceId"))
             assertEquals(payment,payerReceipt.getJSONArray("allocations").getJSONObject(0).getLong("amountMinor"))
             compose.waitUntil(30_000){compose.onAllNodesWithText(payerReceipt.getString("receiptNumber"),substring=true).fetchSemanticsNodes().isNotEmpty()}
+            captureProfile("guardian-de-light-receipt")
             signOut()
 
             // The unrelated guardian receives neither document, even with IDs.
             instrumentation.runOnMainSync{receiptId.value=null;showInvoice.value=false}
-            signIn("guardian-other",Persona.Guardian)
-            runBlocking{
-                denied(404){model.schoolRequest(invoicePath)}
-                denied(404){model.schoolRequest("/finance/receipts/$storedId")}
-                denied(404){model.schoolRequest("/finance/receipts/$payerReceiptId")}
+            for(principal in listOf("guardian-other","guardian-de")){
+                signIn(principal,Persona.Guardian)
+                runBlocking{
+                    denied(404){model.schoolRequest(invoicePath)}
+                    denied(404){model.schoolRequest("/finance/invoices/$secondId")}
+                    denied(404){model.schoolRequest("/finance/receipts/$storedId")}
+                    denied(404){model.schoolRequest("/finance/receipts/$payerReceiptId")}
+                }
+                signOut()
             }
-            signOut()
         }catch(failure:Throwable){
             // Preserve the original failure location even if Activity teardown
             // later encounters a Compose runtime exception. No fixture values.
@@ -701,6 +786,7 @@ class AuthenticatedJourneyTest {
     @Test fun nativeCalendarDraftExitAndPublicationPersistAcrossRoles(){
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
+        lateinit var contentView:android.view.View
         val classroom=fixture.getJSONObject("attendance").getString("classId")
         val title="Native QA Elternabend "+classroom.take(8)
         val discarded="Native QA unsaved "+classroom.take(8)
@@ -732,6 +818,8 @@ class AuthenticatedJourneyTest {
         fun field(label:String)=compose.onNode(hasSetTextAction() and hasText(label,substring=false))
         try{
             compose.setContent {
+                val view=androidx.compose.ui.platform.LocalView.current
+                androidx.compose.runtime.SideEffect{contentView=view}
                 InterfaceLanguageProvider("de",{}) {
                     SchoolTheme(darkMode=false) {
                         Surface {
@@ -757,8 +845,20 @@ class AuthenticatedJourneyTest {
             click("Weiter bearbeiten",dialog=true)
             field("Titel").assertTextContains(discarded)
             // The real Android Back action must use the same guard as the header.
-            androidx.test.espresso.Espresso.closeSoftKeyboard()
-            androidx.test.espresso.Espresso.pressBack()
+            // Wait for the dismissed modal's actual window focus to return. Espresso's
+            // closeSoftKeyboard root picker can select the previous dialog root.
+            compose.waitUntil(30_000){compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty()}
+            if(android.os.Build.VERSION.SDK_INT>=30){
+                compose.runOnIdle{contentView.windowInsetsController?.hide(android.view.WindowInsets.Type.ime())}
+                compose.waitUntil(30_000){
+                    var ready=false
+                    instrumentation.runOnMainSync{
+                        ready=contentView.hasWindowFocus()&&contentView.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime())==false
+                    }
+                    ready
+                }
+            }else androidx.test.espresso.Espresso.closeSoftKeyboard()
+            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
             waitForText("Ungespeicherte Änderungen verwerfen?")
             click("Änderungen verwerfen",dialog=true)
             waitForText("Neue Veranstaltung")
@@ -802,6 +902,191 @@ class AuthenticatedJourneyTest {
             signOut()
             signIn("guardian-other",Persona.Guardian)
             runBlocking{denied(404){model.schoolRequest("/events/$eventId")}}
+            signOut()
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(45_000){!model.pending}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
+
+    @Test fun nativeContactVoiceDeliveryAndRecipientPlayback(){
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        val chat=fixture.getJSONObject("chat")
+        val thread=chat.getString("thread")
+        val greeting=chat.getString("greeting")
+        val initial=chat.getString("initial")
+        val root="/threads/$thread"
+        val navigation=mutableStateOf(SchoolNavigation())
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        fun signIn(principal:String,persona:Persona){
+            instrumentation.runOnMainSync{model.signIn(email(principal),password)}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure);assertEquals(persona,model.session?.actor?.persona)
+        }
+        fun signOut(){
+            instrumentation.runOnMainSync{model.signOut(false)}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure);assertNull(model.session)
+            compose.runOnIdle{navigation.value=SchoolNavigation()}
+        }
+        fun rows(path:String)=runBlocking(Dispatchers.Main.immediate){array(model.schoolRequest(path))}.let{value->(0 until value.length()).map(value::getJSONObject)}
+        fun read(path:String)=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest(path)).getJSONObject("data")}
+        fun textNode(label:String,substring:Boolean=false):SemanticsNodeInteraction{
+            val matcher=hasClickAction() and hasText(label,substring=substring) and isEnabled()
+            compose.waitUntil(30_000){compose.onAllNodes(matcher).fetchSemanticsNodes().size==1}
+            return compose.onNode(matcher)
+        }
+        fun clickText(label:String,substring:Boolean=false){
+            val node=textNode(label,substring)
+            if(!node.isDisplayed())node.performScrollTo()
+            node.assertIsDisplayed().assertIsEnabled().performClick()
+        }
+        fun clickIcon(label:String){
+            val matcher=hasContentDescription(label,substring=false) and hasClickAction() and isEnabled()
+            compose.waitUntil(30_000){compose.onAllNodes(matcher).fetchSemanticsNodes().size==1}
+            compose.onNode(matcher).assertIsDisplayed().performClick()
+        }
+        fun waitVoice(){
+            compose.waitUntil(30_000){compose.onAllNodesWithTag("chat-voice-action").fetchSemanticsNodes().size==1}
+            compose.onNodeWithTag("chat-voice-action").assertIsDisplayed().assertIsEnabled()
+        }
+        fun elapsed(){
+            val timer=hasText("Aufnahme läuft",substring=true) and
+                (hasText("0:01",substring=true) or hasText("0:02",substring=true) or hasText("0:03",substring=true) or hasText("0:04",substring=true))
+            compose.waitUntil(20_000){compose.onAllNodes(timer).fetchSemanticsNodes().isNotEmpty()}
+        }
+        fun assertFullscreen(){
+            compose.onAllNodes(hasText("Kinder",substring=false) and hasClickAction()).assertCountEquals(0)
+            compose.onAllNodes(hasText("Start",substring=false) and hasClickAction()).assertCountEquals(0)
+            assertEquals(WorkspacePage.Thread(thread),navigation.value.page)
+        }
+        fun openContact(preview:String){
+            clickText("Kontakt")
+            clickText(preview,true)
+            compose.waitUntil(30_000){navigation.value.page==WorkspacePage.Thread(thread)}
+            assertFullscreen()
+        }
+        try{
+            compose.setContent {
+                InterfaceLanguageProvider("de",{}) {
+                    SchoolTheme(darkMode=true) {
+                        Surface { model.session?.let{SchoolWorkspace(model,it,navigation.value)} }
+                    }
+                }
+            }
+            signIn("guardian-ar",Persona.Guardian)
+            clickText("Kontakt")
+            textNode(greeting,true).assertIsDisplayed()
+            captureProfile("guardian-de-dark-contact-populated")
+            clickText(greeting,true)
+            compose.waitUntil(30_000){navigation.value.page==WorkspacePage.Thread(thread)}
+            assertFullscreen()
+            compose.waitUntil(30_000){compose.onAllNodesWithText(initial,substring=true).fetchSemanticsNodes().isNotEmpty()}
+            compose.onNodeWithText(greeting,substring=true).assertIsDisplayed()
+            waitVoice()
+            val viewport=compose.onNodeWithTag("chat-timeline-viewport").fetchSemanticsNode().boundsInRoot
+            val lastMessage=compose.onNodeWithText(greeting,substring=true).fetchSemanticsNode().boundsInRoot
+            assertTrue("Short chat must anchor to the composer",viewport.bottom-lastMessage.bottom in 0f..(viewport.height*.35f))
+            captureProfile("guardian-de-dark-conversation-populated")
+            val timestamps=compose.onAllNodesWithTag("chat-message-timestamp-actions")
+            timestamps.assertCountEquals(2)
+            compose.onAllNodesWithText("⋯",substring=false).fetchSemanticsNodes().let { nodes ->
+                // The toolbar still has one legitimate conversation menu; no per-message ellipsis.
+                assertTrue("No permanent bubble ellipses",nodes.size<=1)
+            }
+            timestamps[1].performClick()
+            waitForText("Antworten")
+            timestamps[1].performClick()
+            compose.onNodeWithText("Antworten",substring=false).assertDoesNotExist()
+            compose.onNodeWithText(greeting,substring=true).performTouchInput { longClick() }
+            waitForText("Antworten")
+            timestamps[1].performClick()
+            compose.onNodeWithText("Antworten",substring=false).assertDoesNotExist()
+            val reply="Native QA actual Android reply"
+            compose.onNodeWithTag("chat-input").performTextInput(reply)
+            compose.onNodeWithTag("chat-send-action").assertIsEnabled().performClick()
+            waitVoice()
+            val sent=rows(root+"/messages?limit=30").single{it.optString("body")==reply}
+            assertTrue(sent.getBoolean("own"))
+            // Exercise the real AudioRecord permission boundary, not a fake recorder.
+            instrumentation.uiAutomation.grantRuntimePermission(context.packageName,android.Manifest.permission.RECORD_AUDIO)
+            val before=rows(root+"/messages?mediaOnly=true&limit=100").map{it.getString("id")}.toSet()
+            compose.onNodeWithTag("chat-voice-action").performClick()
+            elapsed()
+            captureProfile("guardian-de-dark-voice-recording")
+            clickIcon("Pause")
+            textNode("Audio abspielen").assertIsDisplayed()
+            captureProfile("guardian-de-dark-voice-paused")
+            clickText("Audio abspielen")
+            textNode("Audio stoppen").assertIsDisplayed()
+            clickIcon("Fortsetzen")
+            elapsed()
+            clickIcon("Aufnahme verwerfen")
+            waitVoice()
+            assertEquals(before,rows(root+"/messages?mediaOnly=true&limit=100").map{it.getString("id")}.toSet())
+            compose.onNodeWithTag("chat-voice-action").performClick()
+            elapsed()
+            clickIcon("Pause")
+            textNode("Audio abspielen").assertIsDisplayed()
+            clickIcon("Fortsetzen")
+            elapsed()
+            clickIcon("Senden")
+            waitVoice()
+            val delivered=rows(root+"/messages?mediaOnly=true&limit=100").filter{it.getString("id") !in before && it.getBoolean("own")}
+            assertEquals(1,delivered.size)
+            val message=delivered.single()
+            val attachments=message.getJSONArray("attachments")
+            assertEquals(1,attachments.length())
+            val media=attachments.getJSONObject(0)
+            assertEquals("voice",media.getString("kind"))
+            assertEquals("audio/wav",media.getString("contentType"))
+            assertTrue(media.getInt("durationMs")>0)
+            assertTrue(media.getInt("bytes")>44)
+            captureProfile("guardian-de-dark-voice-delivered")
+            signOut()
+
+            signIn("teacher",Persona.Teacher)
+            val incoming=rows(root+"/messages?limit=30")
+            val text=incoming.single{it.getString("id")==sent.getString("id")}
+            assertFalse(text.getBoolean("own"));assertEquals(reply,text.getString("body"))
+            val voice=incoming.single{it.getString("id")==message.getString("id")}
+            assertFalse(voice.getBoolean("own"))
+            assertEquals(media.getString("id"),voice.getJSONArray("attachments").getJSONObject(0).getString("id"))
+            val name=read(root).getString("contactName")
+            openContact(name)
+            val bytes=runBlocking(Dispatchers.Main.immediate){model.schoolPrivateMedia(root+"/media/"+media.getString("id"),"audio/wav",10*1024*1024)}
+            assertEquals(media.getInt("bytes"),bytes.size)
+            assertEquals("RIFF",String(bytes.copyOfRange(0,4),Charsets.US_ASCII))
+            clickText("Sprachnachricht öffnen")
+            try{textNode("Audio abspielen").assertIsDisplayed()}catch(problem:Throwable){
+                captureProfile("teacher-de-dark-voice-read-failure")
+                throw problem
+            }
+            captureProfile("teacher-de-dark-voice-received")
+            val seek=compose.onNodeWithTag("voice-preview-seek")
+            compose.waitUntil(30_000){compose.onAllNodesWithTag("voice-preview-seek").fetchSemanticsNodes().size==1}
+            seek.assertIsDisplayed().performSemanticsAction(SemanticsActions.SetProgress){it(0.25f)}
+            compose.waitUntil(5_000){
+                val range=seek.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
+                range.current in 0.23f..0.27f
+            }
+            captureProfile("teacher-de-dark-voice-seek")
+            clickText("Audio abspielen")
+            textNode("Audio stoppen").assertIsDisplayed()
+            textNode("Audio abspielen").assertIsDisplayed() // completion, not a stubbed player
+            compose.onNodeWithText("Der Anhang konnte nicht geöffnet werden.").assertDoesNotExist()
+            captureProfile("teacher-de-dark-voice-played")
+            signOut()
+            signIn("guardian-other",Persona.Guardian)
+            runBlocking{denied(404){model.schoolRequest(root+"/media/"+media.getString("id"))}}
             signOut()
         }finally{
             if(model.session!=null){

@@ -28,7 +28,7 @@ export function contextualBack(context: BackContext, search: Pick<URLSearchParam
   return {kind:"more" as const,href:`${base}/more`};
 }
 
-const returnKeys=new Set(["asOf","guardian","student","link","child","class","date","thread","section","month","day","classId","view","item","add","batchId","invite","year","returnChild","returnFamily","returnToClass","id","period","receipt","status","q","from","notice","page","fromFamily","studentQuery","guardianQuery","family","returnStudent"]);
+const returnKeys=new Set(["asOf","guardian","student","link","child","class","date","thread","section","month","day","weekOf","weekDay","classId","view","item","add","batchId","invite","year","returnChild","returnFamily","returnToClass","id","period","receipt","status","q","from","notice","page","fromFamily","studentQuery","guardianQuery","family","returnStudent"]);
 /** Only same-school authenticated routes; never return to auth, callback or an external URL. */
 export function profileReturn(locale:"ar"|"de",value:string|null):string{
  const home=`/${locale}/school/home`;
@@ -39,7 +39,10 @@ export function profileReturn(locale:"ar"|"de",value:string|null):string{
   const path=url.pathname.replace(/^\/(ar|de)\//,`/${locale}/`);
   if(!/^\/(ar|de)\/(school\/[a-zA-Z0-9/-]+|directory|staff\/(access|invitations))$/.test(path))return home;
   const params=new URLSearchParams();
-  for(const [key,val] of url.searchParams)if(returnKeys.has(key)&&val.length<=256)params.append(key,val);
+  const invoiceContext=path===`/${locale}/school/more/invoices`;
+  const dateContext=path===`/${locale}/school/more/reports`||path===`/${locale}/school/more/attendance`||new RegExp(`^/${locale}/school/children/[a-fA-F0-9-]{36}/attendance$`).test(path);
+  const inboxContext=path===`/${locale}/school/messages`;
+  for(const [key,val] of url.searchParams)if((returnKeys.has(key)||invoiceContext&&["invoice","state","returnFinanceOverview"].includes(key)||dateContext&&key==="to"||inboxContext&&["archived","filter"].includes(key))&&val.length<=256)params.append(key,val);
   return path+(params.size?"?"+params:"");
  }catch{return home}
 }

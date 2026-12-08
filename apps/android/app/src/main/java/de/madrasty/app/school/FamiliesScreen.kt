@@ -390,8 +390,7 @@ fun ChildrenScreen(model: IdentityViewModel, chosen: String?, choose: (String) -
                     ChildAction(R.string.excuse_title, R.drawable.ic_comms_compose) { openExcuse(id) },
                 ))
                 ChildActionGroup(fm("Zahlungen und Teilnahme", "الرسوم والقيد"), listOf(
-                    ChildAction(R.string.fee_invoices, R.drawable.ic_comms_compose) { openInvoices(id) },
-                    ChildAction(R.string.finance_report_title, R.drawable.ic_comms_compose) { openFinance(id) },
+                    ChildAction(R.string.parent_finance, R.drawable.ic_comms_compose) { openFinance(id) },
                     ChildAction(R.string.stop_title, R.drawable.ic_calendar) { openStop(id) },
                 ))
                 ChildActionGroup(fm("Schule", "المدرسة"), listOf(

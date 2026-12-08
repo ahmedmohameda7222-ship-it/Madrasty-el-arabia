@@ -13,12 +13,12 @@ import org.json.JSONObject
 internal fun groupedIban(value:String)=value.chunked(4).joinToString(" ")
 
 @Composable
-internal fun TransferDetails(details:JSONObject){
+internal fun TransferDetails(details:JSONObject,showTitle:Boolean=true){
     val iban=details.getString("iban")
     val currency=details.getString("currency")
     val digits=Currency.getInstance(currency).defaultFractionDigits.coerceAtLeast(0)
     val amount=BigDecimal.valueOf(details.getLong("amountMinor"),digits).toPlainString()
-    Text(stringResource(R.string.finance_transfer),style=MaterialTheme.typography.titleMedium)
+    if(showTitle)Text(stringResource(R.string.finance_transfer),style=MaterialTheme.typography.titleMedium)
     if(details.getBoolean("bankChanged"))Text(stringResource(R.string.finance_bank_changed))
     CopyValue(stringResource(R.string.finance_beneficiary),details.getString("beneficiary"))
     CopyValue(stringResource(R.string.finance_iban),iban,groupedIban(iban))

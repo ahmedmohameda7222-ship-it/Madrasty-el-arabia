@@ -15,6 +15,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -23,6 +24,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import de.madrasty.app.ui.PolishRow
+import de.madrasty.app.academics.academicPages
+import de.madrasty.app.academics.academicRead
+import de.madrasty.app.identity.IdentityViewModel
+import de.madrasty.app.school.records
+import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.isolate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -85,24 +91,33 @@ private fun FinanceRecordAmount(amount: String, status: String) {
 }
 
 @Composable
-internal fun FinancePayerSummary(totals: List<JSONObject>, onInvoices: () -> Unit) {
+internal fun FinancePayerSummary(totals: List<JSONObject>, onInvoices: (() -> Unit)? = null) {
     if (totals.isEmpty()) {
         Text(stringResource(R.string.finance_no_invoices), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.finance_no_invoices_hint), style = MaterialTheme.typography.bodyMedium)
     }
+    val locale=LocalConfiguration.current.locales[0]
     for (total in totals) {
         val currency = total.getString("currency")
+        fun money(key:String)=isolate(de.madrasty.app.ui.formatMoney(total.getLong(key),currency,locale))
         PolishGroup {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.fee_balance), style = MaterialTheme.typography.labelLarge)
-                Text(financeMoney(total.getLong("outstandingMinor"), currency), style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.parent_invoice_balance), style = MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(money("outstandingMinor"),modifier=Modifier.testTag("finance-outstanding"),style = MaterialTheme.typography.headlineMedium)
                 HorizontalDivider()
-                Text(stringResource(R.string.finance_fees_total) + " · " + financeMoney(total.getLong("collectibleMinor"), currency))
-                Text(stringResource(R.string.fee_paid) + " · " + financeMoney(total.getLong("appliedMinor"), currency))
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+                    Text(stringResource(R.string.finance_fees_total),modifier=Modifier.weight(1f))
+                    Text(money("collectibleMinor"),modifier=Modifier.testTag("finance-collectible"),style=MaterialTheme.typography.bodyMedium)
+                }
+                HorizontalDivider()
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+                    Text(stringResource(R.string.fee_paid),modifier=Modifier.weight(1f))
+                    Text(money("appliedMinor"),modifier=Modifier.testTag("finance-applied"),style=MaterialTheme.typography.bodyMedium)
+                }
             }
         }
     }
-    Button(onClick = onInvoices, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.finance_my_invoices)) }
+    if(onInvoices!=null)Button(onClick = onInvoices, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.finance_my_invoices)) }
 }
 
 @Composable
@@ -127,7 +142,12 @@ internal fun ParentInvoiceRow(item:JSONObject,onClick:()->Unit){
     }
     fun amount(key:String)=isolate(money.format(java.math.BigDecimal(financePlainAmount(item.getLong(key),currency))))
     val reference=isolate(period)+" · "+isolate(item.getString("invoiceNumber"))
-    PolishRow(title=isolate(item.getString("studentName")),subtitle=reference+"\n"+stringResource(R.string.fee_total)+" · "+amount("totalMinor")+" · "+stringResource(status)+(if(state=="partial")"\n"+stringResource(R.string.fee_balance)+" · "+amount("balanceMinor") else ""),onClick=onClick)
+    PolishRow(title=isolate(item.getString("studentName")),subtitle=reference+"\n"+stringResource(status),trailing={
+        Column(Modifier.widthIn(max=120.dp),horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(3.dp)){
+            Text(amount("totalMinor"),modifier=Modifier.testTag("payer-invoice-total"),style=MaterialTheme.typography.titleSmall,textAlign=TextAlign.End)
+            if(state=="partial")Text(stringResource(R.string.parent_finance_open)+" · "+amount("balanceMinor"),modifier=Modifier.testTag("payer-invoice-remainder"),style=MaterialTheme.typography.labelSmall,textAlign=TextAlign.End)
+        }
+    },onClick=onClick)
 }
 
 @Composable
@@ -142,7 +162,7 @@ internal fun FinanceMonthPicker(value:String,onChange:(String)->Unit){
     var year by remember{mutableStateOf(selected?.year?:YearMonth.now().year)}
     OutlinedButton(onClick={year=selected?.year?:YearMonth.now().year;open=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("finance-month-open")){
         Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.Start){
-            Text(stringResource(R.string.fee_month),style=MaterialTheme.typography.labelLarge)
+            Text(chooseLabel,style=MaterialTheme.typography.labelLarge)
             Text(selected?.format(DateTimeFormatter.ofPattern("LLLL yyyy",locale))?:allMonthsLabel)
         }
     }
@@ -165,4 +185,37 @@ internal fun FinanceMonthPicker(value:String,onChange:(String)->Unit){
             }
         }
     },confirmButton={TextButton(onClick={open=false}){Text(closeLabel)}})
+}
+
+// Match the web payer filter: the authorized invoice list, not the general
+// child directory, supplies historic payer entitlements and display names.
+@Composable
+internal fun FinanceScopePicker(model:IdentityViewModel,student:String?,onChange:(String?)->Unit){
+    var open by remember{mutableStateOf(false)}
+    val title=stringResource(R.string.parent_finance_scope)
+    val all=stringResource(R.string.parent_finance_all_children)
+    val selectedName=if(student==null)all else {
+        val read=academicRead("/finance/invoices?limit=1&studentId="+android.net.Uri.encode(student),model.attendanceNetworkRevision){model.records(it)}
+        (read as? AsyncState.Ready)?.content?.firstOrNull()?.getString("studentName")?.let(::isolate)
+            ?:stringResource(R.string.parent_finance_selected_child)
+    }
+    PolishGroup{
+        PolishRow(title=title,subtitle=selectedName,onClick={open=true})
+    }
+    if(open)AlertDialog(
+        onDismissRequest={open=false},title={Text(title)},
+        text={
+            Column(Modifier.heightIn(max=420.dp).verticalScroll(rememberScrollState())){
+                PolishRow(title=all,selected=student==null,onClick={onChange(null);open=false})
+                academicPages(model,"/finance/invoices?limit=100",model.attendanceNetworkRevision){
+                    rows->rows.distinctBy{it.getString("studentId")}.forEach{item->
+                        val id=item.getString("studentId")
+                        HorizontalDivider(Modifier.padding(horizontal=16.dp))
+                        PolishRow(title=isolate(item.getString("studentName")),selected=student==id,onClick={onChange(id);open=false})
+                    }
+                }
+            }
+        },
+        confirmButton={TextButton(onClick={open=false}){Text(stringResource(R.string.close))}}
+    )
 }

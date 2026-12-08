@@ -33,7 +33,9 @@ test.describe("held navigation request", () => {
     });
 
     await page.goto("/ar/school/home");
-    await expect(page.locator("main h1").first()).toContainText("مرحبًا");
+    // The test can run in any device-local time band. Keep the actual teacher
+    // identity assertion; greeting boundary policy has its own unit regression.
+    await expect(page.locator("main h1.home-timed-greeting")).toHaveText(/^(صباح الخير|مرحبًا|مساء الخير)، يوسف عبد الرحمن محمود$/);
     const messages = page.locator('.school-nav > a[href*="/school/messages"]');
     stamp("click Messages");
     const click = messages.click({ timeout: 10_000 });

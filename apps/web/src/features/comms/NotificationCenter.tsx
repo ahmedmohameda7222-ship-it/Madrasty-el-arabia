@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import {useRouter} from "next/navigation";
+import {useRouter,useSearchParams} from "next/navigation";
+import {profileReturn} from "@/ui/contextual-back";
 import {useEffect,useState} from "react";
 import {
   noticeCount,noticeDestination,noticeReadReceipt,noticeReadAllReceipt,noticeRecord,preferencesSchema,type Locale,
@@ -39,8 +40,8 @@ const copy={
 
 const listSchema=noticeRecord.array();
 const changed="madrasty-notices-changed";
-const noticeURL=(locale:Locale)=>`/${locale}/school/more/notifications`;
-export function NotificationLink({locale}:{locale:Locale}){
+const noticeURL=(locale:Locale,returnTo?:string,notice?:string)=>{const params=new URLSearchParams();if(returnTo)params.set("returnTo",profileReturn(locale,returnTo));if(notice)params.set("notice",notice);return `/${locale}/school/more/notifications`+(params.size?"?"+params:"");};
+export function NotificationLink({locale,returnTo}:{locale:Locale;returnTo?:string}){
   const actor=useAccountScope(),labels=copy[locale];
   const [count,setCount]=useState(0);
   useEffect(()=>{
@@ -82,7 +83,7 @@ export function NotificationLink({locale}:{locale:Locale}){
     };
   },[actor.accountId,actor.sessionId,actor.persona]);
   const amount=new Intl.NumberFormat(locale).format(count);
-  return <Link className="plain-button notice-link" href={noticeURL(locale)}
+  return <Link className="plain-button notice-link" href={noticeURL(locale,returnTo)}
     aria-label={count?`${labels.title} · ${labels.unread} ${amount}`:labels.title}>
     <AccountIcon name="notification"/>{count>0&&<span className="notice-count" aria-hidden="true">{count>99?"99+":amount}</span>}
   </Link>;
@@ -90,6 +91,7 @@ export function NotificationLink({locale}:{locale:Locale}){
 
 export function NotificationCenter({locale,selected}:{locale:Locale;selected?:string}){
   const labels=copy[locale],{persona}=useAccountScope();
+  const returnTo=useSearchParams().get("returnTo")??undefined;
   const [onlyUnread,setOnlyUnread]=useState(false),[refresh,setRefresh]=useState(0);
   const [busy,setBusy]=useState<string>(),[error,setError]=useState("");
   const rows=useAcademicPage(selected?null:`/notifications?limit=25&unread=${onlyUnread}&locale=${locale}`,listSchema,refresh);
@@ -122,7 +124,7 @@ export function NotificationCenter({locale,selected}:{locale:Locale;selected?:st
   }
   return <section className="auth-card auth-form comms-notifications">
     <h1>{labels.title}</h1>
-    {selected?<NoticeDetail key={selected} locale={locale} selected={selected}/>:
+    {selected?<NoticeDetail key={selected} locale={locale} selected={selected} returnTo={returnTo}/>:
       <>
         <div className="comms-notice-controls">
           <button type="button" className="plain-button" aria-label={labels.all} aria-pressed={!onlyUnread} onClick={()=>setOnlyUnread(false)}>{locale==="ar"?"الكل":"Alle"}</button>
@@ -136,7 +138,7 @@ export function NotificationCenter({locale,selected}:{locale:Locale;selected?:st
           return <ul className="group-list">{visible.map((entry)=>{
             const unread=!entry.readAt&&!read[entry.id]&&!entry.superseded;
             return <li key={entry.id} className="timetable-day">
-              <Link className="group-row" href={`${noticeURL(locale)}?notice=${entry.id}`}>
+              <Link className="group-row" href={noticeURL(locale,returnTo,entry.id)}>
                 {unread?<strong>{entry.title}</strong>:<span>{entry.title}</span>}
                 <small><bdi>{new Date(entry.createdAt).toLocaleString(locale==="ar"?"ar":"de-DE")}</bdi></small>
               </Link>
@@ -150,7 +152,7 @@ export function NotificationCenter({locale,selected}:{locale:Locale;selected?:st
   </section>;
 }
 
-function NoticeDetail({locale,selected}:{locale:Locale;selected:string}){
+function NoticeDetail({locale,selected,returnTo}:{locale:Locale;selected:string;returnTo?:string}){
   const {persona}=useAccountScope(),labels=copy[locale],router=useRouter();
   const [value,setValue]=useState<ReturnType<typeof noticeDestination.parse>>(),[error,setError]=useState("");
   const [retry,setRetry]=useState(0);
@@ -180,7 +182,7 @@ function NoticeDetail({locale,selected}:{locale:Locale;selected:string}){
   },[selected,persona,retry,locale,router]);
   const links=value?.state==="open"?value.targets.map((item)=>({item,href:schoolResourceDestination(locale,item)})):[];
   return <div className="auth-form">
-    <Link className="plain-button" href={noticeURL(locale)}>{labels.back}</Link>
+    <Link className="plain-button" href={noticeURL(locale,returnTo)}>{labels.back}</Link>
     {error&&<AsyncSurface locale={locale} state={{kind:"error",message:error,retry:()=>{setError("");setRetry((n)=>n+1);}}}/>}
     {!value&&!error&&<AsyncSurface locale={locale} state={{kind:"initialLoading"}}/>}
     {value&&!links.length&&<p>{labels.unavailable}</p>}

@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect,useState } from "react";
+import { useEffect,useRef,useState } from "react";
+import { useAuthorizedGuardianChild } from "@/features/school/useAuthorizedGuardianChild";
+import { GuardianChildMenu } from "@/features/school/GuardianChildMenu";
+import { Icon } from "@/ui/Icon";
 import {
   academicReport,academicReportQuery,childSummarySchema,curriculumOffering,reportPupil,
   type AcademicReport as Report,type Locale,type ReportSource,
@@ -39,6 +42,7 @@ const copy={
 const children=childSummarySchema.array(),offerings=curriculumOffering.array(),pupils=reportPupil.array();
 type Period={from:string;to:string};
 const emptyPeriod:Period={from:"",to:""};
+const reportDate=(value:string,locale:Locale)=>new Intl.DateTimeFormat(locale==="ar"?"ar-EG":"de-DE",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"UTC"}).format(new Date(value+"T12:00:00Z"));
 
 export function AcademicReport({locale,initial,initialPeriod}:{locale:Locale;initial?:string;initialPeriod?:Period}){
   const {persona}=useAccountScope(),text=copy[locale],guardian=persona==="guardian";
@@ -50,22 +54,35 @@ export function AcademicReport({locale,initial,initialPeriod}:{locale:Locale;ini
     return ()=>window.removeEventListener("focus",refresh);
   },[]);
   const links=useTimetableRead(guardian?"/me/children?limit=100":null,children,revision);
-  const linkedChild=guardian?(links.value?.data?.find((item)=>item.id===pupil)??(!pupil?links.value?.data?.[0]:undefined)):undefined;
+  const childScope=useAuthorizedGuardianChild(links.value?.data,initial,guardian);
+  const linkedChild=childScope.selected;
+  const dates=useRef<HTMLDialogElement>(null);
+  const periodTrigger=useRef<HTMLButtonElement>(null);
   const active=guardian?linkedChild?.id:pupil;
   const valid=academicReportQuery.safeParse(filter).success;
+  function applyPeriod(){
+    if(!valid)return;
+    setPeriod({...filter});setRevision(n=>n+1);
+    if(guardian){const url=new URL(window.location.href);url.searchParams.set("from",filter.from);url.searchParams.set("to",filter.to);window.history.replaceState(null,"",url);dates.current?.close();}
+  }
   return <>
     <h1>{text.title}</h1>
-    <form className={guardian ? "auth-card auth-form guardian-learning-form" : "auth-card auth-form"} onSubmit={(event)=>{
+    {guardian&&<>
+      <TimetableRead result={links} locale={locale}>{options=>options.length?<div className="guardian-inline-scope"><GuardianChildMenu locale={locale} choices={options} selected={linkedChild} onSelect={childScope.choose}/></div>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</TimetableRead>
+      <div className="reference-report-filters"><button ref={periodTrigger} className="reference-report-row" type="button" onClick={()=>{setFilter(period??emptyPeriod);dates.current?.showModal();}} aria-haspopup="dialog"><Icon name="calendar"/><span>{locale==="ar"?"الفترة":"Zeitraum"}</span><bdi>{period?(locale==="de"&&period.from.slice(0,7)===period.to.slice(0,7)?period.from.slice(-2)+".–"+reportDate(period.to,locale):reportDate(period.from,locale)+" – "+reportDate(period.to,locale)):dictionary(locale).choose}</bdi><Icon name="chevron"/></button></div>
+      <dialog ref={dates} className="reference-report-sheet" aria-label={locale==="ar"?"الفترة":"Zeitraum"} onClose={()=>periodTrigger.current?.focus()} onClick={event=>{if(event.target===event.currentTarget)dates.current?.close();}}>
+      <form className="auth-form" onSubmit={event=>{event.preventDefault();applyPeriod();}}>
+        <h2>{locale==="ar"?"الفترة":"Zeitraum"}</h2>
+        <label>{text.from}<input type="date" required value={filter.from} onChange={event=>setFilter({...filter,from:event.target.value})}/></label>
+        <label>{text.to}<input type="date" required min={filter.from||undefined} value={filter.to} onChange={event=>setFilter({...filter,to:event.target.value})}/></label>
+        <button type="submit" className="plain-button" disabled={!valid}>{locale==="ar"?"تطبيق":"Anwenden"}</button>
+        <button type="button" className="plain-button" onClick={()=>dates.current?.close()}>{locale==="ar"?"إلغاء":"Abbrechen"}</button>
+      </form></dialog>
+    </>}
+    {!guardian&&<form className="auth-card auth-form" onSubmit={(event)=>{
       event.preventDefault();
       if(valid){setPeriod({...filter});setRevision((n)=>n+1);}
     }}>
-      {guardian&&<TimetableRead result={links} locale={locale}>{(options)=>options.length?<label className="assessment-child-scope">{text.pupil}
-        <select value={active??""} onChange={(event)=>setPupil(event.target.value)}>
-          {!active&&<option value="">{dictionary(locale).choose}</option>}
-          {options.map((item)=><option value={item.id} key={item.id}>{item.displayName}</option>)}
-        </select>
-        <AcademicScopeValue>{linkedChild?.displayName ?? dictionary(locale).choose}</AcademicScopeValue>
-      </label>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</TimetableRead>}
       <label>{text.from}<input type="date" aria-describedby="date-format-academic-day" required value={filter.from} onChange={(event)=>setFilter({...filter,from:event.target.value})}/></label>
       <label>{text.to}<input type="date" aria-describedby="date-format-academic-day" required value={filter.to} min={filter.from||undefined}
         onChange={(event)=>setFilter({...filter,to:event.target.value})}/></label>
@@ -73,9 +90,9 @@ export function AcademicReport({locale,initial,initialPeriod}:{locale:Locale;ini
         ?"تنسيق التاريخ المعروض يعتمد على المتصفح. مثال: ٣١/١٢/٢٠٢٦؛ يمكنك الاختيار من التقويم."
         :"Das angezeigte Datumsformat hängt vom Browser ab. Beispiel: 31.12.2026; Datum im Kalender wählen."}</small>
       <button type="submit" className="primary-button" disabled={!valid}>{guardian?text.show:text.period}</button>
-    </form>
+    </form>}
     {!guardian&&period&&<PupilSearch locale={locale} period={period} revision={revision} selected={pupil} choose={setPupil}/>}
-    {guardian&&pupil&&!active&&links.value?.data&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
+    {guardian&&initial&&!active&&links.value?.data&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
     {period&&active&&<ReportPanel key={`${active}/${period.from}/${period.to}`} locale={locale} pupil={active} period={period} revision={revision}
       guardian={guardian} refresh={()=>setRevision((n)=>n+1)}/>}
   </>;
@@ -115,23 +132,23 @@ function ReportPanel({locale,pupil,period,revision,guardian,refresh}:{
   const query=new URLSearchParams(period);
   if(subject)query.set("subjectId",subject);
   const report=useTimetableRead(`/academics/reports/students/${pupil}?${query}`,academicReport,revision);
-  return <section className="auth-card auth-form">
+  return <section className={guardian?"reference-report-panel":"auth-card auth-form"}>
     <div className="header-actions">
       <button type="button" className="plain-button" onClick={refresh}>{text.refresh}</button>
       {subject&&Boolean(report.value?.error)&&<button type="button" className="plain-button" onClick={()=>setSubject("")}>{text.allSubjects}</button>}
     </div>
     <TimetableRead result={report} locale={locale}>{(value)=><>
-      <h2><bdi>{value.student.displayName}</bdi></h2>
-      <p><bdi dir="ltr">{value.student.studentNumber} · {value.from} – {value.to}</bdi></p>
-      {value.subjects.length>0&&<label>{text.subject}<select value={subject} onChange={(event)=>setSubject(event.target.value)}>
+      {!guardian&&<><h2><bdi>{value.student.displayName}</bdi></h2><p><bdi dir="ltr">{value.student.studentNumber} · {value.from} – {value.to}</bdi></p></>}
+      {guardian&&<p className="reference-report-context">{reportDate(value.from,locale)} – {reportDate(value.to,locale)}</p>}
+      {value.subjects.length>0&&<label className={guardian?"reference-report-row reference-report-subject":undefined}>{text.subject}<select value={subject} onChange={(event)=>setSubject(event.target.value)}>
         <option value="">{text.allSubjects}</option>
         {value.subjects.map((item)=><option key={item.id} value={item.id}>{locale==="ar"?item.nameAr:item.nameDe}</option>)}
       </select></label>}
       {value.enrollments.length>0&&<details>
         <summary>{text.enrollment}</summary>
         <ul className="group-list">{value.enrollments.map((enrollment)=><li key={enrollment.enrollmentId} className="group-row">
-          <bdi>{enrollment.classCode} · {locale==="ar"?enrollment.classNameAr:enrollment.classNameDe}</bdi>
-          <bdi dir="ltr">{enrollment.enrolledFrom} – {enrollment.enrolledUntil}</bdi>
+          <bdi>{guardian?(locale==="ar"?enrollment.classNameAr:enrollment.classNameDe)||enrollment.classCode:enrollment.classCode+" · "+(locale==="ar"?enrollment.classNameAr:enrollment.classNameDe)}</bdi>
+          <bdi>{guardian?reportDate(enrollment.enrolledFrom,locale)+" – "+reportDate(enrollment.enrolledUntil,locale):enrollment.enrolledFrom+" – "+enrollment.enrolledUntil}</bdi>
         </li>)}</ul>
       </details>}
       <ReportBody locale={locale} value={value} guardian={guardian}/>
@@ -145,6 +162,19 @@ function ReportBody({locale,value,guardian}:{locale:Locale;value:Report;guardian
   const formatPoints=(total:Report["groups"][number]["exams"])=>total.count
     ?`${accepted(total.earned)} / ${accepted(total.possible)} · ${text.marked} ${accepted(total.count)}`:text.emptyMarks;
   const attendance=value.attendance;
+  const [expanded,setExpanded]=useState<string[]>([]);
+  const valueRow=(label:string,content:string)=> <div className="reference-report-row" key={label}><dt>{label}</dt><dd><bdi>{content}</bdi></dd></div>;
+  if(guardian)return <>
+    <h3 className="reference-report-heading">{text.attendance}</h3>
+    <dl className="reference-report-group">{valueRow(text.days,accepted(attendance.days))}{(["present","late","absent_unexcused","absent_excused","cancelled"] as const).map(status=>valueRow(text[status],accepted(attendance[status])))}{valueRow(locale==="ar"?"الحضور":"Anwesenheit",attendance.days?new Intl.NumberFormat(locale,{style:"percent",maximumFractionDigits:0}).format((attendance.present+attendance.late)/attendance.days):"—")}</dl>
+    <h3 className="reference-report-heading">{locale==="ar"?"المواد":"Fächer"}</h3>
+    <div className="reference-report-group">{value.groups.map(group=>{
+      const subject=value.subjects.find(item=>item.id===group.subjectId);if(!subject)return null;
+      const open=expanded.includes(group.subjectId);
+      return <section key={group.subjectId} className="reference-report-subject-group"><button type="button" className="reference-report-row" aria-expanded={open} onClick={()=>setExpanded(old=>open?old.filter(id=>id!==group.subjectId):[...old,group.subjectId])}><strong><bdi>{locale==="ar"?subject.nameAr:subject.nameDe}</bdi></strong><Icon name={open?"chevronDown":"chevron"}/></button>{open&&<dl>{valueRow(text.teaching,accepted(group.teachingCount))}{valueRow(text.homework,accepted(group.homework.assigned))}{valueRow(text.marked,accepted(group.homework.scored))}{valueRow(text.mean,group.homework.mean===null?"—":accepted(group.homework.mean))}{valueRow(text.activity,formatPoints(group.activities))}{valueRow(text.exam,formatPoints(group.exams))}<div className="reference-report-row reference-report-context">{text.evaluation}</div>{(["participation","understanding","preparation"] as const).map(scale=>valueRow(text[scale],group.evaluations[scale].average===null?"—":accepted(group.evaluations[scale].average)+" / 5 · "+accepted(group.evaluations[scale].count)))}</dl>}</section>;
+    })}</div>
+    <details className="reference-report-group"><summary className="reference-report-row">{text.sources}</summary>{value.sources.length?<ul className="group-list">{value.sources.map(source=><li className="timetable-day" key={`${source.kind}/${source.sourceId}`}><SourceRow locale={locale} source={source} value={value} guardian/></li>)}</ul>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</details>
+  </>;
   return <>
     <section className="timetable-day">
       <h3>{text.attendance}</h3>
@@ -196,8 +226,8 @@ function SourceRow({locale,source,value,guardian}:{locale:Locale;source:ReportSo
   const link=sourceLink(locale,source,guardian?value.student.id:undefined);
   return <>
     <strong>{text[source.kind]}{title&&<> · <bdi>{title}</bdi></>}</strong>
-    <p><bdi dir="ltr">{source.periodFrom?`${source.periodFrom} – ${source.date}`:source.date}</bdi>
-      {context&&<> · <bdi>{context.classCode}</bdi></>}{subject&&<> · <bdi>{locale==="ar"?subject.nameAr:subject.nameDe}</bdi></>}</p>
+    <p><bdi>{guardian?(source.periodFrom?reportDate(source.periodFrom,locale)+" – ":"")+reportDate(source.date,locale):source.periodFrom?`${source.periodFrom} – ${source.date}`:source.date}</bdi>
+      {context&&<> · <bdi>{guardian?((locale==="ar"?context.classNameAr:context.classNameDe)||context.classCode):context.classCode}</bdi></>}{subject&&<> · <bdi>{locale==="ar"?subject.nameAr:subject.nameDe}</bdi></>}</p>
     <p>{source.status&&<>{text[source.status]} · </>}{text[source.inclusionReason]}</p>
     {source.numerator!==null&&source.maximum!==null&&<p><bdi>{number.format(source.numerator)} / {number.format(source.maximum)}</bdi></p>}
     {(["participation","understanding","preparation"] as const).map((key)=>source[key]!==null&&<p key={key}>

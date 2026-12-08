@@ -106,7 +106,7 @@ function WorkList({locale,revision,initial,child,offering,canPlan}:{
         const group=items.filter(item=>item.subjectId===subjectId).sort((a,b)=>b.dueOn.localeCompare(a.dueOn));const subject=group[0]!;
         return <details className="homework-subject-group" key={subjectId} open={!collapsed.includes(subjectId)} onToggle={event=>{const open=event.currentTarget.open;setCollapsed(old=>open?old.filter(id=>id!==subjectId):old.includes(subjectId)?old:[...old,subjectId]);}}>
           <summary><bdi>{locale==="ar"?subject.subjectNameAr:subject.subjectNameDe}</bdi> · {group.length}</summary>
-          <ul className="group-list">{group.map(item=><li key={item.id}><button className="group-row" type="button" onClick={()=>{setId(item.id);setNotice("");}}><bdi>{item.title}</bdi><small>{text.due} · {new Intl.DateTimeFormat(locale==="ar"?"ar-EG":"de-DE",{dateStyle:"medium",timeZone:"UTC"}).format(new Date(item.dueOn+"T00:00:00Z"))}</small>{item.score!==null&&<span><bdi>{new Intl.NumberFormat(locale).format(item.score)}/20</bdi></span>}</button></li>)}</ul>
+          <ul className="group-list">{group.map(item=><li key={item.id}><button className="group-row" type="button" onClick={()=>{setId(item.id);setNotice("");}}><bdi>{item.title}</bdi><small>{text.due} · {new Intl.DateTimeFormat(locale==="ar"?"ar-EG":"de-DE",{dateStyle:"medium",timeZone:"UTC"}).format(new Date(item.dueOn+"T00:00:00Z"))}</small><span className="reference-homework-score">{item.score!==null?<bdi>{new Intl.NumberFormat(locale).format(item.score)}/20</bdi>:<small>{locale==="ar"?"غير مقيم":"Unbewertet"}</small>}</span></button></li>)}</ul>
         </details>;
       })}</div>:<ul className="group-list">{items.map((item)=><li key={item.id}>
         <button className="group-row" onClick={()=>{setId(item.id);setNotice("");}}>
@@ -122,18 +122,19 @@ function HomeworkDetails({locale,value,child,saved,refresh}:{
 }) {
   const text=copy[locale],number=new Intl.NumberFormat(locale,{maximumFractionDigits:1});
   const [edit,setEdit]=useState(false);
+  const date=(day:string)=>child?new Intl.DateTimeFormat(locale==="ar"?"ar-EG":"de-DE",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"UTC"}).format(new Date(day+"T12:00:00Z")):day;
   return <>
     <h2 dir="auto">{value.title}</h2>
-    <p><bdi>{locale==="ar"?value.subjectNameAr:value.subjectNameDe}</bdi> · <bdi>{value.classCode}</bdi> ·
-      <bdi>{locale==="ar"?value.classNameAr:value.classNameDe}</bdi> · <bdi dir="ltr">{value.yearStart} – {value.yearEnd}</bdi></p>
-    <p>{text.issue} · <bdi dir="ltr">{value.issuedOn}</bdi></p>
-    <p>{text.due} · <bdi dir="ltr">{value.dueOn}</bdi></p>
+    <p><bdi>{locale==="ar"?value.subjectNameAr:value.subjectNameDe}</bdi> · {!child&&<><bdi>{value.classCode}</bdi> · </>}
+      <bdi>{locale==="ar"?value.classNameAr:value.classNameDe}</bdi> · <bdi>{date(value.yearStart)} – {date(value.yearEnd)}</bdi></p>
+    <p>{text.issue} · <bdi>{date(value.issuedOn)}</bdi></p>
+    <p>{text.due} · <bdi>{date(value.dueOn)}</bdi></p>
     <h3>{text.instructions}</h3>
     <p dir="auto" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{value.instructions}</p>
     {value.lessonId&&<Link className="plain-button" href={`/${locale}/school/more/curriculum?lesson=${value.lessonId}${child?`&child=${child}`:""}`}>{text.openLesson}</Link>}
     {child?<>
       <HomeworkConversation locale={locale} homework={value.id}/>
-      {value.joinedOn&&<p>{text.enrolled} · <bdi dir="ltr">{value.joinedOn}</bdi></p>}
+      {value.joinedOn&&<p>{text.enrolled} · <bdi>{date(value.joinedOn)}</bdi></p>}
       {value.addedLater&&<p>{text.addedLater}</p>}
       <p>{value.score===null?text.pending:<>{text.score} · <bdi>{number.format(value.score)}</bdi></>}</p>
       {value.feedback&&<><h3>{text.feedback}</h3><p dir="auto" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{value.feedback}</p></>}

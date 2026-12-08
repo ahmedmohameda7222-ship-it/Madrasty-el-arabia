@@ -24,7 +24,10 @@ const parentExamGroups=["upcoming","results","pending"] as const;
 const groupHeading=(locale:Locale,group:typeof parentExamGroups[number])=>locale==="de"?({upcoming:"Anstehende Prüfungen",results:"Prüfungsergebnisse",pending:"Ergebnis ausstehend"})[group]:({upcoming:"الامتحانات القادمة",results:"نتائج الامتحانات",pending:"بانتظار النتيجة"})[group];
 function ParentExamGroup({locale,child,group,version,open}:{locale:Locale;child:string;group:typeof parentExamGroups[number];version:number;open:(id:string)=>void}){
   const page=useAcademicPage(`/academics/exams?limit=25&childId=${child}&group=${group}`,examRows,version);
-  return <section className="auth-form"><h2>{groupHeading(locale,group)}</h2><AcademicPageItems locale={locale} page={page}>{items=><ul className="group-list">{items.map(item=><li key={item.id}><button type="button" className="group-row" onClick={()=>open(item.id)}><bdi>{locale==="ar"?item.subjectNameAr:item.subjectNameDe}</bdi><bdi>{item.title}</bdi><span>{examCopy[locale][item.kind]}</span><bdi>{dateAndTime(item.announcedDate??item.date,item.announcedTime,locale)}</bdi><span>{roomLabel(locale,item.announcedRoom)}</span>{item.resultId&&item.resultMaxScore!==null&&<bdi>{examPoints(locale,item.resultScore,item.resultMaxScore)}</bdi>}</button></li>)}</ul>}</AcademicPageItems></section>;
+  return <section className="reference-exam-section"><h2>{groupHeading(locale,group)}</h2><AcademicPageItems locale={locale} page={page}>{items=>{
+    const groups=group==="upcoming"?[...new Set(items.map(item=>item.announcedDate??item.date))].map(day=>({day,rows:items.filter(item=>(item.announcedDate??item.date)===day)})):[{day:null,rows:items}];
+    return groups.map(({day,rows})=><div key={day??group}>{day&&<h3>{dateAndTime(day,null,locale)}</h3>}<div className="reference-exam-group">{rows.map(item=><button type="button" className="reference-exam-row" key={item.id} onClick={()=>open(item.id)}><span><strong><bdi>{locale==="ar"?item.subjectNameAr:item.subjectNameDe}</bdi></strong><bdi>{item.title}</bdi><small>{group==="upcoming"?[item.announcedTime,examCopy[locale][item.kind]].filter(Boolean).join(" · "):dateAndTime(item.resultDate??item.announcedDate??item.date,item.announcedTime,locale)+" · "+examCopy[locale][item.kind]}</small><small>{roomLabel(locale,item.announcedRoom)}</small></span>{item.resultId&&item.resultMaxScore!==null&&<bdi className="reference-exam-score">{examPoints(locale,item.resultScore,item.resultMaxScore)}</bdi>}<span className="reference-exam-chevron" aria-hidden="true">›</span></button>)}</div></div>);
+  }}</AcademicPageItems></section>;
 }
 
 export function Exams({locale,initialChild,initial,initialClass}:{locale:Locale;initialChild?:string;initial?:string;initialClass?:string}){
@@ -86,7 +89,7 @@ function ExamDetails({locale,item,guardian,version,changed}:{
       <h3>{text.result}</h3>
       {item.resultId&&item.resultMaxScore!==null?<>
         <p><bdi>{examPoints(locale,item.resultScore,item.resultMaxScore)}</bdi></p>
-        {item.resultDate&&<p><bdi dir="ltr">{item.resultDate}</bdi></p>}
+        {item.resultDate&&<p><bdi>{dateAndTime(item.resultDate,null,locale)}</bdi></p>}
         {item.resultFeedback&&<><h4>{text.feedback}</h4><p dir="auto" style={{whiteSpace:"pre-wrap"}}>{item.resultFeedback}</p></>}
       </>:<p>{text.pending}</p>}
     </section>):<>

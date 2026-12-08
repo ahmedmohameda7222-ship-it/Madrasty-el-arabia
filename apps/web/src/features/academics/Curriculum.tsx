@@ -15,6 +15,7 @@ import { useAccountScope } from "@/ui/AccountScope";
 import { useAuthorizedGuardianChild } from "@/features/school/useAuthorizedGuardianChild";
 import { GuardianChildMenu } from "@/features/school/GuardianChildMenu";
 import { AsyncSurface } from "@/ui/AsyncSurface";
+import { Icon } from "@/ui/Icon";
 
 const words={
   ar:{title:"المواد والدروس",child:"الطفل",subject:"المادة",newSubject:"إضافة مادة",editSubject:"تعديل المادة",archived:"مؤرشفة",
@@ -42,6 +43,7 @@ const words={
 const children=childSummarySchema.array(),offerings=curriculumOffering.array(),subjects=curriculumSubject.array(),lessons=curriculumLesson.array();
 const denied=(error:unknown)=>error instanceof ApiResponseError&&[401,403,404].includes(error.status);
 const subjectName=(subject:CurriculumSubject,locale:Locale)=>locale==="ar"?subject.nameAr:subject.nameDe;
+const guardianDate=(value:string,locale:Locale)=>new Intl.DateTimeFormat(locale==="de"?"de-DE":"ar-EG",{dateStyle:"medium",timeZone:"UTC"}).format(new Date(value+"T12:00:00Z"));
 const lessonLocationLabel=(locale:Locale,location?:CurriculumLesson["plannedLocation"])=>{if(!location)return locale==="ar"?"القاعة غير معروفة":"Raum nicht bekannt";const time=(minute:number)=>`${String(Math.floor(minute/60)).padStart(2,"0")}:${String(minute%60).padStart(2,"0")}`;return `${location.room.code} · ${locale==="ar"?location.room.nameAr:location.room.nameDe} · ${time(location.start)}–${time(location.end)} (${locale==="ar"?"حسب الجدول":"laut Stundenplan"})`;};
 type LessonText=Pick<CurriculumLesson,"sourceLanguage"|"titleAr"|"bodyAr"|"titleDe"|"bodyDe">;
 
@@ -105,10 +107,14 @@ function CurriculumCatalog({locale,child,revision,initialLesson}:{locale:Locale;
     const groups=[...new Map(items.map(item=>[item.classId,item])).values()];
     const currentGroup=groups.find(item=>items.some(candidate=>candidate.classId===item.classId&&candidate.currentEnrollment))??groups[0];
     const active=groups.find(item=>item.classId===enrollment)??currentGroup;
-    const date=(value:string)=>new Intl.DateTimeFormat(locale==="de"?"de-DE":"ar-EG",{dateStyle:"medium",timeZone:"UTC"}).format(new Date(value+"T12:00:00Z"));
+    const date=(value:string)=>guardianDate(value,locale);
     const preview=(value:NonNullable<CurriculumOffering["lastTaught"]>)=>locale==="ar"?(value.titleAr||value.titleDe):(value.titleDe||value.titleAr);
     if(chosen)return <section className="auth-form"><button type="button" className="plain-button" onClick={()=>setOffering("")}>{locale==="ar"?"كل المواد":"Alle Fächer"}</button><h2>{locale==="ar"?chosen.subjectNameAr:chosen.subjectNameDe}</h2><AcademicPageItems locale={locale} page={program} emptyMessage={text.noLessons}>{rows=><ul className="group-list">{rows.map(value=><li key={value.id}><button className="group-row" onClick={()=>setLesson(value.id)}><bdi>{localLesson(value,locale).title}</bdi>{value.plannedDate&&<span>{date(value.plannedDate)}</span>}{value.latestDeliveryDate&&<span>{text.delivered} · {date(value.latestDeliveryDate)}</span>}<span>{lessonLocationLabel(locale,value.latestDeliveryDate?value.deliveryLocation:value.plannedLocation)}</span></button></li>)}</ul>}</AcademicPageItems></section>;
-    return <section className="auth-form">{groups.length>1&&<label>{text.offering}<select value={active?.classId??""} onChange={event=>setEnrollment(event.target.value)}>{groups.map(item=><option key={item.classId} value={item.classId}>{locale==="ar"?item.classNameAr:item.classNameDe} · {item.yearStart.slice(0,4)}–{item.yearEnd.slice(0,4)}</option>)}</select></label>}{!active?<p>{text.noSubject}</p>:<ul className="group-list">{items.filter(item=>item.classId===active.classId).map(item=><li key={item.id}><button className="group-row" onClick={()=>setOffering(item.id)}><strong>{locale==="ar"?item.subjectNameAr:item.subjectNameDe}</strong><span>{text.delivered}: {item.lastTaught?preview(item.lastTaught)+" · "+date(item.lastTaught.date)+" · "+lessonLocationLabel(locale,item.lastTaught.location):"–"}</span><span>{locale==="ar"?"الدرس القادم":"Nächste Stunde"}: {item.nextPlanned?preview(item.nextPlanned)+" · "+date(item.nextPlanned.date)+" · "+lessonLocationLabel(locale,item.nextPlanned.location):"–"}</span></button></li>)}</ul>}</section>;
+    const previewRow=(label:string,value:CurriculumOffering["lastTaught"])=>{
+      const content=<span><strong>{label}</strong>{value?<><bdi>{preview(value)}</bdi><small><bdi>{date(value.date)}</bdi> · {lessonLocationLabel(locale,value.location)}</small></>:<small>—</small>}</span>;
+      return value?<button type="button" className="reference-curriculum-row" onClick={()=>setLesson(value.id)}>{content}<Icon name="chevron"/></button>:<div className="reference-curriculum-row">{content}</div>;
+    };
+    return <section className="reference-curriculum">{groups.length>1&&<label>{text.offering}<select value={active?.classId??""} onChange={event=>setEnrollment(event.target.value)}>{groups.map(item=><option key={item.classId} value={item.classId}>{locale==="ar"?item.classNameAr:item.classNameDe} · {item.yearStart.slice(0,4)}–{item.yearEnd.slice(0,4)}</option>)}</select></label>}{!active?<p>{text.noSubject}</p>:items.filter(item=>item.classId===active.classId).map(item=><section key={item.id}><h2>{locale==="ar"?item.subjectNameAr:item.subjectNameDe}</h2><div className="reference-curriculum-group">{previewRow(locale==="ar"?"آخر درس":"Zuletzt unterrichtet",item.lastTaught)}{previewRow(locale==="ar"?"الدرس القادم":"Nächste Stunde",item.nextPlanned)}<button type="button" className="reference-curriculum-row" onClick={()=>setOffering(item.id)}><span>{locale==="ar"?"سجل الدروس":"Unterrichtsverlauf"}</span><Icon name="chevron"/></button></div></section>)}</section>;
   }}</TimetableRead>;
   return <>
     <section className={persona==="teacher" ? "auth-card auth-form teacher-academic-panel" : "auth-card auth-form"}>
@@ -271,11 +277,11 @@ function LessonDetails({locale,context,value,changed}:{locale:Locale;context?:Cu
   return <section className="auth-card auth-form">
     {context&&<p><bdi>{offeringText(context,locale)}</bdi></p>}
     <LessonBody value={value} locale={locale}/>
-    {value.plannedDate&&<p>{text.planDay} · <bdi dir="ltr">{value.plannedDate}</bdi> · {lessonLocationLabel(locale,value.plannedLocation)}</p>}
+    {value.plannedDate&&<p>{text.planDay} · <bdi dir={persona==="guardian"?undefined:"ltr"}>{persona==="guardian"?guardianDate(value.plannedDate,locale):value.plannedDate}</bdi> · {lessonLocationLabel(locale,value.plannedLocation)}</p>}
     {value.publishedAt&&<p>{text.published} · <bdi>{new Date(value.publishedAt).toLocaleString(locale==="ar"?"ar":"de-DE")}</bdi></p>}
     {!value.publishedAt&&<p>{text.draft}</p>}
     {value.publishedRevision!==null&&value.publishedRevision!==value.revision&&<p>{text.draftChanges}</p>}
-    <p>{value.latestDeliveryDate?<>{text.delivered} · <bdi dir="ltr">{value.latestDeliveryDate}</bdi> · {lessonLocationLabel(locale,value.deliveryLocation)}</>:text.deliveryPending}</p>
+    <p>{value.latestDeliveryDate?<>{text.delivered} · <bdi dir={persona==="guardian"?undefined:"ltr"}>{persona==="guardian"?guardianDate(value.latestDeliveryDate,locale):value.latestDeliveryDate}</bdi> · {lessonLocationLabel(locale,value.deliveryLocation)}</>:text.deliveryPending}</p>
     {value.canEdit&&!editing&&<button className="plain-button" onClick={()=>{setEditing(true);setPreview(undefined);}}>{text.editLesson}</button>}
     {value.canEdit&&editing&&<LessonEditor locale={locale} offering={value.offeringId} item={value} units={[]}
       cancel={()=>setEditing(false)} saved={()=>{setEditing(false);setPreview(undefined);setNotice({message:text.saved,error:false});changed();}}/>}

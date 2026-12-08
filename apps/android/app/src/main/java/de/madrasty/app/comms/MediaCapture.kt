@@ -95,7 +95,7 @@ private fun resizeLegacyPhoto(bitmap:Bitmap,original:ByteArray):Bitmap{
 }
 
 @SuppressLint("MissingPermission")
-internal suspend fun captureChatVoice(stopping:AtomicBoolean,paused:AtomicBoolean=AtomicBoolean(false),elapsed:suspend (Int)->Unit):ByteArray=withContext(Dispatchers.IO){
+internal suspend fun captureChatVoice(stopping:AtomicBoolean,paused:AtomicBoolean=AtomicBoolean(false),preview:suspend (ByteArray?)->Unit={},elapsed:suspend (Int)->Unit):ByteArray=withContext(Dispatchers.IO){
     val channels=AudioFormat.CHANNEL_IN_MONO
     val encoding=AudioFormat.ENCODING_PCM_16BIT
     val minimum=AudioRecord.getMinBufferSize(SAMPLE_RATE,channels,encoding)
@@ -109,13 +109,16 @@ internal suspend fun captureChatVoice(stopping:AtomicBoolean,paused:AtomicBoolea
         val sound=ByteBuffer.allocate(44+SAMPLE_RATE*VOICE_SECONDS*2).order(ByteOrder.LITTLE_ENDIAN)
         sound.position(44)
         var lastSecond=-1
+        var pausedSnapshot=false
         while(!stopping.get()&&sound.remaining()>0){
             ensureActive()
             if(paused.get()){
                 if(device.recordingState==AudioRecord.RECORDSTATE_RECORDING)device.stop()
+                if(!pausedSnapshot){preview(pcmSnapshot(sound));pausedSnapshot=true}
                 delay(30)
                 continue
             }
+            if(pausedSnapshot){preview(null);pausedSnapshot=false}
             if(device.recordingState!=AudioRecord.RECORDSTATE_RECORDING)device.startRecording()
             val read=device.read(buffer,0,minOf(buffer.size,sound.remaining()/2),AudioRecord.READ_NON_BLOCKING)
             if(read<0)throw IOException("Microphone unavailable")
@@ -125,16 +128,22 @@ internal suspend fun captureChatVoice(stopping:AtomicBoolean,paused:AtomicBoolea
             val second=(sound.position()-44)/2/SAMPLE_RATE
             if(second!=lastSecond){elapsed(second);lastSecond=second}
         }
-        val length=sound.position()-44
-        if(length<2)throw IOException("Empty recording")
-        sound.position(0)
-        fun field(value:String){sound.put(value.toByteArray(Charsets.US_ASCII))}
-        field("RIFF");sound.putInt(length+36);field("WAVE");field("fmt ")
-        sound.putInt(16);sound.putShort(1);sound.putShort(1);sound.putInt(SAMPLE_RATE)
-        sound.putInt(SAMPLE_RATE*2);sound.putShort(2);sound.putShort(16);field("data");sound.putInt(length)
-        sound.array().copyOf(length+44)
+        pcmSnapshot(sound)?:throw IOException("Empty recording")
     }finally{
         if(device.recordingState==AudioRecord.RECORDSTATE_RECORDING)runCatching{device.stop()}
         device.release()
     }
+}
+
+/** Snapshot a real PCM buffer without altering the write position or reusing its backing array. */
+internal fun pcmSnapshot(sound:ByteBuffer):ByteArray?{
+    val length=sound.position()-44
+    if(length<2)return null
+    val bytes=sound.array().copyOf(length+44)
+    val wav=ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+    fun field(value:String){wav.put(value.toByteArray(Charsets.US_ASCII))}
+    field("RIFF");wav.putInt(length+36);field("WAVE");field("fmt ")
+    wav.putInt(16);wav.putShort(1);wav.putShort(1);wav.putInt(SAMPLE_RATE)
+    wav.putInt(SAMPLE_RATE*2);wav.putShort(2);wav.putShort(16);field("data");wav.putInt(length)
+    return bytes
 }

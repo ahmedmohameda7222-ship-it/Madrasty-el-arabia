@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -62,6 +64,7 @@ import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.ui.isolate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -99,6 +102,7 @@ internal fun MediaComposer(
     val pauseFlag=remember(thread){AtomicBoolean()}
     val sendAfterRecording=remember(thread){AtomicBoolean()}
     var paused by remember(thread){mutableStateOf(false)}
+    var pausedPreview by remember(thread){mutableStateOf<ByteArray?>(null)}
     val sendReady by rememberUpdatedState(onSendReady)
     var draft by remember(thread){mutableStateOf<ChatMediaDraft?>(null)}
     var ready by remember(thread){mutableStateOf<String?>(null)}
@@ -122,7 +126,7 @@ internal fun MediaComposer(
         val observer=LifecycleEventObserver{_,event->
             if(event==Lifecycle.Event.ON_STOP){
                 resources.recording?.cancel()
-                recording=false
+                pausedPreview=null
             }
         }
         lifecycle.addObserver(observer)
@@ -163,17 +167,17 @@ internal fun MediaComposer(
     }
     fun startVoice(){
         if(recording||draft!=null||capturing||locked)return
-        stopping.set(false);pauseFlag.set(false);sendAfterRecording.set(false);paused=false;elapsed=0;recording=true;error=null
+        stopping.set(false);pauseFlag.set(false);sendAfterRecording.set(false);paused=false;pausedPreview=null;elapsed=0;recording=true;error=null
         resources.recording=scope.launch{
             try{
-                val bytes=captureChatVoice(stopping,pauseFlag){value->withContext(Dispatchers.Main){elapsed=value}}
+                val bytes=captureChatVoice(stopping,pauseFlag,preview={snapshot->withContext(Dispatchers.Main){pausedPreview=if(paused)snapshot else null}}){value->withContext(Dispatchers.Main){elapsed=value}}
                 val entry=ChatMediaDraft(ChatMediaKind.Voice,bytes)
                 draft=entry;recording=false;paused=false
                 if(sendAfterRecording.get())submit(entry)
             }catch(cancelled:CancellationException){throw cancelled}
             catch(_:SecurityException){error=R.string.chat_media_permission}
             catch(_:Exception){error=R.string.chat_media_unsupported}
-            finally{recording=false;paused=false;pauseFlag.set(false)}
+            finally{recording=false;paused=false;pausedPreview=null;pauseFlag.set(false)}
         }
     }
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
@@ -210,7 +214,7 @@ internal fun MediaComposer(
         resources.camera?.delete();resources.camera=null;error=R.string.chat_media_unsupported
     }
     }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically){
+    if(!recording)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically){
         if(draft==null&&!recording)Box{
             IconButton(enabled=!locked&&!capturing,onClick={menuOpen=true},modifier=Modifier.size(48.dp)){
                 Icon(painterResource(R.drawable.ic_comms_add),contentDescription=stringResource(R.string.comms_first_media))
@@ -231,11 +235,20 @@ internal fun MediaComposer(
         rowContent(if(!locked&&!capturing&&!recording&&!permissionPending&&draft==null&&!uploading) ::requestVoice else null)
     }
     if(recording){
-        Text(stringResource(R.string.chat_media_recording)+" · "+isolate("%d:%02d".format(elapsed/60,elapsed%60)))
-        FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-            TextButton(enabled=!stopping.get(),onClick={paused=!paused;pauseFlag.set(paused)}){Text(if(paused)if(context.resources.configuration.locales[0].language=="de")"Fortsetzen" else "استئناف" else if(context.resources.configuration.locales[0].language=="de")"Pause" else "إيقاف مؤقت")}
-            TextButton(onClick={sendAfterRecording.set(true);stopping.set(true)}){Text(stringResource(R.string.chat_send))}
-            TextButton(onClick={resources.recording?.cancel();recording=false}){Text(stringResource(R.string.chat_media_cancel_recording))}
+        val snapshot=pausedPreview
+        if(paused&&snapshot!=null)VoicePreview(snapshot)
+        else Text(stringResource(R.string.chat_media_recording)+" · "+isolate("%d:%02d".format(elapsed/60,elapsed%60)))
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+            IconButton(onClick={resources.recording?.cancel()},modifier=Modifier.size(48.dp)){
+                Icon(painterResource(R.drawable.ic_comms_delete),contentDescription=stringResource(R.string.chat_media_cancel_recording),tint=MaterialTheme.colorScheme.error)
+            }
+            IconButton(enabled=!stopping.get(),onClick={paused=!paused;pausedPreview=null;pauseFlag.set(paused)},modifier=Modifier.size(48.dp)){
+                Icon(painterResource(if(paused)R.drawable.ic_comms_mic else R.drawable.ic_comms_pause),
+                    contentDescription=if(paused)if(context.resources.configuration.locales[0].language=="de")"Fortsetzen" else "استئناف" else if(context.resources.configuration.locales[0].language=="de")"Pause" else "إيقاف مؤقت")
+            }
+            IconButton(onClick={sendAfterRecording.set(true);stopping.set(true);pausedPreview=null},modifier=Modifier.size(48.dp)){
+                Icon(painterResource(R.drawable.ic_comms_send),contentDescription=stringResource(R.string.chat_send))
+            }
         }
     }
     val entry=draft
@@ -306,7 +319,8 @@ private fun ChatMediaPreview(kind:ChatMediaKind,bytes:ByteArray){
 
 private class VoicePlayer {
     var device:MediaPlayer?=null
-    fun stop(){device?.release();device=null}
+    var prepared=false
+    fun stop(){val old=device;device=null;prepared=false;old?.release()}
 }
 
 @Composable
@@ -316,10 +330,21 @@ private fun VoicePreview(bytes:ByteArray){
     LaunchedEffect(bytes){waveform=withContext(Dispatchers.Default){voiceWaveform(bytes)}}
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     var playing by remember(bytes){mutableStateOf(false)}
+    var positionMs by remember(bytes){mutableIntStateOf(0)}
+    var seeking by remember(bytes){mutableStateOf(false)}
+    val durationMs=(waveform?.duration?.times(1000)?.toInt()?:0).coerceAtLeast(0)
+    LaunchedEffect(player,playing,seeking){
+        while(playing&&!seeking){
+            if(player.prepared)player.device?.let{device->
+                runCatching{device.currentPosition}.getOrNull()?.let{positionMs=it}
+            }
+            delay(100)
+        }
+    }
     var failed by remember(bytes){mutableStateOf(false)}
     DisposableEffect(player,lifecycle){
         val observer=LifecycleEventObserver{_,event->
-            if(event==Lifecycle.Event.ON_STOP){player.stop();playing=false}
+            if(event==Lifecycle.Event.ON_STOP){player.stop();playing=false;seeking=false;positionMs=0}
         }
         lifecycle.addObserver(observer)
         onDispose{lifecycle.removeObserver(observer);player.stop()}
@@ -331,13 +356,30 @@ private fun VoicePreview(bytes:ByteArray){
             wave.bars.forEachIndexed{index,level->
                 val h=maxOf(2.dp.toPx(),level*size.height*.9f)
                 val x=(index+.5f)*step
-                drawLine(color,Offset(x,(size.height-h)/2),Offset(x,(size.height+h)/2),strokeWidth=minOf(3.dp.toPx(),step*.65f),cap=StrokeCap.Round)
+                drawLine(if(index.toFloat()/wave.bars.size<positionMs.toFloat()/durationMs.coerceAtLeast(1))color else color.copy(alpha=.45f),Offset(x,(size.height-h)/2),Offset(x,(size.height+h)/2),strokeWidth=minOf(3.dp.toPx(),step*.65f),cap=StrokeCap.Round)
             }
         }
-        Text(isolate(voiceTime(wave.duration)),style=MaterialTheme.typography.labelSmall)
+        if(durationMs>0){
+            Slider(
+                value=positionMs.toFloat().coerceIn(0f,durationMs.toFloat())/durationMs,
+                onValueChange={fraction->
+                    seeking=true
+                    positionMs=(fraction*durationMs).toInt().coerceIn(0,durationMs)
+                },
+                onValueChangeFinished={
+                    if(player.prepared)player.device?.let{device->
+                        runCatching{device.seekTo(positionMs)}
+                            .onFailure{player.stop();playing=false;failed=true}
+                    }
+                    seeking=false
+                },
+                modifier=Modifier.fillMaxWidth().testTag("voice-preview-seek"),
+            )
+        }
+        Text(isolate(voiceTime(positionMs/1000.0)+" / "+voiceTime(wave.duration)),style=MaterialTheme.typography.labelSmall)
     }
     TextButton(onClick={
-        if(playing){player.stop();playing=false}
+        if(playing){player.stop();playing=false;seeking=false;positionMs=0}
         else{
             failed=false
             try{
@@ -354,8 +396,16 @@ private fun VoicePreview(bytes:ByteArray){
                     override fun getSize()=bytes.size.toLong()
                     override fun close()=Unit
                 })
-                device.setOnPreparedListener{if(player.device===it)it.start()}
-                device.setOnCompletionListener{if(player.device===it){player.stop();playing=false}}
+                device.setOnPreparedListener{
+                    if(player.device===it){
+                        player.prepared=true
+                        try{
+                            if(positionMs>0)it.seekTo(positionMs.coerceAtMost(it.duration.coerceAtLeast(0)))
+                            it.start()
+                        }catch(_:Exception){player.stop();playing=false;failed=true}
+                    }
+                }
+                device.setOnCompletionListener{if(player.device===it){player.stop();playing=false;seeking=false;positionMs=0}}
                 device.setOnErrorListener{failedPlayer,_,_->
                     if(player.device===failedPlayer){player.stop();playing=false;failed=true}
                     true

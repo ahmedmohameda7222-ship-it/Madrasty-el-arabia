@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import {execFileSync,spawn} from "node:child_process";
-import {copyFileSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from "node:fs";
+import {copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
+import {homedir} from "node:os";
 import {parseEnv} from "node:util";
 import {get} from "node:https";
 import {setTimeout as delay} from "node:timers/promises";
@@ -31,7 +32,7 @@ assert.ok(status.API_URL==="http://127.0.0.1:55421","Unexpected local Auth addre
 assert.ok(typeof status.PUBLISHABLE_KEY==="string"&&status.PUBLISHABLE_KEY.startsWith("sb_publishable_"),"Local CLI must provide an actual publishable key");
 const root=mkdtempSync(join(process.env.RUNNER_TEMP,"madrasty-native-auth-"));
 const seedEnv={...process.env,...local};
-const appEnv={...process.env,...checked,APP_ORIGIN:webOrigin,SUPABASE_URL:authOrigin,SUPABASE_PUBLISHABLE_KEY:status.PUBLISHABLE_KEY};
+const appEnv={...process.env,...checked,APP_ORIGIN:process.env.QA_NATIVE_VOICE_BROWSER?"http://127.0.0.1:4300":webOrigin,SUPABASE_URL:authOrigin,SUPABASE_PUBLISHABLE_KEY:status.PUBLISHABLE_KEY};
 for(const env of [seedEnv,appEnv]){
   for(const name of ["QA_PERFORMANCE_MODE","NODE_ENV","DATABASE_TLS_CA_PEM","BREVO_API_KEY","RESEND_API_KEY","FCM_SERVICE_ACCOUNT_B64","WEB_PUSH_PRIVATE_KEY","WEB_PUSH_PUBLIC_KEY","SCHOOL_EMAIL_PROVIDER","NODE_TLS_REJECT_UNAUTHORIZED"])delete env[name];
 }
@@ -83,6 +84,23 @@ try{
   assert.equal(config.status,200);
   const payload=JSON.parse(config.body).data;
   assert.ok(payload.origin===authOrigin&&payload.publishableKey===status.PUBLISHABLE_KEY,"Actual auth/config does not advertise the isolated TLS provider");
+  if(process.env.QA_NATIVE_VOICE_BROWSER){
+    const browser=process.env.QA_NATIVE_VOICE_BROWSER;
+    assert.ok(["chromium","webkit"].includes(browser),"Supported browser only");
+    const trustFile="/usr/local/share/ca-certificates/madrasty-voice-qa.crt",nss=join(homedir(),".pki/nssdb");
+    let trusted=false,nssTrusted=false;
+    try{
+      command("sudo",["install","-m","0644",certificates.ca,trustFile]);trusted=true;
+      command("sudo",["update-ca-certificates"]);
+      mkdirSync(nss,{recursive:true});
+      if(!existsSync(join(nss,"cert9.db")))command("certutil",["-N","-d","sql:"+nss,"--empty-password"]);
+      command("certutil",["-A","-d","sql:"+nss,"-n","Madrasty voice QA CA","-t","C,,","-i",certificates.ca]);nssTrusted=true;
+      await run("pnpm",["qa:web","--project="+browser,"--output",join(process.env.RUNNER_TEMP,"native-reference-voice-https"),"ui-native-reference-voice.spec.ts"],{...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca});
+    }finally{
+      if(nssTrusted)command("certutil",["-D","-d","sql:"+nss,"-n","Madrasty voice QA CA"]);
+      if(trusted){command("sudo",["rm","-f",trustFile]);command("sudo",["update-ca-certificates","--fresh"]);}
+    }
+  }else{
   await run("pnpm",["exec","tsx","qa/native/seed.ts",join(root,"assets/native-fixture.json")],seedEnv);
   if(process.env.QA_FINAL_PARENT_MEDIA_ONLY==="1"){
     // Use the identical trusted fixture, without unrelated emulator journeys.
@@ -110,11 +128,11 @@ try{
   const xml=readFileSync(join(reports,xmlFiles[0]),"utf8");
   const suite=xml.match(/<testsuites\b[^>]*>/)?.[0]??"";
   const attr=(name)=>suite.match(new RegExp(name+'="(\\d+)"'))?.[1];
-  assert.equal(attr("tests"),"9","All nine native journeys must execute");
+  assert.equal(attr("tests"),"10","All ten native journeys must execute");
   for(const name of ["failures","errors","skipped"])assert.equal(attr(name),"0",name);
   const names=[...xml.matchAll(/<testcase\b[^>]*name="([^"]+)" classname="de\.madrasty\.app\.qa\.AuthenticatedJourneyTest"/g)].map(match=>match[1]).sort();
-  assert.deepEqual(names,["nativeRoleProfileVisualMatrix","encryptedRestoreAndConcealedChildScope","germanLoginChildReportBackAndLogoutUseRealApis","rootAndDelegatedAdminRequireRealMfaAndDifferentManagementAuthority","teacherAndDualPersonaUseActualScopedSessions","nativeAttendanceExcuseAndApprovalPersistAcrossRoles","nativeFinancePaymentPersistsAndPayerReadsReceipt","nativeCalendarDraftExitAndPublicationPersistAcrossRoles","supervisorAttendanceShowsOnlyApprovedRecordsAndNoPrivateActions"].sort());
-  console.log("Verified 9/9 real authenticated Android journeys");
+  assert.deepEqual(names,["nativeRoleProfileVisualMatrix","encryptedRestoreAndConcealedChildScope","germanLoginChildReportBackAndLogoutUseRealApis","rootAndDelegatedAdminRequireRealMfaAndDifferentManagementAuthority","teacherAndDualPersonaUseActualScopedSessions","nativeAttendanceExcuseAndApprovalPersistAcrossRoles","nativeFinancePaymentPersistsAndPayerReadsReceipt","nativeCalendarDraftExitAndPublicationPersistAcrossRoles","supervisorAttendanceShowsOnlyApprovedRecordsAndNoPrivateActions","nativeContactVoiceDeliveryAndRecipientPlayback"].sort());
+  console.log("Verified 10/10 real authenticated Android journeys");
   } catch(error) {
     instrumentationFailure=error;
     console.error("Native instrumentation or exact result gate failed; independent media acceptance will still execute.");
@@ -136,6 +154,7 @@ try{
   } catch(error) {mediaFailure=error;}
   const failures=[instrumentationFailure,mediaFailure].filter(Boolean);
   if(failures.length)throw new AggregateError(failures,"Native authenticated or private media acceptance failed");
+  }
   }
 }finally{
   for(const port of forwarded){try{command("adb",["reverse","--remove","tcp:"+port]);}catch{/* Disconnected emulator. */}}

@@ -1,0 +1,316 @@
+name: Native reference parity
+on:
+  push:
+    branches: [fix/native-reference-parity]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: 'false'
+      - run: |
+          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+      - run: |
+          chmod +x apps/android/gradlew
+          ./apps/android/gradlew -p apps/android :app:testDebugUnitTest :app:assembleDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: native-reference-debug-apk
+          path: apps/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
+  guardian-navigation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - run: pwsh -NoProfile -File qa/start-stack.ps1
+      - run: node --test qa/final-parent/voice-worklet.test.mjs
+      - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      - name: Verify guardian navigation in real isolated QA app
+        env:
+          QA_SCREENSHOTS_ONLY: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/local.ps1 -Serve > "$RUNNER_TEMP/madrasty-native-reference.log" 2>&1 &
+          web_pid=$!
+          trap 'kill "$web_pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
+          suite_status=0
+          pnpm qa:web --project=${{ matrix.browser }} --timeout=180000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/native-reference/navigation" ui-more-back.spec.ts ui-final-parent-finance.spec.ts --grep "guardian finance starts|guardian Kinder opens|German More navigation" || suite_status=1
+          pnpm qa:web --project=${{ matrix.browser }} --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/native-reference/screens" ui-native-reference-capture.spec.ts || suite_status=1
+          pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/native-reference/voice" ui-native-reference-voice.spec.ts || suite_status=1
+          pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/native-reference/chat-actions" ui-communication-chat.spec.ts --grep "direct chat presents sent and received bubbles|a touch long press exposes message actions" || suite_status=1
+          exit "$suite_status"
+      - if: failure()
+        run: tail -100 "$RUNNER_TEMP/madrasty-native-reference.log" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-reference-kinder-${{ matrix.browser }}
+          path: ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/native-reference
+          if-no-files-found: warn
+
+  authenticated-voice-delivery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps ${{ matrix.browser }}
+          sudo apt-get update
+          sudo apt-get install -y libnss3-tools
+      - run: pwsh -NoProfile -File qa/start-stack.ps1 -NativeAuthHttps
+      - name: Record, preview, discard, send and play private voice across two authenticated roles
+        env:
+          QA_NATIVE_VOICE_BROWSER: ${{ matrix.browser }}
+        run: node qa/native/run-authenticated.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-reference-voice-https-${{ matrix.browser }}
+          path: ${{ runner.temp }}/native-reference-voice-https
+          if-no-files-found: warn
+
+  production-navigation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium webkit
+          sudo apt-get update
+          sudo apt-get install -y libnss3-tools
+      - run: pwsh -NoProfile -File qa/start-stack.ps1
+      - name: Verify native reference navigation against production HTTPS build
+        env:
+          QA_NATIVE_REFERENCE_ACCEPTANCE: "1"
+        run: node qa/performance/run-production.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-reference-production
+          path: ${{ runner.temp }}/native-reference-production
+          if-no-files-found: warn
+
+  native-authenticated-journeys:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        width: [320, 390]
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Reserve isolated QA fixture ports before dependency and image downloads
+        env:
+          LOCALAPPDATA: ${{ runner.temp }}
+        run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Install pinned workspace and Android SDK
+        run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+      - name: Provision isolated provider with exact HTTPS token issuer
+        run: pwsh -NoProfile -File qa/start-stack.ps1 -NativeAuthHttps
+      - name: Enable KVM for disposable emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Real native authentication, child navigation and persona authorization
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: ${{ matrix.width == 320 && 'default' || 'google_apis' }}
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            adb shell wm size $((${{ matrix.width }} * 2))x1688
+            adb shell wm density 320
+            QA_NATIVE_WIDTH_DP=${{ matrix.width }} node qa/native/run-authenticated.mjs
+      - name: Preserve instrumentation result summary (no APKs or fixture credentials)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-reference-authenticated-${{ matrix.width }}
+          path: |
+            apps/android/app/build/outputs/androidTest-results/connected/**/*.xml
+            qa-artifacts/native-media/acceptance.json
+            qa-artifacts/native-account/
+          if-no-files-found: warn
+          retention-days: 7
+
+
+  populated-acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Reserve isolated QA fixture ports
+        env:
+          LOCALAPPDATA: ${{ runner.temp }}
+        run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - name: Apply migrations in disposable synthetic database
+        run: pwsh -NoProfile -File qa/start-stack.ps1
+      - name: Install Chromium and WebKit for populated guardian checks
+        run: pnpm exec playwright install --with-deps chromium webkit
+      - name: Verify isolated and pre-populated academic regression fixtures and week return
+        env:
+          QA_SCREENSHOTS_ONLY: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/local.ps1 -Serve > "$RUNNER_TEMP/madrasty-final-parent.log" 2>&1 &
+          web_pid=$!
+          trap 'kill "$web_pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
+          pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-name-pattern="unconfigured school" qa/contracts/fixtures.test.ts
+          pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-concurrency=1 qa/academics/attendance.test.ts qa/academics/curriculum.test.ts qa/academics/results.test.ts
+          pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-concurrency=1 qa/communication/chat.test.ts qa/communication/atomic-compose.test.ts qa/communication/unread-count.test.ts qa/communication/calendar.test.ts
+          pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-concurrency=1 qa/finance/ledger.test.ts
+          suite_status=0
+          for browser in chromium webkit; do
+            pnpm qa:web --project="$browser" --timeout=180000 --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/populated-$browser" ui-final-parent-finance.spec.ts ui-final-parent-academics.spec.ts --grep "payer overview previews|populated parent academic screens" || suite_status=1
+          done
+          exit "$suite_status"
+      - name: Print scoped diagnostics on failure
+        if: failure()
+        run: tail -100 "$RUNNER_TEMP/madrasty-final-parent.log" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-reference-populated
+          path: ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/populated-*
+          if-no-files-found: warn
+
+  exact-finance-reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      - run: pwsh -NoProfile -File qa/start-stack.ps1
+      - name: Verify the approved finance arithmetic on actual isolated data
+        env:
+          QA_SCREENSHOTS_ONLY: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/local.ps1 -Serve > "$RUNNER_TEMP/madrasty-exact-finance.log" 2>&1 &
+          web_pid=$!
+          trap 'kill "$web_pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
+          pnpm qa:web --project=${{ matrix.browser }} --trace retain-on-failure --output "$RUNNER_TEMP/native-reference-exact-finance" ui-reference-finance-exact.spec.ts
+      - if: failure()
+        run: tail -100 "$RUNNER_TEMP/madrasty-exact-finance.log" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-reference-exact-finance-${{ matrix.browser }}
+          path: ${{ runner.temp }}/native-reference-exact-finance
+          if-no-files-found: warn

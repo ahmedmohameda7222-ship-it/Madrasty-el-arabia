@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -56,8 +57,8 @@ import java.util.Locale
 fun TimetableScreen(model: IdentityViewModel, persona: Persona, initialChild: String?, close: () -> Unit) {
     val language = LocalConfiguration.current.locales[0].language
     var refresh by remember { mutableStateOf(0) }
-    var dateText by remember { mutableStateOf("") }
-    var date by remember { mutableStateOf("") }
+    var dateText by rememberSaveable { mutableStateOf("") }
+    var date by rememberSaveable { mutableStateOf("") }
     var classId by remember { mutableStateOf("") }
     var yearId by remember { mutableStateOf("") }
     var editId by remember { mutableStateOf<String?>(null) }
@@ -168,14 +169,14 @@ fun TimetableScreen(model: IdentityViewModel, persona: Persona, initialChild: St
             AsyncSurface(week) { data ->
                 WeekRows(data,language,if (persona == Persona.Admin) {
                     { id,occurrence -> editId = id; editDate = occurrence; editor = true }
-                } else null)
+                } else null,guardian=persona==Persona.Guardian)
             }
         }
     }
 }
 
 @Composable
-internal fun WeekRows(week: JSONObject, language: String, edit: ((String,String) -> Unit)? = null) {
+internal fun WeekRows(week: JSONObject, language: String, edit: ((String,String) -> Unit)? = null, guardian:Boolean=false) {
     val days = week.getJSONArray("days").tableRows()
     val lessons = week.getJSONArray("slots").tableRows()
     val formatter = DateTimeFormatter.ofPattern("EEEE, d MMMM",Locale.forLanguageTag(language))
@@ -207,7 +208,9 @@ internal fun WeekRows(week: JSONObject, language: String, edit: ((String,String)
                 Text(isolate(hours),style=MaterialTheme.typography.bodySmall)
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
                     Text(isolate(row.getString("subjectName$suffix")),style=MaterialTheme.typography.titleMedium)
-                    Text(listOf(row.getString("className$suffix"),row.getString("roomCode"),row.getString("teacherName")).joinToString(" · ", transform=::isolate),style=MaterialTheme.typography.bodySmall)
+                    val room=row.optString("roomName$suffix").takeIf{it.isNotBlank()&&it!="null"}?:row.optString("roomCode")
+                    val teacher=row.optString("teacherName").takeIf{it.isNotBlank()&&it!="null"}
+                    Text(listOfNotNull(row.getString("className$suffix").takeUnless{guardian},room.takeIf{it.isNotBlank()},teacher).joinToString(" · ",transform=::isolate),style=MaterialTheme.typography.bodySmall)
                     if(row.getBoolean("substitute"))Text(stringResource(R.string.timetable_substitute))
                     if(!row.getBoolean("teaching"))Text(stringResource(R.string.timetable_closed))
                     if(edit!=null)TextButton(onClick={edit(row.getString("id"),date)}){Text(stringResource(R.string.timetable_edit))}

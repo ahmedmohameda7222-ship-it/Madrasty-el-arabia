@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { schoolFixtures } from "../fixtures/school";
 import { localOrigin, performanceProduction } from "../support/target";
 import { fixtureApi } from "../support/api";
+import { ensureReferenceSchool } from "../fixtures/native-reference";
 
 test("Arabic More pages return to the menu from a link or direct visit: linked entry", async ({ page, context }) => {
   test.setTimeout(60_000);
@@ -127,6 +128,8 @@ test("German More navigation works on mobile", async ({ page, context }) => {
       }
     });
     await page.goto("/de/school/more/homework");
+    await expect(page.locator(".school-nav [aria-current=page]")).toHaveCount(1);
+    await expect(page.locator(".school-nav [aria-current=page]")).toHaveText("Kinder");
     await expect(back).toBeVisible();
     expect((await back.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await expect(back).toHaveAttribute("href","/de/school/children");
@@ -141,26 +144,112 @@ test("German More navigation works on mobile", async ({ page, context }) => {
       await expect.poll(()=>scopedHomework.has(ids.ahmed),{timeout:30_000}).toBe(true);
       await expect(page.locator(".school-content [data-async-state='loading']")).toHaveCount(0,{timeout:30_000});
     }
+    // The guardian compact Back remains in the same header after platform hydration.
+    // Do not wait away the initial target: the early visibility and size checks above remain.
+    await expect(page.locator(".school-shell")).toHaveAttribute("data-platform", /^(web|ios|android)$/);
+    await expect(page.locator(".school-header-context").getByRole("link", { name: "Zurück zu den Kindern", exact: true })).toBeVisible();
+    await expect(back).toHaveCount(1);
+    expect((await back.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await back.click();
     await expect(page).toHaveURL("/de/school/children");
 
     await expect(page.getByRole("heading",{name:"Kinder",exact:true})).toBeVisible();
 
-    // A direct-entry fallback is a separate document, not a navigation
-    // racing the preceding history restoration in WebKit.
-    const direct=await context.newPage();
-    try{
-      await direct.setViewportSize({width:320,height:844});
-      await direct.goto("/de/directory");
+  } finally {
+    await school.close();
+  }
+});
+
+// Isolate the independently entered directory from the homework journey:
+// the shared test deadline previously expired during directory hydration.
+test("German More navigation: direct directory returns to Kontakt on mobile", async ({page:direct,context})=>{
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    const token=await school.bearer("guardian-de","guardian");
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+    await direct.setViewportSize({width:320,height:844});
+      // Development-only precompilation controls for the existing cold HMR race.
+      // Keep direct-entry cold navigation intact in production acceptance.
+      if(!performanceProduction){
+        for(const path of ["/de/school/messages?section=chat","/de/directory"]){
+          const warm=await context.newPage();
+          try{
+            await warm.goto(path,{waitUntil:"domcontentloaded"});
+            await expect(warm.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/,{timeout:20000});
+          }finally{await warm.close();}
+        }
+      }
+      await direct.goto("/de/directory",{waitUntil:"domcontentloaded"});
       const contactBack = direct.getByRole("link", { name: "Zurück zu Kontakt", exact: true });
       await expect(contactBack).toHaveAttribute("href", "/de/school/messages?section=chat");
+      if(!performanceProduction)await expect(direct.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/,{timeout:20000});
       await contactBack.click();
       // Keep the production bound; a cold dev destination may compile for >5s.
       await expect(direct).toHaveURL("/de/school/messages?section=chat",{timeout:performanceProduction?5_000:20_000});
       await expect(direct.locator(".school-content")).toBeVisible();
-    }finally{await direct.close();}
-
   } finally {
     await school.close();
   }
+});
+
+test("guardian finance starts in Kinder and retains canonical tab through direct navigation", async ({page,context})=>{
+  test.setTimeout(180_000);
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    await ensureReferenceSchool(school);
+    const token=await school.bearer("guardian-de","guardian");
+    const summary=await fixtureApi(school,"/finance/reports/summary",{token,persona:"guardian"});
+    expect(summary.payload.data.scope).toBe("payer");
+    expect(Array.isArray(summary.payload.data.totals)).toBe(true);
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+    await page.setViewportSize({width:393,height:852});
+    const selected=page.locator(".school-nav [aria-current=page]");
+    if(!performanceProduction){
+      // Warm all real destinations before opening the source page. Cold dev
+      // HMR has independently interrupted this initial tab click; production
+      // retains its cold 5s navigation gate.
+      for(const path of ["/de/school/children","/de/school/more/finance-reports","/de/school/more/invoices"]){
+        const warm=await context.newPage();
+        try{await warm.goto(path,{waitUntil:"domcontentloaded"});await expect(warm.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/,{timeout:20000});}finally{await warm.close();}
+      }
+    }
+    await page.goto("/de/school/more");
+    await expect(page.getByRole("heading",{name:"Einstellungen",exact:true})).toBeVisible();
+    await expect(page.getByRole("link",{name:"Finanzen",exact:true})).toHaveCount(0);
+    await expect(selected).toHaveAttribute("aria-label","Einstellungen");
+    const kinder=page.locator(".school-nav").getByRole("link",{name:"Kinder",exact:true});
+    await expect(kinder).toHaveAttribute("href","/de/school/children");
+    if(!performanceProduction)await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/);
+    await kinder.click();
+    await expect(page).toHaveURL(/\/de\/school\/children(?:\?|$)/);
+    const entry=page.getByRole("link",{name:"Finanzen",exact:true});
+    await expect(entry).toHaveCount(1,{timeout:30_000});
+    await expect(entry).toHaveAttribute("href",/\/more\/finance-reports\?returnChild=[^&]+$/);
+    const area=page.locator(".school-content");
+    const toolbar=area.locator(".school-header");
+    await expect(toolbar).toHaveCount(1);
+    const bounds=await toolbar.boundingBox();
+    expect(bounds).not.toBeNull();
+    await page.mouse.move(bounds!.x+bounds!.width/2,bounds!.y+bounds!.height/2);
+    await page.mouse.wheel(0,300);
+    await expect.poll(()=>area.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+    expect(await page.evaluate(()=>document.scrollingElement?.scrollTop)).toBe(0);
+    await area.evaluate(el=>el.scrollTop=0);
+    await entry.click();
+    await expect(page).toHaveURL(/\/more\/finance-reports\?/,{timeout:performanceProduction?5000:20000});
+    await expect(selected).toHaveCount(1);
+    await expect(selected).toHaveText("Kinder");
+    await expect(page.locator("[data-parent-open-invoices]")).toBeVisible({timeout:30_000});
+    await page.getByRole("navigation",{name:"Finanzen",exact:true}).getByRole("link",{name:"Rechnungen",exact:true}).click();
+    await expect(page).toHaveURL(/\/more\/invoices(?:\?|$)/,{timeout:performanceProduction?5000:20000});
+    await expect(selected).toHaveText("Kinder");
+    await page.reload();
+    await expect(selected).toHaveText("Kinder");
+    await page.goto("/de/school/more/finance-reports");
+    await expect(selected).toHaveText("Kinder");
+    await page.locator(".school-nav").getByRole("link",{name:"Kinder",exact:true}).click();
+    await expect(page).toHaveURL(url=>url.pathname==="/de/school/children");
+  }finally{await school.close();}
 });

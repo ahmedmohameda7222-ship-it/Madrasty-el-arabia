@@ -167,14 +167,14 @@ class AuthRepository internal constructor(context: Context, private val attendan
         val expected=active?.actor?:throw HttpFailure(401,"unauthenticated")
         fun fetch(token:String):ByteArray {
             val request=Request.Builder().url("$apiOrigin/api/v1$path").header("Accept",mime)
+                .header("Accept-Encoding","identity")
                 .header("Authorization","Bearer $token").header("X-School-Persona",expected.persona.name.lowercase()).build()
             return http.newCall(request).execute().use{response->
                 if(!response.isSuccessful)throw HttpFailure(response.code,null)
-                val length=response.body.contentLength()
-                val source=response.body.source()
-                if(length !in 1..limit.toLong()||response.header("Content-Type")!=mime||
-                    source.request(length+1))throw IOException("Invalid private media")
-                source.readByteArray(length)
+                // Next may stream/chunk a private media response without HTTP Content-Length.
+                // The server exposes the authorized object length separately.
+                readPrivateMediaBytes(response.body.source(),response.header("Content-Type"),mime,
+                    response.header("Media-Content-Length"),response.body.contentLength(),limit)
             }
         }
         try{fetch(access?:throw HttpFailure(401,"unauthenticated"))}

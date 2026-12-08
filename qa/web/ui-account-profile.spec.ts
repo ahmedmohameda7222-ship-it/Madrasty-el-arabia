@@ -133,7 +133,11 @@ test("guardian settings contain only app preferences and Kinder omits redundant 
   await page.goto("/de/school/more");
   const main=page.locator("#school-content");
   await expect(main.getByRole("heading",{name:"Einstellungen",exact:true})).toBeVisible();
-  await expect(main.getByRole("heading",{name:"App-Sprache",exact:true})).toBeVisible();
+  await expect(main.getByRole("heading",{name:"Allgemein",exact:true})).toBeVisible();
+  await expect(main.getByLabel("App-Sprache",{exact:true})).toBeVisible();
+  await expect(main.locator(".reference-preference-account").getByRole("link",{name:"Profil",exact:true})).toHaveAttribute("href",/returnTo=%2Fde%2Fschool%2Fmore/);
+  await expect(main.locator(".reference-preference-account").getByRole("link",{name:"Mitteilungen",exact:true})).toHaveAttribute("href",/returnTo=%2Fde%2Fschool%2Fmore/);
+  await expect(main.getByRole("button",{name:"Abmelden",exact:true})).toBeVisible();
   for(const label of ["Sprache für Schulmitteilungen","Darstellung"])await expect(main.getByLabel(label,{exact:true})).toBeVisible();
   await expect(main.getByRole("heading",{name:"Gerätebenachrichtigungen",exact:true})).toBeVisible();
   await expect(main.locator('a[href*="/school/more/invoices"]')).toHaveCount(0);
@@ -151,7 +155,7 @@ test("guardian settings contain only app preferences and Kinder omits redundant 
   await savePreferences(selectedMail,selectedTheme);
   try{await page.reload();await expect(mail).toHaveValue(selectedMail);await expect(theme).toHaveValue(selectedTheme)}finally{await savePreferences(originalMail,originalTheme)}
   await page.goto("/de/school/children");
-  await expect(main.locator(".guardian-child-panel a")).toHaveCount(14);
+  await expect(main.locator(".guardian-child-panel a")).toHaveCount(13);
   await expect(main.locator(".guardian-family-actions")).toHaveCount(0);
   await expect(main.getByRole("heading",{name:"Familienübersicht",exact:true})).toHaveCount(0);
   const header=page.locator(".school-header");
@@ -160,7 +164,7 @@ test("guardian settings contain only app preferences and Kinder omits redundant 
   await expect(user.locator('svg[viewBox="0 0 24 24"] circle[cx="12"][cy="7"][r="4"]')).toHaveCount(1);
   await expect(user.locator("svg path")).toHaveAttribute("d","M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2");
   const notification=header.locator(".notice-link");
-  await expect(notification).toHaveAttribute("href","/de/school/more/notifications");
+  await expect(notification).toHaveAttribute("href",/\/de\/school\/more\/notifications\?returnTo=%2Fde%2Fschool%2Fchildren/);
   await expect(notification.locator("svg path").nth(0)).toHaveAttribute("d","M10.268 21a2 2 0 0 0 3.464 0");
   await expect(notification.locator("svg path").nth(1)).toHaveAttribute("d","M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326");
   // Removing the shortcuts does not remove previously issued family URLs.

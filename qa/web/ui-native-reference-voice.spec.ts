@@ -1,0 +1,214 @@
+import {devices,expect,test,type Page} from "@playwright/test";
+import {randomUUID} from "node:crypto";
+import {schoolFixtures} from "../fixtures/school";
+import {setUpCalendar} from "../fixtures/calendar";
+import {chatMessage} from "../../packages/contracts/src/comms/messages";
+import {fixtureApi} from "../support/api";
+import {fixtureEmail,localOrigin,performanceProduction} from "../support/target";
+
+async function signInForVoice(page:Page,school:ReturnType<typeof schoolFixtures>,principal:"guardian-ar"|"teacher"){
+  await page.goto("/de/account/sign-in");
+  await page.locator('input[name="email"]').fill(fixtureEmail(school.run,principal));
+  await page.locator('input[name="password"]').fill(school.password);
+  await page.getByRole("button",{name:"Anmelden",exact:true}).click();
+  await expect(page).toHaveURL(/\/de\/school\/home(?:\?.*)?$/,{timeout:30000});
+}
+
+test("controlled microphone PCM preview pauses, resumes, plays and discards",async({browser},info)=>{
+  test.setTimeout(180000);
+  const httpsDelivery=!!process.env.QA_NATIVE_VOICE_BROWSER;
+  // Direct local dev origin preserves Next HMR transport; signed Storage remains real HTTPS.
+  const origin=localOrigin;
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    // This lane executes after finance/navigation; use a school-wide directory
+    // target without creating academic records or overwriting school settings.
+    const token=await school.bearer("guardian-ar","guardian");
+    if(httpsDelivery)await setUpCalendar(school,await school.bearer("admin","admin"));
+    const apiSchool={...school,origin};
+    const contacts=(await fixtureApi(apiSchool,"/directory",{token,persona:"guardian"})).payload.data;
+    const target=httpsDelivery?contacts.find((item:{displayName:string})=>item.displayName==="يوسف عبد الرحمن محمود")?.target:contacts.find((item:{target?:{kind:string}})=>item.target?.kind==="office")?.target??contacts[0]?.target;
+    expect(target,"authorized fixture contact").toBeTruthy();
+    const opened=await fixtureApi(apiSchool,"/threads",{token,persona:"guardian",method:"POST",key:randomUUID(),body:{target},status:[200,201]});
+    const id=opened.payload.data.threadId;
+    const context=await browser.newContext({...devices["iPhone 13"],viewport:{width:393,height:852},deviceScaleFactor:1,baseURL:origin,colorScheme:"light"});
+    try{
+      const page=await context.newPage();
+      if(httpsDelivery)await signInForVoice(page,school,"guardian-ar");
+      else await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:origin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+      let recipientToken:string|undefined;
+      const root="/threads/"+id;
+      if(httpsDelivery){
+        recipientToken=await school.bearer("teacher","teacher");
+        for(const [actor,persona,body] of [[token,"guardian","Guten Morgen"],[recipientToken,"teacher","Guten Tag"]] as const){
+          const key=randomUUID();
+          await fixtureApi(apiSchool,root+"/messages",{token:actor,persona,method:"POST",key,status:201,body:{clientMessageId:key,body}});
+        }
+        await page.goto("/de/school/messages");
+        const row=page.locator(".comms-thread-row").filter({hasText:"Guten Tag"});
+        await expect(row).toBeVisible({timeout:30000});
+        await page.screenshot({path:info.outputPath("populated-inbox.png"),animations:"disabled"});
+        const readState=page.waitForResponse(response=>response.url().endsWith(`/api/v1${root}/state`)&&response.request().method()==="PATCH"&&response.ok(),{timeout:30000});
+        await row.click();
+        await expect(page).toHaveURL(url=>url.searchParams.get("thread")===id);
+        await expect(page.locator(".comms-message[data-own=true]").filter({hasText:"Guten Morgen"})).toBeVisible();
+        await expect(page.locator(".comms-message[data-own=false]").filter({hasText:"Guten Tag"})).toBeVisible();
+        await expect(page.locator(".school-nav")).toBeHidden();
+        await readState;
+        // Real two-message thread: approved short conversation anchors at the
+        // composer, while the scrolling owner and chronological order stay unchanged.
+        await expect.poll(()=>page.locator(".comms-message-area").evaluate(area=>{
+          const timeline=area.querySelector(".comms-timeline");
+          if(!timeline)return false;
+          const box=area.getBoundingClientRect(),tail=timeline.getBoundingClientRect();
+          return area.scrollHeight<=area.clientHeight+1&&box.bottom-tail.bottom>=0&&box.bottom-tail.bottom<=24&&getComputedStyle(area).backgroundImage!=="none";
+        })).toBe(true);
+        await page.screenshot({path:info.outputPath("populated-conversation.png"),animations:"disabled"});
+      }else await page.goto("/de/school/messages?thread="+id);
+      const composer=page.locator(".comms-composer"),mic=composer.getByRole("button",{name:"Sprachnachricht aufnehmen",exact:true});
+      await expect(mic).toBeEnabled({timeout:30000});
+      // Replace only the physical microphone boundary with a real, non-silent
+      // Web Audio stream. Actual application AudioContext, worklet, WAV encoder,
+      // preview object URL and HTML audio remain unmocked.
+      await page.evaluate(()=>{
+        const state={opened:0,stopped:0};
+        const trace:string[]=[];
+        // Retain every acquired track and observe native stop through the interface,
+        // not an expando on a potentially recreated WebKit DOM wrapper.
+        const acquired=new Map<string,MediaStreamTrack>();
+        const releaseSource=new Map<string,()=>void>();
+        const nativeStop=MediaStreamTrack.prototype.stop;
+        MediaStreamTrack.prototype.stop=function(){
+          nativeStop.call(this);
+          const release=releaseSource.get(this.id);
+          if(release){releaseSource.delete(this.id);state.stopped++;release();}
+        };
+        Object.defineProperty(window,"__qaVoiceTracks",{value:acquired,configurable:true});
+        let sourceClosing:Promise<void>=Promise.resolve();
+        Object.defineProperty(window,"__qaVoiceTrace",{value:trace,configurable:true});
+        const note=(stage:string,problem:unknown)=>trace.push(stage+":"+(problem instanceof Error?problem.name+" "+problem.message:String(problem)));
+        Object.defineProperty(window,"__qaControlledMic",{value:state,configurable:true});
+        // Install on the interface prototype and retain the actual wrapper.
+        // WebKit may recreate/collect a DOM wrapper; an own expando alone can
+        // disappear and unexpectedly invoke the real headless microphone.
+        const devices=navigator.mediaDevices;
+        const controlled=async()=>{
+          trace.push("controlled microphone requested");
+          try{
+          const source=new AudioContext(),oscillator=source.createOscillator(),gain=source.createGain(),sink=source.createMediaStreamDestination();
+          trace.push("controlled source created:"+source.state);
+          oscillator.frequency.value=440;gain.gain.value=.18;
+          oscillator.connect(gain).connect(sink);oscillator.start();await source.resume();state.opened++;
+          for(const track of sink.stream.getTracks()){
+            acquired.set(track.id,track);
+            releaseSource.set(track.id,()=>{trace.push("controlled track stopped:"+track.readyState);oscillator.stop();sourceClosing=source.close().then(()=>{trace.push("controlled source closed");},problem=>note("controlled source close",problem));});
+          }
+          trace.push("controlled microphone opened");return sink.stream;
+          }catch(problem){note("controlled microphone",problem);throw problem;}
+        };
+        Object.defineProperty(Object.getPrototypeOf(devices),"getUserMedia",{configurable:true,writable:true,value:controlled});
+        Object.defineProperty(devices,"getUserMedia",{configurable:true,writable:true,value:controlled});
+        Object.defineProperty(window,"__qaVoiceBoundary",{value:{devices,controlled},configurable:true});
+        Object.defineProperty(window,"__qaVoiceSourceClosed",{value:()=>sourceClosing,configurable:true});
+        // Trace the real browser pipeline; do not mock AudioContext/worklet behavior.
+        const resume=AudioContext.prototype.resume,addModule=AudioWorklet.prototype.addModule;
+        AudioContext.prototype.resume=async function(){try{await resume.call(this);trace.push("context resumed");}catch(problem){note("context resume",problem);throw problem;}};
+        AudioWorklet.prototype.addModule=async function(...args:Parameters<AudioWorklet["addModule"]>){try{await addModule.apply(this,args);trace.push("worklet module loaded");}catch(problem){note("worklet module",problem);throw problem;}};
+      });
+      const assertBoundary=async()=>expect(await page.evaluate(()=>{
+        const boundary=Reflect.get(window,"__qaVoiceBoundary");
+        return !!boundary&&navigator.mediaDevices.getUserMedia===boundary.controlled;
+      }),"controlled physical acquisition boundary must remain installed").toBe(true);
+      await assertBoundary();
+      await mic.click();
+      const recorder=composer.locator(".comms-recording-panel");
+      try{await expect(recorder).toHaveAttribute("data-recording-state","recording",{timeout:30000});}catch(problem){console.error("VOICE_START_DIAGNOSTICS",await page.evaluate(()=>({trace:Reflect.get(window,"__qaVoiceTrace"),state:Reflect.get(window,"__qaControlledMic"),alert:document.querySelector(".comms-composer [role=alert]")?.textContent})));throw problem;}
+      await expect(composer.locator("textarea")).toHaveCount(0);
+      await expect.poll(()=>recorder.locator(".chat-voice-wave span").count()).toBeGreaterThan(0);
+      await page.waitForTimeout(1200); // capture a nonzero duration, not a UI synchronization sleep
+      await page.screenshot({path:info.outputPath("recording.png")});
+      await recorder.getByRole("button",{name:"Pause",exact:true}).click();
+      await expect(recorder).toHaveAttribute("data-recording-state","paused");
+      const player=recorder.locator("audio");
+      await expect(player).toHaveCount(1);
+      const pcm=async()=>player.evaluate(async el=>{
+        const bytes=await(await fetch((el as HTMLAudioElement).src)).arrayBuffer(),v=new DataView(bytes);
+        let nonzero=0;for(let i=44;i<v.byteLength;i+=2)if(v.getInt16(i,true)!==0)nonzero++;
+        return {size:v.byteLength,nonzero,rate:v.getUint32(24,true),duration:v.getUint32(40,true)/v.getUint32(28,true)};
+      });
+      const first=await pcm();expect(first.rate).toBe(16000);expect(first.nonzero).toBeGreaterThan(0);expect(first.duration).toBeGreaterThan(0);
+      await recorder.getByRole("button",{name:"Vorschau abspielen",exact:true}).click();
+      await expect.poll(()=>player.evaluate(el=>(el as HTMLAudioElement).currentTime)).toBeGreaterThan(0);
+      await page.screenshot({path:info.outputPath("paused-preview.png")});
+      await recorder.getByRole("button",{name:"Fortsetzen",exact:true}).click();
+      await expect(recorder).toHaveAttribute("data-recording-state","recording");
+      await expect(recorder.locator("audio")).toHaveCount(0);
+      await page.waitForTimeout(1200);
+      await recorder.getByRole("button",{name:"Pause",exact:true}).click();
+      await expect(recorder).toHaveAttribute("data-recording-state","paused");
+      await expect.poll(async()=>(await pcm()).duration).toBeGreaterThan(first.duration);
+      await recorder.getByRole("button",{name:"Aufnahme verwerfen",exact:true}).click();
+      await expect(mic).toBeEnabled();
+      await expect(composer.locator("textarea")).toBeVisible();
+      const assertReleased=async(count:number)=>{
+        try{
+          await expect.poll(()=>page.evaluate(()=>({
+            ...Reflect.get(window,"__qaControlledMic"),
+            states:Array.from((Reflect.get(window,"__qaVoiceTracks") as Map<string,MediaStreamTrack>).values(),track=>track.readyState)
+          }))).toEqual({opened:count,stopped:count,states:Array(count).fill("ended")});
+          await page.evaluate(()=>Reflect.get(window,"__qaVoiceSourceClosed")());
+        }catch(problem){
+          console.error("VOICE_RELEASE_DIAGNOSTICS",await page.evaluate(()=>({trace:Reflect.get(window,"__qaVoiceTrace"),state:Reflect.get(window,"__qaControlledMic"),tracks:Array.from((Reflect.get(window,"__qaVoiceTracks") as Map<string,MediaStreamTrack>).values(),track=>({state:track.readyState,enabled:track.enabled}))})));
+          throw problem;
+        }
+      };
+      await assertReleased(1);
+      if(httpsDelivery&&recipientToken){
+        const prior=chatMessage.array().parse((await fixtureApi(apiSchool,root+"/messages?mediaOnly=true&limit=100",{token,persona:"guardian"})).payload.data);
+        await page.evaluate(()=>Reflect.get(window,"__qaVoiceSourceClosed")());
+        await assertBoundary();
+        await mic.click();
+        try{await expect(recorder).toHaveAttribute("data-recording-state","recording",{timeout:30000});}catch(problem){console.error("VOICE_RESTART_DIAGNOSTICS",await page.evaluate(()=>({trace:Reflect.get(window,"__qaVoiceTrace"),state:Reflect.get(window,"__qaControlledMic"),alert:document.querySelector(".comms-composer [role=alert]")?.textContent})));throw problem;}
+        await expect.poll(()=>recorder.locator(".chat-voice-wave span").count()).toBeGreaterThan(0);
+        await page.waitForTimeout(1200);
+        await recorder.getByRole("button",{name:"Pause",exact:true}).click();
+        await expect(recorder).toHaveAttribute("data-recording-state","paused");
+        const sentPcm=await pcm();
+        expect(sentPcm.nonzero).toBeGreaterThan(0);
+        const signedPut=page.waitForResponse(response=>{const target=new URL(response.url());return target.origin==="https://127.0.0.1:55425"&&target.pathname.includes("/storage/v1/object/upload/sign/")&&response.request().method()==="PUT"&&response.ok();},{timeout:60000});
+        await recorder.getByRole("button",{name:"Aufnahme senden",exact:true}).click();
+        await signedPut;
+        let delivered:ReturnType<typeof chatMessage.parse>|undefined;
+        await expect.poll(async()=>{
+          const rows=chatMessage.array().parse((await fixtureApi(apiSchool,root+"/messages?mediaOnly=true&limit=100",{token,persona:"guardian"})).payload.data);
+          const fresh=rows.filter(row=>!prior.some(old=>old.id===row.id)&&row.own&&row.attachments.some(media=>media.kind==="voice"));
+          if(fresh.length===1)delivered=fresh[0];
+          return fresh.length;
+        },{timeout:60000}).toBe(1);
+        const sent=delivered!;
+        const media=sent.attachments.find(item=>item.kind==="voice")!;
+        expect(media.contentType).toBe("audio/wav");
+        expect(media.durationMs).toBeGreaterThan(0);
+        expect(media.bytes).toBe(sentPcm.size);
+        await assertReleased(2);
+        const receiver=await browser.newContext({...devices["iPhone 13"],viewport:{width:393,height:852},deviceScaleFactor:1,baseURL:origin,colorScheme:"dark"});
+        try{
+          const received=await receiver.newPage();
+          await signInForVoice(received,school,"teacher");
+          const rows=chatMessage.array().parse((await fixtureApi(apiSchool,root+"/messages?mediaOnly=true&limit=100",{token:recipientToken,persona:"teacher"})).payload.data);
+          const copy=rows.filter(row=>row.id===sent.id);
+          expect(copy).toHaveLength(1);expect(copy[0].own).toBe(false);expect(copy[0].attachments).toEqual(sent.attachments);
+          await received.goto("/de/school/messages?thread="+id);
+          const bubble=received.locator(".comms-message[data-own=false]").filter({has:received.locator('audio[src*="'+media.id+'"]')});
+          await expect(bubble).toBeVisible({timeout:30000});
+          await bubble.getByRole("button",{name:"Sprachnachricht abspielen",exact:true}).click();
+          await expect.poll(()=>bubble.locator("audio").evaluate(el=>(el as HTMLAudioElement).currentTime)).toBeGreaterThan(0);
+          await expect(bubble.locator(".chat-voice-track")).toHaveAttribute("data-wave","true");
+          await received.screenshot({path:info.outputPath("recipient-playback-dark.png"),animations:"disabled"});
+          await fixtureApi(apiSchool,root+"/media/"+media.id,{token:await school.bearer("guardian-other","guardian"),persona:"guardian",status:404});
+        }finally{await receiver.close();}
+      }
+    }finally{await context.close();}
+  }finally{await school.close();}
+});

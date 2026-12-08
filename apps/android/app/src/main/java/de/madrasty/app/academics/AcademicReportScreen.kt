@@ -11,6 +11,15 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.fillMaxWidth
+import de.madrasty.app.ui.GuardianChildPicker
+import de.madrasty.app.ui.PolishGroup
+import de.madrasty.app.ui.PolishRow
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -79,11 +88,23 @@ private fun ReportFilters(model:IdentityViewModel,persona:Persona,language:Strin
     val guardian=persona==Persona.Guardian
     val current=if(guardian)LinkedReportChild(model,pupil,version){pupil=it} else pupil
     if (guardian) {
-        PolishDateField(R.string.history_from, draft.from) { draft = draft.copy(from = it) }
-        PolishDateField(R.string.history_to, draft.to) { draft = draft.copy(to = it) }
-        Button(enabled = draft.valid, onClick = { dates = draft; refresh() }) {
-            Text(stringResource(R.string.report_show))
+        var periodOpen by remember{mutableStateOf(false)}
+        val selected=dates
+        PolishGroup{
+            PolishRow(title=if(language=="de")"Zeitraum" else "الفترة",
+                subtitle=selected?.let{reportDate(it.from,language)+" – "+reportDate(it.to,language)}?:stringResource(R.string.choose),
+                onClick={draft=dates?:DateSpan();periodOpen=true})
         }
+        if(periodOpen)AlertDialog(
+            onDismissRequest={periodOpen=false},
+            title={Text(if(language=="de")"Zeitraum" else "الفترة")},
+            text={Column(Modifier.verticalScroll(rememberScrollState())){
+                PolishDateField(R.string.history_from,draft.from){draft=draft.copy(from=it)}
+                PolishDateField(R.string.history_to,draft.to){draft=draft.copy(to=it)}
+            }},
+            confirmButton={TextButton(enabled=draft.valid,onClick={dates=draft;periodOpen=false;refresh()}){Text(stringResource(R.string.report_show))}},
+            dismissButton={TextButton(onClick={periodOpen=false}){Text(stringResource(R.string.close))}}
+        )
     } else {
         Field(R.string.history_from,draft.from){draft=draft.copy(from=it.take(10))}
         Field(R.string.history_to,draft.to){draft=draft.copy(to=it.take(10))}
@@ -102,12 +123,10 @@ private fun LinkedReportChild(model:IdentityViewModel,selected:String?,version:I
     val active=(links as? AsyncState.Ready)?.content.orEmpty()
     val id=selected?:active.firstOrNull()?.getString("id")
     AsyncSurface(links){items->
-        Text(stringResource(R.string.evaluation_pupil))
         if (items.isNotEmpty()) {
-            items.find { it.getString("id") == id }?.let { Text(isolate(it.getString("displayName"))) }
-            PolishScopeSelector(items.map { item -> ScopeOption(
+            GuardianChildPicker(items.map { item -> ScopeOption(
                 item.getString("id"), item.getString("displayName"), item.optJSONObject("currentClass")?.optString("code"),
-            ) }, id, choose)
+            ) }, id, stringResource(R.string.evaluation_pupil), choose)
         }
         if(items.isEmpty())Text(stringResource(R.string.empty))
         if(selected!=null&&items.none{it.getString("id")==selected})AsyncSurface<Unit>(AsyncState.Forbidden()){}
@@ -137,6 +156,7 @@ private fun ReportPupilSearch(model:IdentityViewModel,language:String,period:Dat
         }
     }
 }
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun FilteredReport(model:IdentityViewModel,language:String,pupil:String,period:DateSpan,guardian:Boolean,version:Int,open:(ReportTarget)->Unit,refresh:()->Unit){
     var subject by remember{mutableStateOf<String?>(null)}
@@ -146,15 +166,30 @@ private fun FilteredReport(model:IdentityViewModel,language:String,pupil:String,
     if(subject!=null&&state !is AsyncState.Ready)TextButton(onClick={subject=null}){Text(stringResource(R.string.report_all_subjects))}
     AsyncSurface(state){value->
         val child=value.getJSONObject("student")
-        Text(isolate(child.getString("displayName")),style=MaterialTheme.typography.titleLarge)
-        Text(isolate(child.getString("studentNumber"))+" · "+isolate(value.getString("from")+" – "+value.getString("to")))
+        if(!guardian){
+            Text(isolate(child.getString("displayName")),style=MaterialTheme.typography.titleLarge)
+            Text(isolate(child.getString("studentNumber"))+" · "+isolate(value.getString("from")+" – "+value.getString("to")))
+        }else Text(isolate(reportDate(value.getString("from"),language)+" – "+reportDate(value.getString("to"),language)),style=MaterialTheme.typography.bodySmall)
         val options=value.getJSONArray("subjects").reportObjects()
-        if(options.isNotEmpty())FilterChip(subject==null,onClick={subject=null},label={Text(stringResource(R.string.report_all_subjects))})
-        options.forEach{item->
-            val id=item.getString("id")
-            FilterChip(subject==id,onClick={subject=id},label={Text(isolate(item.getString(if(language=="ar")"nameAr" else "nameDe")))})
+        if(guardian&&options.isNotEmpty()){
+            var subjectsOpen by remember{mutableStateOf(false)}
+            val all=stringResource(R.string.report_all_subjects)
+            val chosen=options.firstOrNull{it.getString("id")==subject}
+            PolishGroup{PolishRow(title=if(language=="de")"Fach" else "المادة",
+                subtitle=chosen?.getString(if(language=="ar")"nameAr" else "nameDe")?:all,onClick={subjectsOpen=true})}
+            if(subjectsOpen)de.madrasty.app.ui.PolishScopeSheet(
+                listOf(ScopeOption("",all,null))+options.map{ScopeOption(it.getString("id"),it.getString(if(language=="ar")"nameAr" else "nameDe"),null)},
+                subject.orEmpty(),{subjectsOpen=false},{subject=it.takeIf(String::isNotEmpty)})
+        }else{
+            if(options.isNotEmpty())FilterChip(subject==null,onClick={subject=null},label={Text(stringResource(R.string.report_all_subjects))})
+            options.forEach{item->
+                val id=item.getString("id")
+                FilterChip(subject==id,onClick={subject=id},label={Text(isolate(item.getString(if(language=="ar")"nameAr" else "nameDe")))})
+            }
         }
         ReportBody(value,language,if(guardian)pupil else null,open)
     }
 }
 internal fun JSONArray.reportObjects()=List(length(),::getJSONObject)
+
+internal fun reportDate(value:String,language:String):String=runCatching{LocalDate.parse(value).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.forLanguageTag(language)))}.getOrDefault(value)

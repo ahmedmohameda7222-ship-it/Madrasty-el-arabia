@@ -1,4 +1,5 @@
 import {photoLimit,voiceMaxMilliseconds,voiceSampleRate} from "@madrasty/contracts";
+import {voiceAcks} from "./voice-acks";
 
 export async function convertPhoto(file:File){
   if(!file.size||file.size>40*1024*1024)throw new Error("photo size");
@@ -51,19 +52,23 @@ export function voiceCapture(onLimit:()=>void){
   if(!window.AudioContext||!navigator.mediaDevices?.getUserMedia)throw new Error("recording unavailable");
   const context=new AudioContext();
   let stream:MediaStream|undefined,worklet:AudioWorkletNode|undefined,source:MediaStreamAudioSourceNode|undefined;
-  let stopped=false,limitReached=false,count=0,flush:(()=>void)|undefined;
+  let stopped=false,limitReached=false,count=0;
+  const acks=voiceAcks();
   let frames:Float32Array[]=[];
+  const peaks:number[]=[];
   const limit=Math.floor(context.sampleRate*voiceMaxMilliseconds/1000);
-  const close=()=>{
-    if(stopped)return;
+  let closing:Promise<void>|undefined;
+  const close=():Promise<void>=>{
+    if(closing)return closing;
     stopped=true;
     stream?.getTracks().forEach((track)=>track.stop());
     source?.disconnect();
     worklet?.disconnect();
     worklet?.port.close();
     frames=[];
-    flush?.();
-    void context.close().catch(()=>undefined);
+    acks.cancel();
+    closing=context.close().catch(()=>undefined);
+    return closing;
   };
   const start=async()=>{
     const resume=context.resume();
@@ -81,29 +86,37 @@ export function voiceCapture(onLimit:()=>void){
       mute.gain.value=0;
       worklet.port.onmessage=({data})=>{
         if(stopped)return;
-        if(data==="finished"){flush?.();return;}
+        if(data==="finished"||data==="paused"){acks.acknowledge(data);return;}
         if(!(data instanceof Float32Array)||limitReached)return;
         const frame=data.length>limit-count?data.slice(0,limit-count):data;
         frames.push(frame);count+=frame.length;
+        let peak=0;for(const sample of frame)peak=Math.max(peak,Math.abs(sample));
+        peaks.push(peak);if(peaks.length>34)peaks.shift();
         if(count>=limit){limitReached=true;onLimit();}
       };
       source.connect(worklet).connect(mute).connect(context.destination);
-    }catch(error){close();throw error;}
+      for(const track of stream.getAudioTracks())track.addEventListener("ended",()=>{if(!stopped)onLimit();},{once:true});
+    }catch(error){await close();throw error;}
   };
   const finish=async()=>{
     if(!worklet||stopped)throw new Error("recording unavailable");
-    if(!limitReached){
-      await new Promise<void>((resolve)=>{
-        const timer=window.setTimeout(()=>resolve(),300);
-        flush=()=>{window.clearTimeout(timer);resolve();};
-        worklet?.port.postMessage("finish");
-      });
-    }
-    if(stopped)throw new Error("recording cancelled");
-    try{return encodeVoice(frames,count,context.sampleRate);}
-    finally{close();}
+    try{
+      if(!limitReached)await acks.wait("finished",()=>worklet!.port.postMessage("finish"));
+      if(stopped)throw new Error("recording cancelled");
+      return encodeVoice(frames,count,context.sampleRate);
+    }finally{await close();}
   };
-  const pause=()=>{if(!stopped){worklet?.port.postMessage("pause");stream?.getAudioTracks().forEach(track=>{track.enabled=false;});}};
+  const pause=async()=>{
+    if(stopped||!worklet)throw new Error("recording unavailable");
+    // The worklet flushes its partial block before acknowledging pause. Keep
+    // all frames for the eventual final WAV; the snapshot is not the final upload.
+    await acks.wait("paused",()=>{
+      worklet!.port.postMessage("pause");
+      stream?.getAudioTracks().forEach(track=>{track.enabled=false;});
+    });
+    if(stopped||!count)return undefined;
+    return encodeVoice(frames,count,context.sampleRate);
+  };
   const resume=()=>{if(!stopped){stream?.getAudioTracks().forEach(track=>{track.enabled=true;});worklet?.port.postMessage("resume");}};
-  return {start,finish,close,pause,resume,elapsedSeconds:()=>Math.floor(count/context.sampleRate)};
+  return {start,finish,close,pause,resume,elapsedSeconds:()=>Math.floor(count/context.sampleRate),waveform:()=>peaks.slice()};
 }

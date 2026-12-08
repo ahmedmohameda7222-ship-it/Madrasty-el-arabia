@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="excuse_title">Abwesenheit entschuldigen</string>
-    <string name="excuse_date">Tag der Abwesenheit (YYYY-MM-DD)</string>
+    <string name="excuse_date">Tag der Abwesenheit</string>
     <string name="excuse_reason">Grund der Abwesenheit</string>
     <string name="excuse_draft">Entschuldigung nicht gesendet</string>
     <string name="excuse_send">Entschuldigung an die Schule senden</string>

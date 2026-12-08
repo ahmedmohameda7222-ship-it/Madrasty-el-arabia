@@ -1,0 +1,105 @@
+import {devices,expect,test} from "@playwright/test";
+import {schoolFixtures} from "../fixtures/school";
+import {ensureReferenceSchool} from "../fixtures/native-reference";
+import {localOrigin,performanceProduction} from "../support/target";
+import {writeFile} from "node:fs/promises";
+
+test("capture authenticated Kinder reference evidence",async({browser},info)=>{
+  test.setTimeout(240_000);
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    await ensureReferenceSchool(school);
+    for(const locale of ["de","ar"] as const){
+      const token=await school.bearer(locale==="de"?"guardian-de":"guardian-ar","guardian");
+      for(const colorScheme of ["light","dark"] as const){
+        for(const width of [320,393,430]){
+          const context=await browser.newContext({...devices["iPhone 13"],viewport:{width,height:852},deviceScaleFactor:1,baseURL:localOrigin,locale:locale==="de"?"de-DE":"ar-EG",colorScheme});
+          try{
+            await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+            const page=await context.newPage();
+            await page.goto("/"+locale+"/school/children");
+            await expect(page.locator(".guardian-child-identity")).toBeVisible({timeout:30_000});
+            await page.evaluate(()=>document.fonts.ready);
+            const shell=page.locator(".school-shell");
+            await expect(shell).toHaveAttribute("data-reference-kinder","true");
+            await expect(shell).toHaveAttribute("data-platform","ios");
+            const heading=page.getByRole("heading",{level:1});
+            await expect(heading).toHaveCSS("font-size","34px");
+            await expect(page.locator(".school-header .brand")).toBeHidden();
+            await expect(page.locator(".guardian-child-identity")).toHaveCSS("border-radius","13px");
+            const list=page.locator(".guardian-child-group .group-list").first();
+            await expect(list).toHaveCSS("border-radius","13px");
+            await expect(list).toHaveCSS("border-top-width","0px");
+            await expect(list.locator(".guardian-child-action").first()).toHaveCSS("min-block-size","48px");
+            await expect(page.locator(".guardian-child-group h3").first()).toHaveCSS("font-size","14px");
+            await expect(page.locator(".school-nav")).toHaveCSS("border-radius","33px");
+            expect(await page.locator(".school-content").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+            // Long synthetic names and single-child accounts remain real; only
+            // structural geometry is compared across nonidentical fixtures.
+
+            const stem="kinder-"+locale+"-"+colorScheme+"-"+width;
+            const metrics=await page.evaluate(()=>{
+              const nodes=[".school-header",".school-content",".school-nav",".guardian-child-identity",".guardian-child-panel h3",".guardian-child-panel .guardian-child-group"];
+              return {viewport:{width:innerWidth,height:innerHeight},documentScroll:document.scrollingElement?.scrollTop,scheme:getComputedStyle(document.documentElement).colorScheme,nodes:nodes.map(selector=>{
+                const element=document.querySelector(selector);if(!element)return {selector,missing:true};
+                const rect=element.getBoundingClientRect(),style=getComputedStyle(element);
+                return {selector,x:rect.x,y:rect.y,width:rect.width,height:rect.height,radius:style.borderRadius,fontSize:style.fontSize,fontWeight:style.fontWeight,background:style.backgroundColor,scrollHeight:element.scrollHeight,clientHeight:element.clientHeight};
+              })};
+            });
+            await page.screenshot({path:info.outputPath(stem+".png"),animations:"disabled"});
+            await writeFile(info.outputPath(stem+".json"),JSON.stringify(metrics,null,2));
+            if(locale==="de"&&colorScheme==="light"&&width===393){
+              console.log("NATIVE_REFERENCE_GEOMETRY "+JSON.stringify(metrics));
+              console.log("NATIVE_REFERENCE_IMAGE "+(await page.screenshot({type:"jpeg",quality:45,animations:"disabled"})).toString("base64"));
+            }
+          }finally{await context.close();}
+        }
+      }
+    }
+  }finally{await school.close();}
+});
+
+
+// Record actual root and child routes beyond the Kinder hub. The school is
+// the disposable authenticated QA school, not the static HTML's demo records.
+// Each visual artifact is explicit about that difference.
+test("capture authenticated parent root and academic states",async({browser},info)=>{
+  test.setTimeout(360_000);
+  const school=schoolFixtures();
+  try{
+    const ids=await school.seed();await ensureReferenceSchool(school);
+    const token=await school.bearer("guardian-ar","guardian");
+    for(const locale of ["de","ar"] as const)for(const colorScheme of ["light","dark"] as const){
+      const context=await browser.newContext({...devices["iPhone 13"],viewport:{width:393,height:852},deviceScaleFactor:1,baseURL:localOrigin,locale:locale==="de"?"de-DE":"ar-EG",colorScheme});
+      try{
+        await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+        for(const [name,path,selector,owner] of [
+          ["start","home",".role-hero[data-persona=guardian]","home"],
+          ["settings","more",".reference-preferences","more"],
+          ["calendar","calendar",".comms-month-picker","calendar"],
+          ["report","more/reports?child="+ids.ahmed,".reference-report-filters","children"],
+          ["finance","more/finance-reports?returnChild="+ids.ahmed,"[data-parent-open-invoices]","children"],
+          ["inbox","messages",".comms-hub-heading","messages"],
+        ]){
+          const page=await context.newPage();
+          try{
+          await page.goto("/"+locale+"/school/"+path,{timeout:30000});
+          await expect(page.locator(selector).first()).toBeVisible({timeout:30000});
+          if(name==="calendar")await expect(page.locator(".school-month-grid")).toHaveAttribute("data-calendar-ready","true",{timeout:30000});
+          await expect(page.locator("#school-content [data-async-state=loading]")).toHaveCount(0,{timeout:30000});
+          await page.evaluate(()=>document.fonts.ready);
+          const nav=page.locator(".school-nav [aria-current=page]");
+          await expect(nav).toHaveCount(1);
+          await expect(nav).toHaveAttribute("href",new RegExp("/school/"+owner+"(?:\\?|$)"));
+          expect(await page.locator(".school-content").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+          const stem=name+"-"+locale+"-"+colorScheme+"-393";
+          await page.screenshot({path:info.outputPath(stem+".png"),animations:"disabled"});
+          if(locale==="de"&&colorScheme==="light")
+            console.log("REFERENCE_SURFACE "+name+" "+(await page.screenshot({type:"jpeg",quality:42,animations:"disabled"})).toString("base64"));
+          }finally{await page.close({runBeforeUnload:false});}
+        }
+      }finally{await context.close();}
+    }
+  }finally{await school.close();}
+});

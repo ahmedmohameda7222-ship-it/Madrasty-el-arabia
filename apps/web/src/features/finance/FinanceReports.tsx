@@ -15,6 +15,7 @@ import css from "./FinanceWorkspace.module.css";
 import {FinanceDateField,financeDate} from "./FinanceDateField";
 import {FinanceOverview} from "./FinanceOverview";
 import {ParentFinanceTabs} from "./FinanceNavigation";
+import {ParentFinanceFilters} from "./ParentFinanceFilters";
 import {readFinanceReportContext,writeFinanceReportContext} from "./report-context";
 
 const copy={
@@ -76,7 +77,7 @@ export function FinanceReports({locale,staff,initial,canPost=false,canIssue=fals
   const classChoices=summary.value?.data?.classes??[];
   return <section className={`${css.workspace} auth-form`} data-finance-audience={staff ? undefined : "guardian"}>
     <h1>{staff?text.title:locale==="ar"?"الرسوم والمدفوعات":"Finanzen"}</h1>
-    {!staff&&<><ParentFinanceTabs locale={locale} section="overview" student={filters.studentId} period={filters.period}/><FinanceDateField locale={locale} label={billingCopy[locale].period} type="month" value={draft.period??""} onChange={event=>{const period=billingMonth.safeParse(event.target.value).data;patch("period",period);focus({period,cutoff:undefined});}}/>{filters.studentId&&<button type="button" className="plain-button" onClick={()=>focus({studentId:undefined})}>{locale==="ar"?"كل أطفالي":"Alle meine Kinder"}</button>}</>}
+    {!staff&&<><ParentFinanceTabs locale={locale} section="overview" student={filters.studentId} period={filters.period}/><ParentFinanceFilters locale={locale} month={filters.period} student={filters.studentId} onMonth={period=>focus({period,cutoff:undefined})} onStudent={studentId=>focus({studentId,cutoff:undefined})}/></>}
     {staff&&<FinanceOverview locale={locale} month={filters.period} refresh={refresh} canPost={canPost} canIssue={canIssue}/>}
     {staff&&<details className={css.disclosure}><summary>{locale==="ar"?"تصفية التقرير":"Bericht filtern"}</summary>
     <form className="auth-form" onSubmit={apply}>
@@ -140,7 +141,7 @@ function ReportBody({locale,data,filters,refresh,focus}:{
     {data.totals.length===0&&<div className={css.panel}><h2>{locale==="ar"?"لا توجد فواتير بعد":"Noch keine Rechnungen"}</h2><p className={css.secondary}>{locale==="ar"?"هنا هتلاقي رسوم أطفالك ومدفوعاتك بعد إصدار الفواتير.":"Hier sehen Sie die Gebühren und Zahlungen Ihrer Kinder, sobald Rechnungen ausgestellt wurden."}</p></div>}
     {data.totals.map(value=><div key={value.currency} className={css.summaryGroup}>
       <div className={css.balance}><small>{locale==="ar"?"المبلغ المتبقي":"Offener Betrag"}</small><strong><bdi dir="ltr">{financeAmount(value.outstandingMinor,value.currency,locale)}</bdi></strong></div>
-      <div className={css.metrics}>{([[locale==="ar"?"المطلوب":"Gebühren",value.collectibleMinor],[locale==="ar"?"المدفوع":"Bezahlt",value.appliedMinor]] as const).map(([label,amount])=><div key={label}><small>{label}</small><strong><bdi dir="ltr">{financeAmount(amount,value.currency,locale)}</bdi></strong></div>)}</div>
+      <dl className={css.parentSummaryRows}>{([[locale==="ar"?"الرسوم":"Gebühren",value.collectibleMinor],[locale==="ar"?"المدفوع":"Bezahlt",value.appliedMinor]] as const).map(([label,amount])=><div key={label}><dt>{label}</dt><dd><bdi dir="ltr">{financeAmount(amount,value.currency,locale)}</bdi></dd></div>)}</dl>
     </div>)}
     <section className="auth-form" data-parent-open-invoices aria-label={locale==="ar"?"الفواتير المستحقة":"Offene Rechnungen"}>
       <h2>{locale==="ar"?"الفواتير المستحقة":"Offene Rechnungen"}</h2>
