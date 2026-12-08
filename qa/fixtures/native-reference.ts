@@ -9,7 +9,9 @@ export async function ensureReferenceSchool(school: FixtureSchool) {
   const settings = await fixtureApi(school, "/school/settings", {token:admin,persona:"admin"});
   if (settings.payload.data === null) {
     await fixtureApi(school, "/school/settings", {
-      method:"PATCH",token:admin,persona:"admin",key:school.run+".native-reference-settings",
+      // Same idempotent command as setUpCalendar. Subsequent populated
+      // journeys replay the creation rather than writing stale revision zero.
+      method:"PATCH",token:admin,persona:"admin",key:school.run+".settings",
       body:{timezone:clock.timeZone,nameAr:"مدرسة اختبار",nameDe:"QA-Schule",currency:"EUR",dueDay:25,revision:0},
       status:[200,201],
     });
