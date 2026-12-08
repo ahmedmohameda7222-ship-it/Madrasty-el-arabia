@@ -47,3 +47,18 @@ test("account overlay preserves invoice status only on the invoice route",()=>{
  assert.equal(profileReturn("ar","/de/school/more/invoices?state=partial&student=child-one&code=secret"),"/ar/school/more/invoices?state=partial&student=child-one");
  assert.equal(profileReturn("ar","/de/school/home?state=secret&invoice=unrelated&returnFinanceOverview=1"),"/ar/school/home");
 });
+
+const overlayChild='c0723170-c32e-4e31-af97-01ee0f438116';
+test('attendance and report restore both date bounds in the same child context',()=>{
+ for(const path of [`children/${overlayChild}/attendance`,'more/attendance','more/reports']){
+  const caller=`/de/school/${path}?child=${overlayChild}&from=2026-12-01&to=2026-12-08&returnChild=${overlayChild}&period=custom&status=late`;
+  assert.equal(profileReturn('ar',caller+'&token=secret'),caller.replace('/de/','/ar/'));
+ }
+});
+test('archive/search filter restored with the selected authorized chat',()=>{
+ const caller=`/de/school/messages?archived=1&filter=unread&q=QA&thread=${overlayChild}`;
+ assert.equal(profileReturn('de',caller+'&token=secret'),caller);
+});
+test('route-specific parameters cannot propagate from unrelated routes',()=>{
+ assert.equal(profileReturn('de','/de/school/home?to=secret&archived=1&filter=unread&token=secret'),'/de/school/home');
+});

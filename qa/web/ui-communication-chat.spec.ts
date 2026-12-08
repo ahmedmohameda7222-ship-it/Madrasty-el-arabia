@@ -8,7 +8,7 @@ import { fixtureApi } from "../support/api";
 import { fixtureEmail, localOrigin } from "../support/target";
 
 test("direct chat presents sent and received bubbles and compact actions", async ({page})=>{
-  test.setTimeout(90000);
+  test.setTimeout(120000);
   const school=schoolFixtures();
   try {
     await school.seed();
@@ -107,6 +107,39 @@ test("direct chat presents sent and received bubbles and compact actions", async
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
     mkdirSync("qa-artifacts/ui-after",{recursive:true});
     await page.screenshot({path:"qa-artifacts/ui-after/communication-chat-de-390.png",animations:"disabled"});
+    // Archive via the actual UI, then open the authorized archived row and
+    // verify Profile preserves the caller, including the archive context.
+    await optionsTrigger.click();
+    const archivedWrite=page.waitForResponse(response=>new URL(response.url()).pathname.endsWith("/threads/"+thread+"/state")&&response.request().method()==="PATCH"&&response.ok());
+    await optionsSheet.getByRole("button",{name:"Für mich archivieren",exact:true}).click();
+    await archivedWrite;
+    await expect(optionsSheet.getByRole("button",{name:"In Unterhaltungen zurückholen",exact:true})).toBeVisible();
+    await optionsSheet.getByRole("button",{name:"Schließen",exact:true}).click();
+    await page.locator(".comms-thread-toolbar a.comms-icon-button").click();
+    const archive=page.getByRole("button",{name:"Archiviert",exact:true});
+    await expect(archive).toBeVisible();
+    await archive.click();
+    await expect(archive).toHaveAttribute("aria-pressed","true");
+    await expect(row).toBeVisible({timeout:20000});
+    await row.click();
+    await expect.poll(()=>new URL(page.url()).searchParams.get("thread")).toBe(thread);
+    const caller=new URL(page.url()).pathname+new URL(page.url()).search;
+    expect(new URL(page.url()).searchParams.get("archived")).toBe("1");
+    await optionsTrigger.click();
+    const archivedProfile=optionsSheet.getByRole("link",{name:"Profil",exact:true});
+    await expect(archivedProfile).toBeVisible();
+    expect(new URL((await archivedProfile.getAttribute("href"))!,localOrigin).searchParams.get("returnTo")).toBe(caller);
+    await archivedProfile.click();
+    await expect(page).toHaveURL(url=>url.pathname==="/de/account/profile",{timeout:30000});
+    const back=page.locator(".school-header-context .more-back-link:visible, .school-content > .more-back-link:visible, .shell-context-back .more-back-link:visible");
+    await expect(back).toHaveCount(1);
+    await expect(back).toHaveAttribute("href",caller);
+    await back.click();
+    await expect(page).toHaveURL(new URL(caller,localOrigin).href,{timeout:30000});
+    await expect(page.locator(".comms-message[data-own=false]").filter({hasText:"Guten Tag"})).toBeVisible();
+    await page.locator(".comms-thread-toolbar a.comms-icon-button").click();
+    await expect(archive).toHaveAttribute("aria-pressed","true");
+    await expect(row).toBeVisible({timeout:20000});
   }finally{await school.close();}
 });
 

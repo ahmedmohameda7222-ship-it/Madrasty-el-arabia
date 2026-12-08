@@ -40,7 +40,9 @@ export function profileReturn(locale:"ar"|"de",value:string|null):string{
   if(!/^\/(ar|de)\/(school\/[a-zA-Z0-9/-]+|directory|staff\/(access|invitations))$/.test(path))return home;
   const params=new URLSearchParams();
   const invoiceContext=path===`/${locale}/school/more/invoices`;
-  for(const [key,val] of url.searchParams)if((returnKeys.has(key)||invoiceContext&&["invoice","state","returnFinanceOverview"].includes(key))&&val.length<=256)params.append(key,val);
+  const dateContext=path===`/${locale}/school/more/reports`||path===`/${locale}/school/more/attendance`||new RegExp(`^/${locale}/school/children/[a-fA-F0-9-]{36}/attendance$`).test(path);
+  const inboxContext=path===`/${locale}/school/messages`;
+  for(const [key,val] of url.searchParams)if((returnKeys.has(key)||invoiceContext&&["invoice","state","returnFinanceOverview"].includes(key)||dateContext&&key==="to"||inboxContext&&["archived","filter"].includes(key))&&val.length<=256)params.append(key,val);
   return path+(params.size?"?"+params:"");
  }catch{return home}
 }
