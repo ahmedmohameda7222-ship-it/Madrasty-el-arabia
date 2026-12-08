@@ -48,18 +48,24 @@
 ## N7 — refresh implementation (GREEN pending)
 - Real authenticated Chromium/WebKit inbox test: committed teacher message -> dispatch -> recipient notice -> opaque SW wake signal -> visible row within 5 seconds -> tap actual thread -> read state persisted. Arabic/German and 320/393/430px screenshots. No fake API or provider delivery claim. Chromium RED confirmed on wake (real projected notice row absent within five seconds). Web list now subscribes to both change/wake signals, foreground/online/visibility and 25-second polling; 150ms coalescing, retain authorized content on refresh error, reset local state on actor/session/persona switch. Android list observes push revision, resume and polling; read actions signal count refresh. Pagination preservation and device instrumentation remain outstanding.
 
+## Exact-head bbc549 evidence and scope correction
+- Run 48147458146 static passed. Domain 147765191458: contracts, school, policy, academics and finance green; communication 14 passed / 1 failed. New no-device, eligible-device, exhausted-lease/uncertain probes and five of six new coverage cases passed. Class-event negative teacher test used teacher-other, whom earlier onboarding and direct-staff suites explicitly assign to Apple. Corrected fixture assertion to follow actual read permission and separately assert dual-role teacher persona is excluded while its linked guardian persona receives exactly one notice. No access policy widened. Full event update/withdraw assertions still need execution.
+- Vercel metadata-only inspection: production Web Push public/private/subject keys, all five FCM configuration keys, worker secret/DB, prelaunch allowlist, environment and Brevo provider/key/from present. Android and Brevo keys absent in preview; Resend absent. Presence is not configuration validity, cron success or real provider acceptance. No decrypted values requested or changed.
+- Native workflow adds explicit PR exact-head checkout for Android build and authenticated journeys; unrelated workflows skipped on this PR.
+- Finance named-constraint fix verified GREEN on d1696 and bbc549. A10 isolated regression passed, not production replay.
+
 ## Phase and gate status
 | Phase | State |
 | --- | --- |
 | N0 | IN PROGRESS — regression tests added, runtime unverified |
-| N1 | Regression tests added — NOT RUN |
-| N2 | Regression tests added — NOT RUN |
+| N1 | Partial GREEN — news/day passed; event lifecycle retest pending |
+| N2 | Initial homework/activity coverage GREEN; broader gates pending |
 | N3 | NOT STARTED |
-| N4 | NOT STARTED |
+| N4 | Config metadata checked; provider classification and tests pending CI |
 | N5 | NOT STARTED |
 | N6 | NOT STARTED |
 | N7 | Regression test added — NOT RUN |
-| N8 | NOT STARTED |
+| N8 | Protected health / bounded worker recovery implemented; CI pending |
 | N9 | NOT STARTED |
 
 A01–A07 NOT RUN; A08 automated PASS at 9cd7546 (RED 472451f → GREEN 9cd7546); A10 invoice RED 42702, GREEN pending; A09, A11–A17 NOT RUN; A18 physical iPhone PWA/Android NOT RUN. No acceptance gate claimed passed.

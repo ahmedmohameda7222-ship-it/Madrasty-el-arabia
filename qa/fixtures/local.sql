@@ -237,13 +237,13 @@ as $$
     left join app.notification_projection p on p.event_id=e.id
     where e.aggregate_id=target or e.payload->>'sourceId'=target::text
   ), notices as (
-    select distinct n.id,n.template_key,n.superseded_at is not null as superseded,n.event_id
+    select distinct n.id,n.template_key,n.superseded_at is not null as superseded,n.event_id,n.recipient_persona
     from app.notification n join events e on e.id=n.event_id
     join qa.actor a on a.account_id=n.recipient_id and a.run_id=run and a.principal=principal_name
   )
   select jsonb_build_object(
     'events',coalesce((select jsonb_agg(jsonb_build_object('id',id,'type',type,'state',state,'issue',issue_key) order by occurred_at,id) from events),'[]'::jsonb),
-    'notices',coalesce((select jsonb_agg(jsonb_build_object('id',id,'template',template_key,'superseded',superseded,'eventId',event_id) order by id) from notices),'[]'::jsonb))
+    'notices',coalesce((select jsonb_agg(jsonb_build_object('id',id,'template',template_key,'superseded',superseded,'eventId',event_id,'persona',recipient_persona) order by id) from notices),'[]'::jsonb))
 $$;
 revoke all on function qa.notification_source_evidence(text,text,uuid) from public;
 grant execute on function qa.notification_source_evidence(text,text,uuid) to madrasty_qa_fixture;

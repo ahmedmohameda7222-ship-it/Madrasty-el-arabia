@@ -62,7 +62,17 @@ test("class event draft, publication, idempotency, update and withdrawal preserv
   const notice=await visible(school,"guardian-ar",parent,draft.id,"school_publication","event");
   await visible(school,"teacher",teacher,draft.id,"school_publication","event");
   await absent(school,"guardian-other",draft.id);
-  await absent(school,"teacher-other",draft.id);
+  // Earlier school suites may legitimately assign the other teacher to Apple.
+  // Check its actual access instead of assuming fixture state is untouched.
+  const otherTeacher=await school.bearer("teacher-other","teacher");
+  const otherRead=await fixtureApi(school,path,{token:otherTeacher,status:[200,404]});
+  if(otherRead.response.status===200)await visible(school,"teacher-other",otherTeacher,draft.id,"school_publication","event");
+  else await absent(school,"teacher-other",draft.id);
+  const dualTeacher=await school.bearer("dual-role","teacher");
+  await fixtureApi(school,path,{token:dualTeacher,status:404});
+  const dualEvidence=await school.notificationSourceEvidence("dual-role",draft.id);
+  assert.equal(dualEvidence.notices.filter(n=>n.persona==="teacher").length,0,"unassigned teacher persona must not receive the class notice");
+  assert.equal(dualEvidence.notices.filter(n=>n.persona==="guardian").length,1,"linked guardian persona still receives it");
   assert.equal((await fixtureApi(school,"/notifications/"+notice,{token:outsider})).payload.data.state,"unavailable");
   const unchanged=(await fixtureApi(school,path,command(admin,"admin","PATCH",{action:"save",revision:published.revision,...body}))).payload.data;
   assert.equal((await school.notificationSourceEvidence("guardian-ar",draft.id)).events.length,1,"no-op must not emit");

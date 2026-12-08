@@ -202,7 +202,7 @@ export function schoolFixtures() {
   async function notificationSourceEvidence(principal:Principal, resourceId:string){
     const [row]=await sql<{evidence:{
       events:{id:string;type:string;state:string|null;issue:string|null}[];
-      notices:{id:string;template:string;superseded:boolean;eventId:string}[];
+      notices:{id:string;template:string;superseded:boolean;eventId:string;persona:string}[];
     }}[]>`select qa.notification_source_evidence(${run},${principal},${resourceId}::uuid) as evidence`;
     return row.evidence;
   }
