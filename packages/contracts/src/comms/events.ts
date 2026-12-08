@@ -23,6 +23,8 @@ const paymentFields={
 };
 
 export const communicationPayloads={
+  "school.calendar_day_changed":z.object({yearId:id,classId:id.nullable(),date:schoolDate,revision,
+    change:z.enum(["change","reset"]),classes:z.object({id,teaching:z.boolean()}).strict().array().min(1)}).strict(),
   "homework.changed":z.object({homeworkId:id,classId:id,offeringId:id,date:schoolDate,dueDate:schoolDate,revision,
     change:z.enum(["initial","update"])}).strict(),
   "school.publication_changed":z.object({publicationId:id,kind:z.enum(["news","event"]),classId:id.nullable(),previousClassId:id.nullable(),

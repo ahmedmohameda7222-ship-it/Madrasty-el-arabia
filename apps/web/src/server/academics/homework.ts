@@ -65,16 +65,13 @@ export function writeHomework(actor:ActorContext,key:string|null,input:HomeworkD
     },
     mutate:async(tx)=>{
       const previous=id?await homeworkRecord(tx,id):null;
-      if(previous&&previous.revision===revision&&previous.title===input.title&&previous.instructions===input.instructions&&
-        previous.issuedOn===input.issuedOn&&previous.dueOn===input.dueOn&&previous.lessonId===input.lessonId)return previous;
       const [saved]=await tx<{id:string}[]>`select id from app.write_homework(
         ${id??null}::uuid,${offering}::uuid,${input.lessonId}::uuid,${input.title},${input.instructions},${input.issuedOn}::date,
         ${input.dueOn}::date,${revision}::integer)`;
       if(!saved)throw new ApiError("stale_revision");
       await appendAudit(tx,{action:id?"academics.homework_updated":"academics.homework_assigned",aggregateId:saved.id});
       const current=await homeworkRecord(tx,saved.id);
-      if(!previous||previous.title!==current.title||previous.instructions!==current.instructions||previous.issuedOn!==current.issuedOn||
-        previous.dueOn!==current.dueOn||previous.lessonId!==current.lessonId){
+      if(!previous||previous.revision!==current.revision){
         await appendEvent(tx,{type:"homework.changed",aggregateId:current.id,actorId:actor.accountId,
           payload:{homeworkId:current.id,classId:current.classId,offeringId:current.offeringId,date:current.issuedOn,
             dueDate:current.dueOn,revision:current.revision,change:previous?"update":"initial"}});

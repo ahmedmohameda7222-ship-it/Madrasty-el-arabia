@@ -98,14 +98,6 @@ export async function writeSchoolPublishing(actor:ActorContext,kind:Kind,key:str
     authorize,
     mutate:async(tx)=>{
       const previous=target?await read(tx,kind,target):null;
-      const unchanged=previous&&operation==="save"&&content&&previous.revision===revision&&
-        previous.sourceLocale===content.sourceLocale&&
-        (previous.audience.kind==="class"?previous.audience.classId:null)===classId&&
-        (["ar","de"] as const).every(locale=>previous.copy[locale]?.title===content.copy[locale]?.title&&previous.copy[locale]?.body===content.copy[locale]?.body)&&
-        (previous.kind!=="event"||!!timing&&previous.timing.allDay===timing.allDay&&
-          stamp(previous.timing.start)===stamp(timing.start)&&
-          (previous.timing.end?stamp(previous.timing.end):null)===(timing.end?stamp(timing.end):null));
-      if(unchanged)return schoolPublishingReceipt.parse(previous);
       const [row]=await tx`select id,revision from app.write_school_publication(
         ${kind},${target??null}::uuid,${revision}::integer,${operation},${classId}::uuid,
         ${content?.sourceLocale??null}::text,${content?tx.json(content.copy):null}::jsonb,
@@ -116,7 +108,7 @@ export async function writeSchoolPublishing(actor:ActorContext,kind:Kind,key:str
       const action=operation==="save"?"saved":operation==="publish"?"published":"withdrawn";
       await appendAudit(tx,{action:`comms.${kind}_${action}`,aggregateId:receipt.id,metadata:{revision:receipt.revision}});
       const current=await read(tx,kind,receipt.id);
-      if(current.state==="published"||previous?.state==="published"&&current.state==="withdrawn"){
+      if(current.revision!==previous?.revision&&(current.state==="published"||previous?.state==="published"&&current.state==="withdrawn")){
         await appendEvent(tx,{type:"school.publication_changed",aggregateId:current.id,actorId:actor.accountId,
           payload:{publicationId:current.id,kind,classId:current.audience.kind==="class"?current.audience.classId:null,
             previousClassId:previous?.audience.kind==="class"?previous.audience.classId:null,

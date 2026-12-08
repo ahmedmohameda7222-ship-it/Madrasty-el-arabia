@@ -5,7 +5,7 @@ CREATE OR REPLACE FUNCTION app.communication_event_type(event_type text)
  SET search_path TO 'pg_catalog'
 AS $function$
   select event_type in ('family.link_approved','family.link_revoked','attendance.arrival_confirmed',
-    'attendance.unexcused_confirmed','attendance.corrected','broadcast.published','chat.message_created','exam.published','result.published','homework.changed','school.publication_changed',
+    'attendance.unexcused_confirmed','attendance.corrected','broadcast.published','chat.message_created','exam.published','result.published','homework.changed','school.publication_changed','school.calendar_day_changed',
     'enrollment.stop_requested','enrollment.stop_withdrawn','enrollment.stop_approved','enrollment.stop_rejected','invoice.issued',
     'payment.recorded','payment.reversed','finance.stop_review_resolved','finance.stop_refund_recorded')
 $function$;
@@ -126,6 +126,45 @@ revoke all on function app.notification_publication_audience(uuid),app.notificat
   app.project_publication_notification(uuid,uuid,jsonb) from public;
 
 
+
+-- A day change records the effective status per changed class, not the
+-- administrator's free-text reason. Resolve current recipients and suppress a
+-- stale transition if that class has changed again before delivery.
+create function app.notification_day_targets(body jsonb)
+returns table(account_id uuid,persona text,class_id uuid) language sql stable set search_path=pg_catalog
+as $
+  select distinct a.account_id,a.persona,c.id from jsonb_array_elements(body->'classes') item
+    join app.school_class c on c.id=(item->>'id')::uuid and c.year_id=(body->>'yearId')::uuid
+    join app.school_year y on y.id=c.year_id and y.state='active'
+    cross join lateral app.notification_publication_audience(c.id) a
+    where (body->>'date')::date>=app.school_today()
+      and (body->>'date')::date>=y.starts_on and (body->>'date')::date<y.ends_exclusive
+      and app.is_teaching_day(c.id,(body->>'date')::date)=(item->>'teaching')::boolean
+$;
+
+create function app.project_day_notification(source uuid,target uuid,body jsonb)
+returns void language plpgsql volatile set search_path=pg_catalog
+as $
+declare recipient record;
+declare author uuid;
+begin
+  select e.actor_id into author from app.outbox_event e where e.id=source;
+  for recipient in
+    select t.account_id,t.persona,(t.row_no-1)/50 as part,
+      jsonb_agg(app.communication_target('calendar_day',t.class_id,null,(body->>'date')::date) order by t.class_id) as destinations
+    from (select d.*,row_number() over(partition by d.account_id,d.persona order by d.class_id) as row_no
+      from app.notification_day_targets(body) d) t
+    group by t.account_id,t.persona,(t.row_no-1)/50 order by t.account_id,t.persona,(t.row_no-1)/50
+  loop
+    if recipient.account_id=author then continue; end if;
+    perform app.materialize_school_notice(source,recipient.account_id,recipient.persona,
+      'school-day:'||source||':'||recipient.persona||':'||recipient.part,
+      'school_day_changed','school',target,(body->>'revision')::integer,recipient.destinations,false,true);
+  end loop;
+end
+$;
+revoke all on function app.notification_day_targets(jsonb),app.project_day_notification(uuid,uuid,jsonb) from public;
+
 CREATE OR REPLACE FUNCTION app.project_communications(source uuid)
  RETURNS boolean
  LANGUAGE plpgsql
@@ -171,6 +210,7 @@ begin
     when 'homework.changed' then
       if (body->>'date')::date>app.school_today() then return false; end if;
       perform app.project_homework_notification(source,e.aggregate_id,body);
+    when 'school.calendar_day_changed' then perform app.project_day_notification(source,e.aggregate_id,body);
     when 'school.publication_changed' then perform app.project_publication_notification(source,e.aggregate_id,body);
     when 'exam.published' then perform app.project_examination(source,e.aggregate_id,body);
     when 'result.published' then perform app.project_result_batch(source,e.aggregate_id,body);
@@ -246,6 +286,11 @@ begin
     when 'homework_assigned','homework_updated' then return job.recipient_persona='guardian' and exists(
       select 1 from app.notification_homework_targets(job.scope_id,job.source_revision) t
       where t.account_id=job.recipient_id and notice.targets @> jsonb_build_array(app.communication_target('homework',job.scope_id,t.child_id)));
+    when 'school_day_changed' then return exists(
+      select 1 from app.outbox_event e cross join lateral app.notification_day_targets(e.payload) d
+        where e.id=job.event_id and e.type='school.calendar_day_changed'
+          and d.account_id=job.recipient_id and d.persona=job.recipient_persona
+          and notice.targets @> jsonb_build_array(app.communication_target('calendar_day',d.class_id,null,(e.payload->>'date')::date)));
     when 'school_publication','school_publication_withdrawn' then return exists(
       select 1 from app.outbox_event e where e.id=job.event_id and e.type='school.publication_changed'
         and app.notification_publication_current(job.scope_id,e.payload)
@@ -295,6 +340,9 @@ declare child uuid:=(target->>'childId')::uuid;
 declare on_date date:=(target->>'date')::date;
 begin
   case target->>'kind'
+    when 'calendar_day' then return app.publishing_class_read(resource) and exists(
+      select 1 from app.school_class c join app.school_year y on y.id=c.year_id
+        where c.id=resource and y.state in ('active','closed') and on_date>=y.starts_on and on_date<y.ends_exclusive);
     when 'news','event' then return exists(select 1 from app.school_publishing_rows(target->>'kind','feed',resource,null,null));
     when 'thread' then return app.thread_can_access(resource);
     when 'broadcast' then return exists(select 1 from app.received_school_broadcasts(resource));
@@ -334,4 +382,145 @@ AS $function$
     when 'activity' then exists(select 1 from app.activity_mark r where r.id=aggregate and r.activity_id=(payload->>'sourceId')::uuid
       and r.student_id=(payload->>'studentId')::uuid and r.revision=(payload->>'revision')::integer and r.visible_at<=now() and (payload->>'change'='correction' or r.score is not null))
     else false end
+$function$;
+
+-- Semantic no-op detection occurs after revision and permission checks under the existing locks.
+CREATE OR REPLACE FUNCTION app.write_homework(target uuid, target_offering uuid, attached_lesson uuid, new_title text, new_instructions text, issue_day date, due_day date, expected_revision integer)
+ RETURNS TABLE(id uuid, revision integer)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare stored app.homework%rowtype;
+declare class_ref uuid;
+begin
+  perform app.lock_school_calendar();
+  if target is not null then
+    select h.* into stored from app.homework h where h.id=target for update;
+    if not found or not app.homework_staff_scope(stored.offering_id,stored.issued_on,'academics.plan') then
+      raise exception 'Homework is unavailable' using errcode='42501';
+    end if;
+    if stored.revision<>expected_revision then return; end if;
+    target_offering:=stored.offering_id;
+  end if;
+  if not app.homework_writable(target_offering,issue_day,due_day) then
+    raise exception 'Homework dates are outside scope or school term' using errcode='23P01';
+  end if;
+  select o.class_id into class_ref from app.class_subject o where o.id=target_offering;
+  perform app.lock_classes(class_ref);
+  if attached_lesson is not null and not exists(
+    select 1 from app.curriculum_lesson l where l.id=attached_lesson and l.offering_id=target_offering
+  ) then raise exception 'Lesson is outside this homework offering' using errcode='23514'; end if;
+  if target is not null and stored.issued_on<>issue_day and exists(
+    select 1 from app.homework_roster r where r.homework_id=target and r.marked_at is not null
+  ) then raise exception 'Homework issue date is fixed after grading' using errcode='23P01'; end if;
+  if target is not null and (stored.lesson_id,stored.title,stored.instructions,stored.issued_on,stored.due_on)
+    is not distinct from (attached_lesson,btrim(new_title),btrim(new_instructions),issue_day,due_day) then
+    return query select stored.id,stored.revision;
+    return;
+  end if;
+  if target is null then
+    insert into app.homework(offering_id,lesson_id,title,instructions,issued_on,due_on,author_id)
+      values(target_offering,attached_lesson,btrim(new_title),btrim(new_instructions),issue_day,due_day,app.actor_account())
+      returning * into stored;
+  else
+    update app.homework h set lesson_id=attached_lesson,title=btrim(new_title),instructions=btrim(new_instructions),
+      issued_on=issue_day,due_on=due_day,revision=h.revision+1
+      where h.id=target returning * into stored;
+  end if;
+  perform app.sync_homework_roster(stored.id);
+  return query select stored.id,stored.revision;
+end
+$function$;
+
+CREATE OR REPLACE FUNCTION app.write_school_publication(kind text, target uuid, expected integer, operation text, class_ref uuid, language_key text, copies jsonb, starts timestamp without time zone, ends timestamp without time zone, whole_day boolean)
+ RETURNS TABLE(id uuid, revision integer)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare prior record;
+declare timezone_key text;
+declare assigned_id uuid;
+declare assigned_revision integer;
+declare next_state text;
+declare instant timestamptz;
+begin
+  if kind not in ('news','event') or operation not in ('save','publish','withdraw') then
+    raise exception 'Unknown publishing operation' using errcode='23514';
+  end if;
+  if target is not null then
+    if kind='news' then
+      select n.author_id,n.author_persona,n.class_id,n.revision,n.state,n.published_at,n.source_locale,n.copy,
+        null::timestamp as starts_local,null::timestamp as ends_local,null::text as timezone,null::boolean as all_day
+      into prior from app.school_news n where n.id=target for update;
+    else
+      select e.author_id,e.author_persona,e.class_id,e.revision,e.state,e.published_at,e.source_locale,e.copy,e.starts_local,e.ends_local,e.timezone,e.all_day
+      into prior from app.school_event e where e.id=target for update;
+    end if;
+    if not found or not app.publishing_can_edit(prior.author_id,prior.author_persona::text,prior.class_id) then
+      raise exception 'Publication unavailable' using errcode='42501';
+    end if;
+    if prior.revision<>expected then return; end if;
+  end if;
+
+  if operation='save' then
+    if not app.publishing_class_write(class_ref) then raise exception 'Audience unavailable' using errcode='42501'; end if;
+    if not app.valid_school_copy(language_key,copies) then raise exception 'Invalid localized copy' using errcode='23514'; end if;
+    if kind='event' then
+      if starts is null or whole_day is null or (ends is not null and ends<=starts) or
+        (whole_day and (starts<>starts::date::timestamp or ends is not null and ends<>ends::date::timestamp))
+      then raise exception 'Invalid local event time' using errcode='23514'; end if;
+      select c.timezone into timezone_key from app.school_publishing_calendar() c;
+      -- PL/pgSQL cannot bind fields of an unassigned RECORD even in a conditional expression.
+      -- A new event has no prior row. Keep the prior timezone only for existing events.
+      if target is not null then
+        if (prior.starts_local,prior.ends_local,prior.all_day) is not distinct from (starts,ends,whole_day)
+        then timezone_key:=prior.timezone; end if;
+      end if;
+      if not whole_day and (((starts at time zone timezone_key) at time zone timezone_key)<>starts or
+        (ends is not null and ((ends at time zone timezone_key) at time zone timezone_key)<>ends))
+      then raise exception 'The time does not exist in the school timezone' using errcode='23514'; end if;
+    end if;
+
+    if target is not null then
+      if (prior.class_id,prior.source_locale,prior.copy) is not distinct from (class_ref,language_key,copies)
+        and (kind='news' or (prior.starts_local,prior.ends_local,prior.all_day,prior.timezone)
+          is not distinct from (starts,ends,whole_day,timezone_key)) then
+        return query select target,prior.revision;
+        return;
+      end if;
+    end if;
+    if target is null and kind='news' then
+      insert into app.school_news as n(author_id,author_persona,class_id,source_locale,copy)
+      values(app.actor_account(),app.actor_persona(),class_ref,language_key,copies) returning n.id,n.revision into assigned_id,assigned_revision;
+    elsif target is null then
+      insert into app.school_event as e(author_id,author_persona,class_id,source_locale,copy,starts_local,ends_local,timezone,all_day)
+      values(app.actor_account(),app.actor_persona(),class_ref,language_key,copies,starts,ends,timezone_key,whole_day)
+      returning e.id,e.revision into assigned_id,assigned_revision;
+    elsif kind='news' then
+      update app.school_news n set class_id=class_ref,source_locale=language_key,copy=copies,changed_at=now(),revision=n.revision+1
+      where n.id=target returning n.id,n.revision into assigned_id,assigned_revision;
+    else
+      update app.school_event e set class_id=class_ref,source_locale=language_key,copy=copies,starts_local=starts,ends_local=ends,
+        timezone=timezone_key,all_day=whole_day,changed_at=now(),revision=e.revision+1
+      where e.id=target returning e.id,e.revision into assigned_id,assigned_revision;
+    end if;
+  else
+    if target is null then raise exception 'Publication target required' using errcode='23P01'; end if;
+    if (operation='publish' and prior.state not in ('draft','withdrawn'))
+      or (operation='withdraw' and prior.state<>'published')
+    then raise exception 'Publication state has changed' using errcode='23P01'; end if;
+    next_state:=case when operation='publish' then 'published' else 'withdrawn' end;
+    instant:=case when operation='publish' then now() else prior.published_at end;
+    if kind='news' then
+      update app.school_news n set state=next_state,published_at=instant,changed_at=now(),revision=n.revision+1
+      where n.id=target returning n.id,n.revision into assigned_id,assigned_revision;
+    else
+      update app.school_event e set state=next_state,published_at=instant,changed_at=now(),revision=e.revision+1
+      where e.id=target returning e.id,e.revision into assigned_id,assigned_revision;
+    end if;
+  end if;
+  return query select assigned_id,assigned_revision;
+end
 $function$;

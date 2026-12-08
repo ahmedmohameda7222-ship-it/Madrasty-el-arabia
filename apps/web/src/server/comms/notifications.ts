@@ -26,6 +26,7 @@ const labels:Record<NotificationTemplate,Record<Locale,string>>={
   homework_updated:{ar:"تحديث الواجب",de:"Hausaufgabe aktualisiert"},
   school_publication:{ar:"منشور جديد من المدرسة",de:"Neuer Schulbeitrag"},
   school_publication_withdrawn:{ar:"تم سحب منشور من المدرسة",de:"Schulbeitrag zurückgezogen"},
+  school_day_changed:{ar:"تغيير في يوم الدراسة",de:"Schultag geändert"},
   school_update:{ar:"تحديث من المدرسة",de:"Neuigkeiten von der Schule"},
 };
 const cursorSchema=z.object({id:z.uuid(),createdAt:z.iso.datetime()});

@@ -5,7 +5,7 @@ import { dayExceptionSchema, settingsSchema, yearSchema,
 import { ApiError } from "@/server/http";
 import { withActor, type ActorContext, type Transaction } from "@/server/db/scoped";
 import { commitCommand, hashCommand, requireRevision } from "@/server/db/commands";
-import { appendAudit } from "@/server/db/outbox";
+import { appendAudit,appendEvent } from "@/server/db/outbox";
 import { classOffice, classRecord } from "./enrollments";
 import { requireCapability } from "@/server/access/policies";
 
@@ -122,14 +122,29 @@ export function readDays(ctx: ActorContext, yearId: string) {
   });
 }
 
+// Snapshot effective teaching status under the existing calendar transaction lock.
+async function dayClassStates(tx:Transaction,yearId:string,date:string,classId?:string|null){
+  return tx<{id:string;teaching:boolean}[]>`select c.id,app.is_teaching_day(c.id,${date}::date) as teaching
+    from app.school_class c where c.year_id=${yearId} and (${classId??null}::uuid is null or c.id=${classId??null}::uuid)
+    order by c.id`;
+}
+async function notifyDayChange(tx:Transaction,ctx:ActorContext,yearId:string,date:string,scope:string|null,source:string,revision:number,
+  previous:{id:string;teaching:boolean}[],change:"change"|"reset"){
+  const before=new Map(previous.map(row=>[row.id,row.teaching]));
+  const classes=(await dayClassStates(tx,yearId,date,scope)).filter(row=>before.get(row.id)!==row.teaching);
+  if(classes.length)await appendEvent(tx,{type:"school.calendar_day_changed",aggregateId:source,actorId:ctx.accountId,
+    payload:{yearId,classId:scope,date,revision,change,classes}});
+}
+
 export function putDay(ctx: ActorContext, yearId: string, date: string, key: string | null, input: z.infer<typeof dayInput>) {
   return commitCommand(ctx, "school.day.put", key, hashCommand({ ...input, date, yearId }), {
     authorize: async (tx) => { await permitsCalendar(ctx)(tx); await selectYear(tx, yearId); },
     mutate: async (tx) => {
       if (input.classId && (await classRecord(tx, input.classId)).yearId !== yearId) throw new ApiError("validation", { classId: "error.validation" });
       await tx`select app.lock_school_calendar()`;
-      const [current] = await tx<{ revision: number }[]>`
-        select revision::integer from app.day_exception
+      const previous=await dayClassStates(tx,yearId,date,input.classId);
+      const [current] = await tx<{ revision: number;teaching:boolean;reason:string }[]>`
+        select revision::integer,teaching,reason from app.day_exception
         where year_id = ${yearId} and school_date = ${date}::date and class_id is not distinct from ${input.classId ?? null}::uuid
       `;
       requireRevision(current?.revision ?? 0, input.revision);
@@ -143,6 +158,7 @@ export function putDay(ctx: ActorContext, yearId: string, date: string, key: str
       `;
       const day = dayExceptionSchema.parse(saved);
       await appendAudit(tx, { action: "school.day_changed", aggregateId: day.id, metadata: { revision: day.revision } });
+      await notifyDayChange(tx,ctx,yearId,date,input.classId??null,day.id,day.revision,previous,"change");
       return day;
     },
   });
@@ -164,6 +180,7 @@ export function deleteDay(ctx: ActorContext, yearId: string, date: string, key: 
       `;
       if (!current) throw new ApiError("not_found");
       requireRevision(current.revision, input.revision);
+      const previous=await dayClassStates(tx,yearId,date,input.classId);
       await tx`delete from app.day_exception where id = ${current.id}`;
       // A reset must never silently contradict an already approved attendance sheet.
       const [conflict] = await tx`
@@ -175,6 +192,7 @@ export function deleteDay(ctx: ActorContext, yearId: string, date: string, key: 
       `;
       if (conflict) throw new ApiError("conflict");
       await appendAudit(tx, { action: "school.day_changed", aggregateId: current.id, metadata: { removed: true } });
+      await notifyDayChange(tx,ctx,yearId,date,input.classId??null,current.id,current.revision+1,previous,"reset");
       return { id: current.id, deleted: true };
     },
   });
