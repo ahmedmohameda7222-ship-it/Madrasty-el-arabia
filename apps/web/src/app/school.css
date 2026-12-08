@@ -480,12 +480,15 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .comms-first-contact{display:flex;gap:12px;align-items:center;min-inline-size:0}.comms-first-contact>div{min-inline-size:0}.comms-first-contact h1{font-size:1.25rem;overflow-wrap:anywhere;margin:0}.comms-first-contact p{margin:4px 0 0;color:var(--muted);overflow-wrap:anywhere}.comms-directory .comms-input-bar>.comms-attach-button{grid-column:1;grid-row:1}
 
 /* Visual QA: compact message metadata and all three filters visible at 320px. */
-.comms-message-footer{display:flex;align-items:center;justify-content:space-between;gap:4px;min-inline-size:0;flex-wrap:wrap}
-.comms-message-footer>.comms-message-time{flex:1;min-inline-size:0;text-align:start;overflow-wrap:anywhere}
-.comms-message-footer>.comms-message-actions{flex:0 0 44px;min-inline-size:44px}
-.comms-message-footer>.comms-message-actions[open]{flex:1 0 100%}
-.comms-message-footer>.comms-message-actions>summary{inline-size:44px;min-inline-size:44px;justify-content:center;margin-inline-start:auto}
-.comms-message-footer>.comms-message-actions[open]>summary{margin-inline-start:auto}
+/* Timestamp is the accessible alternative to long-press/context click.
+   No persistent ellipsis or separate action column inside each bubble. */
+.comms-message-footer{display:flex;justify-content:flex-end;min-inline-size:0}
+.comms-message-footer>.comms-message-actions{min-inline-size:0;max-inline-size:100%}
+.comms-message-footer>.comms-message-actions[open]{flex:1 1 100%}
+.comms-message-footer>.comms-message-actions>summary{inline-size:fit-content;max-inline-size:100%;min-inline-size:44px;min-block-size:44px;justify-content:flex-end;margin-inline-start:auto;list-style:none;padding-inline:0;touch-action:manipulation}
+.comms-message-footer>.comms-message-actions>summary::-webkit-details-marker{display:none}
+.comms-message-footer .comms-message-time{min-inline-size:0;text-align:end;overflow-wrap:anywhere;font-size:.75rem}
+.comms-message-footer>.comms-message-actions>summary:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:4px}
 .comms-hub .inbox-search{align-items:center;grid-template-columns:minmax(0,1fr) auto;gap:6px}
 .comms-hub .inbox-search input{min-inline-size:0;min-block-size:44px;max-inline-size:100%;font-size:16px}
 .comms-hub .inbox-filter-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;overflow:visible;padding-block-end:0}
