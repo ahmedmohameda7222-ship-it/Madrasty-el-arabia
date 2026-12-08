@@ -671,6 +671,11 @@ class AuthenticatedJourneyTest {
             val partialRow=hasClickAction() and hasText(initial.getString("invoiceNumber"),substring=true)
             val secondRow=hasClickAction() and hasText(read("/finance/invoices/"+data.getString("secondInvoiceId")).getString("invoiceNumber"),substring=true)
             compose.waitUntil(30_000){compose.onAllNodes(partialRow).fetchSemanticsNodes().size==1&&compose.onAllNodes(secondRow).fetchSemanticsNodes().size==1}
+            compose.onAllNodesWithTag("payer-invoice-total",useUnmergedTree=true).assertCountEquals(2)
+            compose.onAllNodesWithTag("payer-invoice-remainder",useUnmergedTree=true).assertCountEquals(1)
+            compose.onNodeWithTag("payer-invoice-remainder",useUnmergedTree=true).assertTextContains("25,00",substring=true)
+            compose.onNode(partialRow).assertTextContains("45,00",substring=true)
+            compose.onNode(secondRow).assertTextContains("45,00",substring=true)
             captureProfile("guardian-de-light-finance-exact")
             compose.onNode(partialRow).performScrollTo().assertIsDisplayed().performClick()
             compose.waitUntil(30_000){guardianNav.page==WorkspacePage.Invoices(id=invoiceId)}
