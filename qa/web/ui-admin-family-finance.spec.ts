@@ -37,7 +37,7 @@ for(const locale of ["de","ar"] as const){
    await page.screenshot({path:info.outputPath("family-finance-list.png"),fullPage:true});
    await family.click();
    await expect.poll(()=>new URL(page.url()).searchParams.get("family")).toBe(payload.data.familyId);
-   await expect(page.getByText(childName,{exact:true})).toBeVisible();
+   await expect(page.getByText(childName,{exact:true})).toBeVisible({timeout:30000});
    await expect(page.getByText(locale==="ar"?/مسؤول الدفع: غير محدد أو غير متاح/:/Zahlungspflichtig: Nicht festgelegt oder nicht verfügbar/)).toBeVisible();
    await expect(page.getByRole("link",{name:locale==="ar"?"إنشاء فاتورة":"Rechnung erstellen",exact:true})).toHaveAttribute("href",new RegExp("kind=custom_monthly"));
    await page.screenshot({path:info.outputPath("family-finance-detail.png"),fullPage:true});

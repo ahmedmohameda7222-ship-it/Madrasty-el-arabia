@@ -131,6 +131,7 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
     ? {year,id:classId} : undefined;
   const destinations: Destination[] = ["home", "messages", "calendar", "more"];
   if (actor.persona !== "admin" || mayManageStudents) destinations.splice(1,0,roleTab[actor.persona]);
+  const visibleDestinations=destinations.filter(tab=>!(switchTo==="admin"&&tab==="more"));
   const commSection=pathname===`/${locale}/directory`?"chat":pathname===`${root}/more/updates`?"home":[`${root}/more/news`,`${root}/more/broadcasts`].includes(pathname)?"feed":undefined;
   const showBack = onProfile || showMoreBack || Boolean(returnChild && (pathname.startsWith(`${root}/children/`) || pathname===`${root}/calendar`));
   const compactBack = actor.persona !== "admin" && pathname !== `/${locale}/directory` && showBack;
@@ -207,10 +208,10 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
       <a className="skip-link" href="#school-content">{text.skip}</a>
       {!scrollHeader && header}
       <div className="school-body">
-        <nav className="school-nav" aria-label={text.navigation} data-columns={destinations.length+(switchTo?1:0)}>
-          {destinations.map((tab) => (
+        <nav className="school-nav" aria-label={text.navigation} data-columns={visibleDestinations.length+(switchTo?1:0)}>
+          {visibleDestinations.map((tab) => (
             <SchoolLink key={tab} href={tabs.current.get(tab) ?? `${root}/${tab}`} scroll={false}
-              aria-current={(!onProfile||guardian)&&active === tab ? "page" : undefined}
+              aria-current={(!onProfile||guardian)&&(switchTo==="admin"&&active==="more"?"home":active) === tab ? "page" : undefined}
               aria-describedby={tab==="messages"&&unreadMessages>0?"chat-nav-unread":undefined}
               aria-label={tab==="more"?moreLabel:tab==="messages"?(locale==="ar"?"التواصل":"Kontakt"):tab==="calendar"?(locale==="ar"?"التقويم":"Kalender"):locale==="de"&&tab==="attendance"?text[tab]:undefined}>
               {tab==="messages"?<span className="chat-nav-icon"><Icon name={tab}/>{unreadMessages>0&&<span className="chat-nav-count" aria-hidden="true">{unreadMessages>99?"99+":unreadMessages}</span>}</span> :tab==="more"&&guardian?<AccountIcon name="settings"/>:<Icon name={tab}/>}

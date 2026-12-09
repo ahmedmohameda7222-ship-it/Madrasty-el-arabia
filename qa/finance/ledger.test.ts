@@ -434,6 +434,93 @@ test("issued fees, payer privacy and checked receipts affect one child and prese
 
     await fixtureApi(school,refundPath,{token:finance,persona:"admin",method:"POST",key:school.run+".stale-refund",body:refundInput,status:409});
 
+    // New family-first custom monthly acceptance: create an actual active
+    // student, without enrollment, linked to two existing synthetic guardians.
+    // The existing finance configuration and bank proof above remain in force.
+    const otherChoices=(await fixtureApi(school,`/finance/children/${ids.other}/payer`,{token:finance})).payload.data.choices;
+    const named=otherChoices.find((g:{activeAccount:boolean})=>g.activeAccount);
+    const secondChoices=(await fixtureApi(school,`/finance/children/${ids.ahmed}/payer`,{token:finance})).payload.data.choices;
+    const linked=secondChoices.find((g:{displayName:string;activeAccount:boolean})=>g.displayName==="محمود صالح"&&g.activeAccount);
+    assert.ok(named&&linked);
+    const customFamily=(await fixtureApi(school,"/school/families",{
+      token:admin,persona:"admin",method:"POST",status:201,key:school.run+".custom-family",
+      body:{displayName:"QA Custom Monthly "+school.run,situation:"separated",
+        guardians:[{existingId:named.id,displayName:named.displayName,contactEmail:null,contactPhone:null,correspondenceLocale:"de"},
+          {existingId:linked.id,displayName:linked.displayName,contactEmail:null,contactPhone:null,correspondenceLocale:"de"}],
+        children:[{displayName:"QA Unenrolled Custom Child",classId:null,guardianLinks:[{guardianIndex:0,relationship:"mother",approved:true},{guardianIndex:1,relationship:"father",approved:true}]}]}
+    })).payload.data;
+    const customChild=customFamily.children[0].id;
+    const customPayerPath=`/finance/children/${customChild}/payer`;
+    const profile=(await fixtureApi(school,customPayerPath,{token:finance})).payload.data;
+    assert.ok(profile.choices.some((g:{id:string;activeAccount:boolean})=>g.id===named.id&&g.activeAccount));
+    assert.ok(profile.choices.some((g:{id:string;activeAccount:boolean})=>g.id===linked.id&&g.activeAccount));
+    await send(customPayerPath,"custom-designate-payer",{guardianId:named.id,effectiveFromMonth:clock.month,revision:profile.revision},"PUT",200);
+    const familyPath=`/finance/families/${customFamily.familyId}?period=${clock.month}`;
+    const beforeCustom=(await fixtureApi(school,familyPath,{token:finance})).payload.data;
+    assert.equal(beforeCustom.children[0].enrolled,false);
+    assert.equal(beforeCustom.children[0].payerId,named.id);
+    const normal=invoicePreview.parse(await send("/finance/invoice-previews","unenrolled-tariff",{
+      kind:"monthly",period:clock.month,studentIds:[customChild]}));
+    assert.equal(normal.rows[0].outcome,"not_enrolled");
+    const proposal={kind:"monthly",period:clock.month,studentIds:[customChild],dueDate:clock.month+"-25",
+      customLineItems:[{titleAr:"رسوم شهرية خاصة",titleDe:"QA Individueller Monatsbetrag",amountMinor:4500}]};
+    const custom=invoicePreview.parse(await send("/finance/invoice-previews","custom-review",proposal));
+    const concurrent=invoicePreview.parse(await send("/finance/invoice-previews","custom-review-race",proposal));
+    assert.equal(custom.rows[0].outcome,"ready");
+    assert.equal(custom.rows[0].pricingSource,"custom_monthly");
+    assert.equal(custom.rows[0].tariffId,null);
+    assert.equal(custom.rows[0].totalMinor,4500);
+    const confirm=(p:typeof custom,key:string)=>fixtureApi(school,"/finance/invoice-batches",{token:finance,persona:"admin",method:"POST",key:school.run+"."+key,status:[201,409],body:{previewId:p.previewId,revision:p.revision}});
+    const concurrentResults=await Promise.all([confirm(custom,"custom-issue"),confirm(concurrent,"custom-race")]);
+    const issued=concurrentResults.filter(row=>row.response.status===201).flatMap(row=>invoiceBatch.parse(row.payload.data).issuedIds);
+    assert.equal(issued.length,1,"concurrent custom reviews issue at most one monthly invoice");
+    const customInvoiceId=issued[0];
+    const actualPayer=await school.bearer("guardian-other","guardian");
+    const linkedNonpayer=await school.bearer("dual-role","guardian");
+    const invoicePath=`/finance/invoices/${customInvoiceId}`;
+    const customInvoice=invoiceDetail.parse((await fixtureApi(school,invoicePath,{token:actualPayer,persona:"guardian"})).payload.data);
+    assert.equal(customInvoice.totalMinor,4500);
+    assert.equal(customInvoice.pricingSource,"custom_monthly");
+    assert.deepEqual(customInvoice.lines,proposal.customLineItems);
+    for(const token of [linkedNonpayer,nonpayer]){
+      await fixtureApi(school,invoicePath,{token,persona:"guardian",status:404});
+      await fixtureApi(school,invoicePath+"/pdf",{token,persona:"guardian",status:404});
+    }
+    const customPdf=await fixtureApi(school,invoicePath+"/pdf?locale=de",{token:actualPayer,persona:"guardian"});
+    assert.match(customPdf.response.headers.get("content-type")??"",/application\/pdf/);
+    const familyAfter=(await fixtureApi(school,familyPath,{token:finance})).payload.data;
+    assert.equal(familyAfter.totals.find((row:{currency:string})=>row.currency===customInvoice.currency).balanceMinor,4500);
+    for(let i=0;i<24;i++){
+      if((await financeNotices(actualPayer,"invoice_issued",customInvoiceId)).length)break;
+      await fixtureApi(school,"/internal/dispatch",{method:"POST",token:process.env.SCHOOL_WORKER_SECRET});
+    }
+    assert.equal((await financeNotices(actualPayer,"invoice_issued",customInvoiceId)).length,1);
+    assert.equal((await financeNotices(linkedNonpayer,"invoice_issued",customInvoiceId)).length,0);
+    assert.equal((await financeNotices(nonpayer,"invoice_issued",customInvoiceId)).length,0);
+    const customCorrection=invoicePath+"/corrections";
+    await send(customCorrection,"custom-cancel",{kind:"cancel",revision:customInvoice.revision,reason:"QA explicit custom correction"});
+    const oldCustom=invoiceDetail.parse((await fixtureApi(school,invoicePath,{token:finance})).payload.data);
+    assert.equal(oldCustom.state,"cancelled");
+    const newCustom=await send(customCorrection,"custom-reissue",{kind:"reissue",revision:oldCustom.revision});
+    const replacementCustom=invoiceDetail.parse((await fixtureApi(school,`/finance/invoices/${newCustom.id}`,{token:actualPayer,persona:"guardian"})).payload.data);
+    assert.equal(replacementCustom.pricingSource,"custom_monthly");
+    assert.equal(replacementCustom.totalMinor,4500);
+    assert.deepEqual(replacementCustom.lines,customInvoice.lines);
+    await fixtureApi(school,`/finance/invoices/${newCustom.id}`,{token:linkedNonpayer,persona:"guardian",status:404});
+    const manualProposal={kind:"manual",period:clock.month,studentIds:[customChild],dueDate:clock.month+"-25",
+      chargeSourceId:crypto.randomUUID(),lineItems:[{titleAr:"رحلة اختيارية",titleDe:"QA Ausflug",amountMinor:900}]};
+    const manualReview=invoicePreview.parse(await send("/finance/invoice-previews","unenrolled-manual-review",manualProposal));
+    assert.equal(manualReview.rows[0].outcome,"ready");
+    const manualIssue=invoiceBatch.parse(await send("/finance/invoice-batches","unenrolled-manual-issue",{previewId:manualReview.previewId,revision:manualReview.revision}));
+    assert.equal(manualIssue.issuedIds.length,1);
+    const manualInvoice=invoiceDetail.parse((await fixtureApi(school,`/finance/invoices/${manualIssue.issuedIds[0]}`,{token:actualPayer,persona:"guardian"})).payload.data);
+    assert.equal(manualInvoice.pricingSource,"manual");
+    assert.equal(manualInvoice.totalMinor,900);
+    const allCustom=invoiceDetail.pick({id:true,kind:true,state:true}).array().parse((await fixtureApi(school,`/finance/invoices?studentId=${customChild}&period=${clock.month}`,{token:finance})).payload.data);
+    assert.equal(allCustom.filter(row=>row.kind==="monthly"&&row.state!=="cancelled").length,1);
+    assert.equal(allCustom.filter(row=>row.kind==="manual"&&row.state!=="cancelled").length,1);
+
+
 
   } finally {
     await school.close();

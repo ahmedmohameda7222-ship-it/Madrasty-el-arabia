@@ -176,6 +176,35 @@ jobs:
         shell: bash
         run: bash qa/ops/notification-upgrade.sh
 
+  admin-workflows-upgrade:
+    # Separate clean hosted runner; never touch a linked database or provider.
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Reserve isolated QA fixture ports
+        env:
+          LOCALAPPDATA: ${{ runner.temp }}
+        run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - name: Apply only pending migrations to seeded baseline and verify preserved history
+        shell: bash
+        run: bash qa/ops/notification-upgrade.sh --admin-workflows
+
   readiness-comparison:
     # Only the owner-authorized readiness initiative needs this extra paired run.
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management') }}

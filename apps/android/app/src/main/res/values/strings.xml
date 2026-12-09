@@ -747,4 +747,5 @@
     <string name="nav_teacher_role">المعلم</string>
     <string name="nav_role_switch">تغيير الدور</string>
     <string name="nav_role_switch_warning">قد تُحذف المسودات غير المرسلة.</string>
+    <string name="teacher_tools">أدوات المعلم</string>
 </resources>

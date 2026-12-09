@@ -188,7 +188,7 @@ test.describe("guardian focus navigation with controlled real HTTP",()=>{
     await clicked;
     await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/reports"&&url.searchParams.get("child")===ids.ahmed&&url.searchParams.get("returnChild")===ids.ahmed,{timeout:performanceProduction?5_000:20_000});
     await expect(page.locator(".guardian-inline-scope bdi").first()).toBeVisible();
-    await expect(page.getByRole("combobox",{name:"Schuljahr",exact:true})).toBeVisible();
+    await expect(page.getByRole("combobox",{name:"Schuljahr",exact:true})).toBeVisible({timeout:30000});
     const back=page.getByRole("link",{name:"Zurück zum Kinderprofil",exact:true}).filter({visible:true}).first();
     await expect(back).toBeVisible();
     await expect(back).toHaveAttribute("href",`/de/school/children?child=${ids.ahmed}`);

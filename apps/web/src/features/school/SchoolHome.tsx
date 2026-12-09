@@ -27,10 +27,10 @@ const copy={
 } as const;
 const myTeaching=teachingViewSchema.array(), myChildren=childSummarySchema.array();
 
-export function SchoolHome({locale,asOf}:{locale:Locale;asOf?:string}){
+export function SchoolHome({locale,asOf,showTeacherTools=false}:{locale:Locale;asOf?:string;showTeacherTools?:boolean}){
   const {persona}=useAccountScope();
   return <><NotificationOnboarding locale={locale}/>{persona==="admin"?<AdminWork locale={locale} initialDay={asOf}/>:
-    persona==="teacher"?<TeacherHome locale={locale}/>:<GuardianHome locale={locale}/>}</>;
+    persona==="teacher"?<TeacherHome locale={locale} showTeacherTools={showTeacherTools}/>:<GuardianHome locale={locale}/>}</>;
 }
 
 function useHomeRefresh(){
@@ -43,11 +43,12 @@ function useHomeRefresh(){
   return refresh;
 }
 
-function TeacherHome({locale}:{locale:Locale}){
+function TeacherHome({locale,showTeacherTools}:{locale:Locale;showTeacherTools:boolean}){
   const text=copy[locale], refresh=useHomeRefresh(), base=`/${locale}/school`;
   const assignments=useTimetableRead("/me/teaching",myTeaching,refresh);
 
   return <>
+    {showTeacherTools&&<Link className="plain-button" href={base+"/more"}>{locale==="ar"?"أدوات المعلم":"Lehrkraft-Werkzeuge"}</Link>}
     <TodayLessons locale={locale} refresh={refresh} attendanceClasses={assignments.value?.data
       ?.filter(item=>item.kind==="primary").map(item=>item.classId) ?? []} />
     <TimetableRead locale={locale} result={assignments}>{(rows)=><section className="auth-card teacher-home-section">

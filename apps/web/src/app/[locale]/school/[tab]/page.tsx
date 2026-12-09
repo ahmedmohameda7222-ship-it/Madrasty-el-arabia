@@ -57,7 +57,7 @@ export default async function SchoolPage({ params, searchParams }: {
       )}
       {tab==="messages"&&<CommunicationHub locale={locale} thread={z.uuid().safeParse(search.thread).data} section={search.section} announcement={z.uuid().safeParse(search.announcement).data}/>}
       {tab==="calendar"&&<SchoolPublishing locale={locale} kind="event" embedded selected={z.uuid().safeParse(search.item).data} create={search.add==="1"}/>}
-      {tab === "home" && <SchoolHome locale={locale} asOf={schoolDateSchema.safeParse(search.asOf).data} />}
+      {tab === "home" && <SchoolHome locale={locale} showTeacherTools={session.activePersona==="teacher"&&session.personas.includes("admin")} asOf={schoolDateSchema.safeParse(search.asOf).data} />}
       {families && <><Families locale={locale} access={{financeIssue:familyAccess[0],financeRead:familyAccess[0]||familyAccess[1]||familyAccess[2],oversight:familyAccess[3]&&familyAccess[4],stops:familyAccess[5]}}/>
         {(search.batchId || search.invite) && <InviteWorkspace locale={locale} guardians={true}
           batchId={z.uuid().safeParse(search.batchId).data} invitationId={z.uuid().safeParse(search.invite).data}/>}

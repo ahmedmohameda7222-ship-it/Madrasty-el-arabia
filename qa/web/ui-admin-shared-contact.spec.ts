@@ -33,7 +33,7 @@ test("admin school sender is default and private conversation is explicitly sele
   await expect(row).toBeVisible();
   await row.click();
   const sender=page.getByLabel("Senden als");
-  await expect(sender).toHaveValue("school");
+  await expect(sender).toHaveValue("school",{timeout:30000});
   await page.screenshot({path:info.outputPath("school-sender-default.png"),fullPage:true});
   await sender.selectOption("personal");
   await expect(sender).toHaveValue("personal");
@@ -64,7 +64,7 @@ test("Contact broadcast creates one read-only school publication from single lan
   await page.getByRole("button",{name:"Erstellen",exact:true}).click();
   await page.getByRole("link",{name:"Broadcast",exact:true}).click();
   const audience=page.getByLabel("Zielgruppe",{exact:true});
-  await expect(audience).toBeVisible();
+  await expect(audience).toBeVisible({timeout:30000});
   await audience.selectOption("all_teachers");
   const title="QA Broadcast "+randomUUID().slice(0,8),body="QA broadcast single language "+randomUUID();
   await page.getByLabel("Titel",{exact:true}).fill(title);

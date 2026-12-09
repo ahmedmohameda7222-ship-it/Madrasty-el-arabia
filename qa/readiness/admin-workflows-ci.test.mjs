@@ -88,3 +88,27 @@ test("written guardian report constrains intrinsic grid and native year control 
  assert.match(css,/\.reference-report-panel\s*\{[^}]*overflow-wrap:\s*anywhere/);
  assert.match(css,/\.report-year-select\s*\{[^}]*flex:\s*1\s+1\s+0[^}]*inline-size:\s*0/);
 });
+
+test("dual-role teacher replaces More with Admin without losing teaching tools",()=>{
+ const shell=readFileSync("apps/web/src/ui/Shell.tsx","utf8");
+ const page=readFileSync("apps/web/src/app/[locale]/school/[tab]/page.tsx","utf8");
+ const native=readFileSync("apps/android/app/src/main/java/de/madrasty/app/ui/SchoolShell.kt","utf8");
+ const home=readFileSync("apps/android/app/src/main/java/de/madrasty/app/school/SchoolHomeScreen.kt","utf8");
+ assert.match(shell,/visibleDestinations\s*=\s*destinations\.filter/);
+ assert.match(shell,/visibleDestinations\.map/);
+ assert.match(page,/showTeacherTools=\{session\.activePersona==="teacher"&&session\.personas\.includes\("admin"\)\}/);
+ assert.match(native,/persona==Persona\.Teacher&&roleAction!=null&&it==SchoolTab\.More/);
+ assert.match(home,/if\(showTeacherTools\)TextButton\(onClick=openMore\)/);
+});
+
+test("admin workflows upgrade starts at exact PR42 baseline and snapshots populated history", () => {
+  const job = performance.jobs["admin-workflows-upgrade"];
+  assert.ok(job.if.includes(branch));
+  assert.equal(checkout(job).with.ref, "\${{ github.event.pull_request.head.sha }}".replace("\\$","$"));
+  assert.equal(checkout(job).with["fetch-depth"], 0);
+  assert.ok(job.steps.some(step => step.run === "bash qa/ops/notification-upgrade.sh --admin-workflows"));
+  const runner = readFileSync("qa/ops/notification-upgrade.sh","utf8");
+  assert.match(runner, /9c98839be2498774dc1eba30442aa1c37c65c34b/);
+  assert.match(runner, /admin-workflows-upgrade-snapshot.sql/);
+  assert.match(runner, /admin-workflows-upgrade-verify.sql/);
+});

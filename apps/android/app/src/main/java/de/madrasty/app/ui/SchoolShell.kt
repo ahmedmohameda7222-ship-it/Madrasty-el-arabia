@@ -180,7 +180,7 @@ private fun SchoolIcon(icon: Int) {
 
 @Composable
 internal fun SchoolNavigationBar(persona: Persona, active: SchoolTab, changeTab: (SchoolTab) -> Unit, unreadMessages: Int = 0, mayManageStudents: Boolean = true, roleAction: (() -> Unit)? = null) {
-    val tabs = tabsFor(persona).filter { it != SchoolTab.Students || mayManageStudents }
+    val tabs = tabsFor(persona).filter { it != SchoolTab.Students || mayManageStudents }.filterNot { persona==Persona.Teacher&&roleAction!=null&&it==SchoolTab.More }
     val polished = persona != Persona.Admin
     NavigationBar(containerColor = if (polished) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface) {
         tabs.forEach { tab ->
@@ -191,7 +191,7 @@ internal fun SchoolNavigationBar(persona: Persona, active: SchoolTab, changeTab:
             } else if(settings) stringResource(R.string.nav_settings_compact) else fullLabel
             val abbreviated = visibleLabel != fullLabel
             NavigationBarItem(
-                selected = active == tab,
+                selected = active == tab || (persona==Persona.Teacher&&roleAction!=null&&active==SchoolTab.More&&tab==SchoolTab.Home),
                 modifier = if (abbreviated) Modifier.semantics { contentDescription = fullLabel } else Modifier,
                 onClick = { changeTab(tab) },
                 icon = {

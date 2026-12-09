@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { schoolFixtures } from "../fixtures/school";
+import { randomUUID } from "node:crypto";
+import { fixtureApi } from "../support/api";
 import { fixtureEmail, localOrigin } from "../support/target";
 
 for (const viewport of [
@@ -149,5 +151,60 @@ test("role switch cancellation preserves the current session; confirmation switc
     await expect(page).toHaveURL("/de/school/home",{timeout:20_000});
     await expect(page.locator('.school-nav > a[href*="/school/attendance"]')).toBeVisible();
     expect(requests).toBe(1);
+  }finally{await school.close();}
+});
+
+test("promoted teacher uses five tabs and returns to the teaching tools",async({page,context})=>{
+  test.setTimeout(150_000);
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    const root=await school.bearer("admin","admin"), teacher=await school.bearer("teacher","teacher");
+    const rows=(await fixtureApi(school,"/staff/admin-candidates?q="+encodeURIComponent(fixtureEmail(school.run,"teacher")),{token:root,persona:"admin"})).payload.data;
+    expect(rows).toHaveLength(1);
+    const candidate=rows[0];
+    const path="/staff/"+candidate.accountId+"/admin-membership";
+    const grant=(await fixtureApi(school,path,{token:root,persona:"admin",method:"PATCH",key:randomUUID(),body:{enabled:true,revision:candidate.revision}})).payload.data;
+    try{
+      await page.setViewportSize({width:320,height:820});
+      await context.addCookies([{name:"madrasty-session",value:teacher,url:localOrigin,httpOnly:true,sameSite:"Lax"},{name:"madrasty-csrf",value:"a".repeat(64),url:localOrigin,sameSite:"Lax"}]);
+      await page.goto("/de/school/home");
+      const nav=page.locator(".school-nav");
+      await expect(nav.getByRole("button",{name:"Admin",exact:true})).toBeVisible();
+      await expect(nav.locator(":scope > a, :scope > button")).toHaveCount(5);
+      await expect(nav.getByRole("link",{name:"Mehr",exact:true})).toHaveCount(0);
+      await page.getByRole("link",{name:"Lehrkraft-Werkzeuge",exact:true}).click();
+      await expect(page).toHaveURL(/\/de\/school\/more$/);
+      await expect(page.getByRole("heading",{name:"Mehr",exact:true})).toBeVisible();
+      page.once("dialog",dialog=>dialog.dismiss());
+      await nav.getByRole("button",{name:"Admin",exact:true}).click();
+      await expect(page).toHaveURL(/\/de\/school\/more$/);
+      page.once("dialog",dialog=>dialog.accept());
+      await nav.getByRole("button",{name:"Admin",exact:true}).click();
+      await expect(page).toHaveURL(/\/de\/account\/security$/,{timeout:30000});
+      // Existing isolated fixture completes provider MFA. The separate real
+      // browser enrollment test retains responsibility for QR/challenge UX.
+      const elevated=await school.bearer("teacher","admin");
+      const active=(await fixtureApi(school,"/auth/session",{token:elevated})).payload.data;
+      if(active.activePersona!=="teacher")await fixtureApi(school,"/auth/persona",{token:elevated,persona:active.activePersona,method:"POST",body:{persona:"teacher"}});
+      await context.addCookies([{name:"madrasty-session",value:elevated,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+      await page.goto("/de/school/more");
+      page.once("dialog",dialog=>dialog.accept());
+      await nav.getByRole("button",{name:"Admin",exact:true}).click();
+      await expect(page).toHaveURL(/\/de\/school\/home$/,{timeout:30000});
+      await expect(nav.getByRole("link",{name:"Admin",exact:true})).toBeVisible();
+      await expect(nav.locator('a[href*="/school/students"]')).toBeVisible();
+      expect(await page.locator(".school-shell").getAttribute("data-persona")).toBe("admin");
+      await nav.getByRole("link",{name:"Admin",exact:true}).click();
+      await expect(page).toHaveURL(/\/de\/school\/more$/);
+      page.once("dialog",dialog=>dialog.accept());
+      await nav.getByRole("button",{name:"Lehrer",exact:true}).click();
+      await expect(page).toHaveURL(/\/de\/school\/more$/,{timeout:30000});
+      await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","teacher");
+      await expect(nav.locator('a[href*="/school/attendance"]')).toBeVisible();
+      await expect(nav.locator(":scope > a, :scope > button")).toHaveCount(5);
+    }finally{
+      await fixtureApi(school,path,{token:root,persona:"admin",method:"PATCH",key:randomUUID(),body:{enabled:false,revision:grant.revision}});
+    }
   }finally{await school.close();}
 });
