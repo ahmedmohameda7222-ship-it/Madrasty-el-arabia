@@ -9,7 +9,7 @@ import {invoicePreview} from "../../packages/contracts/src/finance/invoices";
 test("family finance resolves actual family, unassigned group and approved payer choices without leaking guardian finance",async()=>{
  const school=schoolFixtures();
  try{
-  await school.seed();
+  const ids=await school.seed();
   const token=await school.bearer("admin","admin"), finance=await school.bearer("finance","admin");
   const displayName="QA Finance Family "+school.run;
   const body={displayName,situation:"divorced",guardians:[
@@ -36,7 +36,38 @@ test("family finance resolves actual family, unassigned group and approved payer
   assert.deepEqual(financeFamilyDetail.parse((await fixtureApi(school,route,{token:finance,persona:"admin"})).payload.data),detail);
   const search=financeFamilySummary.array().parse((await fixtureApi(school,"/finance/families?period="+clock.month+"&q="+encodeURIComponent(displayName),{token})).payload.data);
   assert.equal(search.length,1);assert.equal(search[0].id,group.familyId);
-  await fixtureApi(school,"/finance/families/unassigned?period="+clock.month,{token});
+  // Multiple real groups must remain visible through search and cursor pagination.
+  const expectedIds=[group.familyId];
+  for(const suffix of ["Second","Third"]){
+    const added=(await fixtureApi(school,"/school/families",{
+      method:"POST",token,persona:"admin",key:school.run+".family-finance-"+suffix,status:[200,201],
+      body:{displayName:displayName+" "+suffix,situation:"separated",
+        guardians:[{displayName:"QA Payer "+suffix,contactEmail:null,contactPhone:null,correspondenceLocale:"de"}],
+        children:[{displayName:"QA Child "+suffix,guardianLinks:[{guardianIndex:0,relationship:"mother",approved:true}]}]}
+    })).payload.data;
+    expectedIds.push(added.familyId);
+  }
+  const query="/finance/families?period="+clock.month+"&limit=1&q="+encodeURIComponent(displayName);
+  const actualIds:string[]=[];
+  let cursor:string|undefined;
+  for(let page=0;page<3;page++){
+    const result=(await fixtureApi(school,query+(cursor?"&cursor="+encodeURIComponent(cursor):""),{token})).payload;
+    const items=financeFamilySummary.array().parse(result.data);
+    assert.equal(items.length,1);
+    assert.equal(items[0].period,clock.month);
+    assert.ok(items[0].displayName?.startsWith(displayName));
+    actualIds.push(items[0].id);
+    cursor=result.meta?.nextCursor;
+    if(page<2)assert.equal(cursor,items[0].id);
+    else assert.equal(cursor,undefined);
+  }
+  assert.deepEqual(actualIds,[...expectedIds].sort());
+  const unassigned=financeFamilyDetail.parse((await fixtureApi(school,"/finance/families/unassigned?period="+clock.month,{token})).payload.data);
+  assert.equal(unassigned.id,"unassigned");
+  assert.ok(unassigned.children.some(child=>child.id===ids.other),"active ungrouped fixture child must be discoverable");
+  assert.ok(unassigned.children.every(child=>child.state==="active"));
+  assert.ok(unassigned.children.every(child=>!group.children.some((member:{id:string})=>member.id===child.id)));
+
   for(const [principal,persona] of [["teacher","teacher"],["guardian-ar","guardian"]] as const){
     const denied=await school.bearer(principal,persona);
     await fixtureApi(school,route,{token:denied,persona,status:403});

@@ -149,3 +149,36 @@ test("admin mutation browser suites have fresh independent exact-head fixture ru
  assert.equal(artifact.if,"always()");
  for(const suffix of ["trace.zip","*.png","error-context.md"])assert.ok(artifact.with.path.includes(suffix));
 });
+
+test("admin candidate separates long browser phases without resetting fixtures or dropping latency checks",()=>{
+ const job=performance.jobs["performance-integration"];
+ const script=job.steps.find(s=>s.name==="Measure protected APIs and mobile navigation").run;
+ assert.match(script,/source qa\/readiness\/browser-dev-server\.sh/);
+ assert.match(script,/qa_browser_start_server/);
+ const expanded=script.indexOf("POLISH_CAPTURE_STAGE=after");
+ const notices=script.indexOf("ui-notification-reliability.spec.ts");
+ assert.ok(expanded>0&&notices>expanded);
+ const expandedPrefix=script.slice(0,expanded);
+ const noticesPrefix=script.slice(expanded,notices);
+ assert.match(expandedPrefix,/qa_browser_restart_server/);
+ assert.match(noticesPrefix,/qa_browser_restart_server/);
+ assert.match(script,/POLISH_CAPTURE_STAGE=after[^\n]*--trace retain-on-failure/);
+ assert.match(script,/ui-performance.spec.ts/);
+ assert.match(script,/api-baseline.test.ts/);
+ assert.equal((script.match(/qa\/start-stack\.ps1/g)||[]).length,0,"do not reset fixtures mid-run");
+ const diag=job.steps.find(s=>s.name==="Print browser/server failure diagnostics").run;
+ assert.match(diag,/memory threshold/i);
+});
+
+test("admin domain phases restart the dev server between suites without resetting fixture state",()=>{
+ const job=performance.jobs["domain-regression"];
+ const script=job.steps.find(s=>s.name==="Verify domain authorization and behavior against isolated QA").run;
+ assert.match(script,/source qa\/readiness\/browser-dev-server\.sh/);
+ assert.match(script,/qa_browser_start_server/);
+ assert.match(script,/contracts school policy academics communication finance/);
+ assert.match(script,/qa_browser_restart_server/);
+ assert.match(script,/qa_browser_restart_server[\s\S]*qa\/ops\/dispatch\.test\.ts/);
+ assert.match(script,/pnpm "qa:\$suite" \|\| suite_status=1/);
+ assert.equal((script.match(/qa\/start-stack\.ps1/g)||[]).length,0);
+ assert.ok(job.steps.some(step=>step.if==="failure()"&&step.run?.includes("memory threshold")));
+});

@@ -72,10 +72,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          QA_SCREENSHOTS_ONLY=1 pwsh -NoProfile -File qa/local.ps1 -Serve > "$RUNNER_TEMP/madrasty-performance.log" 2>&1 &
-          web_pid=$!
-          trap 'kill "$web_pid" 2>/dev/null || true' EXIT
-          curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
+          export QA_SCREENSHOTS_ONLY=1
+          source qa/readiness/browser-dev-server.sh
+          trap 'qa_browser_stop_server || true' EXIT
+          qa_browser_start_server "$RUNNER_TEMP/madrasty-performance.log"
           QA_LAUNCH_ORIGIN=http://127.0.0.1:4300 node --test qa/identity/launch-http.test.mjs
           pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/performance/api-baseline.test.ts
           suite_status=0
@@ -84,9 +84,15 @@ jobs:
             pnpm qa:web --project=chromium --timeout=120000 --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/offline-and-mfa" admin-mfa.spec.ts attendance-offline.spec.ts || suite_status=1
           fi
           if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management'))) }}" == "true" ]]; then
-            POLISH_CAPTURE_STAGE=after pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/expanded" ui-guardian-learning-polish.spec.ts ui-parent-teacher-polish.spec.ts ui-teacher-academic-polish.spec.ts ui-teacher-attendance-polish.spec.ts ui-guardian-children.spec.ts ui-guardian-native-home.spec.ts ui-academic-empty.spec.ts || suite_status=1
+            if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows' }}" == "true" ]]; then
+              qa_browser_restart_server
+            fi
+            POLISH_CAPTURE_STAGE=after pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/expanded" ui-guardian-learning-polish.spec.ts ui-parent-teacher-polish.spec.ts ui-teacher-academic-polish.spec.ts ui-teacher-attendance-polish.spec.ts ui-guardian-children.spec.ts ui-guardian-native-home.spec.ts ui-academic-empty.spec.ts || suite_status=1
           fi
           if [[ "${{ github.event_name == 'pull_request' && (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows')) }}" == "true" ]]; then
+            if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows' }}" == "true" ]]; then
+              qa_browser_restart_server
+            fi
             pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/notifications" ui-notification-reliability.spec.ts || suite_status=1
           fi
           exit "$suite_status"
@@ -94,6 +100,7 @@ jobs:
         if: failure()
         shell: bash
         run: |
+          grep -Ei 'memory threshold|restarting|QA browser dev phase' "$RUNNER_TEMP/madrasty-performance.log" || true
           grep -E 'Error:|Warning:|API request failed|GET /|POST /' "$RUNNER_TEMP/madrasty-performance.log" | tail -n 100 || true
           find "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright" -name error-context.md -exec cat {} \; || true
       - uses: actions/upload-artifact@v4
@@ -187,16 +194,28 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          pwsh -NoProfile -File qa/local.ps1 -Serve > "$RUNNER_TEMP/madrasty-performance-domain.log" 2>&1 &
-          web_pid=$!
-          trap 'kill "$web_pid" 2>/dev/null || true' EXIT
-          curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
+          source qa/readiness/browser-dev-server.sh
+          trap 'qa_browser_stop_server || true' EXIT
+          qa_browser_start_server "$RUNNER_TEMP/madrasty-performance-domain.log"
           suite_status=0
           for suite in contracts school policy academics communication finance; do
+            if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows' }}" == "true" && ( "$suite" == "communication" || "$suite" == "finance" ) ]]; then
+              qa_browser_restart_server
+            fi
             pnpm "qa:$suite" || suite_status=1
           done
+          if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows' }}" == "true" ]]; then
+            qa_browser_restart_server
+          fi
           pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/ops/dispatch.test.ts || suite_status=1
           exit "$suite_status"
+      - name: Print domain server failure diagnostics
+        if: failure()
+        shell: bash
+        run: |
+          grep -Ei 'memory threshold|restarting|QA browser dev phase' "$RUNNER_TEMP/madrasty-performance-domain.log" || true
+          grep -E 'Error:|Warning:|API request failed|GET /|POST /' "$RUNNER_TEMP/madrasty-performance-domain.log" | tail -n 100 || true
+
 
   notification-upgrade:
     # Separate clean hosted runner; never touch a linked database or provider.

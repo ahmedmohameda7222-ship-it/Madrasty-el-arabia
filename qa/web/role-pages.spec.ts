@@ -198,11 +198,24 @@ test("promoted teacher uses five tabs and returns to the teaching tools",async({
       await nav.getByRole("link",{name:"Admin",exact:true}).click();
       await expect(page).toHaveURL(/\/de\/school\/more$/);
       page.once("dialog",dialog=>dialog.accept());
+      // Observe the actual parsed response in the document before the app replaces
+      // that document. This does not intercept, replay or mock the request.
+      let returnedPersona: unknown;
+      await page.exposeFunction("__qaCapturePersonaReturn",(persona:unknown)=>{returnedPersona=persona;});
+      await page.evaluate(()=>{
+        const original=Response.prototype.json;
+        Response.prototype.json=async function(){
+          const body=await original.call(this);
+          if(this.url&&new URL(this.url).origin===location.origin&&new URL(this.url).pathname==="/api/v1/auth/persona")
+            await (window as Window & {__qaCapturePersonaReturn:(value:unknown)=>Promise<void>}).__qaCapturePersonaReturn(body?.data?.activePersona);
+          return body;
+        };
+      });
       const returned=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/auth/persona"&&response.request().method()==="POST",{timeout:10_000});
       await nav.getByRole("button",{name:"Lehrer",exact:true}).click();
       const returnResponse=await returned;
       expect(returnResponse.status()).toBe(200);
-      expect((await returnResponse.json()).data.activePersona).toBe("teacher");
+      await expect.poll(()=>returnedPersona).toBe("teacher");
       expect((await fixtureApi(school,"/auth/session",{token:elevated})).payload.data.activePersona).toBe("teacher");
       await expect(page).toHaveURL(/\/de\/school\/more$/,{timeout:30000});
       await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","teacher");

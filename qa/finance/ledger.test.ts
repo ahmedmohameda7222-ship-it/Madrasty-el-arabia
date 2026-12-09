@@ -338,14 +338,23 @@ test("issued fees, payer privacy and checked receipts affect one child and prese
     const preserved=await send("/finance/automatic-billing","preserve-auto-schedule",{enabled:false,startMonth:clock.month,revision:scheduled.revision},"PUT",200);
     assert.equal(preserved.issueDay,20);
     assert.equal(preserved.issueTime,"09:00");
-    const enabled=await send("/finance/automatic-billing","enable-auto",{enabled:true,startMonth:clock.month,issueDay:1,issueTime:"00:00",revision:preserved.revision},"PUT",200);
+    assert.ok(process.env.SCHOOL_WORKER_SECRET);
+    const worker=async()=>(await fixtureApi(school,"/internal/dispatch",{method:"POST",token:process.env.SCHOOL_WORKER_SECRET})).payload.data.automaticBilling.issued;
+    const otherInvoices=async(period:string)=>(await fixtureApi(school,"/finance/invoices?studentId="+ids.other+"&period="+period,{token:finance})).payload.data;
+    const previousIds=(await otherInvoices(historicalStart)).map((row:{id:string})=>row.id);
+    assert.equal((await otherInvoices(clock.month)).filter((row:{kind:string})=>row.kind==="monthly").length,0);
+    assert.equal(await worker(),0,"disabled automatic billing must not issue");
+    const futureStart=await send("/finance/automatic-billing","future-auto-start",{enabled:true,startMonth:clock.nextMonth,revision:preserved.revision},"PUT",200);
+    assert.equal(await worker(),0,"future start month must not issue");
+    assert.equal((await otherInvoices(clock.month)).filter((row:{kind:string})=>row.kind==="monthly").length,0);
+    const enabled=await send("/finance/automatic-billing","enable-auto",{enabled:true,startMonth:clock.month,issueDay:1,issueTime:"00:00",revision:futureStart.revision},"PUT",200);
     assert.equal(enabled.issueDay,1);
     assert.equal(enabled.issueTime,"00:00");
     assert.ok(enabled.nextIssueAt);
     try {
       assert.ok(process.env.SCHOOL_WORKER_SECRET);
       const dispatch=await fixtureApi(school,"/internal/dispatch",{method:"POST",token:process.env.SCHOOL_WORKER_SECRET});
-      assert.ok(typeof dispatch.payload.data.automaticBilling.issued==="number");
+      assert.ok(dispatch.payload.data.automaticBilling.issued>=1,"eligible current month invoice is issued after the cutoff");
       const first=(await fixtureApi(school,`/finance/invoices?studentId=${ids.other}&period=${clock.month}`,{token:finance})).payload.data;
       assert.equal(first.filter((row:{kind:string})=>row.kind==="monthly").length,1);
       const samePayer=(await fixtureApi(school,`/finance/invoices?state=open&payerInvoice=${omar.id}&limit=100`,{token:finance,persona:"admin"})).payload.data;
@@ -365,7 +374,8 @@ test("issued fees, payer privacy and checked receipts affect one child and prese
       assert.equal((await fixtureApi(school,`/finance/invoices/${own.id}`,{token:finance})).payload.data.balanceMinor,own.balanceMinor);
       assert.equal((await fixtureApi(school,`/finance/invoices/${unrelated.id}`,{token:finance})).payload.data.balanceMinor,unrelated.balanceMinor);
 
-      await fixtureApi(school,"/internal/dispatch",{method:"POST",token:process.env.SCHOOL_WORKER_SECRET});
+      assert.equal(await worker(),0,"repeated automatic dispatch must not issue another invoice");
+      assert.deepEqual((await otherInvoices(historicalStart)).map((row:{id:string})=>row.id),previousIds,"worker must not replay earlier months");
       const again=(await fixtureApi(school,`/finance/invoices?studentId=${ids.other}&period=${clock.month}`,{token:finance})).payload.data;
       assert.deepEqual(again.map((row:{id:string})=>row.id),first.map((row:{id:string})=>row.id));
       await fixtureApi(school,"/finance/automatic-billing",{token:payer,status:403});

@@ -112,3 +112,60 @@ test(audienceKind==="all_teachers"
  }finally{await school.close();}
 });
 }
+
+for(const locale of ["de","ar"] as const){
+ test("shared delivery check geometry remains identical after read "+locale,async({page,context},info)=>{
+  test.setTimeout(120000);
+  const school=schoolFixtures();
+  try{
+   await school.seed();
+   const admin=await school.bearer("admin","admin"),peer=await school.bearer("admin-two","admin");
+   const recipient=await school.bearer("guardian-ar","guardian");
+   await setUpCalendar(school,admin);
+   const thread=(await fixtureApi(school,"/threads",{token:recipient,persona:"guardian",method:"POST",key:randomUUID(),
+     body:{target:{kind:"office",id:"student_affairs"}}})).payload.data.threadId;
+   const path="/threads/"+thread;
+   const message=(await fixtureApi(school,path+"/messages",{token:admin,persona:"admin",method:"POST",key:randomUUID(),status:201,
+     body:{clientMessageId:randomUUID(),body:"QA delivery geometry "+randomUUID()}})).payload.data;
+   const senderState=async()=>(await fixtureApi(school,path+"/messages",{token:admin,persona:"admin"})).payload.data.find((item:{id:string})=>item.id===message.id);
+   const prefix=performanceProduction?"__Host-madrasty-":"madrasty-";
+   await context.addCookies([{name:prefix+"session",value:admin,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+   await page.setViewportSize({width:locale==="de"?320:430,height:844});
+   await page.emulateMedia({colorScheme:locale==="de"?"light":"dark"});
+   const url="/"+locale+"/school/messages?thread="+thread;
+   const bubble=page.locator("#message-"+message.id);
+   const icon=bubble.locator(".comms-message-time svg");
+   const sent=locale==="de"?"Gesendet":"اترسلت",delivered=locale==="de"?"Zugestellt":"تم التوصيل";
+   const capture=async(name:string,status:string,count:number)=>{
+    await expect(bubble).toBeVisible();
+    await expect(icon).toHaveAttribute("aria-label",status);
+    await expect(icon.locator("path")).toHaveCount(count);
+    const geometry=await icon.evaluate(el=>{
+     const iconRect=el.getBoundingClientRect(),parent=el.closest(".comms-message")!.getBoundingClientRect(),style=getComputedStyle(el);
+     return {x:Math.round((iconRect.x-parent.x)*100)/100,y:Math.round((iconRect.y-parent.y)*100)/100,
+       width:iconRect.width,height:iconRect.height,color:style.color,stroke:style.stroke,
+       paths:Array.from(el.querySelectorAll("path"),p=>p.getAttribute("d"))};
+    });
+    await bubble.screenshot({path:info.outputPath(locale+"-"+name+".png"),animations:"disabled"});
+    return geometry;
+   };
+   expect((await senderState()).counterpartDelivered).toBe(false);
+   await page.goto(url);
+   await capture("sent",sent,1);
+   await fixtureApi(school,path+"/delivery-acks",{token:peer,persona:"admin",method:"POST",body:{messageIds:[message.id]}});
+   expect((await senderState()).counterpartDelivered).toBe(false);
+   await fixtureApi(school,path+"/delivery-acks",{token:recipient,persona:"guardian",method:"POST",body:{messageIds:[message.id]}});
+   const received=await senderState();
+   expect(received.counterpartDelivered).toBe(true);
+   expect(received.counterpartRead).toBe(false);
+   await page.reload();
+   const deliveryGeometry=await capture("delivered",delivered,2);
+   await fixtureApi(school,path+"/state",{token:recipient,persona:"guardian",method:"PATCH",body:{readThroughSeq:message.sequence}});
+   const read=await senderState();
+   expect(read.counterpartRead).toBe(true);
+   expect(read.counterpartDelivered).toBe(true);
+   await page.reload();
+   expect(await capture("read",delivered,2)).toEqual(deliveryGeometry);
+  }finally{await school.close();}
+ });
+}

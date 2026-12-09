@@ -3,6 +3,7 @@ import {randomUUID} from "node:crypto";
 import {schoolFixtures} from "../fixtures/school";
 import {fixtureApi} from "../support/api";
 import {schoolClock} from "../fixtures/clock";
+import {setUpCalendar} from "../fixtures/calendar";
 import {localOrigin,performanceProduction} from "../support/target";
 
 for(const locale of ["de","ar"] as const){
@@ -12,6 +13,9 @@ for(const locale of ["de","ar"] as const){
   try{
    await school.seed();
    const token=await school.bearer("admin","admin");
+   // The default family view uses the configured school-local billing month.
+   // This suite must also work as the first suite on a fresh isolated database.
+   await setUpCalendar(school,token);
    const name="QA Finance "+randomUUID().slice(0,8);
    const childName="QA Child "+randomUUID().slice(0,8);
    const {payload}=await fixtureApi(school,"/school/families",{token,persona:"admin",method:"POST",status:201,key:randomUUID(),body:{

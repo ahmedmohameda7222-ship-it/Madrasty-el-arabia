@@ -71,6 +71,15 @@ test("opening Students does not dispatch a redundant router history update",asyn
     await school.seed();
     const token=await school.bearer("admin","admin");
     await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    // This regression measures router-history semantics, not webpack's cold compilation.
+    // Warm real authenticated routes only in dev; keep the actual clicks and bounds.
+    if(!performanceProduction){
+      for(const path of ["/ar/school/students","/ar/school/messages"]){
+        const warmed=await context.request.get(localOrigin+path,{maxRedirects:0});
+        expect(warmed.status()).toBe(200);
+        await warmed.dispose();
+      }
+    }
     await page.setViewportSize({width:390,height:844});
     await page.goto("/ar/school/home");
     await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","admin");
