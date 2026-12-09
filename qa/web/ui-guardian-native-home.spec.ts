@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { setUpCalendar } from "../fixtures/calendar";
 import { schoolFixtures } from "../fixtures/school";
 import { localOrigin, performanceProduction, fixtureEmail } from "../support/target";
 
@@ -24,6 +25,7 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
   page.on("console",message=>{if(/Fast Refresh.*full reload/i.test(message.text()))stamp("dev Fast Refresh full reload");});
   try {
     await school.seed();
+    await setUpCalendar(school,await school.bearer("admin","admin"));
     const token = await school.bearer("guardian-de", "guardian");
     await context.addCookies([{ name: performanceProduction?"__Host-madrasty-session":"madrasty-session", value: token, url: localOrigin, httpOnly: true, secure:performanceProduction, sameSite: "Lax" }]);
     const stage = process.env.POLISH_CAPTURE_STAGE;
@@ -72,7 +74,7 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
     await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/reports"&&url.searchParams.get("returnChild")===id&&url.searchParams.get("child")===id,{timeout:performanceProduction?5_000:20_000});
     await expect(main.getByRole("heading",{name:"Lernbericht",exact:true})).toBeVisible();
     await expect(main.locator(".guardian-inline-scope bdi").first()).toBeVisible();
-    await expect(main.locator(".reference-report-filters")).toBeVisible();
+    await expect(main.getByLabel("Schuljahr",{exact:true})).toBeVisible();
     const back = page.locator(".school-header-context").getByRole("link", { name: "Zurück zum Kinderprofil", exact: true });
     await expect(back).toBeVisible();
     await expect(back).toHaveAttribute("href",`/de/school/children?child=${id}`);

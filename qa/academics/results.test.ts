@@ -242,7 +242,7 @@ test("guardian school-year reports derive the authorized range on the server",as
   assert.ok(report.enrollments.every(e=>e.yearId===year.id));
   assert.ok(report.sources.every(e=>e.yearId===year.id));
   await fixtureApi(school,path+"?yearId="+randomUUID(),{token:parent,status:404});
-  await fixtureApi(school,path+"?yearId="+year.id+"&from="+clock.startsOn,{token:parent,status:400});
+  await fixtureApi(school,path+"?yearId="+year.id+"&from="+clock.startsOn,{token:parent,status:422});
   await fixtureApi(school,path+"/years",{token:stranger,status:404});
   await fixtureApi(school,path+"?yearId="+year.id,{token:stranger,status:404});
   await fixtureApi(school,path+"/years",{token:teacher,status:403});

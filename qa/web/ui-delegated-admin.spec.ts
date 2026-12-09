@@ -9,7 +9,7 @@ import {localOrigin} from "../support/target";
 // with real resource identifiers. No writes or capabilities are granted by the test.
 const roles=[
   {principal:"office",students:true,finance:true,supervision:true,route:"/school/more/assignments",heading:"Lehrkraft hinzufügen"},
-  {principal:"finance",students:true,finance:true,supervision:true,route:"/school/more/invoices",heading:"Rechnungen"},
+  {principal:"finance",students:true,finance:true,supervision:true,route:"/school/more/invoices",heading:"Familienrechnungen"},
   {principal:"supervisor",students:true,finance:true,supervision:true,route:"/school/more/oversight",heading:"Klassen"},
   {principal:"admin-two",students:true,finance:true,supervision:true,route:"/school/more/oversight",heading:"Klassen"},
 ] as const;
@@ -44,10 +44,10 @@ for(const role of roles){
       await expect(group).toHaveCount(1);
       await expect(allowedLink).toBeVisible();
       await allowedLink.click();
-      await expect(page).toHaveURL("/de"+role.route,{timeout:30_000});
+      await expect(page).toHaveURL(url=>url.pathname==="/de"+role.route,{timeout:30_000});
       await expect(page.getByRole("heading",{name:role.heading,exact:true,level:1})).toBeVisible();
       if(role.route.endsWith("oversight"))await expect(page.getByRole("button",{name:new RegExp(apple.code)})).toBeVisible();
-      if(role.finance&&role.route.endsWith("invoices"))await expect(page.getByText("Keine Rechnungen für diese Auswahl.",{exact:true})).toBeVisible();
+      if(role.finance&&role.route.endsWith("invoices"))await expect(page.getByRole("searchbox")).toBeVisible();
       const options={token,persona:"admin" as const};
       // Native clients use the same bearer-authenticated capability response.
       // Keep the old data array and prove the root-only flag is independent.

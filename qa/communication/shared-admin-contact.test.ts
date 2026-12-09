@@ -34,11 +34,11 @@ test("shared school inbox uses one canonical thread and masks real admin authors
   const ack=(token:string,persona:Persona,messageIds:string[],status=200)=>fixtureApi(school,receiptPath,{token,persona,method:"POST",body:{messageIds},status});
   const senderMessage=async()=>(await fixtureApi(school,path+"/messages",{token:admin})).payload.data.find((m:{id:string})=>m.id===internal.id);
   assert.equal((await senderMessage()).counterpartDelivered,false);
-  await ack(admin,"admin",[internal.id],400);
+  await ack(admin,"admin",[internal.id],422);
   await ack(unrelated,"guardian",[internal.id],404);
   await ack(peer,"admin",[internal.id]);
   assert.equal((await senderMessage()).counterpartDelivered,false,"colleague receipt cannot imply external delivery");
-  await ack(parent,"guardian",[internal.id,randomUUID()],400);
+  await ack(parent,"guardian",[internal.id,randomUUID()],422);
   assert.equal((await senderMessage()).counterpartDelivered,false,"invalid batch must be atomic");
   assert.equal((await ack(parent,"guardian",[internal.id,internal.id])).payload.data.accepted,1);
   assert.equal((await ack(parent,"guardian",[internal.id])).payload.data.accepted,1);

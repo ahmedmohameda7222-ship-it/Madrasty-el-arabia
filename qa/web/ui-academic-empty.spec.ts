@@ -6,7 +6,7 @@ import { localOrigin } from "../support/target";
 
 for (const scenario of [
   { actor:"guardian-de", persona:"guardian", locale:"de", path:"homework", expected:"Für dieses Kind sind derzeit keine Hausaufgaben eingetragen." },
-  { actor:"guardian-ar", persona:"guardian", locale:"ar", path:"exams", expected:"لا توجد امتحانات مسجلة لهذا الطفل حاليًا." },
+  { actor:"guardian-ar", persona:"guardian", locale:"ar", path:"exams", expected:"لا توجد سجلات بعد" },
   { actor:"teacher-other", persona:"teacher", locale:"de", path:"evaluations", expected:"Für Sie sind derzeit keine Klassen zur Beurteilung verfügbar." },
 ] as const) {
   test(scenario.persona + " " + scenario.locale + " " + scenario.path + " explains missing academic records without unauthorized action", async ({page,context}) => {
@@ -41,6 +41,10 @@ for (const scenario of [
       await page.goto("/"+scenario.locale+"/school/more/"+scenario.path+childQuery);
       const message=page.locator(".school-content [data-async-state='empty']").filter({hasText:scenario.expected}).first();
       await expect(message).toBeVisible({timeout:30_000});
+      if(scenario.path==="exams"){
+        for(const label of ["الامتحانات القادمة","نتائج الامتحانات","بانتظار النتيجة"])await expect(page.getByRole("heading",{name:label,exact:true})).toBeVisible();
+        await expect(page.locator(".school-content [data-async-state='empty']").filter({hasText:scenario.expected})).toHaveCount(3);
+      }
       await expect(message).toHaveAttribute("role","status");
       await expect(message.locator("a,button")).toHaveCount(0);
       await expect(page.locator("html")).toHaveAttribute("dir",scenario.locale==="ar"?"rtl":"ltr");

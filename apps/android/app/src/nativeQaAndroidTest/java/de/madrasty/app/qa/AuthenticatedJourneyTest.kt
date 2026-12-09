@@ -381,6 +381,13 @@ class AuthenticatedJourneyTest {
             compose.onNodeWithText("Lernbericht",substring=false).performScrollTo().assertIsDisplayed().performClick()
             waitForText("Zurück")
             compose.waitUntil(30_000){compose.onAllNodesWithText(child,substring=true).fetchSemanticsNodes().isNotEmpty()}
+            val schoolYears=runBlocking{array(model.schoolRequest("/academics/reports/students/"+id("ahmed")+"/years"))}
+            assertTrue(schoolYears.length()>0)
+            val year=(0 until schoolYears.length()).map(schoolYears::getJSONObject).first{it.optBoolean("current")}
+            val report=runBlocking{JSONObject(model.schoolRequest("/academics/reports/students/"+id("ahmed")+"?yearId="+year.getString("id"))).getJSONObject("data")}
+            assertEquals(id("ahmed"),report.getJSONObject("student").getString("id"))
+            assertEquals(year.getString("startsOn"),report.getString("from"))
+            waitForText("Schuljahr")
             captureProfile("guardian-de-light-report")
             compose.onNodeWithText("Zurück",substring=false).performClick()
             waitForText("Lernbericht")

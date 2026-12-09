@@ -59,11 +59,11 @@ test("the desktop administrator can reach calendar and finances from the adminis
     }finally{releaseScripts();}
     expect((await hydratedRead).status()).toBe(200);
     await expect(invoices).toBeVisible();
-    const invoiceRead=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/finance/invoices"&&response.request().method()==="GET");
+    const invoiceRead=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/finance/families"&&response.request().method()==="GET");
     await invoices.click();
-    await expect(page).toHaveURL(/\/de\/school\/more\/invoices$/);
+    await expect(page).toHaveURL(/\/de\/school\/more\/invoices(?:\?|$)/);
     expect((await invoiceRead).status()).toBe(200);
-    await expect(page.getByRole("heading",{name:"Rechnungen",exact:true})).toBeVisible();
+    await expect(page.getByRole("heading",{name:"Familienrechnungen",exact:true})).toBeVisible();
     const nav=page.locator(".school-nav");
     await nav.locator('a[href="/de/school/home"]').click();
     await expect(page).toHaveURL("/de/school/home");

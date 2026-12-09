@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { setUpCalendar } from "../fixtures/calendar";
 import { schoolFixtures } from "../fixtures/school";
 import { localOrigin } from "../support/target";
+import {fixtureApi} from "../support/api";
 
 test.use({
   userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
@@ -25,13 +26,16 @@ test("Parent learning selectors and report years keep full-size touch targets", 
     if (stage === "before" || stage === "after") mkdirSync(directory, { recursive: true });
 
     await page.goto("/de/school/more/homework");
-    const scope = page.locator("main select").first();
+    const scope = page.locator("main .guardian-inline-scope bdi").first();
     await expect(scope).toBeVisible({ timeout: 20_000 });
     await expect(page.locator(".guardian-academic-list :is(.group-list, [data-async-state=empty])")).toBeVisible({ timeout: 25_000 });
     if (stage === "before" || stage === "after") {
       await page.screenshot({ path: `${directory}/homework-child-scope-${stage}.png`, animations: "disabled" });
     }
-    const scopeHeight = (await scope.boundingBox())!.height;
+    const children=(await fixtureApi(school,"/me/children?limit=100",{token})).payload.data;
+    expect(children).toHaveLength(1);
+    await expect(scope).toHaveText(children[0].displayName);
+    await expect(page.locator("main .guardian-child-trigger")).toHaveCount(0);
 
     const report = await context.newPage();
     await report.goto("/de/school/more/reports");
@@ -41,7 +45,7 @@ test("Parent learning selectors and report years keep full-size touch targets", 
     if (stage === "before" || stage === "after") {
       await report.screenshot({ path: `${directory}/learning-report-school-year-${stage}.png`, animations: "disabled" });
     }
-    expect(scopeHeight).toBeGreaterThanOrEqual(44);
+
     expect((await year.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await expect(report).toHaveURL(url=>url.searchParams.get("yearId")===calendar.year.id);
     await expect(report.locator('main input[type="date"]')).toHaveCount(0);
@@ -60,8 +64,9 @@ test("Parent attendance history keeps the full child scope and filters inside a 
     await page.setViewportSize({ width: 320, height: 700 });
     await page.goto(`/de/school/children/${ids.ahmed}/attendance`);
 
-    const scope = page.getByRole("combobox", { name: "Kind" });
-    await expect(scope).toHaveValue(ids.ahmed, { timeout: 20_000 });
+    const scope=page.locator("main .guardian-inline-scope bdi").first();
+    const child=(await fixtureApi(school,"/me/children/"+ids.ahmed,{token})).payload.data;
+    await expect(scope).toHaveText(child.displayName,{timeout:20000});
     const main = page.getByRole("main");
     await expect(main.locator(".guardian-attendance-history")).toBeVisible({ timeout: 25_000 });
     const heading=main.getByRole("heading",{name:"Anwesenheitsverlauf",exact:true});
@@ -78,14 +83,13 @@ test("Parent attendance history keeps the full child scope and filters inside a 
     }
 
     expect(await main.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
-    const selected = await scope.evaluate(element => (element as HTMLSelectElement).selectedOptions[0].textContent);
-    await expect(scope.locator("xpath=following-sibling::*").filter({ hasText: selected ?? "" })).toBeVisible();
+    await expect(scope).toBeVisible();
+    await page.getByRole("combobox",{name:"Zeitraum",exact:true}).selectOption("custom");
     const date = page.getByLabel("Ab Datum", { exact: true });
     const from = "2026-01-01";
     await date.fill(from);
-    await page.getByRole("button", { name: "Verlauf anzeigen" }).click();
     await expect(page).toHaveURL(new RegExp(`[?&]from=${from}`));
-    await expect(scope).toHaveValue(ids.ahmed);
+    await expect(scope).toHaveText(child.displayName);
   } finally {
     await school.close();
   }
@@ -100,7 +104,7 @@ test("Arabic Parent curriculum keeps the course selector inside the viewport", a
     await page.setViewportSize({ width: 320, height: 700 });
     await page.goto(`/ar/school/more/curriculum?child=${ids.ahmed}`);
 
-    const scope = page.getByRole("combobox", { name: "الفصل والسنة", exact: true });
+    const scope=page.locator("main .guardian-inline-scope bdi").first();
     const main = page.getByRole("main");
     await expect(scope).toBeVisible({ timeout: 20_000 });
     await expect(main.locator("[data-async-state=loading]")).toHaveCount(0, { timeout: 25_000 });
@@ -113,10 +117,14 @@ test("Arabic Parent curriculum keeps the course selector inside the viewport", a
     }
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     expect(await main.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
-    const selected = await scope.evaluate(element => (element as HTMLSelectElement).selectedOptions[0].textContent);
-    const selectedCourse = scope.locator("xpath=following-sibling::*").filter({ hasText: selected ?? "" });
-    await expect(selectedCourse).toBeVisible();
-    await expect(selectedCourse.locator('bdi[dir="ltr"]').filter({ hasText: /\d{4}-\d{2}-\d{2} – \d{4}-\d{2}-\d{2}/ })).toBeVisible();
+    const child=(await fixtureApi(school,"/me/children/"+ids.ahmed,{token})).payload.data;
+    await expect(scope).toHaveText(child.displayName);
+    await expect(main.getByRole("heading",{name:"الفقه",exact:true})).toBeVisible();
+    const history=main.getByRole("button",{name:"سجل الدروس",exact:true});
+    await expect(history).toBeVisible();
+    expect((await history.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await history.click();
+    expect(await main.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
   } finally {
     await school.close();
   }

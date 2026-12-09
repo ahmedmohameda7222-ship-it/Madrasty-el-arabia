@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { setUpCalendar } from "../fixtures/calendar";
 import { schoolFixtures } from "../fixtures/school";
 import { localOrigin, performanceProduction } from "../support/target";
 import { fixtureApi } from "../support/api";
@@ -152,6 +153,7 @@ test.describe("guardian focus navigation with controlled real HTTP",()=>{
   page.on("framenavigated",frame=>{if(frame===page.mainFrame())stamp("frame "+new URL(frame.url()).pathname);});
   try{
     const ids=await school.seed();
+    await setUpCalendar(school,await school.bearer("admin","admin"));
     const token=await school.bearer("guardian-de","guardian");
     await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     await page.setViewportSize({width:390,height:844});
@@ -186,7 +188,7 @@ test.describe("guardian focus navigation with controlled real HTTP",()=>{
     await clicked;
     await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/reports"&&url.searchParams.get("child")===ids.ahmed&&url.searchParams.get("returnChild")===ids.ahmed,{timeout:performanceProduction?5_000:20_000});
     await expect(page.locator(".guardian-inline-scope bdi").first()).toBeVisible();
-    await expect(page.locator(".reference-report-filters")).toBeVisible();
+    await expect(page.getByLabel("Schuljahr",{exact:true})).toBeVisible();
     const back=page.getByRole("link",{name:"Zurück zum Kinderprofil",exact:true}).filter({visible:true}).first();
     await expect(back).toBeVisible();
     await expect(back).toHaveAttribute("href",`/de/school/children?child=${ids.ahmed}`);
