@@ -87,6 +87,7 @@ fun SchoolShell(
     unreadMessages: Int = 0,
     profileAction: (() -> Unit)? = null,
     settingsAction: (() -> Unit)? = null,
+    roleAction: (() -> Unit)? = null,
     content: @Composable (SchoolTab) -> Unit,
 ) {
     key(actor.accountId, actor.sessionId, actor.persona) {
@@ -130,7 +131,7 @@ fun SchoolShell(
                 )
             },
             bottomBar = {
-                SchoolNavigationBar(actor.persona, active, changeTab, unreadMessages, mayManageStudents)
+                SchoolNavigationBar(actor.persona, active, changeTab, unreadMessages, mayManageStudents, roleAction)
             },
         ) { insets ->
             Box(Modifier.fillMaxSize().padding(insets).imePadding()) {
@@ -178,13 +179,13 @@ private fun SchoolIcon(icon: Int) {
 }
 
 @Composable
-internal fun SchoolNavigationBar(persona: Persona, active: SchoolTab, changeTab: (SchoolTab) -> Unit, unreadMessages: Int = 0, mayManageStudents: Boolean = true) {
+internal fun SchoolNavigationBar(persona: Persona, active: SchoolTab, changeTab: (SchoolTab) -> Unit, unreadMessages: Int = 0, mayManageStudents: Boolean = true, roleAction: (() -> Unit)? = null) {
     val tabs = tabsFor(persona).filter { it != SchoolTab.Students || mayManageStudents }
     val polished = persona != Persona.Admin
     NavigationBar(containerColor = if (polished) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface) {
         tabs.forEach { tab ->
             val settings=tab==SchoolTab.More&&persona==Persona.Guardian
-            val fullLabel = stringResource(if(settings) R.string.nav_settings else tab.label)
+            val fullLabel = stringResource(if(settings) R.string.nav_settings else if(persona==Persona.Admin&&tab==SchoolTab.More) R.string.nav_admin else tab.label)
             val visibleLabel = if (polished && tab == SchoolTab.Attendance) {
                 stringResource(R.string.nav_attendance_compact)
             } else if(settings) stringResource(R.string.nav_settings_compact) else fullLabel
@@ -204,5 +205,6 @@ internal fun SchoolNavigationBar(persona: Persona, active: SchoolTab, changeTab:
                 },
             )
         }
+        if(roleAction!=null) NavigationBarItem(selected=false,onClick=roleAction,icon={SchoolIcon(SchoolTab.More.icon)},label={Text(stringResource(if(persona==Persona.Teacher) R.string.nav_admin else R.string.nav_teacher_role))})
     }
 }

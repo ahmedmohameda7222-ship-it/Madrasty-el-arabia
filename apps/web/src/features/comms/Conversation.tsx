@@ -2,7 +2,7 @@
 
 import { Fragment,useEffect,useRef,useState,type FormEvent,type PointerEvent,type ReactNode } from "react";
 import {
-  chatMessage,messageReaction,postMessageInput,reactionEmoji,threadReaderState,
+  chatMessage,deliveryAckReceipt,messageReaction,postMessageInput,reactionEmoji,threadReaderState,
   type ChatMessage,type Locale,type ThreadSummary,
 } from "@madrasty/contracts";
 import { ApiResponseError,requestApi } from "@/api/client";
@@ -23,11 +23,11 @@ import { PrivateChatMedia,ReportMessage,reportCopy } from "./ReportQueue";
 const copy={
   ar:{search:"ابحث في المحادثة",find:"بحث",clear:"مسح البحث",older:"رسائل أقدم",body:"رسالتك",send:"إرسال",
     sending:"جارٍ الإرسال",failed:"الإرسال تعذّر. المسودة محفوظة هنا.",retry:"أعد الإرسال",reply:"رد",cancelReply:"إلغاء الرد",
-    reactions:"التفاعلات",school:"المدرسة",seen:"اتقرأت",sent:"اترسلت",archive:"أرشفة عندي",restore:"إرجاع للمحادثات",
+    reactions:"التفاعلات",school:"المدرسة",seen:"اتقرأت",delivered:"تم التوصيل",sent:"اترسلت",archive:"أرشفة عندي",restore:"إرجاع للمحادثات",
     archived:"مؤرشفة عندك",closed:"المحادثة للعرض فقط.",photo:"صورة",voice:"رسالة صوتية",target:"افتح الرسالة المقتبسة"},
   de:{search:"Unterhaltung durchsuchen",find:"Suchen",clear:"Suche zurücksetzen",older:"Ältere Nachrichten",body:"Nachricht",send:"Senden",
     sending:"Wird gesendet",failed:"Nachricht konnte nicht gesendet werden. Der Entwurf ist hier verfügbar.",retry:"Erneut senden",reply:"Antworten",
-    cancelReply:"Antwort verwerfen",reactions:"Reaktionen",school:"Schule",seen:"Gelesen",sent:"Gesendet",archive:"Für mich archivieren",
+    cancelReply:"Antwort verwerfen",reactions:"Reaktionen",school:"Schule",seen:"Gelesen",delivered:"Zugestellt",sent:"Gesendet",archive:"Für mich archivieren",
     restore:"In Unterhaltungen zurückholen",archived:"Für dich archiviert",closed:"Du kannst diese Unterhaltung lesen.",photo:"Foto",
     voice:"Sprachnachricht",target:"Zitierte Nachricht öffnen"},
 } as const;
@@ -180,7 +180,7 @@ export function Conversation({locale,thread,changed,toolbar,context}:{locale:Loc
     </form>
     </dialog>
     <div className="comms-message-area" ref={messageArea}>
-    <Timeline key={term} locale={locale} thread={thread} term={term} ack={ack} reply={(message)=>{if(!sending.current){editDraft(body,message);setAttempt(undefined);inputRef.current?.focus();}}} deny={deny}
+    <Timeline key={actor.accountId+":"+actor.sessionId+":"+persona+":"+thread.id+":"+term} locale={locale} thread={thread} term={term} ack={ack} reply={(message)=>{if(!sending.current){editDraft(body,message);setAttempt(undefined);inputRef.current?.focus();}}} deny={deny}
       recognize={recognize} updateArchive={setArchived} pauseFollow={()=>{followTail.current=false;}}/>
     {attempt&&<div className="comms-message comms-pending" data-own="true" role={attempt.failed?"alert":"status"}>
       <p dir="auto">{attempt.payload.body}</p>
@@ -213,6 +213,26 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
   const text=copy[locale],{persona}=useAccountScope(),headers={"X-School-Persona":persona};
   const [rows,setRows]=useState<ChatMessage[]>(),[cursor,setCursor]=useState<string>();
   const [failure,setFailure]=useState(""),[initialAttempt,setInitialAttempt]=useState(0),[highlight,setHighlight]=useState<string>();
+  const deliveredIds=useRef(new Set<string>());
+  // Merged, validated records only; ACK failures retry on the existing polling refresh.
+  useEffect(()=>{
+    if(!rows)return;
+    const controller=new AbortController();
+    const ids=rows.filter(m=>m.source==="human"&&!m.own&&!deliveredIds.current.has(m.id)).map(m=>m.id);
+    async function acknowledge(){
+      for(let i=0;i<ids.length&&!controller.signal.aborted;i+=100){
+        const batch=ids.slice(i,i+100);
+        try{
+          await requestApi(`/threads/${thread.id}/delivery-acks`,deliveryAckReceipt,{
+            method:"POST",headers:webHeaders(persona),signal:controller.signal,body:JSON.stringify({messageIds:batch})
+          });
+          if(!controller.signal.aborted)batch.forEach(id=>deliveredIds.current.add(id));
+        }catch{return;}
+      }
+    }
+    void acknowledge();
+    return()=>controller.abort();
+  },[rows,persona,thread.id]);
   const [paging,setPaging]=useState(false);
   const [optimistic,setOptimistic]=useState<Record<string,typeof reactionEmoji.options[number]|null>>({});
   const reactionBusy=useRef(new Set<string>());
@@ -362,7 +382,7 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
     {cursor&&<button type="button" className="plain-button" onClick={()=>void older()} disabled={paging}>{text.older}</button>}
     {failure&&<p role="alert">{failure}</p>}
     {!rows.length&&<p className="comms-empty-thread" role="status">{term?(locale==="ar"?"لا توجد رسائل مطابقة":"Keine passenden Nachrichten"):(locale==="ar"?"لا توجد رسائل بعد":"Noch keine Nachrichten")}</p> }
-    <ol className="comms-timeline">{rows.map((original,index)=>{const pending=Object.prototype.hasOwnProperty.call(optimistic,original.id);const message=pending?{...original,reactions:projectReaction(original.reactions,optimistic[original.id]??null)}:original;const date=new Date(message.createdAt);const stamp=date.toLocaleTimeString(locale==="ar"?"ar":"de-DE",{hour:"2-digit",minute:"2-digit"});const status=message.own?(message.counterpartRead?text.seen:text.sent):"";const newDay=index===0||new Date(rows[index-1]!.createdAt).toDateString()!==date.toDateString();return <Fragment key={message.id}>{newDay&&<li className="comms-day-divider">{date.toLocaleDateString(locale==="ar"?"ar":"de-DE",{day:"numeric",month:"long",year:"numeric"})}</li>}<li id={`message-${message.id}`} tabIndex={-1} data-own={message.own} data-highlight={highlight===message.id} className="comms-message">
+    <ol className="comms-timeline">{rows.map((original,index)=>{const pending=Object.prototype.hasOwnProperty.call(optimistic,original.id);const message=pending?{...original,reactions:projectReaction(original.reactions,optimistic[original.id]??null)}:original;const date=new Date(message.createdAt);const stamp=date.toLocaleTimeString(locale==="ar"?"ar":"de-DE",{hour:"2-digit",minute:"2-digit"});const delivered=message.counterpartDelivered===true||message.counterpartRead===true;const status=message.own?(delivered?text.delivered:text.sent):"";const newDay=index===0||new Date(rows[index-1]!.createdAt).toDateString()!==date.toDateString();return <Fragment key={message.id}>{newDay&&<li className="comms-day-divider">{date.toLocaleDateString(locale==="ar"?"ar":"de-DE",{day:"numeric",month:"long",year:"numeric"})}</li>}<li id={`message-${message.id}`} tabIndex={-1} data-own={message.own} data-highlight={highlight===message.id} className="comms-message">
       {!message.own&&(thread.kind!=="direct"||message.source==="system")&&<strong className="comms-message-author"><bdi>{message.authorName??text.school}</bdi></strong>}
       {message.reply&&<button type="button" className="plain-button" aria-label={text.target} onClick={()=>{
         if(message.reply)void jump(message.reply);
@@ -382,7 +402,7 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
           onClick={()=>void react(message,entry.emoji)}>{entry.emoji} {entry.count}</button>)}
       </div>}
       <div className="comms-message-footer">
-      <details className="comms-message-actions" onToggle={(event)=>{const details=event.currentTarget;if(event.target!==details||!details.open)return;pauseFollow();requestAnimationFrame(()=>{if(details.isConnected&&details.open)details.scrollIntoView({block:"nearest",inline:"nearest"});});}}><summary onClick={pauseFollow} aria-label={[locale==="ar"?"إجراءات الرسالة":"Nachrichtenoptionen",stamp,status].filter(Boolean).join(" · ")}><small className="comms-message-time"><bdi>{stamp}</bdi>{status&&<> · {status}</>}</small></summary>
+      <details className="comms-message-actions" onToggle={(event)=>{const details=event.currentTarget;if(event.target!==details||!details.open)return;pauseFollow();requestAnimationFrame(()=>{if(details.isConnected&&details.open)details.scrollIntoView({block:"nearest",inline:"nearest"});});}}><summary onClick={pauseFollow} aria-label={[locale==="ar"?"إجراءات الرسالة":"Nachrichtenoptionen",stamp,status].filter(Boolean).join(" · ")}><small className="comms-message-time"><bdi>{stamp}</bdi>{status&&<svg aria-label={status} role="img" width="18" height="14" viewBox="0 0 18 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{verticalAlign:"middle",marginInlineStart:4}}><path d="M1 7l4 4 8-8"/>{delivered&&<path d="M7 9l2 2 8-8"/>}</svg>}</small></summary>
       <div className="header-actions">
         {thread.canReply&&message.replyable&&<button type="button" className="plain-button" onClick={()=>reply(message)}>{text.reply}</button>}
         {message.body&&<button type="button" className="plain-button" onClick={()=>void copyBody(message)}>{locale==="ar"?"نسخ النص":"Text kopieren"}</button>}

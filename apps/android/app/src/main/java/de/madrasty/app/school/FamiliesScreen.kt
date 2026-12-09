@@ -57,12 +57,12 @@ private typealias Picker = AsyncState<WirePage<List<JSONObject>>>
 @Composable
 fun FamiliesScreen(model: IdentityViewModel, initialStudent: String? = null,
     initialGuardian: String? = null, initialLink: String? = null, addGuardian: Boolean = false,
-    openEnrollment: (String)->Unit = {},openImport:(()->Unit)?=null,openPayer:((String)->Unit)?=null,openInvoices:((String)->Unit)?=null,openStops:((String)->Unit)?=null,
+    openEnrollment: (String)->Unit = {},openImport:(()->Unit)?=null,openPayer:((String)->Unit)?=null,openInvoices:((String)->Unit)?=null,openStops:((String)->Unit)?=null,initialGroup:String?=null,
 ) {
     var mode by rememberSaveable(initialGuardian) { mutableStateOf(if(initialGuardian!=null)"guardians" else "students") }
     var target by rememberSaveable(initialGuardian,initialStudent) { mutableStateOf(initialGuardian ?: initialStudent) }
     var wizard by rememberSaveable(addGuardian) { mutableStateOf(addGuardian) }
-    var group by rememberSaveable { mutableStateOf<String?>(null) }
+    var group by rememberSaveable(initialGroup) { mutableStateOf(initialGroup) }
     var forStudent by rememberSaveable { mutableStateOf<String?>(null) }
     val requests=remember{mutableMapOf<String,Pair<String,String>>()}
     fun back(){when{wizard->wizard=false;target!=null->target=null;group!=null->group=null;mode=="guardians"->{mode="families";forStudent=null}}}

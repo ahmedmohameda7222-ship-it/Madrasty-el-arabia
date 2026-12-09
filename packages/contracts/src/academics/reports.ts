@@ -42,3 +42,16 @@ export const academicReport=z.object({
 });
 export type AcademicReport=z.infer<typeof academicReport>;
 export type ReportSource=z.infer<typeof reportSource>;
+
+export const academicReportYearQuery=z.object({yearId:id}).strict();
+export const scopedAcademicReportQuery=z.union([academicReportYearQuery,dates.extend({subjectId:id.optional()}).strict().superRefine(validRange)]);
+export const reportYear=z.object({id,startsOn:date,endsExclusive:date,current:z.boolean()});
+export type ReportYear=z.infer<typeof reportYear>;
+export function chooseReportYear(years:ReportYear[],explicit?:string,legacy?:{from:string;to:string}){
+ if(explicit)return years.find(y=>y.id===explicit)?.id;
+ if(legacy){
+  const matching=years.filter(y=>legacy.from>=y.startsOn&&legacy.to<y.endsExclusive);
+  return matching.length===1?matching[0].id:undefined;
+ }
+ return (years.find(y=>y.current)??[...years].sort((a,b)=>b.startsOn.localeCompare(a.startsOn))[0])?.id;
+}

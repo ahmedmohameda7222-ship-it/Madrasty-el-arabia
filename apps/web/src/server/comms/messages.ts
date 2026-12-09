@@ -1,6 +1,6 @@
 import "server-only";
 import {
-  chatMessage,messageReaction,threadReaderState,
+  chatMessage,messageReaction,threadReaderState,deliveryAckReceipt,type deliveryAckInput,
   type chatMessagesQuery,type postMessageInput,type reactionInput,type threadReaderInput,
 } from "@madrasty/contracts";
 import type { z } from "zod";
@@ -11,7 +11,7 @@ import { ApiError } from "@/server/http";
 
 const fields=(tx:Transaction)=>tx`id,thread_id as "threadId",sequence::text as sequence,source,author_name as "authorName",body,
   is_own as own,client_id as "clientMessageId",to_char(created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "createdAt",
-  replyable,reply,attachments,reactions,counterpart_read as "counterpartRead"`;
+  replyable,reply,attachments,reactions,counterpart_read as "counterpartRead",app.chat_counterpart_delivered(id) as "counterpartDelivered"`;
 async function requireThread(tx:Transaction,id:string,reply=false){
   const [row]=await tx<{allowed:boolean;canReply:boolean}[]>`select app.thread_can_access(${id}) as allowed,
     ${reply} and app.thread_can_reply(${id}) as "canReply"`;
@@ -70,4 +70,13 @@ export function reactToMessage(actor:ActorContext,thread:string,id:string,input:
     const [row]=await tx`select app.put_chat_reaction(${thread},${id},${input.emoji}::text) as reactions`;
     return messageReaction.array().parse(row.reactions);
   });
+}
+
+
+export function acknowledgeMessageDelivery(actor:ActorContext,thread:string,input:z.infer<typeof deliveryAckInput>){
+ return withActor(actor,async tx=>{
+  await requireThread(tx,thread);
+  const [row]=await tx`select app.ack_thread_delivery(${thread},${tx.array(input.messageIds)}::uuid[]) as accepted`;
+  return deliveryAckReceipt.parse(row);
+ });
 }

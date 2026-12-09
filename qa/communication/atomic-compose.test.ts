@@ -10,11 +10,11 @@ test("first direct text is atomic, retry-safe and visible only to its participan
   try{
     const admin=await school.bearer("admin","admin");
     await setUpCalendar(school,admin);
-    const sender=await school.bearer("guardian-other","guardian");
+    const sender=await school.bearer("guardian-ar","guardian");
     const people=(await fixtureApi(school,"/directory?view=all&limit=100",{token:sender,persona:"guardian"})).payload.data;
-    const candidates=people.filter((p:{role:string})=>p.role==="guardian");
+    const candidates=people.filter((p:{role:string})=>p.role==="teacher");
     assert.ok(candidates.length);
-    const target=candidates.find((p:{displayName:string})=>p.displayName==="سلمى عبد الرحمن محمد");
+    const target=candidates.find((p:{displayName:string})=>p.displayName==="يوسف عبد الرحمن محمود");
     assert.ok(target);
     const detail=async()=>(await fixtureApi(school,"/directory/"+target.id,{token:sender,persona:"guardian"})).payload.data;
     const before=await detail();
@@ -29,8 +29,8 @@ test("first direct text is atomic, retry-safe and visible only to its participan
     const messages=(await fixtureApi(school,"/threads/"+first.threadId+"/messages",{token:sender,persona:"guardian"})).payload.data;
     assert.equal(messages.filter((m:{clientMessageId:string;body:string})=>m.clientMessageId===firstMessage.clientMessageId&&m.body===firstMessage.body).length,1);
     await fixtureApi(school,"/threads/"+first.threadId+"/messages",{token:admin,persona:"admin",status:404});
-    const peer=await school.bearer("guardian-ar","guardian");
-    const received=(await fixtureApi(school,"/threads/"+first.threadId+"/messages",{token:peer,persona:"guardian"})).payload.data;
+    const peer=await school.bearer("teacher","teacher");
+    const received=(await fixtureApi(school,"/threads/"+first.threadId+"/messages",{token:peer,persona:"teacher"})).payload.data;
     assert.ok(received.some((m:{body:string})=>m.body===firstMessage.body));
   }finally{await school.close();}
 });

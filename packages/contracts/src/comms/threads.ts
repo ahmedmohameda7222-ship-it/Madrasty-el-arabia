@@ -8,9 +8,10 @@ const id=z.uuid();
 export const threadKind=z.enum(["direct","office"]);
 export const caseStatus=z.enum(["open","in_progress","closed"]);
 export const threadReference=z.object({kind:z.enum(["homework","invoice","attendance"]),id});
-export const startThreadInput=z.object({target:directoryTargetSchema,context:threadReference.optional(),
+export const startThreadInput=z.object({target:directoryTargetSchema,context:threadReference.optional(),sendAs:z.enum(["school","personal"]).optional(),
   firstMessage:z.object({clientMessageId:id,body:z.string().trim().min(1).max(4000)}).optional(),
-}).refine(value=>!value.firstMessage||(value.target.kind==="person"&&!value.context),{path:["firstMessage"],message:"error.validation"});
+}).strict().refine(value=>!value.firstMessage||!value.context,{path:["firstMessage"],message:"error.validation"})
+  .refine(value=>!value.sendAs||(value.target.kind==="person"&&!value.context),{path:["sendAs"],message:"error.validation"});
 export const threadReceipt=z.object({threadId:id,kind:threadKind,canReply:z.boolean(),caseId:id.optional()});
 export const threadQuery=pageQuerySchema.extend({kind:threadKind.optional(),inbox:inboxSchema.optional(),
   unread:z.enum(["true","false"]).transform((value)=>value==="true").optional(),
@@ -25,7 +26,13 @@ export const threadSummary=z.object({
   unread:z.int().nonnegative(),archived:z.boolean(),pinned:z.boolean(),muted:z.boolean(),readThroughSeq:sequenceSchema,lastSequence:sequenceSchema,
 });
 export const threadReferenceView=threadReference.extend({childId:id.nullable()});
-export const threadContact=directoryEntrySchema.pick({displayName:true,titleAr:true,titleDe:true,workEmail:true,workPhone:true,contexts:true});
+export const threadContact=directoryEntrySchema.pick({displayName:true,titleAr:true,titleDe:true,workEmail:true,workPhone:true,contexts:true}).extend({
+ role:z.enum(["guardian","teacher","admin","office"]).optional(),contactId:id.optional(),
+ contactEmail:z.email().nullable().optional(),contactPhone:z.string().nullable().optional(),
+ children:z.object({id,displayName:z.string(),studentNumber:z.string(),relationship:z.string(),
+   enrollmentState:z.enum(["enrolled","unenrolled","inactive"]),classNameAr:z.string().nullable(),classNameDe:z.string().nullable()}).array().optional(),
+ families:z.object({id,displayName:z.string()}).array().optional(),
+});
 export const threadDetail=threadSummary.extend({references:threadReferenceView.array(),contact:threadContact.nullable().optional()});
 export type ThreadContact=z.infer<typeof threadContact>;
 export const officeCaseInput=z.object({

@@ -31,6 +31,6 @@ export default async function SchoolLayout({ children, params }: {
     {show:capabilities.has("attendance.supervise")&&capabilities.has("academics.supervise"), href:`${base}/attendance`, label:ar?"مراجعة الحضور":"Anwesenheit prüfen"},
     {show:capabilities.has("finance.read")||capabilities.has("finance.post"), href:`${base}/finance-reports`, label:ar?"كشف الحساب":"Gebührenübersicht"},
   ].filter(item=>item.show);
-  return <SchoolShell actor={actor} locale={locale} theme={settings.theme} mayManageStudents={capabilities.has("students.manage")}
+  return <SchoolShell personas={session.personas} actor={actor} locale={locale} theme={settings.theme} mayManageStudents={capabilities.has("students.manage")}
     secondary={secondary.length ? secondary : undefined}>{children}</SchoolShell>;
 }

@@ -10,14 +10,14 @@ import { contextualBack } from "./contextual-back";
 export function MoreBackLink({ locale, child, schoolClass, communication, guardianFallback, compact, className }: { locale: Locale; child?: string; schoolClass?: { year:string; id:string }; communication?: "chat"|"feed"|"calendar"|"home"; guardianFallback?:boolean; compact?: boolean; className?: string }) {
   const search=useSearchParams();
   const {kind,href}=contextualBack({locale,child,schoolClass,communication,guardianFallback},search);
-  const label = kind==="calendar"?(locale==="ar"?"رجوع للتقويم":"Zurück zum Kalender")
+  const label = kind==="report"?(locale==="ar"?"رجوع للتقرير":"Zurück zum Bericht"):kind==="calendar"?(locale==="ar"?"رجوع للتقويم":"Zurück zum Kalender")
     :kind==="home"?(locale==="ar"?"رجوع للصفحة الرئيسية":"Zurück zu Start")
     :kind==="updates"?(locale==="ar"?"رجوع للمستجدات":"Zurück zu Aktuelles")
     :kind==="communication"?(locale==="ar"?"رجوع للتواصل":"Zurück zu Kontakt")
     :kind==="child"?(locale==="ar"?"رجوع لملف الطفل":"Zurück zum Kinderprofil")
     :kind==="family"?(locale==="ar"?"رجوع للأبناء":"Zurück zu den Kindern")
     :kind==="class"?(locale==="ar"?"رجوع للفصل":"Zurück zur Klasse"):dictionary(locale).backToMore;
-  const shortLabel = kind==="calendar"?(locale==="ar"?"التقويم":"Kalender")
+  const shortLabel = kind==="report"?(locale==="ar"?"التقرير":"Bericht"):kind==="calendar"?(locale==="ar"?"التقويم":"Kalender")
     :kind==="home"?(locale==="ar"?"الرئيسية":"Start")
     :kind==="updates"?(locale==="ar"?"المستجدات":"Aktuelles")
     :kind==="communication"?(locale==="ar"?"التواصل":"Kontakt")

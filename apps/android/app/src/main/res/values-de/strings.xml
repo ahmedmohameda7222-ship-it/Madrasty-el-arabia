@@ -726,4 +726,25 @@
     <string name="family_finance_empty">Keine Rechnungen in diesem Zeitraum</string>
     <string name="family_finance_total">Ausgestellt: %1$s · Bezahlt: %2$s</string>
     <string name="family_finance_balance">Offen: %1$s · %2$d Rechnungen</string>
+    <string name="chat_sender_mode">Senden als</string>
+    <string name="chat_sender_personal">Mein Name (privat)</string>
+    <string name="chat_sender_shared_hint">Gemeinsamer Chat als Schulverwaltung</string>
+    <string name="chat_sender_private_hint">Dein Name ist sichtbar; die Unterhaltung bleibt privat</string>
+    <string name="chat_contact_email_personal">E-Mail</string>
+    <string name="chat_contact_phone_personal">Telefon</string>
+    <string name="chat_contact_children">Verknüpfte Kinder</string>
+    <string name="chat_contact_families">Familien</string>
+    <string name="chat_relation_father">Vater</string>
+    <string name="chat_relation_mother">Mutter</string>
+    <string name="chat_relation_legal">Sorgeberechtigt</string>
+    <string name="chat_relation_other">Andere</string>
+    <string name="chat_relation_unknown">Nicht angegeben</string>
+    <string name="broadcast_same_copy">Gleicher Inhalt für alle</string>
+    <string name="broadcast_translation">Eigene Übersetzung hinzufügen</string>
+    <string name="broadcast_school_sender">Schulverwaltung · Broadcast</string>
+    <string name="chat_delivered">Zugestellt</string>
+    <string name="nav_admin">Admin</string>
+    <string name="nav_teacher_role">Lehrer</string>
+    <string name="nav_role_switch">Rolle wechseln</string>
+    <string name="nav_role_switch_warning">Ungesendete Entwürfe können verloren gehen.</string>
 </resources>

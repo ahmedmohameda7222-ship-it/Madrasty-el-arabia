@@ -19,11 +19,11 @@ import { Icon } from "@/ui/Icon";
 import { readInboxContext, writeInboxContext, withInboxThread, type InboxContext } from "./inbox-context";
 
 const copy={
-  ar:{heading:"المحادثات",directory:"رسالة جديدة",all:"الكل",direct:"المحادثات الخاصة",office:"المكاتب",student_affairs:"شؤون الطلبة",accounts:"الحسابات",
+  ar:{heading:"المحادثات",directory:"رسالة جديدة",all:"الكل",direct:"المحادثات الخاصة",office:"المكاتب",student_affairs:"إدارة المدرسة",accounts:"إدارة المدرسة",
     back:"رجوع للمحادثات",open:"مفتوحة",in_progress:"قيد المتابعة",closed:"مغلقة",status:"حالة الطلب",caseTitle:"متابعة الطلب",
     assignee:"المسؤول",unassigned:"بدون مسؤول",save:"حفظ",saved:"اتحدث الطلب.",references:"السجلات المرتبطة",
     homework:"واجب",attendance:"الحضور",invoice:"فاتورة",refresh:"تحديث",search:"ابحث في الرسائل",find:"بحث",archived:"المؤرشفة",unread:"رسائل غير مقروءة"},
-  de:{heading:"Unterhaltungen",directory:"Neue Nachricht",all:"Alle",direct:"Private Unterhaltungen",office:"Schulbüros",student_affairs:"Schulbüro",accounts:"Buchhaltung",
+  de:{heading:"Unterhaltungen",directory:"Neue Nachricht",all:"Alle",direct:"Private Unterhaltungen",office:"Schulbüros",student_affairs:"Schulverwaltung",accounts:"Schulverwaltung",
     back:"Zurück zu den Unterhaltungen",open:"Offen",in_progress:"In Bearbeitung",closed:"Geschlossen",status:"Vorgangsstatus",caseTitle:"Vorgang bearbeiten",
     assignee:"Zuständige Person",unassigned:"Nicht zugewiesen",save:"Speichern",saved:"Vorgang aktualisiert.",references:"Verknüpfte Einträge",
     homework:"Hausaufgabe",attendance:"Anwesenheit",invoice:"Rechnung",refresh:"Aktualisieren",search:"Nachrichten durchsuchen",find:"Suchen",archived:"Archiviert",unread:"Ungelesene Nachrichten"},
@@ -35,7 +35,8 @@ function title(locale:Locale,item:ThreadSummary){
 }
 
 export function ThreadInbox({locale,thread}:{locale:Locale;thread?:string}){
-  const text=copy[locale];
+  const text=copy[locale],actor=useAccountScope();
+  const [mode,setMode]=useState<"all"|"office"|"direct">("all");
   const {archivedThreads}=useContext(ChatThreadCountsContext);
   const routeParams=useSearchParams();
   const {filter:selected,search:term,archived}=readInboxContext(routeParams,filters);
@@ -69,7 +70,7 @@ export function ThreadInbox({locale,thread}:{locale:Locale;thread?:string}){
     return ()=>{if(timer!==undefined)window.clearInterval(timer);document.removeEventListener("visibilitychange",focus);window.removeEventListener("focus",focus);window.removeEventListener("online",focus);window.removeEventListener("madrasty-communication-wake",focus);};
   },[thread,wide]);
   const query=selected==="unread"?"&unread=true":"";
-  const list=useAcademicPage(thread&&!wide?null:`/threads?limit=30&includeEmpty=false${query}&archived=${archived}${term?`&q=${encodeURIComponent(term)}`:""}`,options,version,true);
+  const list=useAcademicPage(thread&&!wide?null:`/threads?limit=30&includeEmpty=false${query}&archived=${archived}${actor.persona==="admin"&&mode!=="all"?"&kind="+mode:""}${term?`&q=${encodeURIComponent(term)}`:""}`,options,version,true);
   const detail=useTimetableRead(thread?`/threads/${thread}`:null,threadDetail,version);
   const root=`/${locale}/school/messages`;
   const backParams=withInboxThread(routeParams).toString();
@@ -85,9 +86,9 @@ export function ThreadInbox({locale,thread}:{locale:Locale;thread?:string}){
       <Conversation key={value.id} locale={locale} thread={value} changed={reload} toolbar={<>
         <Link className="comms-icon-button" href={backHref} aria-label={text.back}><Icon name="back"/></Link>
         <span className="comms-avatar" aria-hidden="true">{title(locale,value).trim().slice(0,1).toUpperCase()}</span>
-        <ContactProfile key={value.id} locale={locale} name={title(locale,value)} contact={value.contact}/>
+        <ContactProfile key={value.id} locale={locale} name={title(locale,value)} contact={value.contact} threadId={value.id} staff={actor.persona==="admin"}/>
       </>} context={<>
-      {value.inbox&&value.contactName&&<p>{text[value.inbox]}</p>}
+      {actor.persona==="admin"&&<p>{value.kind==="office"?(locale==="ar"?"إرسال باسم إدارة المدرسة":"Senden als Schulverwaltung"):(locale==="ar"?"محادثة خاصة باسمك":"Privat unter deinem Namen")}</p>}
       {(value.caseStatus||value.references.length>0||value.canManageCase)&&<details className="comms-legacy-details"><summary>{text.references}</summary>
       {value.caseStatus&&<p>{text.status} · {text[value.caseStatus]}</p>}
       {value.references.length>0&&<ul className="group-list" aria-label={text.references}>{value.references.map((reference)=><li key={`${reference.kind}/${reference.id}`}>
@@ -103,6 +104,9 @@ export function ThreadInbox({locale,thread}:{locale:Locale;thread?:string}){
       <Icon name="search"/>
       <input aria-label={text.search} placeholder={locale==="ar"?"ابحث عن محادثة":"Chats suchen"} type="search" disabled={!interactive} value={search} maxLength={120} onChange={(event)=>setSearch(event.target.value)}/>
     </form></div>
+    {actor.persona==="admin"&&<div className="comms-segments" role="group" aria-label={locale==="ar"?"نوع المحادثة":"Unterhaltungstyp"}>
+      {(["all","office","direct"] as const).map(key=><button type="button" className="plain-button" key={key} aria-pressed={mode===key} onClick={()=>setMode(key)}>{key==="all"?text.all:key==="office"?(locale==="ar"?"المدرسة":"Schule"):text.direct}</button>)}
+    </div>}
     <div className="inbox-filter-strip" role="group" aria-label={locale==="ar"?"تصفية المحادثات":"Unterhaltungen filtern"}>
       <button className="plain-button" type="button" aria-label={text.archived} aria-pressed={archived} onClick={()=>patch({archived:!archived,filter:"all"})}>{text.archived}{archivedThreads!==undefined&&<span className="notice-count" data-archive-count={archivedThreads}>{new Intl.NumberFormat(locale).format(archivedThreads)}</span>}</button>
       <details className="comms-publish-menu"><summary className="comms-icon-button" aria-label={locale==="ar"?"تصفية المحادثات":"Unterhaltungen filtern"}><Icon name="more"/></summary><div className="comms-publish-menu-items">
@@ -139,7 +143,7 @@ function ThreadRow({locale,item,current,href,changed}:{locale:Locale;item:Thread
   </li>;
 }
 
-function ContactProfile({locale,name,contact}:{locale:Locale;name:string;contact?:ThreadContact|null}){
+function ContactProfile({locale,name,contact,threadId,staff}:{locale:Locale;name:string;contact?:ThreadContact|null;threadId:string;staff:boolean}){
   const ar=locale==="ar",dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null);
   const label=ar?"بيانات جهة الاتصال":"Kontaktinformationen";
   return <div className="comms-contact-title">
@@ -150,6 +154,16 @@ function ContactProfile({locale,name,contact}:{locale:Locale;name:string;contact
       {contact?.contexts.length? <section><h3>{ar?"الفصول المرتبطة":"Zugehörige Klassen"}</h3><ul>{contact.contexts.map(context=><li key={context.id}>{ar?context.nameAr:context.nameDe}</li>)}</ul></section>:null}
       {contact?.workEmail&&<p><strong>{ar?"البريد المهني":"Dienstliche E-Mail"}</strong><br/><bdi>{contact.workEmail}</bdi></p>}
       {contact?.workPhone&&<p><strong>{ar?"هاتف العمل":"Dienstliche Telefonnummer"}</strong><br/><bdi>{contact.workPhone}</bdi></p>}
+      {staff&&contact?.contactEmail&&<p>{ar?"البريد الإلكتروني":"E-Mail"}: <bdi>{contact.contactEmail}</bdi></p>}
+      {staff&&contact?.contactPhone&&<p>{ar?"الهاتف":"Telefon"}: <bdi>{contact.contactPhone}</bdi></p>}
+      {!!contact?.children?.length&&<section><h3>{ar?"الأبناء المرتبطون":"Verknüpfte Kinder"}</h3>
+        <ul className="group-list">{contact.children.map(child=><li key={child.id}>
+          {staff?<Link href={`/${locale}/school/students?student=${child.id}&from=contact&thread=${threadId}`}><bdi>{child.displayName}</bdi></Link>:<bdi>{child.displayName}</bdi>}
+          <p><bdi>{child.studentNumber}</bdi> · {child.enrollmentState==="enrolled"?(ar?child.classNameAr:child.classNameDe):child.enrollmentState==="inactive"?(ar?"غير نشط":"Inaktiv"):(ar?"بدون تسجيل دراسي":"Ohne Einschreibung")}</p>
+          <small>{({father:ar?"الأب":"Vater",mother:ar?"الأم":"Mutter",legal:ar?"ولي قانوني":"Sorgeberechtigt",other:ar?"آخر":"Andere",unspecified:ar?"غير محدد":"Nicht angegeben"} as Record<string,string>)[child.relationship]}</small>
+        </li>)}</ul>
+      </section>}
+      {staff&&!!contact?.families?.length&&<section><h3>{ar?"العائلات":"Familien"}</h3><ul className="group-list">{contact.families.map(f=><li key={f.id}><Link href={`/${locale}/school/students?family=${f.id}&from=contact&thread=${threadId}`}><bdi>{f.displayName}</bdi></Link></li>)}</ul></section>}
       {!contact&&<p>{ar?"مفيش بيانات إضافية متاحة.":"Keine weiteren Kontaktdaten verfügbar."}</p>}
     </dialog>
   </div>;

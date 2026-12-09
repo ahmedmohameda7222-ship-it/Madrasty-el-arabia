@@ -6,13 +6,19 @@ import {communicationFeedEntry,publishingOptions,type Locale} from "@madrasty/co
 import {AcademicPageItems,useAcademicPage} from "@/features/academics/shared";
 import {useTimetableRead} from "@/features/school/timetable/shared";
 import {useAccountScope} from "@/ui/AccountScope";
+import {BroadcastHub} from "./BroadcastComposer";
 import {ThreadInbox} from "./ThreadInbox";
 const records=communicationFeedEntry.array();
-export function CommunicationHub({locale,section,thread}:{locale:Locale;section?:string;thread?:string}){
-  const ar=locale==="ar";
-  return <div className="comms-hub" data-chat-open={!!thread}>{!thread&&<header className="comms-hub-heading"><h1>{ar?"التواصل":"Kontakt"}</h1><Link className="comms-icon-button comms-compose-action final-new-chat" href={`/${locale}/directory`} aria-label={ar?"رسالة جديدة":"Neue Nachricht"}><Icon name="plus"/></Link></header>}
-    <ThreadInbox locale={locale} thread={thread}/>
-  </div>;
+export function CommunicationHub({locale,section,thread,announcement}:{locale:Locale;section?:string;thread?:string;announcement?:string}){
+ const ar=locale==="ar",actor=useAccountScope(),[menu,setMenu]=useState(false);
+ const root=`/${locale}/school/messages`;
+ if(!thread&&["broadcasts","broadcast-compose"].includes(section??""))return <BroadcastHub key={section} locale={locale} selected={announcement} contact compose={section==="broadcast-compose"}/>;
+ return <div className="comms-hub" data-chat-open={!!thread}>{!thread&&<><header className="comms-hub-heading"><h1>{ar?"التواصل":"Kontakt"}</h1>
+   {actor.persona==="admin"?<div><button type="button" className="comms-icon-button comms-compose-action final-new-chat" aria-label={ar?"إنشاء":"Erstellen"} aria-expanded={menu} onClick={()=>setMenu(v=>!v)}><Icon name="plus"/></button>
+   {menu&&<div className="auth-form"><Link href={`/${locale}/directory`}>{ar?"رسالة جديدة":"Neue Nachricht"}</Link><Link href={`${root}?section=broadcast-compose`}>{ar?"إعلان جديد":"Broadcast"}</Link></div>}</div>:<Link className="comms-icon-button comms-compose-action final-new-chat" href={`/${locale}/directory`} aria-label={ar?"رسالة جديدة":"Neue Nachricht"}><Icon name="plus"/></Link>}</header>
+   <nav className="comms-segments"><Link href={root} aria-current="page">{ar?"المحادثات":"Chats"}</Link><Link href={`${root}?section=broadcasts`}>{ar?"الإعلانات":"Broadcasts"}</Link></nav></>}
+   <ThreadInbox locale={locale} thread={thread}/>
+ </div>;
 }
 export function CommunicationFeed({locale}:{locale:Locale}){
   const ar=locale==="ar",actor=useAccountScope(),[filter,setFilter]=useState<"all"|"announcement"|"news">("all"),[refresh,setRefresh]=useState(0);

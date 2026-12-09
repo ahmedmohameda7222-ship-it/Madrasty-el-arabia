@@ -57,6 +57,8 @@ export function ContactDirectory({ locale, contact }: { locale: Locale; contact?
   const openingRef=useRef(false);
   const [draft,setDraft]=useState<DirectoryEntry>(),[body,setBody]=useState(""),[firstId,setFirstId]=useState("");
   const draftInput=useRef<HTMLTextAreaElement>(null);
+  const [sendAs,setSendAs]=useState<"school"|"personal">("school");
+  const adminCompose=actor.persona==="admin";
   useEffect(()=>{const field=draftInput.current;if(!field)return;field.style.height="auto";field.style.height=`${Math.min(140,Math.max(44,field.scrollHeight))}px`;},[draft,body]);
   useEffect(()=>{
     const timer=window.setTimeout(()=>setTerm(query.trim()),250);
@@ -116,18 +118,18 @@ export function ContactDirectory({ locale, contact }: { locale: Locale; contact?
         router.push(`/${locale}/school/messages?thread=${value.threadId}`);return;
       }
       const detail=(await requestApi(`/directory/${row.id}`,directoryEntrySchema,{headers:{"X-School-Persona":actor.persona}})).data;
-      if(detail.directThreadId)router.push(`/${locale}/school/messages?thread=${detail.directThreadId}`);
-      else {setDraft(detail);setBody("");setFirstId(crypto.randomUUID());}
+      if(detail.directThreadId&&!adminCompose)router.push(`/${locale}/school/messages?thread=${detail.directThreadId}`);
+      else {setDraft(detail);setBody("");setFirstId(crypto.randomUUID());setSendAs(detail.role==="admin"?"personal":"school");}
     }catch(error){setOpenError(message(locale,error));}
     finally{openingRef.current=false;setOpening(undefined);}
   }
-  async function sendFirst(media:false|"attachments"|"voice"=false){
+  async function sendFirst(media:false|"attachments"|"voice"|"open"=false){
     if(!draft||openingRef.current||(!media&&!body.trim()))return;
     openingRef.current=true;setOpening(draft.id);setOpenError("");
     try{
-      const value=await command("/threads","POST",{target:draft.target,
+      const value=await command("/threads","POST",{target:draft.target,...(adminCompose?{sendAs}:{}),
         ...(media?{}:{firstMessage:{clientMessageId:firstId,body:body.trim()}})},threadReceipt);
-      if(media)chatDrafts.write(actor,value.threadId,{body,openMedia:media==="attachments"});
+      if(media&&media!=="open")chatDrafts.write(actor,value.threadId,{body,openMedia:media==="attachments"});
       router.push(`/${locale}/school/messages?thread=${value.threadId}`);
     }catch(error){setOpenError(message(locale,error));}
     finally{openingRef.current=false;setOpening(undefined);}
@@ -179,6 +181,14 @@ export function ContactDirectory({ locale, contact }: { locale: Locale; contact?
       <button className="comms-icon-button" type="button" aria-label={text.back} disabled={!!opening} onClick={()=>{setDraft(undefined);setOpenError("");}}><Icon name="back"/></button>
       <div className="comms-first-contact"><span className="comms-avatar" aria-hidden="true">{initials(draft,locale)}</span><div><h1><bdi>{draft.displayName??label(draft,locale)}</bdi></h1><p>{label(draft,locale)}</p></div></div>
     </header>
+    {adminCompose&&<div className="auth-form">
+      <label>{locale==="ar"?"إرسال باسم":"Senden als"}<select value={sendAs} disabled={!!opening} onChange={event=>{setSendAs(event.target.value as typeof sendAs);setFirstId(crypto.randomUUID());}}>
+        {draft.role!=="admin"&&<option value="school">{locale==="ar"?"إدارة المدرسة":"Schulverwaltung"}</option>}
+        <option value="personal">{locale==="ar"?"باسمي الشخصي (خاص)":"Mein Name (privat)"}</option>
+      </select></label>
+      <p className="comms-first-error">{sendAs==="school"?(locale==="ar"?"محادثة المدرسة مشتركة بين مسؤولي الإدارة.":"Gemeinsamer Schulchat für alle berechtigten Admins."):(locale==="ar"?"سيظهر اسمك للمستلم؛ هذه محادثة خاصة بينكما.":"Dein Name ist für die empfangende Person sichtbar. Nur ihr beide habt Zugriff.")}</p>
+      <button className="plain-button" type="button" disabled={!!opening} onClick={()=>void sendFirst("open")}>{locale==="ar"?"فتح المحادثة":"Unterhaltung öffnen"}</button>
+    </div>}
     <form className="comms-composer auth-form" onSubmit={event=>{event.preventDefault();void sendFirst();}}>
       {openError&&<p role="alert" className="comms-first-error">{openError}</p>}
       <div className="comms-input-bar">
@@ -207,7 +217,7 @@ export function DirectoryCard({entry,locale}:{entry:DirectoryEntry;locale:Locale
     {entry.displayName&&<p>{label(entry,locale)}</p>}
     {entry.contexts.length>0&&<ul className="group-list">{entry.contexts.map(item=><li key={item.id}><bdi>{locale==="ar"?item.nameAr:item.nameDe}</bdi></li>)}</ul>}
     <div className="header-actions">
-      <StartConversation locale={locale} target={entry.target} label={text.start}/>
+      <StartConversation locale={locale} target={entry.target} label={text.start} personalOnly={entry.role==="admin"}/>
       {entry.workEmail&&<a className="plain-button" href={`mailto:${encodeURIComponent(entry.workEmail).replace("%40","@")}`}>{text.mail}</a>}
       {phone&&/\d/.test(phone)&&<a className="plain-button" href={`tel:${phone}`}>{text.call}</a>}
     </div>

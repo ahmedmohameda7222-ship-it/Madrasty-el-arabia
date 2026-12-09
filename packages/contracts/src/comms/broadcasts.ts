@@ -31,3 +31,11 @@ export type BroadcastAudience=z.infer<typeof broadcastAudience>;
 export type BroadcastKind=z.infer<typeof broadcastAudienceKind>;
 export type BroadcastPreview=z.infer<typeof broadcastPreview>;
 export type BroadcastReceipt=z.infer<typeof broadcastReceipt>;
+
+/** Same-copy is explicit; translation is optional user-entered copy, never generated. */
+export function composeBroadcastCopy(locale:"ar"|"de",primary:{title:string;body:string},translation?:{title:string;body:string}){
+ const other=locale==="ar"?"de":"ar";
+ const defaults={ar:"إعلان المدرسة",de:"Schulmitteilung"};
+ const clean=(language:"ar"|"de",value:{title:string;body:string})=>({title:value.title.trim()||defaults[language],body:value.body.trim()});
+ return {[locale]:clean(locale,primary),[other]:clean(other,translation??primary)} as z.infer<typeof broadcastCopy>;
+}

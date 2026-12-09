@@ -327,6 +327,21 @@ private fun MessageTimeline(
     var focus by remember{mutableStateOf<String?>(null)}
     var highest by remember{mutableStateOf<Long?>(null)}
 
+    val actor=model.session?.actor
+    val deliveredIds=remember(actor,id){mutableSetOf<String>()}
+    // Only merged messages obtained from the authenticated, parsed response.
+    LaunchedEffect(records,actor,id){
+        val ids=records.orEmpty().filter{it.getString("source")=="human"&&!it.optBoolean("own")}
+            .map{it.getString("id")}.distinct().filter{it !in deliveredIds}
+        for(batch in ids.chunked(100)){
+            if(model.session?.actor!=actor)break
+            try{
+                model.chatCommand("/threads/$id/delivery-acks",JSONObject().put("messageIds",JSONArray(batch)),"POST")
+                if(model.session?.actor==actor)deliveredIds.addAll(batch)
+            }catch(cancelled:kotlinx.coroutines.CancellationException){throw cancelled}
+            catch(_:Exception){break}
+        }
+    }
     LaunchedEffect(ack){
         if(ack!=null&&term.isEmpty())records=mergeChat(records.orEmpty(),listOf(ack))
     }
@@ -459,10 +474,20 @@ internal fun ChatMessageItem(
     val hasContent=message.string("body")!=null||media.length()>0
     if(!hasContent&&message.getString("source")=="human")Text(stringResource(R.string.chat_message_redacted))
     val actionLabel=stringResource(R.string.chat_reactions)
-    val stamp=isolate(Instant.parse(message.getString("createdAt")).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(LocalConfiguration.current.locales[0])))+(if(own)" · "+stringResource(if(message.optBoolean("counterpartRead"))R.string.chat_read else R.string.chat_sent) else "")
+    val stamp=isolate(Instant.parse(message.getString("createdAt")).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(LocalConfiguration.current.locales[0])))
     TextButton(onClick={actions=!actions},modifier=Modifier.heightIn(min=48.dp).testTag("chat-message-timestamp-actions").semantics{contentDescription=actionLabel},
         contentPadding=PaddingValues(horizontal=4.dp,vertical=0.dp),colors=ButtonDefaults.textButtonColors(contentColor=LocalContentColor.current)){
         Text(stamp,style=MaterialTheme.typography.labelSmall)
+        if(own){
+            val delivered=message.optBoolean("counterpartDelivered")||message.optBoolean("counterpartRead")
+            val label=stringResource(if(delivered)R.string.chat_delivered else R.string.chat_sent)
+            val color=LocalContentColor.current
+            androidx.compose.foundation.Canvas(Modifier.padding(start=4.dp).size(18.dp,14.dp).semantics{contentDescription=label}){
+                fun line(x1:Float,y1:Float,x2:Float,y2:Float)=drawLine(color,androidx.compose.ui.geometry.Offset(size.width*x1/18f,size.height*y1/14f),androidx.compose.ui.geometry.Offset(size.width*x2/18f,size.height*y2/14f),strokeWidth=1.5.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)
+                line(1f,7f,5f,11f);line(5f,11f,13f,3f)
+                if(delivered){line(7f,9f,9f,11f);line(9f,11f,17f,3f)}
+            }
+        }
     }
     if(actions){
     if(message.optBoolean("replyable")&&thread.optBoolean("canReply")){

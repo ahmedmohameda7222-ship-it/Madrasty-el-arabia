@@ -3,11 +3,17 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { z } from "zod";
 import { dictionary } from "@/i18n";
 import { displayPath } from "@/i18n/presentation";
 import { AppSettingsSheet } from "./AppSettingsSheet";
+import { sessionSchema } from "@madrasty/contracts";
+import { requestApi } from "@/api/client";
+import { webHeaders } from "@/api/client-headers";
+import { chatDrafts } from "@/features/comms/chat-drafts";
+import { discardAttendanceDrafts } from "@/features/attendance/draft-store";
+import { detachBrowserPush } from "@/features/comms/push-device";
 import type { Locale, Persona, Preferences } from "@madrasty/contracts";
 import { AccountScope, type AccountPartition, type ScopeChoice } from "./AccountScope";
 import { Icon } from "./Icon";
@@ -49,6 +55,7 @@ export function SchoolShell(props: {
   scopePicker?: ReactNode;
   secondary?: { href: string; label: string }[];
   mayManageStudents?: boolean;
+  personas?: Persona[];
 }) {
   return (
     <AccountScope actor={props.actor} locale={props.locale}>
@@ -57,7 +64,7 @@ export function SchoolShell(props: {
   );
 }
 
-function ScopedShell({ actor, locale, children, theme = "system", selectedScope, scopePicker, secondary, mayManageStudents }: Parameters<typeof SchoolShell>[0]) {
+function ScopedShell({ actor, locale, children, theme = "system", selectedScope, scopePicker, secondary, mayManageStudents, personas = [] }: Parameters<typeof SchoolShell>[0]) {
   const text = dictionary(locale);
   const threadCounts=useChatThreadCounts();
   const unreadMessages=threadCounts.unread;
@@ -97,7 +104,24 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
   const parentInvoiceDetail=parentFinance&&pathname===root+"/more/invoices"&&childScope.safeParse(routeParams.get("invoice")).success;
   const invoiceBack=parentInvoiceDetail?<SchoolLink className="plain-button more-back-link" href={invoiceListReturn(locale,routeParams)} replace><Icon name="back"/>{routeParams.get("returnFinanceOverview")==="1"?(locale==="ar"?"نظرة عامة":"Übersicht"):(locale==="ar"?"الفواتير":"Rechnungen")}</SchoolLink>:null;
   const preserveDraftLanguage=pathname===`${root}/students`||pathname===`${root}/students/import`||pathname===`${root}/more/calendar`||pathname===`/${locale}/staff/access`;
-  const moreLabel=guardian?(locale==="ar"?"الإعدادات":"Einstellungen"):text.more;
+  const moreLabel=guardian?(locale==="ar"?"الإعدادات":"Einstellungen"):actor.persona==="admin"?(locale==="ar"?"الإدارة":"Admin"):text.more;
+  const switchTo=actor.persona==="teacher"&&personas.includes("admin")?"admin":actor.persona==="admin"&&personas.includes("teacher")?"teacher":null;
+  const [switching,setSwitching]=useState(false),[switchError,setSwitchError]=useState(false);
+  async function switchWorkspace(){
+    if(!switchTo||switching)return;
+    if(!window.confirm(locale==="ar"?"تغيير الدور؟ قد تُحذف المسودات غير المرسلة.":"Rolle wechseln? Ungesendete Entwürfe können verloren gehen."))return;
+    setSwitching(true);setSwitchError(false);
+    const key="teacher-navigation:"+actor.accountId+":"+actor.sessionId;
+    let destination=root+"/home";
+    try{
+      if(switchTo==="admin"){try{sessionStorage.setItem(key,profileReturn(locale,pathname+(search?"?"+search:"")));}catch{}}
+      else {try{const saved=sessionStorage.getItem(key);if(saved)destination=profileReturn(locale,saved);sessionStorage.removeItem(key);}catch{}}
+      await requestApi("/auth/persona",sessionSchema,{method:"POST",headers:webHeaders(actor.persona),body:JSON.stringify({persona:switchTo})});
+      chatDrafts.clear();
+      await Promise.allSettled([discardAttendanceDrafts(),detachBrowserPush(false)]);
+      window.location.replace(destination);
+    }catch{setSwitchError(true);setSwitching(false);}
+  }
   const profileBack=<SchoolLink className="plain-button more-back-link" href={returnTo} replace><Icon name="back"/>{text.back}</SchoolLink>;
   const childPath = pathname.startsWith(`${root}/children/`) ? pathname.slice(`${root}/children/`.length).split("/")[0] : undefined;
   const returnChild = actor.persona === "guardian" ? childScope.safeParse(routeParams.get("returnChild")).data ?? childScope.safeParse(childPath).data : undefined;
@@ -183,7 +207,7 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
       <a className="skip-link" href="#school-content">{text.skip}</a>
       {!scrollHeader && header}
       <div className="school-body">
-        <nav className="school-nav" aria-label={text.navigation} data-columns={destinations.length}>
+        <nav className="school-nav" aria-label={text.navigation} data-columns={destinations.length+(switchTo?1:0)}>
           {destinations.map((tab) => (
             <SchoolLink key={tab} href={tabs.current.get(tab) ?? `${root}/${tab}`} scroll={false}
               aria-current={(!onProfile||guardian)&&active === tab ? "page" : undefined}
@@ -196,6 +220,8 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
               </> : <span>{tab==="more"?moreLabel:tab==="messages"?(locale==="ar"?"التواصل":"Kontakt"):tab==="calendar"?(locale==="ar"?"التقويم":"Kalender"):text[tab]}</span>}
             </SchoolLink>
           ))}
+          {switchTo&&<button type="button" className="persona-nav-action" disabled={switching} onClick={()=>void switchWorkspace()}><Icon name="more"/><span>{switchTo==="admin"?(locale==="ar"?"الإدارة":"Admin"):(locale==="ar"?"المعلم":"Lehrer")}</span></button>}
+          {switchError&&<span role="alert">{locale==="ar"?"تعذر تغيير الدور":"Rollenwechsel fehlgeschlagen"}</span>}
           {secondary && (
             <div className="school-secondary">
               {secondary.map(({ href, label }) => <SchoolLink key={href} href={href} scroll={false}>{label}</SchoolLink>)}

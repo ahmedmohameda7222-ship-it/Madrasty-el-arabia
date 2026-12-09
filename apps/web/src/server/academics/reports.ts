@@ -1,6 +1,6 @@
 import "server-only";
-import { academicReport,reportEnrollment,reportPupil,reportSource,reportSubject,
-  type academicReportQuery,type reportStudentSearch,type ReportSource } from "@madrasty/contracts";
+import { academicReport,reportYear,reportEnrollment,reportPupil,reportSource,reportSubject,
+  type academicReportQuery,type scopedAcademicReportQuery,type reportStudentSearch,type ReportSource } from "@madrasty/contracts";
 import type { z } from "zod";
 import { withActor,type ActorContext,type Transaction } from "@/server/db/scoped";
 import { ApiError } from "@/server/http";
@@ -54,16 +54,31 @@ function attendanceFor(sources:ReportSource[]){
   }
   return counts;
 }
-export function readAcademicReport(actor:ActorContext,pupil:string,input:Period){
+export function readGuardianReportYears(actor:ActorContext,pupil:string){
+ return withActor(actor,async tx=>{
+  if(actor.persona!=="guardian")throw new ApiError("forbidden");
+  await reportAccess(tx,actor,pupil);
+  return reportYear.array().parse(await tx`select id,starts_on::text as "startsOn",ends_exclusive::text as "endsExclusive",is_current as current from app.guardian_report_years(${pupil})`);
+ });
+}
+export function readAcademicReport(actor:ActorContext,pupil:string,requested:z.infer<typeof scopedAcademicReportQuery>){
   return withActor(actor,async(tx)=>{
     await reportAccess(tx,actor,pupil);
+    const yearId="yearId" in requested?requested.yearId:null;
+    let input:Period;
+    if("yearId" in requested){
+      if(actor.persona!=="guardian")throw new ApiError("forbidden");
+      const [year]=await tx<{from:string;to:string}[]>`select starts_on::text as "from",(ends_exclusive-1)::text as "to" from app.guardian_report_years(${pupil}) where id=${requested.yearId}`;
+      if(!year)throw new ApiError("not_found");
+      input=year;
+    }else input=requested;
     const [report]=await tx`
       select jsonb_build_object('id',child.student_id,'displayName',child.student_name,'studentNumber',child.student_number) as student,
         coalesce((select jsonb_agg(jsonb_build_object(
           'enrollmentId',e.enrollment_id,'classId',e.class_id,'classCode',e.class_code,'classNameAr',e.class_name_ar,'classNameDe',e.class_name_de,
           'yearId',e.year_id,'yearStart',e.year_start,'yearEnd',e.year_end,'enrolledFrom',e.enrolled_from,'enrolledUntil',e.enrolled_until
         ) order by e.enrolled_from,e.enrollment_id)
-          from app.report_enrollment_context(child.student_id,null,${input.from}::date,${input.to}::date) e),'[]'::jsonb) as enrollments,
+          from app.report_enrollment_context(child.student_id,null,${input.from}::date,${input.to}::date) e where (${yearId}::uuid is null or e.year_id=${yearId}::uuid)),'[]'::jsonb) as enrollments,
         coalesce((select jsonb_agg(jsonb_build_object('id',s.subject_id,'nameAr',s.subject_name_ar,'nameDe',s.subject_name_de) order by s.subject_id)
           from app.report_subjects(child.student_id,${input.from}::date,${input.to}::date) s),'[]'::jsonb) as subjects,
         coalesce((select jsonb_agg(jsonb_build_object(
@@ -73,7 +88,7 @@ export function readAcademicReport(actor:ActorContext,pupil:string,input:Period)
           'participation',r.participation,'understanding',r.understanding,'preparation',r.preparation,'revision',r.revision,
           'included',r.included,'inclusionReason',r.inclusion_reason,'visibility',r.visibility
         ) order by r.school_date desc,r.source_kind,r.source_id)
-          from app.academic_report_sources(child.student_id,${input.from}::date,${input.to}::date,${input.subjectId??null}::uuid) r),'[]'::jsonb) as sources
+          from app.academic_report_sources(child.student_id,${input.from}::date,${input.to}::date,${input.subjectId??null}::uuid) r where (${yearId}::uuid is null or r.year_id=${yearId}::uuid)),'[]'::jsonb) as sources
       from app.report_pupils(${pupil},null,${input.from}::date,${input.to}::date,null) child`;
     if(!report)throw new ApiError("not_found");
     const subjects=reportSubject.array().parse(report.subjects);

@@ -59,6 +59,7 @@ import org.json.JSONArray
 import de.madrasty.app.api.decodeData
 import de.madrasty.app.comms.detachAndroidPush
 
+private data class TeacherNavigationContext(val tab: de.madrasty.app.ui.SchoolTab,val attendanceClass:String?,val attendanceDate:String?,val workDate:String)
 class IdentityViewModel(application: Application) : AndroidViewModel(application) {
     private val attendanceDrafts = AttendanceDraftStore(application)
     private val repository = AuthRepository(application,attendanceDrafts)
@@ -141,6 +142,22 @@ class IdentityViewModel(application: Application) : AndroidViewModel(application
         passwordChanged=false
     }
 
+    private var teacherResume: Pair<de.madrasty.app.ui.SchoolPartition, TeacherNavigationContext>? = null
+    internal fun switchWorkspace(persona: Persona, navigation: SchoolNavigation) {
+        val actor=session?.actor ?: return
+        if(actor.persona==Persona.Teacher) teacherResume=actor to TeacherNavigationContext(navigation.tab,navigation.attendanceClass,navigation.attendanceDate,navigation.workDate)
+        switch(persona)
+    }
+    internal fun restoredNavigation(): SchoolNavigation {
+        val next=SchoolNavigation()
+        val actor=session?.actor ?: return next
+        val saved=teacherResume
+        if(actor.persona==Persona.Teacher && saved?.first==actor){
+            next.tab=saved.second.tab;next.attendanceClass=saved.second.attendanceClass;next.attendanceDate=saved.second.attendanceDate;next.workDate=saved.second.workDate
+            teacherResume=null
+        }
+        return next
+    }
     fun switch(persona: Persona) = run(R.string.auth_unavailable) {
         clearSecurity()
         val next=repository.switchPersona(persona)
@@ -320,7 +337,7 @@ fun IdentityScreen(model: IdentityViewModel, callback: Uri?, consumed: () -> Uni
         return
     }
     val session = model.session
-    val navigation = remember(session?.actor) { SchoolNavigation() }
+    val navigation = remember(session?.actor) { model.restoredNavigation() }
     val pendingNotice=model.pendingPushNotice
     LaunchedEffect(session?.actor,session?.offlineOnly,pendingNotice){
         if(pendingNotice!=null&&session!=null&&!session.offlineOnly){

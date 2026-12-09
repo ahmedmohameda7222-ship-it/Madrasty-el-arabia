@@ -137,7 +137,7 @@ internal sealed interface WorkspacePage {
     data class FinanceReport(val student: String? = null,val period:String?=null) : WorkspacePage
     data class Stops(val id: String? = null, val student: String? = null) : WorkspacePage
     data class StopReviews(val id: String? = null) : WorkspacePage
-    data class Broadcasts(val announcement:String?=null) : WorkspacePage
+    data class Broadcasts(val announcement:String?=null,val contactCompose:Boolean?=null) : WorkspacePage
     data class Notifications(val notice:String?=null) : WorkspacePage
     data class ResourceUnavailable(val retry: SchoolResourceLink? = null) : WorkspacePage
     data class Publication(val section:PublicationSection,val item:String?=null,val create:Boolean=false,val managed:Boolean=false,val day:String?=null,val classId:String?=null) : WorkspacePage
@@ -153,14 +153,14 @@ internal sealed interface WorkspacePage {
     data class Homework(val child:String?=null,val work:String?=null) : WorkspacePage
     data class Gradebook(val work:String?=null) : WorkspacePage
     data class AcademicWork(val child:String?=null,val activity:String?=null) : WorkspacePage
-    data class Report(val pupil:String?=null) : WorkspacePage
+    data class Report(val pupil:String?=null,val yearId:String?=null) : WorkspacePage
     data class Evaluations(val child:String?=null,val entry:String?=null) : WorkspacePage
     data class Exams(val child:String?=null,val entry:String?=null) : WorkspacePage
     data class Timetable(val child: String? = null,val date:String?=null) : WorkspacePage
     data class Invitations(val batch: String? = null, val id: String? = null) : WorkspacePage
     data class Import(val job: String? = null) : WorkspacePage
     data class Assignments(val classTarget: SchoolWorkTarget.ClassAssignment? = null) : WorkspacePage
-    data class Family(val student: String? = null,val guardian: String? = null,val link: String? = null,val addGuardian:Boolean = false) : WorkspacePage
+    data class Family(val student: String? = null,val guardian: String? = null,val link: String? = null,val addGuardian:Boolean = false,val group:String?=null) : WorkspacePage
     data object AdminTasks : WorkspacePage
     data class Queue(val selection: WorkQueueSelection) : WorkspacePage
 }
@@ -269,6 +269,8 @@ internal class SchoolNavigation {
             "invoice"->WorkspacePage.Invoices(id=target.id)
             "evaluation"->WorkspacePage.Evaluations(target.child,target.id)
             "exam"->WorkspacePage.Exams(target.child,target.id)
+            "student"->WorkspacePage.Family(student=target.id)
+            "family"->WorkspacePage.Family(group=target.id)
             else->return
         }
         open(next)
@@ -474,7 +476,7 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
             {state.open(WorkspacePage.Stops(id=it))},state::back)
         is WorkspacePage.StopReviews -> StopReview(model,page.id,{state.open(WorkspacePage.StopReviews(it))},
             {state.open(WorkspacePage.Invoices(id=it))},{state.open(WorkspacePage.Receipts(id=it))},state::back)
-        is WorkspacePage.Broadcasts -> BroadcastHub(model,session.actor.persona,page.announcement,state::back)
+        is WorkspacePage.Broadcasts -> BroadcastHub(model,session.actor.persona,page.announcement,state::back,page.contactCompose)
         is WorkspacePage.ResourceUnavailable -> {
             BackHandler(onBack=state::back)
             Column(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp)){
@@ -511,7 +513,7 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         is WorkspacePage.Exams -> ExamScreen(model,session.actor.persona,page.child,page.entry,state::back)
         is WorkspacePage.Evaluations -> EvaluationScreen(model,session.actor.persona,page.child,page.entry,state::back)
         is WorkspacePage.AcademicWork -> TeachingActivityScreen(model,session.actor.persona,page.child,page.activity,state::back)
-        is WorkspacePage.Report -> AcademicReportScreen(model,session.actor.persona,page.pupil,state::openReportSource,state::back)
+        is WorkspacePage.Report -> AcademicReportScreen(model,session.actor.persona,page.pupil,state::openReportSource,state::back,page.yearId){child,year->state.replace(WorkspacePage.Report(child,year))}
         is WorkspacePage.Curriculum -> CurriculumScreen(model,session.actor.persona,page.child,page.lesson,state::back)
         is WorkspacePage.Homework -> HomeworkScreen(model,session.actor.persona,page.child,page.work,
             {child,lesson->state.open(WorkspacePage.Curriculum(child,lesson))},{state.open(WorkspacePage.Gradebook(it))},state::openThread,state::back)
@@ -538,9 +540,23 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
 private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:SchoolNavigation,rights:SchoolRights){
     val counts=ChatThreadCounts(model,state.inbox.countRevision)
     val inboxActive=state.tab==SchoolTab.Messages
-    SchoolShell(session.actor,state.tab,state::choose,mayManageStudents=rights.students,scrollContent=!inboxActive && state.tab != SchoolTab.Attendance,unreadMessages=counts.unread,profileAction={state.open(WorkspacePage.Profile)},settingsAction={state.open(WorkspacePage.Account)},
-        floatingAction={if(inboxActive)FloatingActionButton(onClick={state.open(WorkspacePage.Directory)}){
-            Icon(painterResource(R.drawable.ic_comms_add),contentDescription=stringResource(R.string.comms_new_message))
+    var composeMenu by remember{mutableStateOf(false)}
+    val roleTarget=when{
+        session.actor.persona==Persona.Teacher&&Persona.Admin in session.personas->Persona.Admin
+        session.actor.persona==Persona.Admin&&Persona.Teacher in session.personas->Persona.Teacher
+        else->null
+    }
+    var switchConfirmation by remember{mutableStateOf(false)}
+    if(switchConfirmation&&roleTarget!=null) androidx.compose.material3.AlertDialog(onDismissRequest={switchConfirmation=false},title={Text(stringResource(R.string.nav_role_switch))},text={Text(stringResource(R.string.nav_role_switch_warning))},confirmButton={TextButton(onClick={switchConfirmation=false;model.switchWorkspace(roleTarget,state)}){Text(stringResource(R.string.nav_role_switch))}},dismissButton={TextButton(onClick={switchConfirmation=false}){Text(stringResource(R.string.cancel))}})
+    SchoolShell(session.actor,state.tab,state::choose,roleAction=if(roleTarget!=null){{switchConfirmation=true}}else null,mayManageStudents=rights.students,scrollContent=!inboxActive && state.tab != SchoolTab.Attendance,unreadMessages=counts.unread,profileAction={state.open(WorkspacePage.Profile)},settingsAction={state.open(WorkspacePage.Account)},
+        floatingAction={if(inboxActive)Box {
+            FloatingActionButton(onClick={if(session.actor.persona==Persona.Admin)composeMenu=true else state.open(WorkspacePage.Directory)}){
+                Icon(painterResource(R.drawable.ic_comms_add),contentDescription=stringResource(R.string.comms_new_message))
+            }
+            androidx.compose.material3.DropdownMenu(expanded=composeMenu,onDismissRequest={composeMenu=false}){
+                androidx.compose.material3.DropdownMenuItem(text={Text(stringResource(R.string.comms_new_message))},onClick={composeMenu=false;state.open(WorkspacePage.Directory)})
+                androidx.compose.material3.DropdownMenuItem(text={Text(stringResource(R.string.broadcast_new))},onClick={composeMenu=false;state.open(WorkspacePage.Broadcasts(contactCompose=true))})
+            }
         }},notificationAction={
         NotificationAction(model){state.open(WorkspacePage.Notifications())}
     }){tab->
@@ -592,7 +608,10 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
             SchoolTab.More -> if(session.actor.persona==Persona.Guardian){
                 AccountPreferencesContent(model)
             } else SchoolSettings(model,session,state,rights)
-            SchoolTab.Messages -> ThreadInbox(model,state.inbox,state::openThread,counts.archivedThreads)
+            SchoolTab.Messages -> Column(Modifier.fillMaxSize()) {
+                TextButton(onClick={state.open(WorkspacePage.Broadcasts(contactCompose=false))}){Text(stringResource(R.string.broadcast_inbox))}
+                ThreadInbox(model,state.inbox,state::openThread,counts.archivedThreads)
+            }
         }
     }
 }
@@ -604,7 +623,7 @@ private fun FamilyWorkspace(model:IdentityViewModel,page:WorkspacePage.Family,cl
         verticalArrangement=Arrangement.spacedBy(8.dp)){
         TextButton(onClick=close){Text(stringResource(R.string.back))}
         FamiliesScreen(model,initialStudent=page.student,initialGuardian=page.guardian,initialLink=page.link,
-            addGuardian=page.addGuardian,openEnrollment={state.open(WorkspacePage.Enrollment(it))},openImport={state.open(WorkspacePage.Import())},openPayer=if(rights.billing)({state.open(WorkspacePage.FeeSettings(it))})else null,openInvoices=if(rights.invoiceViewer)({state.open(WorkspacePage.Invoices(student=it))})else null,openStops=if(rights.stopManager)({state.open(WorkspacePage.Stops(student=it))})else null)
+            addGuardian=page.addGuardian,initialGroup=page.group,openEnrollment={state.open(WorkspacePage.Enrollment(it))},openImport={state.open(WorkspacePage.Import())},openPayer=if(rights.billing)({state.open(WorkspacePage.FeeSettings(it))})else null,openInvoices=if(rights.invoiceViewer)({state.open(WorkspacePage.Invoices(student=it))})else null,openStops=if(rights.stopManager)({state.open(WorkspacePage.Stops(student=it))})else null)
     }
 }
 

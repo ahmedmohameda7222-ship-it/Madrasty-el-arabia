@@ -17,7 +17,7 @@ const quote=z.object({
 export const chatMessage=z.object({
   id,threadId:id,sequence:sequenceSchema,source:messageSource,authorName:z.string().nullable(),body:z.string().nullable(),
   own:z.boolean(),clientMessageId:id.nullable(),createdAt:z.iso.datetime(),replyable:z.boolean(),reply:quote.nullable(),
-  attachments:messageAttachment.array(),reactions:messageReaction.array(),counterpartRead:z.boolean().nullable(),
+  attachments:messageAttachment.array(),reactions:messageReaction.array(),counterpartRead:z.boolean().nullable(),counterpartDelivered:z.boolean().nullable().optional(),
 });
 export const chatMessagesQuery=pageQuerySchema.pick({limit:true}).extend({
   before:sequenceSchema.optional(),after:sequenceSchema.optional(),q:z.string().trim().max(120).optional(),
@@ -35,3 +35,6 @@ export const threadReaderState=z.object({readThroughSeq:sequenceSchema,lastSeque
 export const threadReaderInput=threadReaderState.pick({readThroughSeq:true,archived:true,pinned:true,muted:true}).partial()
   .refine((value)=>value.readThroughSeq!==undefined||value.archived!==undefined||value.pinned!==undefined||value.muted!==undefined,{path:["readThroughSeq"],message:"error.validation"});
 export type ChatMessage=z.infer<typeof chatMessage>;
+
+export const deliveryAckInput=z.object({messageIds:z.uuid().array().min(1).max(100)}).strict();
+export const deliveryAckReceipt=z.object({accepted:z.int().nonnegative()});

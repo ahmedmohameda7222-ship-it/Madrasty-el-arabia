@@ -726,4 +726,25 @@
     <string name="family_finance_empty">لا توجد فواتير لهذه الفترة</string>
     <string name="family_finance_total">إجمالي الفواتير: %1$s · المدفوع: %2$s</string>
     <string name="family_finance_balance">المستحق: %1$s · %2$d فاتورة</string>
+    <string name="chat_sender_mode">إرسال باسم</string>
+    <string name="chat_sender_personal">باسمي الشخصي (خاص)</string>
+    <string name="chat_sender_shared_hint">محادثة مشتركة باسم إدارة المدرسة</string>
+    <string name="chat_sender_private_hint">اسمك ظاهر للمستلم، المحادثة خاصة</string>
+    <string name="chat_contact_email_personal">البريد الإلكتروني</string>
+    <string name="chat_contact_phone_personal">الهاتف</string>
+    <string name="chat_contact_children">الأبناء المرتبطون</string>
+    <string name="chat_contact_families">العائلات</string>
+    <string name="chat_relation_father">الأب</string>
+    <string name="chat_relation_mother">الأم</string>
+    <string name="chat_relation_legal">ولي قانوني</string>
+    <string name="chat_relation_other">آخر</string>
+    <string name="chat_relation_unknown">غير محدد</string>
+    <string name="broadcast_same_copy">نفس المحتوى للجميع</string>
+    <string name="broadcast_translation">إدخال ترجمة إضافية</string>
+    <string name="broadcast_school_sender">إدارة المدرسة · إعلان</string>
+    <string name="chat_delivered">تم التوصيل</string>
+    <string name="nav_admin">الإدارة</string>
+    <string name="nav_teacher_role">المعلم</string>
+    <string name="nav_role_switch">تغيير الدور</string>
+    <string name="nav_role_switch_warning">قد تُحذف المسودات غير المرسلة.</string>
 </resources>

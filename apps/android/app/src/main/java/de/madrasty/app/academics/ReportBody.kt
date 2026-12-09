@@ -140,64 +140,36 @@ private fun ReportSourceRow(source:JSONObject,course:JSONObject?,subject:JSONObj
 
 @Composable
 private fun GuardianReportBody(value:JSONObject,language:String,child:String,open:(ReportTarget)->Unit,number:NumberFormat){
-    val attendance=value.getJSONObject("attendance")
-    val days=attendance.getInt("days")
+    val a=value.getJSONObject("attendance")
+    val ar=language=="ar"
+    val days=a.getInt("days")
+    fun n(v:Int)=number.format(v)
     Text(stringResource(R.string.report_attendance),style=MaterialTheme.typography.titleLarge)
-    PolishGroup{
-        ReportValue(stringResource(R.string.report_approved_days),number.format(days))
-        for(status in listOf("present","late","absent_unexcused","absent_excused","cancelled")){
-            HorizontalDivider()
-            ReportValue(stringResource(statusLabels.getValue(status)),number.format(attendance.getInt(status)))
-        }
-        HorizontalDivider()
-        val ratio=if(days>0)NumberFormat.getPercentInstance(Locale.forLanguageTag(language)).format((attendance.getInt("present")+attendance.getInt("late")).toDouble()/days) else "—"
-        ReportValue(if(language=="de")"Anwesenheit" else "الحضور",ratio)
-    }
+    Text(if(days==0){if(ar)"لا توجد أيام بحضور معتمد خلال هذه السنة." else "Für dieses Schuljahr sind keine bestätigten Anwesenheitstage erfasst."}
+         else if(ar)"تم تسجيل ${n(days)} يومًا معتمدًا: حضور ${n(a.getInt("present"))}، تأخر ${n(a.getInt("late"))}، غياب بعذر ${n(a.getInt("absent_excused"))}، وغياب دون عذر ${n(a.getInt("absent_unexcused"))}."
+         else "Es sind ${n(days)} bestätigte Tage erfasst: anwesend ${n(a.getInt("present"))}, verspätet ${n(a.getInt("late"))}, entschuldigt abwesend ${n(a.getInt("absent_excused"))} und unentschuldigt abwesend ${n(a.getInt("absent_unexcused"))}.")
+    Text(if(ar)"الأيام الملغاة خارج الإجمالي: ${n(a.getInt("cancelled"))}." else "Ausgefallene Tage außerhalb der Summe: ${n(a.getInt("cancelled"))}.")
     val subjects=value.getJSONArray("subjects").reportObjects().associateBy{it.getString("id")}
-    Text(if(language=="de")"Fächer" else "المواد",style=MaterialTheme.typography.titleLarge)
+    Text(if(ar)"المواد" else "Fächer",style=MaterialTheme.typography.titleLarge)
+    val noMarks=if(ar)"لا توجد درجات مسجلة" else "Keine erfassten Wertungen"
     val groups=value.getJSONArray("groups").reportObjects()
     if(groups.isEmpty())Text(stringResource(R.string.empty))
-    PolishGroup{
-        groups.forEachIndexed{index,group->
-            val id=group.getString("subjectId")
-            val title=subjects[id]?.getString(if(language=="ar")"nameAr" else "nameDe")
-            if(title!=null){
-                if(index>0)HorizontalDivider()
-                var expanded by rememberSaveable(id){mutableStateOf(false)}
-                PolishRow(title=isolate(title),trailing={Text(if(expanded)"⌄" else "›")},onClick={expanded=!expanded})
-                if(expanded){
-                    val homework=group.getJSONObject("homework")
-                    val values=listOf(
-                        R.string.report_teaching to number.format(group.getInt("teachingCount")),
-                        R.string.report_assigned to number.format(homework.getInt("assigned")),
-                        R.string.report_graded to number.format(homework.getInt("scored")),
-                        R.string.report_homework_mean to if(homework.isNull("mean"))"—" else number.format(homework.getDouble("mean"))+" / 20",
-                        R.string.academic_activities to pointSummary(group.getJSONObject("activities"),number),
-                        R.string.exam_title to pointSummary(group.getJSONObject("exams"),number)
-                    )
-                    values.forEach{(label,amount)->HorizontalDivider();ReportValue(stringResource(label),amount)}
-                    Text(stringResource(R.string.evaluation_title),Modifier.padding(16.dp),style=MaterialTheme.typography.titleMedium)
-                    val evaluations=group.getJSONObject("evaluations")
-                    for((scale,label) in scaleLabels){
-                        val item=evaluations.getJSONObject(scale)
-                        HorizontalDivider();ReportValue(stringResource(label),if(item.isNull("average"))"—" else number.format(item.getDouble("average"))+" / 5 · "+number.format(item.getInt("count")))
-                    }
-                }
-            }
-        }
+    for(group in groups){
+        val title=subjects[group.getString("subjectId")]?.getString(if(ar)"nameAr" else "nameDe")?:continue
+        val h=group.getJSONObject("homework")
+        val activity=group.getJSONObject("activities")
+        val exam=group.getJSONObject("exams")
+        fun points(o:JSONObject)=if(o.getInt("count")==0)noMarks else number.format(o.getDouble("earned"))+" / "+number.format(o.getDouble("possible"))+" ("+n(o.getInt("count"))+")"
+        HorizontalDivider()
+        Text(isolate(title),style=MaterialTheme.typography.titleMedium)
+        Text(if(ar)"الدروس المسجلة: ${n(group.getInt("teachingCount"))}. الواجبات المكلف بها: ${n(h.getInt("assigned"))}؛ المسجل لها درجات: ${n(h.getInt("scored"))}." else "Dokumentierte Unterrichtsstunden: ${n(group.getInt("teachingCount"))}. Aufgegebene Hausaufgaben: ${n(h.getInt("assigned"))}; davon bewertet: ${n(h.getInt("scored"))}.")
+        Text((if(ar)"متوسط الواجبات: " else "Hausaufgabendurchschnitt: ")+(if(h.isNull("mean"))noMarks else number.format(h.getDouble("mean"))+" / 20")+".")
+        Text((if(ar)"الأنشطة: " else "Aktivitäten: ")+points(activity)+(if(ar)". الامتحانات: " else ". Prüfungen: ")+points(exam)+".")
+        val evaluations=group.getJSONObject("evaluations")
+        val labels=if(ar)listOf("المشاركة","الفهم","التحضير") else listOf("Beteiligung","Verständnis","Vorbereitung")
+        Text(listOf("participation","understanding","preparation").mapIndexed{index,k->val scale=evaluations.getJSONObject(k);labels[index]+": "+(if(scale.isNull("average"))noMarks else number.format(scale.getDouble("average"))+" / 5 ("+n(scale.getInt("count"))+")")}.joinToString("; ")+".")
     }
     val enrollments=value.getJSONArray("enrollments").reportObjects()
-    if(enrollments.isNotEmpty()){
-        var openEnrollments by rememberSaveable{mutableStateOf(false)}
-        PolishGroup{
-            PolishRow(title=stringResource(R.string.report_enrollments),trailing={Text(if(openEnrollments)"⌄" else "›")},onClick={openEnrollments=!openEnrollments})
-            if(openEnrollments)for(enrollment in enrollments){
-                HorizontalDivider()
-                ReportValue(enrollment.getString(if(language=="ar")"classNameAr" else "classNameDe"),
-                    reportDate(enrollment.getString("enrolledFrom"),language)+" – "+reportDate(enrollment.getString("enrolledUntil"),language))
-            }
-        }
-    }
     val sources=value.getJSONArray("sources").reportObjects()
     val courses=enrollments.associateBy{it.getString("enrollmentId")}
     var openSources by rememberSaveable{mutableStateOf(false)}

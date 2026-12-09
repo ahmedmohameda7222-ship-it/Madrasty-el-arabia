@@ -53,6 +53,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import de.madrasty.app.R
+import de.madrasty.app.ui.Persona
 import de.madrasty.app.api.WirePage
 import de.madrasty.app.api.decodeData
 import de.madrasty.app.comms.StartConversation
@@ -141,7 +142,7 @@ private fun DirectoryResults(model: IdentityViewModel, query: String, view: Stri
                             try {
                                 val detail=decodeData(model.schoolRequest("/directory/${row.getString("id")}")) { it as JSONObject }.data
                                 val existing=detail.optional("directThreadId")
-                                if(existing!=null) open(existing) else compose(detail)
+                                if(existing!=null&&model.session?.actor?.persona!=Persona.Admin) open(existing) else compose(detail)
                             } catch (cancel: CancellationException) { throw cancel }
                             catch (_: Exception) { failed = true }
                             finally { opening = false }
@@ -195,16 +196,20 @@ internal fun ColumnScope.FirstContactMessage(model:IdentityViewModel,row:JSONObj
     var body by remember(row.getString("id")) { mutableStateOf("") }
     var firstId by remember(row.getString("id")) { mutableStateOf(java.util.UUID.randomUUID().toString()) }
     var sending by remember { mutableStateOf(false) }
+    val admin=model.session?.actor?.persona==Persona.Admin
+    val personalOnly=row.optString("role")=="admin"
+    var senderMode by remember(row.getString("id")){mutableStateOf(if(personalOnly)"personal" else "school")}
     var failed by remember { mutableStateOf(false) }
     val scope=rememberCoroutineScope()
     val attempts=remember { mutableMapOf<String,Pair<String,String>>() }
-    fun send(media:Boolean,voice:Boolean=false) {
-        if(sending||(!media&&body.isBlank())) return
+    fun send(media:Boolean,voice:Boolean=false,openOnly:Boolean=false) {
+        if(sending||(!media&&!openOnly&&body.isBlank())) return
         sending=true;failed=false
         scope.launch {
             try {
                 val payload=JSONObject().put("target",row.getJSONObject("target"))
-                if(!media)payload.put("firstMessage",JSONObject().put("clientMessageId",firstId).put("body",body.trim()))
+                if(admin)payload.put("sendAs",senderMode)
+                if(!media&&!openOnly)payload.put("firstMessage",JSONObject().put("clientMessageId",firstId).put("body",body.trim()))
                 val thread=model.schoolCommand(attempts,"/threads","POST",payload).getString("threadId")
                 if(media)openMedia(thread,body,voice) else open(thread)
             } catch(cancel:CancellationException){throw cancel}
@@ -221,6 +226,13 @@ internal fun ColumnScope.FirstContactMessage(model:IdentityViewModel,row:JSONObj
             Text(isolate(row.optional("displayName")?:title(row,language)),style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=TextOverflow.Ellipsis)
             Text(isolate(title(row,language)),style=MaterialTheme.typography.bodyMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
         }
+    }
+    if(admin){
+        Text(stringResource(R.string.chat_sender_mode),style=MaterialTheme.typography.labelLarge)
+        if(!personalOnly)FilterChip(senderMode=="school",{senderMode="school";firstId=java.util.UUID.randomUUID().toString()},enabled=!sending,label={Text(stringResource(R.string.comms_administration))})
+        FilterChip(senderMode=="personal",{senderMode="personal";firstId=java.util.UUID.randomUUID().toString()},enabled=!sending,label={Text(stringResource(R.string.chat_sender_personal))})
+        Text(stringResource(if(senderMode=="school")R.string.chat_sender_shared_hint else R.string.chat_sender_private_hint))
+        TextButton(onClick={send(false,openOnly=true)},enabled=!sending){Text(stringResource(R.string.conversation_open))}
     }
     Spacer(Modifier.weight(1f))
     if(failed)Text(stringResource(R.string.comms_open_failed),color=MaterialTheme.colorScheme.error)

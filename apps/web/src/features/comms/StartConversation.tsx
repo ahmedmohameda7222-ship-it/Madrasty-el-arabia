@@ -13,21 +13,27 @@ const copy={
   de:{start:"Unterhaltung öffnen",homework:"Zur Hausaufgabe nachfragen",attendance:"Schulbüro kontaktieren",empty:"Die Lehrkraft ist derzeit für Nachrichten nicht verfügbar."},
 } as const;
 
-export function StartConversation({locale,target,context,label}:{
-  locale:Locale;target:DirectoryTarget;context?:ThreadReference;label?:string;
+export function StartConversation({locale,target,context,label,personalOnly=false}:{
+  locale:Locale;target:DirectoryTarget;context?:ThreadReference;label?:string;personalOnly?:boolean;
 }){
   const router=useRouter(),{persona}=useAccountScope(),command=useSchoolCommand(persona);
+  const [sendAs,setSendAs]=useState<"school"|"personal">(personalOnly?"personal":"school");
+  const choose=persona==="admin"&&target.kind==="person"&&!context;
   const [pending,setPending]=useState(false),[error,setError]=useState("");
   async function open(){
     if(pending)return;
     setPending(true);setError("");
     try{
-      const value=await command("/threads","POST",{target,context},threadReceipt);
+      const value=await command("/threads","POST",{target,context,...(choose?{sendAs}:{})},threadReceipt);
       router.push(`/${locale}/school/messages?thread=${value.threadId}`);
     }catch(problem){setError(timetableError(locale,problem));}
     finally{setPending(false);}
   }
   return <>
+    {choose&&<label>{locale==="ar"?"إرسال باسم":"Senden als"}<select disabled={pending} value={sendAs} onChange={e=>setSendAs(e.target.value as typeof sendAs)}>
+      {!personalOnly&&<option value="school">{locale==="ar"?"إدارة المدرسة":"Schulverwaltung"}</option>}
+      <option value="personal">{locale==="ar"?"باسمي الشخصي (خاص)":"Mein Name (privat)"}</option>
+    </select></label>}
     <button type="button" className="plain-button" disabled={pending} onClick={()=>void open()}>
       {label??(context?.kind==="attendance"?copy[locale].attendance:copy[locale].start)}
     </button>
