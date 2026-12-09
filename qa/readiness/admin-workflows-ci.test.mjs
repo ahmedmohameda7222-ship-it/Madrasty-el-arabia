@@ -39,3 +39,10 @@ test("admin workflows candidate retains isolated notification upgrade and native
   }
   assert.deepEqual(native.jobs["native-authenticated-journeys"].strategy.matrix.width, [320, 390]);
 });
+
+test("static regression dependencies are installed before YAML-based assertions",()=>{
+ const steps=performance.jobs["performance-regression"].steps;
+ const install=steps.findIndex(s=>s.name==="Install pinned dependencies");
+ const checks=steps.findIndex(s=>s.name==="Run performance contract regressions");
+ assert.ok(install>=0&&checks>install);
+});

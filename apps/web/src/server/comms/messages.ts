@@ -76,7 +76,12 @@ export function reactToMessage(actor:ActorContext,thread:string,id:string,input:
 export function acknowledgeMessageDelivery(actor:ActorContext,thread:string,input:z.infer<typeof deliveryAckInput>){
  return withActor(actor,async tx=>{
   await requireThread(tx,thread);
-  const [row]=await tx`select app.ack_thread_delivery(${thread},${tx.array(input.messageIds)}::uuid[]) as accepted`;
-  return deliveryAckReceipt.parse(row);
+  try{
+   const [row]=await tx`select app.ack_thread_delivery(${thread},${tx.array(input.messageIds)}::uuid[]) as accepted`;
+   return deliveryAckReceipt.parse(row);
+  }catch(error){
+   if(error&&typeof error==="object"&&"code" in error&&error.code==="22023")throw new ApiError("validation");
+   throw error;
+  }
  });
 }

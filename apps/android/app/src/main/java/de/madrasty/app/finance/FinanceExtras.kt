@@ -6,6 +6,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Modifier
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -56,6 +61,25 @@ internal fun FinancePdfButton(model:IdentityViewModel,kind:String,id:String,numb
     message?.let{Text(stringResource(it))}
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AutomaticIssueTimePicker(value:String,onChange:(String)->Unit){
+    var visible by remember{mutableStateOf(false)}
+    OutlinedButton(onClick={visible=true},modifier=Modifier.fillMaxWidth()){
+        Text(stringResource(R.string.finance_auto_issue_time)+" · "+isolate(value))
+    }
+    if(visible){
+        val initial=java.time.LocalTime.parse(value)
+        val state=rememberTimePickerState(initialHour=initial.hour,initialMinute=initial.minute,is24Hour=true)
+        AlertDialog(onDismissRequest={visible=false},title={Text(stringResource(R.string.finance_auto_issue_time))},
+            text={TimePicker(state=state)},
+            confirmButton={TextButton(onClick={
+                onChange(String.format(java.util.Locale.ROOT,"%02d:%02d",state.hour,state.minute));visible=false
+            }){Text(stringResource(R.string.choose))}},
+            dismissButton={TextButton(onClick={visible=false}){Text(stringResource(R.string.cancel))}})
+    }
+}
+
 @Composable
 internal fun AutomaticBillingPanel(model:IdentityViewModel){
     var refresh by remember{mutableIntStateOf(0)}
@@ -78,7 +102,7 @@ internal fun AutomaticBillingPanel(model:IdentityViewModel){
             FilterChip(enabled,{enabled=!enabled},label={Text(stringResource(R.string.finance_auto_enabled))})
             Field(R.string.finance_auto_start,start){start=financeDigits(it).take(7)}
             Field(R.string.finance_auto_issue_day,issueDay){issueDay=financeDigits(it).take(2)}
-            Field(R.string.finance_auto_issue_time,issueTime){issueTime=financeDigits(it).take(5)}
+            AutomaticIssueTimePicker(issueTime){issueTime=it}
             Text(stringResource(R.string.finance_auto_timezone,isolate(zone)))
             if(!data.isNull("nextIssueAt")){
                 val locale=LocalConfiguration.current.locales[0]

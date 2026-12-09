@@ -500,8 +500,9 @@ class AuthenticatedJourneyTest {
                 }
                 assertEquals("aal2",assured.assurance)
                 val access=decodeSchoolCapabilityAccess(repository.request("/auth/capabilities"))
-                assertTrue(access.keys.contains("access.manage"))
+                assertEquals(principal=="admin",access.keys.contains("access.manage"))
                 assertEquals(principal=="admin",access.mayManageStaffAccess)
+                assertEquals(setOf("school.manage","students.manage","staff.invite","attendance.supervise","academics.supervise","comms.publish","finance.read","finance.issue","finance.post","finance.export","bank.configure"),access.keys.filter{it!="access.manage"}.toSet())
                 repository.signOut(false)
             }
         }finally{

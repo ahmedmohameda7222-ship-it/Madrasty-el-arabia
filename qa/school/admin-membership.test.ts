@@ -53,16 +53,21 @@ test("existing accounts gain Admin without losing teacher or guardian identity; 
     assert.deepEqual([...(await fixtureApi(school,"/auth/capabilities",{token:elevated,persona:"admin"})).payload.data].sort(),[...adminOperationalCapabilities].sort());
     await fixtureApi(school,"/finance/invoices",{token:elevated,persona:"admin"});
     await fixtureApi(school,"/school/staff",{token:elevated,persona:"admin"});
+    // Provider MFA enrollment can invalidate sessions created before the first
+    // verified factor. Establish the lower-persona session after enrollment
+    // to isolate the application's Admin-only revocation behavior.
+    const lower=await school.bearer(principal,persona);
+    assert.equal((await fixtureApi(school,"/auth/session",{token:lower})).payload.data.activePersona,persona);
     await membership(initial.accountId,false,promoted.revision,randomUUID());
     promotedRevision=undefined;
     await fixtureApi(school,"/auth/session",{token:elevated,status:[401,403]});
-    assert.equal((await fixtureApi(school,"/auth/session",{token})).payload.data.activePersona,persona);
+    assert.equal((await fixtureApi(school,"/auth/session",{token:lower})).payload.data.activePersona,persona);
    }finally{
     if(promotedRevision!==undefined)await membership(initial.accountId,false,promotedRevision,randomUUID());
    }
   }
-  assert.deepEqual((await fixtureApi(school,"/me/teaching",{token:teacher,persona:"teacher"})).payload.data,teacherBefore);
-  assert.deepEqual((await fixtureApi(school,"/me/children",{token:guardian,persona:"guardian"})).payload.data,guardianBefore);
+  assert.deepEqual((await fixtureApi(school,"/me/teaching",{token:await school.bearer("teacher","teacher"),persona:"teacher"})).payload.data,teacherBefore);
+  assert.deepEqual((await fixtureApi(school,"/me/children",{token:await school.bearer("guardian-de","guardian"),persona:"guardian"})).payload.data,guardianBefore);
   await membership(ids.admin,false,1,randomUUID(),403);
  }finally{await school.close();}
 });

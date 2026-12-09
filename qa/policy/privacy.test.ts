@@ -51,13 +51,19 @@ test("teacher scope, guardian child scope, and Admin parity remain distinct over
       fixtureApi(school, "/me/children", { token: guardian }),
       fixtureApi(school, "/me/children", { token: otherGuardian }),
       fixtureApi(school, day(berry.id), { token: teacher, status: 404 }),
-      fixtureApi(school, day(apple.id), { token: finance }),
+      fixtureApi(school, day(apple.id), { token: finance, status:403 }),
       fixtureApi(school, `/me/children/${ids.ahmed}`, { token: otherGuardian, status: 404 }),
     ]);
     assert.equal(teacherDay.payload.data.classroom.id, apple.id);
     assert.equal(otherDay.payload.data.classroom.id, berry.id);
     assert.equal(children.payload.data.length, 2);
     assert.equal(otherChildren.payload.data.length, 1);
+    // Both admins have identical published oversight, not teacher draft access.
+    const [rootView,ordinaryView]=await Promise.all([
+      fixtureApi(school,`/school/oversight?date=${clock.day}`,{token:admin}),
+      fixtureApi(school,`/school/oversight?date=${clock.day}`,{token:finance}),
+    ]);
+    assert.deepEqual(ordinaryView.payload.data,rootView.payload.data);
     await fixtureApi(school, "/finance/invoices", { token: finance });
     await fixtureApi(school, `/finance/pupils?period=${clock.month}`, { token: teacher, status: 403 });
   } finally {

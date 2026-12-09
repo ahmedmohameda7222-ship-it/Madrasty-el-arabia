@@ -30,6 +30,20 @@ test("shared school inbox uses one canonical thread and masks real admin authors
   assert.ok(outside?.authorName);
   assert.notEqual(outside.authorName,internal.authorName);
   assert.ok(["إدارة المدرسة","Schulverwaltung"].includes(outside.authorName));
+  const receiptPath=path+"/delivery-acks";
+  const ack=(token:string,persona:Persona,messageIds:string[],status=200)=>fixtureApi(school,receiptPath,{token,persona,method:"POST",body:{messageIds},status});
+  const senderMessage=async()=>(await fixtureApi(school,path+"/messages",{token:admin})).payload.data.find((m:{id:string})=>m.id===internal.id);
+  assert.equal((await senderMessage()).counterpartDelivered,false);
+  await ack(admin,"admin",[internal.id],400);
+  await ack(unrelated,"guardian",[internal.id],404);
+  await ack(peer,"admin",[internal.id]);
+  assert.equal((await senderMessage()).counterpartDelivered,false,"colleague receipt cannot imply external delivery");
+  await ack(parent,"guardian",[internal.id,randomUUID()],400);
+  assert.equal((await senderMessage()).counterpartDelivered,false,"invalid batch must be atomic");
+  assert.equal((await ack(parent,"guardian",[internal.id,internal.id])).payload.data.accepted,1);
+  assert.equal((await ack(parent,"guardian",[internal.id])).payload.data.accepted,1);
+  assert.equal((await senderMessage()).counterpartDelivered,true);
+
   const contact=(await fixtureApi(school,path,{token:admin})).payload.data.contact;
   assert.equal(contact.role,"guardian");assert.ok(contact.children.length>0);
   const external=(await fixtureApi(school,path,{token:parent})).payload.data.contact;

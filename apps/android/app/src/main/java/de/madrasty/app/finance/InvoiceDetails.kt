@@ -54,7 +54,7 @@ import org.json.JSONObject
 internal fun InvoiceDetails(
     model: IdentityViewModel, id: String?, student: String?, period: String?,
     open: (String) -> Unit, thread: (String) -> Unit, receipt: (String) -> Unit, payment: ((String) -> Unit)?, close: () -> Unit, issue: (() -> Unit)? = null, overview: ((String?,String?) -> Unit)? = null,
-    initialState:String="",openFromList:((String,String?,String?,String)->Unit)?=null,family:String?=null,
+    initialState:String="",openFromList:((String,String?,String?,String)->Unit)?=null,family:String?=null,automaticBilling:(()->Unit)?=null,
 ) {
     val guardian=model.session?.actor?.persona == Persona.Guardian
     FinancePage(if(guardian&&id!=null) R.string.parent_invoice_detail else if(guardian) R.string.parent_finance else R.string.fee_invoices, close, compact = guardian) {
@@ -67,6 +67,7 @@ internal fun InvoiceDetails(
             }
         } else {
             if(issue!=null) Button(onClick=issue){Text(stringResource(R.string.fee_issue))}
+            if(automaticBilling!=null)TextButton(onClick=automaticBilling){Text(stringResource(R.string.finance_auto))}
             InvoiceList(model, student, period, open, payment,overview,initialState,openFromList,family)
         }
     }

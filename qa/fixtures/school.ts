@@ -115,7 +115,17 @@ export function schoolFixtures() {
         factor = { id: entry.id, secret: entry.totp.secret };
         await writeFile(setupKey, JSON.stringify(factor), { flag: "wx", mode: 0o600 });
       }
-      const challenge = await auth<{ id: string }>(`/factors/${factor.id}/challenge`, "POST", {}, tokens.access_token);
+      let challenge: {id:string};
+      try{
+        challenge=await auth<{id:string}>(`/factors/${factor.id}/challenge`,"POST",{},tokens.access_token);
+      }catch(error){
+        // GoTrue occasionally drops a newly created session during provider
+        // housekeeping. Retry only the explicit provider session-not-found
+        // failure once, never an authorization or application failure.
+        if(performanceProduction||!(error instanceof Error)||!error.message.includes("403 (session_not_found)"))throw error;
+        tokens=await auth<Token>("/token?grant_type=password","POST",{email:fixtureEmail(id,principal),password});
+        challenge=await auth<{id:string}>(`/factors/${factor.id}/challenge`,"POST",{},tokens.access_token);
+      }
       tokens = await auth<Token>(`/factors/${factor.id}/verify`, "POST", {
         challenge_id: challenge.id, code: totp(factor.secret),
       }, tokens.access_token);

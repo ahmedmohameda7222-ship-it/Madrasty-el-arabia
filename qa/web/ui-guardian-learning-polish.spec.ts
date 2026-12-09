@@ -12,11 +12,12 @@ test.use({
   colorScheme: "light",
 });
 
-test("Parent learning selectors and report dates keep full-size touch targets", async ({ page, context, browserName }) => {
+test("Parent learning selectors and report years keep full-size touch targets", async ({ page, context, browserName }) => {
   test.setTimeout(60_000);
   const school = schoolFixtures();
   try {
     await school.seed();
+    const calendar=await setUpCalendar(school,await school.bearer("admin","admin"));
     const token = await school.bearer("guardian-de", "guardian");
     await context.addCookies([{ name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" }]);
     const stage = process.env.POLISH_CAPTURE_STAGE;
@@ -34,21 +35,16 @@ test("Parent learning selectors and report dates keep full-size touch targets", 
 
     const report = await context.newPage();
     await report.goto("/de/school/more/reports");
-    const date = report.locator('main input[type="date"]').first();
-    await expect(date).toBeVisible();
-    const reportScope = report.getByRole("combobox", { name: "Schülerin oder Schüler" });
-    await expect(reportScope).toBeVisible({ timeout: 20_000 });
+    const year = report.getByLabel("Schuljahr",{exact:true});
+    await expect(year).toBeVisible({timeout:20000});
+    await expect(year).toHaveValue(calendar.year.id);
     if (stage === "before" || stage === "after") {
-      await report.screenshot({ path: `${directory}/learning-report-date-range-${stage}.png`, animations: "disabled" });
+      await report.screenshot({ path: `${directory}/learning-report-school-year-${stage}.png`, animations: "disabled" });
     }
-    const fullName = await reportScope.evaluate(element => (element as HTMLSelectElement).selectedOptions[0].textContent);
-    await expect(reportScope.locator("xpath=following-sibling::*").filter({ hasText: fullName ?? "" })).toBeVisible();
     expect(scopeHeight).toBeGreaterThanOrEqual(44);
-    expect((await date.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await date.fill("2026-11-01");
-    await expect(date).toHaveValue("2026-11-01");
-    const end = report.locator('main input[type="date"]').last();
-    await expect(end).toHaveAttribute("min", "2026-11-01");
+    expect((await year.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(report).toHaveURL(url=>url.searchParams.get("yearId")===calendar.year.id);
+    await expect(report.locator('main input[type="date"]')).toHaveCount(0);
   } finally {
     await school.close();
   }

@@ -226,3 +226,25 @@ test("assessed activity preserves zero and authorized child scope",()=>withResul
   assert.equal(visible.maxScore,10);
   await fixtureApi(school,path,{token:stranger,persona:"guardian",status:404});
 }));
+
+test("guardian school-year reports derive the authorized range on the server",async()=>{
+ const school=schoolFixtures();
+ try{
+  const admin=await school.bearer("admin","admin");
+  const {year,ids}=await setUpCalendar(school,admin);
+  const parent=await school.bearer("guardian-ar","guardian"),stranger=await school.bearer("guardian-other","guardian"),teacher=await school.bearer("teacher","teacher");
+  const path="/academics/reports/students/"+ids.ahmed;
+  const years=(await fixtureApi(school,path+"/years",{token:parent})).payload.data;
+  assert.ok(years.some((y:{id:string;current:boolean})=>y.id===year.id&&y.current));
+  const report=academicReport.parse((await fixtureApi(school,path+"?yearId="+year.id,{token:parent})).payload.data);
+  assert.equal(report.from,clock.startsOn);
+  assert.equal(report.student.id,ids.ahmed);
+  assert.ok(report.enrollments.every(e=>e.yearId===year.id));
+  assert.ok(report.sources.every(e=>e.yearId===year.id));
+  await fixtureApi(school,path+"?yearId="+randomUUID(),{token:parent,status:404});
+  await fixtureApi(school,path+"?yearId="+year.id+"&from="+clock.startsOn,{token:parent,status:400});
+  await fixtureApi(school,path+"/years",{token:stranger,status:404});
+  await fixtureApi(school,path+"?yearId="+year.id,{token:stranger,status:404});
+  await fixtureApi(school,path+"/years",{token:teacher,status:403});
+ }finally{await school.close();}
+});

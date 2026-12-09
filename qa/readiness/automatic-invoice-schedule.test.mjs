@@ -13,3 +13,13 @@ test("automatic invoice schedule is additive and worker checks school-local time
   assert.match(sql, /grant execute on function app\.issue_automatic_monthly_fees\(integer\) to app_delivery_worker/);
   assert.doesNotMatch(sql, /grant execute on function app\.issue_automatic_monthly_fees\(integer\) to app_runtime/);
 });
+
+test("schedule editing offers native time selection and direct invoice-list entry",()=>{
+ const native=readFileSync("apps/android/app/src/main/java/de/madrasty/app/finance/FinanceExtras.kt","utf8");
+ const invoices=readFileSync("apps/android/app/src/main/java/de/madrasty/app/finance/InvoiceDetails.kt","utf8");
+ const web=readFileSync("apps/web/src/features/finance/InvoiceDetails.tsx","utf8");
+ assert.match(native,/rememberTimePickerState/);
+ assert.match(native,/TimePicker\(state/);
+ assert.match(invoices,/onClick=automaticBilling/);
+ assert.match(web,/fee-settings#automatic-invoices/);
+});

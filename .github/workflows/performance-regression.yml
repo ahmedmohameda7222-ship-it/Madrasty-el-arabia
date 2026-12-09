@@ -20,12 +20,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-      - name: Run performance contract regressions
-        run: node --test qa/performance/*.test.mjs qa/readiness/*.test.mjs qa/offline-navigation.test.mjs qa/offline-recovery.test.mjs
       - name: Install pinned dependencies
         run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
+      - name: Run performance contract regressions
+        run: node --test qa/performance/*.test.mjs qa/readiness/*.test.mjs qa/offline-navigation.test.mjs qa/offline-recovery.test.mjs
       - name: Exercise configured browser push permission and offline branches with controlled transport
         run: pnpm exec tsx --tsconfig apps/web/tsconfig.json --test qa/ops/browser-push-client.test.ts
       - name: Parse every tracked QA TypeScript test and harness
