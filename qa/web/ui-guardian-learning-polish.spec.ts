@@ -39,7 +39,7 @@ test("Parent learning selectors and report years keep full-size touch targets", 
 
     const report = await context.newPage();
     await report.goto("/de/school/more/reports");
-    const year = report.getByLabel("Schuljahr",{exact:true});
+    const year = report.getByRole("combobox",{name:"Schuljahr",exact:true});
     await expect(year).toBeVisible({timeout:20000});
     await expect(year).toHaveValue(calendar.year.id);
     if (stage === "before" || stage === "after") {

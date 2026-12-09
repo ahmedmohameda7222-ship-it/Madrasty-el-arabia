@@ -266,7 +266,7 @@
     --card: #fff;
     --inset: #e9e9ee;
     --ink: #151619;
-    --muted: #6d6d75;
+    --muted: #65656d;
     --rule: #d8d8df;
     --primary: #076e61;
     --reference-selected: #deeee9;
@@ -844,3 +844,6 @@
 .reference-assessment-row>svg{width:14px;height:20px;flex:none;color:var(--muted)}
 
 .school-header .header-actions > .account-settings-action svg { width:20px; height:20px; }
+
+/* School-year selection is a full-sized native control. */
+.report-year-select { min-height: 44px; flex: 1; }

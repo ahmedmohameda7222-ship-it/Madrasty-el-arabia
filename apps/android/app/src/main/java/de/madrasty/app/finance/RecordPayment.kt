@@ -2,6 +2,14 @@ package de.madrasty.app.finance
 
 import android.net.Uri
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -78,7 +86,11 @@ private fun SimpleInvoicePayment(model: IdentityViewModel, setup: JSONObject, in
     }
     Text(receiptInvoiceLabel(initial))
     FinanceBalanceCard(stringResource(R.string.fee_balance),financeMoney(outstanding,currency))
-    Field(R.string.receipt_received_amount,amount){amount=it.take(24)}
+    val focus=LocalFocusManager.current
+    OutlinedTextField(amount,{amount=it.take(24)},modifier=Modifier.fillMaxWidth(),
+        label={Text(stringResource(R.string.receipt_received_amount))},singleLine=true,
+        keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal,imeAction=ImeAction.Done),
+        keyboardActions=KeyboardActions(onDone={focus.clearFocus()}))
     val minor=financeMinor(amount,currency,minOf(outstanding,20_000_000_000_000L))
     if(minor==null||minor<=0L)Text(stringResource(R.string.receipt_simple_invalid_amount))
     if(setup.getBoolean("cashEnabled")){

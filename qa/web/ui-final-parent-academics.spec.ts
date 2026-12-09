@@ -192,7 +192,7 @@ test("populated parent academic screens preserve actual results and dated rooms"
         await expect(panel).toContainText("Ausgefallene Tage außerhalb der Summe: "+number.format(data.attendance.cancelled));
       };
       await assertAttendance();
-      const selector=panel.getByLabel("Schuljahr",{exact:true});
+      const selector=panel.getByRole("combobox",{name:"Schuljahr",exact:true});
       await expect(selector).toHaveValue(year.id);
       expect((await selector.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await capture(page,"report-year-de-dark-320");

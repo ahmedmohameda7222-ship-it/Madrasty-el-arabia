@@ -74,7 +74,7 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
     await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/reports"&&url.searchParams.get("returnChild")===id&&url.searchParams.get("child")===id,{timeout:performanceProduction?5_000:20_000});
     await expect(main.getByRole("heading",{name:"Lernbericht",exact:true})).toBeVisible();
     await expect(main.locator(".guardian-inline-scope bdi").first()).toBeVisible();
-    await expect(main.getByLabel("Schuljahr",{exact:true})).toBeVisible();
+    await expect(main.getByRole("combobox",{name:"Schuljahr",exact:true})).toBeVisible();
     const back = page.locator(".school-header-context").getByRole("link", { name: "Zurück zum Kinderprofil", exact: true });
     await expect(back).toBeVisible();
     await expect(back).toHaveAttribute("href",`/de/school/children?child=${id}`);

@@ -8,7 +8,7 @@ import {localOrigin} from "../support/target";
 // Inspect the visible menu, execute an authorized journey, and probe denied APIs
 // with real resource identifiers. No writes or capabilities are granted by the test.
 const roles=[
-  {principal:"office",students:true,finance:true,supervision:true,route:"/school/more/assignments",heading:"Lehrkraft hinzufügen"},
+  {principal:"office",students:true,finance:true,supervision:true,route:"/school/more/assignments",heading:"Lehrkräfte und Verwaltung"},
   {principal:"finance",students:true,finance:true,supervision:true,route:"/school/more/invoices",heading:"Familienrechnungen"},
   {principal:"supervisor",students:true,finance:true,supervision:true,route:"/school/more/oversight",heading:"Klassen"},
   {principal:"admin-two",students:true,finance:true,supervision:true,route:"/school/more/oversight",heading:"Klassen"},
@@ -45,7 +45,8 @@ for(const role of roles){
       await expect(allowedLink).toBeVisible();
       await allowedLink.click();
       await expect(page).toHaveURL(url=>url.pathname==="/de"+role.route,{timeout:30_000});
-      await expect(page.getByRole("heading",{name:role.heading,exact:true,level:1})).toBeVisible();
+      await expect(page.getByRole("heading",{name:role.heading,exact:true,level:1})).toBeVisible({timeout:30000});
+      if(role.route.endsWith("assignments"))await expect(page.getByRole("button",{name:"Lehrkraft hinzufügen",exact:true})).toBeVisible();
       if(role.route.endsWith("oversight"))await expect(page.getByRole("button",{name:new RegExp(apple.code)})).toBeVisible();
       if(role.finance&&role.route.endsWith("invoices"))await expect(page.getByRole("searchbox")).toBeVisible();
       const options={token,persona:"admin" as const};

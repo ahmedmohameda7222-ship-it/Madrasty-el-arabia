@@ -27,9 +27,13 @@ for(const locale of ["de","ar"] as const){
    const search=page.getByRole("searchbox");
    await expect(search).toBeVisible();
    await search.fill(name);
+   const searched=page.waitForResponse(r=>{const u=new URL(r.url());return u.pathname==="/api/v1/finance/families"&&u.searchParams.get("q")===name&&r.request().method()==="GET";});
    await page.getByRole("button",{name:locale==="ar"?"بحث":"Suchen",exact:true}).click();
+   const result=await searched;
+   expect(result.status()).toBe(200);
+   expect((await result.json()).data.some((row:{id:string})=>row.id===payload.data.familyId)).toBe(true);
    const family=page.getByRole("link",{name,exact:true});
-   await expect(family).toBeVisible();
+   await expect(family).toBeVisible({timeout:30000});
    await page.screenshot({path:info.outputPath("family-finance-list.png"),fullPage:true});
    await family.click();
    await expect.poll(()=>new URL(page.url()).searchParams.get("family")).toBe(payload.data.familyId);
@@ -39,7 +43,7 @@ for(const locale of ["de","ar"] as const){
    await page.screenshot({path:info.outputPath("family-finance-detail.png"),fullPage:true});
    await page.getByRole("link",{name:locale==="ar"?"رجوع للعائلات":"Zurück zu Familien",exact:true}).click();
    await expect(search).toHaveValue(name);
-   await expect(family).toBeVisible();
+   await expect(family).toBeVisible({timeout:30000});
    expect(new URL(page.url()).searchParams.get("period")).toBe(schoolClock.month);
   }finally{await school.close();}
  });

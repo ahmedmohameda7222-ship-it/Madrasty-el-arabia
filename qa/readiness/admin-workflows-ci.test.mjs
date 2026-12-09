@@ -46,3 +46,38 @@ test("static regression dependencies are installed before YAML-based assertions"
  const checks=steps.findIndex(s=>s.name==="Run performance contract regressions");
  assert.ok(install>=0&&checks>install);
 });
+
+test("populated report acceptance uses its own seeded fixture and exact candidate",()=>{
+ const job=native.jobs["populated-acceptance"];
+ assert.ok(job.if.includes(branch));
+ assert.match(checkout(job).with.ref,/github\.event\.pull_request\.head\.sha/);
+ const script=job.steps.find(s=>s.name==="Verify isolated and pre-populated academic regression fixtures and week return").run;
+ assert.ok(script.indexOf("qa/academics/results.test.ts")<script.indexOf("ui-final-parent-academics.spec.ts"));
+ const browser=performance.jobs["performance-integration"].steps.find(s=>s.name==="Measure protected APIs and mobile navigation").run;
+ assert.ok(!browser.includes("ui-final-parent-academics.spec.ts"));
+});
+test("parent report year control has an explicit accessible name and full touch target",()=>{
+ const page=readFileSync("apps/web/src/features/academics/AcademicReport.tsx","utf8");
+ const css=readFileSync("apps/web/src/app/native-polish.css","utf8");
+ assert.match(page,/select[^>]*aria-label=\{ar\?"السنة الدراسية":"Schuljahr"\}/);
+ assert.match(css,/\.report-year-select\s*\{[^}]*min-height:\s*44px/);
+});
+test("native reference secondary text retains 4.5:1 contrast on all light surfaces",()=>{
+ const css=readFileSync("apps/web/src/app/native-polish.css","utf8");
+ const body=css.match(/\.school-shell\[data-reference-root="true"\]\[data-platform="ios"\]\s*\{([^}]+)\}/)[1];
+ const col=key=>body.match(new RegExp("--"+key+":\\s*(#[a-f0-9]{6})"))[1];
+ const lum=hex=>hex.slice(1).match(/../g).map(c=>parseInt(c,16)/255).map(c=>c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4).reduce((s,c,i)=>s+c*[.2126,.7152,.0722][i],0);
+ for(const bg of [col("canvas"),col("inset"),"#ffffff"])assert.ok((lum(bg)+.05)/(lum(col("muted"))+.05)>=4.5);
+});
+test("browser MFA enrollment retains the verified synthetic factor for subsequent fixtures",()=>{
+ const spec=readFileSync("qa/web/admin-mfa.spec.ts","utf8");
+ assert.match(spec,/await school\.rememberLocalMfa\("admin-two",/);
+ const fixture=readFileSync("qa/fixtures/school.ts","utf8");
+ assert.match(fixture,/flag:"wx",mode:0o600/);
+});
+test("native receipt amount supports explicit decimal IME completion before confirmation",()=>{
+ const screen=readFileSync("apps/android/app/src/main/java/de/madrasty/app/finance/RecordPayment.kt","utf8");
+ const journey=readFileSync("apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/AuthenticatedJourneyTest.kt","utf8");
+ assert.match(screen,/KeyboardOptions\(keyboardType=KeyboardType.Decimal,imeAction=ImeAction.Done\)/);
+ assert.match(journey,/amount\.performImeAction\(\)/);
+});

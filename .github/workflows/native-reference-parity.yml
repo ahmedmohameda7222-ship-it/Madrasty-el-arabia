@@ -228,12 +228,14 @@ jobs:
 
 
   populated-acceptance:
-    if: github.event_name != 'pull_request' && github.ref != 'refs/heads/fix/notification-reliability-coverage'
+    if: (github.event_name != 'pull_request' && github.ref != 'refs/heads/fix/notification-reliability-coverage') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "24"

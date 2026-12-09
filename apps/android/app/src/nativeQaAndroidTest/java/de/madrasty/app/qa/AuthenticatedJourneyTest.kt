@@ -769,6 +769,8 @@ class AuthenticatedJourneyTest {
             compose.onNode(hasClickAction() and hasText("Zahlung bestätigen",substring=false)).assertIsNotEnabled()
             assertEquals(original,read(invoicePath).getLong("balanceMinor"))
             amount.performScrollTo().performTextReplacement("20.00")
+            amount.performImeAction()
+            compose.waitForIdle()
             click("Zahlung bestätigen")
             waitForText("Beleg erfasst")
             val after=read(invoicePath)

@@ -105,7 +105,7 @@ function GuardianYearChoice({locale,pupil,options,initialYear,legacy,revision,re
  const report=useTimetableRead(selected?`/academics/reports/students/${pupil}?yearId=${selected.id}`:null,academicReport,revision);
  if(!options.length)return <p role="status">{ar?"لا توجد سنة دراسية مسجلة لهذا الطالب.":"Für dieses Kind ist kein Schuljahr eingetragen."}</p>;
  return <section className="reference-report-panel">
-  <label className="reference-report-row">{ar?"السنة الدراسية":"Schuljahr"}<select value={selected?.id??""} onChange={event=>setChoice(event.target.value)}><option value="">{ar?"اختر السنة الدراسية":"Schuljahr auswählen"}</option>{options.map(y=><option key={y.id} value={y.id}>{yearLabel(y,locale)}</option>)}</select></label>
+  <label className="reference-report-row">{ar?"السنة الدراسية":"Schuljahr"}<select className="report-year-select" aria-label={ar?"السنة الدراسية":"Schuljahr"} value={selected?.id??""} onChange={event=>setChoice(event.target.value)}><option value="">{ar?"اختر السنة الدراسية":"Schuljahr auswählen"}</option>{options.map(y=><option key={y.id} value={y.id}>{yearLabel(y,locale)}</option>)}</select></label>
   {selected&&<><h2>{ar?"السنة الدراسية":"Schuljahr"} {yearLabel(selected,locale)}</h2><button className="plain-button" onClick={refresh}>{copy[locale].refresh}</button>
    <TimetableRead result={report} locale={locale}>{value=><ReportBody locale={locale} value={value} guardian yearId={selected.id}/>}</TimetableRead></>}
  </section>;

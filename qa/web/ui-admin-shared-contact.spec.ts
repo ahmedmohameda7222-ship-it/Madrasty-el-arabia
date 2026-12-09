@@ -24,7 +24,7 @@ test("admin school sender is default and private conversation is explicitly sele
   await page.getByRole("button",{name:"Erstellen",exact:true}).click();
   await page.getByRole("link",{name:"Neue Nachricht",exact:true}).click();
   // Search may be mode-filtered by the directory, select all before searching.
-  await page.goto("/de/directory");
+  await expect(page).toHaveURL(url=>url.pathname==="/de/directory",{timeout:30000});
   const search=page.getByRole("searchbox");
   await expect(search).toBeVisible();
   await page.getByRole("button",{name:"Alle Personen",exact:true}).click();

@@ -67,7 +67,7 @@ test("the desktop administrator can reach calendar and finances from the adminis
     const nav=page.locator(".school-nav");
     await nav.locator('a[href="/de/school/home"]').click();
     await expect(page).toHaveURL("/de/school/home");
-    const more=nav.getByRole("link",{name:"Mehr",exact:true});
+    const more=nav.getByRole("link",{name:"Admin",exact:true});
     await expect(more).toHaveAttribute("href","/de/school/more");
     await more.click();
     await expect(page).toHaveURL("/de/school/more");
