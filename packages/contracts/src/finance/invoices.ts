@@ -30,13 +30,16 @@ export const billingPupilQuery=pageQuerySchema.extend({
 export const invoiceKind=z.enum(["monthly","manual"]);
 const selection={period:billingMonth,classId:id.optional(),dueDate:schoolDateSchema.optional()};
 export const invoicePreviewInput=z.discriminatedUnion("kind",[
-  z.object({...selection,kind:z.literal("monthly"),studentIds:id.array().min(1).max(1000).optional()}).strict(),
+  z.object({...selection,kind:z.literal("monthly"),studentIds:id.array().min(1).max(1000).optional(),customLineItems:invoiceLines.optional()}).strict(),
   z.object({...selection,kind:z.literal("manual"),studentIds:z.tuple([id]),chargeSourceId:id,lineItems:invoiceLines}).strict(),
-]).refine((value)=>!value.studentIds||new Set(value.studentIds).size===value.studentIds.length,{path:["studentIds"]});
+]).refine((value)=>!value.studentIds||new Set(value.studentIds).size===value.studentIds.length,{path:["studentIds"]})
+  .refine(value=>value.kind!=="monthly"||!value.customLineItems||(value.studentIds?.length===1&&!value.classId&&!!value.dueDate),{path:["customLineItems"]});
 export const previewOutcome=z.enum([
   "ready","existing","stopped","not_enrolled","payer_missing","payer_inactive","bank_missing","tariff_missing","currency_mismatch","monthly_charge",
 ]);
+export const invoicePricingSource=z.enum(["tariff","custom_monthly","manual"]);
 export const invoicePreviewRow=z.object({
+  pricingSource:invoicePricingSource.optional(),
   studentId:id,studentNumber:z.string(),studentName:z.string(),payerId:id.nullable(),payerName:z.string().nullable(),
   bankVersionId:id.nullable(),tariffId:id.nullable(),currency:currency.nullable(),dueDate:schoolDateSchema.nullable(),
   lines:feeLine.array(),totalMinor:count,reference:z.string().nullable(),existingId:id.nullable(),outcome:previewOutcome,
@@ -51,9 +54,10 @@ export const invoiceBatch=z.object({
 });
 export const invoiceState=z.enum(["unpaid","partial","paid","cancelled"]);
 export const invoiceQuery=pageQuerySchema.extend({
-  period:billingMonth.optional(),studentId:id.optional(),payerInvoice:id.optional(),state:z.union([invoiceState,z.literal("open")]).optional(),q:z.string().trim().max(100).optional(),
+  period:billingMonth.optional(),studentId:id.optional(),familyId:z.union([id,z.literal("unassigned")]).optional(),payerInvoice:id.optional(),state:z.union([invoiceState,z.literal("open")]).optional(),q:z.string().trim().max(100).optional(),
 });
 export const invoiceSummary=z.object({
+  pricingSource:invoicePricingSource.optional(),
   id,invoiceNumber:z.string(),studentId:id,studentNumber:z.string(),studentName:z.string(),payerName:z.string(),
   period:billingMonth,kind:invoiceKind,dueDate:schoolDateSchema,currency,totalMinor:count,
   allocatedMinor:count,balanceMinor:count,state:invoiceState,issuedAt:z.iso.datetime(),cancelledAt:z.iso.datetime().nullable(),

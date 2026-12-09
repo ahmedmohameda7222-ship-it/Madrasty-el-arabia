@@ -452,6 +452,7 @@
     <string name="fee_edit">Bearbeitung fortsetzen</string>
     <string name="fee_confirm">Ausstellung bestätigen</string>
     <string name="fee_monthly">Monatsgebühr</string>
+    <string name="fee_custom_monthly">Individuelle Monatsgebühr</string>
     <string name="fee_manual">Zusatzgebühr</string>
     <string name="fee_classes">Klassen</string>
     <string name="fee_all_classes">Alle Klassen</string>
@@ -704,4 +705,25 @@
     <string name="admin_membership_empty">Keine passenden Konten</string>
     <string name="admin_membership_fixed">Alle Admins erhalten die operativen Berechtigungen und beide offiziellen Postfächer. Nur der Hauptadmin verwaltet Admin-Rollen.</string>
     <string name="admin_membership_save">Admin-Rolle speichern</string>
+    <string name="family_finance">Familienrechnungen</string>
+    <string name="family_finance_all">Alle Rechnungen</string>
+    <string name="family_finance_open">Offene Rechnungen</string>
+    <string name="family_finance_automatic">Automatische Monatsrechnungen</string>
+    <string name="family_finance_search">Familie, Schüler oder Erziehungsberechtigte suchen</string>
+    <string name="family_finance_find">Suchen</string>
+    <string name="family_finance_children">%1$d Schüler</string>
+    <string name="family_finance_inactive">Inaktiv</string>
+    <string name="family_finance_stopped">Gebühren ausgesetzt</string>
+    <string name="family_finance_enrolled">Eingeschrieben</string>
+    <string name="family_finance_unenrolled">Ohne Einschreibung</string>
+    <string name="family_finance_payer">Zahlungspflichtig: %1$s</string>
+    <string name="family_finance_missing">Nicht festgelegt oder nicht verfügbar</string>
+    <string name="family_finance_guardians">Bestätigte Erziehungsberechtigte: %1$s</string>
+    <string name="family_finance_set_payer">Zahlungspflichtige festlegen</string>
+    <string name="family_finance_child_invoices">Rechnungen des Schülers</string>
+    <string name="family_finance_first">Erste Seite</string>
+    <string name="family_finance_unassigned">Nicht zugeordnete Schüler</string>
+    <string name="family_finance_empty">Keine Rechnungen in diesem Zeitraum</string>
+    <string name="family_finance_total">Ausgestellt: %1$s · Bezahlt: %2$s</string>
+    <string name="family_finance_balance">Offen: %1$s · %2$d Rechnungen</string>
 </resources>

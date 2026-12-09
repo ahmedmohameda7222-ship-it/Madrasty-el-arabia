@@ -33,14 +33,14 @@ import java.util.UUID
 @Composable
 internal fun IssueInvoices(
     model: IdentityViewModel, initialStudent: String?, configureBank: (() -> Unit)?, feeSettings: (String?) -> Unit,
-    invoice: (String?, String?) -> Unit, close: () -> Unit,
+    invoice: (String?, String?) -> Unit, close: () -> Unit, initialPeriod:String?=null, initialCustom:Boolean=false,
 ) {
-    val context = academicRead("/finance/billing-options", 0) { model.financeObject(it) }
+    val context = academicRead("/finance/billing-options"+(initialPeriod?.let{"?period=$it"}?:""), 0) { model.financeObject(it) }
     FinancePage(R.string.fee_issue, close) {
         TextButton(onClick = { feeSettings(null) }) { Text(stringResource(R.string.fee_settings)) }
         TextButton(onClick = { invoice(null, null) }) { Text(stringResource(R.string.fee_invoices)) }
         AsyncSurface(context) { settings ->
-            InvoiceIssueForm(model, settings, initialStudent, configureBank, feeSettings, invoice)
+            InvoiceIssueForm(model, settings, initialStudent, configureBank, feeSettings, invoice,initialCustom)
         }
     }
 }
@@ -48,11 +48,13 @@ internal fun IssueInvoices(
 @Composable
 private fun InvoiceIssueForm(
     model: IdentityViewModel, initial: JSONObject, initialStudent: String?, configureBank: (() -> Unit)?,
-    feeSettings: (String?) -> Unit, invoice: (String?, String?) -> Unit,
+    feeSettings: (String?) -> Unit, invoice: (String?, String?) -> Unit, initialCustom:Boolean,
 ) {
     val firstMonth = initial.getString("period")
     var month by remember(firstMonth) { mutableStateOf(firstMonth) }
     var manual by remember { mutableStateOf(false) }
+    var customMonthly by remember { mutableStateOf(initialCustom) }
+    val customAmount = manual || customMonthly
     var explicit by remember(initialStudent) { mutableStateOf(true) }
     var missing by remember { mutableStateOf(false) }
     var selected by remember(initialStudent) { mutableStateOf(listOfNotNull(initialStudent)) }
@@ -87,10 +89,6 @@ private fun InvoiceIssueForm(
                 val result = model.schoolCommand(attempts, "/finance/invoice-batches", "POST", input)
                 receipt = prepared.getString("period") to result
                 preview = null
-                if (manual) {
-                    source = null
-                    lines = listOf(DraftFeeLine())
-                }
                 refresh++
             } catch (error: HttpFailure) {
                 if (error.status != 409) throw error
@@ -106,11 +104,12 @@ private fun InvoiceIssueForm(
         classId = null
         preview = null
     }
-    Row {
-        FilterChip(!manual, { manual = false; explicit = true; selected = listOfNotNull(initialStudent) }, label = {
+    FlowRow {
+        FilterChip(!customAmount, { manual = false; customMonthly = false; explicit = true; classId = null; selected = listOfNotNull(initialStudent) }, label = {
             Text(stringResource(R.string.fee_monthly))
         })
-        FilterChip(manual, { manual = true; explicit = true; selected = listOfNotNull(initialStudent) }, label = {
+        FilterChip(customMonthly, { manual = false; customMonthly = true; explicit = true; classId = null; missing = false; selected = listOfNotNull(initialStudent) }, label = { Text(stringResource(R.string.fee_custom_monthly)) })
+        FilterChip(manual, { manual = true; customMonthly = false; explicit = true; classId = null; missing = false; selected = listOfNotNull(initialStudent) }, label = {
             Text(stringResource(R.string.fee_manual))
         })
     }
@@ -122,16 +121,16 @@ private fun InvoiceIssueForm(
             Text(stringResource(R.string.finance_bank_empty))
             configureBank?.let { TextButton(onClick = it) { Text(stringResource(R.string.finance_bank)) } }
         }
-        if (!manual) FlowRow {
+        if (!customAmount) FlowRow {
             FilterChip(explicit, { explicit = true; classId = null }, label = { Text(stringResource(R.string.fee_pick_pupils)) })
             FilterChip(!explicit, { explicit = false }, label = { Text(stringResource(R.string.fee_classes)) })
         }
         if (!explicit) InvoiceClassFilter(settings.financeRows("classes"), classId) { classId = it }
         if (explicit) {
-            if (!manual) FilterChip(missing, { missing = !missing }, label = { Text(stringResource(R.string.fee_missing)) })
+            if (!customAmount) FilterChip(missing, { missing = !missing }, label = { Text(stringResource(R.string.fee_missing)) })
             Text(stringResource(R.string.fee_selected, selected.size))
             if (selected.isNotEmpty()) TextButton(onClick = { selected = emptyList() }) { Text(stringResource(R.string.clear_filter)) }
-            PupilFinancePicker(model, month, classId, !manual && missing, refresh) { pupil ->
+            PupilFinancePicker(model, month, classId, !customAmount && missing, refresh) { pupil ->
                 val id = pupil.getString("id")
                 FilterChip(id in selected, {
                     selected = when {
@@ -142,15 +141,16 @@ private fun InvoiceIssueForm(
             }
         }
         val currency = settings.string("currency")
-        if (manual) FeeLineFields(lines, { lines = it }, currency)
-        val manualLines = if (manual) feeLineInput(lines, currency) else null
-        val ready = (!explicit || selected.isNotEmpty()) && (!manual || selected.size == 1 && manualLines != null) &&
-            (dueDate.isEmpty() || (validFinanceDate(dueDate) && dueDate >= "$month-01"))
-        Submit(ready, if (explicit) R.string.fee_confirm else R.string.fee_preview, success = null) {
+        if (customAmount) FeeLineFields(lines, { lines = it }, currency)
+        val manualLines = if (customAmount) feeLineInput(lines, currency) else null
+        val ready = (!explicit || selected.isNotEmpty()) && (!customAmount || selected.size == 1 && manualLines != null && validFinanceDate(dueDate)) &&
+            (dueDate.isEmpty() || (validFinanceDate(dueDate) && (customAmount || dueDate >= "$month-01")))
+        Submit(ready, if (explicit && !customAmount) R.string.fee_confirm else R.string.fee_preview, success = null) {
             val input = JSONObject().put("period", month).put("kind", if (manual) "manual" else "monthly")
-            classId?.let { input.put("classId", it) }
+            if (!customAmount) classId?.let { input.put("classId", it) }
             if (dueDate.isNotEmpty()) input.put("dueDate", dueDate)
             if (explicit) input.put("studentIds", JSONArray(selected))
+            if (customMonthly) input.put("customLineItems", manualLines)
             if (manual) {
                 val id = source ?: UUID.randomUUID().toString().also { source = it }
                 input.put("chargeSourceId", id).put("lineItems", manualLines)
@@ -159,15 +159,11 @@ private fun InvoiceIssueForm(
             receipt = null
             val calculated = model.financeObject("/finance/invoice-previews", input)
             preview = calculated
-            if (explicit && calculated.financeRows("rows").singleOrNull()?.getString("outcome") == "ready") {
+            if (!customAmount && explicit && calculated.financeRows("rows").singleOrNull()?.getString("outcome") == "ready") {
                 val confirm = JSONObject().put("previewId", calculated.getString("previewId")).put("revision", calculated.getInt("revision"))
                 val result = model.schoolCommand(attempts, "/finance/invoice-batches", "POST", confirm)
                 receipt = calculated.getString("period") to result
                 preview = null
-                if (manual) {
-                    source = null
-                    lines = listOf(DraftFeeLine())
-                }
                 refresh++
             }
         }

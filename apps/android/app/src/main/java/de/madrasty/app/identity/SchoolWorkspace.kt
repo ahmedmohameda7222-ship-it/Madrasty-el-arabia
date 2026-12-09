@@ -67,6 +67,7 @@ import de.madrasty.app.finance.BankSettings
 import de.madrasty.app.finance.FeeSettings
 import de.madrasty.app.finance.IssueInvoices
 import de.madrasty.app.finance.InvoiceDetails
+import de.madrasty.app.finance.FamilyFinanceScreen
 import de.madrasty.app.finance.RecordPayment
 import de.madrasty.app.finance.Reconciliation
 import de.madrasty.app.finance.ReceiptDetails
@@ -129,8 +130,8 @@ internal sealed interface WorkspacePage {
     data object MessageReports : WorkspacePage
     data object Bank : WorkspacePage
     data class FeeSettings(val student: String? = null) : WorkspacePage
-    data class IssueInvoices(val student: String? = null) : WorkspacePage
-    data class Invoices(val id: String? = null, val student: String? = null, val period: String? = null,val status:String="") : WorkspacePage
+    data class IssueInvoices(val student: String? = null,val period:String?=null,val family:String?=null,val custom:Boolean=false) : WorkspacePage
+    data class Invoices(val id: String? = null, val student: String? = null, val period: String? = null,val status:String="",val family:String?=null,val all:Boolean=false) : WorkspacePage
     data class Payment(val invoice: String? = null) : WorkspacePage
     data class Receipts(val id: String? = null, val state: String? = null) : WorkspacePage
     data class FinanceReport(val student: String? = null,val period:String?=null) : WorkspacePage
@@ -444,12 +445,20 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         is WorkspacePage.FeeSettings -> FeeSettings(model,page.student,state::back,if(rights.bank)({state.open(WorkspacePage.Bank)})else null)
         is WorkspacePage.IssueInvoices -> IssueInvoices(model,page.student,
             if(rights.bank) ({state.open(WorkspacePage.Bank)}) else null,
-            {state.open(WorkspacePage.FeeSettings(it))}, {id,period->state.open(WorkspacePage.Invoices(id,period=period))},state::back)
-        is WorkspacePage.Invoices -> InvoiceDetails(model,page.id,page.student,page.period,
+            {state.open(WorkspacePage.FeeSettings(it))}, {id,period->state.open(WorkspacePage.Invoices(id,period=period,family=page.family,all=page.family==null))},state::back,page.period,page.custom)
+        is WorkspacePage.Invoices -> if(rights.persona==Persona.Admin&&page.id==null&&page.student==null&&!page.all&&page.status.isEmpty()){
+            FamilyFinanceScreen(model,page.family,page.period,state::back,
+                {family,period->state.open(WorkspacePage.Invoices(period=period,family=family))},
+                {family,period,status->state.open(WorkspacePage.Invoices(period=period,status=status,family=family,all=true))},
+                {family,student,period->state.open(WorkspacePage.Invoices(student=student,period=period,family=family,all=true))},
+                if(rights.billing)({student->state.open(WorkspacePage.FeeSettings(student))})else null,
+                if(rights.billing)({student,period->state.open(WorkspacePage.IssueInvoices(student,period,page.family,true))})else null,
+                if(rights.billing)({state.open(WorkspacePage.FeeSettings())})else null)
+        }else InvoiceDetails(model,page.id,page.student,page.period,
             {state.open(WorkspacePage.Invoices(id=it))},state::openThread,
             {state.open(WorkspacePage.Receipts(id=it))},
             if(rights.posting) ({id->state.open(WorkspacePage.Payment(id))}) else null,state::back,if(rights.billing)({state.open(WorkspacePage.IssueInvoices(page.student))})else null,if(rights.persona==Persona.Guardian)({student,period->state.replace(WorkspacePage.FinanceReport(student,period))})else null,
-            initialState=page.status,openFromList=if(rights.persona==Persona.Guardian)({id,student,period,status->state.replace(WorkspacePage.Invoices(student=student,period=period,status=status));state.open(WorkspacePage.Invoices(id=id))})else null)
+            initialState=page.status,family=page.family,openFromList=if(rights.persona==Persona.Guardian)({id,student,period,status->state.replace(WorkspacePage.Invoices(student=student,period=period,status=status));state.open(WorkspacePage.Invoices(id=id))})else null)
         is WorkspacePage.Payment -> RecordPayment(model,page.invoice,{state.open(WorkspacePage.Receipts(id=it))},
             {state.open(WorkspacePage.Receipts())},state::back)
         is WorkspacePage.Receipts -> if(page.id!=null)ReceiptDetails(model,page.id,

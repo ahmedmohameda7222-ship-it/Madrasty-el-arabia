@@ -52,7 +52,7 @@ function SettingsForm({locale,options,student}:{locale:Locale;options:Billing;st
       <button className="plain-button" type="button" aria-label={text.payer} aria-pressed={tab==="payer"} onClick={()=>setTab("payer")}>{locale==="ar"?"مسؤول السداد":"Zahler"}</button>
     </div>
     {tab==="tariffs"?<>
-      <AutomaticBilling locale={locale}/>
+      <section id="automatic-invoices"><AutomaticBilling locale={locale}/></section>
       <h2>{locale==="ar"?"الاشتراك الشهري":"Monatsbeitrag"}</h2>
       {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
       <form className="auth-form" onSubmit={save} noValidate>

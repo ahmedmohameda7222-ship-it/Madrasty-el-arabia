@@ -19,18 +19,18 @@ type Options=ReturnType<typeof billingOptions.parse>;
 type Receipt=ReturnType<typeof invoiceBatch.parse>;
 type Plan={key:string;preview?:InvoicePreview;error?:string};
 
-export function IssueInvoices({locale,initialStudent,mayConfigureBank,initialPeriod}:{locale:Locale;initialStudent?:string;mayConfigureBank:boolean;initialPeriod?:string}){
+export function IssueInvoices({locale,initialStudent,mayConfigureBank,initialPeriod,initialFamily,initialKind}:{locale:Locale;initialStudent?:string;mayConfigureBank:boolean;initialPeriod?:string;initialFamily?:string;initialKind?:"custom_monthly"}){
   const setup=useTimetableRead(initialPeriod?`/finance/billing-options?period=${initialPeriod}`:"/finance/billing-options",billingOptions);
   return <section className={`${css.workspace} ${css.narrowForm} auth-form`}>
     <h1>{locale==="ar"?"إنشاء فاتورة":"Rechnung erstellen"}</h1>
-    <TimetableRead locale={locale} result={setup}>{options=><InvoiceIssuer locale={locale} initial={options} preferred={initialStudent} mayConfigureBank={mayConfigureBank}/>}</TimetableRead>
+    <TimetableRead locale={locale} result={setup}>{options=><InvoiceIssuer locale={locale} initial={options} preferred={initialStudent} mayConfigureBank={mayConfigureBank} family={initialFamily} initialKind={initialKind}/>}</TimetableRead>
   </section>;
 }
 
-function InvoiceIssuer({locale,initial,preferred,mayConfigureBank}:{locale:Locale;initial:Options;preferred?:string;mayConfigureBank:boolean}){
+function InvoiceIssuer({locale,initial,preferred,mayConfigureBank,family,initialKind}:{locale:Locale;initial:Options;preferred?:string;mayConfigureBank:boolean;family?:string;initialKind?:"custom_monthly"}){
   const ar=locale==="ar",t=billingCopy[locale],{persona}=useAccountScope(),command=useSchoolCommand(persona),root=`/${locale}/school/more`;
   const [scope,setScope]=useState<"student"|"class"|"school">("student");
-  const [kind,setKind]=useState<"monthly"|"manual">("monthly");
+  const [kind,setKind]=useState<"monthly"|"custom_monthly"|"manual">(initialKind??"monthly");
   const [period,setPeriod]=useState(initial.period),[classId,setClass]=useState(""),[dueDate,setDueDate]=useState("");
   const [picked,setPicked]=useState<Student>(),[studentId,setStudentId]=useState(preferred??""),[query,setQuery]=useState(""),[choosing,setChoosing]=useState(!preferred);
   const [lines,setLines]=useState([emptyFeeLine()]),[manualKey,setManualKey]=useState(()=>crypto.randomUUID());
@@ -38,16 +38,18 @@ function InvoiceIssuer({locale,initial,preferred,mayConfigureBank}:{locale:Local
   const [busy,setBusy]=useState(false),[error,setError]=useState(""),[attempted,setAttempted]=useState(false);
   const [receipt,setReceipt]=useState<Receipt>();
   const locked=useRef(false);
+  const invoiceReturn=`${root}/invoices?period=${period}${family?"&family="+family:"&view=all"}`;
   const month=billingMonth.safeParse(period);
   const options=useTimetableRead(month.success&&period!==initial.period?`/finance/billing-options?period=${period}`:null,billingOptions,refresh);
   const current=period===initial.period?initial:options.value?.data;
   const students=useAcademicPage(month.success&&scope==="student"&&choosing?`/finance/pupils?limit=30&period=${period}&missing=false&q=${encodeURIComponent(query.trim())}`:null,pupils,refresh);
   const dateOK=!dueDate||schoolDateSchema.safeParse(dueDate).success;
   const validTarget=scope==="student"?!!studentId:scope==="class"?!!classId:true;
-  const dueOK=dateOK&&(!dueDate||dueDate.startsWith(period+"-"));
+  const dueOK=dateOK&&(kind==="monthly"?!dueDate||dueDate.startsWith(period+"-"):!!dueDate);
   const common={period,dueDate:dueDate||undefined,classId:scope==="class"?classId:undefined};
   const proposed=invoicePreviewInput.safeParse(kind==="monthly"?{...common,kind,studentIds:scope==="student"?[studentId]:undefined}:
-    {...common,kind,studentIds:[studentId],chargeSourceId:manualKey,lineItems:formatFeeLines(lines,current?.currency??null)});
+    kind==="custom_monthly"?{period,dueDate:dueDate||undefined,kind:"monthly",studentIds:[studentId],customLineItems:formatFeeLines(lines,current?.currency??null)}:
+    {period,dueDate:dueDate||undefined,kind:"manual",studentIds:[studentId],chargeSourceId:manualKey,lineItems:formatFeeLines(lines,current?.currency??null)});
   const key=month.success&&dueOK&&validTarget&&proposed.success?JSON.stringify(proposed.data):"";
   useEffect(()=>{
     if(!key||receipt||fixing)return;
@@ -88,14 +90,14 @@ function InvoiceIssuer({locale,initial,preferred,mayConfigureBank}:{locale:Local
     {receipt.skipped.map(item=><p key={item.studentId}>{preview?.rows.find(row=>row.studentId===item.studentId)?.studentName??""} · {t[item.reason]}</p>)}
     <Link className="primary-button" href={receipt.issuedIds.length===1?`${root}/invoices?invoice=${receipt.issuedIds[0]}&period=${period}`:`${root}/invoices?period=${period}`}>{receipt.issuedIds.length===1?t.open:t.invoices}</Link>
     <button className="plain-button" onClick={reset}>{ar?"إنشاء فاتورة أخرى":"Weitere Rechnung erstellen"}</button>
-    <Link className="plain-button" href={`${root}/invoices?period=${period}`}>{ar?"تم":"Fertig"}</Link>
+    <Link className="plain-button" href={invoiceReturn}>{ar?"تم":"Fertig"}</Link>
   </div>;
   return <div className="auth-form">
-    <Link className="plain-button" href={`${root}/invoices?period=${period}`}>{ar?"رجوع للفواتير":"Zurück zu Rechnungen"}</Link>
+    <Link className="plain-button" href={invoiceReturn}>{ar?"رجوع للفواتير":"Zurück zu Rechnungen"}</Link>
     <form className="auth-form" noValidate onSubmit={issue}>
       <fieldset className="auth-form" disabled={busy||!!fixing}>
-        <label>{ar?"نوع الفاتورة":"Rechnungsart"}<select value={kind} onChange={e=>{invalidate();const next=e.target.value==="manual"?"manual":"monthly";setKind(next);if(next==="manual")setScope("student");}}>
-          <option value="monthly">{t.monthly}</option><option value="manual">{t.manual}</option>
+        <label>{ar?"نوع الفاتورة":"Rechnungsart"}<select value={kind} onChange={e=>{invalidate();const next=e.target.value as typeof kind;setKind(next);if(next!=="monthly")setScope("student");}}>
+          <option value="monthly">{t.monthly}</option><option value="custom_monthly">{ar?"رسوم شهرية بمبلغ مخصص":"Individuelle Monatsgebühr"}</option><option value="manual">{t.manual}</option>
         </select></label>
         {kind==="monthly"&&<label>{ar?"لمن؟":"Für wen?"}<select value={scope} onChange={e=>{invalidate();setScope(e.target.value as typeof scope);}}>
           <option value="student">{ar?"طالب":"Ein Schüler"}</option><option value="class">{ar?"فصل":"Eine Klasse"}</option><option value="school">{ar?"المدرسة كلها":"Alle Schüler"}</option>
@@ -110,10 +112,10 @@ function InvoiceIssuer({locale,initial,preferred,mayConfigureBank}:{locale:Local
           </>}
         </div>}
         <FinanceDateField locale={locale} label={t.period} type="month" value={period} required onChange={e=>{invalidate();setPeriod(e.target.value);setDueDate("");}} aria-invalid={attempted&&!month.success}/>
-        <details className={css.disclosure}><summary>{ar?"تاريخ الاستحقاق (اختياري)":"Fälligkeit ändern (optional)"}</summary><FinanceDateField locale={locale} label={t.due} type="date" value={dueDate} onChange={e=>{invalidate();setDueDate(e.target.value);}} aria-invalid={attempted&&!dueOK}/></details>
-        {kind==="manual"&&<FeeLinesEditor locale={locale} lines={lines} update={next=>{invalidate();setLines(next);}} currency={current?.currency??null} busy={busy}/>}
+        {kind==="monthly"?<details className={css.disclosure}><summary>{ar?"تاريخ الاستحقاق (اختياري)":"Fälligkeit ändern (optional)"}</summary><FinanceDateField locale={locale} label={t.due} type="date" value={dueDate} onChange={e=>{invalidate();setDueDate(e.target.value);}} aria-invalid={attempted&&!dueOK}/></details>:<FinanceDateField locale={locale} label={t.due} type="date" required value={dueDate} onChange={e=>{invalidate();setDueDate(e.target.value);}} aria-invalid={attempted&&!dueOK}/>}
+        {kind!=="monthly"&&<FeeLinesEditor locale={locale} lines={lines} update={next=>{invalidate();setLines(next);}} currency={current?.currency??null} busy={busy}/>}
       </fieldset>
-      {!key&&<p role={attempted?"alert":"status"}>{!month.success?(ar?"اختر شهرًا صحيحًا.":"Wähle einen gültigen Monat."):!validTarget?(scope==="class"?(ar?"اختر الفصل.":"Wähle eine Klasse."):(ar?"اختر الطالب.":"Wähle einen Schüler.")):!dueOK?(ar?"اختر تاريخ استحقاق داخل الشهر المحدد.":"Wähle ein Fälligkeitsdatum im gewählten Monat."):(ar?"أكمل وصف الرسوم والمبلغ.":"Ergänze Beschreibung und gültigen Betrag.")}</p>}
+      {!key&&<p role={attempted?"alert":"status"}>{!month.success?(ar?"اختر شهرًا صحيحًا.":"Wähle einen gültigen Monat."):!validTarget?(scope==="class"?(ar?"اختر الفصل.":"Wähle eine Klasse."):(ar?"اختر الطالب.":"Wähle einen Schüler.")):!dueOK?(ar?"اختر تاريخ استحقاق صحيحًا.":"Wähle ein gültiges Fälligkeitsdatum."):(ar?"أكمل وصف الرسوم والمبلغ.":"Ergänze Beschreibung und gültigen Betrag.")}</p>}
       {key&&!preview&&!(plan?.key===key&&plan.error)&&<p role="status">{ar?"جاري حساب الفواتير…":"Rechnungen werden berechnet…"}</p>}
       {key&&plan?.key===key&&plan.error&&<div role="alert"><p>{plan.error}</p><button className="plain-button" type="button" onClick={()=>{setPlan(undefined);setRefresh(n=>n+1);}}>{ar?"إعادة المحاولة":"Erneut versuchen"}</button></div>}
       {preview&&<div className={css.panel}>

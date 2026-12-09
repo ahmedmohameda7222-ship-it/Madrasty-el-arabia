@@ -452,6 +452,7 @@
     <string name="fee_edit">رجوع للتعديل</string>
     <string name="fee_confirm">اعتماد الإصدار</string>
     <string name="fee_monthly">رسوم شهرية</string>
+    <string name="fee_custom_monthly">رسوم شهرية بمبلغ مخصص</string>
     <string name="fee_manual">رسوم إضافية</string>
     <string name="fee_classes">الفصول</string>
     <string name="fee_all_classes">كل الفصول</string>
@@ -704,4 +705,25 @@
     <string name="admin_membership_empty">لا توجد حسابات مطابقة</string>
     <string name="admin_membership_fixed">كل صلاحيات الإدارة التشغيلية والصندوقان الرسميان متاحان تلقائيًا. إدارة أدوار Admin للمدير الرئيسي فقط.</string>
     <string name="admin_membership_save">حفظ دور الإدارة</string>
+    <string name="family_finance">فواتير العائلات</string>
+    <string name="family_finance_all">كل الفواتير</string>
+    <string name="family_finance_open">الفواتير المستحقة</string>
+    <string name="family_finance_automatic">الفواتير الشهرية التلقائية</string>
+    <string name="family_finance_search">بحث باسم العائلة أو الطالب أو ولي الأمر</string>
+    <string name="family_finance_find">بحث</string>
+    <string name="family_finance_children">%1$d طلاب</string>
+    <string name="family_finance_inactive">غير نشط</string>
+    <string name="family_finance_stopped">الرسوم متوقفة</string>
+    <string name="family_finance_enrolled">مسجل</string>
+    <string name="family_finance_unenrolled">بدون تسجيل دراسي</string>
+    <string name="family_finance_payer">مسؤول الدفع: %1$s</string>
+    <string name="family_finance_missing">غير محدد أو غير متاح</string>
+    <string name="family_finance_guardians">أولياء الأمور المعتمدون: %1$s</string>
+    <string name="family_finance_set_payer">تحديد مسؤول الدفع</string>
+    <string name="family_finance_child_invoices">فواتير الطالب</string>
+    <string name="family_finance_first">الصفحة الأولى</string>
+    <string name="family_finance_unassigned">طلاب بدون مجموعة عائلية</string>
+    <string name="family_finance_empty">لا توجد فواتير لهذه الفترة</string>
+    <string name="family_finance_total">إجمالي الفواتير: %1$s · المدفوع: %2$s</string>
+    <string name="family_finance_balance">المستحق: %1$s · %2$d فاتورة</string>
 </resources>
