@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { spawnSync } from "node:child_process";
 import { parse } from "yaml";
 
 const branch = "feat/admin-family-finance-contact-workflows";
@@ -111,4 +112,15 @@ test("admin workflows upgrade starts at exact PR42 baseline and snapshots popula
   assert.match(runner, /9c98839be2498774dc1eba30442aa1c37c65c34b/);
   assert.match(runner, /admin-workflows-upgrade-snapshot.sql/);
   assert.match(runner, /admin-workflows-upgrade-verify.sql/);
+});
+
+test("upgrade mode selects the old notification or exact PR42 baseline", () => {
+  const script=readFileSync("qa/ops/notification-upgrade.sh","utf8");
+  const mode=script.slice(script.indexOf("baseline="),script.indexOf('root="'));
+  for(const [args,wanted] of [[[],"87bd03b43eea029c67f1f4abe7ef3766244c02e5"],[["--admin-workflows"],"9c98839be2498774dc1eba30442aa1c37c65c34b"]]){
+    const result=spawnSync("bash",["-ec",mode+'printf "%s" "$baseline"',"upgrade-mode",...args],{encoding:"utf8"});
+    assert.equal(result.status,0,result.stderr);
+    assert.equal(result.stdout,wanted);
+  }
+  assert.notEqual(spawnSync("bash",["-ec",mode,"upgrade-mode","--unknown"]).status,0);
 });

@@ -5,7 +5,7 @@ set -euo pipefail
    "${RUNNER_OS:-}" == Linux && "${LOCALAPPDATA:-}" == "${RUNNER_TEMP:-}" &&
    -n "${RUNNER_TEMP:-}" ]] || { echo "Refusing non-disposable notification upgrade"; exit 1; }
 baseline=87bd03b43eea029c67f1f4abe7ef3766244c02e5
-mode="\${1:-}"
+mode="${1:-}"
 [[ -z "$mode" || "$mode" == --admin-workflows ]] || exit 1
 if [[ "$mode" == --admin-workflows ]]; then
   baseline=9c98839be2498774dc1eba30442aa1c37c65c34b
