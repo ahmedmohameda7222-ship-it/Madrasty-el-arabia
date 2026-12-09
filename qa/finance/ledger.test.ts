@@ -328,7 +328,17 @@ test("issued fees, payer privacy and checked receipts affect one child and prese
       await send(`/finance/children/${ids.other}/payer`,"other-payer",{guardianId:otherPayer.id,effectiveFromMonth:clock.month,revision:otherProfile.revision},"PUT",200);
     }
     const config=(await fixtureApi(school,"/finance/automatic-billing",{token:finance})).payload.data;
-    const enabled=await send("/finance/automatic-billing","enable-auto",{enabled:true,startMonth:clock.month,revision:config.revision},"PUT",200);
+    const scheduled=await send("/finance/automatic-billing","set-auto-schedule",{enabled:false,startMonth:clock.month,issueDay:20,issueTime:"09:00",revision:config.revision},"PUT",200);
+    assert.equal(scheduled.issueDay,20);
+    assert.equal(scheduled.issueTime,"09:00");
+    assert.equal(scheduled.nextIssueAt,null);
+    const preserved=await send("/finance/automatic-billing","preserve-auto-schedule",{enabled:false,startMonth:clock.month,revision:scheduled.revision},"PUT",200);
+    assert.equal(preserved.issueDay,20);
+    assert.equal(preserved.issueTime,"09:00");
+    const enabled=await send("/finance/automatic-billing","enable-auto",{enabled:true,startMonth:clock.month,issueDay:1,issueTime:"00:00",revision:preserved.revision},"PUT",200);
+    assert.equal(enabled.issueDay,1);
+    assert.equal(enabled.issueTime,"00:00");
+    assert.ok(enabled.nextIssueAt);
     try {
       assert.ok(process.env.SCHOOL_WORKER_SECRET);
       const dispatch=await fixtureApi(school,"/internal/dispatch",{method:"POST",token:process.env.SCHOOL_WORKER_SECRET});
@@ -357,7 +367,7 @@ test("issued fees, payer privacy and checked receipts affect one child and prese
       assert.deepEqual(again.map((row:{id:string})=>row.id),first.map((row:{id:string})=>row.id));
       await fixtureApi(school,"/finance/automatic-billing",{token:payer,status:403});
     } finally {
-      await send("/finance/automatic-billing","restore-auto",{enabled:true,startMonth:clock.nextMonth,revision:enabled.revision},"PUT",200);
+      await send("/finance/automatic-billing","restore-auto",{enabled:true,startMonth:clock.nextMonth,issueDay:config.issueDay,issueTime:config.issueTime,revision:enabled.revision},"PUT",200);
     }
     const historical = invoiceDetail.parse((await fixtureApi(school, `/finance/invoices/${omar.id}`, { token: payer })).payload.data);
     assert.equal(historical.balanceMinor, 3200);

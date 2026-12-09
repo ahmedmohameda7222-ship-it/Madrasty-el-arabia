@@ -309,7 +309,7 @@
     }
     .school-content > .school-header .brand { display: none; }
     .school-content > .school-header .header-actions { gap: 9px; }
-    .school-content > .school-header .header-actions > :is(.notice-link,.account-profile-action) {
+    .school-content > .school-header .header-actions > :is(.notice-link,.account-profile-action,.account-settings-action) {
       min-inline-size: 44px;
       min-block-size: 44px;
       padding: 0;
@@ -842,3 +842,5 @@
 .reference-assessment-row small{color:var(--muted);font-size:13px}
 .reference-assessment-score{font-size:14px;font-weight:650;max-width:38%;overflow-wrap:anywhere}
 .reference-assessment-row>svg{width:14px;height:20px;flex:none;color:var(--muted)}
+
+.school-header .header-actions > .account-settings-action svg { width:20px; height:20px; }

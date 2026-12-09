@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -73,7 +74,11 @@ internal fun InterfaceLanguageProvider(language:String,change:(String)->Unit,not
 }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun InterfaceSettingsAction(){
+internal fun InterfaceSettingsAction(openPreferences: (() -> Unit)? = null){
+    if(openPreferences!=null){
+        IconButton(onClick=openPreferences){Icon(painterResource(R.drawable.ic_settings),stringResource(R.string.app_settings),Modifier.size(20.dp))}
+        return
+    }
     val change=LocalChangeInterfaceLanguage.current?:return
     val notifications=LocalNotificationSettings.current
     var open by remember{mutableStateOf(false)}

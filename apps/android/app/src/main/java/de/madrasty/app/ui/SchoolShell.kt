@@ -86,6 +86,7 @@ fun SchoolShell(
     floatingAction: @Composable () -> Unit = {},
     unreadMessages: Int = 0,
     profileAction: (() -> Unit)? = null,
+    settingsAction: (() -> Unit)? = null,
     content: @Composable (SchoolTab) -> Unit,
 ) {
     key(actor.accountId, actor.sessionId, actor.persona) {
@@ -116,7 +117,7 @@ fun SchoolShell(
                     },
                     actions = {
                         notificationAction()
-                        if(profileAction==null)InterfaceSettingsAction()
+                        InterfaceSettingsAction(settingsAction)
                         if (choices.isNotEmpty()) {
                             if (polished) FilledTonalButton(onClick = { pickerVisible = true }) {
                                 Text(stringResource(R.string.choose_scope))
@@ -124,7 +125,7 @@ fun SchoolShell(
                                 Text(stringResource(R.string.choose_scope))
                             }
                         }
-                        if(profileAction!=null)IconButton(onClick=profileAction){Icon(painterResource(R.drawable.ic_profile),stringResource(R.string.profile_title))}
+                        if(profileAction!=null)IconButton(onClick=profileAction){Icon(painterResource(R.drawable.ic_profile),stringResource(R.string.profile_title),Modifier.size(20.dp))}
                     },
                 )
             },

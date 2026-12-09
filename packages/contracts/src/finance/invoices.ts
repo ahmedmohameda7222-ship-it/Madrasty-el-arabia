@@ -71,9 +71,10 @@ export type FeeLine=z.infer<typeof feeLine>;
 export const autoBillingSettings=z.object({enabled:z.boolean(),startMonth:billingMonth,schoolMonth:billingMonth,revision:revisionSchema,missingPayers:z.int().min(0)});
 export const autoBillingUpdate=autoBillingSettings.pick({enabled:true,startMonth:true,revision:true}).strict();
 
-export const automaticBillingInput=z.object({enabled:z.boolean(),startMonth:billingMonth,revision:z.int().positive()}).strict();
+const issueTime=z.string().regex(/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/);
+export const automaticBillingInput=z.object({enabled:z.boolean(),startMonth:billingMonth,revision:z.int().positive(),issueDay:dueDay.optional(),issueTime:issueTime.optional()}).strict();
 export const financePayerIssue=z.object({studentId:id,studentName:z.string(),studentNumber:z.string(),reason:z.enum(["payer_missing","payer_unreachable"])});
-export const automaticBillingSettings=automaticBillingInput.extend({schoolMonth:billingMonth,missingPayers:z.int().nonnegative(),payerIssues:financePayerIssue.array()});
+export const automaticBillingSettings=automaticBillingInput.extend({schoolMonth:billingMonth,missingPayers:z.int().nonnegative(),payerIssues:financePayerIssue.array(),issueDay:dueDay,issueTime,timezone:z.string().min(1),nextIssueAt:z.iso.datetime().nullable(),currentIssueAt:z.iso.datetime().nullable(),dueDay:dueDay.nullable()});
 
 export const invoiceCorrectionInput=z.discriminatedUnion("kind",[
   z.object({kind:z.literal("cancel"),revision:revisionSchema,reason:z.string().trim().min(3).max(500)}).strict(),

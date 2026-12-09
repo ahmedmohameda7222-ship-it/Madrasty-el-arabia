@@ -557,3 +557,25 @@ end
 $$;
 revoke all on function qa.concurrent_claim_fixture(text,uuid),qa.lock_other_claim_fixture_jobs(text,uuid) from public;
 grant execute on function qa.concurrent_claim_fixture(text,uuid),qa.lock_other_claim_fixture_jobs(text,uuid) to madrasty_qa_fixture;
+
+-- Pure schedule acceptance on the dedicated local database. No invoice or account
+-- mutations, no transport, and no caller-supplied clock or SQL.
+create or replace function qa.automatic_invoice_schedule_probe()
+returns jsonb language sql stable security definer set search_path=pg_catalog
+as $$
+  select jsonb_build_object(
+    'commonFebruary',to_char(app.automatic_invoice_issue_at('2027-02-01',31,'09:00','Europe/Berlin') at time zone 'UTC','YYYY-MM-DD HH24:MI'),
+    'leapFebruary',to_char(app.automatic_invoice_issue_at('2028-02-01',31,'09:00','Europe/Berlin') at time zone 'UTC','YYYY-MM-DD HH24:MI'),
+    'april',to_char(app.automatic_invoice_issue_at('2027-04-01',31,'09:00','Europe/Berlin') at time zone 'UTC','YYYY-MM-DD HH24:MI'),
+    'springDST',to_char(app.automatic_invoice_issue_at('2027-03-01',28,'02:30','Europe/Berlin') at time zone 'UTC','YYYY-MM-DD HH24:MI'),
+    'autumnDST',to_char(app.automatic_invoice_issue_at('2027-10-01',31,'02:30','Europe/Berlin') at time zone 'UTC','YYYY-MM-DD HH24:MI'),
+    'dueRollover',app.automatic_invoice_due_date('2027-01-01',20,10)::text,
+    'dueClamp',app.automatic_invoice_due_date('2027-02-01',31,31)::text,
+    'before',timestamptz '2027-02-28 07:59:59+00'>=app.automatic_invoice_issue_at('2027-02-01',31,'09:00','Europe/Berlin'),
+    'at',timestamptz '2027-02-28 08:00:00+00'>=app.automatic_invoice_issue_at('2027-02-01',31,'09:00','Europe/Berlin'),
+    'runtimeWorkerExecute',has_function_privilege('app_runtime','app.issue_automatic_monthly_fees(integer)','execute'),
+    'workerExecute',has_function_privilege('app_delivery_worker','app.issue_automatic_monthly_fees(integer)','execute')
+  )
+$$;
+revoke all on function qa.automatic_invoice_schedule_probe() from public,anon,authenticated,service_role,app_runtime,app_delivery_worker;
+grant execute on function qa.automatic_invoice_schedule_probe() to madrasty_qa_fixture;

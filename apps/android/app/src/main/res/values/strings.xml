@@ -691,4 +691,11 @@
     <string name="finance_all_months">كل الشهور</string>
     <string name="finance_recent_open">الفواتير المستحقة</string>
     <string name="finance_preview_empty">لا توجد فواتير مستحقة في الفترة المختارة.</string>
+    <string name="finance_auto_issue_day">يوم إصدار الفاتورة</string>
+    <string name="finance_auto_issue_time">وقت الإصدار (ساعة:دقيقة)</string>
+    <string name="finance_auto_timezone">التوقيت المحلي للمدرسة: %1$s</string>
+    <string name="finance_auto_next">موعد الإصدار التالي المخطط: %1$s</string>
+    <string name="finance_auto_catchup">إذا مر موعد الشهر الحالي، فقد تصدر الفواتير المؤهلة فورًا بعد الحفظ.</string>
+    <string name="finance_auto_due">موعد السداد: يوم %1$d من الشهر</string>
+    <string name="finance_auto_due_next">موعد السداد: يوم %1$d من الشهر التالي</string>
 </resources>

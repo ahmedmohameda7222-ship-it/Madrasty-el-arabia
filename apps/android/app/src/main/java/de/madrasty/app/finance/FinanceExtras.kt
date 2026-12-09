@@ -68,8 +68,29 @@ internal fun AutomaticBillingPanel(model:IdentityViewModel){
             var enabled by remember{mutableStateOf(data.getBoolean("enabled"))}
             val storedStart=data.getString("startMonth")
             var start by remember{mutableStateOf(storedStart)}
+            val storedDay=data.getInt("issueDay")
+            val storedTime=data.getString("issueTime")
+            var issueDay by remember{mutableStateOf(storedDay.toString())}
+            var issueTime by remember{mutableStateOf(storedTime)}
+            val validDay=issueDay.toIntOrNull()?.let{it in 1..31}==true
+            val validTime=Regex("^(?:[01][0-9]|2[0-3]):[0-5][0-9]$").matches(issueTime)
+            val zone=data.getString("timezone")
             FilterChip(enabled,{enabled=!enabled},label={Text(stringResource(R.string.finance_auto_enabled))})
             Field(R.string.finance_auto_start,start){start=financeDigits(it).take(7)}
+            Field(R.string.finance_auto_issue_day,issueDay){issueDay=financeDigits(it).take(2)}
+            Field(R.string.finance_auto_issue_time,issueTime){issueTime=financeDigits(it).take(5)}
+            Text(stringResource(R.string.finance_auto_timezone,isolate(zone)))
+            if(!data.isNull("nextIssueAt")){
+                val locale=LocalConfiguration.current.locales[0]
+                val date=java.time.Instant.parse(data.getString("nextIssueAt")).atZone(java.time.ZoneId.of(zone))
+                val formatted=date.format(java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM,java.time.format.FormatStyle.SHORT).withLocale(locale))
+                Text(stringResource(R.string.finance_auto_next,isolate(formatted)))
+            }
+            if(enabled&&start<=current)Text(stringResource(R.string.finance_auto_catchup))
+            if(!data.isNull("dueDay")){
+                val due=data.getInt("dueDay")
+                Text(stringResource(if((issueDay.toIntOrNull()?:0)>due) R.string.finance_auto_due_next else R.string.finance_auto_due,due))
+            }
             if(data.getInt("missingPayers")>0)Text(stringResource(R.string.finance_auto_missing,data.getInt("missingPayers")))
             val issues=data.optJSONArray("payerIssues")
             if(issues!=null&&issues.length()>0){
@@ -84,8 +105,8 @@ internal fun AutomaticBillingPanel(model:IdentityViewModel){
                     }
                 }
             }
-            Submit(validBillingMonth(start)&&(start==storedStart||start>=current)&&(enabled!=data.getBoolean("enabled")||start!=data.getString("startMonth"))){
-                model.schoolCommand(attempts,"/finance/automatic-billing","PUT",JSONObject().put("enabled",enabled).put("startMonth",start).put("revision",data.getInt("revision")))
+            Submit(validBillingMonth(start)&&(start==storedStart||start>=current)&&validDay&&validTime&&(enabled!=data.getBoolean("enabled")||start!=storedStart||issueDay.toIntOrNull()!=storedDay||issueTime!=storedTime)){
+                model.schoolCommand(attempts,"/finance/automatic-billing","PUT",JSONObject().put("enabled",enabled).put("startMonth",start).put("issueDay",issueDay.toInt()).put("issueTime",issueTime).put("revision",data.getInt("revision")))
                 refresh++
             }
         }

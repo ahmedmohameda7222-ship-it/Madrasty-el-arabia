@@ -691,4 +691,11 @@
     <string name="finance_all_months">Alle Monate</string>
     <string name="finance_recent_open">Offene Rechnungen</string>
     <string name="finance_preview_empty">Keine offenen Rechnungen im gewählten Zeitraum.</string>
+    <string name="finance_auto_issue_day">Ausstellungstag</string>
+    <string name="finance_auto_issue_time">Uhrzeit (HH:mm)</string>
+    <string name="finance_auto_timezone">Schulzeitzone: %1$s</string>
+    <string name="finance_auto_next">Nächste geplante Ausstellung: %1$s</string>
+    <string name="finance_auto_catchup">Liegt der Ausstellungszeitpunkt dieses Monats bereits zurück, können berechtigte Rechnungen nach dem Speichern sofort ausgestellt werden.</string>
+    <string name="finance_auto_due">Zahlungsfrist: %1$d. des Monats</string>
+    <string name="finance_auto_due_next">Zahlungsfrist: %1$d. des Folgemonats</string>
 </resources>
