@@ -81,3 +81,10 @@ test("native receipt amount supports explicit decimal IME completion before conf
  assert.match(screen,/KeyboardOptions\(keyboardType=KeyboardType.Decimal,imeAction=ImeAction.Done\)/);
  assert.match(journey,/amount\.performImeAction\(\)/);
 });
+
+test("written guardian report constrains intrinsic grid and native year control width",()=>{
+ const css=readFileSync("apps/web/src/app/native-polish.css","utf8");
+ assert.match(css,/\.reference-report-panel\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+ assert.match(css,/\.reference-report-panel\s*\{[^}]*overflow-wrap:\s*anywhere/);
+ assert.match(css,/\.report-year-select\s*\{[^}]*flex:\s*1\s+1\s+0[^}]*inline-size:\s*0/);
+});

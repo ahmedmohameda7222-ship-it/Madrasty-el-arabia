@@ -206,6 +206,33 @@ test("populated parent academic screens preserve actual results and dated rooms"
         if(group.homework.mean!==null)await expect(section).toContainText(number.format(group.homework.mean)+" / 20");
       }
       await capture(page,"report-written-de-dark-320");
+      const sourceDetails=panel.locator("details").filter({has:page.locator("summary",{hasText:"Quellen des Berichts"})});
+      await sourceDetails.locator("summary").click();
+      await expect(sourceDetails).toHaveAttribute("open","");
+      const reportFits=async()=>{
+        await narrow(page);
+        await expect.poll(()=>panel.evaluate(el=>Math.max(0,...[el,...Array.from(el.querySelectorAll("section,details,li,p,h2,h3,h4,label"))]
+          .filter(node=>node.clientWidth>0).map(node=>node.scrollWidth-node.clientWidth)))).toBeLessThanOrEqual(1);
+      };
+      for(const width of [320,393,430]){
+        await page.setViewportSize({width,height:780});
+        await reportFits();
+      }
+      await page.setViewportSize({width:320,height:780});
+      await capture(page,"report-sources-de-dark-320");
+      const examSource=sourceDetails.locator('a[href*="/more/exams?exam="]').first();
+      await expect(examSource).toBeVisible();
+      const examHref=new URL((await examSource.getAttribute("href"))!,localOrigin);
+      expect(examHref.searchParams.get("returnReportYear")).toBe(year.id);
+      expect(examHref.searchParams.get("returnReportChild")).toBe(child);
+      await examSource.click();
+      await expect(page).toHaveURL(examHref.href,{timeout:30000});
+      const reportBack=page.locator('a.more-back-link:visible').filter({hasText:/Lernbericht|Bericht/});
+      await expect(reportBack).toHaveAttribute("href",`/de/school/more/reports?child=${child}&yearId=${year.id}`);
+      await reportBack.click();
+      await expect(attendance).toBeVisible({timeout:30000});
+      await assertAttendance();
+      await reportFits();
       await page.reload();
       await expect(attendance).toBeVisible({timeout:30000});
       await assertAttendance();

@@ -657,7 +657,8 @@
 .comms-recording-actions>.comms-send-button{flex:none}
 
 /* Direct reference report/homework grouping, retaining actual API fields. */
-.reference-report-panel{display:grid;gap:13px;min-width:0}
+.reference-report-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:13px;min-width:0;overflow-wrap:anywhere}
+.reference-report-panel>*{min-inline-size:0;max-inline-size:100%}
 .reference-report-filters,.reference-report-group{background:var(--card);border-radius:13px;margin:0 0 13px;overflow:hidden}
 .reference-report-group dl{margin:0}
 .reference-report-row{display:flex;align-items:center;gap:11px;width:100%;min-height:48px;padding:11px 14px;position:relative;text-align:start;border:0;background:transparent;color:var(--ink);font:inherit;box-sizing:border-box}
@@ -846,4 +847,4 @@
 .school-header .header-actions > .account-settings-action svg { width:20px; height:20px; }
 
 /* School-year selection is a full-sized native control. */
-.report-year-select { min-height: 44px; flex: 1; }
+.report-year-select { min-height: 44px; flex: 1 1 0; inline-size: 0; max-inline-size: 100%; }
