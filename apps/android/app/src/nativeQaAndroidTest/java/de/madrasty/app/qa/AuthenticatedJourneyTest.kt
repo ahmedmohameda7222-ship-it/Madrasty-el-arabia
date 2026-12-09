@@ -1341,6 +1341,346 @@ class AuthenticatedJourneyTest {
         }
     }
 
+
+    @Test fun nativeAdminCustomFamilyInvoiceAndSchedule(){
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        val nav=mutableStateOf(SchoolNavigation().apply{open(WorkspacePage.Invoices())})
+        val fixtureData=fixture.getJSONObject("customFinance")
+        val family=fixtureData.getString("family")
+        val familyName=fixtureData.getString("familyName")
+        val child=fixtureData.getString("child")
+        val childName=fixtureData.getString("childName")
+        val month=fixtureData.getString("month")
+        val nextMonth=fixtureData.getString("nextMonth")
+        instrumentation.runOnMainSync{
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
+        }
+        fun signIn(principal:String,persona:Persona){
+            instrumentation.runOnMainSync{model.signIn(email(principal),password)}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure);assertEquals(persona,model.session?.actor?.persona)
+        }
+        fun signOut(){
+            instrumentation.runOnMainSync{model.signOut(false)}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure);assertNull(model.session)
+        }
+        fun request(path:String,body:JSONObject?=null,method:String="GET")=runBlocking(Dispatchers.Main.immediate){
+            model.schoolRequest(path,body,method,if(method=="GET")null else java.util.UUID.randomUUID().toString())
+        }
+        fun read(path:String)=JSONObject(request(path)).getJSONObject("data")
+        fun rows(path:String)=array(request(path)).let{items->(0 until items.length()).map(items::getJSONObject)}
+        fun click(label:String,substring:Boolean=false){
+            val target=hasClickAction() and hasText(label,substring=substring) and isEnabled()
+            compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
+            val node=compose.onNode(target)
+            if(!node.isDisplayed())node.performScrollTo()
+            node.assertIsDisplayed().assertIsEnabled().performClick()
+        }
+        fun field(label:String)=compose.onNode(hasSetTextAction() and hasText(label,substring=false))
+        fun fill(label:String,value:String){
+            compose.waitUntil(30_000){compose.onAllNodes(hasSetTextAction() and hasText(label,substring=false)).fetchSemanticsNodes().size==1}
+            field(label).performScrollTo().performTextReplacement(value)
+            androidx.test.espresso.Espresso.closeSoftKeyboard()
+        }
+        var originalSchedule:JSONObject?=null
+        try{
+            compose.setContent {
+                InterfaceLanguageProvider("de",{}){
+                    SchoolTheme(darkMode=false){Surface{
+                        val session=model.session
+                        if(session==null)IdentityScreen(model,null){}
+                        else key(session.actor,nav.value){SchoolWorkspace(model,session,nav.value)}
+                    }}
+                }
+            }
+            compose.waitUntil(30_000){!model.pending}
+            signIn("admin",Persona.Admin)
+            val factor=fixture.getJSONObject("rootMfa")
+            instrumentation.runOnMainSync{model.verifyFactor(factor.getString("id"),totp(factor.getString("secret")))}
+            compose.waitUntil(45_000){!model.pending&&model.session?.assurance=="aal2"}
+            assertNull(model.failure)
+            val searchLabel="Familie, Schüler oder Erziehungsberechtigte suchen"
+            waitForText("Familienrechnungen")
+            fill(searchLabel,familyName)
+            click("Suchen")
+            click(familyName,substring=true)
+            compose.waitUntil(30_000){nav.value.page is WorkspacePage.Invoices&&(nav.value.page as WorkspacePage.Invoices).family==family}
+            compose.waitUntil(30_000){compose.onAllNodesWithText(childName,substring=true).fetchSemanticsNodes().isNotEmpty()}
+            val detail=read("/finance/families/$family?period=$month")
+            val children=detail.getJSONArray("children")
+            assertEquals(2,children.length())
+            val childIndex=(0 until children.length()).single{children.getJSONObject(it).getString("id")==child}
+            assertFalse(children.getJSONObject(childIndex).getBoolean("enrolled"))
+            compose.onAllNodesWithText(fixtureData.getString("siblingName"),substring=true).assertCountEquals(1)
+            captureProfile("admin-family-custom-detail-de-light")
+            click("Zurück")
+            compose.waitUntil(30_000){compose.onAllNodes(hasSetTextAction() and hasText(searchLabel,substring=false)).fetchSemanticsNodes().size==1}
+            field(searchLabel).assertTextContains(familyName,substring=true)
+            click(familyName,substring=true)
+            val issue=hasClickAction() and hasText("Rechnungen ausstellen",substring=false) and isEnabled()
+            compose.waitUntil(30_000){compose.onAllNodes(issue).fetchSemanticsNodes().size==2}
+            compose.onAllNodes(issue)[childIndex].performScrollTo().assertIsDisplayed().performClick()
+            compose.waitUntil(30_000){nav.value.page is WorkspacePage.IssueInvoices}
+            val issueRoute=nav.value.page as WorkspacePage.IssueInvoices
+            assertEquals(child,issueRoute.student);assertEquals(month,issueRoute.period);assertTrue(issueRoute.custom)
+            waitForText("Individuelle Monatsgebühr")
+            fill("Fälligkeitsdatum (YYYY-MM-DD)","$month-25")
+            fill("Position auf Arabisch","رسوم شهرية خاصة")
+            fill("Position auf Deutsch","Native individuelle Monatsgebühr")
+            fill("Betrag","45.00")
+            click("Vorschau")
+            waitForText("Bereit zur Ausstellung")
+            captureProfile("admin-family-custom-review-de-light")
+            click("Ausstellung bestätigen")
+            waitForText("Ausgestellt: 1 · Vorhanden: 0 · Übersprungen: 0")
+            val created=rows("/finance/invoices?limit=25&studentId=$child&period=$month").single()
+            val invoiceId=created.getString("id")
+            val invoice=read("/finance/invoices/$invoiceId")
+            assertEquals(4500L,invoice.getLong("totalMinor"));assertEquals("custom_monthly",invoice.getString("pricingSource"))
+            captureProfile("admin-family-custom-issued-de-light")
+            // Preserve the actual school schedule and use a future start.
+            // Set the known initial clock via the same protected API, then
+            // open/confirm the native TimePicker and save day/start/enable.
+            originalSchedule=read("/finance/automatic-billing")
+            val prior=checkNotNull(originalSchedule)
+            request("/finance/automatic-billing",JSONObject().put("enabled",false).put("startMonth",nextMonth)
+                .put("issueDay",1).put("issueTime","09:00").put("revision",prior.getInt("revision")),"PUT")
+            compose.runOnIdle{nav.value=SchoolNavigation().apply{open(WorkspacePage.FeeSettings())}}
+            waitForText("Automatische Monatsrechnungen")
+            fill("Ausstellungstag","20")
+            click("Uhrzeit (HH:mm)",substring=true)
+            click("Auswählen")
+            click("Automatisch ausstellen")
+            // The tariff and auto-schedule forms may both contain Save.
+            // Only the changed schedule is enabled on this initial form.
+            click("Speichern")
+            compose.waitUntil(30_000){compose.onAllNodesWithText("Nächste geplante Ausstellung:",substring=true).fetchSemanticsNodes().isNotEmpty()}
+            val configured=read("/finance/automatic-billing")
+            assertTrue(configured.getBoolean("enabled"));assertEquals(20,configured.getInt("issueDay"))
+            assertEquals("09:00",configured.getString("issueTime"));assertEquals(nextMonth,configured.getString("startMonth"))
+            assertFalse(configured.isNull("nextIssueAt"))
+            captureProfile("admin-automatic-schedule-de-light")
+            request("/finance/automatic-billing",JSONObject().put("enabled",prior.getBoolean("enabled")).put("startMonth",prior.getString("startMonth"))
+                .put("issueDay",prior.getInt("issueDay")).put("issueTime",prior.getString("issueTime")).put("revision",configured.getInt("revision")),"PUT")
+            originalSchedule=null
+            signOut()
+            compose.runOnIdle{nav.value=SchoolNavigation().apply{open(WorkspacePage.Invoices(invoiceId))}}
+            signIn("guardian-race",Persona.Guardian)
+            assertEquals(4500L,read("/finance/invoices/$invoiceId").getLong("totalMinor"))
+            signOut()
+            signIn("guardian-other",Persona.Guardian)
+            runBlocking(Dispatchers.Main.immediate){denied(404){model.schoolRequest("/finance/invoices/$invoiceId")}}
+        }finally{
+            originalSchedule?.let{prior->
+                if(model.session?.actor?.persona==Persona.Admin){
+                    val actual=read("/finance/automatic-billing")
+                    if(actual.getInt("revision")!=prior.getInt("revision"))
+                        request("/finance/automatic-billing",JSONObject().put("enabled",prior.getBoolean("enabled")).put("startMonth",prior.getString("startMonth"))
+                            .put("issueDay",prior.getInt("issueDay")).put("issueTime",prior.getString("issueTime")).put("revision",actual.getInt("revision")),"PUT")
+                }
+            }
+            if(model.session!=null){instrumentation.runOnMainSync{model.signOut(false)};compose.waitUntil(45_000){!model.pending}}
+            compose.waitForIdle()
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
+    @Test fun nativeAdminContactBroadcastBothCohorts(){
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        val nav=mutableStateOf(SchoolNavigation().apply{choose(SchoolTab.Messages)})
+        instrumentation.runOnMainSync{
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
+        }
+        fun signIn(principal:String,persona:Persona){
+            instrumentation.runOnMainSync{model.signIn(email(principal),password)}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure);assertEquals(persona,model.session?.actor?.persona)
+        }
+        fun signOut(){
+            instrumentation.runOnMainSync{model.signOut(false)}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure);assertNull(model.session)
+        }
+        fun click(label:String,substring:Boolean=false){
+            val target=hasClickAction() and hasText(label,substring=substring) and isEnabled()
+            compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
+            val node=compose.onNode(target)
+            if(!node.isDisplayed())node.performScrollTo()
+            node.assertIsDisplayed().assertIsEnabled().performClick()
+        }
+        fun fill(label:String,value:String){
+            val target=hasSetTextAction() and hasText(label,substring=false)
+            compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
+            compose.onNode(target).performScrollTo().performTextReplacement(value)
+            androidx.test.espresso.Espresso.closeSoftKeyboard()
+        }
+        fun rows(path:String)=runBlocking(Dispatchers.Main.immediate){array(model.schoolRequest(path))}.let{value->(0 until value.length()).map(value::getJSONObject)}
+        val publications=mutableMapOf<String,String>()
+        try{
+            compose.setContent {
+                InterfaceLanguageProvider("de",{}){
+                    SchoolTheme(darkMode=false){Surface{
+                        val session=model.session
+                        if(session==null)IdentityScreen(model,null){}
+                        else key(session.actor,nav.value){SchoolWorkspace(model,session,nav.value)}
+                    }}
+                }
+            }
+            compose.waitUntil(30_000){!model.pending}
+            signIn("admin",Persona.Admin)
+            val factor=fixture.getJSONObject("rootMfa")
+            instrumentation.runOnMainSync{model.verifyFactor(factor.getString("id"),totp(factor.getString("secret")))}
+            compose.waitUntil(45_000){!model.pending&&model.session?.assurance=="aal2"}
+            assertNull(model.failure)
+            for((kind,label) in listOf("all_guardians" to "Alle Sorgeberechtigten","all_teachers" to "Alle Lehrkräfte")){
+                compose.runOnIdle{nav.value=SchoolNavigation().apply{choose(SchoolTab.Messages)}}
+                val plus=hasContentDescription("Neue Nachricht") and hasClickAction()
+                compose.waitUntil(30_000){compose.onAllNodes(plus).fetchSemanticsNodes().size==1}
+                compose.onNode(plus).assertIsDisplayed().performClick()
+                click("Neue Mitteilung")
+                click(label)
+                val title="Native QA $kind "+id("ahmed").take(8)
+                val message="Synthetische Mitteilung $kind"
+                fill("Titel",title)
+                fill("Text der Mitteilung",message)
+                click("Vorschau erstellen")
+                waitForText("Veröffentlichung bestätigen")
+                captureProfile("admin-broadcast-$kind-preview-de-light")
+                click("Veröffentlichung bestätigen")
+                compose.waitUntil(30_000){compose.onAllNodesWithText("Mitteilung veröffentlicht",substring=true).fetchSemanticsNodes().isNotEmpty()}
+                val record=rows("/broadcasts?limit=100").single{it.getJSONObject("copy").getJSONObject("de").getString("title")==title}
+                assertEquals(kind,record.getJSONObject("audience").getString("kind"))
+                assertEquals(message,record.getJSONObject("copy").getJSONObject("ar").getString("body"))
+                assertTrue(record.getInt("recipientCount")>0)
+                publications[kind]=record.getString("id")
+            }
+            signOut()
+            val guardianPublication=publications.getValue("all_guardians")
+            val teacherPublication=publications.getValue("all_teachers")
+            for((principal,persona,pub) in listOf(Triple("guardian-ar",Persona.Guardian,guardianPublication),Triple("teacher",Persona.Teacher,teacherPublication))){
+                compose.runOnIdle{nav.value=SchoolNavigation().apply{open(WorkspacePage.Broadcasts(pub))}}
+                signIn(principal,persona)
+                val title="Native QA "+(if(persona==Persona.Guardian)"all_guardians" else "all_teachers")+" "+id("ahmed").take(8)
+                compose.waitUntil(30_000){compose.onAllNodesWithText(title,substring=true).fetchSemanticsNodes().isNotEmpty()}
+                waitForText("Schulverwaltung · Broadcast")
+                captureProfile("received-broadcast-$principal-de-light")
+                val excluded=if(persona==Persona.Guardian)teacherPublication else guardianPublication
+                runBlocking(Dispatchers.Main.immediate){denied(404){model.schoolRequest("/broadcasts/inbox/$excluded")}}
+                signOut()
+            }
+        }finally{
+            if(model.session!=null){instrumentation.runOnMainSync{model.signOut(false)};compose.waitUntil(45_000){!model.pending}}
+            compose.waitForIdle()
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
+
+    @Test fun nativePromotedTeacherSwitchesAdminAndReturnsToTeaching(){
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        instrumentation.runOnMainSync{
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
+        }
+        fun signIn(principal:String,persona:Persona){
+            instrumentation.runOnMainSync{model.signIn(email(principal),password)}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure);assertEquals(persona,model.session?.actor?.persona)
+        }
+        fun signOut(){
+            instrumentation.runOnMainSync{model.signOut(false)}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure);assertNull(model.session)
+        }
+        fun root(){
+            signIn("admin",Persona.Admin)
+            val factor=fixture.getJSONObject("rootMfa")
+            instrumentation.runOnMainSync{model.verifyFactor(factor.getString("id"),totp(factor.getString("secret")))}
+            compose.waitUntil(45_000){!model.pending&&model.session?.assurance=="aal2"}
+            assertNull(model.failure)
+        }
+        fun click(label:String){
+            val target=hasClickAction() and hasText(label,substring=false) and isEnabled()
+            compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
+            val node=compose.onNode(target)
+            if(!node.isDisplayed())node.performScrollTo()
+            node.assertIsDisplayed().assertIsEnabled().performClick()
+        }
+        fun request(path:String,body:JSONObject?=null,method:String="GET")=runBlocking(Dispatchers.Main.immediate){
+            model.schoolRequest(path,body,method,if(method=="GET")null else java.util.UUID.randomUUID().toString())
+        }
+        val account=id("teacher-other")
+        val membership="/staff/$account/admin-membership"
+        var promotedRevision:Int?=null
+        try{
+            compose.setContent {
+                InterfaceLanguageProvider("de",{}){
+                    SchoolTheme(darkMode=false){Surface{IdentityScreen(model,null){}}}
+                }
+            }
+            compose.waitUntil(30_000){!model.pending}
+            root()
+            val candidate=array(request("/staff/admin-candidates?q="+android.net.Uri.encode(email("teacher-other")))).getJSONObject(0)
+            assertEquals(account,candidate.getString("accountId"))
+            val promoted=JSONObject(request(membership,JSONObject().put("enabled",true).put("revision",candidate.getInt("revision")),"PATCH")).getJSONObject("data")
+            promotedRevision=promoted.getInt("revision")
+            assertEquals(account,promoted.getString("accountId"))
+            signOut()
+            signIn("teacher-other",Persona.Teacher)
+            val teacherActor=checkNotNull(model.session).actor
+            assertEquals(account,teacherActor.accountId)
+            val before=array(request("/me/teaching")).toString()
+            assertTrue(checkNotNull(model.session).personas.contains(Persona.Admin))
+            waitForText("Lehrkraft-Werkzeuge")
+            captureProfile("teacher-admin-switch-teacher-de-light")
+            click("Lehrkraft-Werkzeuge")
+            waitForText("Fächer und Unterricht")
+            click("Admin")
+            click("Rolle wechseln")
+            compose.waitUntil(45_000){!model.pending&&model.session?.actor?.persona==Persona.Admin}
+            assertEquals(teacherActor.accountId,model.session?.actor?.accountId)
+            assertEquals(teacherActor.sessionId,model.session?.actor?.sessionId)
+            if(model.session?.assurance!="aal2"){
+                instrumentation.runOnMainSync{model.enrollFactor()}
+                compose.waitUntil(45_000){!model.pending&&model.enrollment!=null}
+                val factor=checkNotNull(model.enrollment)
+                instrumentation.runOnMainSync{model.verifyFactor(factor.id,totp(factor.secret))}
+                compose.waitUntil(45_000){!model.pending&&model.session?.assurance=="aal2"}
+            }
+            assertNull(model.failure)
+            val rights=decodeSchoolCapabilityAccess(request("/auth/capabilities"))
+            assertTrue(rights.keys.containsAll(listOf("school.manage","students.manage","finance.issue","comms.publish")))
+            assertFalse(rights.mayManageStaffAccess)
+            waitForText("Lehrer")
+            captureProfile("teacher-admin-switch-admin-de-light")
+            click("Lehrer")
+            click("Rolle wechseln")
+            compose.waitUntil(45_000){!model.pending&&model.session?.actor?.persona==Persona.Teacher}
+            assertEquals(teacherActor,model.session?.actor)
+            waitForText("Fächer und Unterricht")
+            assertEquals(before,array(request("/me/teaching")).toString())
+            captureProfile("teacher-admin-return-teacher-de-light")
+            signOut()
+        }finally{
+            if(model.session!=null){instrumentation.runOnMainSync{model.signOut(false)};compose.waitUntil(45_000){!model.pending}}
+            try{
+                promotedRevision?.let{revision->
+                    root()
+                    val revoked=JSONObject(request(membership,JSONObject().put("enabled",false).put("revision",revision),"PATCH")).getJSONObject("data")
+                    assertFalse((0 until revoked.getJSONArray("personas").length()).any{revoked.getJSONArray("personas").getString(it)=="admin"})
+                    signOut()
+                }
+            }finally{
+                if(model.session!=null){instrumentation.runOnMainSync{model.signOut(false)};compose.waitUntil(45_000){!model.pending}}
+                compose.waitForIdle()
+                instrumentation.runOnMainSync{store.clear()}
+            }
+        }
+    }
+
     private fun totp(secret:String):String{
         val alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
         val bytes=secret.trimEnd('=').map{letter ->

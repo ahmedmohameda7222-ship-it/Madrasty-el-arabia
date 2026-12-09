@@ -109,7 +109,16 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
     profilePage.on("framenavigated",f=>{if(f===profilePage.mainFrame())profileStamp(`frame ${new URL(f.url()).pathname}`);});
     profilePage.on("websocket",socket=>{if(!socket.url().includes("hmr"))return;socket.on("framereceived",({payload})=>{try{const m=JSON.parse(typeof payload==="string"?payload:payload.toString());const event=m.action??m.type;if(["building","built","sync","reloadPage","serverComponentChanges","serverOnlyChanges","clientChanges"].includes(event))profileStamp("HMR "+event);}catch{}});});
     try{
-      if(!performanceProduction){await profilePage.goto("/de/school/home");await expect(profilePage.getByRole("heading",{name:/^(Guten Morgen|Guten Tag|Guten Abend)(, .+)?$/})).toBeVisible();}
+      // Direct Profile entry must be an independent document, not a second
+      // goto racing a development-only Home HMR reload. Warm the real
+      // authenticated route and profile read without a live document in dev.
+      if(!performanceProduction){
+        for(const path of ["/de/account/profile","/api/v1/account/profile"]){
+          const warm=await context.request.get(localOrigin+path,{maxRedirects:0});
+          expect(warm.status()).toBe(200);
+          await warm.dispose();
+        }
+      }
       await profilePage.goto("/de/account/profile");
       await expect(profilePage.locator(".account-profile .profile-data-row").first()).toBeVisible();
       const profileBack=profilePage.locator(".school-header-context .more-back-link");

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { schoolFixtures } from "../fixtures/school";
 import { fixtureApi } from "../support/api";
-import { localOrigin } from "../support/target";
+import { localOrigin, performanceProduction } from "../support/target";
 
 for (const scenario of [
   { actor:"guardian-de", persona:"guardian", locale:"de", path:"homework", expected:"Für dieses Kind sind derzeit keine Hausaufgaben eingetragen." },
@@ -103,15 +103,32 @@ test("Teacher legacy attendance review opens the authorized primary workspace an
     await school.seed();
     const token=await school.bearer("teacher","teacher");
     await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    // Compile the actual authorized canonical destination and More route
+    // before opening the legacy entry in dev. Cold compilation of the
+    // redirect target caused a full-document HMR reload in WebKit.
+    if(!performanceProduction){
+      for(const path of ["/de/school/attendance?date=2026-12-05","/de/school/more","/de/school/more/attendance?date=2026-12-05"]){
+        const warm=await context.request.get(localOrigin+path);
+        expect(warm.status()).toBe(200);
+        await warm.dispose();
+      }
+    }
     await page.goto("/de/school/more/attendance?date=2026-12-05");
     await expect(page).toHaveURL(/\/de\/school\/attendance\?date=2026-12-05$/);
     await expect(page.locator('.school-nav > a[href*="/school/attendance"]')).toHaveAttribute("aria-current","page");
-    await page.goto("/de/school/more");
-    const learning=page.getByRole("region",{name:"Unterricht und Anwesenheit",exact:true});
-    await expect(learning).toBeVisible();
-    const review=learning.getByRole("link",{name:"Anwesenheit prüfen",exact:true});
-    await expect(review).toHaveAttribute("href","/de/school/attendance");
-    await review.click();
-    await expect(page).toHaveURL(/\/de\/school\/attendance(?:\?.*)?$/);
+    // The legacy redirect and the More entry are independent entry points.
+    // Close the first document before opening the second: dev compilation
+    // of attendance can force an HMR reload into the preceding document.
+    await page.close();
+    const more=await context.newPage();
+    try{
+      await more.goto("/de/school/more");
+      const learning=more.getByRole("region",{name:"Unterricht und Anwesenheit",exact:true});
+      await expect(learning).toBeVisible();
+      const review=learning.getByRole("link",{name:"Anwesenheit prüfen",exact:true});
+      await expect(review).toHaveAttribute("href","/de/school/attendance");
+      await review.click();
+      await expect(more).toHaveURL(/\/de\/school\/attendance(?:\?.*)?$/);
+    }finally{await more.close();}
   }finally{await school.close();}
 });
