@@ -6,16 +6,16 @@ import {schoolClock as clock} from "../fixtures/clock";
 import { schoolFixtures } from "../fixtures/school";
 import { fixtureApi } from "../support/api";
 
-test("only Hauptadmin can create an Admin; delegated staff manager can create a teacher directly",async()=>{
+test("only Hauptadmin can create an Admin; ordinary admins can create a teacher directly",async()=>{
   const school=schoolFixtures();
   try {
     await school.seed();
     const office=await school.bearer("office","admin");
     const admin=await school.bearer("admin","admin");
     const finance=await school.bearer("finance","admin");
-    // Staff provisioning is a narrow capability, not classroom/profile administration.
-    await fixtureApi(school,"/school/staff",{token:office,status:403});
-    await fixtureApi(school,"/school/subjects",{token:office,status:403});
+    // R8: ordinary Admins share operational rights; Admin membership remains root-only.
+    await fixtureApi(school,"/school/staff",{token:office});
+    await fixtureApi(school,"/school/subjects",{token:office});
     const base={displayName:"QA Provisioned Staff",password:"QA-direct-secret-2026",workPhone:null,correspondenceLocale:"de",capabilities:[]};
     const roleAdmin={...base,role:"admin",email:`qa-${school.run}-denied-admin@madrasty.invalid`};
     await fixtureApi(school,"/staff/provision",{
@@ -23,7 +23,7 @@ test("only Hauptadmin can create an Admin; delegated staff manager can create a 
     });
     await fixtureApi(school,"/staff/provision",{
       method:"POST",token:finance,persona:"admin",
-      body:{...base,role:"teacher",email:`qa-${school.run}-denied-teacher@madrasty.invalid`},status:403,
+      body:{...base,role:"teacher",email:`qa-${school.run}-finance-teacher@madrasty.invalid`},status:201,
     });
     const teacher=directStaffAccountInput.parse({
       ...base,role:"teacher",email:`qa-${school.run}-new-teacher@madrasty.invalid`,
@@ -81,9 +81,9 @@ test("Hauptadmin provisions a teacher with full class responsibility and a subje
     assert.equal(subject.capabilities.includes("attendance.mark"),false);
     assert.equal(subject.capabilities.includes("academics.grade"),true);
 
-    const staffOnly=await school.bearer("office","admin");
+    const staffOnly=await school.bearer("teacher","teacher");
     await fixtureApi(school,"/staff/provision",{
-      method:"POST",token:staffOnly,persona:"admin",
+      method:"POST",token:staffOnly,persona:"teacher",
       body:{...teacher,email:`qa-${school.run}-denied-assignment@madrasty.invalid`},status:403,
     });
   }finally{await school.close();}

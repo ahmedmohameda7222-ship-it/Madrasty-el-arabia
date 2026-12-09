@@ -323,6 +323,44 @@ paths:
               example: {"data":["school.manage"],"meta":{"mayManageStaffAccess":false}}
         default:
           $ref: '#/components/responses/AuthError'
+  /staff/admin-candidates:
+    get:
+      operationId: listAdminCandidates
+      description: Original Hauptadmin only; active confirmed existing accounts eligible for Admin membership.
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 120 } }
+        - { name: cursor, in: query, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200':
+          description: Scoped existing accounts and pagination cursor
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"type":"array","items":{"$ref":"#/components/schemas/AdminCandidate"}},"meta":{"type":"object","properties":{"nextCursor":{"type":"string","format":"uuid"}}}}}
+        default:
+          $ref: '#/components/responses/AuthError'
+  /staff/{id}/admin-membership:
+    patch:
+      operationId: changeAdminMembership
+      description: Original Hauptadmin with fresh MFA only; retains all other personas and the provider account.
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","required":["enabled","revision"],"properties":{"enabled":{"type":"boolean"},"revision":{"type":"integer","minimum":1}},"additionalProperties":false}
+      responses:
+        '200':
+          description: Current Admin membership
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/AdminMembershipResult"}}}
+        default:
+          $ref: '#/components/responses/AuthError'
   /staff/access-targets:
     get:
       operationId: listAccessTargets
@@ -5573,6 +5611,8 @@ components:
       in: query
       schema: { type: string, minLength: 1, maxLength: 2048 }
   schemas:
+    AdminCandidate: {"type":"object","required":["accountId","displayName","email","personas","verifiedMfa","revision"],"properties":{"accountId":{"type":"string","format":"uuid"},"displayName":{"type":"string"},"email":{"type":"string","format":"email"},"personas":{"type":"array","items":{"type":"string","enum":["admin","teacher","guardian"]}},"verifiedMfa":{"type":"boolean"},"revision":{"type":"integer","minimum":1}}}
+    AdminMembershipResult: {"type":"object","required":["accountId","personas","revision","requiresMfa"],"properties":{"accountId":{"type":"string","format":"uuid"},"personas":{"type":"array","items":{"type":"string","enum":["admin","teacher","guardian"]}},"revision":{"type":"integer","minimum":1},"requiresMfa":{"type":"boolean"}}}
     AutomaticBillingSettingsWire: {"type":"object","properties":{"enabled":{"type":"boolean"},"startMonth":{"type":"string","pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$"},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},"schoolMonth":{"type":"string","pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$"},"missingPayers":{"type":"integer","minimum":0,"maximum":9007199254740991},"payerIssues":{"type":"array","items":{"type":"object","properties":{"studentId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"studentName":{"type":"string"},"studentNumber":{"type":"string"},"reason":{"type":"string","enum":["payer_missing","payer_unreachable"]}},"required":["studentId","studentName","studentNumber","reason"],"additionalProperties":false}},"issueDay":{"type":"integer","minimum":1,"maximum":31},"issueTime":{"type":"string","pattern":"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"},"timezone":{"type":"string","minLength":1},"nextIssueAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"currentIssueAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"dueDay":{"anyOf":[{"type":"integer","minimum":1,"maximum":31},{"type":"null"}]}},"required":["enabled","startMonth","revision","schoolMonth","missingPayers","payerIssues","issueDay","issueTime","timezone","nextIssueAt","currentIssueAt","dueDay"],"additionalProperties":false}
     AutomaticBillingInputWire: {"type":"object","properties":{"enabled":{"type":"boolean"},"startMonth":{"type":"string","pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$"},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},"issueDay":{"type":"integer","minimum":1,"maximum":31},"issueTime":{"type":"string","pattern":"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"}},"required":["enabled","startMonth","revision"],"additionalProperties":false}
     CashbookMonthWire: {"type":"object","properties":{"month":{"type":"string","pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$"},"currency":{"type":"string","pattern":"^[A-Z]{3}$"},"schoolDate":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"openingMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"balanceMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"incomeMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"expenseMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"depositsMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"refundsMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"correctionsMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"closingMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"entries":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"kind":{"type":"string","enum":["fee","void","refund","income","donation","expense","bank_deposit"]},"signedMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"description":{"type":"string"},"actorId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"recordedAt":{"type":"string","format":"date-time","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"},"receiptId":{"anyOf":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"null"}]},"reversalOf":{"anyOf":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"null"}]},"canReverse":{"type":"boolean"}},"required":["id","date","kind","signedMinor","description","actorId","recordedAt","receiptId"],"additionalProperties":false}},"entryCount":{"type":"integer","minimum":0,"maximum":9007199254740991},"canPost":{"type":"boolean"}},"required":["month","currency","schoolDate","openingMinor","balanceMinor","incomeMinor","expenseMinor","depositsMinor","refundsMinor","correctionsMinor","closingMinor","entries","entryCount","canPost"],"additionalProperties":false}

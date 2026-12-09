@@ -698,4 +698,10 @@
     <string name="finance_auto_catchup">Liegt der Ausstellungszeitpunkt dieses Monats bereits zurück, können berechtigte Rechnungen nach dem Speichern sofort ausgestellt werden.</string>
     <string name="finance_auto_due">Zahlungsfrist: %1$d. des Monats</string>
     <string name="finance_auto_due_next">Zahlungsfrist: %1$d. des Folgemonats</string>
+    <string name="admin_membership_intro">Admin-Zugriff wird dem bestehenden Konto hinzugefügt. Lehrkraft- und Elternrollen bleiben unverändert.</string>
+    <string name="admin_membership_search">Nach Name oder E-Mail suchen</string>
+    <string name="admin_membership_find">Suchen</string>
+    <string name="admin_membership_empty">Keine passenden Konten</string>
+    <string name="admin_membership_fixed">Alle Admins erhalten die operativen Berechtigungen und beide offiziellen Postfächer. Nur der Hauptadmin verwaltet Admin-Rollen.</string>
+    <string name="admin_membership_save">Admin-Rolle speichern</string>
 </resources>

@@ -34,7 +34,7 @@ test("the PostgreSQL public roles cannot read the application schema and its pri
   }
 });
 
-test("teacher scope, guardian child scope, and finance privilege remain distinct over interleaved requests", async () => {
+test("teacher scope, guardian child scope, and Admin parity remain distinct over interleaved requests", async () => {
   const school = schoolFixtures();
   try {
     const admin = await school.bearer("admin", "admin");
@@ -51,7 +51,7 @@ test("teacher scope, guardian child scope, and finance privilege remain distinct
       fixtureApi(school, "/me/children", { token: guardian }),
       fixtureApi(school, "/me/children", { token: otherGuardian }),
       fixtureApi(school, day(berry.id), { token: teacher, status: 404 }),
-      fixtureApi(school, day(apple.id), { token: finance, status: 404 }),
+      fixtureApi(school, day(apple.id), { token: finance }),
       fixtureApi(school, `/me/children/${ids.ahmed}`, { token: otherGuardian, status: 404 }),
     ]);
     assert.equal(teacherDay.payload.data.classroom.id, apple.id);

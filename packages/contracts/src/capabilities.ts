@@ -42,3 +42,15 @@ export const accessSummarySchema = z.object({
 export const accessTargetsSchema = z.array(z.object({ accountId: z.uuid(), email: z.email().nullable() }));
 export type AccessEdit = z.infer<typeof accessEditSchema>;
 export type AccessSummary = z.infer<typeof accessSummarySchema>;
+
+// An Admin persona has fixed operational rights; access.manage remains Hauptadmin-only.
+export const adminOperationalCapabilities = ["school.manage","students.manage","staff.invite","attendance.supervise","academics.supervise","comms.publish","finance.read","finance.issue","finance.post","finance.export","bank.configure"] as const satisfies readonly Capability[];
+export const adminMembershipInput = z.object({enabled:z.boolean(),revision:revisionSchema}).strict();
+export const adminCandidate = z.object({
+  accountId:z.uuid(),displayName:z.string(),email:z.email(),personas:z.array(personaSchema),
+  verifiedMfa:z.boolean(),revision:revisionSchema,
+});
+export const adminMembershipResult = z.object({
+  accountId:z.uuid(),personas:z.array(personaSchema),revision:revisionSchema,requiresMfa:z.boolean(),
+});
+export type AdminMembershipInput = z.infer<typeof adminMembershipInput>;

@@ -698,4 +698,10 @@
     <string name="finance_auto_catchup">إذا مر موعد الشهر الحالي، فقد تصدر الفواتير المؤهلة فورًا بعد الحفظ.</string>
     <string name="finance_auto_due">موعد السداد: يوم %1$d من الشهر</string>
     <string name="finance_auto_due_next">موعد السداد: يوم %1$d من الشهر التالي</string>
+    <string name="admin_membership_intro">يتم منح دور الإدارة للحساب الحالي بدون تغيير أدوار التدريس أو ولي الأمر.</string>
+    <string name="admin_membership_search">البحث بالاسم أو البريد الإلكتروني</string>
+    <string name="admin_membership_find">بحث</string>
+    <string name="admin_membership_empty">لا توجد حسابات مطابقة</string>
+    <string name="admin_membership_fixed">كل صلاحيات الإدارة التشغيلية والصندوقان الرسميان متاحان تلقائيًا. إدارة أدوار Admin للمدير الرئيسي فقط.</string>
+    <string name="admin_membership_save">حفظ دور الإدارة</string>
 </resources>

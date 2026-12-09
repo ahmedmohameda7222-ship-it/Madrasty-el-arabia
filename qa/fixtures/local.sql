@@ -13,7 +13,6 @@ returns uuid language plpgsql security definer set search_path = pg_catalog
 as $$
 declare
   account uuid;
-  capabilities text[];
 begin
   if run !~ '^qa-[0-9a-f]{32}$' or not exists (
     select 1 from auth.users u where u.id = subject
@@ -53,7 +52,7 @@ begin
         end, run || '.' || name || '@madrasty.invalid',
         case when name = 'guardian-ar' then 'ar' else 'de' end);
   end if;
-  if name in ('admin', 'admin-two') then
+  if name = 'admin' and not exists(select 1 from app.initial_admin) then
     insert into app.access_administrator (account_id) values (account);
   end if;
   -- The disposable first synthetic Admin acts as the original Hauptadmin.
@@ -62,19 +61,7 @@ begin
     insert into app.initial_admin(singleton,submitted_email,account_id,provider_subject,activated_at)
       values (true,'madrastyelarabia@hotmail.com',account,subject,now());
   end if;
-  capabilities := case name
-    when 'admin' then array['bank.configure']
-    when 'office' then array['students.manage', 'staff.invite']
-    when 'finance' then array['finance.read', 'finance.issue', 'finance.post', 'finance.export']
-    when 'supervisor' then array['attendance.supervise', 'academics.supervise']
-    else '{}'::text[]
-  end;
-  insert into app.capability_grant (account_id, capability, valid_from)
-    select account, capability, now() from unnest(capabilities) assigned(capability);
-  if name in ('office', 'finance') then
-    insert into app.inbox_grant (account_id, inbox, valid_from)
-    values (account, case when name = 'office' then 'student_affairs' else 'accounts' end, now());
-  end if;
+  -- Admin operational grants and inboxes are synchronized by the migration.
   return account;
 end;
 $$;

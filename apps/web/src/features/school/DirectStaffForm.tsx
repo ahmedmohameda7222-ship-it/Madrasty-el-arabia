@@ -2,7 +2,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { z } from "zod";
 import {
-  capabilityKeys, directStaffAccountInput, directStaffAccountSchema,
+  adminOperationalCapabilities, directStaffAccountInput, directStaffAccountSchema,
   schoolClassSchema, yearSchema, type Locale,
 } from "@madrasty/contracts";
 import { useAdminCommand } from "@/api/commands";
@@ -46,7 +46,6 @@ export function DirectStaffForm({locale,role,canCreateAdmin,canAssignClasses=tru
   saved:()=>void;cancel:()=>void;
 }){
   const t=copy[locale],command=useAdminCommand();
-  const [granted,setGranted]=useState<string[]>([]);
   const [years,setYears]=useState<Year[]>([]),[classes,setClasses]=useState<Classroom[]>([]);
   const [yearId,setYearId]=useState(""),[classId,setClassId]=useState("");
   const [busy,setBusy]=useState(false),[problem,setProblem]=useState("");
@@ -75,7 +74,7 @@ export function DirectStaffForm({locale,role,canCreateAdmin,canAssignClasses=tru
     const parsed=directStaffAccountInput.safeParse({
       role,displayName:data.get("displayName"),email:data.get("email"),password:data.get("password"),
       workPhone:data.get("workPhone")||null,correspondenceLocale:data.get("locale"),
-      capabilities:role==="admin"?granted:[],
+      capabilities:role==="admin"?[...adminOperationalCapabilities]:[],
       ...(role==="teacher"&&canAssignClasses&&classId?{
         assignment:{classId,kind:"primary",subjectId:null},
       }:{}),
@@ -117,13 +116,8 @@ export function DirectStaffForm({locale,role,canCreateAdmin,canAssignClasses=tru
         </div>
       </>}
       {role==="admin"&&canCreateAdmin&&<fieldset className={styles.details}><legend>{t.permissions}</legend>
-        <div className={styles.stack}>
-          {capabilityKeys.filter(key=>key!=="access.manage").map(key=><label key={key} className={styles.radioCard}>
-            <input type="checkbox" checked={granted.includes(key)}
-              onChange={e=>setGranted(prev=>e.target.checked?[...prev,key]:prev.filter(item=>item!==key))}/>
-            {grants[key]?.[locale==="ar"?0:1]??key}
-          </label>)}
-        </div>
+        <p className={styles.muted}>{locale==="ar"?"كل صلاحيات الإدارة التشغيلية متاحة تلقائيًا. إدارة أدوار Admin للمدير الرئيسي فقط.":"Alle operativen Admin-Berechtigungen werden automatisch vergeben. Die Admin-Rollenverwaltung bleibt dem Hauptadmin vorbehalten."}</p>
+        <ul>{adminOperationalCapabilities.map(key=><li key={key}>{grants[key][locale==="ar"?0:1]}</li>)}</ul>
       </fieldset>}
       {problem&&<p className={styles.error} role="alert">{problem}</p>}
       <div className={styles.actions}>
