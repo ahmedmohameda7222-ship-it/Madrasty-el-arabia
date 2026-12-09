@@ -43,6 +43,24 @@ test("shared school inbox uses one canonical thread and masks real admin authors
   assert.equal((await ack(parent,"guardian",[internal.id,internal.id])).payload.data.accepted,1);
   assert.equal((await ack(parent,"guardian",[internal.id])).payload.data.accepted,1);
   assert.equal((await senderMessage()).counterpartDelivered,true);
+  await fixtureApi(school,path+"/state",{token:parent,persona:"guardian",method:"PATCH",body:{readThroughSeq:internal.sequence}});
+  const read=await senderMessage();
+  assert.equal(read.counterpartRead,true);
+  assert.equal(read.counterpartDelivered,true,"read must preserve delivery evidence");
+  const reply=(await fixtureApi(school,path+"/messages",{token:parent,persona:"guardian",method:"POST",key:randomUUID(),status:201,body:{clientMessageId:randomUUID(),body:"Quoted school response",replyToId:internal.id}})).payload.data;
+  assert.equal(reply.reply?.id,internal.id);
+  assert.equal(reply.reply?.authorName,outside.authorName);
+  const secondBody="Second school author "+randomUUID();
+  const second=await send(peer,secondBody);
+  const staffMessages=(await fixtureApi(school,path+"/messages",{token:admin})).payload.data;
+  const secondInternal=staffMessages.find((m:{id:string})=>m.id===second.id);
+  assert.ok(secondInternal?.authorName);
+  assert.notEqual(secondInternal.authorName,internal.authorName);
+  const search=(await fixtureApi(school,path+"/messages?q="+encodeURIComponent(secondBody),{token:parent})).payload.data;
+  assert.equal(search.length,1);
+  assert.equal(search[0].authorName,outside.authorName);
+  const externalMessages=(await fixtureApi(school,path+"/messages",{token:parent})).payload.data;
+  for(const name of [internal.authorName,secondInternal.authorName])assert.ok(!JSON.stringify(externalMessages).includes(name),"external serialized messages and quotes must mask staff identity");
 
   const contact=(await fixtureApi(school,path,{token:admin})).payload.data.contact;
   assert.equal(contact.role,"guardian");assert.ok(contact.children.length>0);

@@ -79,7 +79,7 @@ jobs:
           QA_LAUNCH_ORIGIN=http://127.0.0.1:4300 node --test qa/identity/launch-http.test.mjs
           pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/performance/api-baseline.test.ts
           suite_status=0
-          pnpm qa:web --project=${{ matrix.browser }} --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/core" ui-sign-in-errors.spec.ts ui-performance.spec.ts ui-navigation-probe.spec.ts ui-navigation-pending.spec.ts ui-work-queues-ready.spec.ts ui-more-back.spec.ts ui-admin-oversight.spec.ts role-pages.spec.ts || suite_status=1
+          pnpm qa:web --project=${{ matrix.browser }} --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/core" ui-sign-in-errors.spec.ts ui-performance.spec.ts ui-navigation-probe.spec.ts ui-navigation-pending.spec.ts ui-work-queues-ready.spec.ts ui-more-back.spec.ts ui-admin-oversight.spec.ts role-pages.spec.ts || suite_status=1
           if [[ "${{ matrix.browser }}" == "chromium" ]]; then
             pnpm qa:web --project=chromium --timeout=120000 --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/offline-and-mfa" admin-mfa.spec.ts attendance-offline.spec.ts || suite_status=1
           fi
@@ -106,7 +106,8 @@ jobs:
           path: |
             qa-artifacts/performance/
             qa-artifacts/notification-reliability/
-            ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/notifications/**/trace.zip
+            ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/**/trace.zip
+            ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/admin-workflows/**/*.png
             qa-artifacts/parent-teacher-polish/
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/**/error-context.md
           if-no-files-found: warn

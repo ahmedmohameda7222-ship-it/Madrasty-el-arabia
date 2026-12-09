@@ -7,6 +7,9 @@ import { setUpCalendar } from "../fixtures/calendar";
 import { schoolClock as clock } from "../fixtures/clock";
 import { schoolFixtures } from "../fixtures/school";
 import { fixtureApi } from "../support/api";
+import { fixtureEmail } from "../support/target";
+import { guardianSchema } from "../../packages/contracts/src/school/families";
+import { accountProfileSchema } from "../../packages/contracts/src/account-profile";
 
 test("issued fees, payer privacy and checked receipts affect one child and preserve the sibling balance", async () => {
   const school = schoolFixtures();
@@ -437,11 +440,23 @@ test("issued fees, payer privacy and checked receipts affect one child and prese
     // New family-first custom monthly acceptance: create an actual active
     // student, without enrollment, linked to two existing synthetic guardians.
     // The existing finance configuration and bank proof above remain in force.
-    const otherChoices=(await fixtureApi(school,`/finance/children/${ids.other}/payer`,{token:finance})).payload.data.choices;
-    const named=otherChoices.find((g:{activeAccount:boolean})=>g.activeAccount);
-    const secondChoices=(await fixtureApi(school,`/finance/children/${ids.ahmed}/payer`,{token:finance})).payload.data.choices;
-    const linked=secondChoices.find((g:{displayName:string;activeAccount:boolean})=>g.displayName==="محمود صالح"&&g.activeAccount);
-    assert.ok(named&&linked);
+    // The policy suite intentionally revokes dual-role's old Ahmed link.
+    // Identify each actual synthetic guardian by their fixture mailbox, not by
+    // eligibility for a different student. Create fresh approved links below.
+    const actualPayer=await school.bearer("guardian-other","guardian");
+    const linkedNonpayer=await school.bearer("dual-role","guardian");
+    const guardianByPrincipal=async(principal:"guardian-other"|"dual-role",token:string)=>{
+      const own=accountProfileSchema.parse((await fixtureApi(school,"/account/profile",{token,persona:"guardian"})).payload.data);
+      assert.ok(own.guardian&&own.displayName,`active guardian profile: ${principal}`);
+      const candidates=guardianSchema.array().parse((await fixtureApi(school,
+        "/school/guardians?query="+encodeURIComponent(own.displayName),{token:admin,persona:"admin"})).payload.data);
+      const matches=candidates.filter(g=>g.contactEmail===fixtureEmail(school.run,principal)&&g.linkedAccount);
+      assert.equal(matches.length,1,`unique linked fixture guardian: ${principal}`);
+      return matches[0];
+    };
+    const named=await guardianByPrincipal("guardian-other",actualPayer);
+    const linked=await guardianByPrincipal("dual-role",linkedNonpayer);
+    assert.notEqual(named.id,linked.id);
     const customFamily=(await fixtureApi(school,"/school/families",{
       token:admin,persona:"admin",method:"POST",status:201,key:school.run+".custom-family",
       body:{displayName:"QA Custom Monthly "+school.run,situation:"separated",
@@ -450,6 +465,12 @@ test("issued fees, payer privacy and checked receipts affect one child and prese
         children:[{displayName:"QA Unenrolled Custom Child",classId:null,guardianLinks:[{guardianIndex:0,relationship:"mother",approved:true},{guardianIndex:1,relationship:"father",approved:true}]}]}
     })).payload.data;
     const customChild=customFamily.children[0].id;
+    const createdFamily=(await fixtureApi(school,`/school/families/${customFamily.familyId}`,{token:admin,persona:"admin"})).payload.data;
+    const approvedGuardianIds=createdFamily.links.filter((l:{studentId:string;state:string})=>l.studentId===customChild&&l.state==="approved").map((l:{guardianId:string})=>l.guardianId);
+    assert.deepEqual(approvedGuardianIds.sort(),[named.id,linked.id].sort());
+    await fixtureApi(school,`/me/children/${customChild}`,{token:actualPayer,persona:"guardian"});
+    await fixtureApi(school,`/me/children/${customChild}`,{token:linkedNonpayer,persona:"guardian"});
+    await fixtureApi(school,`/me/children/${customChild}`,{token:nonpayer,persona:"guardian",status:404});
     const customPayerPath=`/finance/children/${customChild}/payer`;
     const profile=(await fixtureApi(school,customPayerPath,{token:finance})).payload.data;
     assert.ok(profile.choices.some((g:{id:string;activeAccount:boolean})=>g.id===named.id&&g.activeAccount));
@@ -475,8 +496,6 @@ test("issued fees, payer privacy and checked receipts affect one child and prese
     const issued=concurrentResults.filter(row=>row.response.status===201).flatMap(row=>invoiceBatch.parse(row.payload.data).issuedIds);
     assert.equal(issued.length,1,"concurrent custom reviews issue at most one monthly invoice");
     const customInvoiceId=issued[0];
-    const actualPayer=await school.bearer("guardian-other","guardian");
-    const linkedNonpayer=await school.bearer("dual-role","guardian");
     const invoicePath=`/finance/invoices/${customInvoiceId}`;
     const customInvoice=invoiceDetail.parse((await fixtureApi(school,invoicePath,{token:actualPayer,persona:"guardian"})).payload.data);
     assert.equal(customInvoice.totalMinor,4500);

@@ -74,10 +74,14 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
   const search = routeParams.toString();
   const main = useRef<HTMLElement>(null);
   const shell = useRef<HTMLDivElement>(null);
+  // A server-rendered button cannot switch the session before its event
+  // handler is hydrated. Keep it genuinely disabled until the shell commits.
+  const [workspaceReady,setWorkspaceReady]=useState(false);
   useLayoutEffect(()=>{
     const node=shell.current;if(!node)return;
     const ua=navigator.userAgent;
     node.dataset.platform=/Android/i.test(ua)?"android":/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1)?"ios":"web";
+    setWorkspaceReady(true);
   },[]);
   const positions = useRef(new Map<string, { top: number; focus: string | null }>());
   const tabs = useRef(new Map<Destination, string>());
@@ -108,7 +112,7 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
   const switchTo=actor.persona==="teacher"&&personas.includes("admin")?"admin":actor.persona==="admin"&&personas.includes("teacher")?"teacher":null;
   const [switching,setSwitching]=useState(false),[switchError,setSwitchError]=useState(false);
   async function switchWorkspace(){
-    if(!switchTo||switching)return;
+    if(!workspaceReady||!switchTo||switching)return;
     if(!window.confirm(locale==="ar"?"تغيير الدور؟ قد تُحذف المسودات غير المرسلة.":"Rolle wechseln? Ungesendete Entwürfe können verloren gehen."))return;
     setSwitching(true);setSwitchError(false);
     const key="teacher-navigation:"+actor.accountId+":"+actor.sessionId;
@@ -221,7 +225,7 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
               </> : <span>{tab==="more"?moreLabel:tab==="messages"?(locale==="ar"?"التواصل":"Kontakt"):tab==="calendar"?(locale==="ar"?"التقويم":"Kalender"):text[tab]}</span>}
             </SchoolLink>
           ))}
-          {switchTo&&<button type="button" className="persona-nav-action" disabled={switching} onClick={()=>void switchWorkspace()}><Icon name="more"/><span>{switchTo==="admin"?(locale==="ar"?"الإدارة":"Admin"):(locale==="ar"?"المعلم":"Lehrer")}</span></button>}
+          {switchTo&&<button type="button" className="persona-nav-action" disabled={!workspaceReady||switching} onClick={()=>void switchWorkspace()}><Icon name="more"/><span>{switchTo==="admin"?(locale==="ar"?"الإدارة":"Admin"):(locale==="ar"?"المعلم":"Lehrer")}</span></button>}
           {switchError&&<span role="alert">{locale==="ar"?"تعذر تغيير الدور":"Rollenwechsel fehlgeschlagen"}</span>}
           {secondary && (
             <div className="school-secondary">

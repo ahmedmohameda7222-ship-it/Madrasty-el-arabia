@@ -48,6 +48,8 @@ export function schoolFixtures() {
       method, headers: {
         apikey: admin ? service : anon, authorization: `Bearer ${token}`, "content-type": "application/json",
       }, body: body === undefined ? undefined : JSON.stringify(body), redirect: "error", signal: AbortSignal.timeout(12_000),
+    }).catch((cause:unknown)=>{
+      throw new Error(`Local Auth transport failed: ${method} ${path.split("?")[0]}`,{cause});
     });
     if (!response.ok) {
       const result = await response.json().catch(() => ({})) as { error_code?: string; code?: string };
@@ -135,6 +137,8 @@ export function schoolFixtures() {
     }
     const bound = await fetch(`${target.origin}/api/v1/auth/session`, {
       headers: { authorization: `Bearer ${tokens.access_token}` }, redirect: "error", signal: AbortSignal.timeout(45_000),
+    }).catch((cause:unknown)=>{
+      throw new Error(`Fixture session transport failed: GET /api/v1/auth/session (${principal})`,{cause});
     });
     if (!bound.ok) throw new Error(`Local app rejected fixture session ${principal} (${bound.status})`);
     return tokens.access_token;

@@ -198,11 +198,17 @@ test("promoted teacher uses five tabs and returns to the teaching tools",async({
       await nav.getByRole("link",{name:"Admin",exact:true}).click();
       await expect(page).toHaveURL(/\/de\/school\/more$/);
       page.once("dialog",dialog=>dialog.accept());
+      const returned=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/auth/persona"&&response.request().method()==="POST",{timeout:10_000});
       await nav.getByRole("button",{name:"Lehrer",exact:true}).click();
+      const returnResponse=await returned;
+      expect(returnResponse.status()).toBe(200);
+      expect((await returnResponse.json()).data.activePersona).toBe("teacher");
+      expect((await fixtureApi(school,"/auth/session",{token:elevated})).payload.data.activePersona).toBe("teacher");
       await expect(page).toHaveURL(/\/de\/school\/more$/,{timeout:30000});
       await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","teacher");
       await expect(nav.locator('a[href*="/school/attendance"]')).toBeVisible();
       await expect(nav.locator(":scope > a, :scope > button")).toHaveCount(5);
+      await expect(page.getByRole("heading",{name:"Mehr",exact:true})).toBeVisible();
     }finally{
       await fixtureApi(school,path,{token:root,persona:"admin",method:"PATCH",key:randomUUID(),body:{enabled:false,revision:grant.revision}});
     }

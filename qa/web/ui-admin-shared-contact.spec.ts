@@ -47,7 +47,10 @@ test("admin school sender is default and private conversation is explicitly sele
  }finally{await school.close();}
 });
 
-test("Contact broadcast creates one read-only school publication from single language content",async({page,context},info)=>{
+for(const audienceKind of ["all_teachers","all_guardians"] as const){
+test(audienceKind==="all_teachers"
+ ?"Contact broadcast creates one read-only school publication from single language content"
+ :"Contact broadcast reaches all guardians once and excludes teachers",async({page,context},info)=>{
  test.setTimeout(120000);
  const school=schoolFixtures();
  try{
@@ -65,7 +68,7 @@ test("Contact broadcast creates one read-only school publication from single lan
   await page.getByRole("link",{name:"Broadcast",exact:true}).click();
   const audience=page.getByLabel("Zielgruppe",{exact:true});
   await expect(audience).toBeVisible({timeout:30000});
-  await audience.selectOption("all_teachers");
+  await audience.selectOption(audienceKind);
   const title="QA Broadcast "+randomUUID().slice(0,8),body="QA broadcast single language "+randomUUID();
   await page.getByLabel("Titel",{exact:true}).fill(title);
   await page.getByLabel("Text der Mitteilung",{exact:true}).fill(body);
@@ -74,6 +77,9 @@ test("Contact broadcast creates one read-only school publication from single lan
   const prepared=await preview;
   expect(prepared.status()).toBe(201);
   const review=(await prepared.json()).data;
+  expect(review.audience.kind).toBe(audienceKind);
+  expect(review.copy.ar.title).toBe(title);
+  expect(review.copy.de.title).toBe(title);
   expect(review.copy.ar.body).toBe(body);
   expect(review.copy.de.body).toBe(body);
   expect(review.counts.ar+review.counts.de).toBeGreaterThan(0);
@@ -85,9 +91,18 @@ test("Contact broadcast creates one read-only school publication from single lan
   const receipt=(await response.json()).data;
   expect(receipt.recipientCount).toBe(review.counts.ar+review.counts.de);
   const history=(await fixtureApi(school,"/broadcasts?limit=100",{token:peer})).payload.data;
-  expect(history.some((x:{id:string})=>x.id===receipt.publicationId)).toBe(true);
-  await fixtureApi(school,"/broadcasts/inbox/"+receipt.publicationId,{token:guardian,status:404});
-  await context.addCookies([cookie(teacher)]);
+  expect(history.filter((x:{id:string})=>x.id===receipt.publicationId)).toHaveLength(1);
+  expect(history.filter((x:{copy:{de:{title:string}}})=>x.copy.de.title===title)).toHaveLength(1);
+  const recipient=audienceKind==="all_teachers"?teacher:guardian;
+  const denied=audienceKind==="all_teachers"?guardian:teacher;
+  const inboxPath="/broadcasts/inbox/"+receipt.publicationId;
+  await fixtureApi(school,inboxPath,{token:denied,status:404});
+  const received=(await fixtureApi(school,inboxPath+"?locale=de",{token:recipient})).payload.data;
+  expect(received.id).toBe(receipt.publicationId);
+  expect(received.title).toBe(title);
+  expect(received.body).toBe(body);
+  expect(Object.keys(received).sort()).toEqual(["body","id","publishedAt","title"]);
+  await context.addCookies([cookie(recipient)]);
   await page.goto("/de/school/messages?section=broadcasts&announcement="+receipt.publicationId);
   await expect(page.getByText("Schulverwaltung · Broadcast",{exact:true})).toBeVisible();
   await expect(page.getByRole("heading",{name:title,exact:true})).toBeVisible();
@@ -96,3 +111,4 @@ test("Contact broadcast creates one read-only school publication from single lan
   await page.screenshot({path:info.outputPath("broadcast-received.png"),fullPage:true});
  }finally{await school.close();}
 });
+}
