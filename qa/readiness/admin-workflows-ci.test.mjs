@@ -124,3 +124,28 @@ test("upgrade mode selects the old notification or exact PR42 baseline", () => {
   }
   assert.notEqual(spawnSync("bash",["-ec",mode,"upgrade-mode","--unknown"]).status,0);
 });
+
+
+test("admin mutation browser suites have fresh independent exact-head fixture runners",()=>{
+ const job=performance.jobs["admin-workflow-integration"];
+ assert.ok(job,"admin workflows must not share the long-lived navigation dev server");
+ assert.ok(job.if.includes(branch)&&job.if.includes("head.repo.full_name == github.repository"));
+ assert.equal(job["runs-on"],"ubuntu-latest");
+ assert.equal(checkout(job).with.ref,'${{ github.event.pull_request.head.sha }}');
+ assert.equal(job.strategy["fail-fast"],false);
+ assert.deepEqual(job.strategy.matrix.browser,["chromium","webkit"]);
+ assert.ok(job.steps.some(s=>s.run==="pwsh -NoProfile -File qa/start-stack.ps1"));
+ const script=job.steps.find(s=>s.name==="Verify admin workflows on a fresh isolated fixture server").run;
+ const core=performance.jobs["performance-integration"].steps.find(s=>s.name==="Measure protected APIs and mobile navigation").run;
+ assert.match(script,/qa\/local\.ps1 -Serve/);
+ assert.match(script,/--trace retain-on-failure/);
+ assert.match(script,/pnpm qa:web --project=\$\{\{ matrix\.browser \}\}/);
+ for(const spec of ["ui-admin-family-finance.spec.ts","ui-admin-shared-contact.spec.ts","ui-delegated-admin.spec.ts"]){
+   assert.ok(script.includes(spec),spec);
+   assert.ok(!core.includes(spec),spec+" must not run on the aged server");
+ }
+ assert.ok(core.includes("ui-notification-reliability.spec.ts"));
+ const artifact=job.steps.find(s=>s.uses?.startsWith("actions/upload-artifact@"));
+ assert.equal(artifact.if,"always()");
+ for(const suffix of ["trace.zip","*.png","error-context.md"])assert.ok(artifact.with.path.includes(suffix));
+});

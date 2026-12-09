@@ -89,9 +89,6 @@ jobs:
           if [[ "${{ github.event_name == 'pull_request' && (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows')) }}" == "true" ]]; then
             pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/notifications" ui-notification-reliability.spec.ts || suite_status=1
           fi
-          if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows' }}" == "true" ]]; then
-            pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/admin-workflows" ui-admin-family-finance.spec.ts ui-admin-shared-contact.spec.ts ui-delegated-admin.spec.ts || suite_status=1
-          fi
           exit "$suite_status"
       - name: Print browser/server failure diagnostics
         if: failure()
@@ -107,9 +104,62 @@ jobs:
             qa-artifacts/performance/
             qa-artifacts/notification-reliability/
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/**/trace.zip
-            ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/admin-workflows/**/*.png
             qa-artifacts/parent-teacher-polish/
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/**/error-context.md
+          if-no-files-found: warn
+  admin-workflow-integration:
+    # Isolate mutation journeys from the long-lived navigation dev server.
+    # Trace evidence showed the server disappeared during POSTs and restarted.
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Reserve isolated QA fixture ports before dependency and image downloads
+        env:
+          LOCALAPPDATA: ${{ runner.temp }}
+        run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - run: pwsh -NoProfile -File qa/start-stack.ps1
+      - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      - name: Verify admin workflows on a fresh isolated fixture server
+        shell: bash
+        run: |
+          set -euo pipefail
+          QA_SCREENSHOTS_ONLY=1 pwsh -NoProfile -File qa/local.ps1 -Serve > "$RUNNER_TEMP/madrasty-admin-workflows.log" 2>&1 &
+          web_pid=$!
+          trap 'kill "$web_pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
+          pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/admin-workflows" ui-admin-family-finance.spec.ts ui-admin-shared-contact.spec.ts ui-delegated-admin.spec.ts
+      - name: Print isolated browser/server failure diagnostics
+        if: failure()
+        shell: bash
+        run: |
+          grep -Ei 'heap|restart|memory threshold|Error:|Warning:|API request failed' "$RUNNER_TEMP/madrasty-admin-workflows.log" | tail -n 100 || true
+          find "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/admin-workflows" -name error-context.md -exec cat {} \; || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: admin-workflow-evidence-${{ matrix.browser }}
+          path: |
+            ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/admin-workflows/**/trace.zip
+            ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/admin-workflows/**/*.png
+            ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/admin-workflows/**/error-context.md
           if-no-files-found: warn
   domain-regression:
     runs-on: ubuntu-latest
