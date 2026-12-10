@@ -625,10 +625,29 @@ class AuthenticatedJourneyTest {
             compose.onNodeWithText("Tag der Abwesenheit",substring=false,useUnmergedTree=true).assertExists()
             compose.onNodeWithText("YYYY-MM-DD",substring=true,useUnmergedTree=true).assertDoesNotExist()
             captureProfile("guardian-de-light-excuse-edit")
-            compose.onNode(hasSetTextAction() and hasText("Grund der Abwesenheit",substring=false))
-                .performScrollTo().performTextInput(reason)
-            click("Entschuldigung an die Schule senden")
-            try{waitForText("Entschuldigung eingegangen")}
+            val reasonField=compose.onNode(hasSetTextAction() and hasText("Grund der Abwesenheit",substring=false))
+            reasonField.performScrollTo().performTextInput(reason)
+            // Close the editor keyboard just as a user would before scrolling to submit.
+            // IME animation can invalidate the scroll target's bounds on a compact window.
+            if(android.os.Build.VERSION.SDK_INT>=30){
+                compose.runOnIdle{
+                    android.view.inspector.WindowInspector.getGlobalWindowViews()
+                        .firstOrNull{it.hasWindowFocus()}?.windowInsetsController?.hide(android.view.WindowInsets.Type.ime())
+                }
+                compose.waitUntil(30_000){
+                    var ready=false
+                    instrumentation.runOnMainSync{
+                        val focused=android.view.inspector.WindowInspector.getGlobalWindowViews().firstOrNull{it.hasWindowFocus()}
+                        ready=focused?.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime())==false
+                    }
+                    ready
+                }
+            }else androidx.test.espresso.Espresso.closeSoftKeyboard()
+            reasonField.assertTextContains(reason)
+            try{
+                click("Entschuldigung an die Schule senden")
+                waitForText("Entschuldigung eingegangen")
+            }
             catch(failure:Throwable){
                 runCatching{captureProfile("guardian-de-light-excuse-send-failure")}
                 throw failure

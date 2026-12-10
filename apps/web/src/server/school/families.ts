@@ -74,12 +74,23 @@ export function listStudents(ctx: ActorContext, query: Query) {
 export function readStudent(ctx: ActorContext, id: string) {
   return withActor(ctx, async (tx) => {
     await office(ctx)(tx);
-    const record=await student(tx,id);
-    const [profile]=await tx<{birthDate:string|null}[]>`select birth_date::text as "birthDate" from app.student where id=${id}`;
-    const [classroom]=await tx`select jsonb_build_object('id',cl.id,'code',cl.code,'nameAr',cl.name_ar,'nameDe',cl.name_de) as value from app.enrollment e join app.school_class cl on cl.id=e.class_id where e.student_id=${id} and e.voided_at is null and app.school_today()>=e.effective_from and app.school_today()<e.effective_until limit 1`;
-    const guardianRelationships=await tx`select l.id,l.guardian_id as "guardianId",l.student_id as "studentId",l.state,l.reason,l.revision,l.relationship,g.display_name as "guardianName",s.display_name as "studentName",s.student_number as "studentNumber" from app.child_link l join app.guardian_profile g on g.id=l.guardian_id join app.student s on s.id=l.student_id where l.student_id=${id} order by l.created_at desc,l.id`;
-    const familyGroups=await tx`select f.id,f.display_name as "displayName" from app.family_group_student m join app.family_group f on f.id=m.family_id where m.student_id=${id} order by f.display_name,f.id`;
-    return studentDetailSchema.parse({...record,...profile,currentClass:classroom?.value??null,guardianRelationships,familyGroups});
+    const [row]=await tx`
+      select s.id,s.student_number as "studentNumber",s.display_name as "displayName",s.state,s.revision,
+        s.birth_date::text as "birthDate",
+        (select jsonb_build_object('id',cl.id,'code',cl.code,'nameAr',cl.name_ar,'nameDe',cl.name_de)
+          from app.enrollment e join app.school_class cl on cl.id=e.class_id
+          where e.student_id=s.id and e.voided_at is null and app.school_today()>=e.effective_from and app.school_today()<e.effective_until
+          limit 1) as "currentClass",
+        coalesce((select jsonb_agg(jsonb_build_object('id',l.id,'guardianId',l.guardian_id,'studentId',l.student_id,
+          'state',l.state,'reason',l.reason,'revision',l.revision,'relationship',l.relationship,
+          'guardianName',g.display_name,'studentName',s.display_name,'studentNumber',s.student_number) order by l.created_at desc,l.id)
+          from app.child_link l join app.guardian_profile g on g.id=l.guardian_id where l.student_id=s.id),'[]'::jsonb) as "guardianRelationships",
+        coalesce((select jsonb_agg(jsonb_build_object('id',f.id,'displayName',f.display_name) order by f.display_name,f.id)
+          from app.family_group_student m join app.family_group f on f.id=m.family_id where m.student_id=s.id),'[]'::jsonb) as "familyGroups"
+      from app.student s where s.id=${id}
+    `;
+    if(!row)throw accessError();
+    return studentDetailSchema.parse(row);
   });
 }
 
@@ -133,16 +144,20 @@ export function listGuardians(ctx: ActorContext, query: Query) {
 export function readGuardian(ctx: ActorContext, id: string) {
   return withActor(ctx, async (tx) => {
     await office(ctx)(tx);
-    const adult = await guardian(tx, id);
-    const rows = await tx`
-      select l.id, l.guardian_id as "guardianId", l.student_id as "studentId", l.state, l.reason, l.revision, l.relationship,
-        s.display_name as "studentName", s.student_number as "studentNumber"
-      from app.child_link l join app.student s on s.id = l.student_id
-      where l.guardian_id = ${id} order by l.created_at desc, l.id
+    const [row]=await tx`
+      select g.id,g.display_name as "displayName",g.contact_email as "contactEmail",g.contact_phone as "contactPhone",
+        g.correspondence_locale as "correspondenceLocale",g.account_id is not null as "linkedAccount",g.revision,
+        g.birth_date::text as "birthDate",g.emergency_address as "emergencyAddress",
+        coalesce((select jsonb_agg(jsonb_build_object('id',l.id,'guardianId',l.guardian_id,'studentId',l.student_id,
+          'state',l.state,'reason',l.reason,'revision',l.revision,'relationship',l.relationship,
+          'studentName',s.display_name,'studentNumber',s.student_number) order by l.created_at desc,l.id)
+          from app.child_link l join app.student s on s.id=l.student_id where l.guardian_id=g.id),'[]'::jsonb) as links,
+        coalesce((select jsonb_agg(jsonb_build_object('id',f.id,'displayName',f.display_name) order by f.display_name,f.id)
+          from app.family_group_guardian m join app.family_group f on f.id=m.family_id where m.guardian_id=g.id),'[]'::jsonb) as "familyGroups"
+      from app.guardian_profile g where g.id=${id}
     `;
-    const [profile]=await tx<{birthDate:string|null;emergencyAddress:string|null}[]>`select birth_date::text as "birthDate",emergency_address as "emergencyAddress" from app.guardian_profile where id=${id}`;
-    const familyGroups=await tx`select f.id,f.display_name as "displayName" from app.family_group_guardian m join app.family_group f on f.id=m.family_id where m.guardian_id=${id} order by f.display_name,f.id`;
-    return guardianDetailSchema.parse({ ...adult, ...profile, links: rows,familyGroups });
+    if(!row)throw accessError();
+    return guardianDetailSchema.parse(row);
   });
 }
 

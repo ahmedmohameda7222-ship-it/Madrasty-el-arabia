@@ -11,19 +11,27 @@ import { Icon } from "@/ui/Icon";
 
 const denied=(error:unknown)=>error instanceof ApiResponseError&&[401,403,404].includes(error.status);
 
-export function useAcademicPage<T>(path:`/${string}`|null,schema:z.ZodType<T[]>,refresh:number,retainOnRefreshError=false,preservePagination=false){
+type PageSeed<T>={items:T[];nextCursor?:string};
+export function useAcademicPage<T>(path:`/${string}`|null,schema:z.ZodType<T[]>,refresh:number,retainOnRefreshError=false,preservePagination=false,seed?:PageSeed<T>|null){
   const {accountId,sessionId,persona}=useAccountScope();
   const scope=JSON.stringify([accountId,sessionId,persona,path]);
-  const [read,setRead]=useState<{scope:string;refresh:number;items?:T[];cursor?:string;error?:unknown}>();
+  const [read,setRead]=useState<{scope:string;refresh:number;items?:T[];cursor?:string;error?:unknown;seed?:PageSeed<T>|null}>();
   const [retry,setRetry]=useState(0);
   const [busy,setBusy]=useState<string>();
   const [notice,setNotice]=useState<{scope:string;error:unknown}>();
-  const visible=read?.scope===scope?read:undefined;
+  const visible=read?.scope===scope&&read.seed===seed?read:undefined;
   const latest=useRef(visible);
   latest.current=visible;
   const [loading,setLoading]=useState(false);
   useEffect(()=>{
     if(!path)return;
+    // A caller may own the first page in an authenticated aggregate read.
+    // null means its new scope is pending, not permission to re-fetch separately.
+    if(seed!==undefined){
+      setRead(seed?{scope,refresh,seed,items:seed.items,cursor:seed.nextCursor}:undefined);
+      setNotice(undefined);
+      return;
+    }
     const abort=new AbortController();
     const loaded=preservePagination?(latest.current?.items?.length??0):0;
     if(preservePagination)setLoading(true);
@@ -45,15 +53,15 @@ export function useAcademicPage<T>(path:`/${string}`|null,schema:z.ZodType<T[]>,
       (error)=>{if(!abort.signal.aborted){if(retainOnRefreshError&&!denied(error)){setRead(old=>old?.scope===scope&&old.items?old:{scope,refresh,error});setNotice({scope,error});}else setRead({scope,refresh,error});}},
     ).finally(()=>{if(!abort.signal.aborted)setLoading(false);});
     return ()=>abort.abort();
-  },[path,persona,refresh,retry,schema,scope,retainOnRefreshError,preservePagination]);
+  },[path,persona,refresh,retry,schema,scope,retainOnRefreshError,preservePagination,seed]);
   async function more(){
     if(!path||!visible?.cursor||busy===scope||(preservePagination&&loading))return;
     setBusy(scope);setNotice(undefined);
     try{
       const {data,meta}=await requestApi(`${path}&cursor=${encodeURIComponent(visible.cursor)}`,schema,{headers:{"X-School-Persona":persona}});
-      setRead((old)=>old===visible?{scope,refresh,items:[...(visible.items??[]),...data],cursor:meta?.nextCursor}:old);
+      setRead((old)=>old===visible?{scope,refresh,seed,items:[...(visible.items??[]),...data],cursor:meta?.nextCursor}:old);
     }catch(error){
-      if(denied(error))setRead((old)=>old===visible?{scope,refresh,error}:old);
+      if(denied(error))setRead((old)=>old===visible?{scope,refresh,seed,error}:old);
       else setNotice({scope,error});
     }finally{setBusy(current=>current===scope?undefined:current);}
   }

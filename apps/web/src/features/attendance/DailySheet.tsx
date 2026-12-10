@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import {z} from "zod";
 import {useSearchParams} from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
-  attendanceChanges, attendanceClasses, attendancePendingSchema, attendanceSheetSchema, attendanceStatus,
+  attendanceChanges, attendanceClasses, attendancePendingSchema, attendanceSheetSchema, attendanceStatus, schoolDateSchema,
   type AttendanceChanges, type AttendanceRow, type AttendanceSheet, type AttendanceStatus, type Locale,
 } from "@madrasty/contracts";
 import { ApiResponseError, requestApi } from "@/api/client";
@@ -64,13 +65,24 @@ export function DailyAttendance({locale,initialClass,initialDate}:{
   useEffect(()=>{setSelected(paramClass);},[paramClass]);
   useEffect(()=>{setDate(paramDate);setDateInput(paramDate);},[paramDate]);
   function persist(patch:Partial<DailyAttendanceContext>){
-    const next=writeDailyAttendanceContext(new URLSearchParams(routeParams.toString()),patch);
+    const current=new URLSearchParams(window.location.search);
+    const next=writeDailyAttendanceContext(current,patch);
+    if(next.toString()===current.toString())return;
     window.history.replaceState(null,"",window.location.pathname+(next.size?`?${next}`:"")+window.location.hash);
   }
   function chooseClass(id:string){setSelected(id);persist({classId:id});}
   const classes=useTimetableRead(`/attendance/classes${date?`?date=${date}`:""}`,attendanceClasses,version);
   const chosen=classes.value?.data?.classes.find((row)=>row.id===selected);
   const exactDay=classes.value?.data?.date;
+  // Only an explicit, validated teacher target can start before the catalog.
+  // The sheet endpoint enforces class/day authorization; rendering and offline
+  // draft activation still wait for the matching authorized catalog entry.
+  const directClass=persona==="teacher"?z.uuid().safeParse(selected).data:undefined;
+  const directDay=schoolDateSchema.safeParse(date).data;
+  const sheetClass=directClass&&directDay?directClass:chosen?.id;
+  const sheetDay=directClass&&directDay?directDay:exactDay;
+  const sheetPath=sheetClass&&sheetDay?`/attendance/classes/${sheetClass}/days/${sheetDay}` as const:null;
+  const current=useTimetableRead(sheetPath,attendanceSheetSchema,version);
 
   useEffect(()=>{
     const reload=()=>setVersion((count)=>count+1);
@@ -114,8 +126,8 @@ export function DailyAttendance({locale,initialClass,initialDate}:{
       {persona !== "teacher" && classPicker}
     </section>
     {persona==="admin"&&exactDay&&<Pending locale={locale} day={exactDay} version={version} choose={chooseClass}/>}
-    {chosen&&exactDay&&<Sheet key={`${chosen.id}/${exactDay}`} locale={locale} classId={chosen.id} day={exactDay}
-      version={version} update={refresh}/>}
+    {chosen&&exactDay&&sheetClass===chosen.id&&sheetDay===exactDay&&<Sheet key={`${chosen.id}/${exactDay}`} locale={locale} classId={chosen.id} day={exactDay}
+      current={current} update={refresh}/>}
   </>;
 }
 
@@ -167,7 +179,7 @@ function Pending({locale,day,version,choose}:{locale:Locale;day:string;version:n
   </section>;
 }
 
-function Sheet({locale,classId,day,version,update}:{locale:Locale;classId:string;day:string;version:number;update:()=>void}){
+function Sheet({locale,classId,day,current,update}:{locale:Locale;classId:string;day:string;current:ReturnType<typeof useTimetableRead<AttendanceSheet>>;update:()=>void}){
   const text=words[locale],actor=useAccountScope(),{persona}=actor,command=useSchoolCommand(persona);
   const privateDraft=useAttendanceDrafts(actor,locale,sheetSlot(classId,day));
   const {drafts,setDrafts}=privateDraft;
@@ -181,7 +193,6 @@ function Sheet({locale,classId,day,version,update}:{locale:Locale;classId:string
     kind:"bulk"|"approve";rows:{rowId:string;revision:number}[];approvalRevision?:number;
   }>();
   const path=`/attendance/classes/${classId}/days/${day}` as const;
-  const current=useTimetableRead(path,attendanceSheetSchema,version);
   const sheet=current.value?.data;
   function patchRows(rows:AttendanceRow[]){
     if(rows.some((row)=>!sheet?.rows.some((saved)=>saved.id===row.id))){update();return;}

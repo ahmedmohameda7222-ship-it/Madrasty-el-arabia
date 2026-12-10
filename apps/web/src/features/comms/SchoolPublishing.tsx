@@ -3,12 +3,14 @@
 import Link from "next/link";
 import {z} from "zod";
 import {useSearchParams} from "next/navigation";
-import {useState,type FormEvent} from "react";
+import {useEffect,useState,type FormEvent} from "react";
 import {
-  eventDraft,newsDraft,publishingOptions,schoolPublishingEntry,communicationCalendarDay,schoolMonth,schoolDateSchema,
-  type Locale,type PublishingContent,type PublishingEntry,type PublishingOptions,
+  eventDraft,newsDraft,publishingOptions,schoolPublishingEntry,communicationCalendarDay,schoolMonth,schoolDateSchema,calendarWorkspaceSchema,
+  type Locale,type PublishingContent,type PublishingEntry,type PublishingOptions,type CalendarWorkspace,
 } from "@madrasty/contracts";
 import {useSchoolCommand} from "@/api/commands";
+import {ApiResponseError} from "@/api/client";
+import {resolveCalendarFilters} from "@/features/school/calendar-model";
 import {AcademicPageItems,AcademicReadError,useAcademicPage} from "@/features/academics/shared";
 import {TimetableRead,timetableError,useTimetableRead} from "@/features/school/timetable/shared";
 import {useAccountScope} from "@/ui/AccountScope";
@@ -60,20 +62,55 @@ function activeOn(entry:PublishingEntry,day:string){
   return day<end.date||day===end.date&&!allDay&&end.time!=="00:00";
 }
 
-export function SchoolPublishing({locale,kind,selected,create,embedded}:{locale:Locale;kind:Kind;selected?:string;create?:boolean;embedded?:boolean}){
+type PublishingProps={locale:Locale;kind:Kind;selected?:string;create?:boolean;embedded?:boolean};
+type WorkspaceRead={data?:CalendarWorkspace;error?:unknown;retry:()=>void;reload:()=>void};
+
+function calendarFilters(params:Pick<URLSearchParams,"get">){
+  return {
+    month:schoolMonth.safeParse(params.get("month")).data,
+    day:schoolDateSchema.safeParse(params.get("day")).data,
+    classId:z.uuid().safeParse(params.get("classId")).data,
+    view:params.get("view")==="managed"?"managed" as const:"feed" as const,
+  };
+}
+
+export function SchoolPublishing(props:PublishingProps){
+  return props.kind==="event"&&!props.selected&&!props.create
+    ? <CalendarPublishing locale={props.locale} embedded={props.embedded}/>
+    : <PublishingWithOptions {...props}/>;
+}
+
+function CalendarPublishing({locale,embedded}:{locale:Locale;embedded?:boolean}){
+  const params=useSearchParams(),requested=calendarFilters(params);
+  const query=new URLSearchParams({projection:"workspace"});
+  for(const [key,value] of Object.entries(requested))if(value)query.set(key,value);
+  const [refresh,setRefresh]=useState(0);
+  const result=useTimetableRead(`/comms/calendar?${query}`,calendarWorkspaceSchema,refresh);
+  const data=result.value?.error===undefined?result.value?.data:undefined;
+  const [lastOptions,setLastOptions]=useState<PublishingOptions>();
+  // The account-scoped provider remounts on account/session/persona changes.
+  // Keep only controls while a different month/day is loading, never its records.
+  useEffect(()=>{if(data)setLastOptions(data.options);},[data]);
+  const options=data?.options??lastOptions;
+  const error=result.value?.error;
+  if(error instanceof ApiResponseError&&[401,403,404].includes(error.status))
+    return <AcademicReadError locale={locale} error={error} retry={result.retry}/>;
+  if(!options)return error!==undefined?<AcademicReadError locale={locale} error={error} retry={result.retry}/>:<AsyncSurface locale={locale} state={{kind:"initialLoading"}}/>;
+  return <PublishingPanel locale={locale} kind="event" embedded={embedded} options={options}
+    workspace={{data,error,retry:result.retry,reload:()=>setRefresh(value=>value+1)}}/>;
+}
+
+function PublishingWithOptions({locale,kind,selected,create,embedded}:PublishingProps){
   const options=useTimetableRead("/school/publishing-options",publishingOptions);
   return <TimetableRead locale={locale} result={options}>{(value)=><PublishingPanel key={`${kind}:${selected}:${create}`}
     locale={locale} kind={kind} selected={selected} create={create} options={value} embedded={embedded}/>}</TimetableRead>;
 }
-function PublishingPanel({locale,kind,selected,create,options,embedded}:{locale:Locale;kind:Kind;selected?:string;create?:boolean;options:PublishingOptions;embedded?:boolean}){
+function PublishingPanel({locale,kind,selected,create,options,embedded,workspace}:PublishingProps&{options:PublishingOptions;workspace?:WorkspaceRead}){
   const text=words[locale],url=endpoint(kind);
   const canWrite=options.schoolWide||options.classes.some((item)=>item.canWrite);
   const params=useSearchParams();
-  const view=canWrite&&params.get("view")==="managed"?"managed":"feed";
-  const month=schoolMonth.safeParse(params.get("month")).data??options.schoolDate.slice(0,7);
-  const rawDay=schoolDateSchema.safeParse(params.get("day")).data;
-  const day=rawDay?.slice(0,7)===month?rawDay:undefined;
-  const classId=options.classes.find(item=>item.id===params.get("classId"))?.id??"";
+  const filters=resolveCalendarFilters(options,calendarFilters(params));
+  const {view,month,day}=filters,classId=filters.classId??"";
   const [refresh,setRefresh]=useState(0);
   const [editor,setEditor]=useState<"new"|"edit"|undefined>(create&&!selected&&canWrite?"new":undefined);
   function patch(changes:Record<string,string|undefined>){
@@ -84,8 +121,8 @@ function PublishingPanel({locale,kind,selected,create,options,embedded}:{locale:
   const setClass=(value:string)=>patch({classId:value||undefined});
   const setDay=(value?:string)=>patch({day:value});
   const query=`${url}?limit=60&view=${view}${classId?"&classId="+classId:""}${kind==="event"?"&month="+month+(day?"&day="+day:""):""}` as const;
-  const days=useTimetableRead(kind==="event"&&!selected&&!editor?`/comms/calendar?month=${month}&view=${view}${classId?"&classId="+classId:""}`:null,calendarDays,refresh);
-  const page=useAcademicPage(!selected&&!editor?query:null,records,refresh);
+  const days=useTimetableRead(kind==="event"&&!workspace&&!selected&&!editor?`/comms/calendar?month=${month}&view=${view}${classId?"&classId="+classId:""}`:null,calendarDays,refresh);
+  const page=useAcademicPage(!selected&&!editor?query:null,records,refresh,false,false,workspace?workspace.data??null:undefined);
   const detail=useTimetableRead(selected?`${url}/${selected}`:null,schoolPublishingEntry,refresh);
   function goMonth(next:string){patch({month:next,day:undefined});}
   const selectToday=()=>patch({month:options.schoolDate.slice(0,7),day:options.schoolDate});
@@ -105,7 +142,7 @@ function PublishingPanel({locale,kind,selected,create,options,embedded}:{locale:
   return <section className={`auth-card auth-form comms-publications${kind==="event"?" comms-calendar":""}`}>
     {!embedded&&<h1>{kind==="event"&&locale==="de"?"Kalender":text[kind]}</h1>}
     {editor==="new"&&<PublishingEditor locale={locale} kind={kind} options={options}
-      dismiss={()=>{setEditor(undefined);patch({view:"managed",add:undefined,create:undefined});setRefresh((value)=>value+1);}}/>}
+      dismiss={()=>{setEditor(undefined);patch({view:"managed",add:undefined,create:undefined});setRefresh((value)=>value+1);workspace?.reload();}}/>}
     {selected&&<><Link className="plain-button" href={returnHref}>{kind==="event"?(locale==="ar"?"رجوع للتقويم":"Zurück zum Kalender"):text.back}</Link>
       <TimetableRead locale={locale} result={detail}>{(record)=>editor==="edit"?
         <PublishingEditor locale={locale} kind={kind} options={options} record={record} dismiss={()=>{setEditor(undefined);setRefresh((value)=>value+1);}}/>:
@@ -131,10 +168,11 @@ function PublishingPanel({locale,kind,selected,create,options,embedded}:{locale:
         {options.classes.map((choice)=><option key={choice.id} value={choice.id}>{choice.code} · {locale==="ar"?choice.nameAr:choice.nameDe}</option>)}
       </select></label>}
       {kind==="event"&&<MonthPicker locale={locale} month={month} go={goMonth} day={day} choose={setDay}
-        today={options.schoolDate} selectToday={selectToday} loading={days.value===undefined} summary={days.value?.data}/>}
+        today={options.schoolDate} selectToday={selectToday} loading={workspace?!workspace.data:days.value===undefined} summary={workspace?workspace.data?.days:days.value?.data}/>}
       {kind==="event"&&days.value?.error!==undefined&&<AcademicReadError locale={locale} error={days.value.error} retry={days.retry}/>}
+      {workspace?.error!==undefined&&<AcademicReadError locale={locale} error={workspace.error} retry={workspace.retry}/>}
       {kind==="event"&&<h2 className="calendar-agenda-title">{day?shortDate(locale,day):text.month}</h2>}
-      <AcademicPageItems locale={locale} page={page} emptyMessage={kind==="event"?(day?text.emptyDay:(locale==="ar"?"لا توجد أحداث في هذا الشهر.":"In diesem Monat gibt es keine Veranstaltungen.")):(locale==="ar"?"مفيش أخبار منشورة.":"Keine Neuigkeiten.")}>{(entries)=>{
+      {workspace?.error===undefined&&<AcademicPageItems locale={locale} page={page} emptyMessage={kind==="event"?(day?text.emptyDay:(locale==="ar"?"لا توجد أحداث في هذا الشهر.":"In diesem Monat gibt es keine Veranstaltungen.")):(locale==="ar"?"مفيش أخبار منشورة.":"Keine Neuigkeiten.")}>{(entries)=>{
         const visible=kind==="event"&&day?entries.filter((entry)=>activeOn(entry,day)):entries;
         if(!visible.length)return <p>{kind==="event"?text.emptyDay:locale==="ar"?"مفيش أخبار منشورة.":"Keine Neuigkeiten."}</p>;
         if(kind==="event"){
@@ -157,7 +195,7 @@ function PublishingPanel({locale,kind,selected,create,options,embedded}:{locale:
             <Link className="plain-button" href={detailHref(record.id)}>{text.open}</Link>
           </li>)}
         </ul>;
-      }}</AcademicPageItems>
+      }}</AcademicPageItems>}
     </>}
   </section>;
 }

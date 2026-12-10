@@ -285,7 +285,7 @@ test("calendar month stays interactive when summary fails and Today updates both
       let fail=true;
       window.fetch=async(input,init)=>{
         const url=new URL(typeof input==="string"?input:input instanceof URL?input.href:input.url,location.origin);
-        if(fail&&url.pathname==="/api/v1/comms/calendar"){fail=false;throw new TypeError("QA transient calendar connection failure");}
+        if(fail&&url.pathname==="/api/v1/comms/calendar"&&url.searchParams.get("projection")==="workspace"){fail=false;throw new TypeError("QA transient calendar connection failure");}
         return original(input,init);
       };
       const replace=history.replaceState.bind(history);
@@ -614,7 +614,7 @@ for(const scenario of [
       await page.setViewportSize({width:scenario.width,height:844});
       const ar=scenario.locale==="ar";
       for(const section of ["chat","feed","calendar"] as const){
-        const endpoint=section==="chat"?"/api/v1/threads?":section==="feed"?"/api/v1/comms/feed?":"/api/v1/comms/calendar?";
+        const endpoint=section==="chat"?"/api/v1/threads?":section==="feed"?"/api/v1/comms/feed?":"/api/v1/comms/calendar?projection=workspace";
         const read=page.waitForResponse(r=>r.url().includes(endpoint)&&r.request().method()==="GET",{timeout:25000});
         await page.goto("/"+scenario.locale+"/school/"+(section==="calendar"?"calendar":"messages?section="+section));
         expect((await read).ok(),section+" data request must succeed").toBe(true);

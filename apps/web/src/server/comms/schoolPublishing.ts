@@ -1,6 +1,7 @@
 import "server-only";
 import {
   eventTiming,publishingOptions,schoolPublishingEntry,schoolPublishingReceipt,communicationCalendarDay,type communicationCalendarQuery,
+  calendarWorkspaceSchema,type calendarWorkspaceQuery,
   type PublishingContent,type eventsQuery,type newsQuery,
 } from "@madrasty/contracts";
 import {z} from "zod";
@@ -8,6 +9,7 @@ import {commitCommand,hashCommand} from "@/server/db/commands";
 import {appendAudit,appendEvent} from "@/server/db/outbox";
 import {withActor,type ActorContext,type Transaction} from "@/server/db/scoped";
 import {ApiError} from "@/server/http";
+import {resolveCalendarFilters} from "@/features/school/calendar-model";
 
 type Kind="news"|"event";
 type Change=({action:"save";revision:number}&PublishingContent)|{action:"publish"|"withdraw";revision:number};
@@ -42,23 +44,29 @@ async function read(tx:Transaction,kind:Kind,id:string){
   return shape(kind,row);
 }
 
-export function schoolPublishingOptions(actor:ActorContext){
-  return withActor(actor,async(tx)=>{
-    const [calendar]=await tx`select school_date::text as "schoolDate",timezone,school_wide as "schoolWide" from app.school_publishing_calendar()`;
-    const classes=await tx`select id,code,name_ar as "nameAr",name_de as "nameDe",can_write as "canWrite"
-      from app.publishing_class_options() order by code,id`;
-    return publishingOptions.parse({...calendar,classes});
-  });
+async function readPublishingOptions(tx:Transaction){
+  const [calendar]=await tx`select school_date::text as "schoolDate",timezone,school_wide as "schoolWide" from app.school_publishing_calendar()`;
+  const classes=await tx`select id,code,name_ar as "nameAr",name_de as "nameDe",can_write as "canWrite"
+    from app.publishing_class_options() order by code,id`;
+  return publishingOptions.parse({...calendar,classes});
 }
 
-export function listSchoolPublishing(actor:ActorContext,kind:Kind,input:z.infer<typeof newsQuery>|z.infer<typeof eventsQuery>){
+export function schoolPublishingOptions(actor:ActorContext){
+  return withActor(actor,readPublishingOptions);
+}
+
+type PublishingQuery=z.infer<typeof newsQuery>|z.infer<typeof eventsQuery>;
+type CalendarQuery=z.infer<typeof communicationCalendarQuery>;
+async function authorizePublishingRead(tx:Transaction,actor:ActorContext,input:{view:"feed"|"managed";classId?:string}){
+  if(input.view==="managed"&&actor.persona==="guardian")throw new ApiError("forbidden");
+  if(input.classId){
+    const [access]=await tx<{allowed:boolean}[]>`select app.publishing_class_read(${input.classId}) as allowed`;
+    if(!access?.allowed)throw new ApiError("not_found");
+  }
+}
+
+async function readPublishingPage(tx:Transaction,kind:Kind,input:PublishingQuery){
   const after=fromCursor(input.cursor),classId=input.classId??null,month="month" in input?`${input.month}-01`:null;
-  return withActor(actor,async(tx)=>{
-    if(input.view==="managed"&&actor.persona==="guardian")throw new ApiError("forbidden");
-    if(classId){
-      const [access]=await tx<{allowed:boolean}[]>`select app.publishing_class_read(${classId}) as allowed`;
-      if(!access.allowed)throw new ApiError("not_found");
-    }
     const at=after?.sortAt??null,afterId=after?.id??null;
     const day="day" in input?input.day??null:null;
     const next=kind==="event"?tx`(p.sort_at,p.id)>(${at}::timestamptz,${afterId}::uuid)`:tx`(p.sort_at,p.id)<(${at}::timestamptz,${afterId}::uuid)`;
@@ -69,6 +77,12 @@ export function listSchoolPublishing(actor:ActorContext,kind:Kind,input:z.infer<
     const items=rows.slice(0,input.limit),tail=items.at(-1);
     return {items:items.map((row)=>shape(kind,row)),nextCursor:rows.length>input.limit&&tail?
       Buffer.from(JSON.stringify(cursor.parse(tail))).toString("base64url"):undefined};
+}
+
+export function listSchoolPublishing(actor:ActorContext,kind:Kind,input:PublishingQuery){
+  return withActor(actor,async tx=>{
+    await authorizePublishingRead(tx,actor,input);
+    return readPublishingPage(tx,kind,input);
   });
 }
 
@@ -121,16 +135,30 @@ export async function writeSchoolPublishing(actor:ActorContext,kind:Kind,key:str
   return readSchoolPublishing(actor,kind,result.data.id);
 }
 
-export function communicationCalendar(actor:ActorContext,input:z.infer<typeof communicationCalendarQuery>){
+async function readCalendarDays(tx:Transaction,input:CalendarQuery){
   const month=input.month+"-01",classId=input.classId??null;
-  return withActor(actor,async tx=>{
-    if(input.view==="managed"&&actor.persona==="guardian")throw new ApiError("forbidden");
-    if(classId){const [access]=await tx<{allowed:boolean}[]>`select app.publishing_class_read(${classId}) as allowed`;if(!access?.allowed)throw new ApiError("not_found");}
     return communicationCalendarDay.array().parse(await tx`
       with events as (select * from app.school_publishing_rows('event',${input.view},null,${classId}::uuid,${month}::date))
       select d.day::text as date,d.teaching,
         (select count(*)::int from events e where e.starts_local<d.day+interval '1 day'
           and (e.starts_local>=d.day or coalesce(e.ends_local,case when e.all_day then e.starts_local+interval '1 day' end)>d.day)) as events
       from app.communication_school_days(${month}::date,${classId}::uuid) d order by d.day`);
+}
+
+export function communicationCalendar(actor:ActorContext,input:CalendarQuery){
+  return withActor(actor,async tx=>{
+    await authorizePublishingRead(tx,actor,input);
+    return readCalendarDays(tx,input);
+  });
+}
+
+export function readCalendarWorkspace(actor:ActorContext,input:z.infer<typeof calendarWorkspaceQuery>){
+  return withActor(actor,async tx=>{
+    const options=await readPublishingOptions(tx);
+    const filters=resolveCalendarFilters(options,input);
+    await authorizePublishingRead(tx,actor,filters);
+    const days=await readCalendarDays(tx,filters);
+    const page=await readPublishingPage(tx,"event",{...filters,limit:60});
+    return calendarWorkspaceSchema.parse({options,days,...page});
   });
 }
