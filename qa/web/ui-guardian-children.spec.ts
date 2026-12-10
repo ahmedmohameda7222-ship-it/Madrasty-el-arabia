@@ -8,7 +8,7 @@ import { fixtureApi } from "../support/api";
 test("linked guardian child is explicit on first visit and switch updates the summary",async({page,context})=>{
   const school=schoolFixtures();
   try {
-    await school.seed();
+    const ids=await school.seed();
     const token=await school.bearer("guardian-ar","guardian");
     await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     await page.setViewportSize({width:390,height:844});
@@ -30,8 +30,10 @@ test("linked guardian child is explicit on first visit and switch updates the su
     await page.locator(".guardian-child-trigger").click();
     await expect(row).toHaveAttribute("aria-pressed","true");
     await page.keyboard.press("Escape");
-    const id=new URL(page.url()).searchParams.get("child");
-    expect(id).toBeTruthy();
+    const id=ids.omar;
+    await expect.poll(()=>new URL(page.url()).searchParams.get("child")).toBe(id);
+    await page.reload();
+    await expect(heading).toHaveText("نور");
     await expect(page.getByRole("link",{name:"الواجبات",exact:true})).toHaveAttribute("href",new RegExp("returnChild="+id+"&child="+id+"$"));
     await expect(page.locator(".school-content dialog.scope-sheet:not(.app-settings-sheet)")).not.toBeVisible();
     await page.screenshot({path:"qa-artifacts/ui-after/UIX09-guardian-ar-children-390-switched.png",animations:"disabled"});
@@ -41,14 +43,17 @@ test("linked guardian child is explicit on first visit and switch updates the su
 test("single linked child has context on German desktop",async({page,context})=>{
   const school=schoolFixtures();
   try {
-    await school.seed();
+    const ids=await school.seed();
     const token=await school.bearer("guardian-de","guardian");
     await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     await page.setViewportSize({width:1280,height:900});
     await page.goto("/de/school/children");
     const heading=page.locator(".school-content .auth-card h2 bdi").first();
     await expect(heading).toBeVisible({timeout:30_000});
-    expect([...(await heading.textContent()??"")].length).toBeGreaterThan(80);
+    const children=(await fixtureApi(school,"/me/children?limit=100",{token,persona:"guardian"})).payload.data;
+    expect(children.map((child:{id:string})=>child.id)).toEqual([ids.ahmed]);
+    expect([...children[0].displayName].length).toBeGreaterThan(80);
+    await expect(heading).toHaveText(children[0].displayName);
     await expect(page.locator(".guardian-child-trigger")).toHaveCount(0);
     await expect(page.getByRole("link",{name:"Hausaufgaben",exact:true})).toBeVisible();
     await expect(page.locator(".school-content .auth-card p").filter({hasText:"Schülernummer"})).toBeVisible();

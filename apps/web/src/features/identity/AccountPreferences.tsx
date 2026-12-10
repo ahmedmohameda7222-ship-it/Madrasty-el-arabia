@@ -36,6 +36,8 @@ export function AccountPreferences({ locale, initial, session, returnTo }: { loc
   const back=encodeURIComponent(returnTo);
   const confirmed=useRef(initial);
   const [value, setValue] = useState(initial);
+  const [interactive,setInteractive]=useState(false);
+  useEffect(()=>setInteractive(true),[]);
   const mailId=useId(),themeId=useId();
   const previousLocale=useRef(locale);
   useEffect(()=>{
@@ -95,18 +97,18 @@ export function AccountPreferences({ locale, initial, session, returnTo }: { loc
       <section>
         <h2 className="reference-preference-heading">{ar?"عام":"Allgemein"}</h2>
         <form className="auth-form reference-preference-form" onSubmit={save} aria-busy={pending}>
-          <div className="account-preference-field"><Icon name="globe"/><label htmlFor={mailId+"-ui"}>{labels.ui}</label><select id={mailId+"-ui"} value={locale} disabled={languagePending||pending} onChange={event=>selectLanguage(event.target.value as Locale)}><option value="ar" lang="ar">العربية</option><option value="de" lang="de">Deutsch</option></select><Icon name="chevron"/></div>
-          <div className="account-preference-field"><Icon name="messages"/><label htmlFor={mailId}>{labels.mail}</label><select id={mailId} name="correspondenceLocale" value={value.correspondenceLocale}
+          <div className="account-preference-field"><Icon name="globe"/><label htmlFor={mailId+"-ui"}>{labels.ui}</label><select id={mailId+"-ui"} value={locale} disabled={!interactive||languagePending||pending} onChange={event=>selectLanguage(event.target.value as Locale)}><option value="ar" lang="ar">العربية</option><option value="de" lang="de">Deutsch</option></select><Icon name="chevron"/></div>
+          <div className="account-preference-field"><Icon name="messages"/><label htmlFor={mailId}>{labels.mail}</label><select id={mailId} name="correspondenceLocale" disabled={!interactive||pending} value={value.correspondenceLocale}
             onChange={event=>{const correspondenceLocale=event.target.value as Locale;setValue(current=>({...current,correspondenceLocale}));}}>
             <option value="ar" lang="ar">العربية</option><option value="de" lang="de">Deutsch</option>
           </select><Icon name="chevron"/></div>
-          <div className="account-preference-field"><Icon name="moon"/><label htmlFor={themeId}>{labels.theme}</label><select id={themeId} name="theme" value={value.theme} onChange={event=>{
+          <div className="account-preference-field"><Icon name="moon"/><label htmlFor={themeId}>{labels.theme}</label><select id={themeId} name="theme" disabled={!interactive||pending} value={value.theme} onChange={event=>{
             const theme=appearanceSchema.parse(event.target.value);
             setValue(current=>({...current,theme}));
           }}>
             {appearanceSchema.options.map(theme=><option key={theme} value={theme}>{labels[theme]}</option>)}
           </select><Icon name="chevron"/></div>
-          <button type="submit" className="plain-button" disabled={pending||stale}>{labels.save}</button>
+          <button type="submit" className="plain-button" disabled={!interactive||pending||stale}>{labels.save}</button>
           {(stale||feedback?.failed)&&<button type="button" className="plain-button" disabled={pending} onClick={refresh}>{labels.refresh}</button>}
           {feedback&&<p role={feedback.failed?"alert":"status"}>{feedback.message}</p>}
         </form>

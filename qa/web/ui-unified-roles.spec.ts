@@ -74,8 +74,12 @@ test("main admin can choose an existing or new account from the staff workspace"
     await page.getByRole("button", { name: "Bestehendes Konto", exact: true }).click();
     await expect(page.getByRole("searchbox", { name: "Nach Name oder E-Mail suchen" })).toBeVisible();
     await expect(page.locator("input[type=password]")).toHaveCount(0);
-    await page.goto("/de/staff/access");
-    await expect(page).toHaveURL(/\/de\/school\/more\/assignments$/);
+    const legacy=await context.newPage();
+    try{
+      await legacy.goto("/de/staff/access");
+      await expect(legacy).toHaveURL(/\/de\/school\/more\/assignments$/);
+      await expect(legacy.getByRole("button",{name:"Admin hinzufügen",exact:true})).toBeVisible();
+    }finally{await legacy.close();}
   } finally {
     await school.close();
   }

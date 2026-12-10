@@ -26,9 +26,20 @@ test("Kontakt keeps its outer header fixed and a top pull refreshes the inbox on
     let reads=0;
     page.on("request",request=>{if(new URL(request.url()).pathname==="/api/v1/threads")reads++;});
     const touch=(type:string,y:number)=>inbox.evaluate((element,{type,y})=>{
-      const point=new Touch({identifier:1,target:element,clientX:110,clientY:y});
-      element.dispatchEvent(new TouchEvent(type,{bubbles:true,cancelable:true,touches:type==="touchend"?[]:[point],changedTouches:[point]}));
+      // WebKit does not expose a constructible Touch on desktop. Supply the
+      // same touch-list interface consumed by the real production gesture handler.
+      const point={identifier:1,target:element,clientX:110,clientY:y};
+      const event=new Event(type,{bubbles:true,cancelable:true});
+      Object.defineProperties(event,{touches:{value:type==="touchend"||type==="touchcancel"?[]:[point]},changedTouches:{value:[point]}});
+      element.dispatchEvent(event);
     },{type,y});
+    // A short or cancelled gesture must neither refresh nor leave an indicator.
+    await touch("touchstart",240);await touch("touchmove",265);await touch("touchend",265);
+    await expect(page.getByRole("status",{name:"Aktualisieren"})).toHaveCount(0);
+    expect(reads).toBe(0);
+    await touch("touchstart",240);await touch("touchmove",335);await touch("touchcancel",335);
+    await expect(page.getByRole("status",{name:"Aktualisieren"})).toHaveCount(0);
+    expect(reads).toBe(0);
     await touch("touchstart",240);
     await touch("touchmove",335);
     await expect(page.getByRole("status",{name:"Aktualisieren"})).toBeVisible();
@@ -60,8 +71,12 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
       const last=settings.locator(".session-controls button").last();
       await expect(last).toHaveText("Von allen Geräten abmelden");
       if(persona==="guardian"){
-        await page.goto("/de/school/more");
-        await expect(page).toHaveURL(/\/de\/account\/preferences/,{timeout:15000});
+        const legacy=await context.newPage();
+        try{
+          await legacy.goto("/de/school/more");
+          await expect(legacy).toHaveURL(/\/de\/account\/preferences/,{timeout:15000});
+          await expect(legacy.getByRole("heading",{name:"App-Einstellungen",exact:true})).toBeVisible();
+        }finally{await legacy.close();}
       }
     }finally{await school.close();}
   });

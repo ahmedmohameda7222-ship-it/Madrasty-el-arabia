@@ -44,7 +44,12 @@ test("admin school sender is default and private conversation is explicitly sele
   expect(privateId).not.toBe(shared);
   await fixtureApi(school,"/threads/"+privateId,{token:peer,status:404});
   await fixtureApi(school,"/threads/"+privateId,{token:guardian});
+  await expect(page.locator(".comms-conversation")).toBeVisible();
+  await page.getByRole("link",{name:"Zurück zu den Chats"}).click();
+  await expect(page.locator(".inbox-panel")).toBeVisible();
+  // Empty office threads are intentionally absent from the inbox until a message exists.
   await page.goto("/de/school/messages?thread="+shared);
+  await expect(page).toHaveURL(url=>url.searchParams.get("thread")===shared);
   await expect(page.getByRole("button",{name:"Kontaktinformationen"})).toBeVisible();
   await expect(page.getByText(/Verknüpfte Einträge|Vorgangsstatus|Vorgang bearbeiten|Zuständige Person/)).toHaveCount(0);
  }finally{await school.close();}

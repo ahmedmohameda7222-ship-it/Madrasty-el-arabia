@@ -143,7 +143,7 @@ test("direct chat presents sent and received bubbles and compact actions", async
   }finally{await school.close();}
 });
 
-test("guardian contact picker exposes responsible teacher first, then the full searchable directory",async({page,context})=>{
+test("guardian contact picker searches the complete authorized directory without exposing unrelated teachers",async({page,context})=>{
   const school=schoolFixtures();
   try{
     await school.seed();
@@ -158,8 +158,17 @@ test("guardian contact picker exposes responsible teacher first, then the full s
     await expect(page.locator(".comms-people-group h2").first()).toHaveText("Lehrkräfte meiner Kinder");
     await expect(page.locator(".comms-person-row").filter({hasText:"Johannes Peter Schneider"})).toHaveCount(0);
     await page.getByRole("button",{name:"Alle Personen"}).click();
-    await page.getByRole("searchbox",{name:"Person suchen"}).fill("Johannes Peter Schneider");
-    await expect(page.locator(".comms-person-row").filter({hasText:"Johannes Peter Schneider"})).toBeVisible();
+    const unrelated="Johannes Peter Schneider";
+    const search=page.getByRole("searchbox",{name:"Person suchen"});
+    const deniedSearch=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/directory"&&new URL(r.url()).searchParams.get("query")===unrelated);
+    await search.fill(unrelated);
+    expect((await (await deniedSearch).json()).data).toEqual([]);
+    await expect(page.locator(".comms-person-row").filter({hasText:unrelated})).toHaveCount(0);
+    const allowed="يوسف عبد الرحمن محمود";
+    const allowedSearch=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/directory"&&new URL(r.url()).searchParams.get("query")===allowed);
+    await search.fill(allowed);
+    expect((await (await allowedSearch).json()).data.map((row:{displayName:string})=>row.displayName)).toEqual([allowed]);
+    await expect(page.locator(".comms-person-row").filter({hasText:allowed})).toBeVisible();
     await expect(page.locator(".comms-person-row")).toHaveCount(1);
     // Same-query foreground refresh must not replace the visible directory with a skeleton.
     // Hold only the real matching fetch at the page boundary. This also works
@@ -173,7 +182,7 @@ test("guardian contact picker exposes responsible teacher first, then the full s
       (window as typeof window & {__qaDirectoryRefresh?:typeof state}).__qaDirectoryRefresh=state;
       window.fetch=async(input,init)=>{
         const url=new URL(typeof input==="string"?input:input instanceof URL?input.href:input.url,location.origin);
-        if(url.pathname==="/api/v1/directory"&&url.searchParams.get("view")==="all"&&url.searchParams.get("query")==="Johannes Peter Schneider"){
+        if(url.pathname==="/api/v1/directory"&&url.searchParams.get("view")==="all"&&url.searchParams.get("query")==="يوسف عبد الرحمن محمود"){
           state.started=true;await gate;
         }
         return original.call(window,input,init);
@@ -182,7 +191,7 @@ test("guardian contact picker exposes responsible teacher first, then the full s
     });
     try{
       await expect.poll(()=>page.evaluate(()=>(window as typeof window & {__qaDirectoryRefresh?:{started:boolean}}).__qaDirectoryRefresh?.started)).toBe(true);
-      await expect(page.locator(".comms-person-row").filter({hasText:"Johannes Peter Schneider"})).toBeVisible({timeout:1500});
+      await expect(page.locator(".comms-person-row").filter({hasText:"يوسف عبد الرحمن محمود"})).toBeVisible({timeout:1500});
       await expect(page.locator(".comms-directory [data-async-state=loading]")).toHaveCount(0);
     }finally{await page.evaluate(()=>(window as typeof window & {__qaDirectoryRefresh?:{restore:()=>void}}).__qaDirectoryRefresh?.restore());}
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
@@ -203,7 +212,7 @@ test("announcement draft survives changing tabs without selecting recipients aut
     await page.goto("/de/school/more/broadcasts");
     await expect(page.getByLabel("Zielgruppe")).toHaveValue("");
     await page.getByLabel("Titel",{exact:true}).fill("Unpublished QA draft");
-    await page.getByRole("button",{name:"Empfangene Mitteilungen"}).click();
+    await page.getByRole("button",{name:"Veröffentlichte Mitteilungen"}).click();
     await page.getByRole("button",{name:"Neue Mitteilung"}).click();
     await expect(page.getByLabel("Titel",{exact:true})).toHaveValue("Unpublished QA draft");
     await expect(page.getByRole("button",{name:"Vorschau erstellen"})).toBeDisabled();
@@ -228,7 +237,9 @@ test("calendar detail returns to the same month, day and class filter",async({pa
     await page.goto("/de/school/messages?section=calendar&"+params);
     await expect(page).toHaveURL(/\/school\/calendar\?/);
     await expect(page.locator(".school-nav [aria-current=page]")).toHaveText("Kalender");
-    await page.getByRole("link",{name:"Details öffnen",exact:true}).and(page.locator(`[href*="item=${event.id}"]`)).click();
+    const agendaEntry=page.locator(`a.calendar-agenda-row[href*="item=${event.id}"]`);
+    await expect(agendaEntry).toContainText(title);
+    await agendaEntry.click();
     await expect(page.getByRole("heading",{name:title,exact:true})).toBeVisible();
     // The detail and list share the same pathname. Wait for the list navigation
     // itself to finish, not merely a URL regex that already matches the detail.
@@ -474,7 +485,7 @@ test("mobile chat composer keeps media actions collapsed until requested",async(
 
 
 // Exercise the same sign-in and administrator verification flow as actual users.
-async function signInForWrite(page:Page,school:FixtureSchool,principal:"admin"|"guardian-de"){
+async function signInForWrite(page:Page,school:FixtureSchool,principal:"admin"|"guardian-de"|"guardian-other"){
   await page.goto("/de/account/sign-in");
   await page.locator('input[name="email"]').fill(fixtureEmail(school.run,principal));
   await page.locator('input[name="password"]').fill(school.password);
@@ -618,15 +629,21 @@ for(const scenario of [
         const read=page.waitForResponse(r=>r.url().includes(endpoint)&&r.request().method()==="GET",{timeout:25000});
         await page.goto("/"+scenario.locale+"/school/"+(section==="calendar"?"calendar":"messages?section="+section));
         expect((await read).ok(),section+" data request must succeed").toBe(true);
-        const content=page.locator(section==="calendar"?".school-content":".comms-hub");
+        const content=page.locator(section==="chat"?".comms-hub":".school-content");
         const result=section==="chat"?".comms-thread-row, [data-async-state=empty]":section==="feed"?".comms-feed-card, [data-async-state=empty]":".school-month-grid";
         await expect(content.locator(result).first()).toBeVisible({timeout:25000});
         if(section==="calendar"){
           await expect(page.locator(".school-nav [aria-current=page]")).toHaveText(ar?"التقويم":"Kalender");
           await expect(page.locator(".comms-hub-tabs")).toHaveCount(0);
         }else{
-          await expect(content.locator(".comms-hub-tabs a")).toHaveCount(2);
-          await expect(content.locator(".comms-hub-tabs a[aria-current=page]")).toHaveText(section==="chat"?(ar?"المحادثات":"Chats"):(ar?"المستجدات":"Aktuelles"));
+          await expect(page.locator(".comms-hub-tabs")).toHaveCount(0);
+          if(section==="chat"){
+            await expect(page.locator(".school-nav [aria-current=page]")).toHaveText(ar?"التواصل":"Kontakt");
+            await expect(content.getByRole("heading",{name:ar?"التواصل":"Kontakt",exact:true})).toBeVisible();
+          }else{
+            await expect(page).toHaveURL(new RegExp("/"+scenario.locale+"/school/more/updates(?:\\?|$)"));
+            await expect(content.getByRole("heading",{name:ar?"المستجدات":"Aktuelles",exact:true})).toBeVisible();
+          }
           await expect(page.locator(".school-nav").getByRole("link",{name:ar?"التقويم":"Kalender",exact:true})).toBeVisible();
         }
         if(scenario.persona==="guardian"&&section==="feed")await expect(content.locator(".comms-publish-menu")).toHaveCount(0);
@@ -645,7 +662,7 @@ test("first-contact attachment preserves typed text and opens the actual compose
   try{
     await school.seed();
     const admin=await school.bearer("admin","admin");await setUpCalendar(school,admin);
-    const guardian=await school.bearer("guardian-de","guardian");
+    const guardian=await school.bearer("guardian-other","guardian");
     // The synthetic run is shared across this suite. Select an actually unused person
     // instead of the teacher whom earlier tests have already messaged.
     const rows=(await fixtureApi(school,"/directory?view=all&limit=100",{token:guardian,persona:"guardian"})).payload.data as {id:string;displayName:string;target:{kind:string}}[];
@@ -656,7 +673,7 @@ test("first-contact attachment preserves typed text and opens the actual compose
     }
     expect(target,"fixture must include an unmessaged person").toBeTruthy();
     if(!target)throw Error("No unused contact in synthetic directory");
-    await signInForWrite(page,school,"guardian-de");
+    await signInForWrite(page,school,"guardian-other");
     await page.setViewportSize({width:390,height:844});
     await page.locator('.school-nav a[href*="/school/messages"]').click();
     await page.getByRole("link",{name:"Neue Nachricht",exact:true}).click();
@@ -714,7 +731,7 @@ test("unsent chat text survives leaving and returning to the thread in the same 
     await page.setViewportSize({width:390,height:844});await page.goto("/de/school/messages?thread="+thread);
     const body="QA private unsent message";
     await page.locator(".comms-conversation textarea").fill(body);
-    await page.getByRole("link",{name:"Zurück zu den Unterhaltungen"}).click();
+    await page.getByRole("link",{name:"Zurück zu den Chats"}).click();
     await page.locator('.comms-thread-row[href*="'+thread+'"]').click();
     await expect(page.locator(".comms-conversation textarea")).toHaveValue(body);
   }finally{await school.close();}

@@ -45,7 +45,7 @@ for(const locale of ["de","ar"] as const){
    await expect(page.getByText(locale==="ar"?/مسؤول الدفع: غير محدد أو غير متاح/:/Zahlungspflichtig: Nicht festgelegt oder nicht verfügbar/)).toBeVisible();
    await expect(page.getByRole("link",{name:locale==="ar"?"إنشاء فاتورة":"Rechnung erstellen",exact:true})).toHaveAttribute("href",new RegExp("kind=custom_monthly"));
    await page.screenshot({path:info.outputPath("family-finance-detail.png"),fullPage:true});
-   await page.getByRole("link",{name:locale==="ar"?"رجوع للعائلات":"Zurück zu Familien",exact:true}).click();
+   await page.getByRole("link",{name:locale==="ar"?"العودة إلى العائلات":"Zurück zu Familien",exact:true}).click();
    await expect(search).toHaveValue(name);
    await expect(family).toBeVisible({timeout:30000});
    expect(new URL(page.url()).searchParams.get("period")).toBe(schoolClock.month);
@@ -61,17 +61,18 @@ for(const locale of ["de","ar"] as const){
    await school.seed();
    const token=await school.bearer("admin","admin");
    await setUpCalendar(school,token);
-   const payer=await school.bearer("guardian-other","guardian"),nonpayer=await school.bearer("guardian-de","guardian");
+   await school.seedFinanceGuardians();
+   const payer=await school.bearer("guardian-finance-payer","guardian"),nonpayer=await school.bearer("guardian-finance-nonpayer","guardian");
    const opts={token,persona:"admin" as const};
    const read=async(path:string)=>(await fixtureApi(school,path,opts)).payload.data;
    const write=async(path:string,body:object,method:"POST"|"PUT"="POST")=>(await fixtureApi(school,path,{...opts,method,key:randomUUID(),body,status:[200,201]})).payload.data;
-   const lookup=async(principal:"guardian-other"|"guardian-de",session:string)=>{
+   const lookup=async(principal:"guardian-finance-payer"|"guardian-finance-nonpayer",session:string)=>{
     const own=(await fixtureApi(school,"/account/profile",{token:session})).payload.data;
     const matches=(await read("/school/guardians?query="+encodeURIComponent(own.displayName))).filter((g:{contactEmail:string;linkedAccount:boolean})=>g.contactEmail===fixtureEmail(school.run,principal)&&g.linkedAccount);
     expect(matches).toHaveLength(1);
     return matches[0];
    };
-   const first=await lookup("guardian-other",payer),second=await lookup("guardian-de",nonpayer);
+   const first=await lookup("guardian-finance-payer",payer),second=await lookup("guardian-finance-nonpayer",nonpayer);
    const familyName="QA Custom "+locale+" "+randomUUID().slice(0,8),childName=familyName+" Child";
    const group=await write("/school/families",{displayName:familyName,situation:"separated",
     guardians:[first,second].map(g=>({existingId:g.id,displayName:g.displayName,contactEmail:null,contactPhone:null,correspondenceLocale:locale})),

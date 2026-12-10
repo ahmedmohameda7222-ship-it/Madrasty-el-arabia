@@ -8,7 +8,7 @@ export const principals = [
   "admin", "admin-two", "office", "finance", "supervisor", "teacher", "teacher-other",
   "substitute", "dual-role", "guardian-ar", "guardian-de", "guardian-other",
 ] as const;
-export type Principal = typeof principals[number] | "guardian-race";
+export type Principal = typeof principals[number] | "guardian-race" | "guardian-finance-payer" | "guardian-finance-nonpayer";
 export type Persona = "admin" | "teacher" | "guardian";
 type Token = { access_token: string };
 type Reference = { principal: string; ref: string };
@@ -142,6 +142,18 @@ export function schoolFixtures() {
     });
     if (!bound.ok) throw new Error(`Local app rejected fixture session ${principal} (${bound.status})`);
     return tokens.access_token;
+  }
+
+  // Finance acceptance creates durable invoices and child links. Keep those
+  // relationships separate from the canonical guardian child-selection fixtures.
+  async function seedFinanceGuardians(){
+    if(performanceProduction)throw new Error("Finance guardian provisioning is local-only");
+    for(const principal of ["guardian-finance-payer","guardian-finance-nonpayer"] as const){
+      if((await references())[principal])continue;
+      const user=await auth<{id:string}>("/admin/users","POST",{email:fixtureEmail(run,principal),password,email_confirm:true},service,true);
+      try{await sql`select qa.seed_actor(${run},${principal},${user.id}::uuid)`;}
+      catch(error){await auth(`/admin/users/${user.id}`,"DELETE",undefined,service,true);throw error;}
+    }
   }
 
   // Dedicated notification race account, created only by the relevant isolated test.
@@ -324,7 +336,7 @@ export function schoolFixtures() {
     const [row]=await sql<{id:string}[]>`select qa.historical_broadcast_fixture(${run},${publication}::uuid,${recipient}::uuid) as id`;
     return row.id;
   }
-  return { origin: target.origin, run, collisionRun, references, seed, historicalBroadcastFixture, seedNotificationGuardian, purgeUnused, bearer, localMfa, rememberLocalMfa, expireSession, seedHistoricalBillingStart, unlinkedGuardian, unassuredAdmin, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout, probeConcurrentClaims, probeDeviceLifecycle,
+  return { origin: target.origin, run, collisionRun, references, seed, historicalBroadcastFixture, seedFinanceGuardians, seedNotificationGuardian, purgeUnused, bearer, localMfa, rememberLocalMfa, expireSession, seedHistoricalBillingStart, unlinkedGuardian, unassuredAdmin, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout, probeConcurrentClaims, probeDeviceLifecycle,
     close: () => sql.end() };
 }
 
