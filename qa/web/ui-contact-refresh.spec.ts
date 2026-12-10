@@ -25,14 +25,17 @@ test("Kontakt keeps its outer header fixed and a top pull refreshes the inbox on
 
     let reads=0;
     page.on("request",request=>{if(new URL(request.url()).pathname==="/api/v1/threads")reads++;});
-    const touch=(type:string,y:number)=>inbox.evaluate((element,{type,y})=>{
+    const touch=(type:string,y:number,x=110)=>inbox.evaluate((element,{type,y,x})=>{
       // WebKit does not expose a constructible Touch on desktop. Supply the
       // same touch-list interface consumed by the real production gesture handler.
-      const point={identifier:1,target:element,clientX:110,clientY:y};
+      const point={identifier:1,target:element,clientX:x,clientY:y};
       const event=new Event(type,{bubbles:true,cancelable:true});
       Object.defineProperties(event,{touches:{value:type==="touchend"||type==="touchcancel"?[]:[point]},changedTouches:{value:[point]}});
       element.dispatchEvent(event);
-    },{type,y});
+    },{type,y,x});
+    await touch("touchstart",240);await touch("touchmove",260,225);await touch("touchend",260,225);
+    await expect(page.getByRole("status",{name:"Aktualisieren"})).toHaveCount(0);
+    expect(reads).toBe(0);
     // A short or cancelled gesture must neither refresh nor leave an indicator.
     await touch("touchstart",240);await touch("touchmove",265);await touch("touchend",265);
     await expect(page.getByRole("status",{name:"Aktualisieren"})).toHaveCount(0);
@@ -50,6 +53,17 @@ test("Kontakt keeps its outer header fixed and a top pull refreshes the inbox on
     await expect(page.getByRole("status",{name:"Aktualisieren"})).toHaveCount(0);
     expect((await header.boundingBox())!.y).toBe(top);
     expect(reads).toBe(1);
+    // Inject only a transport failure, then exercise the actual retry request.
+    await page.route("**/api/v1/threads?*",route=>route.abort("failed"),{times:1});
+    const failed=page.waitForEvent("requestfailed",r=>new URL(r.url()).pathname==="/api/v1/threads");
+    await touch("touchstart",240);await touch("touchmove",335);await touch("touchend",335);
+    await failed;
+    await expect(page.getByRole("status",{name:"Aktualisieren"})).toHaveCount(0);
+    const retry=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/threads"&&r.ok());
+    await touch("touchstart",240);await touch("touchmove",335);await touch("touchend",335);
+    await (await retry).finished();
+    await expect(page.getByRole("status",{name:"Aktualisieren"})).toHaveCount(0);
+    expect(reads).toBe(3);
   } finally { await school.close(); }
 });
 

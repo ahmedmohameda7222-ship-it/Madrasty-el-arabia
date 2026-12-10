@@ -30,7 +30,9 @@ test("admin-only accounts can regain a revoked role and only Hauptadmin can susp
     const lifecycle = (id: string, action: string, revision: number, status = 200, token = root) => fixtureApi(school, `/staff/${id}/account-lifecycle`, {
       ...options, token, method: "POST", key: randomUUID(), body: { action, revision }, status,
     });
+    const signIn=()=>fetch(school.origin+"/api/v1/auth/sign-in",{method:"POST",headers:{origin:school.origin,"content-type":"application/json"},body:JSON.stringify({email,password:school.password})});
     const initial = await read();
+    assert.equal((await signIn()).status,200);
     assert.deepEqual(initial.personas, ["admin"]);
     const removed = (await change(false, initial.revision)).payload.data;
     const former = await read();
@@ -42,12 +44,17 @@ test("admin-only accounts can regain a revoked role and only Hauptadmin can susp
     const suspended = (await lifecycle(account, "deactivate", restored.revision)).payload.data;
     assert.equal(suspended.status, "disabled");
     assert.deepEqual(suspended.personas, []);
+    assert.ok([401,403].includes((await signIn()).status));
     assert.equal((await read()).canReactivate, true);
     const active = (await lifecycle(account, "reactivate", suspended.revision)).payload.data;
     assert.equal(active.status, "active");
     assert.deepEqual(active.personas, ["admin"]);
+    assert.equal((await signIn()).status,200);
     const deletion = (await lifecycle(account, "delete", active.revision)).payload.data;
     assert.equal(deletion.status, "deleted");
+    assert.ok([401,403].includes((await signIn()).status));
+    assert.deepEqual((await read()).personas,[]);
+    await lifecycle(ids.admin,"deactivate",1,403);
     await lifecycle(account, "reactivate", deletion.revision, 409);
   } finally {
     await school.close();

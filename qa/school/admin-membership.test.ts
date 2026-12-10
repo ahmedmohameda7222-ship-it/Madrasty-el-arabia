@@ -81,6 +81,21 @@ test("existing accounts gain Admin without losing teacher or guardian identity; 
     if(promotedRevision!==undefined)await membership(initial.accountId,false,promotedRevision,randomUUID());
    }
   }
+  // Whole-account suspension must not revive the previously revoked Admin grant.
+  const current=await candidate("teacher");
+  assert.deepEqual(current.personas,["teacher"]);
+  const lifecycle=(action:string,revision:number,key:string,status=200)=>fixtureApi(school,`/staff/${current.accountId}/account-lifecycle`,{...options,method:"POST",key,body:{action,revision},status});
+  const suspendKey=randomUUID();
+  const suspended=(await lifecycle("deactivate",current.revision,suspendKey)).payload.data;
+  try{
+   assert.deepEqual(suspended.personas,[]);
+   assert.deepEqual((await lifecycle("deactivate",current.revision,suspendKey)).payload.data,suspended);
+   await lifecycle("reactivate",current.revision,randomUUID(),409);
+  }finally{
+   const restored=(await lifecycle("reactivate",suspended.revision,randomUUID())).payload.data;
+   assert.equal(restored.accountId,current.accountId);
+   assert.deepEqual(restored.personas,["teacher"]);
+  }
   assert.deepEqual((await fixtureApi(school,"/me/teaching",{token:await school.bearer("teacher","teacher"),persona:"teacher"})).payload.data,teacherBefore);
   assert.deepEqual((await fixtureApi(school,"/me/children",{token:await school.bearer("guardian-de","guardian"),persona:"guardian"})).payload.data,guardianBefore);
   await membership(ids.admin,false,1,randomUUID(),403);

@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { schoolFixtures } from "../fixtures/school";
+import { schoolFixtures, totp } from "../fixtures/school";
 import { fixtureApi } from "../support/api";
 import { fixtureEmail, localOrigin } from "../support/target";
 
 for (const [principal, persona] of [["guardian-de", "guardian"], ["teacher", "teacher"]] as const) {
   test(`${persona} sees a newly granted Admin role without reloading`, async ({ page }) => {
-    test.setTimeout(80000);
+    test.setTimeout(150000);
     const school = schoolFixtures();
     try {
       await school.seed();
@@ -32,6 +32,13 @@ for (const [principal, persona] of [["guardian-de", "guardian"], ["teacher", "te
         await expect(nav).toBeVisible();
         const admin = page.locator(".school-header").getByRole("button", { name: "Zur Verwaltung wechseln", exact: true });
         await expect(admin).toHaveCount(0);
+        await expect(page.locator(".school-header .account-role-action")).toHaveCount(0);
+        const readSession=async()=>{const r=await page.request.get("/api/v1/auth/session");expect(r.status()).toBe(200);return (await r.json()).data;};
+        const original=await readSession();
+        const scopePath=persona==="guardian"?"/api/v1/me/children":"/api/v1/me/teaching";
+        const readScope=async()=>{const r=await page.request.get(scopePath);expect(r.status()).toBe(200);return (await r.json()).data;};
+        const scopeBefore=await readScope();
+        expect((await page.request.get("/api/v1/school/staff",{headers:{"x-school-persona":"admin"}})).status()).toBe(403);
 
         await changeMembership(true);
         await page.evaluate(() => window.dispatchEvent(new Event("focus")));
@@ -51,7 +58,38 @@ for (const [principal, persona] of [["guardian-de", "guardian"], ["teacher", "te
         }
         await expect(page).toHaveURL(/\/de\/account\/security$/, { timeout: 15_000 });
         await expect(page.getByRole("heading", { name: "Zwei-Faktor-Verifizierung" })).toBeVisible({ timeout: 10_000 });
-        await expect(page.getByRole("button", { name: "Authenticator einrichten" }).or(page.locator('input[name="code"]'))).toBeVisible({ timeout: 10_000 });
+        const enrollment=page.getByRole("button",{name:"Authenticator einrichten"});
+        const code=page.locator('input[name="code"]');
+        await expect(enrollment.or(code)).toBeVisible({timeout:10_000});
+        let enrolled:{id:string;secret:string}|undefined;
+        let currentCode:()=>string;
+        if(await enrollment.isVisible()){
+          const [response]=await Promise.all([page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/auth/mfa/enroll"),enrollment.click()]);
+          expect(response.status()).toBe(201);
+          const {data}=await response.json();
+          enrolled={id:data.id,secret:data.totp.secret};
+          currentCode=()=>totp(enrolled!.secret);
+        }else currentCode=(await school.localMfa(principal)).code;
+        await code.fill(currentCode());
+        const verified=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/auth/mfa/verify");
+        await page.getByRole("button",{name:"Bestätigen",exact:true}).click();
+        expect((await verified).status()).toBe(200);
+        await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","admin");
+        if(enrolled)await school.rememberLocalMfa(principal,enrolled);
+        const elevated=await readSession();
+        expect(elevated.accountId).toBe(original.accountId);
+        expect(elevated.sessionId).toBe(original.sessionId);
+        expect(elevated.assurance).toBe("aal2");
+        expect(elevated.activePersona).toBe("admin");
+        expect((await page.request.get("/api/v1/school/staff")).status()).toBe(200);
+        await page.locator(".school-header").getByRole("button",{name:/Zur Ansicht für .* wechseln/}).click();
+        await expect(page.locator(".school-shell")).toHaveAttribute("data-persona",persona);
+        expect((await readSession()).accountId).toBe(original.accountId);
+        expect(await readScope()).toEqual(scopeBefore);
+        expect((await page.request.get("/api/v1/school/staff",{headers:{"x-school-persona":"admin"}})).status()).toBe(403);
+        await changeMembership(false);
+        await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+        await expect(admin).toHaveCount(0);
       } finally {
         if ((await candidate()).personas.includes("admin")) await changeMembership(false);
       }
