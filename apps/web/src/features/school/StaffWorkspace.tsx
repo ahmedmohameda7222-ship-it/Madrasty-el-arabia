@@ -39,7 +39,7 @@ function err(locale:Locale,error:unknown){return error instanceof ApiResponseErr
 const initials=(name:string)=>name.split(/\s+/).filter(Boolean).slice(0,2).map(part=>part[0]).join("").toUpperCase();
 export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateAdmin:boolean}){
  const t=labels[locale], life=lifecycleLabels[locale], cmd=useAdminCommand();
- const [action,setAction]=useState<Action>();
+ const [pendingAction,setPendingAction]=useState<{kind:Action;accountId:string;revision:number}>();
  const [safeLink,setSafeLink]=useState(false);
  const [people,setPeople]=useState<StaffProfile[]>([]),[query,setQuery]=useState(""),[selected,setSelected]=useState<string|null>(null);
  const [cursor,setCursor]=useState<string|undefined>(),[reload,setReload]=useState(0);
@@ -48,11 +48,16 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
  useEffect(()=>{
   const ctrl=new AbortController();
   requestApi(`/school/staff?${new URLSearchParams({limit:"50",query:query.trim()})}`,list,{signal:ctrl.signal})
-   .then(({data,meta})=>{setPeople(data);setCursor(meta?.nextCursor);setSelected(current=>data.some(person=>person.id===current)?current:data[0]?.id??null);})
+   .then(({data,meta})=>{if(ctrl.signal.aborted)return;setPeople(data);setCursor(meta?.nextCursor);setSelected(current=>data.some(person=>person.id===current)?current:data[0]?.id??null);})
    .catch(e=>{if(!ctrl.signal.aborted)setProblem(err(locale,e));});
   return()=>ctrl.abort();
  },[query,reload,locale]);
  const chosen=people.find(person=>person.id===selected);
+ const action=pendingAction&&chosen?.accountId===pendingAction.accountId&&chosen.membership?.revision===pendingAction.revision&&chosen.membership.canManage?pendingAction.kind:undefined;
+ function setAction(kind:Action|undefined){
+  if(!kind){setPendingAction(undefined);return;}
+  if(chosen?.accountId&&chosen.membership?.canManage)setPendingAction({kind,accountId:chosen.accountId,revision:chosen.membership.revision});
+ }
  const roles=(person:StaffProfile)=>{
   const membership=person.membership;
   if(!membership)return person.accountId? t.inactive : person.role==="teacher"?t.teacher:t.admin;
@@ -61,14 +66,14 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
  const status=(person:StaffProfile)=>person.membership?.status==="deleted"?life.deleted:
   person.membership?.status==="pending"?life.pending:person.disabled||person.membership?.status==="disabled"||person.membership?.personas.length===0?t.inactive:t.active;
  async function changeAccount(){
-  if(!chosen?.accountId||!chosen.membership?.canManage||!action||busy)return;
-  const {accountId,membership}=chosen;
+  if(!pendingAction||!action||busy)return;
+  const {accountId,revision}=pendingAction;
   setBusy(true);setProblem("");setFeedback("");setSafeLink(false);
   try{
    if(action==="adminOff"||action==="adminOn"){
-    await cmd(`/staff/${accountId}/admin-membership`,"PATCH",{revision:membership.revision,enabled:action==="adminOn"},adminMembershipResult);
+    await cmd(`/staff/${accountId}/admin-membership`,"PATCH",{revision,enabled:action==="adminOn"},adminMembershipResult);
    }else{
-    await cmd(`/staff/${accountId}/account-lifecycle`,"POST",{revision:membership.revision,action},staffMembershipSchema);
+    await cmd(`/staff/${accountId}/account-lifecycle`,"POST",{revision,action},staffMembershipSchema);
    }
    setAction(undefined);setFeedback(life.updated);setReload(n=>n+1);
   }catch(error){
@@ -121,7 +126,7 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
     <section className={css.card}>
       <div className={css.cardHeader}><h2 className={css.cardTitle}>{t.list}</h2></div>
       <label className={css.field}>{t.search}
-        <input className={css.input} value={query} onChange={e=>setQuery(e.target.value.slice(0,120))} type="search" aria-label={t.search}/>
+        <input className={css.input} value={query} onChange={e=>{setAction(undefined);setEditing(false);setQuery(e.target.value.slice(0,120));}} type="search" aria-label={t.search}/>
       </label>
       <ul className={css.list}>{people.map(person=><li key={person.id}>
         <button type="button" className={css.person} aria-pressed={selected===person.id}

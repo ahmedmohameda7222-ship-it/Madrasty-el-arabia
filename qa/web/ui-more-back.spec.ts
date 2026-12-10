@@ -14,7 +14,7 @@ test("Arabic More pages return to the menu from a link or direct visit: linked e
     await context.addCookies([{ name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" }]);
     await page.setViewportSize({ width: 390, height: 844 });
 
-    const back = page.getByRole("link", { name: "رجوع للمزيد", exact: true });
+    const back = page.getByRole("link", { name: "العودة إلى المزيد", exact: true });
     await page.goto("/ar/school/more");
     await expect(back).toHaveCount(0);
     const learning = page.getByRole("region", { name: "التعليم والحضور", exact: true });
@@ -86,10 +86,10 @@ for (const route of ["/ar/school/more/calendar", "/ar/staff/access", "/ar/accoun
         try{await warm.goto("/ar/account/profile?returnTo=%2Far%2Fschool%2Fhome");await expect(warm.getByRole("heading",{name:"الملف الشخصي",exact:true})).toBeVisible();}finally{await warm.close();}
       }
       await page.goto(route,{waitUntil:"domcontentloaded",timeout:30_000});
-      await expect(page).toHaveURL(route);
+      await expect(page).toHaveURL(route==="/ar/staff/access"?"/ar/school/more/assignments":route);
       const security=route==="/ar/account/security";
       const preferences=route==="/ar/account/preferences";
-      const back=security?page.locator("main.public-page .more-back-link"):page.getByRole("link",{name:preferences?"رجوع":"رجوع للمزيد",exact:true});
+      const back=security?page.locator("main.public-page .more-back-link"):page.getByRole("link",{name:preferences?"عودة":"العودة إلى المزيد",exact:true});
       await expect(back).toHaveAttribute("href",security?"/ar/account/profile?returnTo=%2Far%2Fschool%2Fhome":preferences?"/ar/school/home":"/ar/school/more");
       await expect(back).toBeVisible();
       // Cold development compilation can reload the document after the
@@ -220,9 +220,9 @@ test("guardian finance starts in Kinder and retains canonical tab through direct
       }
     }
     await page.goto("/de/school/more");
-    await expect(page.getByRole("heading",{name:"Einstellungen",exact:true})).toBeVisible();
+    await expect(page.getByRole("heading",{name:"App-Einstellungen",exact:true})).toBeVisible();
     await expect(page.getByRole("link",{name:"Finanzen",exact:true})).toHaveCount(0);
-    await expect(selected).toHaveAttribute("aria-label","Einstellungen");
+    await expect(page.locator(".school-nav").getByRole("link",{name:"Einstellungen",exact:true})).toHaveCount(0);
     const kinder=page.locator(".school-nav").getByRole("link",{name:"Kinder",exact:true});
     await expect(kinder).toHaveAttribute("href","/de/school/children");
     if(!performanceProduction)await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/);
@@ -232,14 +232,16 @@ test("guardian finance starts in Kinder and retains canonical tab through direct
     await expect(entry).toHaveCount(1,{timeout:30_000});
     await expect(entry).toHaveAttribute("href",/\/more\/finance-reports\?returnChild=[^&]+$/);
     const area=page.locator(".school-content");
-    const toolbar=area.locator(".school-header");
+    const toolbar=page.locator(".school-shell > .school-header");
     await expect(toolbar).toHaveCount(1);
-    const bounds=await toolbar.boundingBox();
+    const headerBefore=await toolbar.boundingBox();
+    const bounds=await area.boundingBox();
     expect(bounds).not.toBeNull();
     await page.mouse.move(bounds!.x+bounds!.width/2,bounds!.y+bounds!.height/2);
     await page.mouse.wheel(0,300);
     await expect.poll(()=>area.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
     expect(await page.evaluate(()=>document.scrollingElement?.scrollTop)).toBe(0);
+    expect(await toolbar.boundingBox()).toEqual(headerBefore);
     await area.evaluate(el=>el.scrollTop=0);
     await entry.click();
     await expect(page).toHaveURL(/\/more\/finance-reports\?/,{timeout:performanceProduction?5000:20000});

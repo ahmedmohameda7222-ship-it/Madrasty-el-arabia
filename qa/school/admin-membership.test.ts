@@ -41,6 +41,21 @@ test("existing accounts gain Admin without losing teacher or guardian identity; 
     assert.equal(promoted.accountId,initial.accountId);
     assert.deepEqual([...promoted.personas].sort(),[...initial.personas,"admin"].sort());
     assert.deepEqual((await membership(initial.accountId,true,initial.revision,key)).payload.data,promoted);
+    // A promoted teacher still has a teacher profile. Protect it using
+    // authoritative Admin membership, not just the singular profile role.
+    if(principal==="teacher"){
+     const staff=(await fixtureApi(school,"/school/staff?query="+encodeURIComponent(fixtureEmail(school.run,principal)),options)).payload.data;
+     assert.equal(staff.length,1);
+     const p=staff[0];
+     assert.equal(p.role,"teacher");
+     assert.equal(p.membership.wasAdmin,true);
+     const body={accountId:p.accountId,displayName:p.displayName,role:p.role,titleAr:p.titleAr,titleDe:p.titleDe,workEmail:p.workEmail,workPhone:p.workPhone,activeFrom:p.activeFrom,activeUntil:p.activeUntil,revision:p.revision};
+     await fixtureApi(school,"/school/staff/"+p.id,{token:ordinary,persona:"admin",method:"PATCH",key:randomUUID(),body,status:403});
+     for(const action of ["deactivate","delete","reactivate"]){
+      await fixtureApi(school,"/staff/"+p.accountId+"/account-lifecycle",{token:ordinary,persona:"admin",method:"POST",key:randomUUID(),body:{action,revision:p.membership.revision},status:403});
+     }
+     assert.deepEqual((await fixtureApi(school,"/school/staff/"+p.id,options)).payload.data,p);
+    }
     await membership(initial.accountId,false,initial.revision,randomUUID(),409);
     assert.equal((await fixtureApi(school,"/auth/session",{token})).payload.data.activePersona,persona);
     await fixtureApi(school,"/finance/invoices",{token,persona:"admin",status:403});

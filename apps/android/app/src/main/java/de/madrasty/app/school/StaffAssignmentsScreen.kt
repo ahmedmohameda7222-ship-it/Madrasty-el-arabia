@@ -175,7 +175,7 @@ private fun StaffMembershipLabel(row: JSONObject) {
 private fun StaffLifecycleActions(model: IdentityViewModel, commands: MutableMap<String, Pair<String, String>>,
     accountId: String, membership: JSONObject, isRoot: Boolean, openSecurity: (() -> Unit)?, refreshed: () -> Unit) {
     val scope = rememberCoroutineScope()
-    var choice by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    var choice by remember(accountId, membership.getInt("revision")) { mutableStateOf<Pair<String, Int>?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
     val status = membership.getString("status")

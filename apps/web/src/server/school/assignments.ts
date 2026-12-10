@@ -75,7 +75,7 @@ export function changeStaff(ctx: ActorContext, id: string, key: string | null, i
     authorize: async (tx) => {
       await editor(ctx, tx);
       const current = await profile(tx, id);
-      if (current.role === "admin" || input.role === "admin" || current.role !== input.role
+      if (current.membership?.wasAdmin || current.role === "admin" || input.role === "admin" || current.role !== input.role
         || current.accountId !== input.accountId) {
         const [owner] = await tx<{ allowed: boolean }[]>`select app.is_hauptadmin() as allowed`;
         if (!owner?.allowed) throw new ApiError("forbidden");
@@ -84,7 +84,7 @@ export function changeStaff(ctx: ActorContext, id: string, key: string | null, i
     mutate: async (tx) => {
       await tx`select app.lock_school_calendar()`;
       const current = await profile(tx, id, true);
-      if (current.role === "admin" || input.role === "admin" || current.role !== input.role
+      if (current.membership?.wasAdmin || current.role === "admin" || input.role === "admin" || current.role !== input.role
         || current.accountId !== input.accountId) {
         const [root] = await tx<{ allowed: boolean }[]>`select app.is_hauptadmin() as allowed`;
         if (!root?.allowed) throw new ApiError("forbidden");
