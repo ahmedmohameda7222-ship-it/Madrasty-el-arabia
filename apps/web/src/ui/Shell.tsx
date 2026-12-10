@@ -9,10 +9,10 @@ import { dictionary } from "@/i18n";
 import { displayPath } from "@/i18n/presentation";
 import { AppSettingsSheet } from "./AppSettingsSheet";
 import { sessionSchema } from "@madrasty/contracts";
-import { requestApi } from "@/api/client";
+import { ApiResponseError, requestApi } from "@/api/client";
 import { webHeaders } from "@/api/client-headers";
 import { chatDrafts } from "@/features/comms/chat-drafts";
-import { discardAttendanceDrafts } from "@/features/attendance/draft-store";
+import { countPrivateDrafts, discardAttendanceDrafts } from "@/features/attendance/draft-store";
 import { detachBrowserPush } from "@/features/comms/push-device";
 import type { Locale, Persona, Preferences } from "@madrasty/contracts";
 import { AccountScope, type AccountPartition, type ScopeChoice } from "./AccountScope";
@@ -39,7 +39,7 @@ export function SchoolHeader({ locale, children, brandHref, notificationSettings
       {contextualBack && <div className="school-header-context">{contextualBack}</div>}
       <div className="header-actions">
         {children}
-        {settingsHref&&<SchoolLink href={settingsHref} className="plain-button app-settings-trigger account-settings-action" aria-label={locale==="ar"?"إعدادات التطبيق":"App-Einstellungen"}><AccountIcon name="settings"/></SchoolLink>}
+        {settingsHref&&<a href={settingsHref} className="plain-button app-settings-trigger account-settings-action" aria-label={locale==="ar"?"إعدادات التطبيق":"App-Einstellungen"}><AccountIcon name="settings"/></a>}
         {profileHref?<SchoolLink href={profileHref} className="plain-button account-profile-action" aria-label={locale==="ar"?"الملف الشخصي":"Profil"}><AccountIcon name="user"/></SchoolLink>:<AppSettingsSheet locale={locale}>{notificationSettings}</AppSettingsSheet>}
       </div>
     </header>
@@ -64,7 +64,9 @@ export function SchoolShell(props: {
   );
 }
 
-function ScopedShell({ actor, locale, children, theme = "system", selectedScope, scopePicker, secondary, mayManageStudents, personas = [] }: Parameters<typeof SchoolShell>[0]) {
+const NO_PERSONAS: Persona[] = [];
+
+function ScopedShell({ actor, locale, children, theme = "system", selectedScope, scopePicker, secondary, mayManageStudents, personas = NO_PERSONAS }: Parameters<typeof SchoolShell>[0]) {
   const text = dictionary(locale);
   const threadCounts=useChatThreadCounts();
   const unreadMessages=threadCounts.unread;
@@ -107,24 +109,107 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
   const parentFinance=guardian&&[root+"/more/invoices",root+"/more/finance-reports"].includes(pathname);
   const parentInvoiceDetail=parentFinance&&pathname===root+"/more/invoices"&&childScope.safeParse(routeParams.get("invoice")).success;
   const invoiceBack=parentInvoiceDetail?<SchoolLink className="plain-button more-back-link" href={invoiceListReturn(locale,routeParams)} replace><Icon name="back"/>{routeParams.get("returnFinanceOverview")==="1"?(locale==="ar"?"نظرة عامة":"Übersicht"):(locale==="ar"?"الفواتير":"Rechnungen")}</SchoolLink>:null;
-  const preserveDraftLanguage=pathname===`${root}/students`||pathname===`${root}/students/import`||pathname===`${root}/more/calendar`||pathname===`/${locale}/staff/access`;
-  const moreLabel=guardian?(locale==="ar"?"الإعدادات":"Einstellungen"):actor.persona==="admin"?(locale==="ar"?"الإدارة":"Admin"):text.more;
-  const switchTo=actor.persona==="teacher"&&personas.includes("admin")?"admin":actor.persona==="admin"&&personas.includes("teacher")?"teacher":null;
-  const [switching,setSwitching]=useState(false),[switchError,setSwitchError]=useState(false);
-  async function switchWorkspace(){
-    if(!workspaceReady||!switchTo||switching)return;
-    if(!window.confirm(locale==="ar"?"تغيير الدور؟ قد تُحذف المسودات غير المرسلة.":"Rolle wechseln? Ungesendete Entwürfe können verloren gehen."))return;
-    setSwitching(true);setSwitchError(false);
-    const key="teacher-navigation:"+actor.accountId+":"+actor.sessionId;
-    let destination=root+"/home";
-    try{
-      if(switchTo==="admin"){try{sessionStorage.setItem(key,profileReturn(locale,pathname+(search?"?"+search:"")));}catch{}}
-      else {try{const saved=sessionStorage.getItem(key);if(saved)destination=profileReturn(locale,saved);sessionStorage.removeItem(key);}catch{}}
-      await requestApi("/auth/persona",sessionSchema,{method:"POST",headers:webHeaders(actor.persona),body:JSON.stringify({persona:switchTo})});
+  const preserveDraftLanguage=pathname===`${root}/students`||pathname===`${root}/students/import`||pathname===`${root}/more/calendar`;
+  const moreLabel=actor.persona==="admin"?(locale==="ar"?"الإدارة":"Admin"):text.more;
+  const [availablePersonas, setAvailablePersonas] = useState(personas);
+  const [changingTo, setChangingTo] = useState<Persona>();
+  const roleDialog = useRef<HTMLDialogElement>(null);
+  const roleTrigger = useRef<HTMLButtonElement>(null);
+  const [switchError, setSwitchError] = useState(false);
+  const switchingRef = useRef(false);
+  useEffect(() => setAvailablePersonas(personas), [personas]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    let inFlight = false;
+    let refreshAgain = false;
+    let scheduled: number | undefined;
+    async function refresh() {
+      if (signal.aborted || switchingRef.current || document.hidden || !navigator.onLine) return;
+      if (inFlight) {
+        refreshAgain = true;
+        return;
+      }
+      inFlight = true;
+      try {
+        const { data: session } = await requestApi("/auth/session", sessionSchema, { signal }).catch(error => {
+          if (!(error instanceof ApiResponseError) || error.status !== 401) throw error;
+          return requestApi("/auth/session", sessionSchema, { method: "POST", headers: webHeaders(), signal });
+        });
+        if (signal.aborted || switchingRef.current) return;
+        if (session.accountId !== actor.accountId || session.sessionId !== actor.sessionId ||
+            session.activePersona !== actor.persona || (actor.persona === "admin" && session.assurance !== "aal2")) {
+          window.location.replace(root + "/home");
+        } else {
+          setAvailablePersonas(session.personas);
+        }
+      } catch (error) {
+        if (!signal.aborted && !switchingRef.current && error instanceof ApiResponseError && [401, 403].includes(error.status)) {
+          chatDrafts.clear();
+          window.location.replace(`/${locale}/account/sign-in`);
+        }
+      } finally {
+        inFlight = false;
+        if (refreshAgain) {
+          refreshAgain = false;
+          void refresh();
+        }
+      }
+    }
+    function scheduleRefresh() {
+      window.clearTimeout(scheduled);
+      scheduled = window.setTimeout(() => void refresh(), 75);
+    }
+    void refresh();
+    window.addEventListener("focus", scheduleRefresh);
+    window.addEventListener("online", scheduleRefresh);
+    window.addEventListener("madrasty-session-refresh", scheduleRefresh);
+    document.addEventListener("visibilitychange", scheduleRefresh);
+    return () => {
+      controller.abort();
+      window.clearTimeout(scheduled);
+      window.removeEventListener("focus", scheduleRefresh);
+      window.removeEventListener("online", scheduleRefresh);
+      window.removeEventListener("madrasty-session-refresh", scheduleRefresh);
+      document.removeEventListener("visibilitychange", scheduleRefresh);
+    };
+  }, [actor.accountId, actor.sessionId, actor.persona, root, locale]);
+
+  const roleTargets = availablePersonas.filter(persona => persona !== actor.persona);
+  const directRole = roleTargets.length === 1 ? roleTargets[0] : undefined;
+  const roleName = (role: Persona) => role === "guardian" ? (locale === "ar" ? "ولي الأمر" : "Elternteil") : text[role];
+  const switchLabel = directRole
+    ? locale === "ar" ? `التبديل إلى واجهة ${roleName(directRole)}`
+      : directRole === "admin" ? "Zur Verwaltung wechseln" : `Zur Ansicht für ${roleName(directRole)} wechseln`
+    : locale === "ar" ? "تغيير الواجهة" : "Ansicht wechseln";
+  async function switchWorkspace(persona: Persona) {
+    if (!workspaceReady || switchingRef.current || !roleTargets.includes(persona)) return;
+    switchingRef.current = true;
+    const hasDrafts = chatDrafts.hasPending(actor) || await countPrivateDrafts(actor) > 0;
+    if (hasDrafts && !window.confirm(locale === "ar" ? "قد تُحذف المسودات غير المرسلة. هل تريد المتابعة؟" : "Ungesendete Entwürfe können verloren gehen. Möchten Sie fortfahren?")) {
+      switchingRef.current = false;
+      return;
+    }
+    setChangingTo(persona);
+    setSwitchError(false);
+    const navigationKey = (role: Persona) => `workspace-navigation:${actor.accountId}:${actor.sessionId}:${role}`;
+    let destination = root + "/home";
+    try {
+      await requestApi("/auth/persona", sessionSchema, { method: "POST", headers: webHeaders(actor.persona), body: JSON.stringify({ persona }) });
+      try {
+        sessionStorage.setItem(navigationKey(actor.persona), profileReturn(locale, pathname + (search ? "?" + search : "")));
+        destination = profileReturn(locale, sessionStorage.getItem(navigationKey(persona)));
+      } catch {
+        // Navigation still works when browser storage is unavailable.
+      }
       chatDrafts.clear();
-      await Promise.allSettled([discardAttendanceDrafts(),detachBrowserPush(false)]);
+      await Promise.allSettled([discardAttendanceDrafts(), detachBrowserPush(false)]);
       window.location.replace(destination);
-    }catch{setSwitchError(true);setSwitching(false);}
+    } catch {
+      switchingRef.current = false;
+      setSwitchError(true);
+      setChangingTo(undefined);
+    }
   }
   const profileBack=<SchoolLink className="plain-button more-back-link" href={returnTo} replace><Icon name="back"/>{text.back}</SchoolLink>;
   const childPath = pathname.startsWith(`${root}/children/`) ? pathname.slice(`${root}/children/`.length).split("/")[0] : undefined;
@@ -135,7 +220,7 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
     ? {year,id:classId} : undefined;
   const destinations: Destination[] = ["home", "messages", "calendar", "more"];
   if (actor.persona !== "admin" || mayManageStudents) destinations.splice(1,0,roleTab[actor.persona]);
-  const visibleDestinations=destinations.filter(tab=>!(switchTo==="admin"&&tab==="more"));
+  const visibleDestinations = guardian ? destinations.filter(tab => tab !== "more") : destinations;
   const commSection=pathname===`/${locale}/directory`?"chat":pathname===`${root}/more/updates`?"home":[`${root}/more/news`,`${root}/more/broadcasts`].includes(pathname)?"feed":undefined;
   const showBack = onProfile || showMoreBack || Boolean(returnChild && (pathname.startsWith(`${root}/children/`) || pathname===`${root}/calendar`));
   const compactBack = actor.persona !== "admin" && pathname !== `/${locale}/directory` && showBack;
@@ -205,28 +290,47 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
     };
   }, [routePathname, search, active, commSection, actor.persona,onProfile,onNotifications,onPreferences,guardian,pathname,root]);
 
-  const scrollHeader = guardian && !chatViewport;
-  const header = <SchoolHeader locale={locale} brandHref={`${root}/home`} profileHref={profileHref} settingsHref={settingsHref} contextualBack={compactBack ? (onProfile||onPreferences||guardian&&onNotifications)?profileBack:invoiceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} compact/> : undefined}>{scopePicker}<NotificationLink locale={locale} returnTo={guardian?(onProfile||onNotifications||onPreferences?returnTo:profileReturn(locale,pathname+(search?"?"+search:""))):undefined}/></SchoolHeader>;
+  const roleAction = roleTargets.length > 0 && <>
+    <button ref={roleTrigger} type="button" className="plain-button app-settings-trigger account-role-action"
+      aria-label={switchLabel} title={switchLabel} aria-haspopup={directRole ? undefined : "dialog"}
+      disabled={!workspaceReady || !!changingTo} onClick={() => {
+        if (directRole) void switchWorkspace(directRole);
+        else roleDialog.current?.showModal();
+      }}><Icon name="switchRole"/></button>
+    {!directRole && <dialog ref={roleDialog} className="scope-sheet" aria-label={switchLabel}
+      onClose={() => roleTrigger.current?.focus({ preventScroll: true })}>
+      <div className="sheet-header"><h2>{switchLabel}</h2><button className="plain-button" type="button" onClick={() => roleDialog.current?.close()}>{text.close}</button></div>
+      {roleTargets.map(role => <button key={role} type="button" className="plain-button" onClick={() => {
+        roleDialog.current?.close();
+        void switchWorkspace(role);
+      }}>{roleName(role)}</button>)}
+    </dialog>}
+  </>;
+  const header = <SchoolHeader locale={locale} brandHref={`${root}/home`} profileHref={profileHref} settingsHref={settingsHref} contextualBack={compactBack ? (onProfile||onPreferences||guardian&&onNotifications)?profileBack:invoiceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} compact/> : undefined}>{scopePicker}<NotificationLink locale={locale} returnTo={guardian?(onProfile||onNotifications||onPreferences?returnTo:profileReturn(locale,pathname+(search?"?"+search:""))):undefined}/>{roleAction}</SchoolHeader>;
   return (
-    <div ref={shell} className="school-shell" data-persona={actor.persona} data-reference-kinder={guardian&&pathname===`${root}/children`?"true":undefined} data-reference-root={guardian&&([`${root}/home`,`${root}/children`,`${root}/calendar`,`${root}/more`,`${root}/more/reports`,`${root}/more/finance-reports`,`${root}/more/invoices`].includes(pathname)||(active==="children"&&!chatViewport)||onProfile||onNotifications||onPreferences||(pathname===`${root}/messages`&&!threadScreen))?"true":undefined} data-reference-start={guardian&&pathname===`${root}/home`?"true":undefined} data-reference-inbox={guardian&&pathname===`${root}/messages`&&!threadScreen?"true":undefined} data-scroll-header={scrollHeader ? "true" : undefined} data-contextual-back={compactBack ? "true" : undefined} data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>
+    <div ref={shell} className="school-shell" data-persona={actor.persona} data-reference-kinder={guardian&&pathname===`${root}/children`?"true":undefined} data-reference-root={guardian&&([`${root}/home`,`${root}/children`,`${root}/calendar`,`${root}/more`,`${root}/more/reports`,`${root}/more/finance-reports`,`${root}/more/invoices`].includes(pathname)||(active==="children"&&!chatViewport)||onProfile||onNotifications||onPreferences||(pathname===`${root}/messages`&&!threadScreen))?"true":undefined} data-reference-start={guardian&&pathname===`${root}/home`?"true":undefined} data-reference-inbox={guardian&&pathname===`${root}/messages`&&!threadScreen?"true":undefined} data-contextual-back={compactBack ? "true" : undefined} data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>
       <a className="skip-link" href="#school-content">{text.skip}</a>
-      {!scrollHeader && header}
+      {changingTo && <div className="workspace-switch-overlay" role="status">
+        <p>{locale === "ar" ? `جارٍ الانتقال من واجهة ${roleName(actor.persona)} إلى واجهة ${roleName(changingTo)}…` : `Wechsel von ${roleName(actor.persona)} zu ${roleName(changingTo)} …`}</p>
+        <div className="skeleton" aria-hidden="true">
+          {[0, 1, 2].map(row => <div key={row} className="skeleton-row"><span/><span/></div>)}
+        </div>
+      </div>}
+      {header}
       <div className="school-body">
-        <nav className="school-nav" aria-label={text.navigation} data-columns={visibleDestinations.length+(switchTo?1:0)}>
+        <nav className="school-nav" aria-label={text.navigation} data-columns={visibleDestinations.length} inert={!!changingTo}>
           {visibleDestinations.map((tab) => (
             <SchoolLink key={tab} href={tabs.current.get(tab) ?? `${root}/${tab}`} scroll={false}
-              aria-current={(!onProfile||guardian)&&(switchTo==="admin"&&active==="more"?"home":active) === tab ? "page" : undefined}
+              aria-current={(!onProfile||guardian)&&active === tab ? "page" : undefined}
               aria-describedby={tab==="messages"&&unreadMessages>0?"chat-nav-unread":undefined}
               aria-label={tab==="more"?moreLabel:tab==="messages"?(locale==="ar"?"التواصل":"Kontakt"):tab==="calendar"?(locale==="ar"?"التقويم":"Kalender"):locale==="de"&&tab==="attendance"?text[tab]:undefined}>
-              {tab==="messages"?<span className="chat-nav-icon"><Icon name={tab}/>{unreadMessages>0&&<span className="chat-nav-count" aria-hidden="true">{unreadMessages>99?"99+":unreadMessages}</span>}</span> :tab==="more"&&guardian?<AccountIcon name="settings"/>:<Icon name={tab}/>}
-              {locale === "de" && (tab === "attendance" || tab === "messages" || (tab==="more"&&guardian)) ? <>
-                <span className="nav-label-mobile" aria-hidden="true">{tab === "attendance" ? "Anwes." : tab==="more"?"Einst.":"Kontakt"}</span>
-                <span className="nav-label-desktop" aria-hidden="true">{tab==="messages"?"Kontakt":tab==="more"?moreLabel:text[tab]}</span>
+              {tab==="messages"?<span className="chat-nav-icon"><Icon name={tab}/>{unreadMessages>0&&<span className="chat-nav-count" aria-hidden="true">{unreadMessages>99?"99+":unreadMessages}</span>}</span> :<Icon name={tab}/>}
+              {locale === "de" && (tab === "attendance" || tab === "messages") ? <>
+                <span className="nav-label-mobile" aria-hidden="true">{tab === "attendance" ? "Anwes." : "Kontakt"}</span>
+                <span className="nav-label-desktop" aria-hidden="true">{tab==="messages"?"Kontakt":text[tab]}</span>
               </> : <span>{tab==="more"?moreLabel:tab==="messages"?(locale==="ar"?"التواصل":"Kontakt"):tab==="calendar"?(locale==="ar"?"التقويم":"Kalender"):text[tab]}</span>}
             </SchoolLink>
           ))}
-          {switchTo&&<button type="button" className="persona-nav-action" disabled={!workspaceReady||switching} onClick={()=>void switchWorkspace()}><Icon name="more"/><span>{switchTo==="admin"?(locale==="ar"?"الإدارة":"Admin"):(locale==="ar"?"المعلم":"Lehrer")}</span></button>}
-          {switchError&&<span role="alert">{locale==="ar"?"تعذر تغيير الدور":"Rollenwechsel fehlgeschlagen"}</span>}
           {secondary && (
             <div className="school-secondary">
               {secondary.map(({ href, label }) => <SchoolLink key={href} href={href} scroll={false}>{label}</SchoolLink>)}
@@ -234,8 +338,8 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
           )}
         </nav>
         <span id="chat-nav-unread" className="chat-nav-screenreader">{unreadMessages>0?(locale==="ar"?`${unreadMessages} رسائل غير مقروءة`:`${unreadMessages} ungelesene Nachrichten`):""}</span>
-        <main id="school-content" ref={main} className="school-content" tabIndex={-1}>
-          {scrollHeader && header}
+        <main id="school-content" ref={main} className="school-content" tabIndex={-1} inert={!!changingTo}>
+          {switchError && <p role="alert">{locale === "ar" ? "تعذر تغيير الواجهة. حاول مرة أخرى." : "Die Ansicht konnte nicht gewechselt werden. Bitte erneut versuchen."}</p>}
           {showBack && (onProfile||onPreferences||guardian&&onNotifications||invoiceBack?<div className={compactBack?"shell-context-back":undefined}>{(onProfile||onPreferences||guardian&&onNotifications)?profileBack:invoiceBack}</div>:<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} className={compactBack ? "shell-context-back" : undefined} />)}
           {selectedScope && <p className="scope-label"><bdi>{selectedScope.label}</bdi>{selectedScope.detail && <> · <bdi>{selectedScope.detail}</bdi></>}</p>}
           {preserveDraftLanguage&&<div className="draft-language-action"><AppSettingsSheet locale={locale} languageOnly/></div>}

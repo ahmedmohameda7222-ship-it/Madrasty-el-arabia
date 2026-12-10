@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PullToRefresh } from "@/ui/PullToRefresh";
 import { AccountIcon } from "@/ui/AccountIcon";
 import { Icon } from "@/ui/Icon";
 import { SessionControls } from "./SessionControls";
@@ -10,7 +11,7 @@ import { ApiResponseError, requestApi } from "@/api/client";
 import { useSchoolCommand } from "@/api/commands";
 import { dictionary, localizedError } from "@/i18n";
 import { useAccountScope } from "@/ui/AccountScope";
-import { LanguageSettings, usePresentationLanguage } from "@/ui/PresentationLanguage";
+import { usePresentationLanguage } from "@/ui/PresentationLanguage";
 import { PushPreferences } from "@/features/comms/NotificationCenter";
 
 const words = {
@@ -28,12 +29,12 @@ const words = {
   },
 } as const;
 
-export function AccountPreferences({ locale, initial, embedded=false, session }: { locale: Locale; initial: Preferences; embedded?:boolean; session?:SchoolSession }) {
+export function AccountPreferences({ locale, initial, session, returnTo }: { locale: Locale; initial: Preferences; session:SchoolSession; returnTo:string }) {
   const labels = words[locale], text = dictionary(locale), actor = useAccountScope();
   const {select:selectLanguage,pending:languagePending}=usePresentationLanguage();
-  const grouped=embedded&&actor.persona==="guardian";
   const ar=locale==="ar";
-  const returnTo=encodeURIComponent(`/${locale}/school/more`);
+  const back=encodeURIComponent(returnTo);
+  const confirmed=useRef(initial);
   const [value, setValue] = useState(initial);
   const mailId=useId(),themeId=useId();
   const previousLocale=useRef(locale);
@@ -42,6 +43,7 @@ export function AccountPreferences({ locale, initial, embedded=false, session }:
     if(before!==locale)setValue(current=>current.uiLocale===before?{...current,uiLocale:locale}:current);
   },[locale]);
   const [pending, setPending] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [feedback, setFeedback] = useState<{ failed: boolean; message: string }>();
   const [stale, setStale] = useState(false);
   const command = useSchoolCommand(actor.persona);
@@ -62,48 +64,65 @@ export function AccountPreferences({ locale, initial, embedded=false, session }:
       const next = await command("/account/preferences","PATCH",{...value,uiLocale:locale},preferencesSchema);
       if (next.uiLocale !== locale) selectLanguage(next.uiLocale);
       document.documentElement.dataset.theme = next.theme;
+      confirmed.current=next;
       setValue(next);
       setFeedback({ failed: false, message: text.saved });
     });
   }
 
-  return <>
-    {!embedded&&<h1>{labels.title}</h1>}
-    <div className={grouped?"reference-preferences":"calendar-layout"}>
-      <section className={grouped?"reference-preference-section":"auth-card"}>
-        {grouped?<h2 className="reference-preference-heading">{ar?"عام":"Allgemein"}</h2>:<LanguageSettings locale={locale}/>}
-        <form className={grouped?"auth-form reference-preference-form":"auth-form"} onSubmit={save} aria-busy={pending}>
-          {grouped&&<div className="account-preference-field"><Icon name="globe"/><label htmlFor={mailId+"-ui"}>{labels.ui}</label><select id={mailId+"-ui"} value={locale} disabled={languagePending||pending} onChange={event=>selectLanguage(event.target.value as Locale)}><option value="ar" lang="ar">العربية</option><option value="de" lang="de">Deutsch</option></select><Icon name="chevron"/></div>}
-          <div className="account-preference-field">{grouped&&<Icon name="messages"/>}<label htmlFor={mailId}>{labels.mail}</label><select id={mailId} name="correspondenceLocale" value={value.correspondenceLocale}
-            onChange={(event)=>setValue({ ...value, correspondenceLocale: event.target.value as Locale })}>
+  function refresh(){
+    if(pending||refreshing)return;
+    setRefreshing(true);
+    window.dispatchEvent(new Event("madrasty-session-refresh"));
+    void operation(async()=>{
+      const {data}=await requestApi(`/account/preferences?locale=${locale}`,preferencesSchema,{
+        headers:{"X-School-Persona":actor.persona},
+      });
+      const previous=confirmed.current;
+      confirmed.current={...data,uiLocale:locale};
+      setValue(current=>({
+        ...data,uiLocale:locale,
+        correspondenceLocale:current.correspondenceLocale===previous.correspondenceLocale?data.correspondenceLocale:current.correspondenceLocale,
+        theme:current.theme===previous.theme?data.theme:current.theme,
+      }));
+      setStale(false);
+    }).finally(()=>setRefreshing(false));
+  }
+
+  return <PullToRefresh locale={locale} refreshing={refreshing} onRefresh={refresh}>
+    <h1>{labels.title}</h1>
+    <div className="reference-preferences">
+      <section>
+        <h2 className="reference-preference-heading">{ar?"عام":"Allgemein"}</h2>
+        <form className="auth-form reference-preference-form" onSubmit={save} aria-busy={pending}>
+          <div className="account-preference-field"><Icon name="globe"/><label htmlFor={mailId+"-ui"}>{labels.ui}</label><select id={mailId+"-ui"} value={locale} disabled={languagePending||pending} onChange={event=>selectLanguage(event.target.value as Locale)}><option value="ar" lang="ar">العربية</option><option value="de" lang="de">Deutsch</option></select><Icon name="chevron"/></div>
+          <div className="account-preference-field"><Icon name="messages"/><label htmlFor={mailId}>{labels.mail}</label><select id={mailId} name="correspondenceLocale" value={value.correspondenceLocale}
+            onChange={event=>{const correspondenceLocale=event.target.value as Locale;setValue(current=>({...current,correspondenceLocale}));}}>
             <option value="ar" lang="ar">العربية</option><option value="de" lang="de">Deutsch</option>
-          </select>{grouped&&<Icon name="chevron"/>}</div>
-          <div className="account-preference-field">{grouped&&<Icon name="moon"/>}<label htmlFor={themeId}>{labels.theme}</label><select id={themeId} name="theme" value={value.theme} onChange={(event)=>
-            setValue({ ...value, theme: appearanceSchema.parse(event.target.value) })}>
-            {appearanceSchema.options.map((theme)=><option key={theme} value={theme}>{labels[theme]}</option>)}
-          </select>{grouped&&<Icon name="chevron"/>}</div>
-          <button type="submit" className="primary-button" disabled={pending || stale}>{labels.save}</button>
-          {stale && <button type="button" className="plain-button" disabled={pending} onClick={()=>void operation(async()=>{
-            const result=await requestApi(`/account/preferences?locale=${locale}`,preferencesSchema,{
-              headers:{"X-School-Persona":actor.persona},
-            });
-            setStale(false);
-            setValue({...result.data,uiLocale:locale});
-          })}>{labels.refresh}</button>}
-          {feedback && <p role={feedback.failed ? "alert" : "status"}>{feedback.message}</p>}
+          </select><Icon name="chevron"/></div>
+          <div className="account-preference-field"><Icon name="moon"/><label htmlFor={themeId}>{labels.theme}</label><select id={themeId} name="theme" value={value.theme} onChange={event=>{
+            const theme=appearanceSchema.parse(event.target.value);
+            setValue(current=>({...current,theme}));
+          }}>
+            {appearanceSchema.options.map(theme=><option key={theme} value={theme}>{labels[theme]}</option>)}
+          </select><Icon name="chevron"/></div>
+          <button type="submit" className="plain-button" disabled={pending||stale}>{labels.save}</button>
+          {(stale||feedback?.failed)&&<button type="button" className="plain-button" disabled={pending} onClick={refresh}>{labels.refresh}</button>}
+          {feedback&&<p role={feedback.failed?"alert":"status"}>{feedback.message}</p>}
         </form>
       </section>
-      {grouped&&session&&<section className="reference-preference-section">
-        <h2 className="reference-preference-heading">{ar?"الحساب":"Konto"}</h2>
-        <div className="reference-preference-account">
-          <Link className="reference-preference-link" aria-label={ar?"الملف الشخصي":"Profil"} href={`/${locale}/account/profile?returnTo=${returnTo}`}><AccountIcon name="user"/><span>{ar?"الملف الشخصي":"Mein Profil"}</span><Icon name="chevron"/></Link>
-          <Link className="reference-preference-link" href={`/${locale}/school/more/notifications?returnTo=${returnTo}`}><AccountIcon name="notification"/><span>{ar?"الإشعارات":"Mitteilungen"}</span><Icon name="chevron"/></Link>
-          <SessionControls locale={locale} session={session} showRoleSwitch={false}/>
-        </div>
-      </section>}
-      <section className={grouped?"reference-preference-device":"auth-card"}>
+      <section className="reference-preference-device">
         <PushPreferences locale={locale}/>
       </section>
+      <section>
+        <h2 className="reference-preference-heading">{ar?"الحساب":"Konto"}</h2>
+        <div className="reference-preference-account">
+          <Link className="reference-preference-link" aria-label={ar?"الملف الشخصي":"Profil"} href={`/${locale}/account/profile?returnTo=${back}`}><AccountIcon name="user"/><span>{ar?"ملفي الشخصي":"Mein Profil"}</span><Icon name="chevron"/></Link>
+          <Link className="reference-preference-link" href={`/${locale}/school/more/notifications?returnTo=${back}`}><AccountIcon name="notification"/><span>{ar?"الإشعارات":"Mitteilungen"}</span><Icon name="chevron"/></Link>
+          <Link className="reference-preference-link" href={`/${locale}/account/security?returnTo=${back}`}><Icon name="lock"/><span>{labels.security}</span><Icon name="chevron"/></Link>
+          <SessionControls locale={locale} session={session} showRoleSwitch={false}/>
+        </div>
+      </section>
     </div>
-  </>;
+  </PullToRefresh>;
 }

@@ -4,13 +4,14 @@ export function authorizedChild<T extends {id:string}>(items:readonly T[]|undefi
 }
 
 /** Keep an explicitly switched authorized child in the current scoped route on refresh.
- * Only rewrite known academic/attendance routes; do not carry a previous child's detail ID. */
+ * Only rewrite known child-scoped routes; do not carry a previous child's detail ID. */
 export function guardianSelectionLocation(current:string,child:string):string|undefined {
   const url=new URL(current,"https://school.invalid");
   if(url.origin!=="https://school.invalid")return undefined;
   const academic=/^\/(ar|de)\/school\/more\/(homework|exams|evaluations|curriculum|academics|timetable|reports)$/.exec(url.pathname);
   const attendance=/^\/(ar|de)\/school\/children\/[^/]+\/attendance$/.exec(url.pathname);
-  if(!academic&&!attendance)return undefined;
+  const children=/^\/(ar|de)\/school\/children$/.test(url.pathname);
+  if(!academic&&!attendance&&!children)return undefined;
   if(attendance)url.pathname="/"+attendance[1]+"/school/children/"+encodeURIComponent(child)+"/attendance";
   else url.searchParams.set("child",child);
   for(const key of ["work","exam","evaluation","lesson","activity","row"])url.searchParams.delete(key);

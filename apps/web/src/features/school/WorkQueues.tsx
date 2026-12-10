@@ -22,7 +22,7 @@ const queueLabels: Record<Locale,Record<WorkQueueKey,string>> = {
 };
 const copy={
   ar:{work:"مهام المدرسة",date:"المهام حتى تاريخ",apply:"عرض المهام",open:"فتح المهام",unavailable:"تعذّر تحميل العدد",
-    empty:"ما فيش مهام مفتوحة في التاريخ ده.",back:"الصفحة الرئيسية",more:"عرض المزيد",directory:"دليل التواصل"},
+    empty:"لا توجد مهام مفتوحة في هذا التاريخ.",back:"الصفحة الرئيسية",more:"عرض المزيد",directory:"دليل التواصل"},
   de:{work:"Aufgaben der Schule",date:"Aufgaben bis zum Datum",apply:"Aufgaben anzeigen",open:"Aufgaben öffnen",unavailable:"Anzahl nicht verfügbar",
     empty:"Für dieses Datum liegen keine offenen Aufgaben vor.",back:"Startseite",more:"Weitere anzeigen",directory:"Kontaktverzeichnis"},
 } as const;

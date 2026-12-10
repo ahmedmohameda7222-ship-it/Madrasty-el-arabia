@@ -4,7 +4,7 @@
     <string name="queue_date">المهام حتى تاريخ (YYYY-MM-DD)</string>
     <string name="queue_filter">عرض المهام</string>
     <string name="queue_open">فتح المهام</string>
-    <string name="queue_empty">ما فيش مهام مفتوحة في التاريخ ده.</string>
+    <string name="queue_empty">لا توجد مهام مفتوحة في هذا التاريخ.</string>
     <string name="queue_unavailable">تعذّر تحميل العدد</string>
     <string name="queue_guardian_links">روابط الأسر للمراجعة</string>
     <string name="queue_family_imports">دفعات استيراد مفتوحة</string>
@@ -16,5 +16,5 @@
     <string name="home_attendance_action">افتح الحضور</string>
     <string name="home_child_action">افتح بيانات الطفل</string>
     <string name="home_lessons_today">دروس اليوم</string>
-    <string name="home_no_lessons">ما فيش دروس مواعيدها النهارده.</string>
+    <string name="home_no_lessons">لا توجد دروس مواعيدها اليوم.</string>
 </resources>

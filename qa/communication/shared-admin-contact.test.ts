@@ -67,6 +67,19 @@ test("shared school inbox uses one canonical thread and masks real admin authors
   const external=(await fixtureApi(school,path,{token:parent})).payload.data.contact;
   assert.equal(external.role,"office");assert.equal(external.contactId,undefined);assert.equal(external.contactEmail,undefined);
   await fixtureApi(school,path,{token:unrelated,status:404});
+  const casePath="/office-cases/"+a.caseId;
+  const legacyCase=(await fixtureApi(school,casePath,{token:admin})).payload.data;
+  const changeCase=(status:string,revision:number)=>fixtureApi(school,casePath,{
+    token:admin,persona:"admin",method:"PATCH",key:randomUUID(),body:{status,revision},
+  });
+  const closed=(await changeCase("closed",legacyCase.revision)).payload.data;
+  try {
+    assert.equal((await fixtureApi(school,path,{token:parent})).payload.data.canReply,true);
+    await fixtureApi(school,path+"/messages",{token:parent,persona:"guardian",method:"POST",key:randomUUID(),status:201,
+      body:{clientMessageId:randomUUID(),body:"Contact remains available after legacy closing"}});
+    await fixtureApi(school,path,{token:unrelated,status:404});
+  } finally { await changeCase(legacyCase.status,closed.revision); }
+
   const personal=await open(admin,"admin",{target,sendAs:"personal"});
   assert.notEqual(personal.threadId,a.threadId);
   await fixtureApi(school,"/threads/"+personal.threadId,{token:parent});

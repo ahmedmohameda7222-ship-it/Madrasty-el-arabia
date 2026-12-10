@@ -47,7 +47,7 @@ export function FamilyFinance({locale,family,period,schoolMonth,canIssue,canPost
    {canIssue&&<Link className="plain-button" href={`${root}/fee-settings#automatic-invoices`}>{ar?"الفواتير الشهرية التلقائية":"Automatische Monatsrechnungen"}</Link>}
   </div>
   <FinanceDateField locale={locale} label={ar?"الشهر":"Monat"} type="month" value={month} onChange={e=>updatePeriod(e.target.value)}/>
-  {family?<><Link className="plain-button" href={`${root}/invoices?${suffix}`}>{ar?"رجوع للعائلات":"Zurück zu Familien"}</Link>
+  {family?<><Link className="plain-button" href={`${root}/invoices?${suffix}`}>{ar?"العودة إلى العائلات":"Zurück zu Familien"}</Link>
    <TimetableRead locale={locale} result={detail}>{item=><>
     <div className={css.panel}>
      <h2>{title(locale,item.displayName)}</h2>

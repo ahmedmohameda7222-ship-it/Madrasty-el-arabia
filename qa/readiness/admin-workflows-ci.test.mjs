@@ -90,16 +90,13 @@ test("written guardian report constrains intrinsic grid and native year control 
  assert.match(css,/\.report-year-select\s*\{[^}]*flex:\s*1\s+1\s+0[^}]*inline-size:\s*0/);
 });
 
-test("dual-role teacher replaces More with Admin without losing teaching tools",()=>{
+test("dual-role workspace switch stays in the header",()=>{
  const shell=readFileSync("apps/web/src/ui/Shell.tsx","utf8");
- const page=readFileSync("apps/web/src/app/[locale]/school/[tab]/page.tsx","utf8");
  const native=readFileSync("apps/android/app/src/main/java/de/madrasty/app/ui/SchoolShell.kt","utf8");
- const home=readFileSync("apps/android/app/src/main/java/de/madrasty/app/school/SchoolHomeScreen.kt","utf8");
- assert.match(shell,/visibleDestinations\s*=\s*destinations\.filter/);
- assert.match(shell,/visibleDestinations\.map/);
- assert.match(page,/showTeacherTools=\{session\.activePersona==="teacher"&&session\.personas\.includes\("admin"\)\}/);
- assert.match(native,/persona==Persona\.Teacher&&roleAction!=null&&it==SchoolTab\.More/);
- assert.match(home,/if\(showTeacherTools\)TextButton\(onClick=openMore\)/);
+ assert.match(shell,/<SchoolHeader[^\n]*\{roleAction\}<\/SchoolHeader>/);
+ assert.doesNotMatch(shell,/<nav[\s\S]*?className="account-role-action"/);
+ assert.match(native,/actions = \{[\s\S]*?workspace-role-switch/);
+ assert.doesNotMatch(native,/NavigationBarItem[^\n]*workspace-role-switch/);
 });
 
 test("admin workflows upgrade starts at exact PR42 baseline and snapshots populated history", () => {

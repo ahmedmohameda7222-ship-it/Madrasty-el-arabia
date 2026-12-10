@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import postgres from "postgres";
-import { fixtureEmail, requireFixtureTarget, performanceProduction } from "../support/target";
+import { fixtureEmail, localDatabasePort, requireFixtureTarget, performanceProduction } from "../support/target";
 
 export const principals = [
   "admin", "admin-two", "office", "finance", "supervisor", "teacher", "teacher-other",
@@ -265,7 +265,7 @@ export function schoolFixtures() {
     if(performanceProduction)throw new Error("Concurrent claim probe requires the local QA worker binding");
     const workerUrl=new URL(binding("DELIVERY_WORKER_DATABASE_URL"));
     assert.equal(workerUrl.protocol,"postgresql:");assert.equal(workerUrl.hostname,"127.0.0.1");
-    assert.equal(workerUrl.port,"55422");assert.equal(workerUrl.username,"madrasty_qa_delivery");
+    assert.equal(workerUrl.port,localDatabasePort);assert.equal(workerUrl.username,"madrasty_qa_delivery");
     assert.equal(workerUrl.pathname,"/postgres");assert.ok(workerUrl.password);
     assert.equal(workerUrl.search,"");assert.equal(workerUrl.hash,"");
     const [fixture]=await sql<{source_id:string;jobs:{id:string;channel:string}[]}[]>`select * from qa.concurrent_claim_fixture(${run},${resourceId}::uuid)`;

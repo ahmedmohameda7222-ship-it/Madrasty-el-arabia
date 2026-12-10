@@ -10,11 +10,11 @@ import {AsyncSurface} from "@/ui/AsyncSurface";
 import {VoiceDraftPreview} from "./VoiceDraftPreview";
 
 export const reportCopy={
-  ar:{title:"بلاغات الرسائل",report:"الإبلاغ عن الرسالة",reason:"سبب البلاغ",submit:"إرسال البلاغ",cancel:"إلغاء",sent:"اتسجّل البلاغ للمراجعة.",
+  ar:{title:"بلاغات الرسائل",report:"الإبلاغ عن الرسالة",reason:"سبب البلاغ",submit:"إرسال البلاغ",cancel:"إلغاء",sent:"سُجّل البلاغ للمراجعة.",
     pending:"بانتظار المراجعة",in_review:"قيد المراجعة",resolved:"تمت المراجعة",dismissed:"تم رفض البلاغ",mark:"بدء المراجعة",
     close:"إغلاق البلاغ",dismiss:"رفض البلاغ",redact:"إخفاء الرسالة وإغلاق البلاغ",confirm:"إخفاء الرسالة من المحادثة؟",
-    back:"رجوع للبلاغات",more:"بلاغات أقدم",open:"مراجعة البلاغ",school:"المدرسة",photo:"مرفق صورة",voice:"رسالة صوتية",
-    mediaError:"تعذّر فتح المرفق.",removed:"الرسالة اتشالت من العرض.",none:"مفيش بلاغات مخصصة لك حاليًا."},
+    back:"العودة إلى البلاغات",more:"بلاغات أقدم",open:"مراجعة البلاغ",school:"المدرسة",photo:"مرفق صورة",voice:"رسالة صوتية",
+    mediaError:"تعذّر فتح المرفق.",removed:"أُخفيت الرسالة.",none:"لا توجد بلاغات مخصصة لك حاليًا."},
   de:{title:"Gemeldete Nachrichten",report:"Nachricht melden",reason:"Grund der Meldung",submit:"Meldung senden",cancel:"Abbrechen",
     sent:"Die Meldung wurde zur Prüfung eingereicht.",pending:"Wartet auf Prüfung",in_review:"In Prüfung",resolved:"Geprüft",dismissed:"Abgewiesen",
     mark:"Prüfung beginnen",close:"Meldung abschließen",dismiss:"Meldung abweisen",redact:"Nachricht ausblenden und Meldung abschließen",

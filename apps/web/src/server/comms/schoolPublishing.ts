@@ -115,7 +115,7 @@ export async function writeSchoolPublishing(actor:ActorContext,kind:Kind,key:str
       const [row]=await tx`select id,revision from app.write_school_publication(
         ${kind},${target??null}::uuid,${revision}::integer,${operation},${classId}::uuid,
         ${content?.sourceLocale??null}::text,${content?tx.json(content.copy):null}::jsonb,
-        ${timing?stamp(timing.start):null}::timestamp,${timing?.end?stamp(timing.end):null}::timestamp,
+        ${timing?stamp(timing.start):null}::text::timestamp,${timing?.end?stamp(timing.end):null}::text::timestamp,
         ${timing?.allDay??null}::boolean,${timing?.reminderEnabled??null}::boolean)`;
       if(!row)throw new ApiError("stale_revision");
       const receipt=schoolPublishingReceipt.parse(row);

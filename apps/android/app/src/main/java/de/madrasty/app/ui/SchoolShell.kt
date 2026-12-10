@@ -20,6 +20,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBar
@@ -69,7 +70,8 @@ private fun tabsFor(persona: Persona): List<SchoolTab> {
         Persona.Teacher -> SchoolTab.Attendance
         Persona.Guardian -> SchoolTab.Children
     }
-    return listOf(SchoolTab.Home, second, SchoolTab.Messages, SchoolTab.Calendar, SchoolTab.More)
+    val primary = listOf(SchoolTab.Home, second, SchoolTab.Messages, SchoolTab.Calendar)
+    return if (persona == Persona.Guardian) primary else primary + SchoolTab.More
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -84,7 +86,6 @@ fun SchoolShell(
     notificationAction: @Composable () -> Unit = {},
     mayManageStudents: Boolean = true,
     scrollContent: Boolean = true,
-    floatingAction: @Composable () -> Unit = {},
     unreadMessages: Int = 0,
     profileAction: (() -> Unit)? = null,
     settingsAction: (() -> Unit)? = null,
@@ -102,7 +103,6 @@ fun SchoolShell(
         Scaffold(
             contentWindowInsets = WindowInsets.safeDrawing,
             containerColor = MaterialTheme.colorScheme.background,
-            floatingActionButton = floatingAction,
             topBar = {
                 TopAppBar(
                     title = {
@@ -119,6 +119,11 @@ fun SchoolShell(
                     },
                     actions = {
                         notificationAction()
+                        if (roleAction != null) {
+                            IconButton(onClick = roleAction, modifier = Modifier.testTag("workspace-role-switch")) {
+                                Icon(painterResource(R.drawable.ic_role_switch), stringResource(R.string.nav_role_switch), Modifier.size(20.dp))
+                            }
+                        }
                         InterfaceSettingsAction(settingsAction)
                         if (choices.isNotEmpty()) {
                             if (polished) FilledTonalButton(onClick = { pickerVisible = true }) {
@@ -132,7 +137,7 @@ fun SchoolShell(
                 )
             },
             bottomBar = {
-                SchoolNavigationBar(actor.persona, active, changeTab, unreadMessages, mayManageStudents, roleAction)
+                SchoolNavigationBar(actor.persona, active, changeTab, unreadMessages, mayManageStudents)
             },
         ) { insets ->
             Box(Modifier.fillMaxSize().padding(insets).imePadding()) {
@@ -180,32 +185,30 @@ private fun SchoolIcon(icon: Int) {
 }
 
 @Composable
-internal fun SchoolNavigationBar(persona: Persona, active: SchoolTab, changeTab: (SchoolTab) -> Unit, unreadMessages: Int = 0, mayManageStudents: Boolean = true, roleAction: (() -> Unit)? = null) {
-    val tabs = tabsFor(persona).filter { it != SchoolTab.Students || mayManageStudents }.filterNot { persona==Persona.Teacher&&roleAction!=null&&it==SchoolTab.More }
+internal fun SchoolNavigationBar(persona: Persona, active: SchoolTab, changeTab: (SchoolTab) -> Unit, unreadMessages: Int = 0, mayManageStudents: Boolean = true) {
+    val tabs = tabsFor(persona).filter { it != SchoolTab.Students || mayManageStudents }
     val polished = persona != Persona.Admin
     NavigationBar(containerColor = if (polished) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface) {
         tabs.forEach { tab ->
-            val settings=tab==SchoolTab.More&&persona==Persona.Guardian
-            val fullLabel = stringResource(if(settings) R.string.nav_settings else if(persona==Persona.Admin&&tab==SchoolTab.More) R.string.nav_admin else tab.label)
+            val fullLabel = stringResource(if(persona==Persona.Admin&&tab==SchoolTab.More) R.string.nav_admin else tab.label)
             val visibleLabel = if (polished && tab == SchoolTab.Attendance) {
                 stringResource(R.string.nav_attendance_compact)
-            } else if(settings) stringResource(R.string.nav_settings_compact) else fullLabel
+            } else fullLabel
             val abbreviated = visibleLabel != fullLabel
             NavigationBarItem(
-                selected = active == tab || (persona==Persona.Teacher&&roleAction!=null&&active==SchoolTab.More&&tab==SchoolTab.Home),
+                selected = active == tab,
                 modifier = if (abbreviated) Modifier.semantics { contentDescription = fullLabel } else Modifier,
                 onClick = { changeTab(tab) },
                 icon = {
                     if(tab==SchoolTab.Messages&&unreadMessages>0){
                         val unreadLabel=stringResource(R.string.comms_unread_badge,unreadMessages)
                         BadgedBox(badge={Badge(Modifier.semantics{contentDescription=unreadLabel}){Text(if(unreadMessages>99)"99+" else unreadMessages.toString())}}){SchoolIcon(tab.icon)}
-                    }else SchoolIcon(if(settings) R.drawable.ic_account_settings else tab.icon)
+                    }else SchoolIcon(tab.icon)
                 },
                 label = {
                     Text(visibleLabel, modifier = if (abbreviated) Modifier.clearAndSetSemantics {} else Modifier)
                 },
             )
         }
-        if(roleAction!=null) NavigationBarItem(selected=false,onClick=roleAction,modifier=Modifier.testTag("workspace-role-switch"),icon={SchoolIcon(SchoolTab.More.icon)},label={Text(stringResource(if(persona==Persona.Teacher) R.string.nav_admin else R.string.nav_teacher_role))})
     }
 }

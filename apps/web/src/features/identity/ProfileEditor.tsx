@@ -4,14 +4,13 @@ import Link from "next/link";
 import {useSearchParams} from "next/navigation";
 import {profileReturn} from "@/ui/contextual-back";
 import {z} from "zod";
-import {accountProfilePatch,accountProfileSchema,profileSavedSchema,childSummarySchema,teachingViewSchema,type AccountProfile,type AccountProfilePatch,type Locale,type SchoolSession} from "@madrasty/contracts";
+import {accountProfilePatch,accountProfileSchema,profileSavedSchema,childSummarySchema,teachingViewSchema,type AccountProfile,type AccountProfilePatch,type Locale} from "@madrasty/contracts";
 import {useAccountScope} from "@/ui/AccountScope";
 import {useSchoolCommand} from "@/api/commands";
 import {requestApi,ApiResponseError} from "@/api/client";
 import {dictionary,localizedError} from "@/i18n";
 import {Icon} from "@/ui/Icon";
 import {AccountIcon} from "@/ui/AccountIcon";
-import {SessionControls} from "./SessionControls";
 
 const copy={
  ar:{title:"الملف الشخصي",mine:"بياناتي",children:"أبنائي",name:"الاسم",birth:"تاريخ الميلاد",phone:"رقم الهاتف",address:"العنوان (اختياري)",age:"العمر",years:"سنة",save:"حفظ",reload:"تحديث البيانات",invalid:"راجع البيانات المدخلة.",edit:"تعديل",cancel:"إلغاء",email:"البريد الإلكتروني لتسجيل الدخول",changeEmail:"تغيير البريد الإلكتروني",changePassword:"تغيير كلمة السر",security:"أمان الحساب",missing:"غير محدد",class:"الفصل",mfa:"التحقق بخطوتين",discard:"تجاهل التعديلات غير المحفوظة؟",teaching:"الفصول والمواد",noTeaching:"لا توجد تكليفات تدريس حالية."},
@@ -19,7 +18,7 @@ const copy={
 } as const;
 type Child=AccountProfile["children"][number];
 const optional=(f:FormData,key:string)=>String(f.get(key)??"").trim()||null;
-export function ProfileEditor({locale,initial,session}:{locale:Locale;initial:AccountProfile;session:SchoolSession}){
+export function ProfileEditor({locale,initial}:{locale:Locale;initial:AccountProfile}){
  const t=copy[locale],actor=useAccountScope(),command=useSchoolCommand(actor.persona);
  const returnTo=encodeURIComponent(profileReturn(locale,useSearchParams().get("returnTo")));
  const [profile,setProfile]=useState(initial),[busy,setBusy]=useState(false),[edit,setEdit]=useState<{target:string;revision:number}|null>(null),[selected,setSelected]=useState<string|null>(null),[refreshKey,setRefreshKey]=useState(0);
@@ -100,7 +99,7 @@ export function ProfileEditor({locale,initial,session}:{locale:Locale;initial:Ac
    <Link href={`/${locale}/account/security?action=password&returnTo=${returnTo}`} className="group-row">{t.changePassword}<Icon name="chevron"/></Link>
    {actor.persona==="admin"&&<Link href={`/${locale}/account/security?returnTo=${returnTo}`} className="group-row">{t.mfa}<Icon name="chevron"/></Link>}
   </div></section>
-  <section className="auth-card profile-card"><SessionControls locale={locale} session={session}/></section></>}
+</>}
   {feedback&&<p role={feedback.error?"alert":"status"}>{feedback.message}</p>}
   {feedback?.error&&<button className="plain-button" onClick={()=>{if(busy||(dirty&&!window.confirm(t.discard)))return;setDirty(false);setEdit(null);setFeedback(undefined);setRefreshKey(v=>v+1)}}>{t.reload}</button>}
  </div>

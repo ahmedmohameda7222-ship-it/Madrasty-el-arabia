@@ -177,7 +177,7 @@ function InvoiceCorrection({locale,item,root,suffix,refresh}:{locale:Locale;item
       if(kind==="reissue")router.push(root+"?invoice="+changed.id+suffix);
       else refresh();
     }catch(problem){
-      if(problem instanceof ApiResponseError&&problem.status===409)setError(ar?"الفاتورة اتغيرت. حدّث الصفحة قبل إعادة المحاولة.":"Die Rechnung wurde geändert. Bitte aktualisieren.");
+      if(problem instanceof ApiResponseError&&problem.status===409)setError(ar?"تغيّرت الفاتورة. حدّث الصفحة قبل إعادة المحاولة.":"Die Rechnung wurde geändert. Bitte aktualisieren.");
       else setError(timetableError(locale,problem));
     }finally{lock.current=false;setBusy(false);}
   }

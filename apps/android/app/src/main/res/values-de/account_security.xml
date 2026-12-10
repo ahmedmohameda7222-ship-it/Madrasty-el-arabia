@@ -5,8 +5,6 @@
     <string name="password_change">Passwort ändern</string>
     <string name="password_change_notice">Nach der Änderung melden Sie sich erneut an. Nicht gesendete Entwürfe können verloren gehen.</string>
     <string name="password_change_failed">Passwort konnte nicht geändert werden. Prüfen Sie die Angaben und versuchen Sie es erneut.</string>
-    <string name="nav_settings">Einstellungen</string>
-    <string name="nav_settings_compact">Einst.</string>
     <string name="profile_edit">Bearbeiten</string>
     <string name="profile_missing">Nicht angegeben</string>
     <string name="profile_family_finance">Familienangelegenheiten</string>

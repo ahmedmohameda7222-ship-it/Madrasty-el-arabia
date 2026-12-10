@@ -107,7 +107,7 @@ export function Timetable({locale,child,initialClass,initialYear}:{
           </div>
         </div>
         {selectedYear&&<TimetableRead locale={locale} result={classList}>{records=>
-          records.length===0?<p className={css.muted}>{locale==="ar"?"لسه مفيش فصول للسنة دي.":"Für dieses Schuljahr gibt es noch keine Klassen."}</p>
+          records.length===0?<p className={css.muted}>{locale==="ar"?"لا توجد فصول لهذه السنة بعد.":"Für dieses Schuljahr gibt es noch keine Klassen."}</p>
             :<div className={css.classGrid}>{records.map(record=><button type="button" key={record.id}
               className={css.classCard} onClick={()=>chooseClass(record.id)}>
               <span className={css.classCode}>{record.code}</span>

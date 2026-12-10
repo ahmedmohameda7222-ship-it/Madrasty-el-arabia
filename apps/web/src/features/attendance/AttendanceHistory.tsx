@@ -23,8 +23,8 @@ import {readAttendanceHistoryFilters,writeAttendanceHistoryFilters} from "./hist
 const copy={
   ar:{title:"تاريخ الحضور",from:"من تاريخ",to:"إلى تاريخ",filter:"عرض السجل",status:"حالة الحضور",all:"كل الحالات",child:"الطفل",
     present:"حاضر",late:"متأخر",absent_unexcused:"غائب بدون عذر",absent_excused:"غائب بعذر",cancelled:"يوم دراسي ملغى",
-    preliminary:"أعذار استلمتها المدرسة وفي انتظار الاعتماد",seeExcuse:"عرض إيصال العذر",empty:"ما فيش حضور معتمد في الفترة دي.",
-    more:"عرض المزيد",detail:"تفاصيل الاعتماد والتصحيحات",back:"رجوع لسجل الحضور",approval:"الاعتماد الأصلي",correction:"تصحيح معتمد",
+    preliminary:"أعذار استلمتها المدرسة وفي انتظار الاعتماد",seeExcuse:"عرض إيصال العذر",empty:"لا يوجد حضور معتمد في هذه الفترة.",
+    more:"عرض المزيد",detail:"تفاصيل الاعتماد والتصحيحات",back:"العودة إلى سجل الحضور",approval:"الاعتماد الأصلي",correction:"تصحيح معتمد",
     calendar_cancellation:"إلغاء اليوم بعد الاعتماد",correct:"تصحيح الحالة",cancelDate:"إلغاء اليوم الدراسي لهذا الفصل",
     reason:"سبب التصحيح",preview:"مراجعة التغيير",confirm:"اعتماد التصحيح",confirmCancel:"تأكيد إلغاء اليوم",
     current:"الحالة المعتمدة الحالية",after:"الحالة المقترحة",reviewReason:"السبب المحفوظ مع التصحيح",updated:"اتحفظ التصحيح.",

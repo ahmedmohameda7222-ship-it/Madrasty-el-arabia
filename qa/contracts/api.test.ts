@@ -6,7 +6,7 @@ import { androidClientVersions } from "../../packages/contracts/src/clientVersio
 import { errorEnvelope } from "../../packages/contracts/src/errors";
 import { healthSchema, pageQuerySchema, successEnvelope } from "../../packages/contracts/src/http";
 import { schoolResourceLinkSchema } from "../../packages/contracts/src/resourceLinks";
-import { candidate, fixtureEmail, localAuth, localOrigin, localProject, newRunId, publicRead, requireFixtureTarget } from "../support/target";
+import { candidate, fixtureEmail, localAuth, localDatabasePort, localOrigin, localProject, newRunId, publicRead, requireFixtureTarget } from "../support/target";
 
 import { workQueuesSchema } from "../../packages/contracts/src/school/work-queues";
 
@@ -16,7 +16,8 @@ const contract = parse(source.toString("utf8"));
 test("the local contract declares the expected API operations with unique identifiers", () => {
   const ids = Object.values(contract.paths).flatMap((entries) => Object.values(entries as Record<string, { operationId?: string }>))
     .flatMap((operation) => operation.operationId ? [operation.operationId] : []);
-  assert.equal(ids.length, 290);
+  assert.equal(ids.length, 291);
+  assert.ok(ids.includes("changeStaffAccountLifecycle"));
   assert.ok(ids.includes("listAdminCandidates"));
   assert.ok(ids.includes("changeAdminMembership"));
   assert.equal(contract.paths["/internal/dispatch"].get.operationId,"readNotificationWorkerHealth");
@@ -59,7 +60,7 @@ test("a contextual attendance link keeps the selected child and school date", ()
 test("the fixture guard rejects the live application, remote database and owner login", () => {
   const approved = {
     QA_PROJECT: localProject, QA_ORIGIN: localOrigin, QA_AUTH: localAuth,
-    QA_FIXTURE_DATABASE_URL: "postgresql://madrasty_qa_fixture:example@127.0.0.1:55422/postgres",
+    QA_FIXTURE_DATABASE_URL: `postgresql://madrasty_qa_fixture:example@127.0.0.1:${localDatabasePort}/postgres`,
   };
   assert.equal(requireFixtureTarget(approved).origin, localOrigin);
   assert.throws(() => requireFixtureTarget({ ...approved, QA_ORIGIN: "https://madrastyelarabia.vercel.app" }));

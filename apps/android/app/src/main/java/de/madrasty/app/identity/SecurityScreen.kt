@@ -51,7 +51,7 @@ fun RecoveryLink() {
 }
 
 @Composable
-fun SecurityScreen(model: IdentityViewModel, session: SchoolSession, action:String?=null, close: () -> Unit) {
+fun SecurityScreen(model: IdentityViewModel, session: SchoolSession, action:String?=null, returnToRole: (() -> Unit)? = null, close: () -> Unit) {
     val isAdmin = session.actor.persona == Persona.Admin
     val unverified = isAdmin && session.assurance != "aal2"
     var code by remember { mutableStateOf("") }
@@ -70,6 +70,7 @@ fun SecurityScreen(model: IdentityViewModel, session: SchoolSession, action:Stri
     ) {
         Text(stringResource(when(action){"email"->R.string.email_change;"password"->R.string.password_change;else->R.string.security}), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
         if (!unverified) TextButton(onClick = close) { Text(stringResource(R.string.back)) }
+        if (unverified && returnToRole != null) TextButton(onClick = returnToRole) { Text(stringResource(R.string.nav_role_switch)) }
         if (isAdmin) {
             Text(stringResource(if (unverified) R.string.mfa_required else R.string.verified),
                 Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)

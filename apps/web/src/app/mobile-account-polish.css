@@ -62,11 +62,7 @@
 .profile-security-links { display:grid; gap:4px; margin-block-start:12px; }
 .profile-security-links .group-row,.profile-child-row { display:flex; align-items:center; justify-content:space-between; min-block-size:48px; }
 .profile-child-row small { display:block; color:var(--muted); }
-.profile-card .session-controls .header-actions { justify-content:flex-start; }
-.profile-card .session-controls button { display:flex; align-items:center; gap:8px; min-block-size:44px; }
-.profile-card .session-controls button:first-child { color:var(--coral); }
 .school-nav[data-columns="5"] a { min-inline-size:0; }
-@media (max-width:390px){ .school-nav[data-columns="5"] a[aria-label="Einstellungen"] {font-size:.64rem;letter-spacing:-.02em;overflow-wrap:anywhere;} }
 
 .account-preference-field { display:grid; gap:6px; min-inline-size:0; }
 .account-preference-field select { inline-size:100%; min-inline-size:0; }

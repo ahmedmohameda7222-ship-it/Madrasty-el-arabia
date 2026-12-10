@@ -58,8 +58,9 @@ test("Parent iPhone nav floats clear of the last action and keeps all tabs opera
       expect(bounds.height).toBeGreaterThanOrEqual(44);
     }
 
-    await navigation.getByRole("link", { name: "Einstellungen" }).click();
-    await expect(page.getByRole("heading", { name: "Einstellungen", exact: true })).toBeVisible();
+    await expect(navigation.getByRole("link", { name: "Einstellungen", exact: true })).toHaveCount(0);
+    await page.locator(".school-header").getByRole("link", { name: "App-Einstellungen", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "App-Einstellungen", exact: true })).toBeVisible();
     await navigation.getByRole("link", { name: "Kinder" }).click();
     await expect(page).toHaveURL(/\/de\/school\/children(?:\?|$)/, { timeout: 20_000 });
     await expect(actions.last()).toBeInViewport({ timeout: 15_000 });

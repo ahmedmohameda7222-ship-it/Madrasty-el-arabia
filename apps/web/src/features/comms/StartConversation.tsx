@@ -9,7 +9,7 @@ import { useAccountScope } from "@/ui/AccountScope";
 
 const options=homeworkContact.array();
 const copy={
-  ar:{start:"افتح محادثة",homework:"اسأل عن الواجب",attendance:"راسل شؤون الطلبة",empty:"مدرس المادة غير متاح للمراسلة دلوقتي."},
+  ar:{start:"افتح محادثة",homework:"اسأل عن الواجب",attendance:"راسل شؤون الطلبة",empty:"معلّم المادة غير متاح للمراسلة حاليًا."},
   de:{start:"Unterhaltung öffnen",homework:"Zur Hausaufgabe nachfragen",attendance:"Schulbüro kontaktieren",empty:"Die Lehrkraft ist derzeit für Nachrichten nicht verfügbar."},
 } as const;
 

@@ -418,10 +418,8 @@ class AuthenticatedJourneyTest {
             waitForText("Lernbericht")
             compose.onNodeWithText("Lernbericht",substring=false).performScrollTo().assertIsDisplayed()
             compose.onNodeWithContentDescription("Profil").performClick()
-            waitForText("Abmelden")
+            waitForText("Bearbeiten")
             captureProfile("guardian-de-light-profile")
-            compose.onNodeWithText("Abmelden",substring=false).performScrollTo()
-            captureProfile("guardian-de-light-profile-bottom")
             val original=runBlocking{JSONObject(model.schoolRequest("/account/profile")).getJSONObject("data").getJSONObject("guardian").let{if(it.isNull("phone"))"" else it.getString("phone")}}
             compose.onNodeWithText("Bearbeiten",substring=false).performScrollTo().performClick()
             val phone=compose.onNode(hasSetTextAction() and hasText("Handynummer",substring=false))
@@ -443,11 +441,14 @@ class AuthenticatedJourneyTest {
             assertEquals(2,compose.onAllNodesWithContentDescription("Passwort anzeigen").fetchSemanticsNodes().size)
             compose.onNodeWithContentDescription("Passwort verbergen").performClick()
             compose.onNodeWithText("Zurück",substring=false).performScrollTo().performClick()
-            waitForText("Abmelden")
+            waitForText("Bearbeiten")
             compose.onNodeWithText("E-Mail-Adresse ändern",substring=false).performScrollTo().performClick()
             waitForText("Aktuelles Passwort")
             captureProfile("guardian-de-light-email")
             compose.onNodeWithText("Zurück",substring=false).performScrollTo().performClick()
+            waitForText("Bearbeiten")
+            compose.onNodeWithText("Zurück",substring=false).performClick()
+            compose.onNodeWithContentDescription("App-Einstellungen").performClick()
             waitForText("Abmelden")
             compose.onNodeWithText("Abmelden",substring=false).performScrollTo().performClick()
             compose.onNodeWithText("Fortfahren",substring=false).performClick()
@@ -1677,9 +1678,9 @@ class AuthenticatedJourneyTest {
             for((kind,label) in listOf("all_guardians" to "Alle Sorgeberechtigten","all_teachers" to "Alle Lehrkräfte")){
                 compose.runOnIdle{nav.value=SchoolNavigation().apply{choose(SchoolTab.Messages)}}
                 clickWorkflowControl("contact-compose","Neue Nachricht",description=true)
-                clickWorkflowControl("contact-compose-broadcast","Neue Mitteilung",popup=true)
+                clickWorkflowControl("contact-compose-broadcast","Broadcast",popup=true)
                 compose.waitUntil(30_000){nav.value.page is WorkspacePage.Broadcasts}
-                assertEquals(true,(nav.value.page as WorkspacePage.Broadcasts).contactCompose)
+                assertNull((nav.value.page as WorkspacePage.Broadcasts).announcement)
                 click(label)
                 val title="Native QA $kind "+id("ahmed").take(8)
                 val message="Synthetische Mitteilung $kind"
@@ -1704,8 +1705,8 @@ class AuthenticatedJourneyTest {
                 signIn(principal,persona)
                 val title="Native QA "+(if(persona==Persona.Guardian)"all_guardians" else "all_teachers")+" "+id("ahmed").take(8)
                 compose.waitUntil(30_000){compose.onAllNodesWithText(title,substring=true).fetchSemanticsNodes().isNotEmpty()}
-                waitForText("Schulverwaltung · Broadcast")
-                captureWorkflowMatrix("received-broadcast-$principal",language,dark,"Schulverwaltung · Broadcast","إدارة المدرسة · إعلان")
+                waitForText("Broadcast")
+                captureWorkflowMatrix("received-broadcast-$principal",language,dark,"Broadcast","رسالة جماعية")
                 val excluded=if(persona==Persona.Guardian)teacherPublication else guardianPublication
                 runBlocking(Dispatchers.Main.immediate){denied(404){model.schoolRequest("/broadcasts/inbox/$excluded")}}
                 signOut()
@@ -1777,12 +1778,9 @@ class AuthenticatedJourneyTest {
             assertTrue("The promoted teacher must retain actual teaching assignments",teaching.length()>0)
             val before=teaching.toString()
             assertTrue(checkNotNull(model.session).personas.contains(Persona.Admin))
-            waitForText("Lehrkraft-Werkzeuge")
-            captureWorkflowMatrix("teacher-admin-switch-teacher",language,dark,"Lehrkraft-Werkzeuge","أدوات المعلم")
-            click("Lehrkraft-Werkzeuge")
+            click("Mehr")
             waitForText("Fächer und Unterricht")
-            clickWorkflowControl("workspace-role-switch","Admin")
-            clickWorkflowControl("workspace-role-confirm","Rolle wechseln",dialog=true)
+            clickWorkflowControl("workspace-role-switch","Ansicht wechseln",description=true)
             compose.waitUntil(45_000){!model.pending&&model.session?.actor?.persona==Persona.Admin}
             assertEquals(teacherActor.accountId,model.session?.actor?.accountId)
             assertEquals(teacherActor.sessionId,model.session?.actor?.sessionId)
@@ -1797,8 +1795,6 @@ class AuthenticatedJourneyTest {
             val rights=decodeSchoolCapabilityAccess(request("/auth/capabilities"))
             assertTrue(rights.keys.containsAll(listOf("school.manage","students.manage","finance.issue","comms.publish")))
             assertFalse(rights.mayManageStaffAccess)
-            waitForText("Lehrer")
-            captureWorkflowMatrix("teacher-admin-switch-admin",language,dark,"Lehrer","المعلم")
             val operational=hasClickAction() and hasText("Admin",substring=false) and isEnabled() and !hasTestTag("workspace-role-switch")
             compose.waitUntil(30_000){compose.onAllNodes(operational).fetchSemanticsNodes().size==1}
             compose.onNode(operational).assertIsDisplayed().assertIsEnabled().performClick()
@@ -1809,8 +1805,8 @@ class AuthenticatedJourneyTest {
             waitForText("Einladungen")
             compose.onNodeWithText("Lehrkraft einladen",substring=false).assertDoesNotExist()
             click("Zurück")
-            click("Mitarbeitende und Einsätze")
-            click("Person hinzufügen")
+            click("Lehrkräfte und Verwaltung")
+            click("Lehrkraft hinzufügen")
             waitForText("Konto erstellen")
             compose.onNodeWithTag("staff-create-admin-role").assertDoesNotExist()
             val suffix=java.util.UUID.randomUUID().toString().replace("-","").take(12)
@@ -1834,8 +1830,7 @@ class AuthenticatedJourneyTest {
             assertFalse(created.isNull("accountId"))
             click("Zurück")
             waitForText("Rechnungen")
-            clickWorkflowControl("workspace-role-switch","Lehrer")
-            clickWorkflowControl("workspace-role-confirm","Rolle wechseln",dialog=true)
+            clickWorkflowControl("workspace-role-switch","Ansicht wechseln",description=true)
             compose.waitUntil(45_000){!model.pending&&model.session?.actor?.persona==Persona.Teacher}
             assertEquals(teacherActor,model.session?.actor)
             waitForText("Fächer und Unterricht")

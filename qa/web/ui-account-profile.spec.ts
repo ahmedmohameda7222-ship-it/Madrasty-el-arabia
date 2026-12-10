@@ -95,11 +95,7 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
    expect((await getOwn())[persona==="guardian"?"guardian":"staff"].phone).toBe(original||null);
    await expect(main.getByRole("link",{name:"E-Mail-Adresse ändern",exact:true})).toBeVisible();
    await expect(main.getByRole("link",{name:"Passwort ändern",exact:true})).toBeVisible();
-   await expect(main.getByRole("button",{name:"Abmelden",exact:true})).toBeVisible();
    if(persona==="teacher")await expect(main.getByRole("heading",{name:"Klassen und Fächer",exact:true})).toBeVisible();
-   page.once("dialog",dialog=>dialog.dismiss());
-   await main.getByRole("button",{name:"Abmelden",exact:true}).click();
-   await expect(main.getByRole("heading",{name:"Profil",exact:true})).toBeVisible();
    await main.getByRole("link",{name:"Passwort ändern",exact:true}).click();
    const fields=page.locator(".password-field input");
    await expect(fields).toHaveCount(3);
@@ -132,11 +128,11 @@ test("guardian settings contain only app preferences and Kinder omits redundant 
   await context.addCookies([{name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:randomBytes(32).toString("hex"),url:localOrigin,httpOnly:false,secure:performanceProduction,sameSite:"Lax"}]);
   await page.goto("/de/school/more");
   const main=page.locator("#school-content");
-  await expect(main.getByRole("heading",{name:"Einstellungen",exact:true})).toBeVisible();
+  await expect(main.getByRole("heading",{name:"App-Einstellungen",exact:true})).toBeVisible();
   await expect(main.getByRole("heading",{name:"Allgemein",exact:true})).toBeVisible();
   await expect(main.getByLabel("App-Sprache",{exact:true})).toBeVisible();
-  await expect(main.locator(".reference-preference-account").getByRole("link",{name:"Profil",exact:true})).toHaveAttribute("href",/returnTo=%2Fde%2Fschool%2Fmore/);
-  await expect(main.locator(".reference-preference-account").getByRole("link",{name:"Mitteilungen",exact:true})).toHaveAttribute("href",/returnTo=%2Fde%2Fschool%2Fmore/);
+  await expect(main.locator(".reference-preference-account").getByRole("link",{name:"Profil",exact:true})).toHaveAttribute("href",/returnTo=%2Fde%2Fschool%2Fhome/);
+  await expect(main.locator(".reference-preference-account").getByRole("link",{name:"Mitteilungen",exact:true})).toHaveAttribute("href",/returnTo=%2Fde%2Fschool%2Fhome/);
   await expect(main.getByRole("button",{name:"Abmelden",exact:true})).toBeVisible();
   for(const label of ["Sprache für Schulmitteilungen","Darstellung"])await expect(main.getByLabel(label,{exact:true})).toBeVisible();
   await expect(main.getByRole("heading",{name:"Gerätebenachrichtigungen",exact:true})).toBeVisible();
@@ -202,8 +198,6 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
      expect(Math.abs(h.y+h.height/2-b.y-b.height/2)).toBeLessThan(12);
     }
     await page.screenshot({path:prefix+".png",fullPage:true,animations:"disabled"});
-    await profile.getByRole("button",{name:locale==="de"?"Abmelden":"تسجيل الخروج",exact:true}).scrollIntoViewIfNeeded();
-    await page.screenshot({path:prefix+"-bottom.png",animations:"disabled"});
     await profile.getByRole("button",{name:locale==="de"?"Bearbeiten":"تعديل",exact:true}).first().click();
     await expect(profile.locator('input[name="name"]')).toBeVisible();
     await page.screenshot({path:prefix+"-edit.png",animations:"disabled"});

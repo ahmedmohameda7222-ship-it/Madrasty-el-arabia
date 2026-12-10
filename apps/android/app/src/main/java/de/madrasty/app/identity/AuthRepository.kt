@@ -107,6 +107,20 @@ class AuthRepository internal constructor(context: Context, private val attendan
 
     suspend fun snapshot():SchoolSession?=io { active }
 
+    suspend fun refreshSchoolSession(): SchoolSession? = io {
+        val current = active ?: return@io null
+        try {
+            parseSchoolSession(authenticated("/auth/session", null, current.actor.persona)).also {
+                active = it
+                recordAttendanceIdentity(it)
+            }
+        } catch (error: HttpFailure) {
+            if (error.status !in listOf(401, 403)) throw error
+            clearLocal()
+            null
+        }
+    }
+
     suspend fun switchPersona(next: Persona): SchoolSession = io {
         val current = active ?: throw HttpFailure(401, "unauthenticated")
         require(next in current.personas)

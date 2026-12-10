@@ -407,7 +407,7 @@ private fun MessageTimeline(
     val dateLocale=LocalConfiguration.current.locales[0]
     val zone=ZoneId.systemDefault()
     var previousDay:java.time.LocalDate?=null
-    for(message in rows){
+    for(message in rows.sortedBy { it.getString("createdAt") }){
         val day=Instant.parse(message.getString("createdAt")).atZone(zone).toLocalDate()
         if(day!=previousDay){
             Text(day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(dateLocale)),modifier=Modifier.fillMaxWidth().padding(vertical=8.dp),textAlign=androidx.compose.ui.text.style.TextAlign.Center,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -458,12 +458,14 @@ internal fun ChatMessageItem(
                 (quote.string("preview")?.let{" · "+isolate(it)}?:""))
         }
     }
+    message.string("broadcastTitle")?.let{Text(isolate(it),style=MaterialTheme.typography.titleSmall)}
     message.string("body")?.let{body->
         Text(isolate(body),modifier=Modifier.then(if(message.optBoolean("replyable")&&thread.optBoolean("canReply"))Modifier.pointerInput(message.getString("id")){
             var dx=0f
             detectHorizontalDragGestures(onDragStart={dx=0f},onDragEnd={if(kotlin.math.abs(dx)>=64.dp.toPx())reply(message)},onHorizontalDrag={change,amount->change.consume();dx+=amount})
         }else Modifier).combinedClickable(onClick={},onLongClick={actions=true}))
     }
+    if(message.string("broadcastId")!=null)Text(stringResource(R.string.chat_broadcast_marker),style=MaterialTheme.typography.labelSmall)
     val media=message.getJSONArray("attachments")
     val threadId=thread.getString("id")
     for(index in 0 until media.length()){

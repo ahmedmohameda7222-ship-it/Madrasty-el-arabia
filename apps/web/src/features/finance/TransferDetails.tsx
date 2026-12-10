@@ -6,7 +6,7 @@ import css from "./FinanceWorkspace.module.css";
 
 export const transferCopy={
   ar:{title:"بيانات التحويل البنكي",beneficiary:"اسم المستفيد",iban:"آيبان (IBAN)",amount:"المبلغ",reference:"مرجع التحويل (Verwendungszweck)",
-    changed:"حساب التحصيل اتغيّر بعد إصدار الفاتورة. استخدم البيانات المحدّثة للتحويل.",external:"نفّذ التحويل من تطبيق البنك."},
+    changed:"تغيّر حساب التحصيل بعد إصدار الفاتورة. استخدم البيانات المحدّثة للتحويل.",external:"نفّذ التحويل من تطبيق البنك."},
   de:{title:"Überweisungsdaten",beneficiary:"Name des Zahlungsempfängers",iban:"IBAN",amount:"Betrag",reference:"Verwendungszweck",
     changed:"Das Zahlungskonto wurde nach der Rechnungsstellung geändert. Verwende die aktualisierten Daten.",
     external:"Führe die Überweisung in deiner Banking-App aus."},

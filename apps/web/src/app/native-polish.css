@@ -298,18 +298,15 @@
   }
 
   .school-shell[data-reference-root="true"][data-platform="ios"] {
-    .school-content > .school-header {
-      position: sticky;
-      inset-block-start: 0;
-      z-index: 3;
+    > .school-header {
       justify-content: flex-end;
       gap: 9px;
       border: 0;
-      background: var(--card);
+      background: var(--canvas);
     }
-    .school-content > .school-header .brand { display: none; }
-    .school-content > .school-header .header-actions { gap: 9px; }
-    .school-content > .school-header .header-actions > :is(.notice-link,.account-profile-action,.account-settings-action) {
+    > .school-header .brand { display: none; }
+    > .school-header .header-actions { gap: 9px; }
+    > .school-header .header-actions > :is(.notice-link,.account-profile-action,.account-settings-action,.account-role-action) {
       min-inline-size: 44px;
       min-block-size: 44px;
       padding: 0;
@@ -318,7 +315,7 @@
       background: var(--card);
       border: 1px solid color-mix(in srgb,var(--rule) 70%,transparent);
     }
-    .school-content > .school-header + h1 {
+    .school-content > h1:first-child {
       font-size: 2.125rem;
       font-weight: 750;
       line-height: 1.13;
@@ -453,11 +450,6 @@
 
   @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     @media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
-      .school-shell[data-reference-root="true"][data-platform="ios"] .school-content > .school-header {
-        background: var(--reference-glass);
-        -webkit-backdrop-filter: blur(20px);
-        backdrop-filter: blur(20px);
-      }
       .school-shell:is([data-persona="guardian"], [data-persona="teacher"])[data-platform="ios"] .school-nav {
         background: var(--reference-glass,color-mix(in srgb, var(--card) 80%, transparent));
         border-color: color-mix(in srgb, var(--ink) 16%, transparent);
@@ -745,14 +737,14 @@
 
 /* D2: approved native grouped settings and compact Start/Calendar roots.
    Scope these to parent surfaces, retaining the existing persistence and auth controls. */
-.school-shell[data-persona="guardian"] .reference-preferences{display:grid;gap:13px;min-width:0}
+.reference-preferences{display:grid;gap:13px;min-width:0}
 .reference-preference-heading{font-size:14px;color:var(--muted);font-weight:550;margin:12px 4px 7px}
 .reference-preference-form,.reference-preference-account,.reference-preference-device{background:var(--card);border-radius:13px;overflow:hidden}
 .reference-preference-form{gap:0;padding:0;margin-block-start:0}
 .reference-preference-form>.account-preference-field,.reference-preference-link{display:flex;align-items:center;gap:11px;width:100%;min-height:48px;box-sizing:border-box;padding:2px 14px;position:relative;text-align:start}
 .reference-preference-form>.account-preference-field+ .account-preference-field:before,.reference-preference-link+.reference-preference-link:before{content:'';position:absolute;top:0;inset-inline-start:14px;inset-inline-end:0;height:.5px;background:var(--rule)}
 .reference-preference-form>.account-preference-field>label,.reference-preference-link>span{flex:1;min-width:0;font-size:16px;line-height:1.3;overflow-wrap:anywhere}
-.school-shell[data-persona="guardian"] .school-content .reference-preference-form>.account-preference-field>select{appearance:none;-webkit-appearance:none;border:0;border-radius:0;background:transparent;box-shadow:none;padding:0;max-width:42%;min-width:0;inline-size:auto;min-block-size:44px;text-align:end;text-overflow:ellipsis;color:var(--muted);font-size:16px}
+.school-content .reference-preference-form>.account-preference-field>select{appearance:none;-webkit-appearance:none;border:0;border-radius:0;background:transparent;box-shadow:none;padding:0;max-width:42%;min-width:0;inline-size:auto;min-block-size:44px;text-align:end;text-overflow:ellipsis;color:var(--muted);font-size:16px}
 .reference-preference-form>.account-preference-field>svg{width:21px;height:21px;color:var(--primary);flex:none}
 .reference-preference-form>.account-preference-field>svg:last-child{width:14px;color:var(--muted);pointer-events:none}
 .reference-preference-form>.account-preference-field>select:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
@@ -762,9 +754,9 @@
 .reference-preference-link>svg:last-child{width:14px;color:var(--muted)}
 .reference-preference-account>.session-controls{border-block-start:1px solid var(--rule);padding:0;gap:0;justify-items:stretch}
 .reference-preference-account>.session-controls>.header-actions{display:grid;gap:0;justify-content:stretch}
-.reference-preference-account>.session-controls>.header-actions>button{justify-content:flex-start;min-block-size:48px;border:0;border-radius:0;background:transparent;color:var(--ink);font-weight:400;padding:8px 14px;text-align:start;white-space:normal}
+.reference-preference-account>.session-controls>.header-actions>button{justify-content:flex-start;min-block-size:48px;border:0;border-radius:0;background:transparent;color:var(--danger);font-weight:400;padding:8px 14px;text-align:start;white-space:normal}
 .reference-preference-account>.session-controls>.header-actions>button+button{border-block-start:.5px solid var(--rule)}
-.reference-preference-account>.session-controls>.header-actions>button>svg{width:21px;height:21px;flex:none;color:var(--primary);margin-inline-end:11px}
+.reference-preference-account>.session-controls>.header-actions>button>svg{width:21px;height:21px;flex:none;color:inherit;margin-inline-end:11px}
 .reference-preference-device{padding:14px}
 .school-shell[data-persona="guardian"] .guardian-home-day{border:0;padding:0;background:transparent}
 .school-shell[data-persona="guardian"] .guardian-home-day>.group-list,.school-shell[data-persona="guardian"] .home-updates-list,.school-shell[data-persona="guardian"] .calendar-agenda-groups .group-list{border:0;border-radius:13px;background:var(--card)}
@@ -785,20 +777,15 @@
 /* Follow the actual 393px capture comparison: Start retains its brand; child
    report/finance use the same reference palette and contextual toolbar. */
 @media (max-width:959px){
- .school-shell[data-reference-start="true"][data-platform="ios"] .school-content>.school-header{justify-content:space-between}
- .school-shell[data-reference-start="true"][data-platform="ios"] .school-content>.school-header .brand{display:flex;font-size:14px}
+ .school-shell[data-reference-start="true"][data-platform="ios"] >.school-header{justify-content:space-between}
+ .school-shell[data-reference-start="true"][data-platform="ios"] >.school-header .brand{display:flex;font-size:14px}
  .school-shell[data-reference-start="true"][data-platform="ios"] .school-header .brand img{width:32px;height:32px;border-radius:8px}
  .school-shell[data-reference-root="true"][data-platform="ios"] .school-content h1{font-size:2.125rem;font-weight:750;line-height:1.13;letter-spacing:-1.1px}
  .school-shell[data-reference-inbox="true"][data-platform="ios"]{--canvas:#fff;--card:#fff;--inset:#e9e9ee}
  :root[data-theme="dark"] .school-shell[data-reference-inbox="true"][data-platform="ios"]{--canvas:#000;--card:#000;--inset:#2c2c2e}
  @media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .school-shell[data-reference-inbox="true"][data-platform="ios"]{--canvas:#000;--card:#000;--inset:#2c2c2e}}
- .school-shell[data-reference-inbox="true"][data-platform="ios"] .school-content>.school-header{display:none}
  .school-shell[data-reference-inbox="true"][data-platform="ios"] .comms-hub{position:relative;padding-block-start:0;margin-block-start:5px}
- .school-shell[data-reference-inbox="true"][data-platform="ios"] .comms-hub-heading{padding-block-start:60px}
- .school-shell[data-reference-inbox="true"][data-platform="ios"] .final-new-chat{position:absolute;inset-block-start:0;inset-inline-end:0}
  .school-shell[data-reference-inbox="true"][data-platform="ios"] .inbox-filter-strip{grid-template-columns:1fr}
- .school-shell[data-reference-inbox="true"][data-platform="ios"] .inbox-filter-strip>.comms-publish-menu{position:absolute;inset-block-start:0;inset-inline-start:0;z-index:6}
- .school-shell[data-reference-inbox="true"][data-platform="ios"] .inbox-filter-strip>.comms-publish-menu>summary{border:1px solid var(--rule);border-radius:50%;background:var(--card);color:var(--ink)}
  .school-shell[data-reference-inbox="true"][data-platform="ios"] .inbox-filter-strip .comms-publish-menu-items{inset-inline-start:0;inset-inline-end:auto}
  .school-shell[data-reference-inbox="true"][data-platform="ios"] .comms-hub .inbox-filter-strip>button{border-radius:0}
 }

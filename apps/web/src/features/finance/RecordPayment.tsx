@@ -20,7 +20,7 @@ export function RecordPayment({locale,invoice,advanced=false,listQuery="",fromLi
   const selected=useTimetableRead(invoice?`/finance/invoices/${invoice}`:null,invoiceDetail);
   return <section className={`${css.workspace} ${css.narrowForm} auth-form`}>
     <h1>{text.record}</h1>
-    <Link className="plain-button" href={invoice?(fromList?listHref:invoiceHref):advanced?root+"/receipts":listHref}>{locale==="ar"?"رجوع":"Zurück"}</Link>
+    <Link className="plain-button" href={invoice?(fromList?listHref:invoiceHref):advanced?root+"/receipts":listHref}>{locale==="ar"?"عودة":"Zurück"}</Link>
     <TimetableRead locale={locale} result={options}>{(value)=>invoice?
       <TimetableRead locale={locale} result={selected}>{(target)=>advanced?<PaymentForm key={target.id} locale={locale} options={value} initial={target}/>:<SimpleInvoicePayment key={target.id+":"+target.revision} locale={locale} options={value} initial={target} listHref={listHref} invoiceHref={invoiceHref} listQuery={listQuery} fromList={fromList} reload={selected.retry}/>}</TimetableRead>:
       <PaymentForm locale={locale} options={value}/>}</TimetableRead>
@@ -53,7 +53,7 @@ function SimpleInvoicePayment({locale,options,initial,listHref,invoiceHref,listQ
     submitting.current=true;setBusy(true);
     try{setReceipt(await command("/finance/receipts","POST",input.data,receiptMutation));}
     catch(problem){
-      if(problem instanceof ApiResponseError&&problem.status===409){setReloadNeeded(true);setError(ar?"الفاتورة أو مرجع التحويل اتغير أو اتسجل بالفعل. حدّث الفاتورة وراجع السداد قبل المحاولة.":"Rechnung oder Buchungsreferenz wurde bereits geändert oder erfasst. Aktualisiere die Rechnung und prüfe die Zahlung.");}
+      if(problem instanceof ApiResponseError&&problem.status===409){setReloadNeeded(true);setError(ar?"تغيّرت الفاتورة أو تغيّر مرجع التحويل أو سُجّل بالفعل. حدّث الفاتورة وراجع السداد قبل المحاولة.":"Rechnung oder Buchungsreferenz wurde bereits geändert oder erfasst. Aktualisiere die Rechnung und prüfe die Zahlung.");}
       else if(problem instanceof ApiResponseError&&problem.status===422)setError(ar?"تعذر تسجيل السداد لهذه الفاتورة. راجع حالتها ومبلغ السداد، أو حدّث الفاتورة.":"Die Zahlung ist für diese Rechnung nicht möglich. Prüfe Status und Betrag oder aktualisiere die Rechnung.");
       else setError(timetableError(locale,problem));
     }
@@ -64,7 +64,7 @@ function SimpleInvoicePayment({locale,options,initial,listHref,invoiceHref,listQ
     return <div className="notice auth-form" role="status">
       <h2>{ar?"تم تسجيل السداد":"Zahlung erfasst"}</h2>
       {balance!==undefined&&<><p>{balance===0?(ar?"مدفوعة بالكامل":"Bezahlt"):(ar?"مدفوعة جزئيًا":"Teilweise bezahlt")}</p><p>{ar?"المتبقي":"Offener Betrag"} · <bdi>{financeAmount(balance,currency,locale)}</bdi></p></>}
-      <Link className="primary-button" href={listHref}>{ar?"تم · رجوع للفواتير":"Fertig · Zu Rechnungen"}</Link>
+      <Link className="primary-button" href={listHref}>{ar?"تم · العودة إلى الفواتير":"Fertig · Zu Rechnungen"}</Link>
       <Link className="plain-button" href={root+"/receipts?receipt="+receipt.id+"&invoice="+initial.id+(listQuery?"&"+listQuery:"")}>{ar?"عرض إيصال السداد":"Zahlungsbeleg ansehen"}</Link>
       <Link className="plain-button" href={invoiceHref}>{ar?"عرض الفاتورة":"Rechnung ansehen"}</Link>
     </div>;

@@ -47,7 +47,7 @@ export function SharedChatMedia({locale,thread,denied}:{locale:Locale;thread:str
       {open&&<>
         {error!==undefined&&<AsyncSurface locale={locale} state={{kind:"error",message:timetableError(locale,error),retry:()=>setRevision(n=>n+1)}}/>}
         {!rows&&error===undefined&&<AsyncSurface locale={locale} state={{kind:"initialLoading"}}/>}
-        {rows?.length===0&&<AsyncSurface locale={locale} state={{kind:"empty",message:ar?"مفيش مرفقات في المحادثة دي.":"Keine geteilten Medien in dieser Unterhaltung."}}/>}
+        {rows?.length===0&&<AsyncSurface locale={locale} state={{kind:"empty",message:ar?"لا توجد مرفقات في هذه المحادثة.":"Keine geteilten Medien in dieser Unterhaltung."}}/>}
         {!!rows?.length&&<ul className="comms-gallery-grid">{rows.flatMap(message=>message.attachments.map(item=><li className="comms-gallery-item" key={item.id}>
           <small><bdi>{message.authorName??(ar?"المدرسة":"Schule")}</bdi> · {new Date(message.createdAt).toLocaleDateString(ar?"ar":"de-DE")}</small>
           <PrivateChatMedia locale={locale} kind={item.kind} durationMs={item.durationMs} path={`/api/v1/threads/${thread}/media/${item.id}`}/>

@@ -3,7 +3,7 @@
 import {useEffect,useState,type FormEvent} from "react";
 import Link from "next/link";
 import {
-  composeBroadcastCopy,broadcastDraft,broadcastEntry,broadcastOptions,broadcastPreview,broadcastReceipt,broadcastSent,
+  composeBroadcastCopy,broadcastDraft,broadcastOptions,broadcastPreview,broadcastReceipt,broadcastSent,
   type BroadcastKind,type BroadcastDraft,type BroadcastPreview,type BroadcastReceipt,type Locale,
 } from "@madrasty/contracts";
 import {ApiResponseError} from "@/api/client";
@@ -14,14 +14,14 @@ import {TimetableRead,timetableError,useTimetableRead} from "@/features/school/t
 import {useAccountScope} from "@/ui/AccountScope";
 
 const copy={
-  ar:{title:"إعلانات المدرسة",compose:"إعلان جديد",inbox:"الإعلانات الواردة",history:"الإعلانات المنشورة",
-    audience:"الجمهور",all_guardians:"كل أولياء الأمور",class_guardians:"أولياء أمور الفصل",all_teachers:"كل المدرسين",class:"الفصل",
+  ar:{title:"إعلانات المدرسة",compose:"إعلان جديد",history:"الإعلانات المنشورة",
+    audience:"الجمهور",all_guardians:"جميع أولياء الأمور",class_guardians:"أولياء أمور الفصل",all_teachers:"جميع المعلمين",class:"الفصل",
     ar:"العربية",de:"الألمانية",subject:"العنوان",body:"نص الإعلان",preview:"معاينة الإعلان",edit:"تعديل المسودة",
     confirm:"تأكيد النشر",preparing:"جارٍ تجهيز المعاينة",publishing:"جارٍ النشر",count:"عدد المستلمين",
-    stale:"المعاينة انتهت أو الجمهور اتغيّر. جهّز معاينة جديدة قبل النشر.",until:"المعاينة صالحة لحد",
-    noRecipients:"لا يوجد مستلمون مخوّلون لهذا الإعلان.",published:"اتنشر الإعلان",waiting:"بانتظار التجهيز",queued:"اتجهّز للتوصيل",
-    skipped:"خارج نطاق التوصيل",email:"البريد الإلكتروني",emailPending:"في الطابور",emailAccepted:"قبله المزوّد",emailDelivered:"اتسلّم",emailUnresolved:"بحاجة لمتابعة",open:"قراءة الإعلان",back:"رجوع للإعلانات",reload:"تحديث"},
-  de:{title:"Schulmitteilungen",compose:"Neue Mitteilung",inbox:"Empfangene Mitteilungen",history:"Veröffentlichte Mitteilungen",
+    stale:"انتهت صلاحية المعاينة أو تغيّر المستلمون. أنشئ معاينة جديدة قبل النشر.",until:"المعاينة صالحة حتى",
+    noRecipients:"لا يوجد مستلمون مخوّلون لهذا الإعلان.",published:"نُشرت الرسالة الجماعية",waiting:"بانتظار التجهيز",queued:"أصبح جاهزًا للتسليم",
+    skipped:"خارج نطاق التوصيل",email:"البريد الإلكتروني",emailPending:"قيد الانتظار",emailAccepted:"قبله المزوّد",emailDelivered:"تم التسليم",emailUnresolved:"بحاجة لمتابعة",reload:"تحديث"},
+  de:{title:"Schulmitteilungen",compose:"Neue Mitteilung",history:"Veröffentlichte Mitteilungen",
     audience:"Zielgruppe",all_guardians:"Alle Sorgeberechtigten",class_guardians:"Sorgeberechtigte der Klasse",all_teachers:"Alle Lehrkräfte",class:"Klasse",
     ar:"Arabisch",de:"Deutsch",subject:"Titel",body:"Text der Mitteilung",preview:"Vorschau erstellen",edit:"Entwurf bearbeiten",
     confirm:"Veröffentlichung bestätigen",preparing:"Vorschau wird erstellt",publishing:"Wird veröffentlicht",count:"Anzahl der Empfänger",
@@ -29,24 +29,21 @@ const copy={
     until:"Vorschau gültig bis",noRecipients:"Für diese Mitteilung gibt es keine berechtigten Empfänger.",published:"Mitteilung veröffentlicht",
     waiting:"Wartet auf Vorbereitung",queued:"Für die Zustellung vorbereitet",skipped:"Nicht mehr zustellberechtigt",
     email:"E-Mail",emailPending:"In der Warteschlange",emailAccepted:"Vom Anbieter angenommen",emailDelivered:"Zugestellt",
-    emailUnresolved:"Prüfung erforderlich",open:"Mitteilung lesen",back:"Zurück zu den Mitteilungen",reload:"Aktualisieren"},
+    emailUnresolved:"Prüfung erforderlich",reload:"Aktualisieren"},
 } as const;
 const locales=["ar","de"] as const;
 const emptyCopy=()=>({ar:{title:"",body:""},de:{title:"",body:""}});
-const sentList=broadcastSent.array(),inboxList=broadcastEntry.array();
+const sentList=broadcastSent.array();
 type ComposeDraft={kind?:BroadcastKind;classId:string;language:Locale;content:ReturnType<typeof emptyCopy>; translated?:boolean};
 
-export function BroadcastHub({locale,selected,contact=false,compose=false}:{locale:Locale;selected?:string;contact?:boolean;compose?:boolean}){
+export function BroadcastHub({locale,contact=false}:{locale:Locale;contact?:boolean}){
   const labels=copy[locale],{persona}=useAccountScope();
-  const [mode,setMode]=useState<"inbox"|"compose"|"history">(()=>persona==="admin"&&(!contact||compose)?"compose":"inbox");
+  const [mode,setMode]=useState<"compose"|"history">("compose");
   const [refresh,setRefresh]=useState(0);
   const [draft,setDraft]=useState<ComposeDraft>(()=>({classId:"",language:locale,content:emptyCopy()}));
   const options=useTimetableRead(persona==="guardian"?null:"/broadcasts/options",broadcastOptions,refresh);
-  const detail=useTimetableRead(selected?`/broadcasts/inbox/${selected}?locale=${locale}`:null,broadcastEntry,refresh);
-  const sent=useAcademicPage(!selected&&mode==="history"&&persona!=="guardian"?"/broadcasts?limit=25":null,sentList,refresh);
-  const received=useAcademicPage(!selected&&(mode==="inbox"||persona==="guardian")?`/broadcasts/inbox?limit=25&locale=${locale}`:null,inboxList,refresh);
+  const sent=useAcademicPage(mode==="history"&&persona!=="guardian"?"/broadcasts?limit=25":null,sentList,refresh);
   const allowed=!!options.value?.data?.schoolWide||!!options.value?.data?.classes.length;
-  const base=contact?`/${locale}/school/messages?section=broadcasts`:`/${locale}/school/more/broadcasts`;
   const date=(date:string)=>new Date(date).toLocaleString(locale==="ar"?"ar":"de-DE");
   const count=(n:number)=>new Intl.NumberFormat(locale).format(n);
   useEffect(()=>{
@@ -55,23 +52,13 @@ export function BroadcastHub({locale,selected,contact=false,compose=false}:{loca
     return ()=>{window.removeEventListener("focus",wake);window.removeEventListener("online",wake);};
   },[]);
   return <section className="auth-card auth-form comms-broadcast-screen">
-    <header className="comms-section-heading">{contact&&<Link className="plain-button" href={`/${locale}/school/messages`}>{locale==="ar"?"المحادثات":"Chats"}</Link>}<h1>{labels.title}</h1>{!selected&&<button type="button" className="comms-icon-button" aria-label={labels.reload} onClick={()=>setRefresh((n)=>n+1)}><Icon name="retry"/></button>}</header>
-    {selected?<><Link className="plain-button" href={base}>{labels.back}</Link>
-      <TimetableRead locale={locale} result={detail}>{(item)=><BroadcastText locale={locale} title={item.title} body={item.body}
-        date={date(item.publishedAt)} heading={locale==="ar"?"إدارة المدرسة · إعلان":"Schulverwaltung · Broadcast"}/>}</TimetableRead>
-    </>:<>
+    <header className="comms-section-heading">{contact&&<Link className="plain-button" href={`/${locale}/school/messages`}>{locale==="ar"?"العودة إلى التواصل":"Zurück zu Kontakt"}</Link>}<h1>{labels.title}</h1><button type="button" className="comms-icon-button" aria-label={labels.reload} onClick={()=>setRefresh((n)=>n+1)}><Icon name="retry"/></button></header>
       <div className="comms-broadcast-navigation comms-segments">
-        <button type="button" aria-label={labels.inbox} aria-pressed={mode==="inbox"} onClick={()=>setMode("inbox")}>{locale==="ar"?"الواردة":"Eingang"}</button>
         {allowed&&<>
           <button type="button" aria-label={labels.compose} aria-pressed={mode==="compose"} onClick={()=>setMode("compose")}>{locale==="ar"?"جديد":"Neu"}</button>
           <button type="button" aria-label={labels.history} aria-pressed={mode==="history"} onClick={()=>{setMode("history");setRefresh((n)=>n+1);}}>{locale==="ar"?"المرسلة":"Gesendet"}</button>
         </>}
       </div>
-      {mode==="inbox"&&<AcademicPageItems locale={locale} page={received}>{(entries)=><ul className="group-list">
-        {entries.map((item)=><li className="timetable-day" key={item.id}>
-          <Link className="group-row" href={`${base}${contact?"&":"?"}announcement=${item.id}`}><bdi>{item.title}</bdi><small>{locale==="ar"?"إدارة المدرسة · إعلان":"Schulverwaltung · Broadcast"} · {date(item.publishedAt)}</small></Link>
-        </li>)}
-      </ul>}</AcademicPageItems>}
       {mode==="compose"&&persona!=="guardian"&&<TimetableRead locale={locale} result={options}>{(choice)=>
         choice.schoolWide||choice.classes.length?
           <BroadcastComposer locale={locale} options={choice} savedDraft={draft} saveDraft={setDraft} published={()=>setRefresh((n)=>n+1)}/>:
@@ -98,7 +85,6 @@ export function BroadcastHub({locale,selected,contact=false,compose=false}:{loca
           </details>
         </li>)}
       </ul>}</AcademicPageItems>}
-    </>}
   </section>;
 }
 

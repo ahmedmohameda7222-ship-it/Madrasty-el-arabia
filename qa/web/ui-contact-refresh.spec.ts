@@ -1,0 +1,95 @@
+import { expect,test } from "@playwright/test";
+import { schoolFixtures } from "../fixtures/school";
+import { fixtureEmail, localOrigin } from "../support/target";
+
+test.use({ hasTouch: true, serviceWorkers: "block" });
+
+test("Kontakt keeps its outer header fixed and a top pull refreshes the inbox once", async ({page,context}) => {
+  const school=schoolFixtures();
+  try {
+    await school.seed();
+    const token=await school.bearer("guardian-de","guardian");
+    await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await page.setViewportSize({width:390,height:844});
+    await page.goto("/de/school/messages");
+    const header=page.locator(".school-shell > .school-header");
+    await expect(header).toBeVisible();
+    const plus=page.getByRole("link",{name:"Neue Nachricht",exact:true});
+    const filters=page.getByLabel("Unterhaltungen filtern",{exact:true});
+    await expect(plus).toBeVisible();
+    await expect(filters).toBeVisible();
+    expect(Math.abs((await plus.boundingBox())!.y-(await filters.boundingBox())!.y)).toBeLessThan(3);
+    const top=(await header.boundingBox())!.y;
+    const inbox=page.locator(".inbox-panel");
+    await expect(inbox.getByRole("searchbox")).toBeEnabled();
+
+    let reads=0;
+    page.on("request",request=>{if(new URL(request.url()).pathname==="/api/v1/threads")reads++;});
+    const touch=(type:string,y:number)=>inbox.evaluate((element,{type,y})=>{
+      const point=new Touch({identifier:1,target:element,clientX:110,clientY:y});
+      element.dispatchEvent(new TouchEvent(type,{bubbles:true,cancelable:true,touches:type==="touchend"?[]:[point],changedTouches:[point]}));
+    },{type,y});
+    await touch("touchstart",240);
+    await touch("touchmove",335);
+    await expect(page.getByRole("status",{name:"Aktualisieren"})).toBeVisible();
+    expect((await header.boundingBox())!.y).toBe(top);
+    const response=page.waitForResponse(item=>new URL(item.url()).pathname==="/api/v1/threads");
+    await touch("touchend",335);
+    await (await response).finished();
+    await expect(page.getByRole("status",{name:"Aktualisieren"})).toHaveCount(0);
+    expect((await header.boundingBox())!.y).toBe(top);
+    expect(reads).toBe(1);
+  } finally { await school.close(); }
+});
+
+for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher"],["admin","admin"]] as const){
+  test(`${persona} uses one grouped settings screen with logout at the bottom`,async({page,context})=>{
+    const school=schoolFixtures();
+    try {
+      await school.seed();
+      const token=await school.bearer(principal,persona);
+      await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+      await page.goto("/de/school/home");
+      const header=page.locator(".school-shell > .school-header");
+      await header.getByRole("link",{name:"App-Einstellungen"}).click();
+      await expect(page).toHaveURL(/\/de\/account\/preferences/,{timeout:15000});
+      const settings=page.locator(".reference-preferences");
+      await expect(settings.getByLabel("Darstellung")).toBeVisible();
+      await expect(page.getByRole("navigation",{name:"Hauptnavigation"}).getByRole("link",{name:"Einstellungen",exact:true})).toHaveCount(0);
+      await expect(settings.getByRole("button",{name:"Abmelden",exact:true})).toBeVisible();
+      const last=settings.locator(".session-controls button").last();
+      await expect(last).toHaveText("Von allen Geräten abmelden");
+      if(persona==="guardian"){
+        await page.goto("/de/school/more");
+        await expect(page).toHaveURL(/\/de\/account\/preferences/,{timeout:15000});
+      }
+    }finally{await school.close();}
+  });
+}
+
+for(const allDevices of [false,true]){
+  test(`settings signs out ${allDevices?"all sessions":"only the current session"}`,async({page,context})=>{
+    const school=schoolFixtures();
+    try{
+      await school.seed();
+      const second=await school.bearer("guardian-other","guardian");
+      await page.goto("/de/account/sign-in");
+      await page.locator('input[name="email"]').fill(fixtureEmail(school.run,"guardian-other"));
+      await page.locator('input[name="password"]').fill(school.password);
+      await page.getByRole("button",{name:"Anmelden",exact:true}).click();
+      await expect(page).toHaveURL(/\/school\/home$/,{timeout:15000});
+      const token=(await context.cookies(localOrigin)).find(cookie=>cookie.name==="madrasty-session")?.value;
+      expect(token).toBeTruthy();
+      await page.goto("/de/account/preferences");
+      page.once("dialog", dialog=>dialog.accept());
+      await page.getByRole("button",{name:allDevices?"Von allen Geräten abmelden":"Abmelden",exact:true}).click();
+      await expect(page).toHaveURL(/\/de\/account\/sign-in/,{timeout:15000});
+      const status=async(bearer:string)=> (await requestSchoolSession(bearer)).status();
+      expect(await status(token!)).toBe(401);
+      expect(await status(second)).toBe(allDevices?401:200);
+    }finally{await school.close();}
+    function requestSchoolSession(token:string) {
+      return context.request.get(localOrigin+"/api/v1/auth/session",{headers:{authorization:"Bearer "+token}});
+    }
+  });
+}

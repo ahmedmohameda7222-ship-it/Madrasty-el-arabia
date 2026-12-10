@@ -39,17 +39,20 @@ test("admin school sender is default and private conversation is explicitly sele
   await expect(sender).toHaveValue("personal");
   await page.screenshot({path:info.outputPath("personal-sender.png"),fullPage:true});
   await page.getByRole("button",{name:"Unterhaltung öffnen",exact:true}).click();
-  await expect.poll(()=>new URL(page.url()).searchParams.get("thread")).toMatch(/^[a-f0-9-]{36}$/);
+  await expect(page).toHaveURL(url=>/^[a-f0-9-]{36}$/.test(url.searchParams.get("thread")??""),{timeout:30000});
   const privateId=new URL(page.url()).searchParams.get("thread")!;
   expect(privateId).not.toBe(shared);
   await fixtureApi(school,"/threads/"+privateId,{token:peer,status:404});
   await fixtureApi(school,"/threads/"+privateId,{token:guardian});
+  await page.goto("/de/school/messages?thread="+shared);
+  await expect(page.getByRole("button",{name:"Kontaktinformationen"})).toBeVisible();
+  await expect(page.getByText(/Verknüpfte Einträge|Vorgangsstatus|Vorgang bearbeiten|Zuständige Person/)).toHaveCount(0);
  }finally{await school.close();}
 });
 
 for(const audienceKind of ["all_teachers","all_guardians"] as const){
 test(audienceKind==="all_teachers"
- ?"Contact broadcast creates one read-only school publication from single language content"
+ ?"Contact broadcast delivers one private school message from single language content"
  :"Contact broadcast reaches all guardians once and excludes teachers",async({page,context},info)=>{
  test.setTimeout(120000);
  const school=schoolFixtures();
@@ -101,13 +104,26 @@ test(audienceKind==="all_teachers"
   expect(received.id).toBe(receipt.publicationId);
   expect(received.title).toBe(title);
   expect(received.body).toBe(body);
-  expect(Object.keys(received).sort()).toEqual(["body","id","publishedAt","title"]);
+  expect(Object.keys(received).sort()).toEqual(received.threadId
+    ?["body","id","messageId","publishedAt","threadId","title"]
+    :["body","id","publishedAt","title"]);
+  const worker=process.env.SCHOOL_WORKER_SECRET;
+  expect(worker).toBeTruthy();
+  let projected=received;
+  for(let retry=0;retry<24&&!projected.threadId;retry++){
+    await fixtureApi(school,"/internal/dispatch",{method:"POST",token:worker!});
+    projected=(await fixtureApi(school,inboxPath+"?locale=de",{token:recipient})).payload.data;
+  }
+  expect(projected.threadId).toBeTruthy();
+  expect(Object.keys(projected).sort()).toEqual(["body","id","messageId","publishedAt","threadId","title"]);
   await context.addCookies([cookie(recipient)]);
   await page.goto("/de/school/messages?section=broadcasts&announcement="+receipt.publicationId);
-  await expect(page.getByText("Schulverwaltung · Broadcast",{exact:true})).toBeVisible();
-  await expect(page.getByRole("heading",{name:title,exact:true})).toBeVisible();
+  await expect(page).toHaveURL(url=>url.searchParams.get("thread")===projected.threadId,{timeout:20000});
+  const message=page.locator(`#message-${projected.messageId}`);
+  await expect(message.getByText("Broadcast",{exact:true})).toBeVisible();
+  await expect(message.getByText(title,{exact:true})).toBeVisible();
   await expect(page.getByText(body,{exact:true})).toBeVisible();
-  await expect(page.locator(".comms-composer")).toHaveCount(0);
+  await expect(page.locator(".comms-composer")).toBeVisible();
   await page.screenshot({path:info.outputPath("broadcast-received.png"),fullPage:true});
  }finally{await school.close();}
 });
@@ -135,9 +151,9 @@ for(const locale of ["de","ar"] as const){
    const url="/"+locale+"/school/messages?thread="+thread;
    const bubble=page.locator("#message-"+message.id);
    const icon=bubble.locator(".comms-message-time svg");
-   const sent=locale==="de"?"Gesendet":"اترسلت",delivered=locale==="de"?"Zugestellt":"تم التوصيل";
+   const sent=locale==="de"?"Gesendet":"أُرسلت",delivered=locale==="de"?"Zugestellt":"تم التوصيل";
    const capture=async(name:string,status:string,count:number)=>{
-    await expect(bubble).toBeVisible();
+    await expect(bubble).toBeVisible({timeout:20000});
     await expect(icon).toHaveAttribute("aria-label",status);
     await expect(icon.locator("path")).toHaveCount(count);
     const geometry=await icon.evaluate(el=>{

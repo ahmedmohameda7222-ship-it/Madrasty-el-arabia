@@ -48,7 +48,7 @@ export function useAcademicPage<T>(path:`/${string}`|null,schema:z.ZodType<T[]>,
       return {data:items,meta:{...result.meta,nextCursor:cursor}};
     }).then(
       ({data,meta})=>{if(!abort.signal.aborted){setRead({scope,refresh,items:data,cursor:meta?.nextCursor});if(retainOnRefreshError)setNotice(undefined);}},
-      (error)=>{if(!abort.signal.aborted){if(retainOnRefreshError&&!denied(error)){setRead(old=>old?.scope===scope&&old.items?old:{scope,refresh,error});setNotice({scope,error});}else setRead({scope,refresh,error});}},
+      (error)=>{if(!abort.signal.aborted){if(retainOnRefreshError&&!denied(error)){setRead(old=>old?.scope===scope&&old.items?{...old,refresh}:{scope,refresh,error});setNotice({scope,error});}else setRead({scope,refresh,error});}},
     ).finally(()=>{if(!abort.signal.aborted)setLoading(false);});
     return ()=>abort.abort();
   },[path,persona,refresh,retry,schema,scope,retainOnRefreshError,preservePagination,seed]);

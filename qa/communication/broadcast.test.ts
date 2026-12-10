@@ -14,6 +14,11 @@ test("a class announcement uses Arabic and German copy and stays inside the targ
     const [arabic, german, outsider] = await Promise.all([
       school.bearer("guardian-ar", "guardian"), school.bearer("guardian-de", "guardian"), school.bearer("guardian-other", "guardian"),
     ]);
+    const opened = await fixtureApi(school, "/threads", {
+      token: arabic, persona: "guardian", method: "POST", key: randomUUID(),
+      body: { target: { kind: "office", id: "student_affairs" } }, status: [200, 201],
+    });
+    const arabicThread = opened.payload.data.threadId;
     const copy = {
       ar: { title: "إعلان الفصل", body: "محتوى تجريبي للفصل" },
       de: { title: "Mitteilung für Klasse A", body: "Synthetische Nachricht für diese Klasse" },
@@ -58,6 +63,27 @@ test("a class announcement uses Arabic and German copy and stays inside the targ
     }
     assert.ok(await hasBroadcast(arabic),"Arabic recipient must receive a notice");
     assert.ok(await hasBroadcast(german),"German recipient must receive a notice");
+    const getThread = async (token: string) => {
+      const result = await fixtureApi(school, path, { token, persona: "guardian" });
+      assert.ok(result.payload.data.threadId);
+      return result.payload.data.threadId as string;
+    };
+    assert.equal(await getThread(arabic), arabicThread);
+    const germanThread = await getThread(german);
+    assert.notEqual(germanThread, arabicThread);
+    const messages = async (thread: string, token: string) => (await fixtureApi(school, `/threads/${thread}/messages?limit=100`, { token, persona: "guardian" })).payload.data;
+    const recipients = [[arabic, arabicThread], [german, germanThread]] as const;
+    for (const [token, thread] of recipients) {
+      const rows = await messages(thread, token);
+      assert.equal(rows.filter((item: { broadcastId?: string }) => item.broadcastId === receipt.publicationId).length, 1);
+    }
+    await fixtureApi(school, `/threads/${arabicThread}/messages`, { token: german, persona: "guardian", status: 404 });
+    const reply = "Private reply " + randomUUID();
+    await fixtureApi(school, `/threads/${arabicThread}/messages`, {
+      token: arabic, persona: "guardian", method: "POST", key: randomUUID(),
+      body: { clientMessageId: randomUUID(), body: reply }, status: 201,
+    });
+    assert.ok(!(await messages(germanThread, german)).some((message: { body?: string }) => message.body === reply));
     const before=await count(arabic),otherBefore=await count(german);
     const marked=(await fixtureApi(school,"/notifications/read-all",{method:"POST",token:arabic,persona:"guardian"})).payload.data;
     assert.equal(marked.marked,before);

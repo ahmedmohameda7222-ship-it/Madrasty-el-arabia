@@ -198,7 +198,7 @@ export function TimetableEditor({locale,initial,occurrenceDate,initialClass,init
         {inEdit&&<div className={css.scopeSelect} role="group" aria-label={locale==="ar"?"نطاق التعديل":"Änderungsumfang"}>
           {(["single","future"] as const).map(choice=><label key={choice} data-selected={scope===choice}>
             <input type="radio" name="scope" checked={scope===choice} onChange={()=>{setScope(choice);invalidate([]);setConfirmCancel(false);}}/>
-            {choice==="single"?(locale==="ar"?"الحصة دي بس":"Nur diesen Termin")
+            {choice==="single"?(locale==="ar"?"هذه الحصة بس":"Nur diesen Termin")
               :(locale==="ar"?"نفس اليوم في كل الأسابيع الجاية":"Alle künftigen Termine dieses Wochentags")}
           </label>)}
         </div>}
@@ -232,7 +232,7 @@ export function TimetableEditor({locale,initial,occurrenceDate,initialClass,init
         {locale==="ar"?"إلغاء الحصة":"Stunde absagen"}
       </button>
       {confirmCancel&&<div className={css.confirmRow}>
-        <p>{scope==="single"?(locale==="ar"?"إلغاء الحصة دي بس؟":"Nur diesen Termin absagen?")
+        <p>{scope==="single"?(locale==="ar"?"إلغاء هذه الحصة بس؟":"Nur diesen Termin absagen?")
           :(locale==="ar"?"إلغاء الحصص الجاية لنفس اليوم؟":"Alle künftigen Termine dieses Wochentags absagen?")}</p>
         <button type="button" className="primary-button" disabled={busy} onClick={()=>void operation(cancelLesson)}>{text.confirmCancel}</button>
       </div>}

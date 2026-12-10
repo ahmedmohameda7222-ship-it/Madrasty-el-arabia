@@ -18,7 +18,7 @@ import { AcademicPageItems, AcademicScopeValue,offeringText,useAcademicPage } fr
 import {readGradebookContext,writeGradebookContext,type GradebookContext} from "./gradebook-context";
 
 const copy={
-  ar:{title:"تصحيح الواجبات",class:"الفصل",all:"كل فصولي",roster:"كشف التصحيح",details:"تفاصيل الواجب",back:"رجوع للتصحيح",
+  ar:{title:"تصحيح الواجبات",class:"الفصل",all:"كل فصولي",roster:"كشف التصحيح",details:"تفاصيل الواجب",back:"العودة إلى التصحيح",
     score:"الدرجة من ٢٠",pending:"الدرجة غير مسجلة",graded:"طلاب لهم درجة",bulk:"حفظ الدرجات المحددة",
     feedback:"ملاحظات التصحيح",individual:"تصحيح طالب",reason:"سبب التغيير بعد عرض النتيجة للأسرة",
     save:"حفظ",cancel:"إلغاء",history:"سجل التصحيحات",refresh:"تحديث الكشف",saved:"اتحفظ التصحيح.",

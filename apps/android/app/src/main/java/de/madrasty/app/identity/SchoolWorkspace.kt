@@ -58,6 +58,7 @@ import de.madrasty.app.attendance.FamilyExcuseScreen
 import de.madrasty.app.attendance.OfflineAttendanceScreen
 import de.madrasty.app.attendance.SupervisorAttendanceScreen
 import de.madrasty.app.comms.BroadcastHub
+import de.madrasty.app.comms.BroadcastThreadLink
 import de.madrasty.app.comms.ChatThreadCounts
 import de.madrasty.app.comms.NotificationAction
 import de.madrasty.app.comms.NotificationCenter
@@ -89,7 +90,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
 import de.madrasty.app.comms.ThreadInboxState
@@ -139,11 +139,10 @@ internal sealed interface WorkspacePage {
     data class FinanceReport(val student: String? = null,val period:String?=null) : WorkspacePage
     data class Stops(val id: String? = null, val student: String? = null) : WorkspacePage
     data class StopReviews(val id: String? = null) : WorkspacePage
-    data class Broadcasts(val announcement:String?=null,val contactCompose:Boolean?=null) : WorkspacePage
+    data class Broadcasts(val announcement:String?=null) : WorkspacePage
     data class Notifications(val notice:String?=null) : WorkspacePage
     data class ResourceUnavailable(val retry: SchoolResourceLink? = null) : WorkspacePage
     data class Publication(val section:PublicationSection,val item:String?=null,val create:Boolean=false,val managed:Boolean=false,val day:String?=null,val classId:String?=null) : WorkspacePage
-    data object Access : WorkspacePage
     data object Calendar : WorkspacePage
     data class Enrollment(val student:String?=null) : WorkspacePage
     data class AttendanceReview(val classId:String?=null,val date:String?=null) : WorkspacePage
@@ -296,7 +295,6 @@ private data class SchoolRights(val persona: Persona,val capabilities: SchoolCap
     val invoiceViewer = persona == Persona.Guardian || billing || receiptViewer
 
     fun allows(page: WorkspacePage): Boolean = when(page){
-        WorkspacePage.Access -> access
         WorkspacePage.MessageReports -> moderation
         WorkspacePage.Bank -> bank
         is WorkspacePage.FeeSettings, is WorkspacePage.IssueInvoices -> billing
@@ -343,6 +341,46 @@ internal fun SchoolWorkspace(model: IdentityViewModel, session: SchoolSession, s
 
 @Composable
 private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSession,state: SchoolNavigation) {
+    val roleTargets = session.personas.filter { it != session.actor.persona }
+    var showRoleDialog by remember(session.actor) { mutableStateOf(false) }
+    val roleAction: (() -> Unit)? = if (roleTargets.isEmpty()) null else {{
+        roleTargets.singleOrNull()?.let { model.switchWorkspace(it, state) } ?: run { showRoleDialog = true }
+    }}
+    if (showRoleDialog && roleTargets.size > 1) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showRoleDialog = false },
+            title = { Text(stringResource(R.string.nav_role_switch)) },
+            text = {
+                Column {
+                    roleTargets.forEach { role ->
+                        TextButton(onClick = { showRoleDialog = false; model.switchWorkspace(role, state) }) {
+                            Text(stringResource(role.workspaceLabel))
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { showRoleDialog = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    model.switchingPersona?.let { target ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = {},
+            title = {
+                Text(stringResource(R.string.nav_role_switch_loading,
+                    stringResource(session.actor.persona.workspaceLabel), stringResource(target.workspaceLabel)))
+            },
+            text = { AsyncSurface<Unit>(AsyncState.InitialLoading()) {} },
+            confirmButton = {},
+        )
+    }
+    if (model.failure == R.string.nav_role_switch_failed) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = model::dismissRoleSwitchFailure,
+            text = { Text(stringResource(R.string.nav_role_switch_failed)) },
+            confirmButton = { TextButton(onClick = model::dismissRoleSwitchFailure) { Text(stringResource(R.string.close)) } },
+        )
+    }
     var capabilities by remember(session.actor,session.assurance) { mutableStateOf(SchoolCapabilityAccess()) }
     var moderation by remember(session.actor,session.assurance) { mutableStateOf(false) }
     var stopManager by remember(session.actor,session.assurance) { mutableStateOf(false) }
@@ -360,7 +398,9 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         }
     }
     if (session.actor.persona == Persona.Admin && session.assurance != "aal2") {
-        InterfaceLanguageWorkspace { SecurityScreen(model,session) { if(state.page==WorkspacePage.Security)state.back() } }
+        InterfaceLanguageWorkspace {
+            SecurityScreen(model, session, returnToRole = roleAction) { if (state.page == WorkspacePage.Security) state.back() }
+        }
         return
     }
     val rights=SchoolRights(session.actor.persona,capabilities,moderation,stopManager)
@@ -413,7 +453,7 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         }
         return
     }
-    if(page==WorkspacePage.Tabs){SchoolTabs(model,session,state,rights);return}
+    if(page==WorkspacePage.Tabs){SchoolTabs(model,session,state,rights,roleAction);return}
     if(page is WorkspacePage.Thread){
         if(LocalConfiguration.current.screenWidthDp>=840&&state.tab==SchoolTab.Messages){
             Row(Modifier.fillMaxSize().safeDrawingPadding()){
@@ -430,11 +470,13 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
     val body: @Composable () -> Unit = {
     InterfaceLanguageWorkspace(action=null) {
     when(page){
-        WorkspacePage.Tabs -> SchoolTabs(model,session,state,rights)
+        WorkspacePage.Tabs -> SchoolTabs(model,session,state,rights,roleAction)
         WorkspacePage.Profile -> ProfileScreen(model,state::back){action->state.open(if(action==null)WorkspacePage.Security else WorkspacePage.Credential(action))}
-        WorkspacePage.Account -> AccountScreen(model,state::back)
+        WorkspacePage.Account -> AccountScreen(model,
+            openProfile={state.open(WorkspacePage.Profile)},openSecurity={state.open(WorkspacePage.Security)},
+            openNotifications={state.open(WorkspacePage.Notifications())},roleAction=roleAction,close=state::back)
         WorkspacePage.Security -> SecurityScreen(model,session,close=state::back)
-        is WorkspacePage.Credential -> SecurityScreen(model,session,page.action,state::back)
+        is WorkspacePage.Credential -> SecurityScreen(model,session,page.action,close=state::back)
         WorkspacePage.Directory -> DirectoryScreen(model,state::openThread,state::openThreadWithDraft,state::back)
         is WorkspacePage.Thread -> ThreadScreen(model,page.id,state.chatDrafts,state::openReportSource,state::back)
         WorkspacePage.Updates -> {
@@ -479,7 +521,11 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
             {state.open(WorkspacePage.Stops(id=it))},state::back)
         is WorkspacePage.StopReviews -> StopReview(model,page.id,{state.open(WorkspacePage.StopReviews(it))},
             {state.open(WorkspacePage.Invoices(id=it))},{state.open(WorkspacePage.Receipts(id=it))},state::back)
-        is WorkspacePage.Broadcasts -> BroadcastHub(model,session.actor.persona,page.announcement,state::back,page.contactCompose)
+        is WorkspacePage.Broadcasts -> {
+            if (page.announcement != null) BroadcastThreadLink(model, page.announcement, { state.replace(WorkspacePage.Thread(it)) }, state::back)
+            else if (session.actor.persona == Persona.Guardian) LaunchedEffect(Unit) { state.switchRoot(SchoolTab.Messages) }
+            else BroadcastHub(model, state::back)
+        }
         is WorkspacePage.ResourceUnavailable -> {
             BackHandler(onBack=state::back)
             Column(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp)){
@@ -494,7 +540,6 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         is WorkspacePage.Notifications -> NotificationCenter(model,page.notice,state::openNoticeTarget,
             {state.open(WorkspacePage.Account)},state::back)
         is WorkspacePage.Publication -> SchoolPublicationScreen(model,page.section,page.item,state::back,initialCreate=page.create,initialManaged=page.managed,initialDay=page.day,initialClass=page.classId)
-        WorkspacePage.Access -> StaffAccessScreen(model,session,state::back)
         WorkspacePage.Calendar -> CalendarScreen(model,state::back)
         is WorkspacePage.Enrollment -> EnrollmentScreen(model,rights.school,rights.students,state::back,page.student)
         is WorkspacePage.AttendanceReview -> SupervisorAttendanceScreen(model,page.classId,page.date,close=state::back)
@@ -522,7 +567,8 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
             {child,lesson->state.open(WorkspacePage.Curriculum(child,lesson))},{state.open(WorkspacePage.Gradebook(it))},state::openThread,state::back)
         is WorkspacePage.Gradebook -> GradebookScreen(model,page.work,{state.open(WorkspacePage.Homework(work=it))},state::back)
         is WorkspacePage.Timetable -> TimetableScreen(model,session.actor.persona,page.child,state::back,page.date)
-        is WorkspacePage.Assignments -> StaffAssignmentsScreen(model,page.classTarget,rights.access,rights.school||rights.academic,state::back)
+        is WorkspacePage.Assignments -> StaffAssignmentsScreen(model,page.classTarget,rights.access,rights.school||rights.academic,
+            openSecurity={state.open(WorkspacePage.Security)},close=state::back)
         is WorkspacePage.Invitations -> GuardianInvitationsScreen(model,page.batch,page.id,state::back)
         is WorkspacePage.Import -> ImportScreen(model,{state.open(WorkspacePage.Invitations(it))},page.job,state::back)
         is WorkspacePage.Family -> FamilyWorkspace(model,page,state::back,rights,state)
@@ -539,43 +585,23 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
     } else body()
 }
 
+private val Persona.workspaceLabel: Int
+    get() = when (this) {
+        Persona.Admin -> R.string.nav_admin
+        Persona.Teacher -> R.string.nav_teacher_role
+        Persona.Guardian -> R.string.nav_guardian_role
+    }
+
 @Composable
-private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:SchoolNavigation,rights:SchoolRights){
+private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:SchoolNavigation,rights:SchoolRights,roleAction:(() -> Unit)?){
     val counts=ChatThreadCounts(model,state.inbox.countRevision)
     val inboxActive=state.tab==SchoolTab.Messages
     var composeMenu by remember{mutableStateOf(false)}
-    val roleTarget=when{
-        session.actor.persona==Persona.Teacher&&Persona.Admin in session.personas->Persona.Admin
-        session.actor.persona==Persona.Admin&&Persona.Teacher in session.personas->Persona.Teacher
-        else->null
-    }
-    var switchConfirmation by remember{mutableStateOf(false)}
-    // Resolve localized copy in the workspace before opening a separate
-    // Android window; popup/dialog composition may use window resources.
-    val roleSwitchLabel=stringResource(R.string.nav_role_switch)
-    val roleSwitchWarning=stringResource(R.string.nav_role_switch_warning)
-    val cancelLabel=stringResource(R.string.cancel)
-    if(switchConfirmation&&roleTarget!=null) androidx.compose.material3.AlertDialog(
-        onDismissRequest={switchConfirmation=false},
-        title={Text(roleSwitchLabel)},text={Text(roleSwitchWarning)},
-        confirmButton={TextButton(onClick={switchConfirmation=false;model.switchWorkspace(roleTarget,state)},modifier=Modifier.testTag("workspace-role-confirm")){Text(roleSwitchLabel)}},
-        dismissButton={TextButton(onClick={switchConfirmation=false}){Text(cancelLabel)}},
-    )
-    SchoolShell(session.actor,state.tab,state::choose,roleAction=if(roleTarget!=null){{switchConfirmation=true}}else null,mayManageStudents=rights.students,scrollContent=!inboxActive && state.tab != SchoolTab.Attendance,unreadMessages=counts.unread,profileAction={state.open(WorkspacePage.Profile)},settingsAction={state.open(WorkspacePage.Account)},
-        floatingAction={if(inboxActive)Box {
-            val messageLabel=stringResource(R.string.comms_new_message)
-            val broadcastLabel=stringResource(R.string.broadcast_new)
-            FloatingActionButton(onClick={if(session.actor.persona==Persona.Admin)composeMenu=true else state.open(WorkspacePage.Directory)},modifier=Modifier.testTag("contact-compose")){
-                Icon(painterResource(R.drawable.ic_comms_add),contentDescription=messageLabel)
-            }
-            androidx.compose.material3.DropdownMenu(expanded=composeMenu,onDismissRequest={composeMenu=false}){
-                androidx.compose.material3.DropdownMenuItem(text={Text(messageLabel)},onClick={composeMenu=false;state.open(WorkspacePage.Directory)})
-                androidx.compose.material3.DropdownMenuItem(text={Text(broadcastLabel)},onClick={composeMenu=false;state.open(WorkspacePage.Broadcasts(contactCompose=true))},modifier=Modifier.testTag("contact-compose-broadcast"))
-            }
-        }},notificationAction={
+    SchoolShell(session.actor,state.tab,state::choose,roleAction=roleAction,mayManageStudents=rights.students,scrollContent=!inboxActive && state.tab != SchoolTab.Attendance,unreadMessages=counts.unread,profileAction={state.open(WorkspacePage.Profile)},settingsAction={state.open(WorkspacePage.Account)},
+        notificationAction={
         NotificationAction(model){state.open(WorkspacePage.Notifications())}
     }){tab->
-        if(tab!=SchoolTab.Home&&tab!=SchoolTab.Messages&&tab!=SchoolTab.Calendar)Text(stringResource(if(tab==SchoolTab.More&&session.actor.persona==Persona.Guardian)R.string.nav_settings else tab.label),Modifier.semantics{heading()},style=MaterialTheme.typography.headlineMedium)
+        if(tab!=SchoolTab.Home&&tab!=SchoolTab.Messages&&tab!=SchoolTab.Calendar)Text(stringResource(tab.label),Modifier.semantics{heading()},style=MaterialTheme.typography.headlineMedium)
         when(tab){
             SchoolTab.Home -> SchoolHomeScreen(
                 model,session.actor.persona,state.workDate,{state.workDate=it},
@@ -588,11 +614,11 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                 openEventItem={state.open(WorkspacePage.Publication(PublicationSection.Events,it))},
                 createEvent={state.open(WorkspacePage.Publication(PublicationSection.Events,create=true))},
                 openDirectory={state.open(WorkspacePage.Directory)},openSetup={state.open(WorkspacePage.Calendar)},
-                openMore={state.choose(SchoolTab.More)},showTeacherTools=roleTarget==Persona.Admin,
                 addGuardian={state.open(WorkspacePage.Family(addGuardian=true))},
                 openEvents={state.choose(SchoolTab.Calendar)},
                 openNews={state.open(WorkspacePage.Publication(PublicationSection.News))},
                 openIssue={state.open(WorkspacePage.IssueInvoices())},
+                openMore={state.choose(SchoolTab.More)},
                 openAnnouncement={state.open(WorkspacePage.Broadcasts())},
                 child=state.child,pickChild={state.child=it},
                 openProfile={state.child=it;state.tab=SchoolTab.Children},
@@ -604,7 +630,7 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
             SchoolTab.Attendance -> DailySheetScreen(model,initialClass=state.attendanceClass,initialDate=state.attendanceDate,
                 openOffline={state.open(WorkspacePage.OfflineAttendance)},openHistory={classId,rowId->
                     state.open(WorkspacePage.AttendanceHistory(classId=classId,rowId=rowId))})
-            SchoolTab.Children -> ChildrenScreen(model,state.child,{state.child=it},
+            SchoolTab.Children -> ChildrenScreen(model,
                 openTimetable={state.open(WorkspacePage.Timetable(it))},openExcuse={state.open(WorkspacePage.Excuse(it))},
                 openHistory={state.open(WorkspacePage.AttendanceHistory(child=it))},
                 openCurriculum={state.open(WorkspacePage.Curriculum(it))},openActivities={state.open(WorkspacePage.AcademicWork(it))},
@@ -620,12 +646,24 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                 FamiliesScreen(model,openEnrollment={state.open(WorkspacePage.Enrollment(it))},openImport={state.open(WorkspacePage.Import())},openPayer=if(rights.billing)({state.open(WorkspacePage.FeeSettings(it))})else null,openInvoices=if(rights.invoiceViewer)({state.open(WorkspacePage.Invoices(student=it))})else null,openStops=if(rights.stopManager)({state.open(WorkspacePage.Stops(student=it))})else null)
             }
             SchoolTab.Calendar -> SchoolPublicationScreen(model,PublicationSection.Events,null,{state.choose(SchoolTab.Home)},embedded=true)
-            SchoolTab.More -> if(session.actor.persona==Persona.Guardian){
-                AccountPreferencesContent(model)
-            } else SchoolSettings(model,session,state,rights)
+            SchoolTab.More -> SchoolManagement(model,session,state,rights)
             SchoolTab.Messages -> Column(Modifier.fillMaxSize()) {
-                TextButton(onClick={state.open(WorkspacePage.Broadcasts(contactCompose=false))}){Text(stringResource(R.string.broadcast_inbox))}
-                ThreadInbox(model,state.inbox,state::openThread,counts.archivedThreads)
+                ThreadInbox(model,state.inbox,state::openThread,counts.archivedThreads,compose={
+                    Box {
+                        val messageLabel=stringResource(R.string.comms_new_message)
+                        val broadcastLabel=stringResource(R.string.chat_broadcast_marker)
+                        androidx.compose.material3.IconButton(
+                            onClick={if(session.actor.persona==Persona.Admin)composeMenu=true else state.open(WorkspacePage.Directory)},
+                            modifier=Modifier.testTag("contact-compose"),
+                        ){Icon(painterResource(R.drawable.ic_comms_add),contentDescription=messageLabel)}
+                        androidx.compose.material3.DropdownMenu(expanded=composeMenu,onDismissRequest={composeMenu=false}){
+                            androidx.compose.material3.DropdownMenuItem(text={Text(messageLabel)},onClick={composeMenu=false;state.open(WorkspacePage.Directory)})
+                            androidx.compose.material3.DropdownMenuItem(text={Text(broadcastLabel)},
+                                onClick={composeMenu=false;state.open(WorkspacePage.Broadcasts())},
+                                modifier=Modifier.testTag("contact-compose-broadcast"))
+                        }
+                    }
+                })
             }
         }
     }
@@ -643,10 +681,9 @@ private fun FamilyWorkspace(model:IdentityViewModel,page:WorkspacePage.Family,cl
 }
 
 @Composable
-private fun SchoolSettings(model:IdentityViewModel,session:SchoolSession,state:SchoolNavigation,rights:SchoolRights){
+private fun SchoolManagement(model:IdentityViewModel,session:SchoolSession,state:SchoolNavigation,rights:SchoolRights){
     val polished = rights.persona != Persona.Admin
     SettingsGroup(R.string.settings_group_account, polished) {
-        OpenPage(state,WorkspacePage.Account,R.string.app_settings,polished)
         OpenPage(state,WorkspacePage.OfflineAttendance,R.string.drafts_on_device,polished)
     }
     if(rights.persona!=Persona.Admin||rights.school||rights.students||rights.academic||rights.staffProvisioning||rights.attendance){
@@ -685,10 +722,9 @@ private fun SchoolSettings(model:IdentityViewModel,session:SchoolSession,state:S
             else if(rights.bank)OpenPage(state,WorkspacePage.Bank,R.string.fee_settings,polished)
         }
     }
-    if(rights.access||rights.moderation){
+    if(rights.moderation){
         SettingsGroup(R.string.settings_group_access, polished) {
-            if(rights.access)OpenPage(state,WorkspacePage.Access,R.string.staff_access,polished)
-            if(rights.moderation)OpenPage(state,WorkspacePage.MessageReports,R.string.chat_reports,polished)
+            OpenPage(state,WorkspacePage.MessageReports,R.string.chat_reports,polished)
         }
     }
 }

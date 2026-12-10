@@ -197,7 +197,6 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
                             PolishRow(title=stringResource(R.string.security),onClick={openSecurity(null)})
                         }
                     }
-                    AccountActions(model,session)
                 }
             }
         }

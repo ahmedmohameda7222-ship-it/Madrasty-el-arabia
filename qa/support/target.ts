@@ -5,6 +5,8 @@ export const schoolOrigin = "https://madrastyelarabia.vercel.app";
 export const performanceProduction = process.env.QA_PERFORMANCE_MODE === "production";
 export const localOrigin = performanceProduction ? "https://127.0.0.1:4301" : "http://127.0.0.1:4300";
 export const localAuth = "http://127.0.0.1:55421";
+export const localMail = "http://127.0.0.1:55424";
+export const localDatabasePort = "55422";
 export const localProject = "madrasty_final_qa";
 const schoolProject = "ycsyghyigkadtugluugm";
 
@@ -23,7 +25,7 @@ export function requireFixtureTarget(bindings: Readonly<Record<string, string | 
     throw new Error("Fixtures require the designated local application, Auth server and project.");
   }
   const db = new URL(bindings.QA_FIXTURE_DATABASE_URL ?? "invalid:");
-  if (db.protocol !== "postgresql:" || db.hostname !== "127.0.0.1" || db.port !== "55422" ||
+  if (db.protocol !== "postgresql:" || db.hostname !== "127.0.0.1" || db.port !== localDatabasePort ||
     db.username !== "madrasty_qa_fixture" || db.pathname !== "/postgres" || db.search || db.hash || !db.password) {
     throw new Error("Fixtures require the restricted local fixture login.");
   }

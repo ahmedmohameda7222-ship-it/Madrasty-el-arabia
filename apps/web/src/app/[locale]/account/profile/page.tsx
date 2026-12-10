@@ -14,7 +14,7 @@ export default async function ProfilePage({params}:{params:Promise<{locale:Local
   if(session.activePersona==="admin"&&session.assurance!=="aal2")redirect(`/${locale}/account/security`);
   const [settings,profile,mayManageStudents]=await Promise.all([schoolPreferences(session,locale),schoolProfile(session),mayUse(session,"students.manage")]);
   return <SchoolShell actor={{accountId:session.accountId,sessionId:session.sessionId,persona:session.activePersona,expiresAt:session.expiresAt}}
-    locale={locale} theme={settings.theme} mayManageStudents={mayManageStudents}>
-    <ProfileEditor locale={locale} initial={profile} session={session}/>
+    locale={locale} personas={session.personas} theme={settings.theme} mayManageStudents={mayManageStudents}>
+    <ProfileEditor locale={locale} initial={profile}/>
   </SchoolShell>;
 }

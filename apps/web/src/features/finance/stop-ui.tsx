@@ -9,7 +9,7 @@ export const stopCopy={
     start:"يبدأ الوقف من",end:"القيد يستأنف من",indefinite:"لأجل غير محدد",one_month:"شهر واحد",duration:"مدة الوقف",
     reason:"سبب الطلب",note:"ملاحظة القرار",preview:"مراجعة",edit:"تعديل",submit:"تأكيد التوقف",withdraw:"سحب الطلب",
     confirm:"تأكيد",all:"كل الحالات",pending:"بانتظار القرار",withdrawn:"اتسحب",approved:"تم تسجيل التوقف",rejected:"اترَفض",
-    approve:"الموافقة على الطلب",reject:"رفض الطلب",back:"رجوع",choose:"اختار طالب",review:"المراجعة المالية",
+    approve:"الموافقة على الطلب",reject:"رفض الطلب",back:"عودة",choose:"اختار طالب",review:"المراجعة المالية",
     open:"مفتوحة",waived:"اتسوت الرسوم",retained:"الرسوم مستمرة",reviewTitle:"تسويات وقف القيد",
     original:"الرسوم وقت الإصدار",collectible:"الرسوم المستحقة",originalPaid:"المخصص وقت الموافقة",activePaid:"المخصص الآن",
     waiver:"تسوية الرسوم بالكامل",keep:"استمرار الرسوم الإضافية",reasonFinance:"سبب التسوية",confirmResolution:"اعتماد التسوية",
@@ -17,7 +17,7 @@ export const stopCopy={
     verifyRefund:"أكدت رد المبلغ خارج التطبيق",refundHint:"سجّل رد المبلغ بعد تنفيذه وتأكيده خارج التطبيق.",
     originalReceipt:"الإيصال الأصلي",funds:"المبالغ المستلمة",unapplyFirst:"افتح الإيصال لفك التخصيص الأصلي قبل التسوية.",
     unallocated:"المتاح للتسوية",evidence:"إثبات التصرف في المبلغ",reallocation:"إعادة تخصيص مثبتة",refundProof:"إثبات رد المبلغ",
-    saved:"تم الحفظ",stale:"الطلب أو الرصيد اتغير. راجع البيانات المحدّثة.",adjustment:"تم تسجيل تسوية مرتبطة بالفاتورة",
+    saved:"تم الحفظ",stale:"تغيّر الطلب أو الرصيد. راجع البيانات المحدّثة.",adjustment:"تم تسجيل تسوية مرتبطة بالفاتورة",
     refundSaved:"تم تسجيل رد المبلغ خارجيًا",dismiss:"إغلاق",missingEvidence:"راجع كل إيصال وأضف إثبات للمبلغ المخصص منه بالكامل.",
   },
   de:{

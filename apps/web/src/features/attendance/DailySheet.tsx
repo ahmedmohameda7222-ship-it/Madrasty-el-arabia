@@ -23,10 +23,10 @@ import {readDailyAttendanceContext,writeDailyAttendanceContext,type DailyAttenda
 
 const words={
   ar:{title:"الحضور اليومي",date:"يوم الحضور",apply:"اعرض اليوم",select:"اختر الفصل",pending:"كشوف بانتظار الاعتماد",
-    noPending:"ما فيش كشوف بانتظار الاعتماد في اليوم ده.",open:"افتح كشف الحضور",draft:"مسودة الحضور",
-    approved:"تم اعتماد الكشف",unstarted:"الكشف لسه ما اتفتحش.",readonly:"الكشف للعرض فقط.",closed:"اليوم مغلق للتسجيل.",
+    noPending:"لا توجد كشوف بانتظار الاعتماد في هذا اليوم.",open:"افتح كشف الحضور",draft:"مسودة الحضور",
+    approved:"تم اعتماد الكشف",unstarted:"لم يُفتح الكشف بعد.",readonly:"الكشف للعرض فقط.",closed:"اليوم مغلق للتسجيل.",
     present:"حاضر",late:"متأخر",absent_unexcused:"غائب بدون عذر",absent_excused:"غائب بعذر",unmarked:"بدون تسجيل",
-    markAll:"سجّل الحضور للي لسه من غير حالة",confirmAll:"تأكيد التسجيل الجماعي",save:"حفظ المسودة",
+    markAll:"سجّل حضور الطلبة الذين لم تُحدّد حالتهم بعد",confirmAll:"تأكيد التسجيل الجماعي",save:"حفظ المسودة",
     approve:"اعتماد الحضور",confirmApproval:"اعتماد الكشف النهائي",locked:"الحالة مقفولة بسبب عذر الأسرة.",
     arrival:"حضور فعلي مؤكد",stale:"تغيّرت الحالة على الخادم.",outside:"الطالب خرج من كشف الفصل لليوم ده.",
     useServer:"استخدم الحالة المحفوظة",reapply:"احتفظ بتعديلي بالمراجعة الجديدة",tally:"كشف الحضور",refresh:"تحديث الكشف",

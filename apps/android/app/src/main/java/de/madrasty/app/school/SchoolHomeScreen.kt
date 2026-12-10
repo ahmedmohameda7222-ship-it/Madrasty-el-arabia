@@ -103,7 +103,6 @@ fun SchoolHomeScreen(
     createEvent: () -> Unit,
     openDirectory: () -> Unit,
     openSetup: () -> Unit,
-    openMore: () -> Unit,
     addGuardian: () -> Unit,
     openEvents: () -> Unit,
     openNews: () -> Unit,
@@ -114,9 +113,9 @@ fun SchoolHomeScreen(
     openProfile: (String) -> Unit,
     openAttendance: (String, String?) -> Unit,
     openSchedule: (String?) -> Unit,
+    openMore: () -> Unit,
     openUpdates: () -> Unit = openNews,
     openNotificationPreferences: () -> Unit = {},
-    showTeacherTools:Boolean=false,
 ) {
     val locales = LocalConfiguration.current.locales
     val language = locales[0].language
@@ -126,7 +125,7 @@ fun SchoolHomeScreen(
     when (persona) {
         Persona.Admin -> AdminHome(model,workDate,changeWorkDate,openQueue,openDirectory,openSetup,
             openMore,addGuardian,openEvents,openUpdates,openIssue,openAnnouncement,language,refresh,openTasks,openFinance,openAttendanceReview,openOwnProfile,{openSchedule(null)},openNewsItem,openEventItem,createEvent)
-        Persona.Teacher -> { if(showTeacherTools)TextButton(onClick=openMore){Text(stringResource(R.string.teacher_tools))}; TeacherHome(model,openAttendance,openSchedule,language,refresh); HomeUpdates(model,language,refresh,openUpdates) }
+        Persona.Teacher -> { TeacherHome(model,openAttendance,openSchedule,language,refresh); HomeUpdates(model,language,refresh,openUpdates) }
         Persona.Guardian -> GuardianHome(model,child,pickChild,openProfile,openSchedule,language,refresh,openUpdates)
     }
 }

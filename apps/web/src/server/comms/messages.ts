@@ -9,9 +9,9 @@ import { appendEvent } from "@/server/db/outbox";
 import { withActor,type ActorContext,type Transaction } from "@/server/db/scoped";
 import { ApiError } from "@/server/http";
 
-const fields=(tx:Transaction)=>tx`id,thread_id as "threadId",sequence::text as sequence,source,author_name as "authorName",body,
+const fields=(tx:Transaction)=>tx`m.id,thread_id as "threadId",sequence::text as sequence,source,author_name as "authorName",body,
   is_own as own,client_id as "clientMessageId",to_char(created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "createdAt",
-  replyable,reply,attachments,reactions,counterpart_read as "counterpartRead",app.chat_counterpart_delivered(id) as "counterpartDelivered"`;
+  replyable,reply,attachments,reactions,counterpart_read as "counterpartRead",app.chat_counterpart_delivered(m.id) as "counterpartDelivered", b.broadcast_id as "broadcastId", b.title as "broadcastTitle"`;
 async function requireThread(tx:Transaction,id:string,reply=false){
   const [row]=await tx<{allowed:boolean;canReply:boolean}[]>`select app.thread_can_access(${id}) as allowed,
     ${reply} and app.thread_can_reply(${id}) as "canReply"`;
@@ -19,7 +19,7 @@ async function requireThread(tx:Transaction,id:string,reply=false){
   if(reply&&!row.canReply)throw new ApiError("conflict");
 }
 async function messageRecord(tx:Transaction,thread:string,id:string){
-  const [row]=await tx`select ${fields(tx)} from app.chat_message_projection(${thread},${id},null)`;
+  const [row]=await tx`select ${fields(tx)} from app.chat_message_projection(${thread},${id},null) m left join lateral app.chat_broadcast_details(m.id) b on true`;
   if(!row)throw new ApiError("not_found");
   return chatMessage.parse(row);
 }
@@ -28,6 +28,7 @@ export function listMessages(actor:ActorContext,thread:string,input:z.infer<type
     await requireThread(tx,thread);
     const direction=input.after!==undefined?tx`asc`:tx`desc`;
     const rows=chatMessage.array().parse(await tx`select ${fields(tx)} from app.chat_message_projection(${thread},null,${input.q||null}::text) m
+      left join lateral app.chat_broadcast_details(m.id) b on true
       where (${input.before??null}::bigint is null or sequence<${input.before??null}::bigint)
         and (${input.after??null}::bigint is null or sequence>${input.after??null}::bigint)
         and (not ${input.mediaOnly??false} or jsonb_array_length(m.attachments)>0)

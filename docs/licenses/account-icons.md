@@ -6,7 +6,7 @@
 
 ## Header actions (Web and Android)
 
-Lucide (ISC), `user` and `bell`, retrieved directly from the Supericons catalog: https://supericons.dev/?view=icons&preview=mcp&library=lucide&icon=lucide%3Auser and https://supericons.dev/?view=icons&preview=mcp&library=lucide&icon=lucide%3Abell. License: https://lucide.dev/license/. Geometry is preserved; the Android vector represents the SVG circle with two arc segments. The existing profile identity illustration and Android system push icon are unchanged.
+Lucide (ISC), `user`, `bell`, and `refresh-cw`, retrieved directly from the Supericons catalog: https://supericons.dev/?view=icons&preview=mcp&library=lucide&icon=lucide%3Auser and https://supericons.dev/?view=icons&preview=mcp&library=lucide&icon=lucide%3Abell. License: https://lucide.dev/license/. Geometry is preserved; the Android vector represents the SVG circle with two arc segments. The existing profile identity illustration and Android system push icon are unchanged.
 
 ### ISC notice for the Lucide header icons
 

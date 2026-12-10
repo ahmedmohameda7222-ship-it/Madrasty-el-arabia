@@ -24,7 +24,7 @@ export const broadcastSent=z.object({
   dispatch:z.object({pending:count,queued:count,suppressed:count}),
   emailDelivery:z.object({pending:count,accepted:count,delivered:count,unresolved:count}),
 });
-export const broadcastEntry=broadcastText.extend({id:z.uuid(),publishedAt:z.iso.datetime()});
+export const broadcastEntry=broadcastText.extend({id:z.uuid(),publishedAt:z.iso.datetime(),threadId:z.uuid().optional(),messageId:z.uuid().optional()});
 export const broadcastQuery=pageQuerySchema.extend({locale:localeSchema.default("ar")});
 export type BroadcastDraft=z.infer<typeof broadcastDraft>;
 export type BroadcastAudience=z.infer<typeof broadcastAudience>;

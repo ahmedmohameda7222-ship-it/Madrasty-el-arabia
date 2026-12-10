@@ -10,7 +10,7 @@ import { TimetableRead, useTimetableRead } from "@/features/school/timetable/sha
 
 const words={
   ar:{details:"تفاصيل الحالة",reason:"العذر من ولي الأمر",arrival:"تأكيد الحضور الفعلي",present:"وصل في الموعد",late:"وصل متأخر",
-    confirm:"سجّل الحضور الفعلي",changed:"الحالة اتغيّرت. راجع الحالة الحالية وأكّد الحضور مرة تانية.",
+    confirm:"سجّل الحضور الفعلي",changed:"تغيّرت الحالة. راجع الحالة الحالية وأكّد الحضور مرة أخرى.",
     recorded:"تم تسجيل الحضور الفعلي.",protected:"سبب العذر متاح للموظف المختص."},
   de:{details:"Eintrag ansehen",reason:"Entschuldigung der Familie",arrival:"Tatsächliche Ankunft bestätigen",present:"Pünktlich eingetroffen",late:"Verspätet eingetroffen",
     confirm:"Tatsächliche Ankunft erfassen",changed:"Der Eintrag wurde geändert. Prüfen Sie ihn und bestätigen Sie die Ankunft erneut.",

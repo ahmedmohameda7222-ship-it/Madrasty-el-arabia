@@ -17,12 +17,12 @@ import {ConfirmedAt,CopyValue} from "@/ui/RecordValues";
 import {displayIban,transferCopy} from "./TransferDetails";
 
 const copy={
-  ar:{title:"حساب التحصيل",current:"الحساب النشط",empty:"حساب التحصيل لسه متسجّلش.",propose:"حساب التحصيل الجديد",
+  ar:{title:"حساب التحصيل",current:"الحساب النشط",empty:"لم يُسجَّل حساب التحصيل بعد.",propose:"حساب التحصيل الجديد",
     review:"مراجعة البيانات",confirm:"تأكيد البيانات والمتابعة للتحقق",edit:"تعديل البيانات",factor:"تطبيق المصادقة",
-    noFactor:"أضف تطبيق مصادقة من إعدادات الأمان علشان تعتمد حساب التحصيل.",
+    noFactor:"أضف تطبيق مصادقة من إعدادات الأمان لاعتماد حساب التحصيل.",
     code:"الرمز المكوّن من ٦ أرقام من تطبيق المصادقة",apply:"اعتماد حساب التحصيل",retry:"أعد المحاولة",
-    saved:"اتحدّث حساب التحصيل",busy:"جارٍ التنفيذ",expired:"ابدأ تحقق جديد علشان تعتمد التغيير.",
-    stale:"بيانات حساب التحصيل اتغيّرت. اعمل معاينة جديدة.",invalidIban:"راجع صيغة الآيبان وأرقام التحقق."},
+    saved:"تم التحديث حساب التحصيل",busy:"جارٍ التنفيذ",expired:"ابدأ تحققًا جديدًا لاعتماد التغيير.",
+    stale:"تغيّرت بيانات حساب التحصيل. أنشئ معاينة جديدة.",invalidIban:"راجع صيغة الآيبان وأرقام التحقق."},
   de:{title:"Zahlungskonto",current:"Aktives Zahlungskonto",empty:"Das Zahlungskonto ist noch nicht eingerichtet.",propose:"Neues Zahlungskonto",
     review:"Daten prüfen",confirm:"Daten bestätigen und verifizieren",edit:"Daten bearbeiten",factor:"Authentifizierungs-App",
     noFactor:"Richte eine Authentifizierungs-App in den Sicherheitseinstellungen ein, um das Zahlungskonto freizugeben.",

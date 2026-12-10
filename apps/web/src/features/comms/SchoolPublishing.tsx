@@ -23,9 +23,9 @@ const words={
     feed:"المنشورات المنشورة",draft:"مسودة",published:"منشور",withdrawn:"مسحوب",school:"المدرسة كلها",class:"الفصل",
     allClasses:"كل الفصول",audience:"الجمهور",original:"لغة النص الأصلي",ar:"العربية",de:"الألمانية",title:"العنوان",body:"النص",
     start:"البداية",end:"النهاية",allDay:"طوال اليوم",reminder:"تذكير قبل الحدث",endDate:"آخر يوم",endOptional:"إضافة نهاية",
-    preview:"معاينة",edit:"تعديل",save:"حفظ",publish:"نشر",withdraw:"سحب من العرض",back:"رجوع",open:"عرض التفاصيل",
-    saved:"اتحفِظ التعديل.",publishedDone:"اتنشر.",withdrawnDone:"اتسحب من العرض.",busy:"جارٍ الحفظ",
-    previous:"الشهر السابق",next:"الشهر التالي",month:"كل أحداث الشهر",today:"النهارده",emptyDay:"مفيش أحداث في اليوم ده.",
+    preview:"معاينة",edit:"تعديل",save:"حفظ",publish:"نشر",withdraw:"سحب من العرض",back:"عودة",open:"عرض التفاصيل",
+    saved:"حُفظ التعديل.",publishedDone:"تم النشر.",withdrawnDone:"أُزيل من العرض.",busy:"جارٍ الحفظ",
+    previous:"الشهر السابق",next:"الشهر التالي",month:"كل أحداث الشهر",today:"اليوم",emptyDay:"لا توجد أحداث في هذا اليوم.",
     withdrawQuestion:"تحب تسحب المنشور من العرض؟",noAudience:"لا توجد صلاحية نشر حالية.",allDayLabel:"طوال اليوم"},
   de:{news:"Schulnachrichten",event:"Veranstaltungskalender",write:"Neuer Beitrag",writeEvent:"Neue Veranstaltung",managed:"Beiträge verwalten",
     feed:"Veröffentlichte Beiträge",draft:"Entwurf",published:"Veröffentlicht",withdrawn:"Zurückgezogen",school:"Ganze Schule",class:"Klasse",
@@ -143,7 +143,7 @@ function PublishingPanel({locale,kind,selected,create,options,embedded,workspace
     {!embedded&&<h1>{kind==="event"&&locale==="de"?"Kalender":text[kind]}</h1>}
     {editor==="new"&&<PublishingEditor locale={locale} kind={kind} options={options}
       dismiss={()=>{setEditor(undefined);patch({view:"managed",add:undefined,create:undefined});setRefresh((value)=>value+1);workspace?.reload();}}/>}
-    {selected&&<><Link className="plain-button" href={returnHref}>{kind==="event"?(locale==="ar"?"رجوع للتقويم":"Zurück zum Kalender"):text.back}</Link>
+    {selected&&<><Link className="plain-button" href={returnHref}>{kind==="event"?(locale==="ar"?"العودة إلى التقويم":"Zurück zum Kalender"):text.back}</Link>
       <TimetableRead locale={locale} result={detail}>{(record)=>editor==="edit"?
         <PublishingEditor locale={locale} kind={kind} options={options} record={record} dismiss={()=>{setEditor(undefined);setRefresh((value)=>value+1);}}/>:
         <>
@@ -172,9 +172,9 @@ function PublishingPanel({locale,kind,selected,create,options,embedded,workspace
       {kind==="event"&&days.value?.error!==undefined&&<AcademicReadError locale={locale} error={days.value.error} retry={days.retry}/>}
       {workspace?.error!==undefined&&<AcademicReadError locale={locale} error={workspace.error} retry={workspace.retry}/>}
       {kind==="event"&&<h2 className="calendar-agenda-title">{day?shortDate(locale,day):text.month}</h2>}
-      {workspace?.error===undefined&&<AcademicPageItems locale={locale} page={page} emptyMessage={kind==="event"?(day?text.emptyDay:(locale==="ar"?"لا توجد أحداث في هذا الشهر.":"In diesem Monat gibt es keine Veranstaltungen.")):(locale==="ar"?"مفيش أخبار منشورة.":"Keine Neuigkeiten.")}>{(entries)=>{
+      {workspace?.error===undefined&&<AcademicPageItems locale={locale} page={page} emptyMessage={kind==="event"?(day?text.emptyDay:(locale==="ar"?"لا توجد أحداث في هذا الشهر.":"In diesem Monat gibt es keine Veranstaltungen.")):(locale==="ar"?"لا توجد أخبار منشورة.":"Keine Neuigkeiten.")}>{(entries)=>{
         const visible=kind==="event"&&day?entries.filter((entry)=>activeOn(entry,day)):entries;
-        if(!visible.length)return <p>{kind==="event"?text.emptyDay:locale==="ar"?"مفيش أخبار منشورة.":"Keine Neuigkeiten."}</p>;
+        if(!visible.length)return <p>{kind==="event"?text.emptyDay:locale==="ar"?"لا توجد أخبار منشورة.":"Keine Neuigkeiten."}</p>;
         if(kind==="event"){
           const events=visible.flatMap(record=>record.kind==="event"?[record]:[]);
           const groups=new Map<string,typeof events>();

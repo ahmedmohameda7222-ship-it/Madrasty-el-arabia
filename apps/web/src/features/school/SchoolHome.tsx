@@ -19,7 +19,7 @@ import { minutes, TimetableRead, useTimetableRead } from "./timetable/shared";
 const copy={
   ar:{today:"دروس اليوم",schedule:"افتح الجدول",attendance:"افتح الحضور",assignments:"تكليفاتي الحالية",
     next:"الحصة التالية",
-    noAssignment:"ما فيش تكليفات سارية اليوم.",noLessons:"ما فيش دروس مواعيدها النهارده.",profile:"افتح بيانات الطفل",
+    noAssignment:"لا توجد تكليفات سارية اليوم.",noLessons:"لا توجد دروس مواعيدها اليوم.",profile:"افتح بيانات الطفل",
     substitute:"مدرس بديل",children:"أبنائي",teacher:"مدرس"},
   de:{today:"Unterricht heute",schedule:"Wochenplan öffnen",attendance:"Anwesenheit öffnen",assignments:"Meine aktuellen Einsätze",
     next:"Nächste Unterrichtsstunde",
@@ -28,10 +28,10 @@ const copy={
 } as const;
 const myTeaching=teachingViewSchema.array(), myChildren=childSummarySchema.array();
 
-export function SchoolHome({locale,asOf,showTeacherTools=false}:{locale:Locale;asOf?:string;showTeacherTools?:boolean}){
+export function SchoolHome({locale,asOf}:{locale:Locale;asOf?:string}){
   const {persona}=useAccountScope();
   return <><NotificationOnboarding locale={locale}/>{persona==="admin"?<AdminWork locale={locale} initialDay={asOf}/>:
-    persona==="teacher"?<TeacherHome locale={locale} showTeacherTools={showTeacherTools}/>:<GuardianHome locale={locale}/>}</>;
+    persona==="teacher"?<TeacherHome locale={locale}/>:<GuardianHome locale={locale}/>}</>;
 }
 
 function useHomeRefresh(){
@@ -44,12 +44,11 @@ function useHomeRefresh(){
   return refresh;
 }
 
-function TeacherHome({locale,showTeacherTools}:{locale:Locale;showTeacherTools:boolean}){
+function TeacherHome({locale}:{locale:Locale}){
   const text=copy[locale], refresh=useHomeRefresh(), base=`/${locale}/school`;
   const assignments=useTimetableRead("/me/teaching",myTeaching,refresh);
 
   return <>
-    {showTeacherTools&&<Link className="plain-button" href={base+"/more"}>{locale==="ar"?"أدوات المعلم":"Lehrkraft-Werkzeuge"}</Link>}
     <TodayLessons locale={locale} refresh={refresh} attendanceClasses={assignments.value?.data
       ?.filter(item=>item.kind==="primary").map(item=>item.classId) ?? []} />
     <TimetableRead locale={locale} result={assignments}>{(rows)=><section className="auth-card teacher-home-section">
