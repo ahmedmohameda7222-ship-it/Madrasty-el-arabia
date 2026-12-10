@@ -47,6 +47,10 @@ export function SchoolHeader({ locale, children, brandHref, notificationSettings
   );
 }
 
+// Keep navigation positions across protected page-shell remounts in this document.
+// Never share them between account/session/persona partitions or across reloads.
+let navigationMemory: { partition:string; positions:Map<string,{top:number;focus:string|null}>; tabs:Map<Destination,string> } | undefined;
+
 export function SchoolShell(props: {
   actor: AccountPartition & {expiresAt: string};
   locale: Locale;
@@ -88,6 +92,12 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
   },[]);
   const positions = useRef(new Map<string, { top: number; focus: string | null }>());
   const tabs = useRef(new Map<Destination, string>());
+  useLayoutEffect(()=>{
+    const partition=JSON.stringify([actor.accountId,actor.sessionId,actor.persona]);
+    if(navigationMemory?.partition!==partition) navigationMemory={partition,positions:new Map(),tabs:new Map()};
+    positions.current=navigationMemory.positions;
+    tabs.current=navigationMemory.tabs;
+  },[actor.accountId,actor.sessionId,actor.persona]);
   const root = `/${locale}/school`;
   const threadScreen=pathname===`${root}/messages`&&childScope.safeParse(routeParams.get("thread")).success;
   const chatViewport=threadScreen||pathname===`/${locale}/directory`;

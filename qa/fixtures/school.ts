@@ -8,7 +8,7 @@ export const principals = [
   "admin", "admin-two", "office", "finance", "supervisor", "teacher", "teacher-other",
   "substitute", "dual-role", "guardian-ar", "guardian-de", "guardian-other",
 ] as const;
-export type Principal = typeof principals[number] | "guardian-race" | "guardian-finance-payer" | "guardian-finance-nonpayer";
+export type Principal = typeof principals[number] | "guardian-race" | "guardian-finance-payer" | "guardian-finance-peer";
 export type Persona = "admin" | "teacher" | "guardian";
 type Token = { access_token: string };
 type Reference = { principal: string; ref: string };
@@ -148,7 +148,7 @@ export function schoolFixtures() {
   // relationships separate from the canonical guardian child-selection fixtures.
   async function seedFinanceGuardians(){
     if(performanceProduction)throw new Error("Finance guardian provisioning is local-only");
-    for(const principal of ["guardian-finance-payer","guardian-finance-nonpayer"] as const){
+    for(const principal of ["guardian-finance-payer","guardian-finance-peer"] as const){
       if((await references())[principal])continue;
       const user=await auth<{id:string}>("/admin/users","POST",{email:fixtureEmail(run,principal),password,email_confirm:true},service,true);
       try{await sql`select qa.seed_actor(${run},${principal},${user.id}::uuid)`;}

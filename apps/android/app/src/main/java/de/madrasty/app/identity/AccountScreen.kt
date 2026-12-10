@@ -143,11 +143,15 @@ internal fun SignOutRows(model:IdentityViewModel) {
         )
     }
     revoke?.let{all ->
+        // Resolve strings before entering the platform dialog composition.
+        val prompt=stringResource(R.string.sign_out_confirm)
+        val confirmLabel=stringResource(R.string.confirm)
+        val cancelLabel=stringResource(R.string.cancel)
         AlertDialog(
             onDismissRequest={revoke=null},
-            text={Text(stringResource(R.string.sign_out_confirm))},
-            confirmButton={TextButton(modifier=Modifier.testTag("settings-sign-out-confirm"),onClick={revoke=null;model.signOut(all)}){Text(stringResource(R.string.confirm))}},
-            dismissButton={TextButton(modifier=Modifier.testTag("settings-sign-out-cancel"),onClick={revoke=null}){Text(stringResource(R.string.cancel))}},
+            text={Text(prompt)},
+            confirmButton={TextButton(modifier=Modifier.testTag("settings-sign-out-confirm"),onClick={revoke=null;model.signOut(all)}){Text(confirmLabel)}},
+            dismissButton={TextButton(modifier=Modifier.testTag("settings-sign-out-cancel"),onClick={revoke=null}){Text(cancelLabel)}},
         )
     }
 }

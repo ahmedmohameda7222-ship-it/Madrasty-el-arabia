@@ -62,17 +62,17 @@ for(const locale of ["de","ar"] as const){
    const token=await school.bearer("admin","admin");
    await setUpCalendar(school,token);
    await school.seedFinanceGuardians();
-   const payer=await school.bearer("guardian-finance-payer","guardian"),nonpayer=await school.bearer("guardian-finance-nonpayer","guardian");
+   const payer=await school.bearer("guardian-finance-payer","guardian"),nonpayer=await school.bearer("guardian-finance-peer","guardian");
    const opts={token,persona:"admin" as const};
    const read=async(path:string)=>(await fixtureApi(school,path,opts)).payload.data;
    const write=async(path:string,body:object,method:"POST"|"PUT"="POST")=>(await fixtureApi(school,path,{...opts,method,key:randomUUID(),body,status:[200,201]})).payload.data;
-   const lookup=async(principal:"guardian-finance-payer"|"guardian-finance-nonpayer",session:string)=>{
+   const lookup=async(principal:"guardian-finance-payer"|"guardian-finance-peer",session:string)=>{
     const own=(await fixtureApi(school,"/account/profile",{token:session})).payload.data;
     const matches=(await read("/school/guardians?query="+encodeURIComponent(own.displayName))).filter((g:{contactEmail:string;linkedAccount:boolean})=>g.contactEmail===fixtureEmail(school.run,principal)&&g.linkedAccount);
     expect(matches).toHaveLength(1);
     return matches[0];
    };
-   const first=await lookup("guardian-finance-payer",payer),second=await lookup("guardian-finance-nonpayer",nonpayer);
+   const first=await lookup("guardian-finance-payer",payer),second=await lookup("guardian-finance-peer",nonpayer);
    const familyName="QA Custom "+locale+" "+randomUUID().slice(0,8),childName=familyName+" Child";
    const group=await write("/school/families",{displayName:familyName,situation:"separated",
     guardians:[first,second].map(g=>({existingId:g.id,displayName:g.displayName,contactEmail:null,contactPhone:null,correspondenceLocale:locale})),

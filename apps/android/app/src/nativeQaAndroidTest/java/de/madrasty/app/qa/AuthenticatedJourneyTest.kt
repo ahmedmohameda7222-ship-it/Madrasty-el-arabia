@@ -261,7 +261,7 @@ class AuthenticatedJourneyTest {
                         if(!row.isDisplayed())row.performScrollTo()
                         row.assertIsEnabled().performClick()
                         compose.waitUntil(30_000){compose.onAllNodesWithTag("settings-sign-out-confirm").fetchSemanticsNodes().size==1}
-                        compose.onNodeWithTag("settings-sign-out-confirm").assertIsDisplayed().assertIsEnabled()
+                        compose.onNodeWithTag("settings-sign-out-confirm").assertIsDisplayed().assertIsEnabled().assertTextContains(if(ar)"متابعة" else "Fortfahren")
                         compose.onNodeWithTag("settings-sign-out-cancel").assertIsDisplayed().assertTextContains(cancel).performClick()
                         compose.waitUntil(30_000){compose.onAllNodesWithTag("settings-sign-out-confirm").fetchSemanticsNodes().isEmpty()}
                         assertEquals(currentActor,model.session?.actor)
