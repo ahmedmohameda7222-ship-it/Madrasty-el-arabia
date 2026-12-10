@@ -80,7 +80,8 @@ test("family reads coalesce only account-scoped initial GETs and keep explicit r
   assert.match(hook,/setGeneration\(value=>value\+1\)/);
   assert.match(hook,/retainOnRefresh&&previous\?\.scope===scope&&previous\.data!==undefined/);
   assert.match(hook,/setResult\(\{scope,error\}\)/);
-  assert.match(family,/refresh=\{available\.revision\?\?0\}/);
-  // Opening a child's profile must still re-authorize the specific record.
-  assert.match(family,/useRead\(`\/me\/children\/\$\{id\}`, childSummarySchema, true, refresh\)/);
+  assert.match(family,/useRead\("\/me\/children\?limit=100", childrenSchema, true, 0, collectChildPages\)/);
+  assert.match(family,/<ChildDetail[^>]*child=\{selected\}/);
+  const detail=family.slice(family.indexOf("function ChildDetail("));
+  assert.doesNotMatch(detail,/useRead\(|requestApi\(|requestInitialRead\(/);
 });

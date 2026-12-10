@@ -144,6 +144,9 @@ try{
       ]){
         await capture(browser+" "+spec,["qa:web","--project="+browser,"--trace","retain-on-failure","--output","qa-artifacts/performance/traces/"+browser+"-"+spec,spec,"--grep",grep]);
       }
+      if(process.env.QA_PERFORMANCE_BASELINE!=="1"){
+        await capture(browser+" targeted request invariants",["qa:web","--project="+browser,"--trace","retain-on-failure","--output","qa-artifacts/performance/traces/"+browser+"-pr43","ui-pr43-performance.spec.ts","ui-guardian-children.spec.ts"]);
+      }
       verifyApplicationTls();
     }
     if(failures.length)throw new AggregateError(failures,"PR43 production diagnostics failed");

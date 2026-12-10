@@ -51,6 +51,7 @@ export const timetablePreviewSchema = z.object({
 });
 export const timetableSavedSchema = z.object({ ids: z.uuid().array() });
 export const timetableWeekQuery = z.object({
+  view: z.literal("today").optional(),
   weekOf: schoolDateSchema.optional(),
   classId: z.uuid().optional(),
   childId: z.uuid().optional(),
@@ -67,6 +68,11 @@ export const timetableWeekSchema = z.object({
     teacherName: z.string(), substitute: z.boolean(), date:schoolDateSchema, teaching: z.boolean(),
     start: z.int().min(0).max(1439), end: z.int().min(1).max(1440), revision: revisionSchema,
   }).array(),
+});
+export const timetableTodaySchema = z.object({
+  date: schoolDateSchema.nullable(),
+  timezone: z.string().nullable(),
+  slots: timetableWeekSchema.shape.slots,
 });
 export type DraftSlot = z.infer<typeof timetableDraftSlot>;
 export type TimetableIssue = z.infer<typeof timetableIssue>;

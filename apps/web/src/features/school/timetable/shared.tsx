@@ -41,7 +41,8 @@ export function timetableError(locale: Locale, error: unknown) {
   return error instanceof ApiResponseError ? localizedError(locale,error.messageKey) : dictionary(locale)["error.unavailable"];
 }
 
-export function useTimetableRead<T>(path: `/${string}` | null, schema: ZodType<T>, refresh=0) {
+type ReadPage<T>=(path:`/${string}`)=>ReturnType<typeof requestApi<T>>;
+export function useTimetableRead<T>(path: `/${string}` | null, schema: ZodType<T>, refresh=0, load?:(path:`/${string}`,read:ReadPage<T>)=>Promise<T>) {
   const { accountId,sessionId,persona }=useAccountScope();
   const scope=JSON.stringify([accountId,sessionId,persona,path]);
   const [value,setValue]=useState<{ scope: string; data?:T; confirmedAt?:string; error?:unknown }>();
@@ -49,11 +50,12 @@ export function useTimetableRead<T>(path: `/${string}` | null, schema: ZodType<T
   useEffect(()=>{
     if(!path)return;
     const abort=new AbortController();
-    const read=refresh===0&&attempt===0
+    const readPage:ReadPage<T>=path=>refresh===0&&attempt===0
       ? requestInitialRead(scope,path,schema,persona,abort.signal)
       : requestApi(path,schema,{signal:abort.signal,headers:{"X-School-Persona":persona}});
+    const read=load?load(path,readPage):readPage(path).then(({data})=>data);
     read.then(
-      (reply)=>{if(!abort.signal.aborted)setValue({scope,data:reply.data,confirmedAt:new Date().toISOString()});},
+      (data)=>{if(!abort.signal.aborted)setValue({scope,data,confirmedAt:new Date().toISOString()});},
       (error)=>{
         if(abort.signal.aborted)return;
         const transient = !(error instanceof ApiResponseError) || error.status >= 500;
@@ -61,7 +63,7 @@ export function useTimetableRead<T>(path: `/${string}` | null, schema: ZodType<T
       },
     );
     return ()=>abort.abort();
-  },[attempt,path,persona,refresh,schema,scope]);
+  },[attempt,path,persona,refresh,schema,scope,load]);
   return {value:value?.scope===scope?value:undefined,retry:()=>setAttempt((count)=>count+1)};
 }
 
