@@ -748,4 +748,9 @@
     <string name="nav_role_switch">تغيير الدور</string>
     <string name="nav_role_switch_warning">قد تُحذف المسودات غير المرسلة.</string>
     <string name="teacher_tools">أدوات المعلم</string>
+    <string name="staff_role_admin">إدارة</string>
+    <string name="staff_create_account">إنشاء الحساب</string>
+    <string name="staff_permanent_password">كلمة المرور ثابتة ويمكن لصاحب الحساب تغييرها لاحقًا.</string>
+    <string name="staff_optional_class">ربط بفصل (اختياري)</string>
+    <string name="staff_admin_fixed_rights">صلاحيات الإدارة التشغيلية تُمنح تلقائيًا. إدارة أدوار الإدارة للمدير الرئيسي فقط.</string>
 </resources>

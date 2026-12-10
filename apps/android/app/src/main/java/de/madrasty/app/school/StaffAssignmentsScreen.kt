@@ -24,12 +24,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
 import de.madrasty.app.api.decodeData
 import de.madrasty.app.identity.HttpFailure
 import de.madrasty.app.identity.IdentityViewModel
+import de.madrasty.app.identity.PasswordField
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.isolate
@@ -38,10 +40,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
 
-private val assignmentRoles = mapOf(
-    "teacher" to R.string.staff_role_teacher, "principal" to R.string.staff_role_principal,
-    "deputy" to R.string.staff_role_deputy, "office" to R.string.staff_role_office,
-)
 private val actionLabels = mapOf(
     "attendance.read" to R.string.assignment_attendance_read, "attendance.mark" to R.string.assignment_attendance_mark,
     "attendance.approve" to R.string.assignment_attendance_approve, "academics.plan" to R.string.assignment_academics_plan,
@@ -50,7 +48,18 @@ private val actionLabels = mapOf(
 )
 
 @Composable
-fun StaffAssignmentsScreen(model: IdentityViewModel, initial: SchoolWorkTarget.ClassAssignment? = null, close: () -> Unit) {
+fun StaffAssignmentsScreen(model: IdentityViewModel, initial: SchoolWorkTarget.ClassAssignment? = null,
+    canCreateAdmin: Boolean = false, canEditStaff: Boolean = true, close: () -> Unit) {
+    if (!canEditStaff) {
+        BackHandler(onBack = close)
+        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = close) { Text(stringResource(R.string.back)) }
+            Text(stringResource(R.string.staff_assignments), style = MaterialTheme.typography.headlineMedium)
+            DirectStaffAccountForm(model, canCreateAdmin, false) {}
+        }
+        return
+    }
     val commands = remember { mutableMapOf<String, Pair<String, String>>() }
     var reload by remember { mutableStateOf(0) }
     var assigning by remember(initial) { mutableStateOf(initial != null) }
@@ -89,9 +98,13 @@ fun StaffAssignmentsScreen(model: IdentityViewModel, initial: SchoolWorkTarget.C
                     )
                 }
                 TextButton(onClick = { selected = null; newStaff = true }) { Text(stringResource(R.string.staff_add)) }
-                if (newStaff || selected != null) key(selected?.getString("id"), selected?.optInt("revision")) {
-                    StaffProfileForm(model, commands, selected) { selected = it; newStaff = false; reload++ }
-                }
+                if (newStaff) {
+                    DirectStaffAccountForm(model, canCreateAdmin, true, cancel = { newStaff = false }) {
+                        selected = null; newStaff = false; search = ""; query = ""; reload++
+                    }
+                } else selected?.let { row -> key(row.getString("id"), row.optInt("revision")) {
+                    StaffProfileForm(model, commands, row, canCreateAdmin) { selected = it; reload++ }
+                } }
             }
             next?.let { cursor ->
                 Submit(true, R.string.staff_more) {
@@ -108,10 +121,103 @@ private suspend fun staffPage(model: IdentityViewModel, query: String, cursor: S
     decodeData(model.schoolRequest("/school/staff?limit=100&query=${Uri.encode(query)}" +
         (cursor?.let { "&cursor=$it" } ?: ""))) { value -> (value as JSONArray).objects() }
 
+/** Use the same direct Auth provisioning endpoint as the web client. Passwords
+ * stay in ephemeral form state, never in the idempotency-attempt map. */
 @Composable
-private fun StaffProfileForm(model: IdentityViewModel, commands: SchoolCommandAttempts, item: JSONObject?, saved: (JSONObject) -> Unit) {
+private fun DirectStaffAccountForm(model: IdentityViewModel, canCreateAdmin: Boolean,
+    canAssignClass: Boolean, cancel: (() -> Unit)? = null, saved: () -> Unit) {
+    val language = if (LocalConfiguration.current.locales[0].language == "de") "de" else "ar"
+    var saving by remember { mutableStateOf(false) }
+    var role by remember { mutableStateOf("teacher") }
+    var name by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var locale by remember { mutableStateOf(language) }
+    var assign by remember { mutableStateOf(false) }
+    var year by remember { mutableStateOf("") }
+    var classroom by remember { mutableStateOf("") }
+    var yearRetry by remember { mutableStateOf(0) }
+    var classRetry by remember { mutableStateOf(0) }
+    var years by remember { mutableStateOf<AsyncState<List<JSONObject>>>(AsyncState.InitialLoading()) }
+    var classes by remember { mutableStateOf<AsyncState<List<JSONObject>>>(AsyncState.InitialLoading()) }
+    LaunchedEffect(assign, yearRetry) {
+        if (assign) years = assignmentLoad({ yearRetry++ }) {
+            model.records("/school/years").filter { it.getString("state") != "closed" }
+        }
+    }
+    LaunchedEffect(assign, year, classRetry) {
+        if (assign && year.isNotEmpty()) classes = assignmentLoad({ classRetry++ }) {
+            model.records("/school/classes?yearId=${Uri.encode(year)}&limit=100")
+        }
+    }
+    HorizontalDivider()
+    Text(stringResource(R.string.staff_create_account), style = MaterialTheme.typography.titleLarge)
+    if (canCreateAdmin) {
+        FilterChip(role == "teacher", onClick = { role = "teacher" },
+            enabled = !saving, label = { Text(stringResource(R.string.staff_role_teacher)) })
+        FilterChip(role == "admin", onClick = {
+            role = "admin"; assign = false; year = ""; classroom = ""
+        }, enabled = !saving, modifier = Modifier.testTag("staff-create-admin-role"),
+            label = { Text(stringResource(R.string.staff_role_admin)) })
+    } else Text(stringResource(R.string.staff_role_teacher))
+    Field(R.string.staff_name, name, !saving) { name = it.take(200) }
+    Field(R.string.staff_email, email, !saving) { email = it.take(254) }
+    PasswordField(password, { password = it.take(128) }, R.string.password, !saving)
+    Text(stringResource(R.string.staff_permanent_password))
+    Field(R.string.staff_phone, phone, !saving) { phone = it.take(48) }
+    Choice(locale == "ar", R.string.language_ar) { if (!saving) locale = "ar" }
+    Choice(locale == "de", R.string.language_de) { if (!saving) locale = "de" }
+    if (role == "teacher" && canAssignClass) {
+        Choice(assign, R.string.staff_optional_class) {
+            if (!saving) { assign = !assign; year = ""; classroom = "" }
+        }
+        if (assign) {
+            AsyncSurface(years) { rows -> rows.forEach { row ->
+                val id = row.getString("id")
+                FilterChip(year == id, {
+                    if (!saving && year != id) { year = id; classroom = ""; classes = AsyncState.InitialLoading() }
+                }, label = { Text(isolate("${row.getString("startsOn")} – ${row.getString("endsExclusive")}")) })
+            } }
+            if (year.isNotEmpty()) AsyncSurface(classes) { rows -> rows.forEach { row ->
+                val id = row.getString("id")
+                FilterChip(classroom == id, { classroom = id }, enabled = !saving, label = { Text(classLabel(row, language)) })
+            } }
+        }
+    }
+    if (role == "admin") Text(stringResource(R.string.staff_admin_fixed_rights))
+    val valid = name.isNotBlank() && android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
+        && password.length in 12..128 && (role != "admin" || canCreateAdmin)
+        && (!assign || classroom.isNotEmpty())
+    Submit(valid && !saving, R.string.staff_create_account, modifier = Modifier.testTag("staff-create-submit")) {
+        saving = true
+        val submittedRole = role
+        try {
+            val input = JSONObject().put("role", submittedRole).put("displayName", name.trim())
+                .put("email", email.trim().lowercase(java.util.Locale.ROOT)).put("password", password)
+                .put("workPhone", nullable(phone))
+                .put("correspondenceLocale", locale)
+                .put("capabilities", JSONArray(if (role == "admin") listOf(
+                    "school.manage", "students.manage", "staff.invite", "attendance.supervise", "academics.supervise",
+                    "comms.publish", "finance.read", "finance.issue", "finance.post", "finance.export", "bank.configure"
+                ) else emptyList<String>()))
+            if (role == "teacher" && assign && canAssignClass) input.put("assignment",
+                JSONObject().put("classId", classroom).put("kind", "primary").put("subjectId", JSONObject.NULL))
+            val created = decodeData(model.schoolRequest("/staff/provision", input, "POST")) { it as JSONObject }.data
+            check(created.getString("role") == submittedRole)
+            java.util.UUID.fromString(created.getString("accountId"))
+            java.util.UUID.fromString(created.getString("staffId"))
+            password = ""; name = ""; email = ""; phone = ""; assign = false; year = ""; classroom = ""
+            saved()
+        } finally { saving = false }
+    }
+    cancel?.let { TextButton(onClick = it, enabled = !saving) { Text(stringResource(R.string.cancel)) } }
+}
+
+@Composable
+private fun StaffProfileForm(model: IdentityViewModel, commands: SchoolCommandAttempts, item: JSONObject, canManageRole: Boolean, saved: (JSONObject) -> Unit) {
     var name by remember { mutableStateOf(item.present("displayName")) }
-    var role by remember { mutableStateOf(item.present("role").ifEmpty { "teacher" }) }
+    var role by remember { mutableStateOf(item.getString("role")) }
     var ar by remember { mutableStateOf(item.present("titleAr")) }
     var de by remember { mutableStateOf(item.present("titleDe")) }
     var email by remember { mutableStateOf(item.present("workEmail")) }
@@ -124,7 +230,10 @@ private fun StaffProfileForm(model: IdentityViewModel, commands: SchoolCommandAt
     LaunchedEffect(reload) { candidates = assignmentLoad({ reload++ }) { model.records("/school/staff/accounts") } }
     HorizontalDivider()
     Field(R.string.staff_name, name) { name = it.take(200) }
-    assignmentRoles.forEach { (key, label) -> Choice(role == key, label) { role = key } }
+    if (canManageRole) {
+        Choice(role == "teacher", R.string.staff_role_teacher) { role = "teacher" }
+        Choice(role == "admin", R.string.staff_role_admin) { role = "admin" }
+    } else Text(stringResource(if (role == "admin") R.string.staff_role_admin else R.string.staff_role_teacher))
     Field(R.string.staff_title_ar, ar) { ar = it.take(120) }
     Field(R.string.staff_title_de, de) { de = it.take(120) }
     Field(R.string.staff_email, email) { email = it.take(254) }
@@ -143,8 +252,8 @@ private fun StaffProfileForm(model: IdentityViewModel, commands: SchoolCommandAt
         val input = JSONObject().put("displayName", name.trim()).put("role", role).put("titleAr", ar.trim()).put("titleDe", de.trim())
             .put("workEmail", nullable(email)).put("workPhone", nullable(phone)).put("accountId", nullable(account))
             .put("activeFrom", from).put("activeUntil", nullable(until))
-        val path = item?.let { input.put("revision", it.getInt("revision")); "/school/staff/${it.getString("id")}" } ?: "/school/staff"
-        saved(model.schoolCommand(commands, path, if (item == null) "POST" else "PATCH", input))
+        input.put("revision", item.getInt("revision"))
+        saved(model.schoolCommand(commands, "/school/staff/${item.getString("id")}", "PATCH", input))
     }
 }
 

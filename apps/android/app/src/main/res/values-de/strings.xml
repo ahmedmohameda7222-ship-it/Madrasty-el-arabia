@@ -748,4 +748,9 @@
     <string name="nav_role_switch">Rolle wechseln</string>
     <string name="nav_role_switch_warning">Ungesendete Entwürfe können verloren gehen.</string>
     <string name="teacher_tools">Lehrkraft-Werkzeuge</string>
+    <string name="staff_role_admin">Admin</string>
+    <string name="staff_create_account">Konto erstellen</string>
+    <string name="staff_permanent_password">Das Passwort ist dauerhaft und kann vom Kontoinhaber später geändert werden.</string>
+    <string name="staff_optional_class">Klasse zuordnen (optional)</string>
+    <string name="staff_admin_fixed_rights">Operative Admin-Rechte werden automatisch vergeben. Die Admin-Rollenverwaltung bleibt dem Hauptadmin vorbehalten.</string>
 </resources>

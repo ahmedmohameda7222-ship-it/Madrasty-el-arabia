@@ -1804,6 +1804,36 @@ class AuthenticatedJourneyTest {
             compose.onNode(operational).assertIsDisplayed().assertIsEnabled().performClick()
             waitForText("Rechnungen")
             captureWorkflowMatrix("teacher-admin-operational-menu",language,dark,"Rechnungen","الفواتير",scroll=true,exactMarker=true)
+            // Staff creation is direct Auth provisioning; guardian invitation history remains separate.
+            click("Einladungen")
+            waitForText("Einladungen")
+            compose.onNodeWithText("Lehrkraft einladen",substring=false).assertDoesNotExist()
+            click("Zurück")
+            click("Mitarbeitende und Einsätze")
+            click("Person hinzufügen")
+            waitForText("Konto erstellen")
+            compose.onNodeWithTag("staff-create-admin-role").assertDoesNotExist()
+            val suffix=java.util.UUID.randomUUID().toString().replace("-","").take(12)
+            val staffName="QA Native Direct $suffix"
+            val staffEmail=email("teacher-other").substringBefore(".")+".native-direct-$suffix@madrasty.invalid"
+            fun fillStaff(label:String,value:String){
+                val target=hasSetTextAction() and hasText(label,substring=false)
+                compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
+                compose.onNode(target).performScrollTo().performTextReplacement(value)
+                androidx.test.espresso.Espresso.closeSoftKeyboard()
+            }
+            fillStaff("Dienstlicher Name",staffName)
+            fillStaff("Dienstliche E-Mail",staffEmail)
+            fillStaff("Passwort",password)
+            clickWorkflowControl("staff-create-submit","Konto erstellen",scroll=true)
+            compose.waitUntil(45_000){compose.onAllNodesWithTag("staff-create-submit").fetchSemanticsNodes().isEmpty()}
+            val provisioned=array(request("/school/staff?limit=20&query="+android.net.Uri.encode(staffName)))
+            val created=(0 until provisioned.length()).map(provisioned::getJSONObject).single{it.getString("displayName")==staffName}
+            assertEquals("teacher",created.getString("role"))
+            assertEquals(staffEmail,created.getString("workEmail"))
+            assertFalse(created.isNull("accountId"))
+            click("Zurück")
+            waitForText("Rechnungen")
             clickWorkflowControl("workspace-role-switch","Lehrer")
             clickWorkflowControl("workspace-role-confirm","Rolle wechseln",dialog=true)
             compose.waitUntil(45_000){!model.pending&&model.session?.actor?.persona==Persona.Teacher}

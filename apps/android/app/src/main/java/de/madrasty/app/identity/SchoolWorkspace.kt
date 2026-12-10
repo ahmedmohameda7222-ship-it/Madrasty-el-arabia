@@ -284,7 +284,7 @@ private data class SchoolRights(val persona: Persona,val capabilities: SchoolCap
     private val keys = capabilities.keys
     val school = "school.manage" in keys
     val students = "students.manage" in keys
-    val teacherInvites = "staff.invite" in keys
+    val staffProvisioning = "staff.invite" in keys
     val academic = "academics.supervise" in keys
     val attendance = "attendance.supervise" in keys
     val monitor = persona==Persona.Admin && academic && attendance
@@ -310,9 +310,9 @@ private data class SchoolRights(val persona: Persona,val capabilities: SchoolCap
         is WorkspacePage.Enrollment -> school || students
         is WorkspacePage.AttendanceReview -> attendance
         is WorkspacePage.AttendanceHistory -> if(page.child!=null)persona==Persona.Guardian else persona==Persona.Teacher||attendance
-        is WorkspacePage.Assignments -> school || academic
+        is WorkspacePage.Assignments -> school || academic || staffProvisioning
         is WorkspacePage.Import,is WorkspacePage.Family -> students
-        is WorkspacePage.Invitations -> students || teacherInvites
+        is WorkspacePage.Invitations -> students
         WorkspacePage.AdminTasks, is WorkspacePage.Queue -> persona == Persona.Admin
         WorkspacePage.AcademicMonitor -> monitor
         is WorkspacePage.Gradebook -> persona==Persona.Teacher||monitor
@@ -522,8 +522,8 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
             {child,lesson->state.open(WorkspacePage.Curriculum(child,lesson))},{state.open(WorkspacePage.Gradebook(it))},state::openThread,state::back)
         is WorkspacePage.Gradebook -> GradebookScreen(model,page.work,{state.open(WorkspacePage.Homework(work=it))},state::back)
         is WorkspacePage.Timetable -> TimetableScreen(model,session.actor.persona,page.child,state::back,page.date)
-        is WorkspacePage.Assignments -> StaffAssignmentsScreen(model,page.classTarget,state::back)
-        is WorkspacePage.Invitations -> StaffInvitationsScreen(model,rights.teacherInvites,page.batch,page.id,state::back)
+        is WorkspacePage.Assignments -> StaffAssignmentsScreen(model,page.classTarget,rights.access,rights.school||rights.academic,state::back)
+        is WorkspacePage.Invitations -> GuardianInvitationsScreen(model,page.batch,page.id,state::back)
         is WorkspacePage.Import -> ImportScreen(model,{state.open(WorkspacePage.Invitations(it))},page.job,state::back)
         is WorkspacePage.Family -> FamilyWorkspace(model,page,state::back,rights,state)
         WorkspacePage.AdminTasks -> AdminTasksScreen(model,{state.open(WorkspacePage.Queue(it))},state::back)
@@ -649,7 +649,7 @@ private fun SchoolSettings(model:IdentityViewModel,session:SchoolSession,state:S
         OpenPage(state,WorkspacePage.Account,R.string.app_settings,polished)
         OpenPage(state,WorkspacePage.OfflineAttendance,R.string.drafts_on_device,polished)
     }
-    if(rights.persona!=Persona.Admin||rights.school||rights.students||rights.academic||rights.teacherInvites||rights.attendance){
+    if(rights.persona!=Persona.Admin||rights.school||rights.students||rights.academic||rights.staffProvisioning||rights.attendance){
         SettingsGroup(R.string.settings_group_school, polished) {
             if(rights.monitor)OpenPage(state,WorkspacePage.AcademicMonitor,R.string.monitor_title,polished)
             if(rights.persona!=Persona.Admin){
@@ -662,11 +662,11 @@ private fun SchoolSettings(model:IdentityViewModel,session:SchoolSession,state:S
             if(rights.allows(WorkspacePage.Curriculum()))OpenPage(state,WorkspacePage.Curriculum(),R.string.curriculum_title,polished)
             }
             if(rights.allows(WorkspacePage.Timetable()))OpenPage(state,WorkspacePage.Timetable(),R.string.timetable_title,polished)
-            if(rights.school||rights.academic)OpenPage(state,WorkspacePage.Assignments(),R.string.staff_assignments,polished)
+            if(rights.allows(WorkspacePage.Assignments()))OpenPage(state,WorkspacePage.Assignments(),R.string.staff_assignments,polished)
             if(rights.attendance)OpenPage(state,WorkspacePage.AttendanceReview(),R.string.attendance_review,polished)
             if(rights.school)OpenPage(state,WorkspacePage.Calendar,R.string.school_calendar,polished)
             if(rights.school||rights.students)OpenPage(state,WorkspacePage.Enrollment(),R.string.enrollments,polished)
-            if(rights.students||rights.teacherInvites)OpenPage(state,WorkspacePage.Invitations(),R.string.invite_title,polished)
+            if(rights.students)OpenPage(state,WorkspacePage.Invitations(),R.string.invite_title,polished)
         }
     }
     if(rights.stopManager||rights.persona==Persona.Guardian){
