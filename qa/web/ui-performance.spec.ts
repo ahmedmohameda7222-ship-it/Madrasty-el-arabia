@@ -91,9 +91,11 @@ for(const scenario of [
       }
       await page.evaluate(()=>performance.setResourceTimingBufferSize(3000));
       const tabs=[scenario.tab,"messages","calendar","more","home"];
+      const headerSettings=scenario.persona==="guardian"&&await page.locator(".school-header a.account-settings-action").count()>0;
+      const destination=(tab:string)=>headerSettings&&tab==="more"?`/${scenario.locale}/account/preferences`:root+tab;
       const iterations=strict?20:2;
       for(let iteration=0;iteration<iterations;iteration++)for(const tab of tabs){
-        const link=page.locator('.school-nav > a[href*="/school/'+tab+'"]');
+        const link=headerSettings&&tab==="more"?page.locator(".school-header a.account-settings-action"):page.locator('.school-nav > a[href*="/school/'+tab+'"]');
         await expect(link).toBeVisible();
         console.log(`Navigation ${scenario.persona} ${iteration} ${tab}`);
         // Browser-monotonic click-to-DOM-feedback proxy (not physical display latency).
@@ -102,7 +104,7 @@ for(const scenario of [
         const started=performance.now();
         await link.click({timeout:10_000});
         try{
-          await expect(page).toHaveURL(new RegExp("/school/"+tab+"(?:\\?.*)?$"),{timeout:30_000});
+          await expect(page).toHaveURL(new RegExp(destination(tab)+"(?:\\?.*)?$"),{timeout:30_000});
         }catch(error){
           // The original main revision has a reproduced Students -> Messages
           // dead navigation under network throttling. Record it as a failed
@@ -122,9 +124,9 @@ for(const scenario of [
         await expect(main.locator('[data-async-state="loading"]')).toHaveCount(0,{timeout:30_000});
         if(strict){
           try{
-            await waitForPrimary(page,primarySelector(scenario.persona,tab),root+tab);
+            await waitForPrimary(page,primarySelector(scenario.persona,tab),destination(tab));
             await page.waitForFunction(()=>((window as any).qaNavProbe?.readyFrames??0)>=2,undefined,{timeout:30_000});
-            await expect(page).toHaveURL(new RegExp("/school/"+tab+"(?:\\?.*)?$"));
+            await expect(page).toHaveURL(new RegExp(destination(tab)+"(?:\\?.*)?$"));
           }catch(error){
             failedNavigation.push({tab,iteration,elapsedMs:Math.round(performance.now()-started),
               actualPath:new URL(page.url()).pathname,reason:"Primary readiness: "+primarySelector(scenario.persona,tab)});
@@ -149,11 +151,11 @@ for(const scenario of [
             const coldPage=await fresh.newPage();
             coldPage.on("pageerror",error=>errors.push(error.message));
             if(network==="throttled")await throttle(fresh,coldPage);
-            await coldPage.goto(localOrigin+root+tab,{waitUntil:"domcontentloaded",timeout:20_000});
-            await waitForPrimary(coldPage,primarySelector(scenario.persona,tab),root+tab);
+            await coldPage.goto(localOrigin+destination(tab),{waitUntil:"domcontentloaded",timeout:20_000});
+            await waitForPrimary(coldPage,primarySelector(scenario.persona,tab),destination(tab));
             // Browser-monotonic document navigation to a rendered primary-content frame.
             const readyMs=await coldPage.evaluate(()=>new Promise<number>(resolve=>requestAnimationFrame(()=>resolve(Math.round(performance.now())))));
-            await expect(coldPage).toHaveURL(new RegExp("/school/"+tab+"(?:\\?.*)?$"));
+            await expect(coldPage).toHaveURL(new RegExp(destination(tab)+"(?:\\?.*)?$"));
             cold.push({tab,iteration,readyMs});
           }catch(error){cold.push({tab,iteration,readyMs:null,failure:String(error).slice(0,200)});}
           finally{await fresh.close();}

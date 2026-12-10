@@ -38,7 +38,7 @@ export function installNavigationProbe(target, primarySelector) {
     if(probe.lastFrame!==null)probe.frameGaps.push(now-probe.lastFrame);
     probe.lastFrame=now;
     const currentRoot=document.querySelector(".school-shell")??document.body;
-    const anchor=[...currentRoot.querySelectorAll(".school-nav a")].find(a=>a.getAttribute("href")===href);
+    const anchor=[...currentRoot.querySelectorAll(".school-nav a,.school-header a.account-settings-action")].find(a=>a.getAttribute("href")===href);
     const active=anchor?.getAttribute("aria-current")==="page"&&location.pathname===new URL(href,location.href).pathname;
     if(active)probe.visitedExpected=true;
     else if(probe.visitedExpected&&probe.state!=="inactive")probe.rollbacks++;

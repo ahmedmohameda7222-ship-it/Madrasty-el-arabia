@@ -71,11 +71,12 @@ as $$
 $$;
 
 create function app.chat_broadcast_details(message_key uuid)
-returns table(broadcast_id uuid,title text)
+returns table(broadcast_id uuid,title text,historical boolean)
 language sql stable security definer set search_path=pg_catalog
 as $$
-  select m.broadcast_id,m.broadcast_title from app.thread_message m
-  where m.id=message_key and m.broadcast_id is not null and m.redacted_at is null
+  select case when m.redacted_at is null then m.broadcast_id end,
+    case when m.redacted_at is null then m.broadcast_title end,m.broadcast_historical from app.thread_message m
+  where m.id=message_key and m.broadcast_id is not null
     and app.thread_can_access(m.thread_id) and app.chat_broadcast_visible(m.broadcast_id)
 $$;
 

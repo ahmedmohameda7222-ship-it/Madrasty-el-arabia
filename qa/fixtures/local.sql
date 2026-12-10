@@ -566,3 +566,21 @@ as $$
 $$;
 revoke all on function qa.automatic_invoice_schedule_probe() from public,anon,authenticated,service_role,app_runtime,app_delivery_worker;
 grant execute on function qa.automatic_invoice_schedule_probe() to madrasty_qa_fixture;
+
+-- Synthetic regression only: model a high-sequence backfill with an older timestamp.
+create or replace function qa.historical_broadcast_fixture(run text,publication uuid,recipient uuid)
+returns uuid language plpgsql security definer set search_path=pg_catalog
+as $$
+declare result uuid;
+begin
+  if run !~ '^qa-[0-9a-f]{32}$' or not exists(select 1 from qa.actor where run_id=run and account_id=recipient)
+     or not exists(select 1 from app.broadcast_publication b join qa.actor a on a.account_id=b.publisher_id and a.run_id=run where b.id=publication)
+  then raise exception 'Expected synthetic publication and recipient'; end if;
+  update app.thread_message m set created_at=m.created_at-interval '1 day',broadcast_historical=true
+    from app.office_case c where c.thread_id=m.thread_id and c.requester_id=recipient and m.broadcast_id=publication
+      and not m.broadcast_historical returning m.id into strict result;
+  return result;
+end
+$$;
+revoke all on function qa.historical_broadcast_fixture(text,uuid,uuid) from public,anon,authenticated,service_role,app_runtime,app_delivery_worker;
+grant execute on function qa.historical_broadcast_fixture(text,uuid,uuid) to madrasty_qa_fixture;

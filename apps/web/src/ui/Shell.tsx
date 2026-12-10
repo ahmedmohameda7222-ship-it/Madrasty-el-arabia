@@ -30,6 +30,7 @@ const childScope = z.uuid();
 
 export function SchoolHeader({ locale, children, brandHref, notificationSettings, contextualBack, profileHref, settingsHref }: { locale: Locale; children?: ReactNode; alternateHref?: string; brandHref?: string; notificationSettings?: ReactNode; contextualBack?: ReactNode; profileHref?:string; settingsHref?:string }) {
   const text = dictionary(locale);
+  const settingsCurrent=displayPath(usePathname(),locale)===`/${locale}/account/preferences`;
   return (
     <header className="school-header">
       <Link className="brand" href={brandHref ?? `/${locale}`} aria-label={text.school} title={text.school}>
@@ -39,7 +40,7 @@ export function SchoolHeader({ locale, children, brandHref, notificationSettings
       {contextualBack && <div className="school-header-context">{contextualBack}</div>}
       <div className="header-actions">
         {children}
-        {settingsHref&&<a href={settingsHref} className="plain-button app-settings-trigger account-settings-action" aria-label={locale==="ar"?"إعدادات التطبيق":"App-Einstellungen"}><AccountIcon name="settings"/></a>}
+        {settingsHref&&<SchoolLink href={settingsHref} className="plain-button app-settings-trigger account-settings-action" aria-current={settingsCurrent?"page":undefined} aria-label={locale==="ar"?"إعدادات التطبيق":"App-Einstellungen"}><AccountIcon name="settings"/></SchoolLink>}
         {profileHref?<SchoolLink href={profileHref} className="plain-button account-profile-action" aria-label={locale==="ar"?"الملف الشخصي":"Profil"}><AccountIcon name="user"/></SchoolLink>:<AppSettingsSheet locale={locale}>{notificationSettings}</AppSettingsSheet>}
       </div>
     </header>

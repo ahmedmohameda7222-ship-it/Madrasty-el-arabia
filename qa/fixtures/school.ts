@@ -320,7 +320,11 @@ export function schoolFixtures() {
     const [row]=await sql<{evidence:Record<string,unknown>}[]>`select qa.probe_device_lifecycle(${run},${session(first)}::uuid,${session(second)}::uuid) as evidence`;
     return row.evidence;
   }
-  return { origin: target.origin, run, collisionRun, references, seed, seedNotificationGuardian, purgeUnused, bearer, localMfa, rememberLocalMfa, expireSession, seedHistoricalBillingStart, unlinkedGuardian, unassuredAdmin, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout, probeConcurrentClaims, probeDeviceLifecycle,
+  async function historicalBroadcastFixture(publication:string,recipient:string){
+    const [row]=await sql<{id:string}[]>`select qa.historical_broadcast_fixture(${run},${publication}::uuid,${recipient}::uuid) as id`;
+    return row.id;
+  }
+  return { origin: target.origin, run, collisionRun, references, seed, historicalBroadcastFixture, seedNotificationGuardian, purgeUnused, bearer, localMfa, rememberLocalMfa, expireSession, seedHistoricalBillingStart, unlinkedGuardian, unassuredAdmin, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout, probeConcurrentClaims, probeDeviceLifecycle,
     close: () => sql.end() };
 }
 

@@ -11,7 +11,7 @@ import { ApiError } from "@/server/http";
 
 const fields=(tx:Transaction)=>tx`m.id,thread_id as "threadId",sequence::text as sequence,source,author_name as "authorName",body,
   is_own as own,client_id as "clientMessageId",to_char(created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "createdAt",
-  replyable,reply,attachments,reactions,counterpart_read as "counterpartRead",app.chat_counterpart_delivered(m.id) as "counterpartDelivered", b.broadcast_id as "broadcastId", b.title as "broadcastTitle"`;
+  replyable,reply,attachments,reactions,counterpart_read as "counterpartRead",app.chat_counterpart_delivered(m.id) as "counterpartDelivered", b.broadcast_id as "broadcastId", b.title as "broadcastTitle",coalesce(b.historical,false) as "broadcastHistorical"`;
 async function requireThread(tx:Transaction,id:string,reply=false){
   const [row]=await tx<{allowed:boolean;canReply:boolean}[]>`select app.thread_can_access(${id}) as allowed,
     ${reply} and app.thread_can_reply(${id}) as "canReply"`;
@@ -26,13 +26,24 @@ async function messageRecord(tx:Transaction,thread:string,id:string){
 export function listMessages(actor:ActorContext,thread:string,input:z.infer<typeof chatMessagesQuery>){
   return withActor(actor,async(tx)=>{
     await requireThread(tx,thread);
+    const chronological=input.timeline===true&&input.after===undefined;
     const direction=input.after!==undefined?tx`asc`:tx`desc`;
-    const rows=chatMessage.array().parse(await tx`select ${fields(tx)} from app.chat_message_projection(${thread},null,${input.q||null}::text) m
-      left join lateral app.chat_broadcast_details(m.id) b on true
-      where (${input.before??null}::bigint is null or sequence<${input.before??null}::bigint)
-        and (${input.after??null}::bigint is null or sequence>${input.after??null}::bigint)
+    const anchor=chronological?input.before??input.at??null:null;
+    // Keep sequence cursors for delivery; use the authorized timestamp and
+    // sequence keyset for display. Legacy inboxes still expose old broadcasts.
+    const rows=chatMessage.array().parse(await tx`
+      with messages as materialized (select * from app.chat_message_projection(${thread},null,${input.q||null}::text)),
+      cursor_message as (select created_at,sequence from messages where sequence=${anchor}::bigint)
+      select ${fields(tx)} from messages m left join lateral app.chat_broadcast_details(m.id) b on true
+      where (not ${chronological} or ${anchor}::bigint is null or exists(
+        select 1 from cursor_message c where (m.created_at,m.sequence)<(c.created_at,c.sequence)
+          or (${input.at!==undefined} and (m.created_at,m.sequence)=(c.created_at,c.sequence))))
+        and (${chronological} or ${input.before??null}::bigint is null or m.sequence<${input.before??null}::bigint)
+        and (${input.after??null}::bigint is null or m.sequence>${input.after??null}::bigint)
+        and (${chronological} or not coalesce(b.historical,false)
+          or (${input.before??null}::bigint is not null and m.sequence=(${input.before??null}::bigint-1)))
         and (not ${input.mediaOnly??false} or jsonb_array_length(m.attachments)>0)
-      order by m.sequence ${direction} limit ${input.limit+1}`);
+      order by case when ${chronological} then m.created_at end desc,m.sequence ${direction} limit ${input.limit+1}`);
     const items=rows.slice(0,input.limit);
     return {items,nextCursor:rows.length>input.limit?items.at(-1)?.sequence:undefined};
   });

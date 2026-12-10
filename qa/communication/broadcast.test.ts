@@ -19,6 +19,10 @@ test("a class announcement uses Arabic and German copy and stays inside the targ
       body: { target: { kind: "office", id: "student_affairs" } }, status: [200, 201],
     });
     const arabicThread = opened.payload.data.threadId;
+    const recent=[];
+    for(let i=0;i<5;i++)recent.push((await fixtureApi(school, `/threads/${arabicThread}/messages`, {
+      token:arabic,persona:"guardian",method:"POST",key:randomUUID(),status:201,body:{clientMessageId:randomUUID(),body:`Synthetic timeline ${i} ${randomUUID()}`},
+    })).payload.data);
     const copy = {
       ar: { title: "إعلان الفصل", body: "محتوى تجريبي للفصل" },
       de: { title: "Mitteilung für Klasse A", body: "Synthetische Nachricht für diese Klasse" },
@@ -79,10 +83,10 @@ test("a class announcement uses Arabic and German copy and stays inside the targ
     }
     await fixtureApi(school, `/threads/${arabicThread}/messages`, { token: german, persona: "guardian", status: 404 });
     const reply = "Private reply " + randomUUID();
-    await fixtureApi(school, `/threads/${arabicThread}/messages`, {
+    const recentReply=(await fixtureApi(school, `/threads/${arabicThread}/messages`, {
       token: arabic, persona: "guardian", method: "POST", key: randomUUID(),
       body: { clientMessageId: randomUUID(), body: reply }, status: 201,
-    });
+    })).payload.data;
     assert.ok(!(await messages(germanThread, german)).some((message: { body?: string }) => message.body === reply));
     const before=await count(arabic),otherBefore=await count(german);
     const marked=(await fixtureApi(school,"/notifications/read-all",{method:"POST",token:arabic,persona:"guardian"})).payload.data;
@@ -90,6 +94,37 @@ test("a class announcement uses Arabic and German copy and stays inside the targ
     assert.equal(await count(arabic),0);
     assert.equal(await count(german),otherBefore,"read all must not change another account");
     assert.equal((await fixtureApi(school,"/notifications/read-all",{method:"POST",token:arabic,persona:"guardian"})).payload.data.marked,0);
+    // Real scoped messages with the same sequence/timestamp shape produced by
+    // backfill. Verify chronological pages independently of live cursors.
+    const actor=(await fixtureApi(school,"/auth/session",{token:arabic})).payload.data.accountId;
+    const detailPath=`/threads/${arabicThread}`;
+    const reader=(await fixtureApi(school,detailPath,{token:arabic})).payload.data;
+    const historicalId=await school.historicalBroadcastFixture(receipt.publicationId,actor);
+    const page=async(query:string)=>(await fixtureApi(school,detailPath+"/messages?"+query,{token:arabic})).payload;
+    const latest=await page("limit=3&timeline=true");
+    const expected=[recentReply.id,recent[4].id,recent[3].id];
+    assert.deepEqual(latest.data.map((m:{id:string})=>m.id),expected);
+    assert.deepEqual((await page("limit=3")).data.map((m:{id:string})=>m.id),expected);
+    const seen=new Set<string>();let cursor:string|undefined;let previousTime:string|undefined;
+    do{
+      const p=await page("limit=3&timeline=true"+(cursor?"&before="+cursor:""));
+      for(const m of p.data){
+        assert.ok(!seen.has(m.id),"timeline pages must not duplicate records");seen.add(m.id);
+        if(previousTime)assert.ok(m.createdAt<=previousTime,"timeline pages must descend chronologically");previousTime=m.createdAt;
+      }
+      cursor=p.meta?.nextCursor;
+    }while(cursor);
+    assert.ok(seen.has(historicalId));
+    for(const m of recent)assert.ok(seen.has(m.id));
+    const old=(await page("limit=100&timeline=true")).data.find((m:{id:string})=>m.id===historicalId);
+    assert.ok(old.broadcastHistorical);
+    assert.equal((await page("limit=3&timeline=true&at="+old.sequence)).data[0].id,historicalId);
+    assert.equal((await page("limit=3&before="+String(BigInt(old.sequence)+1n))).data[0].id,historicalId);
+    assert.deepEqual((await page("limit=100&after="+recent[4].sequence)).data.map((m:{id:string})=>m.id),[recentReply.id]);
+    const preserved=(await fixtureApi(school,detailPath,{token:arabic})).payload.data;
+    assert.equal(preserved.readThroughSeq,reader.readThroughSeq);
+    assert.ok(preserved.unread<=reader.unread);
+    await fixtureApi(school,detailPath+"/messages?timeline=true&at="+old.sequence,{token:german,status:404});
   } finally {
     await school.close();
   }

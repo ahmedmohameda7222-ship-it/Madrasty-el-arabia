@@ -266,7 +266,7 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
   const expanded=useRef(false),acknowledged=useRef(thread.readThroughSeq),jumpPending=useRef<string|undefined>(undefined);
   const liveActions=useRef({deny,recognize,updateArchive});liveActions.current={deny,recognize,updateArchive};
   const highest=useRef<string|undefined>(undefined);
-  const path=`/threads/${thread.id}/messages?limit=30${term?`&q=${encodeURIComponent(term)}`:""}` as const;
+  const path=`/threads/${thread.id}/messages?limit=30&timeline=true${term?`&q=${encodeURIComponent(term)}`:""}` as const;
 
   useEffect(()=>{
     if(ack&&!term)setRows((old)=>merge(old??[],[ack]));
@@ -280,18 +280,20 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
       try{
         const result=await requestApi(path,messageList,{signal:abort.signal,headers:{"X-School-Persona":persona}});
         if(abort.signal.aborted)return;
-        const visible=result.data[0]?.sequence;
-        const oldest=result.data.at(-1)?.sequence;
-        if(!term&&highest.current&&oldest&&BigInt(oldest)>BigInt(highest.current)+1n){
+        const newest=(items:ChatMessage[])=>items.reduce<string|undefined>((max,item)=>!max||newer(item.sequence,max)?item.sequence:max,undefined);
+        const visible=newest(result.data);
+        let readVisible=newest(result.data.filter(message=>!message.broadcastHistorical));
+        if(!term&&highest.current&&visible&&newer(visible,highest.current)){
           let after=highest.current;
           while(visible&&newer(visible,after)){
-            const gap=await requestApi(`/threads/${thread.id}/messages?limit=100&after=${after}`,messageList,{
+            const gap=await requestApi(`/threads/${thread.id}/messages?limit=100&timeline=true&after=${after}`,messageList,{
               signal:abort.signal,headers:{"X-School-Persona":persona},
             });
             const last=gap.data.at(-1)?.sequence;
             if(abort.signal.aborted||!last||!newer(last,after))break;
             setRows((old)=>merge(old??[],gap.data));
             liveActions.current.recognize(gap.data);
+            if(!readVisible||newer(last,readVisible))readVisible=last;
             after=last;
           }
         }
@@ -300,9 +302,9 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
         liveActions.current.recognize(result.data);
         if(!expanded.current)setCursor(result.meta?.nextCursor);
         failures=0;nextPoll=0;setFailure("");
-        if(!term&&visible&&newer(visible,acknowledged.current)){
+        if(!term&&readVisible&&newer(readVisible,acknowledged.current)){
           const saved=await requestApi(`/threads/${thread.id}/state`,threadReaderState,{
-            method:"PATCH",headers:webHeaders(persona),signal:abort.signal,body:JSON.stringify({readThroughSeq:visible}),
+            method:"PATCH",headers:webHeaders(persona),signal:abort.signal,body:JSON.stringify({readThroughSeq:readVisible}),
           });
           acknowledged.current=saved.data.readThroughSeq;
           window.dispatchEvent(new Event("madrasty-notices-changed"));
@@ -340,8 +342,7 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
   async function jump(quote:NonNullable<ChatMessage["reply"]>){
     if(!rows?.some((row)=>row.id===quote.id)){
       try{
-        const before=String(BigInt(quote.sequence)+1n);
-        const result=await requestApi(`/threads/${thread.id}/messages?limit=20&before=${before}`,messageList,{headers});
+        const result=await requestApi(`/threads/${thread.id}/messages?limit=20&timeline=true&at=${quote.sequence}`,messageList,{headers});
         setRows((old)=>merge(old??[],result.data));
       }catch(problem){if(unavailable(problem))deny();else setFailure(timetableError(locale,problem));return;}
     }
