@@ -1,4 +1,4 @@
-import type { SchoolYear } from "@madrasty/contracts";
+import type { SchoolYear, PublishingOptions } from "@madrasty/contracts";
 
 export type CalendarException = {
   id: string; yearId: string; classId?: string | null;
@@ -68,4 +68,18 @@ export function publicationCalendarLocation(current: string, changes: Record<str
     else next.searchParams.delete(key);
   }
   return next.href === current ? null : next;
+}
+
+
+type CalendarFilters={month?:string;day?:string;classId?:string;view?:"feed"|"managed"};
+type CalendarOptions=Pick<PublishingOptions,"schoolDate"|"schoolWide"> & {classes: readonly Pick<PublishingOptions["classes"][number],"id"|"canWrite">[]};
+
+// Use the same filter normalization on the authenticated server and in the UI.
+export function resolveCalendarFilters(options:CalendarOptions,requested:CalendarFilters){
+  const month=requested.month??options.schoolDate.slice(0,7);
+  const day=requested.day?.slice(0,7)===month?requested.day:undefined;
+  const classId=options.classes.find(item=>item.id===requested.classId)?.id;
+  const canWrite=options.schoolWide||options.classes.some(item=>item.canWrite);
+  const view=canWrite&&requested.view==="managed"?"managed" as const:"feed" as const;
+  return {month,day,classId,view};
 }

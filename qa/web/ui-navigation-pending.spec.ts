@@ -1,3 +1,4 @@
+import {installCriticalJourneyDiagnostics} from "../performance/navigation-probe.mjs";
 import { expect, test } from "@playwright/test";
 import { schoolFixtures } from "../fixtures/school";
 import { localOrigin, performanceProduction } from "../support/target";
@@ -67,10 +68,20 @@ test.describe("held navigation request", () => {
 test("opening Students does not dispatch a redundant router history update",async({page,context})=>{
   test.setTimeout(90_000);
   const school=schoolFixtures();
+  const criticalDiagnostics=await installCriticalJourneyDiagnostics(context,localOrigin);
   try{
     await school.seed();
     const token=await school.bearer("admin","admin");
-    await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+    // This regression measures router-history semantics, not webpack's cold compilation.
+    // Warm real authenticated routes only in dev; keep the actual clicks and bounds.
+    if(!performanceProduction){
+      for(const path of ["/ar/school/students","/ar/school/messages"]){
+        const warmed=await context.request.get(localOrigin+path,{maxRedirects:0});
+        expect(warmed.status()).toBe(200);
+        await warmed.dispose();
+      }
+    }
     await page.setViewportSize({width:390,height:844});
     await page.goto("/ar/school/home");
     await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","admin");
@@ -85,16 +96,21 @@ test("opening Students does not dispatch a redundant router history update",asyn
     });
     const students=page.locator('.school-nav > a[href*="/school/students"]');
     const messages=page.locator('.school-nav > a[href*="/school/messages"]');
+    // The trace shows the Students route was requested while dev compilation
+    // remained pending. This is a history invariant, not the production SLA.
+    const navigationTimeout=performanceProduction?5_000:20_000;
     for(let i=0;i<2;i++){
       await students.click();
-      await expect(page).toHaveURL(/\/school\/students(?:\?.*)?$/);
+      await expect(page).toHaveURL(/\/school\/students(?:\?.*)?$/,{timeout:navigationTimeout});
       await expect(page.getByRole("searchbox",{name:"بحث بالاسم أو رقم الطالب"})).toBeVisible();
       // Observe the entire documented 250 ms search debounce on an unchanged query.
       await page.waitForTimeout(350);
       await expect(page.locator("html")).toHaveAttribute("data-qa-directory-noop","0");
       await messages.click();
-      await expect(page).toHaveURL(/\/school\/messages(?:\?.*)?$/);
+      await expect(page).toHaveURL(/\/school\/messages(?:\?.*)?$/,{timeout:navigationTimeout});
       await expect(messages).toHaveAttribute("aria-current","page");
+      await expect(page.locator(".inbox-panel .comms-thread-row,.inbox-panel [data-async-state='empty']").first()).toBeVisible();
+      await expect(page).toHaveURL(/\/school\/messages(?:\?.*)?$/,{timeout:navigationTimeout});
     }
-  }finally{await school.close();}
+  }finally{console.log("CRITICAL JOURNEY TRACE "+JSON.stringify(criticalDiagnostics()));await school.close();}
 });

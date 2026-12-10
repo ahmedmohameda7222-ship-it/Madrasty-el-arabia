@@ -78,7 +78,7 @@ test("capture authenticated parent root and academic states",async({browser},inf
           ["start","home",".role-hero[data-persona=guardian]","home"],
           ["settings","more",".reference-preferences","more"],
           ["calendar","calendar",".comms-month-picker","calendar"],
-          ["report","more/reports?child="+ids.ahmed,".reference-report-filters","children"],
+          ["report","more/reports?child="+ids.ahmed,".reference-report-panel","children"],
           ["finance","more/finance-reports?returnChild="+ids.ahmed,"[data-parent-open-invoices]","children"],
           ["inbox","messages",".comms-hub-heading","messages"],
         ]){

@@ -58,3 +58,4 @@ export * from "./finance/cashbook";
 export * from "./account-profile";
 
 export * from "./comms/feed";
+export * from "./finance/families";

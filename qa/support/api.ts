@@ -23,6 +23,9 @@ export async function fixtureApi(school: FixtureSchool, path: string, options: O
   const response = await fetch(`${school.origin}/api/v1${path}`, {
     method, headers, body: body === undefined ? undefined : JSON.stringify(body),
     redirect: "error", signal: AbortSignal.timeout(50_000),
+  }).catch((cause:unknown)=>{
+    // Never retry a mutation here: its commit status may be unknown.
+    throw new Error(`Fixture API transport failed: ${method} ${path.split("?")[0]}`,{cause});
   });
   const contentType = response.headers.get("content-type") ?? "";
   const payload = contentType.includes("application/json") ? await response.json() : null;

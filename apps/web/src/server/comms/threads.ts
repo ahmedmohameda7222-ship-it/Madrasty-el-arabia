@@ -4,7 +4,6 @@ import {
   type officeCaseInput,type startThreadInput,type threadQuery,
 } from "@madrasty/contracts";
 import { z } from "zod";
-import { resolveDirectoryTarget } from "@/server/identity/directory";
 import { commitCommand,hashCommand } from "@/server/db/commands";
 import { appendAudit,appendEvent } from "@/server/db/outbox";
 import { withActor,type ActorContext,type Transaction } from "@/server/db/scoped";
@@ -23,25 +22,14 @@ export function startThread(actor:ActorContext,key:string|null,input:z.infer<typ
   const context=input.context;
   return commitCommand(actor,"comms.thread.open",key,hashCommand(input),{
     authorize:async(tx)=>{
-      await resolveDirectoryTarget(tx,input.target);
-      if(context){
-        const [visible]=await tx<{ok:boolean}[]>`select app.thread_reference_allowed(${context.kind},${context.id}) as ok`;
-        if(!visible.ok)throw new ApiError("not_found");
-        const match=context.kind==="homework"?input.target.kind==="person":
-          input.target.kind==="office"&&input.target.id===(context.kind==="invoice"?"accounts":"student_affairs");
-        if(!match)throw new ApiError("not_found");
-        if(context.kind==="homework"){
-          const [teacher]=await tx`select 1 from app.homework_conversation_contacts(${context.id}) where contact_id=${input.target.id}`;
-          if(!teacher)throw new ApiError("not_found");
-        }
-      }
-      const [available]=await tx<{ok:boolean}[]>`select app.thread_key_available(
-        ${input.target.kind},${input.target.id},${context?.kind??null}::text,${context?.id??null}::uuid) as ok`;
+      if(input.sendAs&&actor.persona!=="admin")throw new ApiError("forbidden");
+      const [available]=await tx<{ok:boolean}[]>`select app.thread_open_allowed(
+        ${input.target.kind},${input.target.id},${context?.kind??null}::text,${context?.id??null}::uuid,${input.sendAs??null}::text) as ok`;
       if(!available.ok)throw new ApiError("not_found");
     },
     mutate:async(tx)=>{
       const [row]=await tx`select thread_id as "threadId",kind,can_reply as "canReply",case_id as "caseId"
-        from app.open_thread(${input.target.kind},${input.target.id},${context?.kind??null}::text,${context?.id??null}::uuid)`;
+        from app.open_thread(${input.target.kind},${input.target.id},${context?.kind??null}::text,${context?.id??null}::uuid,${input.sendAs??null}::text)`;
       const receipt=threadReceipt.parse({...row,caseId:row.caseId??undefined});
       if(input.firstMessage){
         const thread=receipt.threadId,first=input.firstMessage,requestHash=hashCommand({thread,...first});
@@ -95,9 +83,8 @@ export function readThread(actor:ActorContext,id:string){
       cross join lateral app.thread_preferences(t.id) p`;
     if(!row)throw new ApiError("not_found");
     const references=threadReferenceView.array().parse(await tx`select reference_kind as kind,reference_id as id,child_id as "childId" from app.thread_references(${id})`);
-    const [contact]=await tx`select d.display_name as "displayName",d.title_ar as "titleAr",d.title_de as "titleDe",d.work_email as "workEmail",d.work_phone as "workPhone",d.contexts
-      from app.directory_contacts() d where d.id=app.contact_for_thread(${id}) limit 1`;
-    return threadDetail.parse({...row,references,contact:contact??null});
+    const [contact]=await tx<{detail:unknown}[]>`select app.thread_contact_profile(${id}) as detail`;
+    return threadDetail.parse({...row,references,contact:contact?.detail??null});
   });
 }
 export function homeworkContacts(actor:ActorContext,id:string){

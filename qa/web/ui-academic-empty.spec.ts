@@ -2,11 +2,11 @@ import { expect, test } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { schoolFixtures } from "../fixtures/school";
 import { fixtureApi } from "../support/api";
-import { localOrigin } from "../support/target";
+import { localOrigin, performanceProduction } from "../support/target";
 
 for (const scenario of [
   { actor:"guardian-de", persona:"guardian", locale:"de", path:"homework", expected:"Für dieses Kind sind derzeit keine Hausaufgaben eingetragen." },
-  { actor:"guardian-ar", persona:"guardian", locale:"ar", path:"exams", expected:"لا توجد امتحانات مسجلة لهذا الطفل حاليًا." },
+  { actor:"guardian-ar", persona:"guardian", locale:"ar", path:"exams", expected:"لا توجد سجلات بعد" },
   { actor:"teacher-other", persona:"teacher", locale:"de", path:"evaluations", expected:"Für Sie sind derzeit keine Klassen zur Beurteilung verfügbar." },
 ] as const) {
   test(scenario.persona + " " + scenario.locale + " " + scenario.path + " explains missing academic records without unauthorized action", async ({page,context}) => {
@@ -41,6 +41,10 @@ for (const scenario of [
       await page.goto("/"+scenario.locale+"/school/more/"+scenario.path+childQuery);
       const message=page.locator(".school-content [data-async-state='empty']").filter({hasText:scenario.expected}).first();
       await expect(message).toBeVisible({timeout:30_000});
+      if(scenario.path==="exams"){
+        for(const label of ["الامتحانات القادمة","نتائج الامتحانات","بانتظار النتيجة"])await expect(page.getByRole("heading",{name:label,exact:true})).toBeVisible();
+        await expect(page.locator(".school-content [data-async-state='empty']").filter({hasText:scenario.expected})).toHaveCount(3);
+      }
       await expect(message).toHaveAttribute("role","status");
       await expect(message.locator("a,button")).toHaveCount(0);
       await expect(page.locator("html")).toHaveAttribute("dir",scenario.locale==="ar"?"rtl":"ltr");
@@ -99,15 +103,32 @@ test("Teacher legacy attendance review opens the authorized primary workspace an
     await school.seed();
     const token=await school.bearer("teacher","teacher");
     await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    // Compile the actual authorized canonical destination and More route
+    // before opening the legacy entry in dev. Cold compilation of the
+    // redirect target caused a full-document HMR reload in WebKit.
+    if(!performanceProduction){
+      for(const path of ["/de/school/attendance?date=2026-12-05","/de/school/more","/de/school/more/attendance?date=2026-12-05"]){
+        const warm=await context.request.get(localOrigin+path);
+        expect(warm.status()).toBe(200);
+        await warm.dispose();
+      }
+    }
     await page.goto("/de/school/more/attendance?date=2026-12-05");
     await expect(page).toHaveURL(/\/de\/school\/attendance\?date=2026-12-05$/);
     await expect(page.locator('.school-nav > a[href*="/school/attendance"]')).toHaveAttribute("aria-current","page");
-    await page.goto("/de/school/more");
-    const learning=page.getByRole("region",{name:"Unterricht und Anwesenheit",exact:true});
-    await expect(learning).toBeVisible();
-    const review=learning.getByRole("link",{name:"Anwesenheit prüfen",exact:true});
-    await expect(review).toHaveAttribute("href","/de/school/attendance");
-    await review.click();
-    await expect(page).toHaveURL(/\/de\/school\/attendance(?:\?.*)?$/);
+    // The legacy redirect and the More entry are independent entry points.
+    // Close the first document before opening the second: dev compilation
+    // of attendance can force an HMR reload into the preceding document.
+    await page.close();
+    const more=await context.newPage();
+    try{
+      await more.goto("/de/school/more");
+      const learning=more.getByRole("region",{name:"Unterricht und Anwesenheit",exact:true});
+      await expect(learning).toBeVisible();
+      const review=learning.getByRole("link",{name:"Anwesenheit prüfen",exact:true});
+      await expect(review).toHaveAttribute("href","/de/school/attendance");
+      await review.click();
+      await expect(more).toHaveURL(/\/de\/school\/attendance(?:\?.*)?$/);
+    }finally{await more.close();}
   }finally{await school.close();}
 });

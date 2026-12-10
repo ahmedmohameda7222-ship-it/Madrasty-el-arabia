@@ -16,16 +16,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'fix/notification-reliability-coverage' || github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && ((github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows')) || github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-      - name: Run performance contract regressions
-        run: node --test qa/performance/*.test.mjs qa/readiness/*.test.mjs qa/offline-navigation.test.mjs qa/offline-recovery.test.mjs
       - name: Install pinned dependencies
         run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
+      - name: Run performance contract regressions
+        run: node --test qa/performance/*.test.mjs qa/readiness/*.test.mjs qa/offline-navigation.test.mjs qa/offline-recovery.test.mjs
       - name: Exercise configured browser push permission and offline branches with controlled transport
         run: pnpm exec tsx --tsconfig apps/web/tsconfig.json --test qa/ops/browser-push-client.test.ts
       - name: Parse every tracked QA TypeScript test and harness
@@ -52,7 +52,7 @@ jobs:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'fix/notification-reliability-coverage' || github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && ((github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows')) || github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -72,21 +72,27 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          QA_SCREENSHOTS_ONLY=1 pwsh -NoProfile -File qa/local.ps1 -Serve > "$RUNNER_TEMP/madrasty-performance.log" 2>&1 &
-          web_pid=$!
-          trap 'kill "$web_pid" 2>/dev/null || true' EXIT
-          curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
+          export QA_SCREENSHOTS_ONLY=1
+          source qa/readiness/browser-dev-server.sh
+          trap 'qa_browser_stop_server || true' EXIT
+          qa_browser_start_server "$RUNNER_TEMP/madrasty-performance.log"
           QA_LAUNCH_ORIGIN=http://127.0.0.1:4300 node --test qa/identity/launch-http.test.mjs
           pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/performance/api-baseline.test.ts
           suite_status=0
-          pnpm qa:web --project=${{ matrix.browser }} --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/core" ui-sign-in-errors.spec.ts ui-performance.spec.ts ui-navigation-probe.spec.ts ui-navigation-pending.spec.ts ui-work-queues-ready.spec.ts ui-more-back.spec.ts ui-admin-oversight.spec.ts role-pages.spec.ts || suite_status=1
+          pnpm qa:web --project=${{ matrix.browser }} --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/core" ui-sign-in-errors.spec.ts ui-performance.spec.ts ui-navigation-probe.spec.ts ui-navigation-pending.spec.ts ui-work-queues-ready.spec.ts ui-more-back.spec.ts ui-admin-oversight.spec.ts role-pages.spec.ts || suite_status=1
           if [[ "${{ matrix.browser }}" == "chromium" ]]; then
             pnpm qa:web --project=chromium --timeout=120000 --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/offline-and-mfa" admin-mfa.spec.ts attendance-offline.spec.ts || suite_status=1
           fi
-          if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) }}" == "true" ]]; then
-            POLISH_CAPTURE_STAGE=after pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/expanded" ui-guardian-learning-polish.spec.ts ui-parent-teacher-polish.spec.ts ui-teacher-academic-polish.spec.ts ui-teacher-attendance-polish.spec.ts ui-guardian-children.spec.ts ui-guardian-native-home.spec.ts ui-academic-empty.spec.ts || suite_status=1
+          if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management'))) }}" == "true" ]]; then
+            if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows' }}" == "true" ]]; then
+              qa_browser_restart_server
+            fi
+            POLISH_CAPTURE_STAGE=after pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/expanded" ui-guardian-learning-polish.spec.ts ui-parent-teacher-polish.spec.ts ui-teacher-academic-polish.spec.ts ui-teacher-attendance-polish.spec.ts ui-guardian-children.spec.ts ui-guardian-native-home.spec.ts ui-academic-empty.spec.ts || suite_status=1
           fi
-          if [[ "${{ github.event_name == 'pull_request' && github.head_ref == 'fix/notification-reliability-coverage' }}" == "true" ]]; then
+          if [[ "${{ github.event_name == 'pull_request' && (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows')) }}" == "true" ]]; then
+            if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows' }}" == "true" ]]; then
+              qa_browser_restart_server
+            fi
             pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/notifications" ui-notification-reliability.spec.ts || suite_status=1
           fi
           exit "$suite_status"
@@ -94,6 +100,7 @@ jobs:
         if: failure()
         shell: bash
         run: |
+          grep -Ei 'memory threshold|restarting|QA browser dev phase' "$RUNNER_TEMP/madrasty-performance.log" || true
           grep -E 'Error:|Warning:|API request failed|GET /|POST /' "$RUNNER_TEMP/madrasty-performance.log" | tail -n 100 || true
           find "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright" -name error-context.md -exec cat {} \; || true
       - uses: actions/upload-artifact@v4
@@ -103,9 +110,63 @@ jobs:
           path: |
             qa-artifacts/performance/
             qa-artifacts/notification-reliability/
-            ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/notifications/**/trace.zip
+            ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/**/trace.zip
             qa-artifacts/parent-teacher-polish/
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/**/error-context.md
+          if-no-files-found: warn
+  admin-workflow-integration:
+    # Isolate mutation journeys from the long-lived navigation dev server.
+    # Trace evidence showed the server disappeared during POSTs and restarted.
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Reserve isolated QA fixture ports before dependency and image downloads
+        env:
+          LOCALAPPDATA: ${{ runner.temp }}
+        run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - run: pwsh -NoProfile -File qa/start-stack.ps1
+      - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      - name: Verify admin workflows on a fresh isolated fixture server
+        shell: bash
+        run: |
+          set -euo pipefail
+          QA_SCREENSHOTS_ONLY=1 pwsh -NoProfile -File qa/local.ps1 -Serve > "$RUNNER_TEMP/madrasty-admin-workflows.log" 2>&1 &
+          web_pid=$!
+          trap 'kill "$web_pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
+          pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/admin-workflows" ui-admin-family-finance.spec.ts ui-admin-shared-contact.spec.ts ui-delegated-admin.spec.ts
+      - name: Print isolated browser/server failure diagnostics
+        if: failure()
+        shell: bash
+        run: |
+          grep -Ei 'heap|restart|memory threshold|Error:|Warning:|API request failed' "$RUNNER_TEMP/madrasty-admin-workflows.log" | tail -n 100 || true
+          find "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/admin-workflows" -name error-context.md -exec cat {} \; || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: admin-workflow-evidence-${{ matrix.browser }}
+          path: |
+            ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/admin-workflows/**/trace.zip
+            ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/admin-workflows/**/*.png
+            ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/admin-workflows/**/error-context.md
           if-no-files-found: warn
   domain-regression:
     runs-on: ubuntu-latest
@@ -114,7 +175,7 @@ jobs:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'fix/notification-reliability-coverage' || github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && ((github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows')) || github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -133,20 +194,32 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          pwsh -NoProfile -File qa/local.ps1 -Serve > "$RUNNER_TEMP/madrasty-performance-domain.log" 2>&1 &
-          web_pid=$!
-          trap 'kill "$web_pid" 2>/dev/null || true' EXIT
-          curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
+          source qa/readiness/browser-dev-server.sh
+          trap 'qa_browser_stop_server || true' EXIT
+          qa_browser_start_server "$RUNNER_TEMP/madrasty-performance-domain.log"
           suite_status=0
           for suite in contracts school policy academics communication finance; do
+            if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows' }}" == "true" && ( "$suite" == "communication" || "$suite" == "finance" ) ]]; then
+              qa_browser_restart_server
+            fi
             pnpm "qa:$suite" || suite_status=1
           done
+          if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows' }}" == "true" ]]; then
+            qa_browser_restart_server
+          fi
           pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/ops/dispatch.test.ts || suite_status=1
           exit "$suite_status"
+      - name: Print domain server failure diagnostics
+        if: failure()
+        shell: bash
+        run: |
+          grep -Ei 'memory threshold|restarting|QA browser dev phase' "$RUNNER_TEMP/madrasty-performance-domain.log" || true
+          grep -E 'Error:|Warning:|API request failed|GET /|POST /' "$RUNNER_TEMP/madrasty-performance-domain.log" | tail -n 100 || true
+
 
   notification-upgrade:
     # Separate clean hosted runner; never touch a linked database or provider.
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/notification-reliability-coverage' }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -172,6 +245,35 @@ jobs:
       - name: Apply only pending migrations to seeded baseline and verify preserved history
         shell: bash
         run: bash qa/ops/notification-upgrade.sh
+
+  admin-workflows-upgrade:
+    # Separate clean hosted runner; never touch a linked database or provider.
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Reserve isolated QA fixture ports
+        env:
+          LOCALAPPDATA: ${{ runner.temp }}
+        run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - name: Apply only pending migrations to seeded baseline and verify preserved history
+        shell: bash
+        run: bash qa/ops/notification-upgrade.sh --admin-workflows
 
   readiness-comparison:
     # Only the owner-authorized readiness initiative needs this extra paired run.
@@ -337,7 +439,7 @@ jobs:
 
   notification-production:
     # Private disposable hosted-runner stack only; no preview/deployment.
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/notification-reliability-coverage' }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -380,7 +482,7 @@ jobs:
 
   readiness-production-comparison:
     # Private disposable hosted-runner stack only; no preview or deployment.
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management') }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'feat/admin-family-finance-contact-workflows') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -391,7 +493,7 @@ jobs:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.revision == 'baseline' && github.event.pull_request.base.sha || github.event.pull_request.head.sha }}
+          ref: ${{ matrix.revision == 'baseline' && (github.head_ref == 'feat/admin-family-finance-contact-workflows' && 'a01c9c0fcf9f5eff879d6c52e51450afadfd621e' || github.event.pull_request.base.sha) || github.event.pull_request.head.sha }}
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha }}
@@ -399,10 +501,15 @@ jobs:
           persist-credentials: false
       - name: Install identical production measurement harness
         shell: bash
+        env:
+          EXPECTED_APP_SHA: ${{ matrix.revision == 'baseline' && (github.head_ref == 'feat/admin-family-finance-contact-workflows' && 'a01c9c0fcf9f5eff879d6c52e51450afadfd621e' || github.event.pull_request.base.sha) || github.event.pull_request.head.sha }}
+          EXPECTED_HARNESS_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_APP_SHA"
+          test "$(git -C comparison-harness rev-parse HEAD)" = "$EXPECTED_HARNESS_SHA"
           echo "QA_PERFORMANCE_HARNESS_SHA=$(git -C comparison-harness rev-parse HEAD)" >> "$GITHUB_ENV"
-          for file in qa/performance/production-bindings.mjs qa/performance/production-transport.mjs qa/performance/run-production.mjs qa/performance/api-baseline.test.ts qa/performance/navigation-probe.mjs qa/web/ui-performance.spec.ts qa/web/ui-production-session.spec.ts qa/web/ui-navigation-pending.spec.ts qa/web/ui-more-back.spec.ts qa/web/ui-family-management.spec.ts qa/web/ui-guardian-native-home.spec.ts qa/web/ui-guardian-children.spec.ts qa/support/target.ts qa/fixtures/school.ts qa/playwright.config.ts; do
+          for file in qa/performance/production-bindings.mjs qa/performance/production-transport.mjs qa/performance/run-production.mjs qa/performance/api-baseline.test.ts qa/performance/acceptance-budget.mjs qa/performance/navigation-probe.mjs qa/web/ui-performance.spec.ts qa/web/ui-production-session.spec.ts qa/web/ui-navigation-pending.spec.ts qa/web/ui-more-back.spec.ts qa/web/ui-family-management.spec.ts qa/web/ui-guardian-native-home.spec.ts qa/web/ui-guardian-children.spec.ts qa/web/ui-pr43-performance.spec.ts qa/support/target.ts qa/fixtures/school.ts qa/playwright.config.ts; do
             cp "comparison-harness/$file" "$file"
           done
           cp comparison-harness/qa/start-stack.ps1 qa/start-stack.ps1
@@ -430,6 +537,7 @@ jobs:
       - run: pwsh -NoProfile -File qa/start-stack.ps1
       - name: Measure real production build over trusted HTTPS and database TLS
         env:
+          QA_PR43_PERFORMANCE: ${{ github.head_ref == 'feat/admin-family-finance-contact-workflows' && '1' || '0' }}
           QA_PERFORMANCE_BASELINE: ${{ matrix.revision == 'baseline' && '1' || '0' }}
           QA_UNIFIED_PROFILE_ACCEPTANCE: ${{ github.head_ref == 'feat/unified-profile-account-management' && matrix.revision == 'candidate' && '1' || '0' }}
         run: node qa/performance/run-production.mjs

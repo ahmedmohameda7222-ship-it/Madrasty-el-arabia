@@ -62,7 +62,7 @@ private data class DateSpan(val from:String="",val to:String=""){
 }
 
 @Composable
-fun AcademicReportScreen(model:IdentityViewModel,persona:Persona,initial:String?,open:(ReportTarget)->Unit,close:()->Unit){
+fun AcademicReportScreen(model:IdentityViewModel,persona:Persona,initial:String?,open:(ReportTarget)->Unit,close:()->Unit,initialYear:String?=null,rememberReport:(String,String)->Unit={_,_->}){
     val language=if(LocalConfiguration.current.locales[0].language=="de")"de" else "ar"
     var version by remember{mutableStateOf(0)}
     val lifecycle=LocalLifecycleOwner.current.lifecycle
@@ -76,45 +76,51 @@ fun AcademicReportScreen(model:IdentityViewModel,persona:Persona,initial:String?
         verticalArrangement=Arrangement.spacedBy(8.dp)){
         TextButton(onClick=close){Text(stringResource(R.string.back))}
         Text(stringResource(R.string.report_title),style=MaterialTheme.typography.headlineMedium)
-        ReportFilters(model,persona,language,initial,version,open){version++}
+        ReportFilters(model,persona,language,initial,version,open,{version++},initialYear,rememberReport)
     }
 }
 
 @Composable
-private fun ReportFilters(model:IdentityViewModel,persona:Persona,language:String,initial:String?,version:Int,open:(ReportTarget)->Unit,refresh:()->Unit){
+private fun ReportFilters(model:IdentityViewModel,persona:Persona,language:String,initial:String?,version:Int,open:(ReportTarget)->Unit,refresh:()->Unit,initialYear:String?,rememberReport:(String,String)->Unit){
     var draft by remember{mutableStateOf(DateSpan())}
     var dates by remember{mutableStateOf<DateSpan?>(null)}
     var pupil by remember(initial){mutableStateOf(initial)}
     val guardian=persona==Persona.Guardian
     val current=if(guardian)LinkedReportChild(model,pupil,version){pupil=it} else pupil
-    if (guardian) {
-        var periodOpen by remember{mutableStateOf(false)}
-        val selected=dates
-        PolishGroup{
-            PolishRow(title=if(language=="de")"Zeitraum" else "الفترة",
-                subtitle=selected?.let{reportDate(it.from,language)+" – "+reportDate(it.to,language)}?:stringResource(R.string.choose),
-                onClick={draft=dates?:DateSpan();periodOpen=true})
-        }
-        if(periodOpen)AlertDialog(
-            onDismissRequest={periodOpen=false},
-            title={Text(if(language=="de")"Zeitraum" else "الفترة")},
-            text={Column(Modifier.verticalScroll(rememberScrollState())){
-                PolishDateField(R.string.history_from,draft.from){draft=draft.copy(from=it)}
-                PolishDateField(R.string.history_to,draft.to){draft=draft.copy(to=it)}
-            }},
-            confirmButton={TextButton(enabled=draft.valid,onClick={dates=draft;periodOpen=false;refresh()}){Text(stringResource(R.string.report_show))}},
-            dismissButton={TextButton(onClick={periodOpen=false}){Text(stringResource(R.string.close))}}
-        )
-    } else {
+    if(guardian){
+        current?.let{child->key(child){GuardianYearReport(model,language,child,version,initialYear.takeIf{initial==child},open,refresh,rememberReport)}}
+        return
+    }else{
         Field(R.string.history_from,draft.from){draft=draft.copy(from=it.take(10))}
         Field(R.string.history_to,draft.to){draft=draft.copy(to=it.take(10))}
-        TextButton(enabled=draft.valid,onClick={dates=draft;refresh()}){
-            Text(stringResource(R.string.report_show_period))
-        }
+        TextButton(enabled=draft.valid,onClick={dates=draft;refresh()}){Text(stringResource(R.string.report_show_period))}
     }
     val period=dates?:return
     if(!guardian)ReportPupilSearch(model,language,period,pupil,version){pupil=it}
     if(current!=null)key(current,period){FilteredReport(model,language,current,period,guardian,version,open,refresh)}
+}
+
+@Composable
+private fun GuardianYearReport(model:IdentityViewModel,language:String,child:String,version:Int,initialYear:String?,open:(ReportTarget)->Unit,refresh:()->Unit,rememberReport:(String,String)->Unit){
+    val years=academicRead("/academics/reports/students/$child/years",version){model.records(it)}
+    AsyncSurface(years){options->
+        if(options.isEmpty()){
+            Text(if(language=="de")"Für dieses Kind ist kein Schuljahr eingetragen." else "لا توجد سنة دراسية مسجلة لهذا الطالب.")
+        }else{
+            var chosen by remember(child){mutableStateOf(initialYear?:options.firstOrNull{it.optBoolean("current")}?.getString("id")?:options.first().getString("id"))}
+            val selection=options.firstOrNull{it.getString("id")==chosen}
+            var expanded by remember{mutableStateOf(false)}
+            fun title(y:JSONObject)=y.getString("startsOn").take(4)+"/"+y.getString("endsExclusive").take(4)
+            PolishGroup{PolishRow(title=if(language=="de")"Schuljahr" else "السنة الدراسية",subtitle=selection?.let(::title)?:stringResource(R.string.choose),onClick={expanded=true})}
+            if(expanded)de.madrasty.app.ui.PolishScopeSheet(options.map{ScopeOption(it.getString("id"),title(it),null)},chosen,{expanded=false},{chosen=it})
+            if(selection!=null){
+                Text((if(language=="de")"Schuljahr " else "السنة الدراسية ")+title(selection),style=MaterialTheme.typography.titleLarge)
+                TextButton(onClick=refresh){Text(stringResource(R.string.report_refresh))}
+                val report=academicRead("/academics/reports/students/$child?yearId=$chosen",version){model.timetableObject(it)}
+                AsyncSurface(report){value->ReportBody(value,language,child){target->rememberReport(child,chosen);open(target)}}
+            }
+        }
+    }
 }
 
 @Composable

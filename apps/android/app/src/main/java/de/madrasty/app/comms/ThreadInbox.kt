@@ -235,7 +235,8 @@ internal fun ThreadScreen(model:IdentityViewModel,id:String,drafts:NativeChatDra
             value.string("inbox")?.let{officeTitles[it]}?.let{
                 if(value.string("contactName")!=null)Text(stringResource(it))
             }
-            if(showContact)ContactProfileDialog(value){showContact=false}
+            if(model.session?.actor?.persona==de.madrasty.app.ui.Persona.Admin)Text(stringResource(if(value.getString("kind")=="office")R.string.chat_sender_shared_hint else R.string.chat_sender_private_hint),style=MaterialTheme.typography.labelSmall)
+            if(showContact)ContactProfileDialog(value,model.session?.actor?.persona==de.madrasty.app.ui.Persona.Admin,openReference){showContact=false}
             val officeCase=value.string("caseId")
             if(value.getJSONArray("references").length()>0||officeCase!=null){
                 TextButton(onClick={showDetails=!showDetails}){Text(stringResource(R.string.conversation_references))}
@@ -253,7 +254,7 @@ internal fun ThreadScreen(model:IdentityViewModel,id:String,drafts:NativeChatDra
 }
 
 @Composable
-private fun ContactProfileDialog(thread:JSONObject,close:()->Unit){
+private fun ContactProfileDialog(thread:JSONObject,staff:Boolean,open:(ReportTarget)->Unit,close:()->Unit){
     val contact=thread.optJSONObject("contact")
     val german=androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language=="de"
     AlertDialog(onDismissRequest=close,title={Text(stringResource(R.string.chat_contact_information))},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -265,6 +266,24 @@ private fun ContactProfileDialog(thread:JSONObject,close:()->Unit){
             if(contexts.length()>0){Text(stringResource(R.string.chat_contact_classes),style=MaterialTheme.typography.titleMedium);for(i in 0 until contexts.length())Text(isolate(contexts.getJSONObject(i).getString(if(german)"nameDe" else "nameAr")))}
             contact.string("workEmail")?.let{Text(stringResource(R.string.chat_contact_email));Text(isolate(it))}
             contact.string("workPhone")?.let{Text(stringResource(R.string.chat_contact_phone));Text(isolate(it))}
+            if(staff){
+                contact.string("contactEmail")?.let{Text(stringResource(R.string.chat_contact_email_personal));Text(isolate(it))}
+                contact.string("contactPhone")?.let{Text(stringResource(R.string.chat_contact_phone_personal));Text(isolate(it))}
+            }
+            contact.optJSONArray("children")?.let{children->
+                if(children.length()>0)Text(stringResource(R.string.chat_contact_children),style=MaterialTheme.typography.titleMedium)
+                for(i in 0 until children.length()){
+                    val child=children.getJSONObject(i)
+                    if(staff)TextButton(onClick={close();open(ReportTarget("student",child.getString("id"),null))}){Text(isolate(child.getString("displayName")))}
+                    else Text(isolate(child.getString("displayName")))
+                    Text(isolate(child.getString("studentNumber"))+" · "+(child.string(if(german)"classNameDe" else "classNameAr")?:stringResource(if(child.optString("enrollmentState")=="inactive")R.string.family_finance_inactive else R.string.family_finance_unenrolled)))
+                    Text(stringResource(when(child.optString("relationship")){"father"->R.string.chat_relation_father;"mother"->R.string.chat_relation_mother;"legal"->R.string.chat_relation_legal;"other"->R.string.chat_relation_other;else->R.string.chat_relation_unknown}))
+                }
+            }
+            if(staff)contact.optJSONArray("families")?.let{families->
+                if(families.length()>0)Text(stringResource(R.string.chat_contact_families),style=MaterialTheme.typography.titleMedium)
+                for(i in 0 until families.length()){val family=families.getJSONObject(i);TextButton(onClick={close();open(ReportTarget("family",family.getString("id"),null))}){Text(isolate(family.getString("displayName")))}}
+            }
         }
     }},confirmButton={TextButton(onClick=close){Text(stringResource(R.string.close))}})
 }

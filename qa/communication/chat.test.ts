@@ -109,9 +109,10 @@ test("a guardian and teacher exchange one private message, read and react withou
 test("first message opens a direct conversation atomically and retries do not duplicate it",async()=>{
   const school=schoolFixtures();
   try{
+    await setUpCalendar(school,await school.bearer("admin","admin"));
     const token=await school.bearer("guardian-de","guardian");
     const contacts=(await fixtureApi(school,"/directory?view=all&limit=100",{token})).payload.data;
-    const otherContact=contacts.find((entry:{role:string;target:{kind:string}})=>entry.role==="guardian"&&entry.target.kind==="person");
+    const otherContact=contacts.find((entry:{role:string;target:{kind:string}})=>entry.role==="teacher"&&entry.target.kind==="person");
     assert.ok(otherContact);
     const lookup=async()=> (await fixtureApi(school,`/directory/${otherContact.id}`,{token})).payload.data;
     const before=await lookup();
@@ -139,9 +140,9 @@ test("chat pin and mute are private to the actor and pinned ordering survives pa
     await setUpCalendar(school,admin);
     const token=await school.bearer("guardian-de","guardian");
     const teacher=await school.bearer("teacher","teacher");
-    const contacts=(await fixtureApi(school,"/directory?view=all&limit=100",{token})).payload.data;
+    const contacts=(await fixtureApi(school,"/directory?limit=100",{token})).payload.data;
     const target=contacts.find((c:{displayName:string})=>c.displayName==="يوسف عبد الرحمن محمود").target;
-    const other=contacts.find((c:{role:string;target:{kind:string}})=>c.role==="guardian"&&c.target.kind==="person").target;
+    const other=contacts.find((c:{role:string;target:{kind:string}})=>c.role==="office"&&c.target.kind==="office").target;
     const open=async(target:unknown)=>{const id=randomUUID();return (await fixtureApi(school,"/threads",{token,persona:"guardian",method:"POST",key:id,body:{target,firstMessage:{clientMessageId:id,body:"QA pin "+id}}})).payload.data.threadId as string;};
     const pinned=await open(target),recent=await open(other),path="/threads/"+pinned;
     const patch=async(body:unknown)=>(await fixtureApi(school,path+"/state",{token,persona:"guardian",method:"PATCH",body})).payload.data;

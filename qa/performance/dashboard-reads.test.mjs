@@ -17,9 +17,11 @@ test("shared read hooks opt into in-flight deduplication only for initial reads"
   for (const [file, counter] of [["features/school/timetable/shared.tsx","attempt"],["features/academics/shared.tsx","retry"]]) {
     const code = source(file);
     assert.match(code, new RegExp("refresh===0&&"+counter+"===0"));
-    assert.match(code, /requestInitialRead\(scope,path,schema,persona,abort\.signal\)/);
+    assert.match(code, /requestScopedRead\(scope,path,schema,persona,abort\.signal,refresh===0&&/);
   }
-  assert.match(source("api/client.ts"), /readFlights\.invalidate\(\)/);
+  const client=source("api/client.ts");
+  assert.match(client, /readFlights\.invalidate\(\)/);
+  assert.match(client,/return initial\s*\? requestInitialRead\(scope,path,schema,persona,signal\)\s*:\s*requestApi\(path,schema,\{signal,headers:\{"X-School-Persona":persona\}\}\)/);
 });
 
 test("identical reads share one network operation and completed results are never cached", async () => {

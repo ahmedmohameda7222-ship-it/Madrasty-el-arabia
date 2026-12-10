@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
-  childSummarySchema, teachingViewSchema, timetableWeekSchema, workQueuesSchema, type Locale, type TimetableWeek,
+  childSummarySchema, teachingViewSchema, timetableTodaySchema, type Locale,
 } from "@madrasty/contracts";
 import { useAccountScope, useGuardianSelection } from "@/ui/AccountScope";
 import { AsyncSurface } from "@/ui/AsyncSurface";
@@ -13,6 +13,7 @@ import { HomeUpdates } from "../comms/HomeUpdates";
 import { NotificationOnboarding } from "../comms/NotificationCenter";
 import { Icon } from "@/ui/Icon";
 import { AdminWork } from "./WorkQueues";
+import { collectChildPages } from "./child-list";
 import { minutes, TimetableRead, useTimetableRead } from "./timetable/shared";
 
 const copy={
@@ -27,10 +28,10 @@ const copy={
 } as const;
 const myTeaching=teachingViewSchema.array(), myChildren=childSummarySchema.array();
 
-export function SchoolHome({locale,asOf}:{locale:Locale;asOf?:string}){
+export function SchoolHome({locale,asOf,showTeacherTools=false}:{locale:Locale;asOf?:string;showTeacherTools?:boolean}){
   const {persona}=useAccountScope();
   return <><NotificationOnboarding locale={locale}/>{persona==="admin"?<AdminWork locale={locale} initialDay={asOf}/>:
-    persona==="teacher"?<TeacherHome locale={locale}/>:<GuardianHome locale={locale}/>}</>;
+    persona==="teacher"?<TeacherHome locale={locale} showTeacherTools={showTeacherTools}/>:<GuardianHome locale={locale}/>}</>;
 }
 
 function useHomeRefresh(){
@@ -43,11 +44,12 @@ function useHomeRefresh(){
   return refresh;
 }
 
-function TeacherHome({locale}:{locale:Locale}){
+function TeacherHome({locale,showTeacherTools}:{locale:Locale;showTeacherTools:boolean}){
   const text=copy[locale], refresh=useHomeRefresh(), base=`/${locale}/school`;
   const assignments=useTimetableRead("/me/teaching",myTeaching,refresh);
 
   return <>
+    {showTeacherTools&&<Link className="plain-button" href={base+"/more"}>{locale==="ar"?"أدوات المعلم":"Lehrkraft-Werkzeuge"}</Link>}
     <TodayLessons locale={locale} refresh={refresh} attendanceClasses={assignments.value?.data
       ?.filter(item=>item.kind==="primary").map(item=>item.classId) ?? []} />
     <TimetableRead locale={locale} result={assignments}>{(rows)=><section className="auth-card teacher-home-section">
@@ -69,7 +71,7 @@ function TeacherHome({locale}:{locale:Locale}){
 function GuardianHome({locale}:{locale:Locale}){
   const text=copy[locale],refresh=useHomeRefresh(),base=`/${locale}/school`;
   const { ready, childId, rememberChild } = useGuardianSelection();
-  const children=useTimetableRead("/me/children?limit=100",myChildren,refresh);
+  const children=useTimetableRead("/me/children?limit=100",myChildren,refresh,collectChildPages);
   const authorized = children.value?.error ? undefined : children.value?.data;
   const selected = authorized?.find(row => row.id === childId) ?? authorized?.[0];
   useEffect(() => {
@@ -93,18 +95,11 @@ function GuardianHome({locale}:{locale:Locale}){
 }
 
 function TodayLessons({locale,refresh,child,attendanceClasses}:{locale:Locale;refresh:number;child?:string;attendanceClasses?:string[]}){
-  const date=useTimetableRead("/school/work-queues",workQueuesSchema,refresh);
-  const today=date.value?.data?.today;
-  return <TimetableRead locale={locale} result={date}>{()=>{
-    if(!today)return <p>{locale==="ar"?"هيظهر الجدول بعد ما إدارة المدرسة تكمّل الإعدادات.":"Der Stundenplan erscheint nach der Schuleinrichtung."}</p>;
-    return <DaySchedule locale={locale} day={today} child={child} refresh={refresh} attendanceClasses={attendanceClasses}/>;
-  }}</TimetableRead>;
-}
-
-function DaySchedule({locale,day,child,refresh,attendanceClasses}:{locale:Locale;day:string;child?:string;refresh:number;attendanceClasses?:string[]}){
   const text=copy[locale], suffix=child?`?child=${child}`:"";
-  const result=useTimetableRead(`/school/timetable?weekOf=${day}${child?`&childId=${child}`:""}`,timetableWeekSchema,refresh);
-  return <TimetableRead locale={locale} result={result}>{(week:TimetableWeek)=>{
+  const result=useTimetableRead(`/school/timetable?view=today${child?`&childId=${child}`:""}`,timetableTodaySchema,refresh);
+  return <TimetableRead locale={locale} result={result}>{(week)=>{
+    const day=week.date;
+    if(!day||!week.timezone)return <p>{locale==="ar"?"هيظهر الجدول بعد ما إدارة المدرسة تكمّل الإعدادات.":"Der Stundenplan erscheint nach der Schuleinrichtung."}</p>;
     const lessons=week.slots.filter((row)=>row.date===day&&row.teaching).sort((a,b)=>a.start-b.start);
     const time = new Intl.DateTimeFormat("en-GB",{timeZone:week.timezone,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date());
     const [hours, minute] = time.split(":").map(Number);

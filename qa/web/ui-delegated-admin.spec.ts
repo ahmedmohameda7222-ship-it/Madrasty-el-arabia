@@ -8,9 +8,9 @@ import {localOrigin} from "../support/target";
 // Inspect the visible menu, execute an authorized journey, and probe denied APIs
 // with real resource identifiers. No writes or capabilities are granted by the test.
 const roles=[
-  {principal:"office",students:true,finance:false,supervision:false,route:"/school/more/assignments",heading:"Lehrkraft hinzufügen"},
-  {principal:"finance",students:false,finance:true,supervision:false,route:"/school/more/invoices",heading:"Rechnungen"},
-  {principal:"supervisor",students:false,finance:false,supervision:true,route:"/school/more/oversight",heading:"Klassen"},
+  {principal:"office",students:true,finance:true,supervision:true,route:"/school/more/assignments",heading:"Lehrkräfte und Verwaltung"},
+  {principal:"finance",students:true,finance:true,supervision:true,route:"/school/more/invoices",heading:"Familienrechnungen"},
+  {principal:"supervisor",students:true,finance:true,supervision:true,route:"/school/more/oversight",heading:"Klassen"},
   {principal:"admin-two",students:true,finance:true,supervision:true,route:"/school/more/oversight",heading:"Klassen"},
 ] as const;
 
@@ -34,7 +34,7 @@ for(const role of roles){
       await expect(nav).toHaveCount(role.students?5:4);
       await expect(page.locator('.school-nav > a[href="/de/school/students"]')).toHaveCount(role.students?1:0);
       // The existing management page is Hauptadmin-only, even for an
-      // additional access administrator whose API may allow grant reads.
+      // former access administrator: R8 removes non-root grant access.
       await expect(page.locator('.more-index a[href="/de/staff/access"]')).toHaveCount(0);
       await expect(page.locator('.more-index a[href="/de/school/more/invoices"]')).toHaveCount(role.finance?1:0);
       await expect(page.locator('.more-index a[href="/de/school/more/oversight"]')).toHaveCount(role.supervision?1:0);
@@ -44,10 +44,11 @@ for(const role of roles){
       await expect(group).toHaveCount(1);
       await expect(allowedLink).toBeVisible();
       await allowedLink.click();
-      await expect(page).toHaveURL("/de"+role.route,{timeout:30_000});
-      await expect(page.getByRole("heading",{name:role.heading,exact:true,level:1})).toBeVisible();
-      if(role.supervision)await expect(page.getByRole("button",{name:new RegExp(apple.code)})).toBeVisible();
-      if(role.finance&&role.route.endsWith("invoices"))await expect(page.getByText("Keine Rechnungen für diese Auswahl.",{exact:true})).toBeVisible();
+      await expect(page).toHaveURL(url=>url.pathname==="/de"+role.route,{timeout:30_000});
+      await expect(page.getByRole("heading",{name:role.heading,exact:true,level:1})).toBeVisible({timeout:30000});
+      if(role.route.endsWith("assignments"))await expect(page.getByRole("button",{name:"Lehrkraft hinzufügen",exact:true})).toBeVisible();
+      if(role.route.endsWith("oversight"))await expect(page.getByRole("button",{name:new RegExp(apple.code)})).toBeVisible();
+      if(role.finance&&role.route.endsWith("invoices"))await expect(page.getByRole("searchbox")).toBeVisible();
       const options={token,persona:"admin" as const};
       // Native clients use the same bearer-authenticated capability response.
       // Keep the old data array and prove the root-only flag is independent.
@@ -57,7 +58,8 @@ for(const role of roles){
       const delegatedAccess=(await fixtureApi(school,"/auth/capabilities",options)).payload;
       expect(Array.isArray(delegatedAccess.data)).toBe(true);
       expect(delegatedAccess.meta.mayManageStaffAccess).toBe(false);
-      if(role.principal==="admin-two")expect(delegatedAccess.data).toContain("access.manage");
+      expect(delegatedAccess.data).not.toContain("access.manage");
+      expect([...delegatedAccess.data].sort()).toEqual(rootAccess.data.filter((key:string)=>key!=="access.manage").sort());
       for(const check of [
         {path:"/school/students?limit=100",allowed:role.students},
         {path:"/finance/invoices?limit=25",allowed:role.finance},

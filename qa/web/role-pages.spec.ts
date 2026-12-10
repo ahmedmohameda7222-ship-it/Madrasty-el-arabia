@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { schoolFixtures } from "../fixtures/school";
+import { randomUUID } from "node:crypto";
+import { fixtureApi } from "../support/api";
 import { fixtureEmail, localOrigin } from "../support/target";
 
 for (const viewport of [
@@ -59,15 +61,15 @@ test("the desktop administrator can reach calendar and finances from the adminis
     }finally{releaseScripts();}
     expect((await hydratedRead).status()).toBe(200);
     await expect(invoices).toBeVisible();
-    const invoiceRead=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/finance/invoices"&&response.request().method()==="GET");
+    const invoiceRead=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/finance/families"&&response.request().method()==="GET");
     await invoices.click();
-    await expect(page).toHaveURL(/\/de\/school\/more\/invoices$/);
+    await expect(page).toHaveURL(/\/de\/school\/more\/invoices(?:\?|$)/);
     expect((await invoiceRead).status()).toBe(200);
-    await expect(page.getByRole("heading",{name:"Rechnungen",exact:true})).toBeVisible();
+    await expect(page.getByRole("heading",{name:"Familienrechnungen",exact:true})).toBeVisible();
     const nav=page.locator(".school-nav");
     await nav.locator('a[href="/de/school/home"]').click();
     await expect(page).toHaveURL("/de/school/home");
-    const more=nav.getByRole("link",{name:"Mehr",exact:true});
+    const more=nav.getByRole("link",{name:"Admin",exact:true});
     await expect(more).toHaveAttribute("href","/de/school/more");
     await more.click();
     await expect(page).toHaveURL("/de/school/more");
@@ -149,5 +151,79 @@ test("role switch cancellation preserves the current session; confirmation switc
     await expect(page).toHaveURL("/de/school/home",{timeout:20_000});
     await expect(page.locator('.school-nav > a[href*="/school/attendance"]')).toBeVisible();
     expect(requests).toBe(1);
+  }finally{await school.close();}
+});
+
+test("promoted teacher uses five tabs and returns to the teaching tools",async({page,context})=>{
+  test.setTimeout(150_000);
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    const root=await school.bearer("admin","admin"), teacher=await school.bearer("teacher","teacher");
+    const rows=(await fixtureApi(school,"/staff/admin-candidates?q="+encodeURIComponent(fixtureEmail(school.run,"teacher")),{token:root,persona:"admin"})).payload.data;
+    expect(rows).toHaveLength(1);
+    const candidate=rows[0];
+    const path="/staff/"+candidate.accountId+"/admin-membership";
+    const grant=(await fixtureApi(school,path,{token:root,persona:"admin",method:"PATCH",key:randomUUID(),body:{enabled:true,revision:candidate.revision}})).payload.data;
+    try{
+      await page.setViewportSize({width:320,height:820});
+      await context.addCookies([{name:"madrasty-session",value:teacher,url:localOrigin,httpOnly:true,sameSite:"Lax"},{name:"madrasty-csrf",value:"a".repeat(64),url:localOrigin,sameSite:"Lax"}]);
+      await page.goto("/de/school/home");
+      const nav=page.locator(".school-nav");
+      await expect(nav.getByRole("button",{name:"Admin",exact:true})).toBeVisible();
+      await expect(nav.locator(":scope > a, :scope > button")).toHaveCount(5);
+      await expect(nav.getByRole("link",{name:"Mehr",exact:true})).toHaveCount(0);
+      await page.getByRole("link",{name:"Lehrkraft-Werkzeuge",exact:true}).click();
+      await expect(page).toHaveURL(/\/de\/school\/more$/);
+      await expect(page.getByRole("heading",{name:"Mehr",exact:true})).toBeVisible();
+      page.once("dialog",dialog=>dialog.dismiss());
+      await nav.getByRole("button",{name:"Admin",exact:true}).click();
+      await expect(page).toHaveURL(/\/de\/school\/more$/);
+      page.once("dialog",dialog=>dialog.accept());
+      await nav.getByRole("button",{name:"Admin",exact:true}).click();
+      await expect(page).toHaveURL(/\/de\/account\/security$/,{timeout:30000});
+      // Existing isolated fixture completes provider MFA. The separate real
+      // browser enrollment test retains responsibility for QR/challenge UX.
+      const elevated=await school.bearer("teacher","admin");
+      const active=(await fixtureApi(school,"/auth/session",{token:elevated})).payload.data;
+      if(active.activePersona!=="teacher")await fixtureApi(school,"/auth/persona",{token:elevated,persona:active.activePersona,method:"POST",body:{persona:"teacher"}});
+      await context.addCookies([{name:"madrasty-session",value:elevated,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+      await page.goto("/de/school/more");
+      page.once("dialog",dialog=>dialog.accept());
+      await nav.getByRole("button",{name:"Admin",exact:true}).click();
+      await expect(page).toHaveURL(/\/de\/school\/home$/,{timeout:30000});
+      await expect(nav.getByRole("link",{name:"Admin",exact:true})).toBeVisible();
+      await expect(nav.locator('a[href*="/school/students"]')).toBeVisible();
+      expect(await page.locator(".school-shell").getAttribute("data-persona")).toBe("admin");
+      await nav.getByRole("link",{name:"Admin",exact:true}).click();
+      await expect(page).toHaveURL(/\/de\/school\/more$/);
+      page.once("dialog",dialog=>dialog.accept());
+      // Observe the actual parsed response in the document before the app replaces
+      // that document. This does not intercept, replay or mock the request.
+      let returnedPersona: unknown;
+      await page.exposeFunction("__qaCapturePersonaReturn",(persona:unknown)=>{returnedPersona=persona;});
+      await page.evaluate(()=>{
+        const original=Response.prototype.json;
+        Response.prototype.json=async function(){
+          const body=await original.call(this);
+          if(this.url&&new URL(this.url).origin===location.origin&&new URL(this.url).pathname==="/api/v1/auth/persona")
+            await (window as Window & {__qaCapturePersonaReturn:(value:unknown)=>Promise<void>}).__qaCapturePersonaReturn(body?.data?.activePersona);
+          return body;
+        };
+      });
+      const returned=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/auth/persona"&&response.request().method()==="POST",{timeout:10_000});
+      await nav.getByRole("button",{name:"Lehrer",exact:true}).click();
+      const returnResponse=await returned;
+      expect(returnResponse.status()).toBe(200);
+      await expect.poll(()=>returnedPersona).toBe("teacher");
+      expect((await fixtureApi(school,"/auth/session",{token:elevated})).payload.data.activePersona).toBe("teacher");
+      await expect(page).toHaveURL(/\/de\/school\/more$/,{timeout:30000});
+      await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","teacher");
+      await expect(nav.locator('a[href*="/school/attendance"]')).toBeVisible();
+      await expect(nav.locator(":scope > a, :scope > button")).toHaveCount(5);
+      await expect(page.getByRole("heading",{name:"Mehr",exact:true})).toBeVisible();
+    }finally{
+      await fixtureApi(school,path,{token:root,persona:"admin",method:"PATCH",key:randomUUID(),body:{enabled:false,revision:grant.revision}});
+    }
   }finally{await school.close();}
 });

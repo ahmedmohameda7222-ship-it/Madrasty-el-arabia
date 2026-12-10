@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
-type Span = "auth" | "db";
+type Span = "auth" | "db" | "db_acquire" | "db_setup" | "db_actor" | "db_business";
 type Metric = { duration: number; calls: number };
 const requestMetrics = new AsyncLocalStorage<Map<Span, Metric>>();
 
@@ -19,6 +19,15 @@ export function withRequestTiming<T>(work: (finish: () => string) => T): T {
 
 /** Aggregate durations only; no request payload, route parameters or credentials.
  * Auth can include DB time; concurrent DB spans may overlap wall-clock time. */
+export function recordDuration(name: Span, duration: number) {
+  const metrics=requestMetrics.getStore();
+  if(!metrics)return;
+  const metric=metrics.get(name)??{duration:0,calls:0};
+  metric.duration+=duration;
+  metric.calls++;
+  metrics.set(name,metric);
+}
+
 export async function measure<T>(name: Span, work: () => Promise<T>): Promise<T> {
   const metrics = requestMetrics.getStore();
   if (!metrics) return work();
@@ -26,9 +35,6 @@ export async function measure<T>(name: Span, work: () => Promise<T>): Promise<T>
   try {
     return await work();
   } finally {
-    const metric = metrics.get(name) ?? { duration: 0, calls: 0 };
-    metric.duration += performance.now() - started;
-    metric.calls++;
-    metrics.set(name, metric);
+    recordDuration(name,performance.now()-started);
   }
 }

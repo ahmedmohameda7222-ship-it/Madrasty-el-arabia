@@ -22,13 +22,15 @@ import {TransferDetails} from "./TransferDetails";
 import {receiptCopy} from "./receipt-ui";
 
 const rows=invoiceSummary.array();
-export function InvoiceDetails({locale,invoice,student:initialStudent,period,canPost,canIssue=false,staff=true,initialState,initialQuery=""}:{locale:Locale;staff?:boolean;invoice?:string;student?:string;period?:string;canPost:boolean;canIssue?:boolean;initialState?:string;initialQuery?:string}){
+export function InvoiceDetails({locale,invoice,student:initialStudent,period,canPost,canIssue=false,staff=true,initialState,initialQuery="",family}:{locale:Locale;staff?:boolean;invoice?:string;student?:string;period?:string;canPost:boolean;canIssue?:boolean;initialState?:string;initialQuery?:string;family?:string}){
   const text=billingCopy[locale],root=`/${locale}/school/more/invoices`;
   const [month,setMonth]=useState(period??""),[state,setState]=useState<string>(initialState==="open"||invoiceState.safeParse(initialState).success?initialState??"":""),[query,setQuery]=useState(initialQuery.slice(0,100)),[search,setSearch]=useState(initialQuery.slice(0,100));
   const [student,setStudent]=useState(initialStudent);
   const valid=billingMonth.safeParse(month),filter=invoiceState.safeParse(state);
   const route=useSearchParams();
   const params=new URLSearchParams();
+  if(staff&&family)params.set("family",family);
+  if(staff&&route.get("view")==="all")params.set("view","all");
   const returnChild=route.get("returnChild");if(returnChild)params.set("returnChild",returnChild);
   if(route.get("returnFamily")==="1")params.set("returnFamily","1");
   if(invoice&&route.get("returnFinanceOverview")==="1")params.set("returnFinanceOverview","1");
@@ -36,6 +38,7 @@ export function InvoiceDetails({locale,invoice,student:initialStudent,period,can
   if(state==="open"||filter.success)params.set("state",state);
   if(student)params.set("student",student);
   if(staff&&query.trim())params.set("q",query.trim());
+  else if(staff&&invoice&&family&&route.get("q"))params.set("q",route.get("q")!);
   const context=params.toString(),listHref=root+(context?"?"+context:""),suffix=context?"&"+context:"";
   useEffect(()=>{
     if(invoice||!staff)return;
@@ -52,14 +55,14 @@ export function InvoiceDetails({locale,invoice,student:initialStudent,period,can
 
   const [revision,setRevision]=useState(0);
   const details=useTimetableRead(invoice?`/finance/invoices/${invoice}`:null,invoiceDetail,revision);
-  const list=useAcademicPage(invoice?null:`/finance/invoices?limit=25${valid.success?"&period="+valid.data:""}${student?"&studentId="+student:""}${state==="open"?"&state=open":filter.success?"&state="+filter.data:""}${query?"&q="+encodeURIComponent(query):""}`,rows,0);
+  const list=useAcademicPage(invoice?null:`/finance/invoices?limit=25${valid.success?"&period="+valid.data:""}${student?"&studentId="+student:""}${staff&&family?"&familyId="+family:""}${state==="open"?"&state=open":filter.success?"&state="+filter.data:""}${query?"&q="+encodeURIComponent(query):""}`,rows,0);
   return <section className={`${css.workspace} auth-form`} data-finance-audience={staff ? undefined : "guardian"}>
     <h1>{!staff?(invoice?(locale==="ar"?"تفاصيل الفاتورة":"Rechnungsdetails"):(locale==="ar"?"الرسوم والمدفوعات":"Finanzen")):text.invoices}</h1>
     {!staff&&!invoice&&<ParentFinanceTabs locale={locale} section="invoices" student={student} period={valid.data}/>}
     {invoice?<>{staff&&<Link className="plain-button" href={listHref}>{text.back}</Link>}
       <TimetableRead locale={locale} result={details}>{(item)=><div className={css.invoiceDetail}>
         {!staff?<GuardianInvoiceDocument locale={locale} item={item}/>:<>
-        <p className={css.secondary}>{text[item.kind]} · <bdi>{financeDate(item.period,locale,"month")}</bdi></p>
+        <p className={css.secondary}>{item.pricingSource==="custom_monthly"?(locale==="ar"?"رسوم شهرية بمبلغ مخصص":"Individuelle Monatsgebühr"):text[item.kind]} · <bdi>{financeDate(item.period,locale,"month")}</bdi></p>
         <div className={css.invoiceBalance}>
           <small>{text.balance}</small>
           <strong><bdi dir="ltr">{financeAmount(item.balanceMinor,item.currency,locale)}</bdi></strong>
@@ -96,6 +99,7 @@ export function InvoiceDetails({locale,invoice,student:initialStudent,period,can
       </div>}</TimetableRead>
     </>:<>
       {canIssue&&<Link className="primary-button" href={`/${locale}/school/more/issue-invoices${valid.success?"?period="+valid.data:""}`}>{locale==="ar"?"+ إنشاء فاتورة":"+ Rechnung erstellen"}</Link>}
+      {canIssue&&<Link className="plain-button" href={`/${locale}/school/more/fee-settings#automatic-invoices`}>{locale==="ar"?"الفواتير الشهرية التلقائية":"Automatische Monatsrechnungen"}</Link>}
       {staff&&<form className={css.search} onSubmit={e=>{e.preventDefault();setQuery(search.trim());}}>
         <label><span className={css.searchLabel}>{text.search}</span><input type="search" value={search} maxLength={100} onChange={e=>setSearch(e.target.value)}/></label>
         <button className="plain-button" type="submit">{text.find}</button>

@@ -48,6 +48,8 @@ export function schoolFixtures() {
       method, headers: {
         apikey: admin ? service : anon, authorization: `Bearer ${token}`, "content-type": "application/json",
       }, body: body === undefined ? undefined : JSON.stringify(body), redirect: "error", signal: AbortSignal.timeout(12_000),
+    }).catch((cause:unknown)=>{
+      throw new Error(`Local Auth transport failed: ${method} ${path.split("?")[0]}`,{cause});
     });
     if (!response.ok) {
       const result = await response.json().catch(() => ({})) as { error_code?: string; code?: string };
@@ -115,13 +117,28 @@ export function schoolFixtures() {
         factor = { id: entry.id, secret: entry.totp.secret };
         await writeFile(setupKey, JSON.stringify(factor), { flag: "wx", mode: 0o600 });
       }
-      const challenge = await auth<{ id: string }>(`/factors/${factor.id}/challenge`, "POST", {}, tokens.access_token);
-      tokens = await auth<Token>(`/factors/${factor.id}/verify`, "POST", {
-        challenge_id: challenge.id, code: totp(factor.secret),
-      }, tokens.access_token);
+      async function completeMfa(){
+        const challenge=await auth<{id:string}>(`/factors/${factor.id}/challenge`,"POST",{},tokens.access_token);
+        return auth<Token>(`/factors/${factor.id}/verify`,"POST",{
+          challenge_id:challenge.id,code:totp(factor.secret),
+        },tokens.access_token);
+      }
+      try{
+        tokens=await completeMfa();
+      }catch(error){
+        // Bounded retry only for observed provider transport/session failures in
+        // disposable localhost QA. Never bypass challenge/verify or retry an
+        // invalid code, insufficient assurance, or application denial.
+        if(performanceProduction||!(error instanceof Error)||
+          !/returned (403 \(session_not_found\)|500 \(unexpected_failure\))$/.test(error.message))throw error;
+        tokens=await auth<Token>("/token?grant_type=password","POST",{email:fixtureEmail(id,principal),password});
+        tokens=await completeMfa();
+      }
     }
     const bound = await fetch(`${target.origin}/api/v1/auth/session`, {
       headers: { authorization: `Bearer ${tokens.access_token}` }, redirect: "error", signal: AbortSignal.timeout(45_000),
+    }).catch((cause:unknown)=>{
+      throw new Error(`Fixture session transport failed: GET /api/v1/auth/session (${principal})`,{cause});
     });
     if (!bound.ok) throw new Error(`Local app rejected fixture session ${principal} (${bound.status})`);
     return tokens.access_token;
@@ -181,6 +198,18 @@ export function schoolFixtures() {
       else await auth(`/admin/users/${user.id}`,"DELETE",undefined,service,true);
       throw error;
     }
+  }
+
+  // The actual browser enrollment journey also creates an Auth factor. Keep
+  // its confirmed secret in the same private ignored synthetic fixture file,
+  // rather than attempting a second enrollment from AAL1 later.
+  async function rememberLocalMfa(principal:Principal,factor:{id:string;secret:string}){
+    if(performanceProduction)throw new Error("Browser enrollment persistence is local-only");
+    assert.ok(principals.includes(principal as typeof principals[number]));
+    assert.match(factor.id,/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+    assert.match(factor.secret,/^[A-Z2-7]+$/);
+    const setupKey=new URL(`../.env.totp-${run}-${principal}`,import.meta.url);
+    await writeFile(setupKey,JSON.stringify(factor),{flag:"wx",mode:0o600});
   }
 
   async function localMfa(principal: Principal) {
@@ -291,7 +320,7 @@ export function schoolFixtures() {
     const [row]=await sql<{evidence:Record<string,unknown>}[]>`select qa.probe_device_lifecycle(${run},${session(first)}::uuid,${session(second)}::uuid) as evidence`;
     return row.evidence;
   }
-  return { origin: target.origin, run, collisionRun, references, seed, seedNotificationGuardian, purgeUnused, bearer, localMfa, expireSession, seedHistoricalBillingStart, unlinkedGuardian, unassuredAdmin, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout, probeConcurrentClaims, probeDeviceLifecycle,
+  return { origin: target.origin, run, collisionRun, references, seed, seedNotificationGuardian, purgeUnused, bearer, localMfa, rememberLocalMfa, expireSession, seedHistoricalBillingStart, unlinkedGuardian, unassuredAdmin, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout, probeConcurrentClaims, probeDeviceLifecycle,
     close: () => sql.end() };
 }
 

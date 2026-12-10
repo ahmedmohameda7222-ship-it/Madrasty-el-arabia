@@ -35,7 +35,7 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
    const header=page.locator(".school-header");
    const profile=header.getByRole("link",{name:"Profil",exact:true});
    await expect(profile).toHaveCount(1);
-   await expect(header.getByRole("button",{name:"App-Einstellungen",exact:true})).toHaveCount(0);
+   await expect(header.getByRole("link",{name:"App-Einstellungen",exact:true})).toHaveAttribute("href", /\/account\/preferences\?returnTo=/);
    const target=new URL((await profile.getAttribute("href"))!,localOrigin);
    expect(target.pathname).toBe("/de/account/profile");
    expect(target.searchParams.get("returnTo")).toBe("/de/school/home");

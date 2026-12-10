@@ -13,7 +13,6 @@ returns uuid language plpgsql security definer set search_path = pg_catalog
 as $$
 declare
   account uuid;
-  capabilities text[];
 begin
   if run !~ '^qa-[0-9a-f]{32}$' or not exists (
     select 1 from auth.users u where u.id = subject
@@ -53,7 +52,7 @@ begin
         end, run || '.' || name || '@madrasty.invalid',
         case when name = 'guardian-ar' then 'ar' else 'de' end);
   end if;
-  if name in ('admin', 'admin-two') then
+  if name = 'admin' and not exists(select 1 from app.initial_admin) then
     insert into app.access_administrator (account_id) values (account);
   end if;
   -- The disposable first synthetic Admin acts as the original Hauptadmin.
@@ -62,19 +61,7 @@ begin
     insert into app.initial_admin(singleton,submitted_email,account_id,provider_subject,activated_at)
       values (true,'madrastyelarabia@hotmail.com',account,subject,now());
   end if;
-  capabilities := case name
-    when 'admin' then array['bank.configure']
-    when 'office' then array['students.manage', 'staff.invite']
-    when 'finance' then array['finance.read', 'finance.issue', 'finance.post', 'finance.export']
-    when 'supervisor' then array['attendance.supervise', 'academics.supervise']
-    else '{}'::text[]
-  end;
-  insert into app.capability_grant (account_id, capability, valid_from)
-    select account, capability, now() from unnest(capabilities) assigned(capability);
-  if name in ('office', 'finance') then
-    insert into app.inbox_grant (account_id, inbox, valid_from)
-    values (account, case when name = 'office' then 'student_affairs' else 'accounts' end, now());
-  end if;
+  -- Admin operational grants and inboxes are synchronized by the migration.
   return account;
 end;
 $$;
@@ -557,3 +544,25 @@ end
 $$;
 revoke all on function qa.concurrent_claim_fixture(text,uuid),qa.lock_other_claim_fixture_jobs(text,uuid) from public;
 grant execute on function qa.concurrent_claim_fixture(text,uuid),qa.lock_other_claim_fixture_jobs(text,uuid) to madrasty_qa_fixture;
+
+-- Pure schedule acceptance on the dedicated local database. No invoice or account
+-- mutations, no transport, and no caller-supplied clock or SQL.
+create or replace function qa.automatic_invoice_schedule_probe()
+returns jsonb language sql stable security definer set search_path=pg_catalog
+as $$
+  select jsonb_build_object(
+    'commonFebruary',to_char(app.automatic_invoice_issue_at('2027-02-01',31,'09:00','Europe/Berlin') at time zone 'UTC','YYYY-MM-DD HH24:MI'),
+    'leapFebruary',to_char(app.automatic_invoice_issue_at('2028-02-01',31,'09:00','Europe/Berlin') at time zone 'UTC','YYYY-MM-DD HH24:MI'),
+    'april',to_char(app.automatic_invoice_issue_at('2027-04-01',31,'09:00','Europe/Berlin') at time zone 'UTC','YYYY-MM-DD HH24:MI'),
+    'springDST',to_char(app.automatic_invoice_issue_at('2027-03-01',28,'02:30','Europe/Berlin') at time zone 'UTC','YYYY-MM-DD HH24:MI'),
+    'autumnDST',to_char(app.automatic_invoice_issue_at('2027-10-01',31,'02:30','Europe/Berlin') at time zone 'UTC','YYYY-MM-DD HH24:MI'),
+    'dueRollover',app.automatic_invoice_due_date('2027-01-01',20,10)::text,
+    'dueClamp',app.automatic_invoice_due_date('2027-02-01',31,31)::text,
+    'before',timestamptz '2027-02-28 07:59:59+00'>=app.automatic_invoice_issue_at('2027-02-01',31,'09:00','Europe/Berlin'),
+    'at',timestamptz '2027-02-28 08:00:00+00'>=app.automatic_invoice_issue_at('2027-02-01',31,'09:00','Europe/Berlin'),
+    'runtimeWorkerExecute',has_function_privilege('app_runtime','app.issue_automatic_monthly_fees(integer)','execute'),
+    'workerExecute',has_function_privilege('app_delivery_worker','app.issue_automatic_monthly_fees(integer)','execute')
+  )
+$$;
+revoke all on function qa.automatic_invoice_schedule_probe() from public,anon,authenticated,service_role,app_runtime,app_delivery_worker;
+grant execute on function qa.automatic_invoice_schedule_probe() to madrasty_qa_fixture;

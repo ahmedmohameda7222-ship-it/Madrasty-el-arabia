@@ -1,6 +1,6 @@
 import "server-only";
 import {
-  roomSchema, timetablePreviewSchema, timetableSlot, timetableWeekSchema,
+  roomSchema, timetablePreviewSchema, timetableSlot, timetableWeekSchema, timetableTodaySchema,
   type DraftSlot, type TimetableIssue, type TimetablePreview, type TimetableSlot,
   type roomChangeInput, type roomInput, type timetablePatchInput, type timetablePreviewInput, type timetableSaveInput,
   type timetableWeekQuery,
@@ -470,8 +470,9 @@ export function updateSlot(actor: ActorContext,id: string,key: string | null,inp
   });
 }
 
-export function readTimetableWeek(actor: ActorContext,input: z.infer<typeof timetableWeekQuery>) {
-  return withActor(actor,async(tx)=>{
+type TimetableQuery=z.infer<typeof timetableWeekQuery>;
+
+async function authorizeTimetableRead(tx:Transaction,actor:ActorContext,input:TimetableQuery){
     if(actor.persona==="guardian"){
       if(!input.childId || input.classId)throw new ApiError("validation");
       const [access]=await tx<{allowed:boolean}[]>`select app.has_child_link(${input.childId}) as allowed`;
@@ -482,16 +483,37 @@ export function readTimetableWeek(actor: ActorContext,input: z.infer<typeof time
       await timetableEditor(tx,actor);
       if(input.classId)await classRecord(tx,input.classId);
     }
+}
+
+function readTimetableSlots(tx:Transaction,weekOf:string,classId:string|null,childId:string|null,date?:string){
+  return tx`select slot_id as id,assignment_id as "assignmentId",class_id as "classId",class_code as "classCode",
+      class_name_ar as "classNameAr",class_name_de as "classNameDe",subject_name_ar as "subjectNameAr",subject_name_de as "subjectNameDe",
+      room_code as "roomCode",room_name_ar as "roomNameAr",room_name_de as "roomNameDe",teacher_name as "teacherName",
+      substitute,local_date::text as date,teaching,starts_minute as start,ends_minute as end,revision
+      from app.timetable_week(${weekOf}::date,${classId},${childId})
+      where (${date??null}::date is null or local_date=${date??null}::date) order by local_date,starts_minute,class_code,slot_id`;
+}
+
+export function readTimetableToday(actor:ActorContext,input:TimetableQuery){
+  return withActor(actor,async(tx)=>{
+    await authorizeTimetableRead(tx,actor,input);
+    const [scope]=await tx<{date:string;weekOf:string;timezone:string}[]>`
+      select app.school_today()::text as date,week_of::text as "weekOf",timezone from app.timetable_week_info(null::date)`;
+    if(!scope?.date)return timetableTodaySchema.parse({date:null,timezone:null,slots:[]});
+    const slots=await readTimetableSlots(tx,scope.weekOf,input.classId??null,input.childId??null,scope.date);
+    return timetableTodaySchema.parse({date:scope.date,timezone:scope.timezone,slots});
+  });
+}
+
+export function readTimetableWeek(actor: ActorContext,input: z.infer<typeof timetableWeekQuery>) {
+  return withActor(actor,async(tx)=>{
+    await authorizeTimetableRead(tx,actor,input);
     const [scope]=await tx<{weekOf: string;timezone: string}[]>`
       select week_of::text as "weekOf",timezone from app.timetable_week_info(${input.weekOf ?? null}::date)
     `;
     if(!scope?.weekOf)throw new ApiError("unavailable");
     const classId=input.classId ?? null, childId=input.childId ?? null;
-    const slots=await tx`select slot_id as id,assignment_id as "assignmentId",class_id as "classId",class_code as "classCode",
-      class_name_ar as "classNameAr",class_name_de as "classNameDe",subject_name_ar as "subjectNameAr",subject_name_de as "subjectNameDe",
-      room_code as "roomCode",room_name_ar as "roomNameAr",room_name_de as "roomNameDe",teacher_name as "teacherName",
-      substitute,local_date::text as date,teaching,starts_minute as start,ends_minute as end,revision
-      from app.timetable_week(${scope.weekOf}::date,${classId},${childId}) order by local_date,starts_minute,class_code,slot_id`;
+    const slots=await readTimetableSlots(tx,scope.weekOf,classId,childId);
     const days=await tx`select local_date::text as date,teaching
       from app.timetable_days(${scope.weekOf}::date,${actor.persona==="admin"?classId:null},${childId}) order by local_date`;
     return timetableWeekSchema.parse({...scope,days,slots});

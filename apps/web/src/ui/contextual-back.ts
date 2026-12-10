@@ -9,6 +9,9 @@ export type BackContext = {
 export function contextualBack(context: BackContext, search: Pick<URLSearchParams, "get">) {
   const {locale, child, schoolClass, communication}=context;
   const base=`/${locale}/school`;
+  const reportYear=search.get("returnReportYear"),reportChild=search.get("returnReportChild");
+  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if(reportYear&&reportChild&&uuid.test(reportYear)&&uuid.test(reportChild))return {kind:"report",href:base+"/more/reports?child="+reportChild+"&yearId="+reportYear} as const;
   if(child)return {kind:"child" as const,href:`${base}/children?child=${child}`};
   if(search.get("returnFamily")==="1")return {kind:"family" as const,href:`${base}/children`};
   if(communication==="home")return {kind:"home" as const,href:`${base}/home`};
@@ -28,7 +31,7 @@ export function contextualBack(context: BackContext, search: Pick<URLSearchParam
   return {kind:"more" as const,href:`${base}/more`};
 }
 
-const returnKeys=new Set(["asOf","guardian","student","link","child","class","date","thread","section","month","day","weekOf","weekDay","classId","view","item","add","batchId","invite","year","returnChild","returnFamily","returnToClass","id","period","receipt","status","q","from","notice","page","fromFamily","studentQuery","guardianQuery","family","returnStudent"]);
+const returnKeys=new Set(["asOf","guardian","student","link","child","class","date","thread","section","announcement","yearId","returnReportYear","returnReportChild","month","day","weekOf","weekDay","classId","view","item","add","batchId","invite","year","returnChild","returnFamily","returnToClass","id","period","receipt","status","q","from","notice","page","fromFamily","studentQuery","guardianQuery","family","returnStudent","kind"]);
 /** Only same-school authenticated routes; never return to auth, callback or an external URL. */
 export function profileReturn(locale:"ar"|"de",value:string|null):string{
  const home=`/${locale}/school/home`;
@@ -50,7 +53,7 @@ export function profileReturn(locale:"ar"|"de",value:string|null):string{
 /** Detail back is an internal invoice-list route; never copy arbitrary redirect destinations. */
 export function invoiceListReturn(locale: "ar" | "de", search: Pick<URLSearchParams, "get">): string {
   const params = new URLSearchParams();
-  for (const key of ["student", "period", "state", "q", "returnChild", "returnFamily"]) {
+  for (const key of ["student", "period", "state", "q", "returnChild", "returnFamily", "family", "view"]) {
     const value = search.get(key);
     if (value) params.set(key, value);
   }

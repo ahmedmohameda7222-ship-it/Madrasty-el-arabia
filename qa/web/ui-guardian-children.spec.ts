@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { setUpCalendar } from "../fixtures/calendar";
 import { schoolFixtures } from "../fixtures/school";
 import { localOrigin, performanceProduction } from "../support/target";
 import { fixtureApi } from "../support/api";
@@ -9,7 +10,7 @@ test("linked guardian child is explicit on first visit and switch updates the su
   try {
     await school.seed();
     const token=await school.bearer("guardian-ar","guardian");
-    await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     await page.setViewportSize({width:390,height:844});
     await page.goto("/ar/school/children");
     const heading=page.locator(".school-content .auth-card h2 bdi").first();
@@ -42,7 +43,7 @@ test("single linked child has context on German desktop",async({page,context})=>
   try {
     await school.seed();
     const token=await school.bearer("guardian-de","guardian");
-    await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     await page.setViewportSize({width:1280,height:900});
     await page.goto("/de/school/children");
     const heading=page.locator(".school-content .auth-card h2 bdi").first();
@@ -66,7 +67,7 @@ test("unlinked guardian receives an explanation and no create-child permission",
     const token=isolated.token;
     const {payload}=await fixtureApi(school,"/me/children?limit=100",{token,persona:"guardian"});
     expect(payload.data).toEqual([]);
-    await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     await page.setViewportSize({width:320,height:700});
     await page.goto("/de/school/children");
     const empty=page.locator(".school-content [data-async-state='empty']");
@@ -86,7 +87,7 @@ test("invalid child deep link does not show another child's protected details",a
   try {
     await school.seed();
     const token=await school.bearer("guardian-de","guardian");
-    await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     await page.setViewportSize({width:390,height:844});
     await page.goto("/de/school/children?child=00000000-0000-4000-8000-000000000000");
     const forbidden=page.locator(".school-content [data-async-state='forbidden']");
@@ -103,7 +104,7 @@ test("initial child reads do not send duplicate GETs and focus refresh re-author
   try{
     const ids=await school.seed();
     const token=await school.bearer("guardian-ar","guardian");
-    await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     const reads:string[]=[];
     page.on("request",request=>{
       const url=new URL(request.url());
@@ -115,19 +116,22 @@ test("initial child reads do not send duplicate GETs and focus refresh re-author
     const firstName=await identity.innerText();
     expect([...firstName].length).toBeGreaterThanOrEqual(90);
     expect(reads.filter(path=>path==="/api/v1/me/children")).toHaveLength(1);
-    expect(reads.filter(path=>path===`/api/v1/me/children/${ids.ahmed}`)).toHaveLength(1);
+    expect(reads.filter(path=>path.startsWith("/api/v1/me/children/"))).toHaveLength(0);
+    await expect(page.locator(".guardian-child-action")).toHaveCount(13);
     await page.locator(".guardian-child-trigger").click();
     const second=page.locator(".guardian-child-choice").filter({hasText:"نور"});
     await second.click();
     await expect(identity).toHaveText("نور");
-    expect(reads.filter(path=>path===`/api/v1/me/children/${ids.omar}`)).toHaveLength(1);
+    expect(reads.filter(path=>path.startsWith("/api/v1/me/children/"))).toHaveLength(0);
+    expect(reads.filter(path=>path==="/api/v1/me/children")).toHaveLength(1);
+    await expect(page.locator(".guardian-child-action")).toHaveCount(13);
     const listRefresh=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/me/children"&&response.status()===200);
-    const detailRefresh=page.waitForResponse(response=>new URL(response.url()).pathname===`/api/v1/me/children/${ids.omar}`&&response.status()===200);
     await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
-    await Promise.all([listRefresh,detailRefresh]);
+    await (await listRefresh).finished();
     await expect(identity).toHaveText("نور");
     expect(reads.filter(path=>path==="/api/v1/me/children")).toHaveLength(2);
-    expect(reads.filter(path=>path===`/api/v1/me/children/${ids.omar}`)).toHaveLength(2);
+    expect(reads.filter(path=>path.startsWith("/api/v1/me/children/"))).toHaveLength(0);
+    await expect(page.locator(".guardian-child-action")).toHaveCount(13);
   }finally{await school.close();}
 });
 
@@ -152,6 +156,7 @@ test.describe("guardian focus navigation with controlled real HTTP",()=>{
   page.on("framenavigated",frame=>{if(frame===page.mainFrame())stamp("frame "+new URL(frame.url()).pathname);});
   try{
     const ids=await school.seed();
+    await setUpCalendar(school,await school.bearer("admin","admin"));
     const token=await school.bearer("guardian-de","guardian");
     await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     await page.setViewportSize({width:390,height:844});
@@ -186,7 +191,7 @@ test.describe("guardian focus navigation with controlled real HTTP",()=>{
     await clicked;
     await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/reports"&&url.searchParams.get("child")===ids.ahmed&&url.searchParams.get("returnChild")===ids.ahmed,{timeout:performanceProduction?5_000:20_000});
     await expect(page.locator(".guardian-inline-scope bdi").first()).toBeVisible();
-    await expect(page.locator(".reference-report-filters")).toBeVisible();
+    await expect(page.getByRole("combobox",{name:"Schuljahr",exact:true})).toBeVisible({timeout:30000});
     const back=page.getByRole("link",{name:"Zurück zum Kinderprofil",exact:true}).filter({visible:true}).first();
     await expect(back).toBeVisible();
     await expect(back).toHaveAttribute("href",`/de/school/children?child=${ids.ahmed}`);

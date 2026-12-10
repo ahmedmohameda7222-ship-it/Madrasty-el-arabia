@@ -10,7 +10,7 @@ import {
   guardianSchema, studentSchema, studentDetailSchema, familyOverviewSchema, schoolClassSchema, updateGuardianInput, updateStudentInput,
   type ChildLink, type Guardian, type Locale, type Student,
 } from "@madrasty/contracts";
-import { ApiResponseError, requestApi, requestInitialRead } from "@/api/client";
+import { ApiResponseError, requestApi, requestScopedRead } from "@/api/client";
 import { useAccountScope, useGuardianSelection } from "@/ui/AccountScope";
 import { useAdminCommand } from "@/api/commands";
 import { dictionary, localizedError } from "@/i18n";
@@ -19,6 +19,7 @@ import { GuardianInviteManager } from "@/features/identity/GuardianInviteManager
 import { NewFamilyForm, AddFamilyChildForm, relationNames } from "./NewFamily";
 import { FamilyGroupList, FamilyGroupProfile } from "./FamilyGroups";
 import { Icon } from "@/ui/Icon";
+import { collectChildPages } from "./child-list";
 import { GuardianChildMenu, type GuardianChildChoice } from "./GuardianChildMenu";
 import { readDirectorySearch, writeDirectorySearch, directoryDestination, guardianRelationshipDestination, directoryBackTarget } from "./directory-filter-state";
 
@@ -47,7 +48,8 @@ const copy = {
 
 type Mode = "students" | "guardians";
 type Resource<T> = { scope: string; data?: T; error?: unknown; revision?: number };
-function useRead<T>(path: `/${string}` | null, schema: z.ZodType<T>, retainOnRefresh = false, refresh = 0) {
+type ReadPage<T>=(path:`/${string}`)=>ReturnType<typeof requestApi<T>>;
+function useRead<T>(path: `/${string}` | null, schema: z.ZodType<T>, retainOnRefresh = false, refresh = 0, load?:(path:`/${string}`,read:ReadPage<T>)=>Promise<T>) {
   const {accountId,sessionId,persona}=useAccountScope();
   const scope=JSON.stringify([accountId,sessionId,persona,path]);
   const [result, setResult] = useState<Resource<T>>();
@@ -58,13 +60,12 @@ function useRead<T>(path: `/${string}` | null, schema: z.ZodType<T>, retainOnRef
     setResult(previous=>retainOnRefresh&&previous?.scope===scope&&previous.data!==undefined?previous:undefined);
     if (!path) return;
     const controller = new AbortController();
-    const read=generation===0&&refresh===0
-      ? requestInitialRead(scope,path,schema,persona,controller.signal)
-      : requestApi(path, schema, { signal: controller.signal, headers:{"X-School-Persona":persona} });
-    read.then(({ data }) => {if(!controller.signal.aborted)setResult({scope,data,revision:generation});})
+    const readPage:ReadPage<T>=path=>requestScopedRead(scope,path,schema,persona,controller.signal,generation===0&&refresh===0);
+    const read=load?load(path,readPage):readPage(path).then(({data})=>data);
+    read.then((data) => {if(!controller.signal.aborted)setResult({scope,data,revision:generation});})
       .catch((error) => { if (!controller.signal.aborted) setResult({scope,error}); });
     return () => controller.abort();
-  }, [path, schema, generation, persona, scope, retainOnRefresh, refresh]);
+  }, [path, schema, generation, persona, scope, retainOnRefresh, refresh, load]);
   const retry=useCallback(()=>{if(!retainOnRefresh)setResult(undefined);setGeneration(value=>value+1);},[retainOnRefresh]);
   const visible=result?.scope===scope?result:undefined;
   return { ...visible, retry };
@@ -94,7 +95,7 @@ export function Families({locale,access}:{locale:Locale;access:FamilyAccess}){
  const target=creating?undefined:mode==="students"?student:guardian;
  const legacy=search.get("view")==="legacy"||Boolean(forStudent);
  const action=search.get("familyAction")==="child"?"student":search.get("familyAction")==="guardian"?"guardian":undefined;
- const overview=useRead("/school/families/summary",familyOverviewSchema);
+ const overview=useRead(creating||group||target?null:"/school/families/summary",familyOverviewSchema);
  const [menu,setMenu]=useState(false);
  function go(patch:Record<string,string|undefined>,replace=false){
    const url=new URL(window.location.href);
@@ -107,8 +108,9 @@ export function Families({locale,access}:{locale:Locale;access:FamilyAccess}){
  const openGroup=(id:string)=>go({view:"guardians",family:id,familyAction:action==="student"?"child":action});
  const openPerson=(kind:Mode,id:string,replace=false)=>go({view:kind,guardian:kind==="guardians"?id:undefined,student:kind==="students"?id:undefined,forStudent:kind==="guardians"?forStudent:undefined,fromFamily:group??fromFamily,returnStudent:kind==="guardians"&&id===guardian?returnStudent:undefined},replace);
  const back=()=>go(directoryBackTarget({mode,legacy,guardian,group,fromFamily,returnStudent}));
+ const returnThread=search.get("from")==="contact"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(search.get("thread")??"")?search.get("thread"):null;
  const relationshipHref=(studentId:string,guardianId:string,linkId:string)=>`/${locale}/school/students?${guardianRelationshipDestination(new URLSearchParams(search.toString()),studentId,guardianId,linkId,fromFamily)}`;
- const backButton=<button type="button" className="family-back plain-button" onClick={back}><Icon name="back"/>{ar?"رجوع":"Zurück"}</button>;
+ const backButton=returnThread?<Link className="family-back plain-button" href={`/${locale}/school/messages?thread=${returnThread}`}><Icon name="back"/>{ar?"رجوع للمحادثة":"Zurück zum Chat"}</Link>:<button type="button" className="family-back plain-button" onClick={back}><Icon name="back"/>{ar?"رجوع":"Zurück"}</button>;
  if(creating)return <div className="family-workspace">{backButton}<NewFamilyForm locale={locale} financeIssue={access.financeIssue} cancel={()=>list("guardians")} saved={(id,familyId)=>{overview.retry();if(familyId)go({view:"guardians",family:familyId},true);else openPerson("guardians",id,true);}}/></div>;
  if(group&&!target)return <div className="family-workspace">{backButton}<FamilyGroupProfile key={group} locale={locale} id={group} financeIssue={access.financeIssue} initialAction={action} openPerson={(kind,id)=>openPerson(kind,id)}/></div>;
  if(target)return <div className="family-workspace">{backButton}<RecordEditor locale={locale} mode={mode} target={target} key={mode+":"+target+":"+(forStudent??"")} initialLink={initialLink} forStudent={forStudent} access={access} relationshipHref={relationshipHref} saved={id=>{openPerson(mode,id,true);overview.retry();}}/></div>;
@@ -331,7 +333,7 @@ export function Children({ locale, initialChild }: { locale: Locale; initialChil
     window.history.replaceState(null,"",url);
     rememberChild(id);
   }
-  const available = useRead("/me/children?limit=100", childrenSchema, true);
+  const available = useRead("/me/children?limit=100", childrenSchema, true, 0, collectChildPages);
   useEffect(() => {
     const onFocus = () => available.retry();
     window.addEventListener("focus", onFocus);
@@ -359,15 +361,15 @@ export function Children({ locale, initialChild }: { locale: Locale; initialChil
     : !ready || !available.data ? { kind: "initialLoading" } : !available.data.length ? { kind: "empty", message: locale==="ar"?"لا يوجد أبناء مرتبطون بحسابك حاليًا. تواصل مع إدارة المدرسة لربط بياناتهم.":"Mit Ihrem Konto sind derzeit keine Kinder verknüpft. Wenden Sie sich für die Zuordnung an die Schule." }
     : { kind: "ready", content: (
       <section className="auth-card guardian-child-panel">
-        {selected ? <ChildDetail key={selected.id} locale={locale} id={selected.id} refresh={available.revision??0} choices={available.data} onSelect={setChosen}/>
+        {selected ? <ChildDetail key={selected.id} locale={locale} child={selected} choices={available.data} onSelect={setChosen}/>
           : chosen && <><AsyncSurface locale={locale} state={{kind:"forbidden"}}/><GuardianChildMenu locale={locale} choices={available.data} onSelect={setChosen}/></>}
       </section>
     ) }} />
     </>;
 }
 
-function ChildDetail({ locale, id, refresh, choices, onSelect }: { locale: Locale; id: string; refresh:number; choices: readonly GuardianChildChoice[]; onSelect: (id: string) => void }) {
-  const record = useRead(`/me/children/${id}`, childSummarySchema, true, refresh);
+function ChildDetail({ locale, child, choices, onSelect }: { locale: Locale; child: z.infer<typeof childSummarySchema>; choices: readonly GuardianChildChoice[]; onSelect: (id: string) => void }) {
+  const {id}=child;
   const school = `/${locale}/school`;
   const ar = locale === "ar";
   function childLink(path: string, scope?: "child" | "student") {
@@ -398,14 +400,11 @@ function ChildDetail({ locale, id, refresh, choices, onSelect }: { locale: Local
       [ar ? "تقويم الأحداث" : "Veranstaltungskalender", childLink("calendar"), "calendar"],
     ] },
   ] as const;
-  return <AsyncSurface locale={locale} state={record.error
-    ? (record.error instanceof ApiResponseError && [401,403,404].includes(record.error.status)
-      ? { kind: "forbidden" } : { kind: "error", retry: record.retry, message: errorText(locale, record.error) })
-    : record.data ? { kind: "ready", content: <>
+  return <>
       <header className="guardian-child-identity">
-        <h2><GuardianChildMenu locale={locale} choices={choices} selected={record.data} onSelect={onSelect}/></h2>
-        <p>{copy[locale].number} <bdi dir="ltr">{record.data.studentNumber}</bdi></p>
-        {record.data.currentClass && <p><bdi>{(ar ? record.data.currentClass.nameAr : record.data.currentClass.nameDe)||record.data.currentClass.code}</bdi></p>}
+        <h2><GuardianChildMenu locale={locale} choices={choices} selected={child} onSelect={onSelect}/></h2>
+        <p>{copy[locale].number} <bdi dir="ltr">{child.studentNumber}</bdi></p>
+        {child.currentClass && <p><bdi>{(ar ? child.currentClass.nameAr : child.currentClass.nameDe)||child.currentClass.code}</bdi></p>}
       </header>
       {groups.map(({ title, rows }) => <section key={title} className="guardian-child-group">
         <h3>{title}</h3>
@@ -419,5 +418,5 @@ function ChildDetail({ locale, id, refresh, choices, onSelect }: { locale: Local
           </li>)}
         </ul>
       </section>)}
-    </> } : { kind: "initialLoading" }} />;
+    </>;
 }

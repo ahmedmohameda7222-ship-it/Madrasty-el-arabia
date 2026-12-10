@@ -156,11 +156,9 @@ test("app settings do not reset unsaved staff permission edits",async({page})=>{
    await accessPage.goto("/de/staff/access");
    const people=accessPage.getByRole("combobox",{name:"Person auswählen"});
    const teacherEmail=fixtureEmail(school.run,"teacher");
-   await expect(people.getByRole("option",{name:teacherEmail,exact:true})).toHaveCount(1,{timeout:30000});
-   const grantsResponse=accessPage.waitForResponse(response=>/\/api\/v1\/staff\/[^/]+\/grants$/.test(new URL(response.url()).pathname)&&response.request().method()==="GET");
-   await people.selectOption({label:teacherEmail});
-   const grants=await grantsResponse;
-   expect(grants.ok(),`Staff grants request returned ${grants.status()}`).toBeTruthy();
+   const option=people.getByRole("option").filter({hasText:teacherEmail});
+   await expect(option).toHaveCount(1,{timeout:30000});
+   await people.selectOption(await option.getAttribute("value")??"");
    const adminRole=accessPage.locator("fieldset").first().locator('input[type="checkbox"]').first();
    await expect(adminRole).toBeVisible({timeout:20000});
    await expect(adminRole).not.toBeChecked();

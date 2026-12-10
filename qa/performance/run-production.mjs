@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import postgres from "postgres";
 import {productionBindings,productionOrigin} from "./production-bindings.mjs";
 import {localCertificates,loopbackProxy} from "./production-transport.mjs";
+import {assessJourneyReport} from "./acceptance-budget.mjs";
 
 // Deliberately refuse developer machines, self-hosted runners and nonlocal
 // bindings: this job configures certificates on a disposable fixture DB only.
@@ -120,6 +121,48 @@ try{
       verifyApplicationTls();
     }
     if(failures.length)throw new AggregateError(failures,"Native reference production acceptance failed");
+  }else if(process.env.QA_PR43_PERFORMANCE==="1"){
+    // PR43 baseline and candidate use identical diagnostics on the real compiled app.
+    // Keep failures visible and continue collecting independent scenarios.
+    const failures=[];
+    const capture=async (label,args,childEnv=env)=>{
+      try{await run("pnpm",args,childEnv);}
+      catch(error){failures.push(new Error(label+" failed",{cause:error}));}
+    };
+    await capture("production session",["qa:web","--project=chromium","--trace","retain-on-failure","--output","qa-artifacts/performance/traces/session","ui-production-session.spec.ts"]);
+    await capture("protected API",["exec","tsx","--env-file-if-exists=qa/.env.local","--test","qa/performance/api-baseline.test.ts"]);
+    verifyApplicationTls();
+    for(const browser of ["chromium","webkit"]){
+      // CDP network shaping is Chromium-only. Do not label WebKit as throttled.
+      for(const network of browser==="chromium"?["normal","throttled"]:["normal"]){
+        await capture(browser+" "+network,["qa:web","--project="+browser,"--trace","retain-on-failure","--output","qa-artifacts/performance/traces/"+browser+"-"+network,"ui-performance.spec.ts"],{...env,QA_PERFORMANCE_NETWORK:network});
+        verifyApplicationTls();
+      }
+      for(const [spec,grep] of [
+        ["ui-more-back.spec.ts","guardian finance starts in Kinder"],
+        ["ui-navigation-pending.spec.ts","opening Students does not dispatch a redundant router history update"],
+        ["ui-guardian-native-home.spec.ts","Parent home keeps the whole identity and the child hub presents all scoped actions once"]
+      ]){
+        // Each repetition gets a new browser context and the scenario's own
+        // seeded fixture. No retries or skip credit; keep the exact assertions.
+        const report=join(process.cwd(),"qa-artifacts/performance",browser+"-"+spec+".json");
+        mkdirSync(join(process.cwd(),"qa-artifacts/performance"),{recursive:true});
+        rmSync(report,{force:true});
+        await capture(browser+" "+spec,["qa:web","--project="+browser,"--trace","retain-on-failure",
+          "--repeat-each=20","--retries=0","--reporter=line,json","--output","qa-artifacts/performance/traces/"+browser+"-"+spec,spec,"--grep",grep],
+          {...env,PLAYWRIGHT_JSON_OUTPUT_FILE:report});
+        try{
+          const acceptance=assessJourneyReport(JSON.parse(readFileSync(report,"utf8")));
+          console.log("CRITICAL JOURNEY ACCEPTANCE "+JSON.stringify({browser,spec,...acceptance}));
+          assert.ok(acceptance.pass,"twenty independent successful repetitions required");
+        }catch(error){failures.push(new Error(browser+" "+spec+" repetition evidence failed",{cause:error}));}
+      }
+      if(process.env.QA_PERFORMANCE_BASELINE!=="1"){
+        await capture(browser+" targeted request invariants",["qa:web","--project="+browser,"--trace","retain-on-failure","--output","qa-artifacts/performance/traces/"+browser+"-pr43","ui-pr43-performance.spec.ts","ui-guardian-children.spec.ts"]);
+      }
+      verifyApplicationTls();
+    }
+    if(failures.length)throw new AggregateError(failures,"PR43 production diagnostics failed");
   }else{
   await run("pnpm",["qa:web","--project=chromium","ui-production-session.spec.ts"]);
   await run("pnpm",["exec","tsx","--env-file-if-exists=qa/.env.local","--test","qa/performance/api-baseline.test.ts"]);

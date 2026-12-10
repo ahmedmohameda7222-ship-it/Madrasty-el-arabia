@@ -13,7 +13,6 @@ internal enum class SchoolResourceKind(val wire: String) {
     EVALUATION("evaluation"),
     ACTIVITY("activity"),
     HOMEWORK("homework"),
-    APPLICATION("application"),
     INVOICE("invoice"),
     RECEIPT("receipt"),
     FEE_STOP("fee_stop"),

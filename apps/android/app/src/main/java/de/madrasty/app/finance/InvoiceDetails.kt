@@ -54,7 +54,7 @@ import org.json.JSONObject
 internal fun InvoiceDetails(
     model: IdentityViewModel, id: String?, student: String?, period: String?,
     open: (String) -> Unit, thread: (String) -> Unit, receipt: (String) -> Unit, payment: ((String) -> Unit)?, close: () -> Unit, issue: (() -> Unit)? = null, overview: ((String?,String?) -> Unit)? = null,
-    initialState:String="",openFromList:((String,String?,String?,String)->Unit)?=null,
+    initialState:String="",openFromList:((String,String?,String?,String)->Unit)?=null,family:String?=null,automaticBilling:(()->Unit)?=null,
 ) {
     val guardian=model.session?.actor?.persona == Persona.Guardian
     FinancePage(if(guardian&&id!=null) R.string.parent_invoice_detail else if(guardian) R.string.parent_finance else R.string.fee_invoices, close, compact = guardian) {
@@ -67,13 +67,14 @@ internal fun InvoiceDetails(
             }
         } else {
             if(issue!=null) Button(onClick=issue){Text(stringResource(R.string.fee_issue))}
-            InvoiceList(model, student, period, open, payment,overview,initialState,openFromList)
+            if(automaticBilling!=null)TextButton(onClick=automaticBilling){Text(stringResource(R.string.finance_auto))}
+            InvoiceList(model, student, period, open, payment,overview,initialState,openFromList,family)
         }
     }
 }
 
 @Composable
-private fun InvoiceList(model: IdentityViewModel, student: String?, period: String?, open: (String) -> Unit, payment: ((String) -> Unit)?,overview:((String?,String?)->Unit)?=null,initialState:String="",openFromList:((String,String?,String?,String)->Unit)?=null) {
+private fun InvoiceList(model: IdentityViewModel, student: String?, period: String?, open: (String) -> Unit, payment: ((String) -> Unit)?,overview:((String?,String?)->Unit)?=null,initialState:String="",openFromList:((String,String?,String?,String)->Unit)?=null,family:String?=null) {
     var month by remember(period) { mutableStateOf(period.orEmpty()) }
     var selectedStudent by remember(student) { mutableStateOf(student) }
     var state by remember(initialState) { mutableStateOf(initialState) }
@@ -94,6 +95,7 @@ private fun InvoiceList(model: IdentityViewModel, student: String?, period: Stri
     }
     if(guardian)FinanceScopePicker(model,selectedStudent){selectedStudent=it}
     val filter = buildString {
+        if(!guardian)family?.let{append("&familyId=").append(android.net.Uri.encode(it))}
         selectedStudent?.let { append("&studentId=").append(it) }
         if (validBillingMonth(month)) append("&period=").append(month)
         if (state.isNotEmpty()) append("&state=").append(state)
@@ -129,7 +131,7 @@ private fun InvoiceDocument(model: IdentityViewModel, item: JSONObject, thread: 
     val guardian = model.session?.actor?.persona == Persona.Guardian
     var snapshot by remember(item.getString("id")) { mutableStateOf(false) }
     val status = stringResource(invoiceStates.getValue(item.getString("state")))
-    val kind = if (item.getString("kind") == "monthly") R.string.fee_monthly else R.string.fee_manual
+    val kind = if (item.optString("pricingSource") == "custom_monthly") R.string.fee_custom_monthly else if (item.getString("kind") == "monthly") R.string.fee_monthly else R.string.fee_manual
     val payable=item.getLong("balanceMinor")>0L&&item.getString("state")!="cancelled"
     if (guardian) {
         val locale=LocalConfiguration.current.locales[0]

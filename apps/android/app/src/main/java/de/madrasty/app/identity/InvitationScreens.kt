@@ -27,7 +27,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -106,7 +105,7 @@ private val delivery = mapOf("ready" to R.string.invite_ready, "queued" to R.str
 private typealias InvitationRows = AsyncState<WirePage<List<JSONObject>>>
 
 @Composable
-fun StaffInvitationsScreen(model: IdentityViewModel, teachers: Boolean, batch: String? = null, invitationId: String? = null, close: () -> Unit) {
+fun GuardianInvitationsScreen(model: IdentityViewModel, batch: String? = null, invitationId: String? = null, close: () -> Unit) {
     val requests = remember { mutableMapOf<String, Pair<String, String>>() }
     var generation by remember { mutableStateOf(0) }
     var rows by remember { mutableStateOf<InvitationRows>(AsyncState.InitialLoading()) }
@@ -134,10 +133,6 @@ fun StaffInvitationsScreen(model: IdentityViewModel, teachers: Boolean, batch: S
         TextButton(onClick = close) { Text(stringResource(R.string.back)) }
         Text(stringResource(R.string.invite_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
         if (batch != null) BatchInvitations(model, batch, requests) { generation++ }
-        if (teachers && batch == null) TeacherInvitation { input ->
-            model.schoolCommand(requests, "/invitations/teachers", "POST", input)
-            generation++
-        }
         HorizontalDivider()
         (mapOf("" to R.string.invite_any) + validity).forEach { (id, title) ->
             FilterChip(filter == id, onClick = { filter = id; change = null }, label = { Text(stringResource(title)) })
@@ -212,23 +207,6 @@ private fun BatchInvitations(model: IdentityViewModel, batch: String,
         receipt?.let {
             Text(stringResource(R.string.invite_count, it.getInt("issued"), it.getInt("alreadyPending")))
         }
-    }
-}
-
-@Composable
-private fun TeacherInvitation(issue: suspend (JSONObject) -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    val language = if (LocalConfiguration.current.locales[0].language == "de") "de" else "ar"
-    var locale by remember { mutableStateOf(language) }
-    Text(stringResource(R.string.invite_teacher), style = MaterialTheme.typography.titleLarge)
-    Field(R.string.family_name, name) { name = it }
-    Field(R.string.email, email) { email = it }
-    FilterChip(locale == "ar", { locale = "ar" }, label = { Text("العربية") })
-    FilterChip(locale == "de", { locale = "de" }, label = { Text("Deutsch") })
-    Submit(name.trim().length in 1..200 && email.isNotBlank(), R.string.invite_queue) {
-        issue(JSONObject().put("name", name.trim()).put("email", email.trim()).put("locale", locale))
-        name = ""; email = ""
     }
 }
 

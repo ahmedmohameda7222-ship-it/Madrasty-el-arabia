@@ -113,11 +113,7 @@ export async function readWorkQueues(actor: ActorContext, asOf?: string) {
         return row?.value??undefined;
       });}catch{/* Optional projection is unavailable, never invent zero values. */}
       try{finance=await tx.savepoint(async scoped=>{
-        const [row]=await scoped`select to_char(f.school_month,'YYYY-MM') as month,f.currency,
-          (m.value->>'cash')::bigint::float8 as cash,(m.value->>'bank')::bigint::float8 as bank
-          from app.finance_overview(app.billing_school_month()) f
-          cross join lateral jsonb_array_elements(f.months) m(value)
-          where m.value->>'month'=to_char(f.school_month,'YYYY-MM')`;
+        const [row]=await scoped`select * from app.finance_current_month_projection()`;
         return row;
       });}catch{/* Finance unavailable. */}
     }

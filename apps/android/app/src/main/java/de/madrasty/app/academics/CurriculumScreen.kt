@@ -401,14 +401,15 @@ private suspend fun IdentityViewModel.curriculumPage(path:String)=decodeData(sch
 }
 @Composable
 internal fun academicPages(
-    model:IdentityViewModel,path:String,refresh:Int,emptyMessage:String?=null,preservePagination:Boolean=false,render:@Composable (List<JSONObject>)->Unit,
+    model:IdentityViewModel,path:String,refresh:Int,emptyMessage:String?=null,preservePagination:Boolean=false,
+    restoredCount:Int=0,onPageCount:((Int)->Unit)?=null,render:@Composable (List<JSONObject>)->Unit,
 ):List<JSONObject>?{
     var retry by remember{mutableStateOf(0)}
     val actor=model.session?.actor
     var state by remember(path,actor){mutableStateOf<AsyncState<WirePage<List<JSONObject>>>>(AsyncState.InitialLoading())}
     var refreshing by remember(path,actor){mutableStateOf(false)}
     LaunchedEffect(path,actor,refresh,retry){
-        val loaded=if(preservePagination)(state as? AsyncState.Ready)?.content?.data?.size?:0 else 0
+        val loaded=if(preservePagination)maxOf((state as? AsyncState.Ready)?.content?.data?.size?:0,restoredCount) else 0
         refreshing=true
         try{
             state=loadAccountSurface({retry++}){
@@ -421,6 +422,7 @@ internal fun academicPages(
                 }
                 page
             }
+            (state as? AsyncState.Ready)?.content?.let{onPageCount?.invoke(it.data.size)}
         }finally{refreshing=false}
     }
     AsyncSurface(state){page->
@@ -430,7 +432,11 @@ internal fun academicPages(
             Submit(!preservePagination||!refreshing,R.string.staff_more,success=null){
                 try{
                     val next=model.curriculumPage("$path&cursor=${Uri.encode(cursor)}")
-                    if((state as? AsyncState.Ready)?.content==page)state=AsyncState.Ready(WirePage(page.data+next.data,next.nextCursor))
+                    if((state as? AsyncState.Ready)?.content==page){
+                        val combined=page.data+next.data
+                        state=AsyncState.Ready(WirePage(combined,next.nextCursor))
+                        onPageCount?.invoke(combined.size)
+                    }
                 }catch(error:HttpFailure){
                     if(error.status in listOf(401,403,404))state=AsyncState.Forbidden()
                     throw error

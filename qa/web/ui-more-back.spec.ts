@@ -1,3 +1,4 @@
+import {installCriticalJourneyDiagnostics} from "../performance/navigation-probe.mjs";
 import { expect, test } from "@playwright/test";
 import { schoolFixtures } from "../fixtures/school";
 import { localOrigin, performanceProduction } from "../support/target";
@@ -87,8 +88,9 @@ for (const route of ["/ar/school/more/calendar", "/ar/staff/access", "/ar/accoun
       await page.goto(route,{waitUntil:"domcontentloaded",timeout:30_000});
       await expect(page).toHaveURL(route);
       const security=route==="/ar/account/security";
-      const back=security?page.locator("main.public-page .more-back-link"):page.getByRole("link",{name:"رجوع للمزيد",exact:true});
-      await expect(back).toHaveAttribute("href",security?"/ar/account/profile?returnTo=%2Far%2Fschool%2Fhome":"/ar/school/more");
+      const preferences=route==="/ar/account/preferences";
+      const back=security?page.locator("main.public-page .more-back-link"):page.getByRole("link",{name:preferences?"رجوع":"رجوع للمزيد",exact:true});
+      await expect(back).toHaveAttribute("href",security?"/ar/account/profile?returnTo=%2Far%2Fschool%2Fhome":preferences?"/ar/school/home":"/ar/school/more");
       await expect(back).toBeVisible();
       // Cold development compilation can reload the document after the
       // server-rendered anchor appears (observed HMR sync then reload).
@@ -99,8 +101,9 @@ for (const route of ["/ar/school/more/calendar", "/ar/staff/access", "/ar/accoun
       }
       stamp("click Back");
       await back.click();
-      await expect(page,"Direct return from "+route).toHaveURL(security?"/ar/account/profile?returnTo=%2Far%2Fschool%2Fhome":"/ar/school/more",{timeout:20_000});
+      await expect(page,"Direct return from "+route).toHaveURL(security?"/ar/account/profile?returnTo=%2Far%2Fschool%2Fhome":preferences?"/ar/school/home":"/ar/school/more",{timeout:20_000});
       if(security)await expect(page.getByRole("heading",{name:"الملف الشخصي",exact:true})).toBeVisible();
+      else if(preferences)await expect(page.locator(".role-hero")).toBeVisible();
       else {await expect(page.getByRole("heading",{name:"المزيد",exact:true})).toBeVisible();await expect(page.locator(".more-index")).toBeVisible();}
       stamp("More ready");
     }finally{
@@ -196,6 +199,7 @@ test("German More navigation: direct directory returns to Kontakt on mobile", as
 test("guardian finance starts in Kinder and retains canonical tab through direct navigation", async ({page,context})=>{
   test.setTimeout(180_000);
   const school=schoolFixtures();
+  const criticalDiagnostics=await installCriticalJourneyDiagnostics(context,localOrigin);
   try{
     await school.seed();
     await ensureReferenceSchool(school);
@@ -251,5 +255,8 @@ test("guardian finance starts in Kinder and retains canonical tab through direct
     await expect(selected).toHaveText("Kinder");
     await page.locator(".school-nav").getByRole("link",{name:"Kinder",exact:true}).click();
     await expect(page).toHaveURL(url=>url.pathname==="/de/school/children");
-  }finally{await school.close();}
+    await expect(selected).toHaveText("Kinder");
+    await expect(page.locator(".guardian-child-panel a")).toHaveCount(13);
+    await expect(page).toHaveURL(url=>url.pathname==="/de/school/children");
+  }finally{console.log("CRITICAL JOURNEY TRACE "+JSON.stringify(criticalDiagnostics()));await school.close();}
 });

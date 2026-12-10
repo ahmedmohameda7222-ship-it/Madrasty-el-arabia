@@ -22,7 +22,7 @@ function readCursor(value?:string){
   try{return position.parse(JSON.parse(Buffer.from(value,"base64url").toString("utf8")));}
   catch{throw new ApiError("validation",{cursor:"error.validation"});}
 }
-const fields=(tx:Transaction)=>tx`id,invoice_number as "invoiceNumber",student_id as "studentId",student_number as "studentNumber",
+const fields=(tx:Transaction)=>tx`id,app.invoice_pricing_source(id) as "pricingSource",invoice_number as "invoiceNumber",student_id as "studentId",student_number as "studentNumber",
   student_name as "studentName",payer_name as "payerName",to_char(period,'YYYY-MM') as period,kind,due_date::text as "dueDate",
   currency,total_minor::float8 as "totalMinor",allocated_minor::float8 as "allocatedMinor",balance_minor::float8 as "balanceMinor",state,
   to_char(issued_at at time zone 'UTC',${time}) as "issuedAt",to_char(cancelled_at at time zone 'UTC',${time}) as "cancelledAt",revision`;
@@ -79,10 +79,12 @@ export function listInvoices(actor:ActorContext,input:z.infer<typeof invoiceQuer
       const [scope]=await tx<{allowed:boolean}[]>`select app.finance_receipt_staff() or app.has_capability('finance.issue') as allowed`;
       if(!scope.allowed)throw new ApiError("forbidden");
     }
+    if(input.familyId&&actor.persona!=="admin")throw new ApiError("forbidden");
     if(input.payerInvoice)await requireCapability(tx,actor,"finance.post");
     const rows=invoiceSummary.array().parse(await tx`select ${fields(tx)}
       from app.invoice_rows(null,${input.period?input.period+"-01":null}::date,${input.studentId??null}::uuid,${input.state==="open"?null:input.state??null}::text,false) j
-      where (not ${input.state==="open"}::boolean or j.state in ('unpaid','partial'))
+      where (${input.familyId??null}::text is null or j.student_id in (select student_id from app.finance_family_students(${input.familyId??null}::text)))
+        and (not ${input.state==="open"}::boolean or j.state in ('unpaid','partial'))
         and (${input.payerInvoice??null}::uuid is null or j.id in (select invoice_id from app.finance_same_payer_invoices(${input.payerInvoice??null}::uuid)))
         and (${after?.id??null}::uuid is null or (j.issued_at,j.id)<(${after?.issuedAt??null}::timestamptz,${after?.id??null}::uuid))
         and (${input.q||null}::text is null or strpos(lower(j.student_name),lower(${input.q||null}::text))>0

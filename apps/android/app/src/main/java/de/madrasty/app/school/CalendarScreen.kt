@@ -273,11 +273,11 @@ internal fun Field(label: Int, value: String, editable: Boolean = true, edit: (S
 }
 
 @Composable
-internal fun Submit(enabled: Boolean, label: Int = R.string.school_save, success: Int? = R.string.saved, action: suspend () -> Unit) {
+internal fun Submit(enabled: Boolean, label: Int = R.string.school_save, success: Int? = R.string.saved, modifier:Modifier=Modifier, action: suspend () -> Unit) {
     val scope = rememberCoroutineScope()
     var pending by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<Int?>(null) }
-    Button(enabled = enabled && !pending, onClick = { scope.launch {
+    Button(enabled = enabled && !pending, modifier=modifier, onClick = { scope.launch {
         pending = true
         status = null
         try { action(); status = success }

@@ -33,10 +33,11 @@ test("a new administrator can render the provider QR and verify the first TOTP o
     const image = page.getByRole("img", { name: "QR-Code für die Zwei-Faktor-Verifizierung" });
     await expect(image).toBeVisible();
     await expect.poll(() => image.evaluate((node: HTMLImageElement) => node.complete && node.naturalWidth > 0)).toBe(true);
-    const { data } = await enrolled.json() as { data: { totp: { secret: string } } };
+    const { data } = await enrolled.json() as { data: { id: string; totp: { secret: string } } };
     await page.locator('input[name="code"]').fill(totp(data.totp.secret));
     await page.getByRole("button", { name: "Bestätigen", exact: true }).click();
     await expect(page).toHaveURL(/\/de\/school\/home$/);
+    await school.rememberLocalMfa("admin-two",{id:data.id,secret:data.totp.secret});
     await expect(page.getByRole("main")).toBeVisible();
   } finally {
     await school.close();

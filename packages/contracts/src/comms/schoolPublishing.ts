@@ -47,6 +47,13 @@ export const publishingOptions=z.object({
   schoolDate:schoolDateSchema,timezone:z.string().min(1),schoolWide:z.boolean(),
   classes:z.object({id,code:z.string(),nameAr:z.string(),nameDe:z.string(),canWrite:z.boolean()}).array(),
 });
+// Additive combined read; existing list, options and calendar endpoints stay compatible.
+export const calendarWorkspaceQuery=communicationCalendarQuery.extend({projection:z.literal("workspace"),month:schoolMonth.optional(),day:schoolDateSchema.optional()});
+export const calendarWorkspaceSchema=z.object({
+  options:publishingOptions,
+  days:communicationCalendarDay.array(),items:schoolEventEntry.array(),nextCursor:z.string().min(1).optional(),
+});
+export type CalendarWorkspace=z.infer<typeof calendarWorkspaceSchema>;
 export type PublishingContent=z.infer<typeof newsDraft>|z.infer<typeof eventDraft>;
 export type PublishingEntry=z.infer<typeof schoolPublishingEntry>;
 export type PublishingOptions=z.infer<typeof publishingOptions>;

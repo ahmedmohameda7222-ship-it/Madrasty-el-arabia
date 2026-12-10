@@ -12,6 +12,8 @@ test("newly documented operations require a session and keep staff-only data and
     const id=randomUUID(), child=randomUUID();
     const contact={displayName:"Synthetic denied guardian",contactEmail:null,contactPhone:null,correspondenceLocale:"de",revision:1};
     const operations: {path:string; method?:"POST"|"PATCH"|"PUT"; body?:unknown; resourcePdf?:boolean}[]=[
+      {path:"/staff/admin-candidates"},
+      {path:"/staff/"+id+"/admin-membership",method:"PATCH",body:{enabled:true,revision:1}},
       {path:"/finance/automatic-billing"},
       {path:"/finance/automatic-billing",method:"PUT",body:{enabled:false,startMonth:clock.month,revision:1}},
       {path:"/finance/cashbook"},
@@ -21,6 +23,8 @@ test("newly documented operations require a session and keep staff-only data and
       {path:"/finance/invoices/"+id+"/pdf",resourcePdf:true},
       {path:"/finance/receipts/"+id+"/pdf",resourcePdf:true},
       {path:"/finance/overview"},
+      {path:"/finance/families"},
+      {path:"/finance/families/"+id},
       {path:"/school/families"},
       {path:"/school/families/summary"},
       {path:"/school/families/"+id},
@@ -35,7 +39,7 @@ test("newly documented operations require a session and keep staff-only data and
       {path:"/school/monitor/classes/"+id},
       {path:"/school/monitor/classes/"+id+"/students/"+child},
     ];
-    assert.equal(operations.length,22);
+    assert.equal(operations.length,26);
     for(const [index,op] of operations.entries()){
       const result=await fixtureApi(school,op.path,{method:op.method,body:op.body,key:school.run+".contract-denied."+index,status:401});
       assert.equal(result.payload.error.code,"unauthenticated",op.path);

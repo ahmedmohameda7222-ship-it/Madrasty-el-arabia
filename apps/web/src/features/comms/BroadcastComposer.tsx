@@ -3,7 +3,7 @@
 import {useEffect,useState,type FormEvent} from "react";
 import Link from "next/link";
 import {
-  broadcastDraft,broadcastEntry,broadcastOptions,broadcastPreview,broadcastReceipt,broadcastSent,
+  composeBroadcastCopy,broadcastDraft,broadcastEntry,broadcastOptions,broadcastPreview,broadcastReceipt,broadcastSent,
   type BroadcastKind,type BroadcastDraft,type BroadcastPreview,type BroadcastReceipt,type Locale,
 } from "@madrasty/contracts";
 import {ApiResponseError} from "@/api/client";
@@ -34,11 +34,11 @@ const copy={
 const locales=["ar","de"] as const;
 const emptyCopy=()=>({ar:{title:"",body:""},de:{title:"",body:""}});
 const sentList=broadcastSent.array(),inboxList=broadcastEntry.array();
-type ComposeDraft={kind?:BroadcastKind;classId:string;language:Locale;content:ReturnType<typeof emptyCopy>};
+type ComposeDraft={kind?:BroadcastKind;classId:string;language:Locale;content:ReturnType<typeof emptyCopy>; translated?:boolean};
 
-export function BroadcastHub({locale,selected}:{locale:Locale;selected?:string}){
+export function BroadcastHub({locale,selected,contact=false,compose=false}:{locale:Locale;selected?:string;contact?:boolean;compose?:boolean}){
   const labels=copy[locale],{persona}=useAccountScope();
-  const [mode,setMode]=useState<"inbox"|"compose"|"history">(()=>persona==="admin"?"compose":"inbox");
+  const [mode,setMode]=useState<"inbox"|"compose"|"history">(()=>persona==="admin"&&(!contact||compose)?"compose":"inbox");
   const [refresh,setRefresh]=useState(0);
   const [draft,setDraft]=useState<ComposeDraft>(()=>({classId:"",language:locale,content:emptyCopy()}));
   const options=useTimetableRead(persona==="guardian"?null:"/broadcasts/options",broadcastOptions,refresh);
@@ -46,7 +46,7 @@ export function BroadcastHub({locale,selected}:{locale:Locale;selected?:string})
   const sent=useAcademicPage(!selected&&mode==="history"&&persona!=="guardian"?"/broadcasts?limit=25":null,sentList,refresh);
   const received=useAcademicPage(!selected&&(mode==="inbox"||persona==="guardian")?`/broadcasts/inbox?limit=25&locale=${locale}`:null,inboxList,refresh);
   const allowed=!!options.value?.data?.schoolWide||!!options.value?.data?.classes.length;
-  const base=`/${locale}/school/more/broadcasts` as const;
+  const base=contact?`/${locale}/school/messages?section=broadcasts`:`/${locale}/school/more/broadcasts`;
   const date=(date:string)=>new Date(date).toLocaleString(locale==="ar"?"ar":"de-DE");
   const count=(n:number)=>new Intl.NumberFormat(locale).format(n);
   useEffect(()=>{
@@ -55,10 +55,10 @@ export function BroadcastHub({locale,selected}:{locale:Locale;selected?:string})
     return ()=>{window.removeEventListener("focus",wake);window.removeEventListener("online",wake);};
   },[]);
   return <section className="auth-card auth-form comms-broadcast-screen">
-    <header className="comms-section-heading"><h1>{labels.title}</h1>{!selected&&<button type="button" className="comms-icon-button" aria-label={labels.reload} onClick={()=>setRefresh((n)=>n+1)}><Icon name="retry"/></button>}</header>
+    <header className="comms-section-heading">{contact&&<Link className="plain-button" href={`/${locale}/school/messages`}>{locale==="ar"?"المحادثات":"Chats"}</Link>}<h1>{labels.title}</h1>{!selected&&<button type="button" className="comms-icon-button" aria-label={labels.reload} onClick={()=>setRefresh((n)=>n+1)}><Icon name="retry"/></button>}</header>
     {selected?<><Link className="plain-button" href={base}>{labels.back}</Link>
       <TimetableRead locale={locale} result={detail}>{(item)=><BroadcastText locale={locale} title={item.title} body={item.body}
-        date={date(item.publishedAt)}/>}</TimetableRead>
+        date={date(item.publishedAt)} heading={locale==="ar"?"إدارة المدرسة · إعلان":"Schulverwaltung · Broadcast"}/>}</TimetableRead>
     </>:<>
       <div className="comms-broadcast-navigation comms-segments">
         <button type="button" aria-label={labels.inbox} aria-pressed={mode==="inbox"} onClick={()=>setMode("inbox")}>{locale==="ar"?"الواردة":"Eingang"}</button>
@@ -69,7 +69,7 @@ export function BroadcastHub({locale,selected}:{locale:Locale;selected?:string})
       </div>
       {mode==="inbox"&&<AcademicPageItems locale={locale} page={received}>{(entries)=><ul className="group-list">
         {entries.map((item)=><li className="timetable-day" key={item.id}>
-          <Link className="group-row" href={`${base}?announcement=${item.id}`}><bdi>{item.title}</bdi><small>{date(item.publishedAt)}</small></Link>
+          <Link className="group-row" href={`${base}${contact?"&":"?"}announcement=${item.id}`}><bdi>{item.title}</bdi><small>{locale==="ar"?"إدارة المدرسة · إعلان":"Schulverwaltung · Broadcast"} · {date(item.publishedAt)}</small></Link>
         </li>)}
       </ul>}</AcademicPageItems>}
       {mode==="compose"&&persona!=="guardian"&&<TimetableRead locale={locale} result={options}>{(choice)=>
@@ -105,7 +105,8 @@ export function BroadcastHub({locale,selected}:{locale:Locale;selected?:string})
 type Options=ReturnType<typeof broadcastOptions.parse>;
 function BroadcastComposer({locale,options,published,savedDraft,saveDraft}:{locale:Locale;options:Options;published:()=>void;savedDraft:ComposeDraft;saveDraft:(update:(old:ComposeDraft)=>ComposeDraft)=>void}){
   const labels=copy[locale],{persona}=useAccountScope(),command=useSchoolCommand(persona);
-  const {kind,classId,language,content}=savedDraft;
+  const {kind,classId,language,content,translated}=savedDraft;
+  const effectiveCopy=composeBroadcastCopy(locale,content[locale],translated?content[locale==="ar"?"de":"ar"]:undefined);
   const setKind=(kind?:BroadcastKind)=>saveDraft(old=>({...old,kind}));
   const setClassId=(classId:string)=>saveDraft(old=>({...old,classId}));
   const setLanguage=(language:Locale)=>saveDraft(old=>({...old,language}));
@@ -119,7 +120,7 @@ function BroadcastComposer({locale,options,published,savedDraft,saveDraft}:{loca
   const chosen=kind&&available.includes(kind)?kind:undefined;
   const classRef=options.classes.find((item)=>item.id===classId)?.id;
   const draft=broadcastDraft.safeParse({
-    audience:chosen==="class_guardians"?{kind:chosen,classId:classRef}:{kind:chosen},copy:content,
+    audience:chosen==="class_guardians"?{kind:chosen,classId:classRef}:{kind:chosen},copy:effectiveCopy,
   });
   const formatter=new Intl.NumberFormat(locale);
   const total=review?review.counts.ar+review.counts.de:0;
@@ -173,10 +174,12 @@ function BroadcastComposer({locale,options,published,savedDraft,saveDraft}:{loca
         <option value="">{locale==="ar"?"اختر الفصل":"Klasse auswählen"}</option>
         {options.classes.map((item)=><option key={item.id} value={item.id}>{item.code} · {locale==="ar"?item.nameAr:item.nameDe}</option>)}
       </select></label>}
-      <div className="comms-segments" role="group" aria-label={locale==="ar"?"لغة الإعلان":"Sprache der Mitteilung"}>{locales.map(l=><button type="button" key={l} aria-pressed={language===l} disabled={busy} onClick={()=>setLanguage(l)}>{labels[l]}{content[l].title.trim()&&content[l].body.trim()?" ✓":""}</button>)}</div>
-      {[language].map((language)=><fieldset className="auth-form" key={language} disabled={busy}>
+      <label>{locale==="ar"?"اللغة":"Sprache"}<select value={translated?"translated":"same"} disabled={busy} onChange={e=>{saveDraft(old=>({...old,translated:e.target.value==="translated",language:locale}));}}>
+        <option value="same">{locale==="ar"?"نفس المحتوى للجميع":"Gleicher Inhalt für alle"}</option><option value="translated">{locale==="ar"?"إدخال ترجمة إضافية":"Eigene Übersetzung hinzufügen"}</option></select></label>
+      {translated&&<div className="comms-segments" role="group" aria-label={locale==="ar"?"لغة الإعلان":"Sprache der Mitteilung"}>{locales.map(l=><button type="button" key={l} aria-pressed={language===l} disabled={busy} onClick={()=>setLanguage(l)}>{labels[l]}{content[l].title.trim()&&content[l].body.trim()?" ✓":""}</button>)}</div>}
+      {[translated?language:locale].map((language)=><fieldset className="auth-form" key={language} disabled={busy}>
         <legend>{labels[language]}</legend>
-        <label>{labels.subject}<input dir={language==="ar"?"rtl":"ltr"} value={content[language].title} required maxLength={180}
+        <label>{labels.subject}<input dir={language==="ar"?"rtl":"ltr"} value={content[language].title} placeholder={locale==="ar"?"عنوان اختياري":"Optionaler Titel"} maxLength={180}
           onChange={(event)=>change(language,"title",event.target.value)}/></label>
         <label>{labels.body}<textarea dir={language==="ar"?"rtl":"ltr"} value={content[language].body} required maxLength={4000} rows={4}
           onChange={(event)=>change(language,"body",event.target.value)}/></label>

@@ -87,6 +87,7 @@ private class BroadcastFormState(language:String){
     var audience by mutableStateOf<BroadcastAudience?>(null)
     var selectedClass by mutableStateOf<String?>(null)
     var activeLanguage by mutableStateOf(language)
+    var translated by mutableStateOf(false)
     var ar by mutableStateOf(BroadcastText())
     var de by mutableStateOf(BroadcastText())
 }
@@ -95,11 +96,11 @@ private enum class BroadcastTab(val label:Int){
 }
 
 @Composable
-internal fun BroadcastHub(model:IdentityViewModel,persona:Persona,initial:String?,close:()->Unit){
+internal fun BroadcastHub(model:IdentityViewModel,persona:Persona,initial:String?,close:()->Unit,contactCompose:Boolean?=null){
     val language=if(LocalContext.current.resources.configuration.locales[0].language=="de")"de" else "ar"
     val locale=Locale.forLanguageTag(language)
     var selected by remember(initial){mutableStateOf(initial)}
-    var tab by remember(persona){mutableStateOf(if(persona==Persona.Admin)BroadcastTab.Compose else BroadcastTab.Inbox)}
+    var tab by remember(persona){mutableStateOf(if(persona==Persona.Admin&&contactCompose!=false)BroadcastTab.Compose else BroadcastTab.Inbox)}
     var refresh by remember{mutableIntStateOf(0)}
     val draft=remember(model.session?.actor){BroadcastFormState(language)}
     val version=refresh+model.attendanceNetworkRevision
@@ -127,6 +128,7 @@ internal fun BroadcastHub(model:IdentityViewModel,persona:Persona,initial:String
         if(opened!=null){
             val item=academicRead("/broadcasts/inbox/$opened?locale=$language",version){model.broadcastRecord(it)}
             AsyncSurface(item){
+                Text(stringResource(R.string.broadcast_school_sender))
                 BroadcastCard(language,BroadcastText.read(it),time=localizedTime(it.getString("publishedAt"),locale))
             }
             return@Column
@@ -141,6 +143,7 @@ internal fun BroadcastHub(model:IdentityViewModel,persona:Persona,initial:String
             BroadcastTab.Inbox->academicPages(model,"/broadcasts/inbox?limit=25&locale=$language",version){rows->
                 rows.forEach{row->
                     HorizontalDivider()
+                    Text(stringResource(R.string.broadcast_school_sender))
                     Text(isolate(row.getString("title")),style=MaterialTheme.typography.titleMedium)
                     Text(isolate(localizedTime(row.getString("publishedAt"),locale)))
                     TextButton(onClick={selected=row.getString("id")}){Text(stringResource(R.string.broadcast_open))}
@@ -164,6 +167,10 @@ private fun BroadcastComposer(model:IdentityViewModel,options:BroadcastOptions,l
     var selectedClass by draft::selectedClass
     val targetClass=options.classes.firstOrNull{it.id==selectedClass}
     var activeLanguage by draft::activeLanguage
+    var translated by draft::translated
+    val primary=if(locale.language=="de")draft.de else draft.ar
+    val arCopy=(if(translated)draft.ar else primary).let{it.copy(title=it.title.ifBlank{"إعلان المدرسة"})}
+    val deCopy=(if(translated)draft.de else primary).let{it.copy(title=it.title.ifBlank{"Schulmitteilung"})}
     var ar by draft::ar
     var de by draft::de
     var review by remember{mutableStateOf<BroadcastReview?>(null)}
@@ -172,14 +179,14 @@ private fun BroadcastComposer(model:IdentityViewModel,options:BroadcastOptions,l
     var busy by remember{mutableStateOf(false)}
     var error by remember{mutableStateOf<Int?>(null)}
     fun preview(){
-        if(busy||!ar.complete||!de.complete||kind==null||(kind==BroadcastAudience.ClassGuardians&&targetClass==null))return
+        if(busy||!arCopy.complete||!deCopy.complete||kind==null||(kind==BroadcastAudience.ClassGuardians&&targetClass==null))return
         val chosenKind=kind
         busy=true;receipt=null;error=null
         scope.launch{
             try{
                 val target=JSONObject().put("kind",chosenKind.wire)
                 if(kind==BroadcastAudience.ClassGuardians)target.put("classId",checkNotNull(targetClass).id)
-                val body=JSONObject().put("audience",target).put("copy",JSONObject().put("ar",ar.json()).put("de",de.json()))
+                val body=JSONObject().put("audience",target).put("copy",JSONObject().put("ar",arCopy.json()).put("de",deCopy.json()))
                 val value=model.broadcastRecord("/broadcasts/preview",body)
                 val counts=value.getJSONObject("counts")
                 val copy=value.getJSONObject("copy")
@@ -244,9 +251,13 @@ private fun BroadcastComposer(model:IdentityViewModel,options:BroadcastOptions,l
         FilterChip(selected=activeLanguage=="ar",enabled=!busy,onClick={activeLanguage="ar"},label={Text(stringResource(R.string.broadcast_arabic)+(if(ar.complete)" ✓" else ""))})
         FilterChip(selected=activeLanguage=="de",enabled=!busy,onClick={activeLanguage="de"},label={Text(stringResource(R.string.broadcast_german)+(if(de.complete)" ✓" else ""))})
     }
-    if(activeLanguage=="ar")BroadcastFields(R.string.broadcast_arabic,"ar",ar,!busy){ar=it}
+    FlowRow {
+        FilterChip(selected=!translated,enabled=!busy,onClick={translated=false;activeLanguage=locale.language},label={Text(stringResource(R.string.broadcast_same_copy))})
+        FilterChip(selected=translated,enabled=!busy,onClick={translated=true},label={Text(stringResource(R.string.broadcast_translation))})
+    }
+    if((if(translated)activeLanguage else locale.language)=="ar")BroadcastFields(R.string.broadcast_arabic,"ar",ar,!busy){ar=it}
     else BroadcastFields(R.string.broadcast_german,"de",de,!busy){de=it}
-    Button(enabled=!busy&&ar.complete&&de.complete&&kind!=null&&(kind!=BroadcastAudience.ClassGuardians||targetClass!=null),onClick=::preview){
+    Button(enabled=!busy&&arCopy.complete&&deCopy.complete&&kind!=null&&(kind!=BroadcastAudience.ClassGuardians||targetClass!=null),onClick=::preview){
         Text(stringResource(if(busy)R.string.pending else R.string.broadcast_preview))
     }
 }

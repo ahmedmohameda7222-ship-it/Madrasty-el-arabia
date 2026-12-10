@@ -16,7 +16,16 @@ for(const scenario of [
       await page.setViewportSize({width:scenario.width,height:844});
       await page.goto("/"+scenario.locale+"/school/"+scenario.route);
       await expect(page.locator(".school-header .account-profile-action")).toBeVisible();
-      await expect(page.locator(".school-header .app-settings-trigger")).toHaveCount(0);
+      const gear=page.locator(".school-header .account-settings-action");
+      await expect(gear).toBeVisible();
+      const bounds=await gear.boundingBox();
+      expect(bounds?.width).toBeGreaterThanOrEqual(44);
+      expect(bounds?.height).toBeGreaterThanOrEqual(44);
+      await gear.click();
+      await expect(page).toHaveURL(/\/account\/preferences\?returnTo=/);
+      await expect(page.getByRole("heading",{name:scenario.locale==="ar"?"لغة التطبيق":"App-Sprache",exact:true})).toBeVisible();
+      await page.locator(".school-header .more-back-link:visible, .school-content .more-back-link:visible").first().click();
+      await expect(page).toHaveURL(new RegExp("/school/"+scenario.route+"$"));
       await page.goto("/"+scenario.locale+"/school/more");
       await expect(page.getByRole("heading",{name:scenario.locale==="ar"?"الإعدادات":"Einstellungen",exact:true})).toBeVisible();
       await expect(page.getByRole("heading",{name:scenario.locale==="ar"?"لغة التطبيق":"App-Sprache",exact:true})).toBeVisible();

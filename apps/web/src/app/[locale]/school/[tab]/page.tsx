@@ -24,7 +24,7 @@ type Tab = typeof tabs[number];
 
 export default async function SchoolPage({ params, searchParams }: {
   params: Promise<{ locale: Locale; tab: string }>;
-  searchParams: Promise<{ asOf?: string; guardian?: string; student?:string; link?: string; child?: string; class?:string; date?:string; thread?:string; section?:string; month?:string; day?:string; classId?:string; view?:string; item?:string; add?:string; batchId?:string; invite?:string }>;
+  searchParams: Promise<{ asOf?: string; guardian?: string; student?:string; link?: string; child?: string; class?:string; date?:string; thread?:string; section?:string; announcement?:string; month?:string; day?:string; classId?:string; view?:string; item?:string; add?:string; batchId?:string; invite?:string }>;
 }) {
   const [{ locale, tab }, search, session] = await Promise.all([presentationParams(params), searchParams, webSchoolSession()]);
   if (!(tabs as readonly string[]).includes(tab)) notFound();
@@ -55,9 +55,9 @@ export default async function SchoolPage({ params, searchParams }: {
       {tab === "home" ? <HomeGreeting locale={locale} name={welcome?.displayName} /> : tab !== "messages" && tab !== "students" && (
         <h1>{tab === "calendar" ? (locale === "ar" ? "التقويم" : "Kalender") : guardianSettings?(locale==="ar"?"الإعدادات":"Einstellungen"):text[tab as Exclude<Tab, "calendar">]}</h1>
       )}
-      {tab==="messages"&&<CommunicationHub locale={locale} thread={z.uuid().safeParse(search.thread).data} section={search.section}/>}
+      {tab==="messages"&&<CommunicationHub locale={locale} thread={z.uuid().safeParse(search.thread).data} section={search.section} announcement={z.uuid().safeParse(search.announcement).data}/>}
       {tab==="calendar"&&<SchoolPublishing locale={locale} kind="event" embedded selected={z.uuid().safeParse(search.item).data} create={search.add==="1"}/>}
-      {tab === "home" && <SchoolHome locale={locale} asOf={schoolDateSchema.safeParse(search.asOf).data} />}
+      {tab === "home" && <SchoolHome locale={locale} showTeacherTools={session.activePersona==="teacher"&&session.personas.includes("admin")} asOf={schoolDateSchema.safeParse(search.asOf).data} />}
       {families && <><Families locale={locale} access={{financeIssue:familyAccess[0],financeRead:familyAccess[0]||familyAccess[1]||familyAccess[2],oversight:familyAccess[3]&&familyAccess[4],stops:familyAccess[5]}}/>
         {(search.batchId || search.invite) && <InviteWorkspace locale={locale} guardians={true}
           batchId={z.uuid().safeParse(search.batchId).data} invitationId={z.uuid().safeParse(search.invite).data}/>}

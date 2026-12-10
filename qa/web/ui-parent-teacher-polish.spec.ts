@@ -108,7 +108,7 @@ test("Parent iPhone integrates child scope and uses a contextual back control", 
           (luminance(bg)+0.05)/(luminance(value(key))+0.05)));
         return {canvas:value("--canvas"),inset:value("--inset"),rule:value("--rule"),minContrast:Math.min(...contrasts)};
       });
-      expect(colors).toMatchObject({canvas:"#f7f8fa",inset:"#f0f2f4",rule:"#e1e4e8"});
+      expect(colors).toMatchObject({canvas:"#f2f2f7",inset:"#e9e9ee",rule:"#d8d8df"});
       expect(colors.minContrast).toBeGreaterThanOrEqual(4.5);
       const nav = page.locator(".school-nav");
       for (const tab of await nav.getByRole("link").all()) {
@@ -131,7 +131,7 @@ test("Parent iPhone integrates child scope and uses a contextual back control", 
       await expect.poll(() => hero.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
       await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
       await page.goto("/de/school/more/homework");
-      await expect(page.getByRole("combobox", { name: "Kind", exact: true })).toBeVisible({ timeout: 25_000 });
+      await expect(page.locator(".guardian-inline-scope bdi").first()).toBeVisible({ timeout: 25_000 });
       await expect(page.locator(".guardian-academic-list :is(.group-list, [data-async-state=empty])")).toBeVisible({ timeout: 25_000 });
       const back = page.locator(".school-header-context .more-back-link");
       await expect(back).toBeVisible();

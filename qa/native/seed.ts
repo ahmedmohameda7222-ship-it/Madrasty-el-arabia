@@ -25,7 +25,7 @@ try{
   for(const name of ["ahmed","omar","other","revoked","admin","admin-two","supervisor","teacher","dual-role","guardian-de","guardian-ar"]){
     assert.match(ids[name]??"",/^[0-9a-f-]{36}$/);
   }
-  const emails=Object.fromEntries(["admin","admin-two","supervisor","finance","teacher","dual-role","guardian-de","guardian-ar","guardian-other"].map(name=>[name,fixtureEmail(school.run,name)]));
+  const emails=Object.fromEntries(["admin","admin-two","supervisor","finance","teacher","teacher-other","dual-role","guardian-de","guardian-ar","guardian-other","guardian-race"].map(name=>[name,fixtureEmail(school.run,name)]));
   // Configure the calendar using the normal authorized application commands.
   // This executes after the actual local web API and Auth proxy are healthy.
   const admin=await school.bearer("admin","admin");
@@ -122,7 +122,34 @@ try{
     const key=crypto.randomUUID();
     await fixtureApi(school,"/threads/"+thread+"/messages",{token,persona,method:"POST",key,status:201,body:{clientMessageId:key,body}});
   }
-  await writeFile(output,JSON.stringify({emails,password:school.password,ids,chat:{thread,greeting,initial},finance:{invoiceId,secondInvoiceId,amountMinor:4500,paymentMinor:2000},
+  // Separate unenrolled sibling group for the new native custom-invoice journey.
+  // Keep the original German/Arabic guardian and teacher fixture identities intact.
+  const newGuardian=await school.seedNotificationGuardian();
+  const linkedGuardian=await school.bearer("guardian-other","guardian");
+  const guardianProfile=async(principal:"guardian-race"|"guardian-other",token:string)=>{
+    const own=(await fixtureApi(school,"/account/profile",{token})).payload.data;
+    const matches=(await fixtureApi(school,"/school/guardians?query="+encodeURIComponent(own.displayName),{token:admin,persona:"admin"})).payload.data
+      .filter((g:{contactEmail:string;linkedAccount:boolean})=>g.contactEmail===fixtureEmail(school.run,principal)&&g.linkedAccount);
+    assert.equal(matches.length,1);
+    return matches[0];
+  };
+  const payer=await guardianProfile("guardian-race",newGuardian.token),nonpayer=await guardianProfile("guardian-other",linkedGuardian);
+  const familyName="QA Native Custom Family",childName="QA Native Custom A",siblingName="QA Native Custom B";
+  const family=(await fixtureApi(school,"/school/families",{token:admin,persona:"admin",method:"POST",key:crypto.randomUUID(),status:201,body:{
+    displayName:familyName,situation:"separated",
+    guardians:[payer,nonpayer].map(g=>({existingId:g.id,displayName:g.displayName,contactEmail:null,contactPhone:null,correspondenceLocale:"de"})),
+    children:[{displayName:childName,classId:null,guardianLinks:[{guardianIndex:0,relationship:"mother",approved:true},{guardianIndex:1,relationship:"father",approved:true}]},
+      {displayName:siblingName,classId:null,guardianLinks:[{guardianIndex:0,relationship:"mother",approved:true}]}]
+  }})).payload.data;
+  const child=family.children[0].id;
+  const payerPath="/finance/children/"+child+"/payer";
+  const choices=(await fixtureApi(school,payerPath,{token:admin})).payload.data;
+  await financeCommand(payerPath,"custom-payer",{guardianId:payer.id,effectiveFromMonth:schoolClock.month,revision:choices.revision},"PUT");
+  const familyDetail=(await fixtureApi(school,"/finance/families/"+family.familyId+"?period="+schoolClock.month,{token:admin})).payload.data;
+  assert.equal(familyDetail.children.length,2);
+  assert.equal(familyDetail.children.find((c:{id:string})=>c.id===child)?.enrolled,false);
+  const customFinance={family:family.familyId,familyName,child,childName,siblingName,month:schoolClock.month,nextMonth:schoolClock.nextMonth};
+  await writeFile(output,JSON.stringify({emails,password:school.password,ids,customFinance,chat:{thread,greeting,initial},finance:{invoiceId,secondInvoiceId,amountMinor:4500,paymentMinor:2000},
     notifications:{examId:exam.id,scheduled,resultNotice},
     monitorStudent:report.student.name,
     rootMfa:{id:factor.id,secret:factor.secret},attendance:{classId:apple.id,date:schoolClock.day},
