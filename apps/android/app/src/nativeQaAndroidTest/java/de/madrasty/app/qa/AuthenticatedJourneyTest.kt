@@ -217,7 +217,12 @@ class AuthenticatedJourneyTest {
                     captureProfile(prefix+"-edit")
                     click(cancel)
                     val signout=if(ar)"تسجيل الخروج" else "Abmelden"
-                    compose.onNodeWithText(signout,substring=false).performScrollTo().assertIsDisplayed()
+                    val signoutAll=if(ar)"تسجيل الخروج من كل الأجهزة" else "Von allen Geräten abmelden"
+                    compose.onNodeWithText(signout,substring=false).assertDoesNotExist()
+                    compose.onNodeWithText(signoutAll,substring=false).assertDoesNotExist()
+                    val bottom=compose.onNodeWithText(if(ar)"تغيير كلمة السر" else "Passwort ändern",substring=false)
+                    if(!bottom.isDisplayed())bottom.performScrollTo()
+                    bottom.assertIsDisplayed()
                     captureProfile(prefix+"-bottom")
                     if(persona==Persona.Guardian){
                         val child=before.getJSONArray("children").getJSONObject(0).getString("displayName")
@@ -240,9 +245,27 @@ class AuthenticatedJourneyTest {
                     compose.onAllNodesWithContentDescription(eye)[1].performScrollTo().performClick()
                     compose.onNodeWithContentDescription(if(ar)"إخفاء كلمة السر" else "Passwort verbergen").assertIsDisplayed().performClick()
                     captureProfile(prefix+"-password")
-                    if(persona==Persona.Guardian)reset(lang,mode,tab=SchoolTab.More)else reset(lang,mode,WorkspacePage.Account)
+                    reset(lang,mode,WorkspacePage.Account)
                     waitForText(if(ar)"لغة التطبيق" else "App-Sprache")
                     captureProfile(prefix+"-settings")
+                    val currentActor=model.session?.actor
+                    val all=compose.onNodeWithTag("settings-sign-out-all")
+                    if(!all.isDisplayed())all.performScrollTo()
+                    all.assertIsDisplayed().assertTextContains(signoutAll)
+                    val single=compose.onNodeWithTag("settings-sign-out")
+                    single.assertIsDisplayed().assertTextContains(signout)
+                    assertTrue(single.fetchSemanticsNode().boundsInRoot.top<all.fetchSemanticsNode().boundsInRoot.top)
+                    captureProfile(prefix+"-settings-bottom")
+                    for(tag in listOf("settings-sign-out","settings-sign-out-all")){
+                        val row=compose.onNodeWithTag(tag)
+                        if(!row.isDisplayed())row.performScrollTo()
+                        row.assertIsEnabled().performClick()
+                        compose.waitUntil(30_000){compose.onAllNodesWithTag("settings-sign-out-confirm").fetchSemanticsNodes().size==1}
+                        compose.onNodeWithTag("settings-sign-out-confirm").assertIsDisplayed().assertIsEnabled()
+                        compose.onNodeWithTag("settings-sign-out-cancel").assertIsDisplayed().assertTextContains(cancel).performClick()
+                        compose.waitUntil(30_000){compose.onAllNodesWithTag("settings-sign-out-confirm").fetchSemanticsNodes().isEmpty()}
+                        assertEquals(currentActor,model.session?.actor)
+                    }
                 }
                 phase="$principal sign-out"
                 compose.runOnIdle{model.signOut(false)}
@@ -451,7 +474,8 @@ class AuthenticatedJourneyTest {
             compose.onNodeWithContentDescription("App-Einstellungen").performClick()
             waitForText("Abmelden")
             compose.onNodeWithText("Abmelden",substring=false).performScrollTo().performClick()
-            compose.onNodeWithText("Fortfahren",substring=false).performClick()
+            compose.waitUntil(30_000){compose.onAllNodesWithTag("settings-sign-out-confirm").fetchSemanticsNodes().size==1}
+            compose.onNodeWithTag("settings-sign-out-confirm").assertIsDisplayed().assertIsEnabled().assertTextContains("Fortfahren").performClick()
             compose.waitUntil(30_000){model.session==null&&!model.pending}
             assertNull(model.failure)
             waitForText("Passwort zurücksetzen")
@@ -1700,11 +1724,22 @@ class AuthenticatedJourneyTest {
             signOut()
             val guardianPublication=publications.getValue("all_guardians")
             val teacherPublication=publications.getValue("all_teachers")
+            val deliveredThreads=mutableSetOf<String>()
             for((principal,persona,pub) in listOf(Triple("guardian-ar",Persona.Guardian,guardianPublication),Triple("teacher",Persona.Teacher,teacherPublication))){
                 compose.runOnIdle{nav.value=SchoolNavigation().apply{open(WorkspacePage.Broadcasts(pub))}}
                 signIn(principal,persona)
-                val title="Native QA "+(if(persona==Persona.Guardian)"all_guardians" else "all_teachers")+" "+id("ahmed").take(8)
+                val cohort=if(persona==Persona.Guardian)"all_guardians" else "all_teachers"
+                val title="Native QA "+cohort+" "+id("ahmed").take(8)
+                compose.waitUntil(45_000){nav.value.page is WorkspacePage.Thread}
+                val thread=(nav.value.page as WorkspacePage.Thread).id
+                val entry=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest("/broadcasts/inbox/$pub")).getJSONObject("data")}
+                assertEquals(entry.getString("threadId"),thread)
+                for(other in deliveredThreads)runBlocking(Dispatchers.Main.immediate){denied(404){model.schoolRequest("/threads/$other")}}
+                assertTrue("Recipients must have separate private threads",deliveredThreads.add(thread))
+                val message=rows("/threads/$thread/messages?limit=100").single{it.getString("id")==entry.getString("messageId")}
+                assertEquals("Synthetische Mitteilung $cohort",message.getString("body"))
                 compose.waitUntil(30_000){compose.onAllNodesWithText(title,substring=true).fetchSemanticsNodes().isNotEmpty()}
+                compose.onNodeWithText("Synthetische Mitteilung $cohort",substring=true).assertExists()
                 waitForText("Broadcast")
                 captureWorkflowMatrix("received-broadcast-$principal",language,dark,"Broadcast","رسالة جماعية")
                 val excluded=if(persona==Persona.Guardian)teacherPublication else guardianPublication
@@ -1748,7 +1783,7 @@ class AuthenticatedJourneyTest {
             val target=hasClickAction() and hasText(label,substring=false) and isEnabled()
             compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
             val node=compose.onNode(target)
-            node.performScrollTo()
+            if(!node.isDisplayed())node.performScrollTo()
             node.assertIsDisplayed().assertIsEnabled().performClick()
         }
         fun request(path:String,body:JSONObject?=null,method:String="GET")=runBlocking(Dispatchers.Main.immediate){

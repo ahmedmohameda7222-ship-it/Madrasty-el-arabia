@@ -48,6 +48,7 @@ import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.PolishRow
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
+import androidx.compose.ui.platform.testTag
 import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
 
@@ -137,7 +138,7 @@ internal fun SignOutRows(model:IdentityViewModel) {
     for (all in listOf(false,true)) {
         if(all)HorizontalDivider()
         ListItem(
-            modifier=Modifier.heightIn(min=48.dp).clickable(enabled=!model.pending){revoke=all},
+            modifier=Modifier.heightIn(min=48.dp).testTag(if(all)"settings-sign-out-all" else "settings-sign-out").clickable(enabled=!model.pending){revoke=all},
             headlineContent={Text(stringResource(if(all)R.string.sign_out_all else R.string.sign_out),color=MaterialTheme.colorScheme.error)},
         )
     }
@@ -145,8 +146,8 @@ internal fun SignOutRows(model:IdentityViewModel) {
         AlertDialog(
             onDismissRequest={revoke=null},
             text={Text(stringResource(R.string.sign_out_confirm))},
-            confirmButton={TextButton(onClick={revoke=null;model.signOut(all)}){Text(stringResource(R.string.confirm))}},
-            dismissButton={TextButton(onClick={revoke=null}){Text(stringResource(R.string.cancel))}},
+            confirmButton={TextButton(modifier=Modifier.testTag("settings-sign-out-confirm"),onClick={revoke=null;model.signOut(all)}){Text(stringResource(R.string.confirm))}},
+            dismissButton={TextButton(modifier=Modifier.testTag("settings-sign-out-cancel"),onClick={revoke=null}){Text(stringResource(R.string.cancel))}},
         )
     }
 }

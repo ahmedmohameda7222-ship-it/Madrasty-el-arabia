@@ -46,6 +46,7 @@ import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.isolate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import org.json.JSONObject
 import java.text.NumberFormat
 import java.time.Instant
@@ -137,7 +138,14 @@ internal fun BroadcastHub(model:IdentityViewModel,close:()->Unit){
 @Composable
 internal fun BroadcastThreadLink(model: IdentityViewModel, publication: String, open: (String) -> Unit, close: () -> Unit) {
     val result = academicRead("/broadcasts/inbox/$publication", model.attendanceNetworkRevision) { path ->
-        model.broadcastRecord(path).getString("threadId")
+        // A publication can be readable before the delivery worker projects its private message.
+        // Keep the real recipient link pending, without falling back to a retired inbox.
+        repeat(30) {
+            val thread=model.broadcastRecord(path).optString("threadId")
+            if(thread.isNotBlank())return@academicRead thread
+            delay(1000)
+        }
+        error("Broadcast delivery is still pending")
     }
     BackHandler(onBack = close)
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp)) {

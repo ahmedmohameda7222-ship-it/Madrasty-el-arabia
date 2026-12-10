@@ -115,6 +115,24 @@ try{
   assert.match(command("adb",["shell","wm","density"]),/Override density: 320(?:\s|$)/,"Native QA density not applied");
   console.log("Verified native HTTPS configuration and "+width+"dp viewport; running real Android Auth and Compose tests");
   let instrumentationFailure;
+  // Run the real delivery worker for publications created by instrumentation.
+  // This is the verified disposable database and the host-only worker credential;
+  // no worker secret is embedded in the Android application or its fixture.
+  let stopBroadcastPump=false,broadcastPumpError;
+  const broadcastPump=(async()=>{
+    try {
+      while(!stopBroadcastPump){
+        const pending=command("docker",["exec",container,"psql","-X","-U","postgres","-d","postgres","-tA","-c","select exists(select 1 from app.broadcast_recipient where dispatch_state='pending')"]);
+        assert.match(pending,/^[tf]$/);
+        if(pending==="t"){
+          const response=await fetch("http://127.0.0.1:4300/api/v1/internal/dispatch",{method:"POST",headers:{authorization:"Bearer "+checked.SCHOOL_WORKER_SECRET},signal:AbortSignal.timeout(60000)});
+          assert.equal(response.status,200,"Native isolated broadcast delivery must succeed");
+          await response.arrayBuffer();
+        }
+        await delay(2000);
+      }
+    }catch(error){broadcastPumpError=error;}
+  })();
   try {
   await run("bash",["apps/android/gradlew","-p","apps/android",":app:connectedDebugAndroidTest",
     "-Pmadrasty.apiOrigin="+webOrigin,"-Pmadrasty.applicationId=de.madrasty.app.nativeqa",
@@ -138,6 +156,9 @@ try{
     console.error("Native instrumentation or exact result gate failed; independent media acceptance will still execute.");
     try{console.error(command("adb",["logcat","-d","-s","MadrastyNativeQA:E","*:S"]));}catch{/* Emulator may already be gone. */}
   }
+  stopBroadcastPump=true;
+  await broadcastPump;
+  if(broadcastPumpError)instrumentationFailure=new AggregateError([instrumentationFailure,broadcastPumpError].filter(Boolean),"Native broadcast worker or instrumentation failed");
   // Preserve partial PNG evidence on failure; never count a failed run as passed.
   try {
     mkdirSync("qa-artifacts/native-account",{recursive:true});
