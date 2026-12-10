@@ -2,7 +2,7 @@ import "server-only";
 import postgres, { type TransactionSql } from "postgres";
 import type { Persona } from "@madrasty/contracts";
 import { ApiError, type RequestContext } from "@/server/http";
-import { measure } from "@/server/performance";
+import { measure, recordDuration } from "@/server/performance";
 
 export type ActorContext = Readonly<RequestContext & {
   accountId: string;
@@ -37,14 +37,25 @@ function database(role:DatabaseRole) {
 
 async function withRole<T>(role:DatabaseRole,work:(tx:Transaction)=>Promise<T>):Promise<T> {
   try {
-    return await measure("db", () => database(role).begin(async (tx) => {
-      const [login] = await tx<{ restricted: boolean }[]>`
-        select not (rolsuper or rolbypassrls) as restricted from pg_roles where rolname = session_user
-      `;
-      if (!login?.restricted) throw new ApiError("unavailable");
-      await tx`select set_config('role', ${role}, true), set_config('statement_timeout', '8000ms', true)`;
-      return work(tx);
-    })) as T;
+    return await measure("db", async () => {
+      const connection=database(role);
+      const acquiring=performance.now();
+      return connection.begin(async (tx) => {
+        // This is the driver-observable acquisition + BEGIN interval. On a
+        // new connection it also contains connection establishment and TLS.
+        recordDuration("db_acquire",performance.now()-acquiring);
+        await measure("db_setup",async()=>{
+          // Do not execute role/timeout configuration for a privileged login.
+          const [login] = await tx<{ restricted: boolean }[]>`
+            select true as restricted, set_config('role', ${role}, true),
+              set_config('statement_timeout', '8000ms', true)
+            from pg_roles where rolname=session_user and not (rolsuper or rolbypassrls)
+          `;
+          if (!login?.restricted) throw new ApiError("unavailable");
+        });
+        return work(tx);
+      }) as Promise<T>;
+    });
   } catch (error) {
     if (error instanceof postgres.PostgresError) {
       if (["23505", "23P01", "40001", "40P01"].includes(error.code)) throw new ApiError("conflict");
@@ -68,6 +79,7 @@ export const withInviteWorker=<T>(work:(tx:Transaction)=>Promise<T>)=>withRole("
 
 export function withActor<T>(ctx: ActorContext, work: (tx: Transaction) => Promise<T>): Promise<T> {
   return withRuntime(async (tx) => {
+    await measure("db_actor",async()=>{
     await tx`
       select set_config('app.account_id', ${ctx.accountId}, true),
              set_config('app.session_id', ${ctx.sessionId}, true),
@@ -82,7 +94,8 @@ export function withActor<T>(ctx: ActorContext, work: (tx: Transaction) => Promi
         else true
       end as allowed
     `;
-    if (!guard.allowed) throw new ApiError("forbidden");
-    return work(tx);
+    if (!guard?.allowed) throw new ApiError("forbidden");
+    });
+    return measure("db_business",()=>work(tx));
   });
 }

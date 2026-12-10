@@ -5,17 +5,49 @@ import {schoolFixtures} from "../fixtures/school";
 import {setUpCalendar} from "../fixtures/calendar";
 import {localOrigin,performanceProduction} from "../support/target";
 import {installNavigationProbe,collectNavigationProbe} from "../performance/navigation-probe.mjs";
+import {assessLatency} from "../performance/acceptance-budget.mjs";
+
+// Route-specific primary content, not merely a shell without a spinner.
+// Empty inbox is a legitimate loaded state; all other benchmark fixtures are populated.
+function primarySelector(persona:string,tab:string){
+  if(tab==="students")return ".family-list .family-list-row";
+  if(tab==="children")return ".guardian-child-panel a";
+  if(tab==="attendance")return ".teacher-attendance-controls select:has(option[value]:not([value='']))";
+  if(tab==="calendar")return ".school-month-grid[data-calendar-ready='true']";
+  if(tab==="messages")return ".inbox-panel .comms-thread-row,.inbox-panel [data-async-state='empty']";
+  if(tab==="more")return ".more-row";
+  return persona==="admin"?".admin-start-hero":persona==="guardian"?".guardian-home-day":".teacher-home-assignment";
+}
+async function waitForPrimary(page:import("@playwright/test").Page,selector:string,path:string){
+  await page.waitForFunction(({selector,path})=>{
+    const main=document.querySelector(".school-content");
+    return location.pathname===path&&!!main&&
+      [...main.querySelectorAll(selector)].some(el=>el.getClientRects().length>0&&getComputedStyle(el).visibility!=="hidden")&&
+      !main.querySelector(".school-route-loading,[data-async-state=loading],[data-async-state=error],[data-async-state=forbidden]");
+  },{selector,path},{timeout:30_000});
+}
+async function throttle(context:import("@playwright/test").BrowserContext,page:import("@playwright/test").Page){
+  const cdp=await context.newCDPSession(page);
+  await cdp.send("Network.enable");
+  await cdp.send("Network.emulateNetworkConditions",{offline:false,latency:100,downloadThroughput:625000,uploadThroughput:250000,connectionType:"cellular4g"});
+}
+
 
 for(const scenario of [
   {principal:"admin",persona:"admin",tab:"students",locale:"ar"},
   {principal:"teacher",persona:"teacher",tab:"attendance",locale:"de"},
   {principal:"guardian-ar",persona:"guardian",tab:"children",locale:"ar"},
 ] as const){
-  test("record mobile navigation timings: "+scenario.persona,async({page,context},testInfo)=>{
-    test.setTimeout(240_000);
+  test("record mobile navigation timings: "+scenario.persona,async({page,context,browser},testInfo)=>{
+    const strict=performanceProduction&&process.env.QA_PR43_PERFORMANCE==="1";
+    // Whole benchmark allowance only; the per-navigation timeout and latency
+    // budgets are unchanged. Strict production executes 20 observations per route.
+    test.setTimeout(strict?1_200_000:240_000);
     const school=schoolFixtures();
-    const samples:{tab:string;iteration:number;navigationMs:number;urlMs:number;feedbackMs:number|null;resourceCount:number|null;longTasks:{count:number;durationMs:number}|null;requests:number;apiRequests:number;duplicateReads:number;routeCommitMs:number|null;firstReadyFrameMs:number|null;finalReadyFrameMs:number|null;observedAtMs:number|null;blockedTransitions:number|null}[]=[];
+    const samples:{tab:string;iteration:number;navigationMs:number;urlMs:number;feedbackMs:number|null;resourceCount:number|null;longTasks:{count:number;durationMs:number}|null;requests:number;apiRequests:number;duplicateReads:number;routeCommitMs:number|null;firstReadyFrameMs:number|null;finalReadyFrameMs:number|null;observedAtMs:number|null;blockedTransitions:number|null;rollbacks:number|null;frameGapP95Ms:number|null}[]=[];
     const baselineDiagnostic=process.env.QA_PERFORMANCE_BASELINE==="1";
+    const cold:{tab:string;iteration:number;readyMs:number|null;failure?:string}[]=[];
+    const acceptance:Record<string,unknown>[]=[];
     const failedNavigation:{tab:string;iteration:number;elapsedMs:number;actualPath:string;reason:string}[]=[];
     const network=process.env.QA_PERFORMANCE_NETWORK==="throttled"?"throttled":"normal";
     let initial:Record<string,number>|null=null;
@@ -66,17 +98,17 @@ for(const scenario of [
       // warm client navigation under a controlled slower connection, not a cold server.
       if(network==="throttled"){
         if(testInfo.project.name!=="chromium")throw Error("Throttled diagnostic requires Chromium");
-        const cdp=await context.newCDPSession(page);
-        await cdp.send("Network.enable");
-        await cdp.send("Network.emulateNetworkConditions",{offline:false,latency:100,downloadThroughput:625000,uploadThroughput:250000,connectionType:"cellular4g"});
+        await throttle(context,page);
       }
       await page.evaluate(()=>performance.setResourceTimingBufferSize(3000));
-      for(let iteration=0;iteration<2;iteration++)for(const tab of [scenario.tab,"messages","calendar","more","home"]){
+      const tabs=[scenario.tab,"messages","calendar","more","home"];
+      const iterations=strict?20:2;
+      for(let iteration=0;iteration<iterations;iteration++)for(const tab of tabs){
         const link=page.locator('.school-nav > a[href*="/school/'+tab+'"]');
         await expect(link).toBeVisible();
         console.log(`Navigation ${scenario.persona} ${iteration} ${tab}`);
         // Browser-monotonic click-to-DOM-feedback proxy (not physical display latency).
-        await link.evaluate(installNavigationProbe);
+        await link.evaluate(installNavigationProbe,strict?primarySelector(scenario.persona,tab):undefined);
         requests.clear();counting=true;
         const started=performance.now();
         await link.click({timeout:10_000});
@@ -99,6 +131,11 @@ for(const scenario of [
         await expect(main).toBeVisible();
         await expect(main.locator(".school-route-loading")).toHaveCount(0);
         await expect(main.locator('[data-async-state="loading"]')).toHaveCount(0,{timeout:30_000});
+        if(strict){
+          await waitForPrimary(page,primarySelector(scenario.persona,tab),root+tab);
+          await page.waitForFunction(()=>((window as any).qaNavProbe?.readyFrames??0)>=2,undefined,{timeout:30_000});
+          await expect(page).toHaveURL(new RegExp("/school/"+tab+"(?:\\?.*)?$"));
+        }
         const navigationMs=Math.round(performance.now()-started);
         counting=false;
         const probe=await page.evaluate(collectNavigationProbe);
@@ -106,11 +143,47 @@ for(const scenario of [
         samples.push({tab,iteration,navigationMs,urlMs,...probe,requests:entries.reduce((sum,[,count])=>sum+count,0),apiRequests:entries.filter(([key])=>new URL(key.slice(key.indexOf(" ")+1)).pathname.startsWith("/api/v1/")).reduce((sum,[,count])=>sum+count,0),duplicateReads:entries.filter(([key])=>key.startsWith("GET ")).reduce((sum,[,count])=>sum+Math.max(0,count-1),0)});
         await expect(main.locator('[data-async-state="error"],[data-async-state="forbidden"]')).toHaveCount(0);
       }
+      if(strict){
+        // Cold = new isolated browser context with empty HTTP cache/storage,
+        // authenticated using the same real session cookie. No prewarming.
+        // Chromium shaping also starts before the initial document request.
+        for(let iteration=0;iteration<20;iteration++)for(const tab of tabs){
+          const fresh=await browser.newContext({viewport:{width:390,height:844}});
+          try{
+            await fresh.addCookies([{name:cookieName,value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+            const coldPage=await fresh.newPage();
+            coldPage.on("pageerror",error=>errors.push(error.message));
+            if(network==="throttled")await throttle(fresh,coldPage);
+            await coldPage.goto(localOrigin+root+tab,{waitUntil:"domcontentloaded",timeout:20_000});
+            await waitForPrimary(coldPage,primarySelector(scenario.persona,tab),root+tab);
+            // Browser-monotonic document navigation to a rendered primary-content frame.
+            const readyMs=await coldPage.evaluate(()=>new Promise<number>(resolve=>requestAnimationFrame(()=>resolve(Math.round(performance.now())))));
+            await expect(coldPage).toHaveURL(new RegExp("/school/"+tab+"(?:\\?.*)?$"));
+            cold.push({tab,iteration,readyMs});
+          }catch(error){cold.push({tab,iteration,readyMs:null,failure:String(error).slice(0,200)});}
+          finally{await fresh.close();}
+        }
+        // Explicit slower mobile profile budget (100 ms RTT, 5 Mbps down,
+        // 2 Mbps up). Local tap feedback remains the normal 100 ms target.
+        const warmBudget=network==="throttled"?2500:500,coldBudget=network==="throttled"?4000:1000;
+        for(const tab of tabs){
+          const warm=samples.filter(s=>s.tab===tab);
+          const fresh=cold.filter(s=>s.tab===tab);
+          const failures=failedNavigation.filter(s=>s.tab===tab).length;
+          acceptance.push({tab,metric:"feedback",...assessLatency(warm.map(s=>s.feedbackMs),100,failures)});
+          acceptance.push({tab,metric:"warm-primary",...assessLatency(warm.map(s=>s.finalReadyFrameMs),warmBudget,failures)});
+          acceptance.push({tab,metric:"cold-primary",...assessLatency(fresh.map(s=>s.readyMs),coldBudget,fresh.filter(s=>s.failure).length)});
+          const duplicates=warm.reduce((sum,s)=>sum+s.duplicateReads,0),rollbacks=warm.reduce((sum,s)=>sum+(s.rollbacks??1),0);
+          acceptance.push({tab,metric:"duplicate-reads-and-rollbacks",count:warm.length,duplicates,rollbacks,pass:warm.length>=20&&duplicates===0&&rollbacks===0});
+        }
+        for(const result of acceptance)console.log("NAVIGATION ACCEPTANCE",JSON.stringify(result));
+        if(!baselineDiagnostic)expect(acceptance.filter(result=>!result.pass),"production latency or completeness budget").toEqual([]);
+      }
       expect(errors,"uncaught browser errors").toEqual([]);
     }finally{
       mkdirSync("qa-artifacts/performance",{recursive:true});
       writeFileSync("qa-artifacts/performance/navigation-"+scenario.persona+"-"+testInfo.project.name+"-"+network+".json",JSON.stringify({
-        head:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),eventSha:process.env.GITHUB_SHA??null,harnessSha:process.env.QA_PERFORMANCE_HARNESS_SHA??null,network,initial,environment:performanceProduction?"isolated synthetic QA (Next production, verified TLS)":"isolated synthetic QA (Next dev)",viewport:390,scenario,baselineDiagnostic,samples,failedNavigation,api,errors
+        head:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),eventSha:process.env.GITHUB_SHA??null,harnessSha:process.env.QA_PERFORMANCE_HARNESS_SHA??null,network,initial,environment:performanceProduction?"isolated synthetic QA (Next production, verified TLS)":"isolated synthetic QA (Next dev)",viewport:390,scenario,baselineDiagnostic,samples,cold,acceptance,failedNavigation,api,errors
       },null,2)+"\n");
       await school.close();
     }

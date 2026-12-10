@@ -10,7 +10,7 @@ import {
   guardianSchema, studentSchema, studentDetailSchema, familyOverviewSchema, schoolClassSchema, updateGuardianInput, updateStudentInput,
   type ChildLink, type Guardian, type Locale, type Student,
 } from "@madrasty/contracts";
-import { ApiResponseError, requestApi, requestInitialRead } from "@/api/client";
+import { ApiResponseError, requestApi, requestScopedRead } from "@/api/client";
 import { useAccountScope, useGuardianSelection } from "@/ui/AccountScope";
 import { useAdminCommand } from "@/api/commands";
 import { dictionary, localizedError } from "@/i18n";
@@ -60,9 +60,7 @@ function useRead<T>(path: `/${string}` | null, schema: z.ZodType<T>, retainOnRef
     setResult(previous=>retainOnRefresh&&previous?.scope===scope&&previous.data!==undefined?previous:undefined);
     if (!path) return;
     const controller = new AbortController();
-    const readPage:ReadPage<T>=path=>generation===0&&refresh===0
-      ? requestInitialRead(scope,path,schema,persona,controller.signal)
-      : requestApi(path, schema, { signal: controller.signal, headers:{"X-School-Persona":persona} });
+    const readPage:ReadPage<T>=path=>requestScopedRead(scope,path,schema,persona,controller.signal,generation===0&&refresh===0);
     const read=load?load(path,readPage):readPage(path).then(({data})=>data);
     read.then((data) => {if(!controller.signal.aborted)setResult({scope,data,revision:generation});})
       .catch((error) => { if (!controller.signal.aborted) setResult({scope,error}); });

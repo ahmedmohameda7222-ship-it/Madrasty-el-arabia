@@ -47,3 +47,11 @@ export function requestInitialRead<T>(scope:string,path:`/${string}`,schema:ZodT
   return readFlights.read(schema,JSON.stringify([scope,path,persona]),signal,sharedSignal=>
     requestApi(path,schema,{signal:sharedSignal,headers:{"X-School-Persona":persona}}));
 }
+
+/** Keep only the initial/refresh transport decision shared. Feature hooks still own
+ * pagination, stale-data rendering, access-denial handling and subscriber lifetime. */
+export function requestScopedRead<T>(scope:string,path:`/${string}`,schema:ZodType<T>,persona:string,signal:AbortSignal,initial:boolean) {
+  return initial
+    ? requestInitialRead(scope,path,schema,persona,signal)
+    : requestApi(path,schema,{signal,headers:{"X-School-Persona":persona}});
+}

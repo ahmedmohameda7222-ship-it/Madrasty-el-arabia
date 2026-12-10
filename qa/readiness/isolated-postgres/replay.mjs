@@ -16,7 +16,9 @@ try{
  create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
  set search_path=public,extensions,pg_catalog;
  `);
- const files=readdirSync(path).filter(f=>f.endsWith(".sql")).sort();
+ const through=process.env.ISOLATED_PGLITE_THROUGH;
+ if(through&&!/^\d{14}$/.test(through))throw Error("Invalid isolated replay boundary");
+ const files=readdirSync(path).filter(f=>f.endsWith(".sql")&&(!through||f.slice(0,14)<=through)).sort();
  for(const file of files){try{await db.exec(readFileSync(path+"/"+file,"utf8"));console.log("PASS",file)}catch(e){console.log("FAIL",file,e.code,e.message,e.detail??"",e.position??"");throw e}}
  console.log("REPLAY COMPLETE",files.length);
 }catch(e){console.log("REPLAY FAILED",e.code,e.message);process.exitCode=1}

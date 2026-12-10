@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Locale } from "@madrasty/contracts";
 import type { ZodType } from "zod";
-import { ApiResponseError, requestApi, requestInitialRead } from "@/api/client";
+import { ApiResponseError, requestApi, requestScopedRead } from "@/api/client";
 import { dictionary, localizedError } from "@/i18n";
 import { useAccountScope } from "@/ui/AccountScope";
 import { AsyncSurface } from "@/ui/AsyncSurface";
@@ -50,9 +50,7 @@ export function useTimetableRead<T>(path: `/${string}` | null, schema: ZodType<T
   useEffect(()=>{
     if(!path)return;
     const abort=new AbortController();
-    const readPage:ReadPage<T>=path=>refresh===0&&attempt===0
-      ? requestInitialRead(scope,path,schema,persona,abort.signal)
-      : requestApi(path,schema,{signal:abort.signal,headers:{"X-School-Persona":persona}});
+    const readPage:ReadPage<T>=path=>requestScopedRead(scope,path,schema,persona,abort.signal,refresh===0&&attempt===0);
     const read=load?load(path,readPage):readPage(path).then(({data})=>data);
     read.then(
       (data)=>{if(!abort.signal.aborted)setValue({scope,data,confirmedAt:new Date().toISOString()});},

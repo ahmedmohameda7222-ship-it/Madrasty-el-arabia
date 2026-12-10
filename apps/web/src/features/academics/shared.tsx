@@ -3,7 +3,7 @@
 import { useEffect,useRef,useState,type ReactNode } from "react";
 import type { z } from "zod";
 import type { CurriculumOffering,Locale } from "@madrasty/contracts";
-import { ApiResponseError,requestApi,requestInitialRead } from "@/api/client";
+import { ApiResponseError,requestApi,requestScopedRead } from "@/api/client";
 import { timetableError } from "@/features/school/timetable/shared";
 import { useAccountScope } from "@/ui/AccountScope";
 import { AsyncSurface } from "@/ui/AsyncSurface";
@@ -35,9 +35,7 @@ export function useAcademicPage<T>(path:`/${string}`|null,schema:z.ZodType<T[]>,
     const abort=new AbortController();
     const loaded=preservePagination?(latest.current?.items?.length??0):0;
     if(preservePagination)setLoading(true);
-    const read=refresh===0&&retry===0
-      ? requestInitialRead(scope,path,schema,persona,abort.signal)
-      : requestApi(path,schema,{signal:abort.signal,headers:{"X-School-Persona":persona}});
+    const read=requestScopedRead(scope,path,schema,persona,abort.signal,refresh===0&&retry===0);
     read.then(async(result)=>{
       if(!preservePagination)return result;
       let items=result.data,cursor=result.meta?.nextCursor;
