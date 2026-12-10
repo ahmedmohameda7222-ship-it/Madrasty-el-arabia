@@ -132,7 +132,7 @@ fun AccountScreen(model: IdentityViewModel, openProfile: () -> Unit, openSecurit
 }
 
 @Composable
-private fun SignOutRows(model:IdentityViewModel) {
+internal fun SignOutRows(model:IdentityViewModel) {
     var revoke by remember { mutableStateOf<Boolean?>(null) }
     for (all in listOf(false,true)) {
         if(all)HorizontalDivider()

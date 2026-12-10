@@ -17,13 +17,10 @@ import androidx.lifecycle.ViewModelStore
 import androidx.test.platform.app.InstrumentationRegistry
 import de.madrasty.app.R
 import de.madrasty.app.attendance.AttendanceConfirmationDialog
-import de.madrasty.app.identity.AccountActions
+import de.madrasty.app.identity.SignOutRows
 import de.madrasty.app.identity.IdentityViewModel
-import de.madrasty.app.identity.SchoolSession
 import de.madrasty.app.ui.InterfaceSettingsAction
 import de.madrasty.app.ui.InterfaceLanguageProvider
-import de.madrasty.app.ui.Persona
-import de.madrasty.app.ui.SchoolPartition
 import de.madrasty.app.ui.SchoolTheme
 import org.junit.Rule
 import org.junit.Test
@@ -84,12 +81,11 @@ class LanguageStateTest {
             model = ViewModelProvider(store, ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
             model.open(null)
         }
-        val session = SchoolSession(SchoolPartition("qa", "language", Persona.Guardian), listOf(Persona.Guardian), "aal1", "")
         try {
             compose.setContent {
                 InterfaceLanguageProvider("de", {}) {
                     SchoolTheme(darkMode = false) {
-                        Surface { Column { AccountActions(model, session) } }
+                        Surface { Column { SignOutRows(model) } }
                     }
                 }
             }
@@ -98,7 +94,9 @@ class LanguageStateTest {
             compose.onNodeWithText("Abmelden", substring = false).assertIsEnabled().performClick()
             val message = compose.onNodeWithText("Ungesendete Entwürfe können verloren gehen. Möchten Sie sich abmelden?")
             message.assertIsDisplayed()
-            compose.onNodeWithText("Fortfahren").assertIsDisplayed()
+            val german = android.content.res.Configuration(app.resources.configuration).apply { setLocale(java.util.Locale.GERMAN) }
+            val confirmLabel = app.createConfigurationContext(german).getString(R.string.confirm)
+            compose.onNodeWithText(confirmLabel).assertIsDisplayed()
             compose.onNodeWithText("Abbrechen").performClick()
             message.assertDoesNotExist()
             compose.onNodeWithText("Von allen Geräten abmelden", substring = false).performClick()
