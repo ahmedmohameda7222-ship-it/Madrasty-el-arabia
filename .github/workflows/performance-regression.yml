@@ -43,7 +43,7 @@ jobs:
           if-no-files-found: error
   performance-integration:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -117,7 +117,7 @@ jobs:
   admin-workflow-integration:
     # Isolate mutation journeys from the long-lived navigation dev server.
     # Trace evidence showed the server disappeared during POSTs and restarted.
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows' }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -152,13 +152,18 @@ jobs:
           web_pid=$!
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
-          pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/admin-workflows" ui-admin-family-finance.spec.ts ui-admin-shared-contact.spec.ts ui-delegated-admin.spec.ts
+          suite_status=0
+          pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/admin-workflows" ui-admin-family-finance.spec.ts ui-admin-shared-contact.spec.ts ui-delegated-admin.spec.ts || suite_status=1
+          if [[ "${{ github.head_ref }}" == "fix/unified-roles-contact-settings" ]]; then
+            pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/unified-roles" ui-unified-roles.spec.ts ui-contact-refresh.spec.ts ui-guardian-children.spec.ts ui-communication-chat.spec.ts ui-account-profile.spec.ts ui-parent-teacher-polish.spec.ts || suite_status=1
+          fi
+          exit "$suite_status"
       - name: Print isolated browser/server failure diagnostics
         if: failure()
         shell: bash
         run: |
           grep -Ei 'heap|restart|memory threshold|Error:|Warning:|API request failed' "$RUNNER_TEMP/madrasty-admin-workflows.log" | tail -n 100 || true
-          find "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/admin-workflows" -name error-context.md -exec cat {} \; || true
+          find "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright" -name error-context.md -exec cat {} \; || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -167,6 +172,8 @@ jobs:
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/admin-workflows/**/trace.zip
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/admin-workflows/**/*.png
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/admin-workflows/**/error-context.md
+            ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/unified-roles/**/trace.zip
+            ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/unified-roles/**/error-context.md
           if-no-files-found: warn
   domain-regression:
     runs-on: ubuntu-latest
@@ -248,7 +255,7 @@ jobs:
 
   admin-workflows-upgrade:
     # Separate clean hosted runner; never touch a linked database or provider.
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows' }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

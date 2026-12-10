@@ -128,3 +128,37 @@ test("teacher and parent toggle directly, then see both other roles after an Adm
     await school.close();
   }
 });
+
+// A pending destructive confirmation must never follow an asynchronous search selection.
+for (const label of ["Konto löschen", "Konto deaktivieren"]) {
+  test(`staff search cancels a stale ${label} confirmation`, async ({ page, context }) => {
+    const school = schoolFixtures();
+    try {
+      await school.seed();
+      const token = await school.bearer("admin", "admin");
+      await context.addCookies([{ name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" }]);
+      await page.goto("/de/school/more/assignments");
+      const search = page.getByRole("searchbox", { name: "Lehrkraft oder Admin suchen" });
+      const selected = page.locator("main ul button[aria-pressed=true]");
+      const searchFor = async (principal: "teacher" | "teacher-other") => {
+        const email = fixtureEmail(school.run, principal);
+        const loaded = page.waitForResponse(response => {
+          const url = new URL(response.url());
+          return url.pathname === "/api/v1/school/staff" && url.searchParams.get("query") === email && response.ok();
+        });
+        await search.fill(email);
+        await (await loaded).finished();
+        await expect(page.locator("main ul button[aria-pressed]")).toHaveCount(1);
+        await expect(selected).toBeVisible();
+      };
+      await searchFor("teacher");
+      const original = await selected.innerText();
+      await page.getByRole("button", { name: label, exact: true }).click();
+      const confirm = page.getByRole("button", { name: "Bestätigen", exact: true });
+      await expect(confirm).toBeVisible();
+      await searchFor("teacher-other");
+      await expect(selected).not.toHaveText(original);
+      await expect(confirm).toHaveCount(0);
+    } finally { await school.close(); }
+  });
+}
