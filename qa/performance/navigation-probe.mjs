@@ -1,3 +1,15 @@
+// Route-specific primary content, not merely a shell without a spinner.
+// Empty inbox is a legitimate loaded state; all other benchmark fixtures are populated.
+export function primarySelector(persona,tab){
+  if(tab==="students")return ".family-list .family-list-row";
+  if(tab==="children")return ".guardian-child-panel a";
+  if(tab==="attendance")return ".teacher-attendance-controls select:has(option[value]:not([value='']))";
+  if(tab==="calendar")return ".school-month-grid[data-calendar-ready='true']";
+  if(tab==="messages")return ".inbox-panel .comms-thread-row,.inbox-panel [data-async-state='empty']";
+  if(tab==="more")return persona==="guardian"?'.reference-preferences .reference-preference-form select[name="theme"]':".more-row";
+  return persona==="admin"?".admin-start-hero":persona==="guardian"?".guardian-home-day":".teacher-home-assignment";
+}
+
 // Browser-monotonic DOM readiness proxy. Keep the existing host-clock
 // Playwright assertions and timings; this measures their observation lag.
 // Functions must be self-contained for Playwright's browser serialization.

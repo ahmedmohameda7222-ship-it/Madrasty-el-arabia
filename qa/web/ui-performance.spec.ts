@@ -4,20 +4,9 @@ import {expect,test,type Request} from "@playwright/test";
 import {schoolFixtures} from "../fixtures/school";
 import {setUpCalendar} from "../fixtures/calendar";
 import {localOrigin,performanceProduction} from "../support/target";
-import {installNavigationProbe,collectNavigationProbe} from "../performance/navigation-probe.mjs";
+import {installNavigationProbe,collectNavigationProbe,primarySelector} from "../performance/navigation-probe.mjs";
 import {assessLatency} from "../performance/acceptance-budget.mjs";
 
-// Route-specific primary content, not merely a shell without a spinner.
-// Empty inbox is a legitimate loaded state; all other benchmark fixtures are populated.
-function primarySelector(persona:string,tab:string){
-  if(tab==="students")return ".family-list .family-list-row";
-  if(tab==="children")return ".guardian-child-panel a";
-  if(tab==="attendance")return ".teacher-attendance-controls select:has(option[value]:not([value='']))";
-  if(tab==="calendar")return ".school-month-grid[data-calendar-ready='true']";
-  if(tab==="messages")return ".inbox-panel .comms-thread-row,.inbox-panel [data-async-state='empty']";
-  if(tab==="more")return ".more-row";
-  return persona==="admin"?".admin-start-hero":persona==="guardian"?".guardian-home-day":".teacher-home-assignment";
-}
 async function waitForPrimary(page:import("@playwright/test").Page,selector:string,path:string){
   await page.waitForFunction(({selector,path})=>{
     const main=document.querySelector(".school-content");
@@ -132,9 +121,15 @@ for(const scenario of [
         await expect(main.locator(".school-route-loading")).toHaveCount(0);
         await expect(main.locator('[data-async-state="loading"]')).toHaveCount(0,{timeout:30_000});
         if(strict){
-          await waitForPrimary(page,primarySelector(scenario.persona,tab),root+tab);
-          await page.waitForFunction(()=>((window as any).qaNavProbe?.readyFrames??0)>=2,undefined,{timeout:30_000});
-          await expect(page).toHaveURL(new RegExp("/school/"+tab+"(?:\\?.*)?$"));
+          try{
+            await waitForPrimary(page,primarySelector(scenario.persona,tab),root+tab);
+            await page.waitForFunction(()=>((window as any).qaNavProbe?.readyFrames??0)>=2,undefined,{timeout:30_000});
+            await expect(page).toHaveURL(new RegExp("/school/"+tab+"(?:\\?.*)?$"));
+          }catch(error){
+            failedNavigation.push({tab,iteration,elapsedMs:Math.round(performance.now()-started),
+              actualPath:new URL(page.url()).pathname,reason:"Primary readiness: "+primarySelector(scenario.persona,tab)});
+            throw error;
+          }
         }
         const navigationMs=Math.round(performance.now()-started);
         counting=false;

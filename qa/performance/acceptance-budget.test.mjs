@@ -18,3 +18,10 @@ test("missing, invalid or failed samples cannot become passing metrics",()=>{
   assert.equal(assessLatency(Array(20).fill(10),100,1).pass,false);
   assert.throws(()=>assessLatency(Array(20).fill(10),0));
 });
+
+test("Guardian More readiness measures the real embedded preferences, not another persona menu",async()=>{
+  const {primarySelector}=await import("./navigation-probe.mjs");
+  assert.equal(primarySelector("guardian","more"),'.reference-preferences .reference-preference-form select[name="theme"]');
+  assert.equal(primarySelector("admin","more"),".more-row");
+  assert.equal(primarySelector("teacher","more"),".more-row");
+});

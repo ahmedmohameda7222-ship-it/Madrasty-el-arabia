@@ -45,3 +45,44 @@ Project ycsyghyigkadtugluugm ACTIVE_HEALTHY. Repository 96 migrations vs linked 
 - P12 adds strict 20 cold + 20 warm route observations, primary-content readiness, frame/rollback/duplicate diagnostics and budget assertions; hosted execution not yet verified. Throttled Chromium profile only; WebKit throttling and physical-device FPS not certified. Full P10/P11/P14–P16/F8 remain open. No linked migration or merge performed.
 - Hosted incoming HEAD final status: performance 10/11 executed jobs green; only dev WebKit Students history test failed. Trace records actual Students request at 218511.608ms still pending at the 5s assertion; Fast Refresh rebuilding at 223260.981ms. Preserve production 5s bound and use existing 20s dev compilation allowance. Native 390dp profile dialog timeout: teacher form confirmed in XML and API sequence; explicit IME synchronization and failure screenshot/diagnostics added; causal mechanism remains provisional until hosted rerun.
 - Snapshot restored without discarding staged work: source tree 518114fb2c81d979ae26a02e12e6d47d19ed61bd. Current complete static suite 83/83; type check and production build exit 0. No claim of hosted native or latency acceptance yet.
+
+## Linked reconciliation and populated upgrade evidence
+See [linked-schema-reconciliation.md](linked-schema-reconciliation.md) for the read-only P10/P14 audit, 13 aliases, 99/99 fresh replay, 24/24 populated upgrade, historical record and authorization assertions, advisor findings and live deployment/delivery blocker. No linked migration was applied.
+
+### Strict production measurement on 51b576e (2026-12-10)
+
+Exact baseline a01c9c0fcf9f5eff879d6c52e51450afadfd621e; candidate and harness 51b576e3d3e9311ca47a39eb728e346a0bc2253c. Run 48592757659, baseline artifact 16429727411, candidate artifact 16428007692. Both artifacts contain 360 API observations (20 per path/persona); all 18 candidate API budgets passed. Each of the six completed Admin/Teacher browser/network groups contains 100 warm and 100 cold observations (20 per route). All their feedback, primary readiness, duplicate-read and rollback gates passed; zero browser runtime errors.
+
+| API (persona) | Baseline P95 ms | Candidate P95 ms |
+|---|---:|---:|
+| Admin work queues | 75 | 49 |
+| Admin families | 17 | 10 |
+| Admin invoices | 19 | 10 |
+| Admin finance summary | 27 | 17 |
+| Admin automatic billing | 22 | 13 |
+| Admin directory | 44 | 27 |
+| Admin threads count | 14 | 10 |
+| Admin notifications count | 13 | 8 |
+| Teacher teaching | 16 | 7 |
+| Teacher timetable | 21 | 12 |
+| Teacher attendance classes | 17 | 10 |
+| Teacher threads count | 13 | 7 |
+| Teacher notifications count | 15 | 7 |
+| Guardian children | 20 | 8 |
+| Guardian work queues | 13 | 7 |
+| Guardian invoices | 16 | 7 |
+| Guardian threads count | 13 | 8 |
+| Guardian notifications count | 14 | 7 |
+
+Candidate API timing medians over all 360 observations: aggregate db_acquire 0.4 ms, db_setup 0.8 ms, db_actor 1.3 ms, db_business 1.2 ms. db_acquire includes connection/TLS/BEGIN and is not pure pool wait. Separate spans unavailable on baseline.
+
+| Role/browser/network | Max route P95 feedback before/after (ms) | Max route P95 warm before/after (ms) | Max route P95 cold before/after (ms) |
+|---|---:|---:|---:|
+| Admin Chromium normal | 18 / 14 | 445 / 397 | 571 / 390 |
+| Admin Chromium throttled | 17 / 14 | 562 / 547 | 1503 / 1469 |
+| Admin WebKit normal | 25 / 15 | 446 / 395 | 739 / 484 |
+| Teacher Chromium normal | 17 / 13 | 379 / 96 | 496 / 315 |
+| Teacher Chromium throttled | 17 / 14 | 562 / 447 | 1177 / 1007 |
+| Teacher WebKit normal | 15 / 13 | 446 / 383 | 649 / 425 |
+
+These are worst per-route P95 values within each completed group, not pooled P95s. Guardian groups on both revisions have only 3 warm observations each and no cold samples; neither passes strict acceptance. All six Guardian runs timed out in waitForPrimary on /ar/school/more. Candidate trace error-context shows the loaded Arabic Settings heading and preference controls. Both baseline and candidate embed AccountPreferences for guardians, not .more-row. Corrected shared primarySelector to use the real embedded preference theme select for guardians only; Admin/Teacher retain .more-row. Added failing-then-passing regression and explicit failed primary observation recording. No budget or functional assertion relaxed. Static suite 84/84, 148 QA TypeScript sources parsed, git diff --check clean. Hosted rerun required. Three critical functional journeys passed in production Chromium and WebKit, but 20 isolated repetitions per exact scenario are not yet established. Native authenticated 320/390 and build passed on 51b576e; both dev integrations passed, as did static, domain, admin workflows, notification upgrade and admin workflows upgrade. Notification production still running when recorded. Physical FPS, WebKit network shaping, full P11/P13/P14/P15/F8 and release remain open.
