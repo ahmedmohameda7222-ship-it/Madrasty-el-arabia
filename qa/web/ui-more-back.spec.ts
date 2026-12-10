@@ -1,3 +1,4 @@
+import {installCriticalJourneyDiagnostics} from "../performance/navigation-probe.mjs";
 import { expect, test } from "@playwright/test";
 import { schoolFixtures } from "../fixtures/school";
 import { localOrigin, performanceProduction } from "../support/target";
@@ -198,6 +199,7 @@ test("German More navigation: direct directory returns to Kontakt on mobile", as
 test("guardian finance starts in Kinder and retains canonical tab through direct navigation", async ({page,context})=>{
   test.setTimeout(180_000);
   const school=schoolFixtures();
+  const criticalDiagnostics=await installCriticalJourneyDiagnostics(context,localOrigin);
   try{
     await school.seed();
     await ensureReferenceSchool(school);
@@ -253,5 +255,8 @@ test("guardian finance starts in Kinder and retains canonical tab through direct
     await expect(selected).toHaveText("Kinder");
     await page.locator(".school-nav").getByRole("link",{name:"Kinder",exact:true}).click();
     await expect(page).toHaveURL(url=>url.pathname==="/de/school/children");
-  }finally{await school.close();}
+    await expect(selected).toHaveText("Kinder");
+    await expect(page.locator(".guardian-child-panel a")).toHaveCount(13);
+    await expect(page).toHaveURL(url=>url.pathname==="/de/school/children");
+  }finally{console.log("CRITICAL JOURNEY TRACE "+JSON.stringify(criticalDiagnostics()));await school.close();}
 });

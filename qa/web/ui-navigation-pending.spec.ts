@@ -1,3 +1,4 @@
+import {installCriticalJourneyDiagnostics} from "../performance/navigation-probe.mjs";
 import { expect, test } from "@playwright/test";
 import { schoolFixtures } from "../fixtures/school";
 import { localOrigin, performanceProduction } from "../support/target";
@@ -67,6 +68,7 @@ test.describe("held navigation request", () => {
 test("opening Students does not dispatch a redundant router history update",async({page,context})=>{
   test.setTimeout(90_000);
   const school=schoolFixtures();
+  const criticalDiagnostics=await installCriticalJourneyDiagnostics(context,localOrigin);
   try{
     await school.seed();
     const token=await school.bearer("admin","admin");
@@ -107,6 +109,8 @@ test("opening Students does not dispatch a redundant router history update",asyn
       await messages.click();
       await expect(page).toHaveURL(/\/school\/messages(?:\?.*)?$/,{timeout:navigationTimeout});
       await expect(messages).toHaveAttribute("aria-current","page");
+      await expect(page.locator(".inbox-panel .comms-thread-row,.inbox-panel [data-async-state='empty']").first()).toBeVisible();
+      await expect(page).toHaveURL(/\/school\/messages(?:\?.*)?$/,{timeout:navigationTimeout});
     }
-  }finally{await school.close();}
+  }finally{console.log("CRITICAL JOURNEY TRACE "+JSON.stringify(criticalDiagnostics()));await school.close();}
 });

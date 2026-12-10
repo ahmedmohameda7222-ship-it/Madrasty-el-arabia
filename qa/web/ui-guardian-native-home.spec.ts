@@ -1,3 +1,4 @@
+import {installCriticalJourneyDiagnostics} from "../performance/navigation-probe.mjs";
 import { mkdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { setUpCalendar } from "../fixtures/calendar";
@@ -14,6 +15,7 @@ test.use({
 
 test("Parent home keeps the whole identity and the child hub presents all scoped actions once", async ({ page, context, browserName }) => {
   const school = schoolFixtures();
+  const criticalDiagnostics=await installCriticalJourneyDiagnostics(context,localOrigin);
   const started=performance.now();
   const trace:string[]=[];
   const stamp=(event:string)=>{if(trace.length<200)trace.push(`${Math.round(performance.now()-started)}ms ${event}`);};
@@ -97,6 +99,7 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
         await directBack.click();
         await expect(direct).toHaveURL(url=>url.pathname==="/de/school/children"&&url.searchParams.get("child")===id,{timeout:20_000});
         await expect(direct.locator(".guardian-child-panel a")).toHaveCount(13,{timeout:20_000});
+        await expect(direct).toHaveURL(url=>url.pathname==="/de/school/children"&&url.searchParams.get("child")===id);
       }finally{await direct.close();}
     }
     const profilePage=await context.newPage();
@@ -136,6 +139,7 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
     }finally{console.log("Direct Profile Back diagnostics",profileTrace);await profilePage.close();}
   } finally {
     console.log("Guardian navigation diagnostics",trace);
+    console.log("CRITICAL JOURNEY TRACE "+JSON.stringify(criticalDiagnostics()));
     await school.close();
   }
 });

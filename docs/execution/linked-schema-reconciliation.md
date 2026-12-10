@@ -59,3 +59,10 @@ Do not apply pending migrations merely because disposable replays passed: enabli
 ## Current exact candidate CI
 
 51b576e: [Performance regression](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/actions/runs/48592757659), [Native parity](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/actions/runs/48592757764). Native authenticated 320/390, native build, populated acceptance, Chromium and WebKit integration, admin workflows, domain regression, notification upgrade and admin workflows upgrade passed; both production comparisons failed at the same Guardian Settings readiness selector (documented in the main ledger); notification production was still running at this checkpoint. No final P12/P15/F8 acceptance or squash merge is claimed.
+
+### 2026-12-10 — deployment compatibility and delivery audit
+Read-only catalog: current deployed main #42 calls record_notification_worker_run(boolean,integer), notification_worker_health(), and recover_delivery_failure(uuid,uuid,text); all three signatures are absent from linked schema. Missing final worker-recording RPC guarantees failure if execution reaches that call. Generic HTTP 500 logs do not establish which call failed or whether earlier sends occurred.
+
+Isolated replay of the 13 missing #42 notification migrations: 449 app functions versus candidate 479. All 285 old restricted-role-exposed RPC signatures preserved argument identity, return type and per-role execute grants (runtime, delivery, invite, media, onboarding). Zero interface differences. This is not a behavior-level old-app/new-schema certification.
+
+Linked read-only queue checks: 8 due queued push jobs, zero matching confirmed unexpired installations by account/persona; six unprojected invitation events correspond to expired/inactive invites, none reserved-domain; one pending invoice.issued event. These observations cannot rule out newly generated deliveries after migration. No verified approved synthetic linked recipient, no external send, no cron pause, no linked writes. Safe behavior-level transition and delivery isolation remain prerequisites to applying the ordered 24 missing migrations.

@@ -59,6 +59,29 @@ try{
  await issue("due no payer",0,0);
  const addPayer=async(child,g)=>q("insert into app.fee_payer_version(student_id,guardian_id,effective_month,revision,created_by) values($1,$2,app.billing_school_month(),1,$3)",[child,g,a.admin]);
  await addPayer(refs.ahmed,guardian[a["guardian-ar"]]);
+ // Keep exactly one eligible payer while isolating each exclusion. Changes
+ // below are to the disposable fixture only, never to the linked database.
+ await db.exec("update app.receipt_configuration set cash_enabled=false");
+ await issue("no collection method",0,0);
+ await db.exec("update app.receipt_configuration set cash_enabled=true");
+ await q("update app.student set state='inactive' where id=$1",[refs.ahmed]);
+ await issue("inactive student",0,0);
+ await q("update app.student set state='active' where id=$1",[refs.ahmed]);
+ await q("update app.enrollment set voided_at=now() where student_id=$1",[refs.ahmed]);
+ await issue("no effective enrollment",0,0);
+ await q("insert into app.enrollment(student_id,class_id,year_id,effective_from,effective_until) values($1,$2,$3,current_date-30,current_date+30)",[refs.ahmed,apple.id,year]);
+ const payerLink=await one("select id,effective_until from app.child_link where student_id=$1 and guardian_id=$2 and state='approved'",[refs.ahmed,guardian[a["guardian-ar"]]]);
+ assert.ok(payerLink);
+ await q("update app.child_link set effective_until=now(),revision=revision+1 where id=$1",[payerLink.id]);
+ await issue("expired payer link",0,0);
+ await q("update app.child_link set effective_until=$2,revision=revision+1 where id=$1",[payerLink.id,payerLink.effective_until]);
+ const stop=await one("insert into app.enrollment_stop(student_id,requester_id,last_month,start_month,end_month,duration,reason,state,resolved_at,resolved_by,revision) values($1,$2,(app.billing_school_month()-interval '1 month')::date,app.billing_school_month(),(app.billing_school_month()+interval '1 month')::date,'one_month','QA approved stop','approved',now(),$3,2) returning id",[refs.ahmed,a["guardian-ar"],a.admin]);
+ await issue("approved enrollment stop",0,0);
+ // Restore eligibility in this isolated fixture and assert no false invoice
+ // was created during exclusions before proceeding with the real batch.
+ await q("update app.enrollment_stop set state='rejected' where id=$1",[stop.id]);
+ assert.equal((await one("select count(*)::int as count from app.invoice")).count,0);
+ assert.equal((await one("select count(*)::int as count from app.outbox_event where type='invoice.issued'")).count,0);
  await addPayer(refs.omar,guardian[a["guardian-ar"]]);
  await issue("batch 1",1,2);
  await issue("batch 2",1,2);
