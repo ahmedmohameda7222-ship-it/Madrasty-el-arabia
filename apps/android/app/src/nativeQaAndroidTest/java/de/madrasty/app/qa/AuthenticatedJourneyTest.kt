@@ -164,10 +164,34 @@ class AuthenticatedJourneyTest {
                 }
                 val phone=compose.onNode(hasSetTextAction() and hasText("Handynummer",substring=false))
                 phone.performScrollTo().performTextReplacement("+491700009991")
+                phone.assertTextContains("+491700009991")
                 compose.onNode(hasClickAction() and hasText("Abbrechen",substring=false)).assertIsDisplayed()
                 compose.onNode(hasClickAction() and hasText("Speichern",substring=false)).assertIsDisplayed()
+                // Complete IME animation before the real cancel tap. Keep the
+                // dirty-form confirmation and persistence assertions unchanged.
+                if(android.os.Build.VERSION.SDK_INT>=30){
+                    compose.runOnIdle{
+                        android.view.inspector.WindowInspector.getGlobalWindowViews()
+                            .firstOrNull{it.hasWindowFocus()}?.windowInsetsController?.hide(android.view.WindowInsets.Type.ime())
+                    }
+                    compose.waitUntil(30_000){
+                        var ready=false
+                        instrumentation.runOnMainSync{
+                            val focused=android.view.inspector.WindowInspector.getGlobalWindowViews().firstOrNull{it.hasWindowFocus()}
+                            ready=focused?.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime())==false
+                        }
+                        ready
+                    }
+                }else androidx.test.espresso.Espresso.closeSoftKeyboard()
                 click("Abbrechen")
-                compose.waitUntil(10000){compose.onAllNodesWithTag("profile-discard-cancel").fetchSemanticsNodes().size==1}
+                try{
+                    compose.waitUntil(10000){compose.onAllNodesWithTag("profile-discard-cancel").fetchSemanticsNodes().size==1}
+                }catch(failure:Throwable){
+                    runCatching{captureProfile("profile-"+principal+"-discard-failure")}
+                    throw AssertionError("Profile discard confirmation missing for "+principal+
+                        "; editor still present="+compose.onAllNodes(hasSetTextAction() and hasText("Handynummer",substring=false)).fetchSemanticsNodes().size+
+                        "; dialogs="+compose.onAllNodes(isDialog()).fetchSemanticsNodes().size,failure)
+                }
                 compose.onNodeWithTag("profile-discard-cancel").assertIsDisplayed().assertIsEnabled().assertTextContains("Abbrechen").performClick()
                 phone.assertExists().assertTextContains("+491700009991")
                 click("Speichern")
