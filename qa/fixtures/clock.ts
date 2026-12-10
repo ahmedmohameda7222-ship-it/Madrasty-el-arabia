@@ -34,7 +34,11 @@ export function createSchoolClock(now:Date){
   };
 }
 
-export const schoolClock=createSchoolClock(new Date());
+// A multi-process populated QA job must seed and inspect the same school date,
+// including when the job crosses midnight in Europe/Berlin. This only affects QA fixtures.
+const fixtureNow=process.env.QA_FIXTURE_CLOCK ? new Date(process.env.QA_FIXTURE_CLOCK) : new Date();
+if(Number.isNaN(fixtureNow.getTime()))throw new Error("Invalid QA_FIXTURE_CLOCK");
+export const schoolClock=createSchoolClock(fixtureNow);
 
 // The onboarding suite already schedules the current and next two weekdays.
 // Keep the curriculum occurrence fixture on a separate, real teaching day.
