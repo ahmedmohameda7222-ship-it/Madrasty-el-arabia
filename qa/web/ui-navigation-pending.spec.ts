@@ -70,7 +70,7 @@ test("opening Students does not dispatch a redundant router history update",asyn
   try{
     await school.seed();
     const token=await school.bearer("admin","admin");
-    await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     // This regression measures router-history semantics, not webpack's cold compilation.
     // Warm real authenticated routes only in dev; keep the actual clicks and bounds.
     if(!performanceProduction){
