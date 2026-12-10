@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import de.madrasty.app.R
 import de.madrasty.app.academics.academicPages
@@ -65,18 +66,21 @@ internal fun FinancePdfButton(model:IdentityViewModel,kind:String,id:String,numb
 @Composable
 private fun AutomaticIssueTimePicker(value:String,onChange:(String)->Unit){
     var visible by remember{mutableStateOf(false)}
-    OutlinedButton(onClick={visible=true},modifier=Modifier.fillMaxWidth()){
-        Text(stringResource(R.string.finance_auto_issue_time)+" · "+isolate(value))
+    val timeLabel=stringResource(R.string.finance_auto_issue_time)
+    val chooseLabel=stringResource(R.string.choose)
+    val cancelLabel=stringResource(R.string.cancel)
+    OutlinedButton(onClick={visible=true},modifier=Modifier.fillMaxWidth().testTag("automatic-issue-time")){
+        Text(timeLabel+" · "+isolate(value))
     }
     if(visible){
         val initial=java.time.LocalTime.parse(value)
         val state=rememberTimePickerState(initialHour=initial.hour,initialMinute=initial.minute,is24Hour=true)
-        AlertDialog(onDismissRequest={visible=false},title={Text(stringResource(R.string.finance_auto_issue_time))},
+        AlertDialog(onDismissRequest={visible=false},title={Text(timeLabel)},
             text={TimePicker(state=state)},
             confirmButton={TextButton(onClick={
                 onChange(String.format(java.util.Locale.ROOT,"%02d:%02d",state.hour,state.minute));visible=false
-            }){Text(stringResource(R.string.choose))}},
-            dismissButton={TextButton(onClick={visible=false}){Text(stringResource(R.string.cancel))}})
+            },modifier=Modifier.testTag("automatic-issue-time-confirm")){Text(chooseLabel)}},
+            dismissButton={TextButton(onClick={visible=false}){Text(cancelLabel)}})
     }
 }
 
@@ -129,7 +133,7 @@ internal fun AutomaticBillingPanel(model:IdentityViewModel){
                     }
                 }
             }
-            Submit(validBillingMonth(start)&&(start==storedStart||start>=current)&&validDay&&validTime&&(enabled!=data.getBoolean("enabled")||start!=storedStart||issueDay.toIntOrNull()!=storedDay||issueTime!=storedTime)){
+            Submit(validBillingMonth(start)&&(start==storedStart||start>=current)&&validDay&&validTime&&(enabled!=data.getBoolean("enabled")||start!=storedStart||issueDay.toIntOrNull()!=storedDay||issueTime!=storedTime),modifier=Modifier.testTag("automatic-billing-save")){
                 model.schoolCommand(attempts,"/finance/automatic-billing","PUT",JSONObject().put("enabled",enabled).put("startMonth",start).put("issueDay",issueDay.toInt()).put("issueTime",issueTime).put("revision",data.getInt("revision")))
                 refresh++
             }

@@ -37,6 +37,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -205,6 +206,6 @@ internal fun SchoolNavigationBar(persona: Persona, active: SchoolTab, changeTab:
                 },
             )
         }
-        if(roleAction!=null) NavigationBarItem(selected=false,onClick=roleAction,icon={SchoolIcon(SchoolTab.More.icon)},label={Text(stringResource(if(persona==Persona.Teacher) R.string.nav_admin else R.string.nav_teacher_role))})
+        if(roleAction!=null) NavigationBarItem(selected=false,onClick=roleAction,modifier=Modifier.testTag("workspace-role-switch"),icon={SchoolIcon(SchoolTab.More.icon)},label={Text(stringResource(if(persona==Persona.Teacher) R.string.nav_admin else R.string.nav_teacher_role))})
     }
 }

@@ -8,6 +8,7 @@ import android.provider.MediaStore
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.key
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.*
@@ -1342,8 +1343,65 @@ class AuthenticatedJourneyTest {
     }
 
 
+    // Select the actual control rather than its editable value, another
+    // same-labelled control, or an adjacent modal title. A unique tag is
+    // diagnostic identity only: the rendered translation, enabled state,
+    // visibility, physical click, route and server outcomes are all asserted.
+    private fun clickWorkflowControl(tag:String,label:String,description:Boolean=false,scroll:Boolean=false,popup:Boolean=false,dialog:Boolean=false){
+        val tagged=hasTestTag(tag)
+        val rootScope=when{
+            popup->hasAnyAncestor(isPopup())
+            dialog->hasAnyAncestor(isDialog())
+            else->null
+        }
+        val target=(if(rootScope==null)tagged else tagged and rootScope) and hasClickAction()
+        try{
+            compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
+            val node=compose.onNode(target)
+            if(description)node.assertContentDescriptionContains(label,substring=false)
+            else node.assertTextContains(label,substring=true)
+            if(scroll)node.performScrollTo()
+            node.assertIsDisplayed().assertIsEnabled().performClick()
+        }catch(error:Throwable){
+            // Deliberately do not dump account fields, MFA data or arbitrary
+            // private text. These counts distinguish absent window, wrong
+            // selector, duplicate nodes and a present but disabled control.
+            val labelled=if(description)hasContentDescription(label) else hasText(label,substring=true)
+            val detail="tag=$tag tagged="+compose.onAllNodes(tagged,useUnmergedTree=true).fetchSemanticsNodes().size+
+                " action="+compose.onAllNodes(target).fetchSemanticsNodes().size+
+                " labelled="+compose.onAllNodes(labelled,useUnmergedTree=true).fetchSemanticsNodes().size+
+                " popups="+compose.onAllNodes(isPopup()).fetchSemanticsNodes().size+
+                " dialogs="+compose.onAllNodes(isDialog()).fetchSemanticsNodes().size+
+                " bounds="+compose.onAllNodes(tagged,useUnmergedTree=true).fetchSemanticsNodes().map{it.boundsInRoot}
+            throw AssertionError("Native workflow input: "+detail,error)
+        }
+    }
+
+    private fun captureWorkflowMatrix(name:String,language:MutableState<String>,dark:MutableState<Boolean>,deMarker:String,arMarker:String,anchorTag:String?=null,scroll:Boolean=false,exactMarker:Boolean=false){
+        val originalLanguage=language.value
+        val originalDark=dark.value
+        try{
+            for(lang in listOf("de","ar"))for(mode in listOf(false,true)){
+                compose.runOnIdle{language.value=lang;dark.value=mode}
+                val marker=hasText(if(lang=="de")deMarker else arMarker,substring=!exactMarker)
+                compose.waitUntil(30_000){compose.onAllNodes(marker).fetchSemanticsNodes().isNotEmpty()}
+                val anchor=if(anchorTag==null)marker else hasTestTag(anchorTag)
+                if(scroll){
+                    compose.waitUntil(30_000){compose.onAllNodes(anchor).fetchSemanticsNodes().size==1}
+                    compose.onNode(anchor).performScrollTo().assertIsDisplayed()
+                }
+                captureProfile("$name-$lang-"+if(mode)"dark" else "light")
+            }
+        }finally{
+            compose.runOnIdle{language.value=originalLanguage;dark.value=originalDark}
+            compose.waitForIdle()
+        }
+    }
+
     @Test fun nativeAdminCustomFamilyInvoiceAndSchedule(){
         val store=ViewModelStore()
+        val language=mutableStateOf("de")
+        val dark=mutableStateOf(false)
         lateinit var model:IdentityViewModel
         val nav=mutableStateOf(SchoolNavigation().apply{open(WorkspacePage.Invoices())})
         val fixtureData=fixture.getJSONObject("customFinance")
@@ -1375,7 +1433,7 @@ class AuthenticatedJourneyTest {
             val target=hasClickAction() and hasText(label,substring=substring) and isEnabled()
             compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
             val node=compose.onNode(target)
-            if(!node.isDisplayed())node.performScrollTo()
+            node.performScrollTo()
             node.assertIsDisplayed().assertIsEnabled().performClick()
         }
         fun field(label:String)=compose.onNode(hasSetTextAction() and hasText(label,substring=false))
@@ -1387,8 +1445,8 @@ class AuthenticatedJourneyTest {
         var originalSchedule:JSONObject?=null
         try{
             compose.setContent {
-                InterfaceLanguageProvider("de",{}){
-                    SchoolTheme(darkMode=false){Surface{
+                InterfaceLanguageProvider(language.value,{language.value=it}){
+                    SchoolTheme(darkMode=dark.value){Surface{
                         val session=model.session
                         if(session==null)IdentityScreen(model,null){}
                         else key(session.actor,nav.value){SchoolWorkspace(model,session,nav.value)}
@@ -1403,10 +1461,22 @@ class AuthenticatedJourneyTest {
             assertNull(model.failure)
             val searchLabel="Familie, Schüler oder Erziehungsberechtigte suchen"
             waitForText("Familienrechnungen")
+            val monthLabel="Abrechnungsmonat (YYYY-MM)"
+            fill(monthLabel,nextMonth)
             fill(searchLabel,familyName)
             click("Suchen")
-            click(familyName,substring=true)
+            captureWorkflowMatrix("admin-family-list",language,dark,"Familienrechnungen","فواتير العائلات","finance-family-$family",true)
+            clickWorkflowControl("finance-family-$family",familyName,scroll=true)
             compose.waitUntil(30_000){nav.value.page is WorkspacePage.Invoices&&(nav.value.page as WorkspacePage.Invoices).family==family}
+            assertEquals(nextMonth,(nav.value.page as WorkspacePage.Invoices).period)
+            click("Zurück")
+            compose.waitUntil(30_000){compose.onAllNodes(hasSetTextAction() and hasText(searchLabel,substring=false)).fetchSemanticsNodes().size==1}
+            field(monthLabel).assertTextContains(nextMonth,substring=true)
+            field(searchLabel).assertTextContains(familyName,substring=true)
+            fill(monthLabel,month)
+            clickWorkflowControl("finance-family-$family",familyName,scroll=true)
+            compose.waitUntil(30_000){nav.value.page is WorkspacePage.Invoices&&(nav.value.page as WorkspacePage.Invoices).family==family}
+            assertEquals(month,(nav.value.page as WorkspacePage.Invoices).period)
             compose.waitUntil(30_000){compose.onAllNodesWithText(childName,substring=true).fetchSemanticsNodes().isNotEmpty()}
             val detail=read("/finance/families/$family?period=$month")
             val children=detail.getJSONArray("children")
@@ -1414,14 +1484,14 @@ class AuthenticatedJourneyTest {
             val childIndex=(0 until children.length()).single{children.getJSONObject(it).getString("id")==child}
             assertFalse(children.getJSONObject(childIndex).getBoolean("enrolled"))
             compose.onAllNodesWithText(fixtureData.getString("siblingName"),substring=true).assertCountEquals(1)
-            captureProfile("admin-family-custom-detail-de-light")
+            captureWorkflowMatrix("admin-family-custom-detail",language,dark,"Familienrechnungen","فواتير العائلات","finance-family-issue-$child",true)
             click("Zurück")
             compose.waitUntil(30_000){compose.onAllNodes(hasSetTextAction() and hasText(searchLabel,substring=false)).fetchSemanticsNodes().size==1}
             field(searchLabel).assertTextContains(familyName,substring=true)
-            click(familyName,substring=true)
+            clickWorkflowControl("finance-family-$family",familyName,scroll=true)
             val issue=hasClickAction() and hasText("Rechnungen ausstellen",substring=false) and isEnabled()
             compose.waitUntil(30_000){compose.onAllNodes(issue).fetchSemanticsNodes().size==2}
-            compose.onAllNodes(issue)[childIndex].performScrollTo().assertIsDisplayed().performClick()
+            clickWorkflowControl("finance-family-issue-$child","Rechnungen ausstellen",scroll=true)
             compose.waitUntil(30_000){nav.value.page is WorkspacePage.IssueInvoices}
             val issueRoute=nav.value.page as WorkspacePage.IssueInvoices
             assertEquals(child,issueRoute.student);assertEquals(month,issueRoute.period);assertTrue(issueRoute.custom)
@@ -1432,36 +1502,58 @@ class AuthenticatedJourneyTest {
             fill("Betrag","45.00")
             click("Vorschau")
             waitForText("Bereit zur Ausstellung")
-            captureProfile("admin-family-custom-review-de-light")
+            captureWorkflowMatrix("admin-family-custom-review",language,dark,"Bereit zur Ausstellung","جاهزة للإصدار",scroll=true)
             click("Ausstellung bestätigen")
             waitForText("Ausgestellt: 1 · Vorhanden: 0 · Übersprungen: 0")
             val created=rows("/finance/invoices?limit=25&studentId=$child&period=$month").single()
             val invoiceId=created.getString("id")
             val invoice=read("/finance/invoices/$invoiceId")
             assertEquals(4500L,invoice.getLong("totalMinor"));assertEquals("custom_monthly",invoice.getString("pricingSource"))
-            captureProfile("admin-family-custom-issued-de-light")
+            captureWorkflowMatrix("admin-family-custom-issued",language,dark,"Ausgestellt:","اتصدرت",scroll=true)
+            click("Zurück")
+            compose.waitUntil(30_000){nav.value.page is WorkspacePage.Invoices&&(nav.value.page as WorkspacePage.Invoices).family==family}
+            val afterIssue=read("/finance/families/$family?period=$month")
+            val total=afterIssue.getJSONArray("totals").getJSONObject(0)
+            assertEquals(4500L,total.getLong("issuedMinor"));assertEquals(4500L,total.getLong("balanceMinor"))
+            captureWorkflowMatrix("admin-family-open-invoice",language,dark,"Familienrechnungen","فواتير العائلات","finance-family-issue-$child",true)
+            click("Zurück")
+            compose.waitUntil(30_000){compose.onAllNodes(hasSetTextAction() and hasText(searchLabel,substring=false)).fetchSemanticsNodes().size==1}
+            field(searchLabel).assertTextContains(familyName,substring=true)
+            field(monthLabel).assertTextContains(month,substring=true)
             // Preserve the actual school schedule and use a future start.
-            // Set the known initial clock via the same protected API, then
-            // open/confirm the native TimePicker and save day/start/enable.
+            // Begin at 08:00, then choose 09:00 through the real Material3
+            // clock dial, rather than merely confirming the existing time.
             originalSchedule=read("/finance/automatic-billing")
             val prior=checkNotNull(originalSchedule)
             request("/finance/automatic-billing",JSONObject().put("enabled",false).put("startMonth",nextMonth)
-                .put("issueDay",1).put("issueTime","09:00").put("revision",prior.getInt("revision")),"PUT")
-            compose.runOnIdle{nav.value=SchoolNavigation().apply{open(WorkspacePage.FeeSettings())}}
+                .put("issueDay",1).put("issueTime","08:00").put("revision",prior.getInt("revision")),"PUT")
+            click("Automatische Monatsrechnungen")
+            compose.waitUntil(30_000){nav.value.page is WorkspacePage.FeeSettings}
             waitForText("Automatische Monatsrechnungen")
             fill("Ausstellungstag","20")
-            click("Uhrzeit (HH:mm)",substring=true)
-            click("Auswählen")
+            clickWorkflowControl("automatic-issue-time","Uhrzeit (HH:mm)",scroll=true)
+            // Material3 ClockText exposes a 24-hour content description.
+            // Resolve its localized resource in the two possible window
+            // contexts; restrict the actual click to this open dialog.
+            val hourResource=context.resources.getIdentifier("m3c_time_picker_hour_24h_suffix","string",context.packageName)
+            assertNotEquals(0,hourResource)
+            val german=android.content.res.Configuration(context.resources.configuration).apply{setLocale(java.util.Locale.GERMAN)}
+            val germanResources=context.createConfigurationContext(german).resources
+            val hourLabel=context.getString(hourResource,9)
+            val germanHourLabel=germanResources.getString(hourResource,9)
+            val nine=(hasContentDescription(hourLabel) or hasContentDescription(germanHourLabel)) and hasClickAction() and hasAnyAncestor(isDialog())
+            compose.waitUntil(30_000){compose.onAllNodes(nine).fetchSemanticsNodes().size==1}
+            compose.onNode(nine).assertIsDisplayed().assertIsEnabled().performClick()
+            clickWorkflowControl("automatic-issue-time-confirm","Auswählen",dialog=true)
+            compose.onNodeWithTag("automatic-issue-time").assertTextContains("09:00",substring=true)
             click("Automatisch ausstellen")
-            // The tariff and auto-schedule forms may both contain Save.
-            // Only the changed schedule is enabled on this initial form.
-            click("Speichern")
+            clickWorkflowControl("automatic-billing-save","Speichern",scroll=true)
             compose.waitUntil(30_000){compose.onAllNodesWithText("Nächste geplante Ausstellung:",substring=true).fetchSemanticsNodes().isNotEmpty()}
             val configured=read("/finance/automatic-billing")
             assertTrue(configured.getBoolean("enabled"));assertEquals(20,configured.getInt("issueDay"))
             assertEquals("09:00",configured.getString("issueTime"));assertEquals(nextMonth,configured.getString("startMonth"))
             assertFalse(configured.isNull("nextIssueAt"))
-            captureProfile("admin-automatic-schedule-de-light")
+            captureWorkflowMatrix("admin-automatic-schedule",language,dark,"Nächste geplante Ausstellung:","موعد الإصدار التالي المخطط:",scroll=true)
             request("/finance/automatic-billing",JSONObject().put("enabled",prior.getBoolean("enabled")).put("startMonth",prior.getString("startMonth"))
                 .put("issueDay",prior.getInt("issueDay")).put("issueTime",prior.getString("issueTime")).put("revision",configured.getInt("revision")),"PUT")
             originalSchedule=null
@@ -1469,6 +1561,8 @@ class AuthenticatedJourneyTest {
             compose.runOnIdle{nav.value=SchoolNavigation().apply{open(WorkspacePage.Invoices(invoiceId))}}
             signIn("guardian-race",Persona.Guardian)
             assertEquals(4500L,read("/finance/invoices/$invoiceId").getLong("totalMinor"))
+            compose.waitUntil(30_000){compose.onAllNodesWithText("45,00",substring=true).fetchSemanticsNodes().isNotEmpty()}
+            captureWorkflowMatrix("payer-custom-invoice",language,dark,"Rechnungsdetails","تفاصيل الفاتورة",exactMarker=true)
             signOut()
             signIn("guardian-other",Persona.Guardian)
             runBlocking(Dispatchers.Main.immediate){denied(404){model.schoolRequest("/finance/invoices/$invoiceId")}}
@@ -1489,6 +1583,8 @@ class AuthenticatedJourneyTest {
 
     @Test fun nativeAdminContactBroadcastBothCohorts(){
         val store=ViewModelStore()
+        val language=mutableStateOf("de")
+        val dark=mutableStateOf(false)
         lateinit var model:IdentityViewModel
         val nav=mutableStateOf(SchoolNavigation().apply{choose(SchoolTab.Messages)})
         instrumentation.runOnMainSync{
@@ -1508,7 +1604,7 @@ class AuthenticatedJourneyTest {
             val target=hasClickAction() and hasText(label,substring=substring) and isEnabled()
             compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
             val node=compose.onNode(target)
-            if(!node.isDisplayed())node.performScrollTo()
+            node.performScrollTo()
             node.assertIsDisplayed().assertIsEnabled().performClick()
         }
         fun fill(label:String,value:String){
@@ -1521,8 +1617,8 @@ class AuthenticatedJourneyTest {
         val publications=mutableMapOf<String,String>()
         try{
             compose.setContent {
-                InterfaceLanguageProvider("de",{}){
-                    SchoolTheme(darkMode=false){Surface{
+                InterfaceLanguageProvider(language.value,{language.value=it}){
+                    SchoolTheme(darkMode=dark.value){Surface{
                         val session=model.session
                         if(session==null)IdentityScreen(model,null){}
                         else key(session.actor,nav.value){SchoolWorkspace(model,session,nav.value)}
@@ -1537,10 +1633,10 @@ class AuthenticatedJourneyTest {
             assertNull(model.failure)
             for((kind,label) in listOf("all_guardians" to "Alle Sorgeberechtigten","all_teachers" to "Alle Lehrkräfte")){
                 compose.runOnIdle{nav.value=SchoolNavigation().apply{choose(SchoolTab.Messages)}}
-                val plus=hasContentDescription("Neue Nachricht") and hasClickAction()
-                compose.waitUntil(30_000){compose.onAllNodes(plus).fetchSemanticsNodes().size==1}
-                compose.onNode(plus).assertIsDisplayed().performClick()
-                click("Neue Mitteilung")
+                clickWorkflowControl("contact-compose","Neue Nachricht",description=true)
+                clickWorkflowControl("contact-compose-broadcast","Neue Mitteilung",popup=true)
+                compose.waitUntil(30_000){nav.value.page is WorkspacePage.Broadcasts}
+                assertEquals(true,(nav.value.page as WorkspacePage.Broadcasts).contactCompose)
                 click(label)
                 val title="Native QA $kind "+id("ahmed").take(8)
                 val message="Synthetische Mitteilung $kind"
@@ -1548,7 +1644,7 @@ class AuthenticatedJourneyTest {
                 fill("Text der Mitteilung",message)
                 click("Vorschau erstellen")
                 waitForText("Veröffentlichung bestätigen")
-                captureProfile("admin-broadcast-$kind-preview-de-light")
+                captureWorkflowMatrix("admin-broadcast-$kind-preview",language,dark,"Veröffentlichung bestätigen","تأكيد النشر",scroll=true,exactMarker=true)
                 click("Veröffentlichung bestätigen")
                 compose.waitUntil(30_000){compose.onAllNodesWithText("Mitteilung veröffentlicht",substring=true).fetchSemanticsNodes().isNotEmpty()}
                 val record=rows("/broadcasts?limit=100").single{it.getJSONObject("copy").getJSONObject("de").getString("title")==title}
@@ -1566,7 +1662,7 @@ class AuthenticatedJourneyTest {
                 val title="Native QA "+(if(persona==Persona.Guardian)"all_guardians" else "all_teachers")+" "+id("ahmed").take(8)
                 compose.waitUntil(30_000){compose.onAllNodesWithText(title,substring=true).fetchSemanticsNodes().isNotEmpty()}
                 waitForText("Schulverwaltung · Broadcast")
-                captureProfile("received-broadcast-$principal-de-light")
+                captureWorkflowMatrix("received-broadcast-$principal",language,dark,"Schulverwaltung · Broadcast","إدارة المدرسة · إعلان")
                 val excluded=if(persona==Persona.Guardian)teacherPublication else guardianPublication
                 runBlocking(Dispatchers.Main.immediate){denied(404){model.schoolRequest("/broadcasts/inbox/$excluded")}}
                 signOut()
@@ -1581,6 +1677,8 @@ class AuthenticatedJourneyTest {
 
     @Test fun nativePromotedTeacherSwitchesAdminAndReturnsToTeaching(){
         val store=ViewModelStore()
+        val language=mutableStateOf("de")
+        val dark=mutableStateOf(false)
         lateinit var model:IdentityViewModel
         instrumentation.runOnMainSync{
             model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
@@ -1606,7 +1704,7 @@ class AuthenticatedJourneyTest {
             val target=hasClickAction() and hasText(label,substring=false) and isEnabled()
             compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
             val node=compose.onNode(target)
-            if(!node.isDisplayed())node.performScrollTo()
+            node.performScrollTo()
             node.assertIsDisplayed().assertIsEnabled().performClick()
         }
         fun request(path:String,body:JSONObject?=null,method:String="GET")=runBlocking(Dispatchers.Main.immediate){
@@ -1617,8 +1715,8 @@ class AuthenticatedJourneyTest {
         var promotedRevision:Int?=null
         try{
             compose.setContent {
-                InterfaceLanguageProvider("de",{}){
-                    SchoolTheme(darkMode=false){Surface{IdentityScreen(model,null){}}}
+                InterfaceLanguageProvider(language.value,{language.value=it}){
+                    SchoolTheme(darkMode=dark.value){Surface{IdentityScreen(model,null){}}}
                 }
             }
             compose.waitUntil(30_000){!model.pending}
@@ -1632,14 +1730,16 @@ class AuthenticatedJourneyTest {
             signIn("teacher-other",Persona.Teacher)
             val teacherActor=checkNotNull(model.session).actor
             assertEquals(account,teacherActor.accountId)
-            val before=array(request("/me/teaching")).toString()
+            val teaching=array(request("/me/teaching"))
+            assertTrue("The promoted teacher must retain actual teaching assignments",teaching.length()>0)
+            val before=teaching.toString()
             assertTrue(checkNotNull(model.session).personas.contains(Persona.Admin))
             waitForText("Lehrkraft-Werkzeuge")
-            captureProfile("teacher-admin-switch-teacher-de-light")
+            captureWorkflowMatrix("teacher-admin-switch-teacher",language,dark,"Lehrkraft-Werkzeuge","أدوات المعلم")
             click("Lehrkraft-Werkzeuge")
             waitForText("Fächer und Unterricht")
-            click("Admin")
-            click("Rolle wechseln")
+            clickWorkflowControl("workspace-role-switch","Admin")
+            clickWorkflowControl("workspace-role-confirm","Rolle wechseln",dialog=true)
             compose.waitUntil(45_000){!model.pending&&model.session?.actor?.persona==Persona.Admin}
             assertEquals(teacherActor.accountId,model.session?.actor?.accountId)
             assertEquals(teacherActor.sessionId,model.session?.actor?.sessionId)
@@ -1655,14 +1755,19 @@ class AuthenticatedJourneyTest {
             assertTrue(rights.keys.containsAll(listOf("school.manage","students.manage","finance.issue","comms.publish")))
             assertFalse(rights.mayManageStaffAccess)
             waitForText("Lehrer")
-            captureProfile("teacher-admin-switch-admin-de-light")
-            click("Lehrer")
-            click("Rolle wechseln")
+            captureWorkflowMatrix("teacher-admin-switch-admin",language,dark,"Lehrer","المعلم")
+            val operational=hasClickAction() and hasText("Admin",substring=false) and isEnabled() and !hasTestTag("workspace-role-switch")
+            compose.waitUntil(30_000){compose.onAllNodes(operational).fetchSemanticsNodes().size==1}
+            compose.onNode(operational).assertIsDisplayed().assertIsEnabled().performClick()
+            waitForText("Rechnungen")
+            captureWorkflowMatrix("teacher-admin-operational-menu",language,dark,"Rechnungen","الفواتير",scroll=true,exactMarker=true)
+            clickWorkflowControl("workspace-role-switch","Lehrer")
+            clickWorkflowControl("workspace-role-confirm","Rolle wechseln",dialog=true)
             compose.waitUntil(45_000){!model.pending&&model.session?.actor?.persona==Persona.Teacher}
             assertEquals(teacherActor,model.session?.actor)
             waitForText("Fächer und Unterricht")
             assertEquals(before,array(request("/me/teaching")).toString())
-            captureProfile("teacher-admin-return-teacher-de-light")
+            captureWorkflowMatrix("teacher-admin-return-teacher",language,dark,"Fächer und Unterricht","المواد والدروس")
             signOut()
         }finally{
             if(model.session!=null){instrumentation.runOnMainSync{model.signOut(false)};compose.waitUntil(45_000){!model.pending}}

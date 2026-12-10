@@ -8,6 +8,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import de.madrasty.app.R
 import de.madrasty.app.academics.academicPages
@@ -20,7 +22,7 @@ import org.json.JSONObject
 
 @Composable
 internal fun FamilyFinanceScreen(
-    model:IdentityViewModel, family:String?, initialPeriod:String?, close:()->Unit,
+    model:IdentityViewModel, family:String?, filters:FamilyFinanceFilters, close:()->Unit,
     openGroup:(String,String)->Unit, allInvoices:(String?,String,String)->Unit,
     childInvoices:(String,String,String)->Unit, payer:((String)->Unit)?, issue:((String,String)->Unit)?,
     automatic:(()->Unit)?,
@@ -28,24 +30,25 @@ internal fun FamilyFinanceScreen(
     val settings=academicRead("/finance/billing-options",0){model.financeObject(it)}
     FinancePage(R.string.family_finance,close){
         AsyncSurface(settings){options->
-            var period by remember(initialPeriod,options.getString("schoolMonth")){mutableStateOf(initialPeriod?:options.getString("schoolMonth"))}
-            var search by remember{mutableStateOf("")}
-            var query by remember{mutableStateOf("")}
-            var after by remember(period,family){mutableStateOf<String?>(null)}
+            val defaultPeriod=options.getString("schoolMonth")
+            val period=filters.period?:defaultPeriod
+            val query=filters.query
+            val after=filters.childCursor
             FlowRow{
                 TextButton(onClick={allInvoices(family,period,"")},enabled=validBillingMonth(period)){Text(stringResource(R.string.family_finance_all))}
                 TextButton(onClick={allInvoices(family,period,"open")},enabled=validBillingMonth(period)){Text(stringResource(R.string.family_finance_open))}
                 automatic?.let{TextButton(onClick=it){Text(stringResource(R.string.family_finance_automatic))}}
             }
-            Field(R.string.fee_month,period){period=financeDigits(it).take(7)}
+            Field(R.string.fee_month,period){filters.changePeriod(financeDigits(it).take(7))}
             if(validBillingMonth(period)){
                 if(family==null){
-                    Field(R.string.family_finance_search,search){search=it.take(100)}
-                    TextButton(onClick={query=search.trim()}){Text(stringResource(R.string.family_finance_find))}
-                    academicPages(model,"/finance/families?limit=25&period=$period&q="+Uri.encode(query),model.attendanceNetworkRevision){rows->
+                    Field(R.string.family_finance_search,filters.search,edit=filters::editSearch)
+                    TextButton(onClick=filters::applySearch){Text(stringResource(R.string.family_finance_find))}
+                    academicPages(model,"/finance/families?limit=25&period=$period&q="+Uri.encode(query),model.attendanceNetworkRevision,
+                        preservePagination=true,restoredCount=filters.loadedRows,onPageCount={count->filters.recordRows(period,query,defaultPeriod,count)}){rows->
                         rows.forEach{item->
                             HorizontalDivider()
-                            TextButton(onClick={openGroup(item.getString("id"),period)}){Text(familyLabel(item),style=MaterialTheme.typography.titleMedium)}
+                            TextButton(onClick={openGroup(item.getString("id"),period)},modifier=Modifier.testTag("finance-family-"+item.getString("id"))){Text(familyLabel(item),style=MaterialTheme.typography.titleMedium)}
                             Text(stringResource(R.string.family_finance_children,item.getInt("childCount")))
                             FamilyFinanceTotals(item,false)
                         }
@@ -73,12 +76,12 @@ internal fun FamilyFinanceScreen(
                             Text(stringResource(R.string.family_finance_guardians,guardians.joinToString(", "){it.getString("displayName")}.ifBlank{"—"}))
                             FlowRow{
                                 payer?.let{TextButton(onClick={it(child.getString("id"))}){Text(stringResource(R.string.family_finance_set_payer))}}
-                                if(child.getString("state")=="active")issue?.let{Button(onClick={it(child.getString("id"),period)}){Text(stringResource(R.string.fee_issue))}}
+                                if(child.getString("state")=="active")issue?.let{Button(onClick={it(child.getString("id"),period)},modifier=Modifier.testTag("finance-family-issue-"+child.getString("id"))){Text(stringResource(R.string.fee_issue))}}
                                 TextButton(onClick={childInvoices(family,child.getString("id"),period)}){Text(stringResource(R.string.family_finance_child_invoices))}
                             }
                         }
-                        if(!item.isNull("nextChildCursor"))TextButton(onClick={after=item.getString("nextChildCursor")}){Text(stringResource(R.string.staff_more))}
-                        if(after!=null)TextButton(onClick={after=null}){Text(stringResource(R.string.family_finance_first))}
+                        if(!item.isNull("nextChildCursor"))TextButton(onClick={filters.showChildPage(item.getString("nextChildCursor"))}){Text(stringResource(R.string.staff_more))}
+                        if(after!=null)TextButton(onClick={filters.showChildPage(null)}){Text(stringResource(R.string.family_finance_first))}
                     }
                 }
             }

@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -68,6 +69,7 @@ import de.madrasty.app.finance.FeeSettings
 import de.madrasty.app.finance.IssueInvoices
 import de.madrasty.app.finance.InvoiceDetails
 import de.madrasty.app.finance.FamilyFinanceScreen
+import de.madrasty.app.finance.FamilyFinanceNavigation
 import de.madrasty.app.finance.RecordPayment
 import de.madrasty.app.finance.Reconciliation
 import de.madrasty.app.finance.ReceiptDetails
@@ -188,6 +190,7 @@ internal class SchoolNavigation {
     var communicationSection by mutableStateOf("chat")
     val inbox=ThreadInboxState()
     val chatDrafts=NativeChatDrafts()
+    val familyFinance=FamilyFinanceNavigation()
     var page by mutableStateOf<WorkspacePage>(WorkspacePage.Tabs)
         private set
     private val previous = mutableListOf<WorkspacePage>()
@@ -449,7 +452,7 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
             if(rights.bank) ({state.open(WorkspacePage.Bank)}) else null,
             {state.open(WorkspacePage.FeeSettings(it))}, {id,period->state.open(WorkspacePage.Invoices(id,period=period,family=page.family,all=page.family==null))},state::back,page.period,page.custom)
         is WorkspacePage.Invoices -> if(rights.persona==Persona.Admin&&page.id==null&&page.student==null&&!page.all&&page.status.isEmpty()){
-            FamilyFinanceScreen(model,page.family,page.period,state::back,
+            FamilyFinanceScreen(model,page.family,state.familyFinance.filters(page.family,page.period),state::back,
                 {family,period->state.open(WorkspacePage.Invoices(period=period,family=family))},
                 {family,period,status->state.open(WorkspacePage.Invoices(period=period,status=status,family=family,all=true))},
                 {family,student,period->state.open(WorkspacePage.Invoices(student=student,period=period,family=family,all=true))},
@@ -547,15 +550,27 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
         else->null
     }
     var switchConfirmation by remember{mutableStateOf(false)}
-    if(switchConfirmation&&roleTarget!=null) androidx.compose.material3.AlertDialog(onDismissRequest={switchConfirmation=false},title={Text(stringResource(R.string.nav_role_switch))},text={Text(stringResource(R.string.nav_role_switch_warning))},confirmButton={TextButton(onClick={switchConfirmation=false;model.switchWorkspace(roleTarget,state)}){Text(stringResource(R.string.nav_role_switch))}},dismissButton={TextButton(onClick={switchConfirmation=false}){Text(stringResource(R.string.cancel))}})
+    // Resolve localized copy in the workspace before opening a separate
+    // Android window; popup/dialog composition may use window resources.
+    val roleSwitchLabel=stringResource(R.string.nav_role_switch)
+    val roleSwitchWarning=stringResource(R.string.nav_role_switch_warning)
+    val cancelLabel=stringResource(R.string.cancel)
+    if(switchConfirmation&&roleTarget!=null) androidx.compose.material3.AlertDialog(
+        onDismissRequest={switchConfirmation=false},
+        title={Text(roleSwitchLabel)},text={Text(roleSwitchWarning)},
+        confirmButton={TextButton(onClick={switchConfirmation=false;model.switchWorkspace(roleTarget,state)},modifier=Modifier.testTag("workspace-role-confirm")){Text(roleSwitchLabel)}},
+        dismissButton={TextButton(onClick={switchConfirmation=false}){Text(cancelLabel)}},
+    )
     SchoolShell(session.actor,state.tab,state::choose,roleAction=if(roleTarget!=null){{switchConfirmation=true}}else null,mayManageStudents=rights.students,scrollContent=!inboxActive && state.tab != SchoolTab.Attendance,unreadMessages=counts.unread,profileAction={state.open(WorkspacePage.Profile)},settingsAction={state.open(WorkspacePage.Account)},
         floatingAction={if(inboxActive)Box {
-            FloatingActionButton(onClick={if(session.actor.persona==Persona.Admin)composeMenu=true else state.open(WorkspacePage.Directory)}){
-                Icon(painterResource(R.drawable.ic_comms_add),contentDescription=stringResource(R.string.comms_new_message))
+            val messageLabel=stringResource(R.string.comms_new_message)
+            val broadcastLabel=stringResource(R.string.broadcast_new)
+            FloatingActionButton(onClick={if(session.actor.persona==Persona.Admin)composeMenu=true else state.open(WorkspacePage.Directory)},modifier=Modifier.testTag("contact-compose")){
+                Icon(painterResource(R.drawable.ic_comms_add),contentDescription=messageLabel)
             }
             androidx.compose.material3.DropdownMenu(expanded=composeMenu,onDismissRequest={composeMenu=false}){
-                androidx.compose.material3.DropdownMenuItem(text={Text(stringResource(R.string.comms_new_message))},onClick={composeMenu=false;state.open(WorkspacePage.Directory)})
-                androidx.compose.material3.DropdownMenuItem(text={Text(stringResource(R.string.broadcast_new))},onClick={composeMenu=false;state.open(WorkspacePage.Broadcasts(contactCompose=true))})
+                androidx.compose.material3.DropdownMenuItem(text={Text(messageLabel)},onClick={composeMenu=false;state.open(WorkspacePage.Directory)})
+                androidx.compose.material3.DropdownMenuItem(text={Text(broadcastLabel)},onClick={composeMenu=false;state.open(WorkspacePage.Broadcasts(contactCompose=true))},modifier=Modifier.testTag("contact-compose-broadcast"))
             }
         }},notificationAction={
         NotificationAction(model){state.open(WorkspacePage.Notifications())}
