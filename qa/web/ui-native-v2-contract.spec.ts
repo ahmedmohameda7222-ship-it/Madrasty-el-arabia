@@ -338,7 +338,7 @@ test("B00 G5 large roster baseline characterization",async({browser,browserName}
     expect(new Set(students.map(student=>student.id)).size).toBe(60);
     await command("/school/classes/"+apple.id+"/enrollments","g5-enrollment",{studentIds:students.map(student=>student.id),from:clock.startsOn,revision:resized.revision});
     const day=clock.nextMonth+"-23";
-    const roster=(await fixtureApi(school,"/school/classes/"+apple.id+"/roster?date="+day+"&limit=100",{token:admin})).payload.data;
+    const roster=(await fixtureApi(school,"/school/classes/"+apple.id+"/roster?date="+day+"&limit=100",{token:admin})).payload.data.rows;
     expect(roster).toHaveLength(62);
     expect(new Set(roster.map((row:{enrollment:{studentId:string}})=>row.enrollment.studentId))).toEqual(new Set([ids.ahmed,ids.omar,...students.map(student=>student.id)]));
     const actor={token:teacher,persona:"teacher"} as const;
