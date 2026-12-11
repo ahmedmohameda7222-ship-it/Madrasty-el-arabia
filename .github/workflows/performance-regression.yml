@@ -186,8 +186,6 @@ jobs:
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/admin-workflows/**/error-context.md
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/unified-roles/**/trace.zip
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/unified-roles/**/error-context.md
-            qa-artifacts/unified-profile/
-            qa-artifacts/ui-after/
           if-no-files-found: warn
   domain-regression:
     runs-on: ubuntu-latest

@@ -15,26 +15,38 @@ test("linked guardian child is explicit on first visit and switch updates the su
     await page.goto("/ar/school/children");
     const heading=page.locator(".school-content .auth-card h2 bdi").first();
     await expect(heading).toBeVisible({timeout:30_000});
-    expect([...(await heading.textContent()??"")].length).toBeGreaterThan(2);
-    await expect(page.locator(".school-content .auth-card p").filter({hasText:"رقم الطالب"})).toBeVisible();
+    const children=(await fixtureApi(school,"/me/children?limit=100",{token,persona:"guardian"})).payload.data as {id:string;displayName:string;studentNumber:string}[];
+    expect(children.map(child=>child.id).sort()).toEqual([ids.ahmed,ids.omar].sort());
+    const initialName=await heading.textContent();
+    const first=children.find(child=>child.displayName===initialName);
+    expect(first).toBeDefined();
+    const other=children.find(child=>child.id!==first!.id)!;
+    const number=page.locator(".guardian-child-identity p").first();
+    await expect(number).toContainText(first!.studentNumber);
     mkdirSync("qa-artifacts/ui-after",{recursive:true});
     await page.screenshot({path:"qa-artifacts/ui-after/UIX09-guardian-ar-children-390-initial.png",animations:"disabled"});
-    await page.locator(".guardian-child-trigger").click();
-    const rows=page.locator(".guardian-child-options .guardian-child-choice");
-    await expect(rows).toHaveCount(2);
-    const row=rows.filter({hasText:"نور"});
-    await expect(row).toBeVisible();
-    await row.click();
-    await expect(heading).toHaveText("نور");
-    await expect(page.locator(".guardian-child-options")).toHaveCount(0);
-    await page.locator(".guardian-child-trigger").click();
-    await expect(row).toHaveAttribute("aria-pressed","true");
-    await page.keyboard.press("Escape");
-    const id=ids.omar;
-    await expect.poll(()=>new URL(page.url()).searchParams.get("child")).toBe(id);
-    await page.reload();
-    await expect(heading).toHaveText("نور");
-    await expect(page.getByRole("link",{name:"الواجبات",exact:true})).toHaveAttribute("href",new RegExp("returnChild="+id+"&child="+id+"$"));
+    // Fixture UUID ordering can choose either authorized child initially.
+    // Always exercise a genuine scope change in both directions.
+    for(const child of [other,first!,other]){
+      await expect(heading).not.toHaveText(child.displayName);
+      await page.locator(".guardian-child-trigger").click();
+      const rows=page.locator(".guardian-child-options .guardian-child-choice");
+      await expect(rows).toHaveCount(2);
+      const row=rows.filter({hasText:child.displayName});
+      await expect(row).toHaveAttribute("aria-pressed","false");
+      await row.click();
+      await expect(heading).toHaveText(child.displayName);
+      await expect(number).toContainText(child.studentNumber);
+      await expect(page.locator(".guardian-child-options")).toHaveCount(0);
+      await page.locator(".guardian-child-trigger").click();
+      await expect(row).toHaveAttribute("aria-pressed","true");
+      await page.keyboard.press("Escape");
+      await expect.poll(()=>new URL(page.url()).searchParams.get("child")).toBe(child.id);
+      await page.reload();
+      await expect(heading).toHaveText(child.displayName);
+      await expect(number).toContainText(child.studentNumber);
+      await expect(page.getByRole("link",{name:"الواجبات",exact:true})).toHaveAttribute("href",new RegExp("returnChild="+child.id+"&child="+child.id+"$"));
+    }
     await expect(page.locator(".school-content dialog.scope-sheet:not(.app-settings-sheet)")).not.toBeVisible();
     await page.screenshot({path:"qa-artifacts/ui-after/UIX09-guardian-ar-children-390-switched.png",animations:"disabled"});
   } finally {await school.close();}
