@@ -2622,20 +2622,45 @@
         "VR16"
       ],
       "baseline_capture": {
-        "run_id": 48894713220,
-        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "BLOCKED_INFRASTRUCTURE",
-        "artifact": null,
-        "job_id": 150370319761,
-        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+        "run_id": 48896774950,
+        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
+        "job_id": 150379069986,
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16581913072,
+          "sha256": "e4f9dbe92e15b8ad3ac4bc8c8e1b569e7a2488a1d181b0bef025dd77fa73b300",
+          "files": [
+            "qa-artifacts/native-account/matrix-guardian-de-de-light-read.png",
+            "qa-artifacts/native-account/matrix-guardian-de-de-light-bottom.png"
+          ]
+        },
+        "instrumentation": {
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "method": "nativeRoleProfileGuardianGerman"
+        },
+        "dimensions_px": [
+          780,
+          1688
+        ]
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
-      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
+      "source_NA_or_blocker_reason": "Native legacy journey passed; exact V3 scenarios, OS/font-scale/insets verification and independent visual review pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_REVIEW_PENDING",
+      "prior_baseline_capture": {
+        "run_id": 48894713220,
+        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319761,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+      }
     },
     {
       "scene_instance_id": "A-003-profile-edit-guardian-A-de-light-edit",
@@ -2709,20 +2734,44 @@
         "VR16"
       ],
       "baseline_capture": {
-        "run_id": 48894713220,
-        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "BLOCKED_INFRASTRUCTURE",
-        "artifact": null,
-        "job_id": 150370319761,
-        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+        "run_id": 48896774950,
+        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
+        "job_id": 150379069986,
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16581913072,
+          "sha256": "e4f9dbe92e15b8ad3ac4bc8c8e1b569e7a2488a1d181b0bef025dd77fa73b300",
+          "files": [
+            "qa-artifacts/native-account/matrix-guardian-de-de-light-edit.png"
+          ]
+        },
+        "instrumentation": {
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "method": "nativeRoleProfileGuardianGerman"
+        },
+        "dimensions_px": [
+          780,
+          1688
+        ]
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
-      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
+      "source_NA_or_blocker_reason": "Native legacy journey passed; exact V3 scenarios, OS/font-scale/insets verification and independent visual review pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_REVIEW_PENDING",
+      "prior_baseline_capture": {
+        "run_id": 48894713220,
+        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319761,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+      }
     },
     {
       "scene_instance_id": "A-002-account-preferences-guardian-A-de-light-settings",
@@ -2791,20 +2840,45 @@
         "VR16"
       ],
       "baseline_capture": {
-        "run_id": 48894713220,
-        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "BLOCKED_INFRASTRUCTURE",
-        "artifact": null,
-        "job_id": 150370319761,
-        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+        "run_id": 48896774950,
+        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
+        "job_id": 150379069986,
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16581913072,
+          "sha256": "e4f9dbe92e15b8ad3ac4bc8c8e1b569e7a2488a1d181b0bef025dd77fa73b300",
+          "files": [
+            "qa-artifacts/native-account/matrix-guardian-de-de-light-settings.png",
+            "qa-artifacts/native-account/matrix-guardian-de-de-light-settings-bottom.png"
+          ]
+        },
+        "instrumentation": {
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "method": "nativeRoleProfileGuardianGerman"
+        },
+        "dimensions_px": [
+          780,
+          1688
+        ]
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
-      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
+      "source_NA_or_blocker_reason": "Native legacy journey passed; exact V3 scenarios, OS/font-scale/insets verification and independent visual review pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_REVIEW_PENDING",
+      "prior_baseline_capture": {
+        "run_id": 48894713220,
+        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319761,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+      }
     },
     {
       "scene_instance_id": "A-003-profile-facts-guardian-A-de-dark-read",
@@ -2880,20 +2954,45 @@
         "VR16"
       ],
       "baseline_capture": {
-        "run_id": 48894713220,
-        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "BLOCKED_INFRASTRUCTURE",
-        "artifact": null,
-        "job_id": 150370319761,
-        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+        "run_id": 48896774950,
+        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
+        "job_id": 150379069986,
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16581913072,
+          "sha256": "e4f9dbe92e15b8ad3ac4bc8c8e1b569e7a2488a1d181b0bef025dd77fa73b300",
+          "files": [
+            "qa-artifacts/native-account/matrix-guardian-de-de-dark-read.png",
+            "qa-artifacts/native-account/matrix-guardian-de-de-dark-bottom.png"
+          ]
+        },
+        "instrumentation": {
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "method": "nativeRoleProfileGuardianGerman"
+        },
+        "dimensions_px": [
+          780,
+          1688
+        ]
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
-      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
+      "source_NA_or_blocker_reason": "Native legacy journey passed; exact V3 scenarios, OS/font-scale/insets verification and independent visual review pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_REVIEW_PENDING",
+      "prior_baseline_capture": {
+        "run_id": 48894713220,
+        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319761,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+      }
     },
     {
       "scene_instance_id": "A-003-profile-edit-guardian-A-de-dark-edit",
@@ -2967,20 +3066,44 @@
         "VR16"
       ],
       "baseline_capture": {
-        "run_id": 48894713220,
-        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "BLOCKED_INFRASTRUCTURE",
-        "artifact": null,
-        "job_id": 150370319761,
-        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+        "run_id": 48896774950,
+        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
+        "job_id": 150379069986,
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16581913072,
+          "sha256": "e4f9dbe92e15b8ad3ac4bc8c8e1b569e7a2488a1d181b0bef025dd77fa73b300",
+          "files": [
+            "qa-artifacts/native-account/matrix-guardian-de-de-dark-edit.png"
+          ]
+        },
+        "instrumentation": {
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "method": "nativeRoleProfileGuardianGerman"
+        },
+        "dimensions_px": [
+          780,
+          1688
+        ]
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
-      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
+      "source_NA_or_blocker_reason": "Native legacy journey passed; exact V3 scenarios, OS/font-scale/insets verification and independent visual review pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_REVIEW_PENDING",
+      "prior_baseline_capture": {
+        "run_id": 48894713220,
+        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319761,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+      }
     },
     {
       "scene_instance_id": "A-002-account-preferences-guardian-A-de-dark-settings",
@@ -3049,20 +3172,45 @@
         "VR16"
       ],
       "baseline_capture": {
-        "run_id": 48894713220,
-        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "BLOCKED_INFRASTRUCTURE",
-        "artifact": null,
-        "job_id": 150370319761,
-        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+        "run_id": 48896774950,
+        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
+        "job_id": 150379069986,
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16581913072,
+          "sha256": "e4f9dbe92e15b8ad3ac4bc8c8e1b569e7a2488a1d181b0bef025dd77fa73b300",
+          "files": [
+            "qa-artifacts/native-account/matrix-guardian-de-de-dark-settings.png",
+            "qa-artifacts/native-account/matrix-guardian-de-de-dark-settings-bottom.png"
+          ]
+        },
+        "instrumentation": {
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "method": "nativeRoleProfileGuardianGerman"
+        },
+        "dimensions_px": [
+          780,
+          1688
+        ]
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
-      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
+      "source_NA_or_blocker_reason": "Native legacy journey passed; exact V3 scenarios, OS/font-scale/insets verification and independent visual review pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_REVIEW_PENDING",
+      "prior_baseline_capture": {
+        "run_id": 48894713220,
+        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319761,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+      }
     },
     {
       "scene_instance_id": "A-003-profile-facts-teacher-A-de-light-read",
@@ -3138,20 +3286,45 @@
         "VR16"
       ],
       "baseline_capture": {
-        "run_id": 48894713220,
-        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "BLOCKED_INFRASTRUCTURE",
-        "artifact": null,
-        "job_id": 150370319702,
-        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+        "run_id": 48896774950,
+        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
+        "job_id": 150379069949,
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16581765948,
+          "sha256": "7287434daa1490feb69c1f139f876cd8436d95c42f0967253f8db1a522615d61",
+          "files": [
+            "qa-artifacts/native-account/matrix-teacher-de-light-read.png",
+            "qa-artifacts/native-account/matrix-teacher-de-light-bottom.png"
+          ]
+        },
+        "instrumentation": {
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "method": "nativeRoleProfileTeacherGerman"
+        },
+        "dimensions_px": [
+          780,
+          1688
+        ]
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
-      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
+      "source_NA_or_blocker_reason": "Native legacy journey passed; exact V3 scenarios, OS/font-scale/insets verification and independent visual review pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_REVIEW_PENDING",
+      "prior_baseline_capture": {
+        "run_id": 48894713220,
+        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319702,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+      }
     },
     {
       "scene_instance_id": "A-003-profile-edit-teacher-A-de-light-edit",
@@ -3225,20 +3398,44 @@
         "VR16"
       ],
       "baseline_capture": {
-        "run_id": 48894713220,
-        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "BLOCKED_INFRASTRUCTURE",
-        "artifact": null,
-        "job_id": 150370319702,
-        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+        "run_id": 48896774950,
+        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
+        "job_id": 150379069949,
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16581765948,
+          "sha256": "7287434daa1490feb69c1f139f876cd8436d95c42f0967253f8db1a522615d61",
+          "files": [
+            "qa-artifacts/native-account/matrix-teacher-de-light-edit.png"
+          ]
+        },
+        "instrumentation": {
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "method": "nativeRoleProfileTeacherGerman"
+        },
+        "dimensions_px": [
+          780,
+          1688
+        ]
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
-      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
+      "source_NA_or_blocker_reason": "Native legacy journey passed; exact V3 scenarios, OS/font-scale/insets verification and independent visual review pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_REVIEW_PENDING",
+      "prior_baseline_capture": {
+        "run_id": 48894713220,
+        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319702,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+      }
     },
     {
       "scene_instance_id": "A-002-account-preferences-teacher-A-de-light-settings",
@@ -3307,20 +3504,45 @@
         "VR16"
       ],
       "baseline_capture": {
-        "run_id": 48894713220,
-        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "BLOCKED_INFRASTRUCTURE",
-        "artifact": null,
-        "job_id": 150370319702,
-        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+        "run_id": 48896774950,
+        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
+        "job_id": 150379069949,
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16581765948,
+          "sha256": "7287434daa1490feb69c1f139f876cd8436d95c42f0967253f8db1a522615d61",
+          "files": [
+            "qa-artifacts/native-account/matrix-teacher-de-light-settings.png",
+            "qa-artifacts/native-account/matrix-teacher-de-light-settings-bottom.png"
+          ]
+        },
+        "instrumentation": {
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "method": "nativeRoleProfileTeacherGerman"
+        },
+        "dimensions_px": [
+          780,
+          1688
+        ]
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
-      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
+      "source_NA_or_blocker_reason": "Native legacy journey passed; exact V3 scenarios, OS/font-scale/insets verification and independent visual review pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_REVIEW_PENDING",
+      "prior_baseline_capture": {
+        "run_id": 48894713220,
+        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319702,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+      }
     },
     {
       "scene_instance_id": "A-003-profile-facts-teacher-A-de-dark-read",
@@ -3396,20 +3618,45 @@
         "VR16"
       ],
       "baseline_capture": {
-        "run_id": 48894713220,
-        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "BLOCKED_INFRASTRUCTURE",
-        "artifact": null,
-        "job_id": 150370319702,
-        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+        "run_id": 48896774950,
+        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
+        "job_id": 150379069949,
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16581765948,
+          "sha256": "7287434daa1490feb69c1f139f876cd8436d95c42f0967253f8db1a522615d61",
+          "files": [
+            "qa-artifacts/native-account/matrix-teacher-de-dark-read.png",
+            "qa-artifacts/native-account/matrix-teacher-de-dark-bottom.png"
+          ]
+        },
+        "instrumentation": {
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "method": "nativeRoleProfileTeacherGerman"
+        },
+        "dimensions_px": [
+          780,
+          1688
+        ]
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
-      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
+      "source_NA_or_blocker_reason": "Native legacy journey passed; exact V3 scenarios, OS/font-scale/insets verification and independent visual review pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_REVIEW_PENDING",
+      "prior_baseline_capture": {
+        "run_id": 48894713220,
+        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319702,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+      }
     },
     {
       "scene_instance_id": "A-003-profile-edit-teacher-A-de-dark-edit",
@@ -3483,20 +3730,44 @@
         "VR16"
       ],
       "baseline_capture": {
-        "run_id": 48894713220,
-        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "BLOCKED_INFRASTRUCTURE",
-        "artifact": null,
-        "job_id": 150370319702,
-        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+        "run_id": 48896774950,
+        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
+        "job_id": 150379069949,
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16581765948,
+          "sha256": "7287434daa1490feb69c1f139f876cd8436d95c42f0967253f8db1a522615d61",
+          "files": [
+            "qa-artifacts/native-account/matrix-teacher-de-dark-edit.png"
+          ]
+        },
+        "instrumentation": {
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "method": "nativeRoleProfileTeacherGerman"
+        },
+        "dimensions_px": [
+          780,
+          1688
+        ]
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
-      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
+      "source_NA_or_blocker_reason": "Native legacy journey passed; exact V3 scenarios, OS/font-scale/insets verification and independent visual review pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_REVIEW_PENDING",
+      "prior_baseline_capture": {
+        "run_id": 48894713220,
+        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319702,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+      }
     },
     {
       "scene_instance_id": "A-002-account-preferences-teacher-A-de-dark-settings",
@@ -3565,20 +3836,45 @@
         "VR16"
       ],
       "baseline_capture": {
-        "run_id": 48894713220,
-        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "BLOCKED_INFRASTRUCTURE",
-        "artifact": null,
-        "job_id": 150370319702,
-        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+        "run_id": 48896774950,
+        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
+        "job_id": 150379069949,
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16581765948,
+          "sha256": "7287434daa1490feb69c1f139f876cd8436d95c42f0967253f8db1a522615d61",
+          "files": [
+            "qa-artifacts/native-account/matrix-teacher-de-dark-settings.png",
+            "qa-artifacts/native-account/matrix-teacher-de-dark-settings-bottom.png"
+          ]
+        },
+        "instrumentation": {
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "method": "nativeRoleProfileTeacherGerman"
+        },
+        "dimensions_px": [
+          780,
+          1688
+        ]
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
-      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
+      "source_NA_or_blocker_reason": "Native legacy journey passed; exact V3 scenarios, OS/font-scale/insets verification and independent visual review pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_REVIEW_PENDING",
+      "prior_baseline_capture": {
+        "run_id": 48894713220,
+        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319702,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+      }
     },
     {
       "scene_instance_id": "A-003-profile-facts-admin-A-de-light-read",
@@ -3654,20 +3950,28 @@
         "VR16"
       ],
       "baseline_capture": {
-        "run_id": 48894713220,
-        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "BLOCKED_INFRASTRUCTURE",
+        "run_id": 48896774950,
+        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
+        "job_id": 150379069934,
+        "status": "LEGACY_BASELINE_FAILED",
         "artifact": null,
-        "job_id": 150370319728,
-        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+        "failure": "ComposeTimeoutException at AuthenticatedJourneyTest.kt:206 (admin edit/save/cancel); no passed instrumentation or screenshots"
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
-      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
+      "source_NA_or_blocker_reason": "Actual legacy native admin journey failed; diagnose exact IME condition, preserve assertions, no V3 acceptance.",
+      "status": "SOURCE_BOUND_RUNTIME_BLOCKED",
+      "prior_baseline_capture": {
+        "run_id": 48894713220,
+        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319728,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+      }
     },
     {
       "scene_instance_id": "A-003-profile-edit-admin-A-de-light-edit",
@@ -3741,20 +4045,28 @@
         "VR16"
       ],
       "baseline_capture": {
-        "run_id": 48894713220,
-        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "BLOCKED_INFRASTRUCTURE",
+        "run_id": 48896774950,
+        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
+        "job_id": 150379069934,
+        "status": "LEGACY_BASELINE_FAILED",
         "artifact": null,
-        "job_id": 150370319728,
-        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+        "failure": "ComposeTimeoutException at AuthenticatedJourneyTest.kt:206 (admin edit/save/cancel); no passed instrumentation or screenshots"
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
-      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
+      "source_NA_or_blocker_reason": "Actual legacy native admin journey failed; diagnose exact IME condition, preserve assertions, no V3 acceptance.",
+      "status": "SOURCE_BOUND_RUNTIME_BLOCKED",
+      "prior_baseline_capture": {
+        "run_id": 48894713220,
+        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319728,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+      }
     },
     {
       "scene_instance_id": "A-002-account-preferences-admin-A-de-light-settings",
@@ -3823,20 +4135,28 @@
         "VR16"
       ],
       "baseline_capture": {
-        "run_id": 48894713220,
-        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "BLOCKED_INFRASTRUCTURE",
+        "run_id": 48896774950,
+        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
+        "job_id": 150379069934,
+        "status": "LEGACY_BASELINE_FAILED",
         "artifact": null,
-        "job_id": 150370319728,
-        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+        "failure": "ComposeTimeoutException at AuthenticatedJourneyTest.kt:206 (admin edit/save/cancel); no passed instrumentation or screenshots"
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
-      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
+      "source_NA_or_blocker_reason": "Actual legacy native admin journey failed; diagnose exact IME condition, preserve assertions, no V3 acceptance.",
+      "status": "SOURCE_BOUND_RUNTIME_BLOCKED",
+      "prior_baseline_capture": {
+        "run_id": 48894713220,
+        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319728,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+      }
     },
     {
       "scene_instance_id": "A-003-profile-facts-admin-A-de-dark-read",
@@ -3912,20 +4232,28 @@
         "VR16"
       ],
       "baseline_capture": {
-        "run_id": 48894713220,
-        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "BLOCKED_INFRASTRUCTURE",
+        "run_id": 48896774950,
+        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
+        "job_id": 150379069934,
+        "status": "LEGACY_BASELINE_FAILED",
         "artifact": null,
-        "job_id": 150370319728,
-        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+        "failure": "ComposeTimeoutException at AuthenticatedJourneyTest.kt:206 (admin edit/save/cancel); no passed instrumentation or screenshots"
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
-      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
+      "source_NA_or_blocker_reason": "Actual legacy native admin journey failed; diagnose exact IME condition, preserve assertions, no V3 acceptance.",
+      "status": "SOURCE_BOUND_RUNTIME_BLOCKED",
+      "prior_baseline_capture": {
+        "run_id": 48894713220,
+        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319728,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+      }
     },
     {
       "scene_instance_id": "A-003-profile-edit-admin-A-de-dark-edit",
@@ -3999,20 +4327,28 @@
         "VR16"
       ],
       "baseline_capture": {
-        "run_id": 48894713220,
-        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "BLOCKED_INFRASTRUCTURE",
+        "run_id": 48896774950,
+        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
+        "job_id": 150379069934,
+        "status": "LEGACY_BASELINE_FAILED",
         "artifact": null,
-        "job_id": 150370319728,
-        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+        "failure": "ComposeTimeoutException at AuthenticatedJourneyTest.kt:206 (admin edit/save/cancel); no passed instrumentation or screenshots"
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
-      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
+      "source_NA_or_blocker_reason": "Actual legacy native admin journey failed; diagnose exact IME condition, preserve assertions, no V3 acceptance.",
+      "status": "SOURCE_BOUND_RUNTIME_BLOCKED",
+      "prior_baseline_capture": {
+        "run_id": 48894713220,
+        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319728,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+      }
     },
     {
       "scene_instance_id": "A-002-account-preferences-admin-A-de-dark-settings",
@@ -4081,20 +4417,28 @@
         "VR16"
       ],
       "baseline_capture": {
-        "run_id": 48894713220,
-        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "BLOCKED_INFRASTRUCTURE",
+        "run_id": 48896774950,
+        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
+        "job_id": 150379069934,
+        "status": "LEGACY_BASELINE_FAILED",
         "artifact": null,
-        "job_id": 150370319728,
-        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+        "failure": "ComposeTimeoutException at AuthenticatedJourneyTest.kt:206 (admin edit/save/cancel); no passed instrumentation or screenshots"
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
-      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
+      "source_NA_or_blocker_reason": "Actual legacy native admin journey failed; diagnose exact IME condition, preserve assertions, no V3 acceptance.",
+      "status": "SOURCE_BOUND_RUNTIME_BLOCKED",
+      "prior_baseline_capture": {
+        "run_id": 48894713220,
+        "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319728,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+      }
     }
   ],
   "root_source_bindings": [
@@ -6171,5 +6515,765 @@
     "artifact_prefix": "qa-artifacts/unified-profile/{browser}/{persona-or-login}/{width}-{locale}-{theme}",
     "status": "SCHEDULED_NOT_EXECUTED",
     "notes": "Existing matrix may expose baseline defects (e.g. admin without personal record, locale resolution); retain failures and actual screenshots without credit. Do not equate matrix candidate with reachable complete scene."
-  }
+  },
+  "web_route_source_bindings": [
+    {
+      "route_id": "WR-001",
+      "path": "apps/web/src/app/[locale]/account/preferences/page.tsx",
+      "source_blob_sha": "5f61c4aa6698c71eb0ba29bc530b352803468026",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-001-preferences"
+      ],
+      "source_symbol": "PreferencesPage",
+      "entry_guard": "Authenticated; students.manage affects shell",
+      "dispatch_and_validated_inputs": "profileReturn(returnTo); SchoolShell/AccountPreferences initial settings/theme/session",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-002",
+      "path": "apps/web/src/app/[locale]/account/profile/page.tsx",
+      "source_blob_sha": "637547676fccd7cbba1a4836f3edba61fcd1e661",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-002-profile-facts",
+        "W-002-profile-edit"
+      ],
+      "source_symbol": "ProfilePage",
+      "entry_guard": "Authenticated; students.manage affects shell",
+      "dispatch_and_validated_inputs": "SchoolShell/ProfileEditor initial profile/settings",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-003",
+      "path": "apps/web/src/app/[locale]/account/security/[action]/page.tsx",
+      "source_blob_sha": "16a39db9ef3550202554146e032486c7450b5e95",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-003-email-action"
+      ],
+      "source_symbol": "EmailActionPage",
+      "entry_guard": "Public; action recover/email/activate else notFound",
+      "dispatch_and_validated_inputs": "token_hash string; EmailAction; no-referrer/noindex",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-004",
+      "path": "apps/web/src/app/[locale]/account/security/page.tsx",
+      "source_blob_sha": "60683e1b414005996402887666a3d4ddd9d78242",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-004-security"
+      ],
+      "source_symbol": "SecurityPage",
+      "entry_guard": "Authenticated",
+      "dispatch_and_validated_inputs": "action email/password else undefined; profileReturn returnTo; AccountSecurity persona/action",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-005",
+      "path": "apps/web/src/app/[locale]/account/sign-in/page.tsx",
+      "source_blob_sha": "bd7c12b48d39694cad2e9c77bec2b97fc6c1ee36",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-005-sign-in"
+      ],
+      "source_symbol": "SignIn",
+      "entry_guard": "Public",
+      "dispatch_and_validated_inputs": "validated next root/notice/resource else home; android=1/passwordChanged=1 notices; refresh cookie flag; SignInForm/RecoveryLink/OptionalInstallLink",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-006",
+      "path": "apps/web/src/app/[locale]/directory/page.tsx",
+      "source_blob_sha": "be0d5733a041bad8918663ea5c792303250bc755",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-006-directory-list",
+        "W-006-contact-detail",
+        "W-006-first-contact"
+      ],
+      "source_symbol": "DirectoryPage",
+      "entry_guard": "Authenticated",
+      "dispatch_and_validated_inputs": "contact directoryIdSchema; SchoolShell/ContactDirectory; API access",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-007",
+      "path": "apps/web/src/app/[locale]/install/page.tsx",
+      "source_blob_sha": "43a36e256a325e6eccd86ee0c0356e6a5125c159",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-007-install-help"
+      ],
+      "source_symbol": "InstallSchoolApp",
+      "entry_guard": "Public",
+      "dispatch_and_validated_inputs": "androidRelease present download/version/hash else unavailable; iOS instructions, sign-in",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-008",
+      "path": "apps/web/src/app/[locale]/invite/page.tsx",
+      "source_blob_sha": "dee24f7abd892307629e44c9c599ad13ab62fd52",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-008-invitation-landing"
+      ],
+      "source_symbol": "Invite",
+      "entry_guard": "Public; validated locale",
+      "dispatch_and_validated_inputs": "InvitationLanding; no-referrer/noindex",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-009",
+      "path": "apps/web/src/app/[locale]/layout.tsx",
+      "source_blob_sha": "e617d4ba4575284751cf29d4b6a4a781e92cdaab",
+      "kind": "shell_or_dispatch",
+      "scene_seed_ids": [],
+      "source_symbol": "LocaleLayout",
+      "entry_guard": "Validated locale and resolveUiLocale",
+      "dispatch_and_validated_inputs": "html lang/dir, viewport cover initialScale1, PresentationDocument and children",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-010",
+      "path": "apps/web/src/app/[locale]/open-notice/[id]/page.tsx",
+      "source_blob_sha": "80653bd6e7f3018c2fcc5db6e8b9fdae7097f47e",
+      "kind": "redirect_only",
+      "scene_seed_ids": [],
+      "source_symbol": "OpenSchoolNotice",
+      "entry_guard": "UUID notice else notFound",
+      "dispatch_and_validated_inputs": "redirect schoolResourceLanding kind notice",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-011",
+      "path": "apps/web/src/app/[locale]/open/[kind]/[id]/page.tsx",
+      "source_blob_sha": "7608520c70d1bd0112b5d82ba356e062f0d1c3f5",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-011-resource-unavailable-if-rendered"
+      ],
+      "source_symbol": "SchoolResourceLanding",
+      "entry_guard": "schoolResourceLinkSchema; authenticated; readWebSchoolResource; forbidden/not_found -> notFound",
+      "dispatch_and_validated_inputs": "kind/id/child/date; safe next; redirect schoolResourceDestination; no custom unavailable screen in wrapper; generic notFound rendering pending",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-012",
+      "path": "apps/web/src/app/[locale]/page.tsx",
+      "source_blob_sha": "db7db35487e7f1d0da8caca41bf668a662000834",
+      "kind": "redirect_only",
+      "scene_seed_ids": [],
+      "source_symbol": "Launch",
+      "entry_guard": "Validated locale",
+      "dispatch_and_validated_inputs": "redirect home if session else sign-in",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-013",
+      "path": "apps/web/src/app/[locale]/school/[tab]/page.tsx",
+      "source_blob_sha": "383ff2c9717598dc5ce39cb06d6f4f0fb6bdaf58",
+      "kind": "shell_or_dispatch",
+      "scene_seed_ids": [
+        "W-ROOT-home",
+        "W-ROOT-students",
+        "W-ROOT-attendance",
+        "W-ROOT-children",
+        "W-ROOT-messages",
+        "W-ROOT-calendar",
+        "W-ROOT-more"
+      ],
+      "source_symbol": "SchoolPage",
+      "entry_guard": "Authenticated role/capability dispatch",
+      "dispatch_and_validated_inputs": "existing root_source_bindings; guardian more -> preferences; placement guard students; legacy message aliases and validated filters",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-014",
+      "path": "apps/web/src/app/[locale]/school/children/[childId]/attendance/page.tsx",
+      "source_blob_sha": "d139314a02b6850bfa07fbbb2930ea4398c7414a",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-014-child-attendance-history",
+        "W-014-attendance-record"
+      ],
+      "source_symbol": "ChildAttendancePage",
+      "entry_guard": "Authenticated guardian; UUID childId",
+      "dispatch_and_validated_inputs": "AttendanceHistory childId,row UUID; API access",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-015",
+      "path": "apps/web/src/app/[locale]/school/children/[childId]/excuse/page.tsx",
+      "source_blob_sha": "117badfddd0bc9f9df44d2dbe62876e34833118d",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-015-family-excuse"
+      ],
+      "source_symbol": "ChildExcusePage",
+      "entry_guard": "Authenticated guardian; UUID childId",
+      "dispatch_and_validated_inputs": "FamilyExcuse child, validated date; API access",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-016",
+      "path": "apps/web/src/app/[locale]/school/home/queues/[key]/page.tsx",
+      "source_blob_sha": "c2aed870dedcab56c974a0774e49f47bfd48a512",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-016-work-queue"
+      ],
+      "source_symbol": "WorkQueuePage",
+      "entry_guard": "Authenticated admin; workQueueKeySchema",
+      "dispatch_and_validated_inputs": "WorkQueue queue and validated asOf",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-017",
+      "path": "apps/web/src/app/[locale]/school/home/tasks/page.tsx",
+      "source_blob_sha": "e93b8dbd8445946cb4994d9be4af3e0b5780ef1a",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-017-admin-tasks"
+      ],
+      "source_symbol": "TasksPage",
+      "entry_guard": "Authenticated admin",
+      "dispatch_and_validated_inputs": "AdminWork tasksOnly initialDay validated asOf; localized heading",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-018",
+      "path": "apps/web/src/app/[locale]/school/layout.tsx",
+      "source_blob_sha": "5f4a22762e484817446e7385ca4436ba36be5c9e",
+      "kind": "shell_or_dispatch",
+      "scene_seed_ids": [],
+      "source_symbol": "SchoolLayout",
+      "entry_guard": "Authenticated; locale validated",
+      "dispatch_and_validated_inputs": "SchoolShell session/theme; capability-gated secondary nav school.manage/students.manage/both supervision/finance.read or post; mayManageStudents",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-019",
+      "path": "apps/web/src/app/[locale]/school/loading.tsx",
+      "source_blob_sha": "f799fc0950f3a443981a8380bcd88e86fac096a2",
+      "kind": "shell_or_dispatch",
+      "scene_seed_ids": [],
+      "source_symbol": "LoadingSchoolRoute",
+      "entry_guard": "Protected school layout",
+      "dispatch_and_validated_inputs": "aria-busy/data-async-state loading/status/three skeleton rows",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-020",
+      "path": "apps/web/src/app/[locale]/school/more/academics/page.tsx",
+      "source_blob_sha": "418e6e06860c0ca85b61c39fb8d1a6fc9c510efe",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-020-teaching-activity",
+        "W-020-activity-detail",
+        "W-020-activity-editor"
+      ],
+      "source_symbol": "AcademicWorkPage",
+      "entry_guard": "Authenticated; admin requires both supervision then oversight redirect",
+      "dispatch_and_validated_inputs": "non-admin TeachingActivity child/activity UUID",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-021",
+      "path": "apps/web/src/app/[locale]/school/more/assignments/page.tsx",
+      "source_blob_sha": "4fd85a61463a70185f3da6875495ebf1e97fdb8a",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-021-staff-directory",
+        "W-021-staff-detail",
+        "W-021-staff-provision",
+        "W-021-staff-assignment-editor"
+      ],
+      "source_symbol": "AssignmentPage",
+      "entry_guard": "Authenticated; locale validated; school.manage or academics.supervise or staff.invite",
+      "dispatch_and_validated_inputs": "invite-only StaffProvisionOnly; mayProvisionAdmin; year/class UUID; advanced=1 and class -> StaffAssignments; class alone -> classes; otherwise StaffWorkspace",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-022",
+      "path": "apps/web/src/app/[locale]/school/more/attendance/history/page.tsx",
+      "source_blob_sha": "98b121d1c1c38e6f8088480b59367f959747e118",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-022-attendance-history",
+        "W-022-history-detail",
+        "W-022-history-correction"
+      ],
+      "source_symbol": "StaffAttendanceHistoryPage",
+      "entry_guard": "Authenticated teacher or attendance.supervise",
+      "dispatch_and_validated_inputs": "AttendanceHistory class,row UUID",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-023",
+      "path": "apps/web/src/app/[locale]/school/more/attendance/page.tsx",
+      "source_blob_sha": "475b210f459d5e467c84a2c18ec3297ce0a4f59b",
+      "kind": "redirect_only",
+      "scene_seed_ids": [],
+      "source_symbol": "AttendanceReviewPage",
+      "entry_guard": "Authenticated teacher or admin with both supervision",
+      "dispatch_and_validated_inputs": "redirect teacher attendance or admin oversight preserving class/date",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-024",
+      "path": "apps/web/src/app/[locale]/school/more/bank/page.tsx",
+      "source_blob_sha": "ecbcb168f2c8541f5415e6eb36453cb35900ce17",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-024-bank-settings"
+      ],
+      "source_symbol": "SchoolBankPage",
+      "entry_guard": "Authenticated bank.configure",
+      "dispatch_and_validated_inputs": "FinanceNavigation read/post/issue/bank flags; BankSettings",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-025",
+      "path": "apps/web/src/app/[locale]/school/more/broadcasts/page.tsx",
+      "source_blob_sha": "4f77e96e05b6c02b3b43763371457777c06ab858",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-025-broadcast-history",
+        "W-025-broadcast-composer"
+      ],
+      "source_symbol": "BroadcastPage",
+      "entry_guard": "Authenticated; announcement UUID and authorized schoolBroadcastThread",
+      "dispatch_and_validated_inputs": "announcement -> thread; guardian -> messages; otherwise BroadcastHub",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-026",
+      "path": "apps/web/src/app/[locale]/school/more/calendar/page.tsx",
+      "source_blob_sha": "8b054395dc859b5b2105d8ab9255bbb18eeeab1a",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-026-school-year-calendar",
+        "W-026-calendar-year-day-settings",
+        "W-026-calendar-modal"
+      ],
+      "source_symbol": "CalendarPage",
+      "entry_guard": "Authenticated school.manage; locale validated",
+      "dispatch_and_validated_inputs": "SchoolCalendar",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-027",
+      "path": "apps/web/src/app/[locale]/school/more/classes/page.tsx",
+      "source_blob_sha": "abf4b8951ec328a3d5bc39c3dd5ba0a19156d996",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-027-class-workspace",
+        "W-027-class-roster",
+        "W-027-class-edit",
+        "W-027-transfer-rollover"
+      ],
+      "source_symbol": "ClassesPage",
+      "entry_guard": "Authenticated; school.manage or students.manage or academics.supervise; locale validated",
+      "dispatch_and_validated_inputs": "ClassWorkspace manageClasses/manageEnrollment/manageTeachers, canMonitor admin + both supervision; student UUID only if manageEnrollment",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-028",
+      "path": "apps/web/src/app/[locale]/school/more/curriculum/page.tsx",
+      "source_blob_sha": "5f55511f3b9f5658f30ed81db5f41af89b1a74ca",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-028-curriculum-catalog",
+        "W-028-lesson-detail",
+        "W-028-subject-lesson-edit"
+      ],
+      "source_symbol": "CurriculumPage",
+      "entry_guard": "Authenticated; admin requires both supervision then oversight redirect",
+      "dispatch_and_validated_inputs": "non-admin Curriculum child/lesson UUID",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-029",
+      "path": "apps/web/src/app/[locale]/school/more/enrollment-stops/page.tsx",
+      "source_blob_sha": "f7cbb66d722228db90f9fb2f555d33d26f4018b5",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-029-stop-queue",
+        "W-029-stop-detail",
+        "W-029-stop-request-decision"
+      ],
+      "source_symbol": "EnrollmentStopsPage",
+      "entry_guard": "Authenticated; non-guardian requires mayManageStops",
+      "dispatch_and_validated_inputs": "StopQueue staff flag request/student UUID",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-030",
+      "path": "apps/web/src/app/[locale]/school/more/evaluations/page.tsx",
+      "source_blob_sha": "9e8a0ed8ff4863c1db7f8540213f42129b46f335",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-030-evaluation-list",
+        "W-030-evaluation-detail",
+        "W-030-evaluation-draft-review"
+      ],
+      "source_symbol": "EvaluationsPage",
+      "entry_guard": "Authenticated; admin redirects oversight",
+      "dispatch_and_validated_inputs": "non-admin Evaluations child/evaluation UUID",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-031",
+      "path": "apps/web/src/app/[locale]/school/more/events/page.tsx",
+      "source_blob_sha": "a61678b4d2ac68be5c64858e579b3b059bd47690",
+      "kind": "redirect_only",
+      "scene_seed_ids": [],
+      "source_symbol": "PublishingPage",
+      "entry_guard": "Legacy event redirect",
+      "dispatch_and_validated_inputs": "calendar preserving string item/add/month/day/classId/view",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-032",
+      "path": "apps/web/src/app/[locale]/school/more/exams/page.tsx",
+      "source_blob_sha": "4e1a443fe8480aed3f487034155344eb0c4057c6",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-032-exam-list",
+        "W-032-exam-detail",
+        "W-032-exam-editor-review",
+        "W-032-exam-marks"
+      ],
+      "source_symbol": "ExamPage",
+      "entry_guard": "Authenticated; admin redirects oversight",
+      "dispatch_and_validated_inputs": "non-admin Exams child/exam UUID; initialClass deliberately undefined",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-033",
+      "path": "apps/web/src/app/[locale]/school/more/fee-settings/page.tsx",
+      "source_blob_sha": "c83aeb616eee394547cb610e9da1e6312f7d7112",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-033-fee-settings",
+        "W-033-tariff-payer-edit",
+        "W-033-automatic-billing"
+      ],
+      "source_symbol": "FeeSettingsPage",
+      "entry_guard": "Authenticated finance.issue or bank.configure",
+      "dispatch_and_validated_inputs": "FinanceNavigation read/post flags; Bank link if bank, FeeSettings if billing; student UUID, key query.student/settings",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-034",
+      "path": "apps/web/src/app/[locale]/school/more/finance-reports/page.tsx",
+      "source_blob_sha": "5e0e4f8ea72ff1f5409a307bbf6e78564689fc14",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-034-finance-report",
+        "W-034-finance-filter"
+      ],
+      "source_symbol": "FinanceReportsPage",
+      "entry_guard": "Authenticated; non-guardian finance.read or post",
+      "dispatch_and_validated_inputs": "FinanceNavigation admin only; FinanceReports student UUID, billingMonth staff default Europe/Berlin, status schema/asOf; capability flags",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-035",
+      "path": "apps/web/src/app/[locale]/school/more/grading/page.tsx",
+      "source_blob_sha": "8166aa1ce036ade479be4ec61eeda58a3899e25f",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-035-grading-inbox",
+        "W-035-grade-roster",
+        "W-035-individual-grade"
+      ],
+      "source_symbol": "GradebookPage",
+      "entry_guard": "Authenticated; admin redirects oversight; guardian notFound",
+      "dispatch_and_validated_inputs": "teacher Gradebook work UUID",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-036",
+      "path": "apps/web/src/app/[locale]/school/more/homework/page.tsx",
+      "source_blob_sha": "2da5a50cfdf868ddb7741f727e6025d18afbc58c",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-036-homework-list",
+        "W-036-homework-detail",
+        "W-036-homework-editor"
+      ],
+      "source_symbol": "HomeworkPage",
+      "entry_guard": "Authenticated; admin redirects oversight",
+      "dispatch_and_validated_inputs": "non-admin Homework child/work UUID",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-037",
+      "path": "apps/web/src/app/[locale]/school/more/invoices/page.tsx",
+      "source_blob_sha": "a9bbd76b55b724f0efb4d6c6307f65d32ee0f276",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-037-invoice-list",
+        "W-037-invoice-document",
+        "W-037-invoice-correction",
+        "W-037-invoice-filter"
+      ],
+      "source_symbol": "InvoicesPage",
+      "entry_guard": "Authenticated; non-guardian read/issue/post",
+      "dispatch_and_validated_inputs": "admin default family if no invoice/student and view!=all and (!state or family); billing school month needed; FamilyFinance or InvoiceDetails; validated family/period/invoice/student and state/q; non-guardian nav",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-038",
+      "path": "apps/web/src/app/[locale]/school/more/issue-invoices/page.tsx",
+      "source_blob_sha": "a2944ec2f0cf78bb4e603ee284bcbb3a558bd1bf",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-038-invoice-issue",
+        "W-038-inline-payer"
+      ],
+      "source_symbol": "IssueInvoicesPage",
+      "entry_guard": "Authenticated finance.issue",
+      "dispatch_and_validated_inputs": "FinanceNavigation; IssueInvoices validated student/period/family, bank flag, kind custom_monthly only",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-039",
+      "path": "apps/web/src/app/[locale]/school/more/message-reports/page.tsx",
+      "source_blob_sha": "4678ae3136e83785f8f1dffe3d00a2ca9d252e47",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-039-message-reports",
+        "W-039-reported-message-detail",
+        "W-039-moderation-decision"
+      ],
+      "source_symbol": "MessageReportsPage",
+      "entry_guard": "Authenticated mayManageMessageReports",
+      "dispatch_and_validated_inputs": "ReportQueue",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-040",
+      "path": "apps/web/src/app/[locale]/school/more/news/page.tsx",
+      "source_blob_sha": "3cff9dbe63d1c0435a288f2f85a423f3e9a48a69",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-040-news-list",
+        "W-040-news-detail",
+        "W-040-news-editor"
+      ],
+      "source_symbol": "PublishingPage",
+      "entry_guard": "Protected SchoolLayout",
+      "dispatch_and_validated_inputs": "SchoolPublishing kind news; item UUID/create=1",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-041",
+      "path": "apps/web/src/app/[locale]/school/more/notifications/page.tsx",
+      "source_blob_sha": "9d98a4f10b8a576843f0e13e815eba41897889b0",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-041-notification-list",
+        "W-041-notice-detail",
+        "W-041-notification-onboarding"
+      ],
+      "source_symbol": "NotificationsPage",
+      "entry_guard": "Protected SchoolLayout",
+      "dispatch_and_validated_inputs": "NotificationCenter selected notice UUID",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-042",
+      "path": "apps/web/src/app/[locale]/school/more/oversight/page.tsx",
+      "source_blob_sha": "aa5756254fd0cb345ba659a0cb1e443abd0669cd",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-042-class-monitor",
+        "W-042-class-detail",
+        "W-042-student-detail"
+      ],
+      "source_symbol": "OversightPage",
+      "entry_guard": "Authenticated admin with both supervision; locale validated",
+      "dispatch_and_validated_inputs": "AdminClassMonitor",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-043",
+      "path": "apps/web/src/app/[locale]/school/more/receipts/page.tsx",
+      "source_blob_sha": "3cca6d7af480d325e557d28ef7ce9c9798c3cf0d",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-043-cashbook",
+        "W-043-reconciliation",
+        "W-043-receipt-list-document",
+        "W-043-cash-correction",
+        "W-043-receipt-refund-allocation"
+      ],
+      "source_symbol": "ReceiptsPage",
+      "entry_guard": "Authenticated guardian receipt UUID -> own ReceiptDetails; otherwise finance.read or post",
+      "dispatch_and_validated_inputs": "ReceiptDetails or Cashbook view=cashbook with month or Reconciliation enabled=post with state; invoice back query validated period/student/state/q; staff nav",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-044",
+      "path": "apps/web/src/app/[locale]/school/more/record-payment/page.tsx",
+      "source_blob_sha": "aad6df9a0b5afd2cb24b4e539262e97beb3b70c4",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-044-record-payment"
+      ],
+      "source_symbol": "PaymentPage",
+      "entry_guard": "Authenticated finance.post",
+      "dispatch_and_validated_inputs": "invoice UUID or advanced=1 else invoices redirect; RecordPayment validated list period/student/state/q and from=list",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-045",
+      "path": "apps/web/src/app/[locale]/school/more/reports/page.tsx",
+      "source_blob_sha": "683d1f9f6519d093a76924782240ac0e743eedf5",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-045-academic-report"
+      ],
+      "source_symbol": "AcademicReportPage",
+      "entry_guard": "Authenticated; admin redirects oversight",
+      "dispatch_and_validated_inputs": "AcademicReport guardian child or teacher student UUID, from/to academicReportQuery, yearId UUID",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-046",
+      "path": "apps/web/src/app/[locale]/school/more/stop-reviews/page.tsx",
+      "source_blob_sha": "89702c1cb382a4983c39631f03d2ea3d3e8089e9",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-046-stop-review-queue",
+        "W-046-stop-review-document",
+        "W-046-stop-refund-resolution"
+      ],
+      "source_symbol": "StopReviewsPage",
+      "entry_guard": "Authenticated finance.read or post",
+      "dispatch_and_validated_inputs": "FinanceNavigation cash; StopReview review UUID",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-047",
+      "path": "apps/web/src/app/[locale]/school/more/timetable/page.tsx",
+      "source_blob_sha": "199d73aa7f60bdaf7c8eda887b98d08231fd39e4",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-047-weekly-timetable",
+        "W-047-timetable-editor",
+        "W-047-rooms-editor"
+      ],
+      "source_symbol": "TimetablePage",
+      "entry_guard": "Authenticated; admin school.manage or academics.supervise",
+      "dispatch_and_validated_inputs": "Timetable child UUID; class/year UUID only admin",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-048",
+      "path": "apps/web/src/app/[locale]/school/more/updates/page.tsx",
+      "source_blob_sha": "4e12bf4359e4838e4f2defd57b69c4b1a2f0a2f7",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-048-communication-feed"
+      ],
+      "source_symbol": "UpdatesPage",
+      "entry_guard": "Protected SchoolLayout",
+      "dispatch_and_validated_inputs": "CommunicationFeed",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-049",
+      "path": "apps/web/src/app/[locale]/school/students/import/page.tsx",
+      "source_blob_sha": "a103a46fe59f5ef0c80d0a4ae4e051d07dcb295b",
+      "kind": "route_with_mode_seeds",
+      "scene_seed_ids": [
+        "W-049-family-import",
+        "W-049-import-review"
+      ],
+      "source_symbol": "FamilyImportPage",
+      "entry_guard": "Authenticated students.manage; locale validated",
+      "dispatch_and_validated_inputs": "FamilyImport job UUID",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-050",
+      "path": "apps/web/src/app/[locale]/staff/access/page.tsx",
+      "source_blob_sha": "66ebc215068e8ee3335b3812f8510f4a24dc1321",
+      "kind": "redirect_only",
+      "scene_seed_ids": [],
+      "source_symbol": "StaffAccessPage",
+      "entry_guard": "Legacy redirect",
+      "dispatch_and_validated_inputs": "assignments",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    },
+    {
+      "route_id": "WR-051",
+      "path": "apps/web/src/app/[locale]/staff/invitations/page.tsx",
+      "source_blob_sha": "a5dc2e526c76ecefc3a754d0915eaaed3cba94d8",
+      "kind": "redirect_only",
+      "scene_seed_ids": [],
+      "source_symbol": "FormerInvitationPage",
+      "entry_guard": "Legacy redirect; locale validated",
+      "dispatch_and_validated_inputs": "students preserving UUID batchId/invite only",
+      "status": "ROUTE_SOURCE_BOUND_ONLY",
+      "remaining": "Actual nested consumer modes, fixture/caller, runtime predicates, scenario and independent visual evidence pending; no new permissions inferred."
+    }
+  ],
+  "web_route_source_binding_inspection_sha": "4b8eb145b89ba4b0704d92406aac5656df8a635d",
+  "web_route_source_binding_scope": "All 51 frozen web route wrappers read, verified unchanged from pinned product baseline at current HEAD; not runtime coverage."
 }
