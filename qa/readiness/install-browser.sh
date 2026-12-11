@@ -15,6 +15,16 @@ sudo python3 - <<'PY'
 from pathlib import Path
 from urllib.parse import urlparse
 import re
+# Hosted runners have exhibited minutes of stalls on the Azure mirror.
+# Select Canonical's official archive over HTTPS for that exact mirror only.
+# Keep the signed repository metadata, suites, keyrings and all other feeds.
+mirror=Path("/etc/apt/apt-mirrors.txt")
+if mirror.is_file() and not mirror.is_symlink():
+    original=mirror.read_text()
+    updated=re.sub(r'(?m)^([ \t]*)https?://azure\.archive\.ubuntu\.com/ubuntu/?(?=[ \t]*$)',r'\1https://archive.ubuntu.com/ubuntu',original)
+    if updated != original:
+        mirror.write_text(updated)
+        print("Using official Ubuntu archive instead of slow Azure mirror")
 for path in sorted(Path("/etc/apt/sources.list.d").iterdir()):
     if path.suffix not in (".list", ".sources") or not path.is_file() or path.is_symlink():
         continue

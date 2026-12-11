@@ -65,7 +65,15 @@ class AuthenticatedJourneyTest {
     private val fixture by lazy {
         assertEquals("https://127.0.0.1:4301",BuildConfig.API_ORIGIN)
         assertEquals("de.madrasty.app.nativeqa",context.packageName)
-        JSONObject(instrumentation.context.assets.open("native-fixture.json").bufferedReader().use{it.readText()})
+        val mode=InstrumentationRegistry.getArguments().getString("fixtureMode")
+        val content=when(mode){
+            // The runner supplies only synthetic data through adb stdin into
+            // this isolated debug package. No fallback if private mode fails.
+            "private-file" -> context.filesDir.resolve("native-qa-fixture.json").readText()
+            null -> instrumentation.context.assets.open("native-fixture.json").bufferedReader().use{it.readText()}
+            else -> error("Unsupported native QA fixture mode")
+        }
+        JSONObject(content)
     }
     private fun email(principal:String)=fixture.getJSONObject("emails").getString(principal).also {
         check(it.matches(Regex("qa-[a-f0-9]{32}\\.[a-z-]+@madrasty\\.invalid")))
@@ -1018,6 +1026,7 @@ class AuthenticatedJourneyTest {
             node.assertIsDisplayed().assertIsEnabled().performClick()
         }
         fun field(label:String)=compose.onNode(hasSetTextAction() and hasText(label,substring=false))
+        var phase="initial composition"
         try{
             compose.setContent {
                 val view=androidx.compose.ui.platform.LocalView.current
@@ -1030,6 +1039,7 @@ class AuthenticatedJourneyTest {
                     }
                 }
             }
+            phase="teacher authentication and calendar feed"
             signIn("teacher",Persona.Teacher)
             val options=read("/school/publishing-options")
             val choices=options.getJSONArray("classes")
@@ -1038,6 +1048,7 @@ class AuthenticatedJourneyTest {
             val month=day.take(7)
             val managed="/events?view=managed&month=$month&classId=$classroom&limit=100"
             fun matches(value:JSONObject,label:String)=value.getJSONObject("copy").optJSONObject("de")?.optString("title")==label
+            phase="create unsaved draft"
             click("Neue Veranstaltung")
             waitForText("Titel")
             compose.onAllNodes(hasText("Zurück",substring=false) and hasClickAction()).assertCountEquals(1)
@@ -1060,6 +1071,7 @@ class AuthenticatedJourneyTest {
                     ready
                 }
             }else androidx.test.espresso.Espresso.closeSoftKeyboard()
+            phase="system Back draft guard"
             instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
             waitForText("Ungespeicherte Änderungen verwerfen?")
             click("Änderungen verwerfen",dialog=true)
@@ -1069,6 +1081,7 @@ class AuthenticatedJourneyTest {
 
             click("Neue Veranstaltung")
             waitForText("Titel")
+            phase="class selection and draft persistence"
             val classChoice=hasClickAction() and hasText("Klasse A",substring=true)
             compose.waitUntil(30_000){compose.onAllNodes(classChoice).fetchSemanticsNodes().size==1}
             compose.onNode(classChoice).performScrollTo().performClick()
@@ -1082,6 +1095,7 @@ class AuthenticatedJourneyTest {
             assertEquals("draft",draft.getString("state"))
             assertEquals(classroom,draft.getJSONObject("audience").getString("classId"))
             assertEquals(day,draft.getJSONObject("timing").getJSONObject("start").getString("date"))
+            phase="publish and verify saved event"
             click("Veröffentlichen")
             waitForText("Veröffentlicht.")
             val published=read("/events/$eventId")
@@ -1093,6 +1107,7 @@ class AuthenticatedJourneyTest {
             compose.onNodeWithText("Ungespeicherte Änderungen verwerfen?").assertDoesNotExist()
             signOut()
 
+            phase="authorized guardian visibility"
             signIn("guardian-de",Persona.Guardian)
             val actual=read("/events/$eventId")
             assertEquals("published",actual.getString("state"))
@@ -1102,9 +1117,14 @@ class AuthenticatedJourneyTest {
             compose.onNodeWithText(title,substring=true).performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("Neue Veranstaltung",substring=false).assertDoesNotExist()
             signOut()
+            phase="unrelated guardian denial"
             signIn("guardian-other",Persona.Guardian)
             runBlocking{denied(404){model.schoolRequest("/events/$eventId")}}
             signOut()
+        }catch(failure:Throwable){
+            // Fixed stage and source locations only; do not dump fixture/UI data.
+            android.util.Log.e("MadrastyNativeQA","Calendar phase: "+phase+"; "+failure.javaClass.name+" at "+failure.stackTrace.take(8).joinToString(" | "))
+            throw failure
         }finally{
             if(model.session!=null){
                 instrumentation.runOnMainSync{model.signOut(false)}

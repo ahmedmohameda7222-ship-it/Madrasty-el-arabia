@@ -268,3 +268,12 @@ test("browser and disposable provider setup overlap without ignoring either stat
    assert.match(step.run,/trap - EXIT/);
  }
 });
+
+test("browser setup routes known slow Azure mirror through official Ubuntu archive",()=>{
+ const script=readFileSync("qa/readiness/install-browser.sh","utf8");
+ assert.match(script,/\/etc\/apt\/apt-mirrors.txt/);
+ assert.match(script,/https:\/\/archive\.ubuntu\.com\/ubuntu/);
+ assert.match(script,/azure\.archive\.ubuntu\.com/);
+ assert.match(script,/pnpm exec playwright install --with-deps/);
+ assert.doesNotMatch(script,/allow-unauthenticated|AllowInsecureRepositories|trusted=yes/);
+});

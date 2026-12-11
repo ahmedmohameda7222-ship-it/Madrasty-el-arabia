@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {execFileSync,spawn} from "node:child_process";
 import {copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
+import {createHash} from "node:crypto";
 import {homedir} from "node:os";
 import {parseEnv} from "node:util";
 import {get} from "node:https";
@@ -43,7 +44,7 @@ const run=(file,args,env=process.env)=>new Promise((resolve,reject)=>{
   child.once("exit",(code,signal)=>code===0?resolve():reject(Error(file+" exited "+(code??signal))));
 });
 const instrument=(selector)=>new Promise((resolve,reject)=>{
-  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
+  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file","-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
   let output="",overflow=false;
   child.stdout.setEncoding("utf8");
   child.stdout.on("data",chunk=>{
@@ -67,6 +68,7 @@ const read=(url,ca)=>new Promise((resolve,reject)=>{
   request.on("timeout",()=>request.destroy(Error("Local request timeout")));
 });
 let next,webProxy,authProxy;
+let privateFixtureInstalled=false;
 const forwarded=[];
 try{
   const certificates=localCertificates(root);
@@ -114,23 +116,34 @@ try{
       if(trusted){command("sudo",["rm","-f",trustFile]);command("sudo",["update-ca-certificates","--fresh"]);}
     }
   }else{
-  await run("pnpm",["exec","tsx","qa/native/seed.ts",join(root,"assets/native-fixture.json")],seedEnv);
+  // Direct shards build a credential-free test APK concurrently with the
+  // real seed. The seed is injected only into the installed debug app's
+  // private files directory, never into a shared build cache or artifact.
+  const emulatorReady=process.env.QA_NATIVE_EMULATOR_READY_FILE;
+  const direct=Boolean(emulatorReady&&process.env.QA_NATIVE_JOURNEY&&process.env.QA_FINAL_PARENT_MEDIA_ONLY!=="1");
+  const gradleArgs=["apps/android/gradlew","-p","apps/android"];
+  const qaArgs=["-Pmadrasty.apiOrigin="+webOrigin,"-Pmadrasty.applicationId=de.madrasty.app.nativeqa","-Pmadrasty.nativeQaDir="+root,"--no-daemon","--build-cache","--stacktrace"];
+  const fixturePath=direct?join(root,"runtime/assets/native-fixture.json"):join(root,"assets/native-fixture.json");
+  if(direct){
+    mkdirSync(join(root,"runtime/assets"),{recursive:true,mode:0o700});
+    writeFileSync(join(root,"assets/native-fixture.json"),"{}");
+    console.log("Building credential-free QA APKs concurrently with real provider fixture seed");
+    const assemble=run("bash",[...gradleArgs,":app:assembleDebug",":app:assembleDebugAndroidTest",...qaArgs]);
+    const seed=run("pnpm",["exec","tsx","qa/native/seed.ts",fixturePath],seedEnv);
+    const outcomes=await Promise.allSettled([assemble,seed]);
+    const errors=outcomes.filter(result=>result.status==="rejected").map(result=>result.reason);
+    if(errors.length)throw new AggregateError(errors,"QA APK assembly or provider seed failed");
+    console.log("QA APK assembly and real provider fixture seed finished");
+  }else{
+    await run("pnpm",["exec","tsx","qa/native/seed.ts",fixturePath],seedEnv);
+  }
   if(process.env.QA_FINAL_PARENT_MEDIA_ONLY==="1"){
     // Use the identical trusted fixture, without unrelated emulator journeys.
     await run("pnpm",["exec","tsx","--test","qa/native/private-media.test.ts"],{...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca});
   }else{
-  // Assemble the actual isolated QA APKs while the emulator boots. Direct ADB execution
-  // avoids the redundant Gradle connected-test UTP host dependency download.
-  const emulatorReady=process.env.QA_NATIVE_EMULATOR_READY_FILE;
+  // Direct ADB execution avoids Gradle's redundant connected-test UTP
+  // host dependencies. Both real fixture and APK must be ready before install.
   const selected=selectedJourneys(process.env.QA_NATIVE_JOURNEY);
-  const direct=Boolean(emulatorReady&&process.env.QA_NATIVE_JOURNEY);
-  const gradleArgs=["apps/android/gradlew","-p","apps/android"];
-  const qaArgs=["-Pmadrasty.apiOrigin="+webOrigin,"-Pmadrasty.applicationId=de.madrasty.app.nativeqa","-Pmadrasty.nativeQaDir="+root,"--no-daemon","--build-cache","--stacktrace"];
-  if(direct){
-    console.log("Assembling credential-isolated QA APKs before emulator readiness");
-    await run("bash",[...gradleArgs,":app:assembleDebug",":app:assembleDebugAndroidTest",...qaArgs]);
-    console.log("QA APK assembly finished");
-  }
   if(emulatorReady){
     assert.equal(emulatorReady,join(process.env.RUNNER_TEMP,"native-parallel/emulator-ready"));
     for(let i=0;i<180&&!existsSync(emulatorReady);i++)await delay(1000);
@@ -174,9 +187,28 @@ try{
     };
     await run("adb",["install","-r","-t",apk("apps/android/app/build/outputs/apk/debug")]);
     await run("adb",["install","-r","-t",apk("apps/android/app/build/outputs/apk/androidTest/debug")]);
+    const fixtureBytes=readFileSync(fixturePath);
+    assert.ok(fixtureBytes.length>2&&fixtureBytes.length<128_000,"Expected bounded synthetic fixture");
+    // No credential in argv, shared storage, stdout or uploaded artifacts.
+    // run-as succeeds only for the isolated debuggable package.
+    privateFixtureInstalled=true;
+    try{
+      execFileSync("adb",["shell","-T","run-as de.madrasty.app.nativeqa sh -c 'umask 077; mkdir -p files; cat > files/native-qa-fixture.json'"],{input:fixtureBytes,stdio:["pipe","pipe","pipe"]});
+    }catch{throw Error("Could not provision isolated private native fixture");}
+    const digest=createHash("sha256").update(fixtureBytes).digest("hex");
+    const deviceHash=command("adb",["shell","run-as","de.madrasty.app.nativeqa","sha256sum","files/native-qa-fixture.json"]).split(/\s+/)[0];
+    assert.ok(deviceHash===digest,"Native fixture integrity check failed");
+    console.log("Verified private native fixture; starting exact Android method "+selected[0]);
     const raw=await instrument(selector);
-    // Keep only verified method/status evidence; never upload the APK or raw fixture stream.
-    const xml=verifyNativeInstrumentation(raw,selected[0]);
+    // Report only source locations from failed instrumentation, not exception
+    // messages, UI trees, raw fixture values, or the full output stream.
+    let xml;
+    try{xml=verifyNativeInstrumentation(raw,selected[0]);}
+    catch(error){
+      const sites=[...new Set([...raw.matchAll(/AuthenticatedJourneyTest\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
+      if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
+      throw error;
+    }
     mkdirSync(reports,{recursive:true});
     writeFileSync(join(reports,"TEST-native-shard.xml"),xml);
   }else{
@@ -218,6 +250,10 @@ try{
   }
   }
 }finally{
+  if(privateFixtureInstalled){
+    try{command("adb",["shell","run-as de.madrasty.app.nativeqa sh -c 'rm -f files/native-qa-fixture.json'"]);}
+    catch{console.error("Private QA fixture cleanup failed; disposable emulator will be destroyed");}
+  }
   for(const port of forwarded){try{command("adb",["reverse","--remove","tcp:"+port]);}catch{/* Disconnected emulator. */}}
   if(next?.pid){try{process.kill(-next.pid,"SIGTERM");}catch{/* Already stopped. */}}
   for(const proxy of [webProxy,authProxy])if(proxy?.listening){

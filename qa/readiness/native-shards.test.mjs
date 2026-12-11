@@ -64,3 +64,18 @@ test("native shards assemble before emulator wait and require actual instrument 
  assert.match(runner,/connectedDebugAndroidTest/);
  assert.match(runner,/de\.madrasty\.app\.nativeqa\.test\/androidx\.test\.runner\.AndroidJUnitRunner/);
 });
+
+test("direct authenticated APK assembly is independent of synthetic fixture seeding",()=>{
+ const runner=readFileSync("qa/native/run-authenticated.mjs","utf8");
+ const kotlin=readFileSync("apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/AuthenticatedJourneyTest.kt","utf8");
+ assert.match(runner,/Promise\.allSettled\(\[assemble,seed\]\)/);
+ assert.match(runner,/writeFileSync\(join\(root,"assets\/native-fixture.json"\),"\{\}"\)/);
+ assert.match(runner,/join\(root,"runtime\/assets\/native-fixture.json"\)/);
+ assert.match(runner,/run-as de\.madrasty\.app\.nativeqa/);
+ assert.match(runner,/input:fixtureBytes/);
+ assert.match(runner,/createHash\("sha256"\)/);
+ assert.match(runner,/"-e","fixtureMode","private-file"/);
+ assert.match(kotlin,/context\.filesDir\.resolve\("native-qa-fixture.json"\)/);
+ assert.match(kotlin,/instrumentation.context.assets.open\("native-fixture.json"\)/);
+ assert.match(runner,/rm -f files\/native-qa-fixture.json/);
+});
