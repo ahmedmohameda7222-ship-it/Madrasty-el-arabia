@@ -4,9 +4,7 @@ import {schoolClock} from "../fixtures/clock";
 import {fixtureApi} from "../support/api";
 import {expect,test,type Page} from "@playwright/test";
 import {schoolFixtures} from "../fixtures/school";
-import {fixtureApi} from "../support/api";
 import {schoolClock as clock} from "../fixtures/clock";
-import {randomUUID} from "node:crypto";
 import {setUpCalendar} from "../fixtures/calendar";
 import {localOrigin,performanceProduction} from "../support/target";
 
