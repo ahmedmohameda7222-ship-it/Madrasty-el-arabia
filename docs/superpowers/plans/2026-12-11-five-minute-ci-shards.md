@@ -32,3 +32,9 @@ Decision: preserve test file order within a job (especially MFA enrollment) rath
 - [x] Credential-free compile cache prepared in a separate runner, restored read-only by actual fixture shards. Actual dynamic certificates and synthetic credentials are never uploaded or cached remotely.
 - [x] Separate guardian navigation, production navigation, and populated finance/academic phases by browser and scenario; preserve original fixture preparation before populated cases.
 - [ ] Verify cold compile-cache preparation and all runner durations. Some single methods or full fixture seed may still require further decomposition.
+
+## Phase 4 — remaining performance modes
+- [x] Remove the 40-minute legacy production comparison matrix item: standard API, session, network and candidate-only diagnostics now run in independent five-minute jobs with exact-SHA completeness evidence.
+- [x] Paired development comparison separates API, normal and throttled browser measurements; copy the new sample helper to both application revisions.
+- [x] Production notification verification runs one browser per isolated job.
+- [ ] Read-only route traversal and the older branch-specific workflows still require decomposition and runtime verification.

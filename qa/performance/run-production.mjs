@@ -10,7 +10,7 @@ import postgres from "postgres";
 import {productionBindings,productionOrigin} from "./production-bindings.mjs";
 import {localCertificates,loopbackProxy} from "./production-transport.mjs";
 import {assessJourneyReport} from "./acceptance-budget.mjs";
-import {productionSlices,journeys} from "./production-shards.mjs";
+import {productionSlices,journeys,standardProductionSlices,standardAcceptanceGroups} from "./production-shards.mjs";
 
 // Deliberately refuse developer machines, self-hosted runners and nonlocal
 // bindings: this job configures certificates on a disposable fixture DB only.
@@ -94,14 +94,26 @@ try{
   assert.ok(ready,"production HTTPS health endpoint unavailable");
   const slice=process.env.QA_PRODUCTION_SLICE;
   if(slice&&slice!=="legacy"){
-    assert.equal(process.env.QA_PR43_PERFORMANCE,"1");
-    assert.ok(productionSlices().includes(slice),"Unknown production comparison slice");
-    const [kind,browser,part,role,batch]=slice.split("-");
+    const strict=process.env.QA_PR43_PERFORMANCE==="1";
     const baseline=process.env.QA_PERFORMANCE_BASELINE==="1";
+    const profile=process.env.QA_UNIFIED_PROFILE_ACCEPTANCE==="1";
+    assert.ok((strict?productionSlices():standardProductionSlices(profile,baseline)).includes(slice),"Unknown production comparison slice");
+    const [kind,browser,part,role,batch]=slice.split("-");
     if(kind==="session"){
       await run("pnpm",["qa:web","--project=chromium","--trace","retain-on-failure","--output","qa-artifacts/performance/traces/session","ui-production-session.spec.ts"]);
     }else if(kind==="api"){
       await run("pnpm",["exec","tsx","--env-file-if-exists=qa/.env.local","--test","qa/performance/api-baseline.test.ts"]);
+    }else if(kind==="standard"){
+      assert.equal(strict,false);
+      const args=["qa:web","--project="+browser,"--trace","retain-on-failure","--output","qa-artifacts/performance/traces/"+slice];
+      if(part==="nav"){
+        assert.equal(browser,"chromium");
+        await run("pnpm",[...args,"ui-performance.spec.ts"],{...env,QA_PERFORMANCE_NETWORK:role});
+      }else{
+        assert.ok(!baseline,"Candidate-only standard acceptance");
+        const [specs,grep]=standardAcceptanceGroups[part];
+        await run("pnpm",[...args,"--timeout=120000",...specs,"--grep",grep]);
+      }
     }else if(kind==="nav"){
       await run("pnpm",["qa:web","--project="+browser,"--trace","retain-on-failure","--output","qa-artifacts/performance/traces/"+slice,"ui-performance.spec.ts","--grep","record mobile navigation timings: "+role+"$"],
         {...env,QA_PERFORMANCE_NETWORK:part,QA_PERFORMANCE_SAMPLE_BATCH:batch});
@@ -123,8 +135,10 @@ try{
   }else if(process.env.QA_NOTIFICATION_ACCEPTANCE==="1"){
     // Measure cold notification navigation on the real compiled application,
     // with the same trusted local HTTPS/TLS setup and without providers.
+    const selected=process.env.QA_ACCEPTANCE_BROWSER;
+    if(selected)assert.ok(["chromium","webkit"].includes(selected),"Unknown notification browser");
     const failures=[];
-    for(const browser of ["chromium","webkit"]){
+    for(const browser of selected?[selected]:["chromium","webkit"]){
       try{
         await run("pnpm",["qa:web","--project="+browser,"--timeout=120000","--trace","retain-on-failure",
           "--output",join(process.env.RUNNER_TEMP,"notification-production",browser),"ui-notification-reliability.spec.ts"]);

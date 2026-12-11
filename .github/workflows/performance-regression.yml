@@ -305,11 +305,12 @@ jobs:
     # Only the owner-authorized readiness initiative needs this extra paired run.
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
         revision: [baseline, candidate]
+        phase: [api, normal, throttled]
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -327,6 +328,8 @@ jobs:
           echo "QA_PERFORMANCE_HARNESS_SHA=$(git -C comparison-harness rev-parse HEAD)" >> "$GITHUB_ENV"
           cp comparison-harness/qa/web/ui-performance.spec.ts qa/web/ui-performance.spec.ts
           cp comparison-harness/qa/performance/navigation-probe.mjs qa/performance/navigation-probe.mjs
+          cp comparison-harness/qa/performance/production-shards.mjs qa/performance/production-shards.mjs
+          cp comparison-harness/qa/performance/acceptance-budget.mjs qa/performance/acceptance-budget.mjs
           cp comparison-harness/qa/performance/api-baseline.test.ts qa/performance/api-baseline.test.ts
           cp comparison-harness/qa/support/target.ts qa/support/target.ts
           cp comparison-harness/qa/start-stack.ps1 qa/start-stack.ps1
@@ -350,6 +353,8 @@ jobs:
           pnpm exec playwright install --with-deps chromium
       - run: pwsh -NoProfile -File qa/start-stack.ps1
       - name: Collect paired API and navigation timings
+        env:
+          QA_COMPARISON_PHASE: ${{ matrix.phase }}
         shell: bash
         run: |
           set -euo pipefail
@@ -357,15 +362,17 @@ jobs:
           web_pid=$!
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
-          pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/performance/api-baseline.test.ts
           export QA_PERFORMANCE_BASELINE="${{ matrix.revision == 'baseline' && '1' || '0' }}"
-          QA_PERFORMANCE_NETWORK=normal pnpm qa:web --project=chromium ui-performance.spec.ts
-          QA_PERFORMANCE_NETWORK=throttled pnpm qa:web --project=chromium ui-performance.spec.ts
+          case "$QA_COMPARISON_PHASE" in
+            api) pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/performance/api-baseline.test.ts ;;
+            normal|throttled) QA_PERFORMANCE_NETWORK="$QA_COMPARISON_PHASE" pnpm qa:web --project=chromium ui-performance.spec.ts ;;
+            *) exit 1 ;;
+          esac
       - name: Preserve paired measurements and failure evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: readiness-comparison-${{ matrix.revision }}
+          name: readiness-comparison-${{ matrix.revision }}-${{ matrix.phase }}
           path: |
             qa-artifacts/performance/
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/**/error-context.md
@@ -467,7 +474,11 @@ jobs:
     # Private disposable hosted-runner stack only; no preview/deployment.
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows')) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -488,18 +499,19 @@ jobs:
         run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps chromium webkit
+          pnpm exec playwright install --with-deps ${{ matrix.browser }}
           sudo apt-get update
           sudo apt-get install -y libnss3-tools
       - run: pwsh -NoProfile -File qa/start-stack.ps1
       - name: Verify real compiled notification navigation over trusted HTTPS and database TLS
         env:
           QA_NOTIFICATION_ACCEPTANCE: "1"
+          QA_ACCEPTANCE_BROWSER: ${{ matrix.browser }}
         run: node qa/performance/run-production.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: notification-production-evidence
+          name: notification-production-evidence-${{ matrix.browser }}
           path: |
             qa-artifacts/notification-reliability/
             ${{ runner.temp }}/notification-production/**/trace.zip
@@ -510,17 +522,41 @@ jobs:
     # Private disposable hosted-runner stack only; no preview or deployment.
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'ci/five-minute-test-shards') }}
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ matrix.slice == 'legacy' && 40 || 5 }}
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
         revision: [baseline, candidate]
-        slice: ${{ fromJSON((github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'ci/five-minute-test-shards') && '["session","api","nav-chromium-normal-admin-0","nav-chromium-normal-admin-1","nav-chromium-normal-admin-2","nav-chromium-normal-admin-3","nav-chromium-normal-teacher-0","nav-chromium-normal-teacher-1","nav-chromium-normal-teacher-2","nav-chromium-normal-teacher-3","nav-chromium-normal-guardian-0","nav-chromium-normal-guardian-1","nav-chromium-normal-guardian-2","nav-chromium-normal-guardian-3","nav-chromium-throttled-admin-0","nav-chromium-throttled-admin-1","nav-chromium-throttled-admin-2","nav-chromium-throttled-admin-3","nav-chromium-throttled-teacher-0","nav-chromium-throttled-teacher-1","nav-chromium-throttled-teacher-2","nav-chromium-throttled-teacher-3","nav-chromium-throttled-guardian-0","nav-chromium-throttled-guardian-1","nav-chromium-throttled-guardian-2","nav-chromium-throttled-guardian-3","journey-chromium-finance-0","journey-chromium-finance-1","journey-chromium-finance-2","journey-chromium-finance-3","journey-chromium-students-0","journey-chromium-students-1","journey-chromium-students-2","journey-chromium-students-3","journey-chromium-home-0","journey-chromium-home-1","journey-chromium-home-2","journey-chromium-home-3","invariants-chromium","nav-webkit-normal-admin-0","nav-webkit-normal-admin-1","nav-webkit-normal-admin-2","nav-webkit-normal-admin-3","nav-webkit-normal-teacher-0","nav-webkit-normal-teacher-1","nav-webkit-normal-teacher-2","nav-webkit-normal-teacher-3","nav-webkit-normal-guardian-0","nav-webkit-normal-guardian-1","nav-webkit-normal-guardian-2","nav-webkit-normal-guardian-3","journey-webkit-finance-0","journey-webkit-finance-1","journey-webkit-finance-2","journey-webkit-finance-3","journey-webkit-students-0","journey-webkit-students-1","journey-webkit-students-2","journey-webkit-students-3","journey-webkit-home-0","journey-webkit-home-1","journey-webkit-home-2","journey-webkit-home-3","invariants-webkit"]' || '["legacy"]') }}
+        slice: ${{ fromJSON((github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'ci/five-minute-test-shards') && '["session","api","nav-chromium-normal-admin-0","nav-chromium-normal-admin-1","nav-chromium-normal-admin-2","nav-chromium-normal-admin-3","nav-chromium-normal-teacher-0","nav-chromium-normal-teacher-1","nav-chromium-normal-teacher-2","nav-chromium-normal-teacher-3","nav-chromium-normal-guardian-0","nav-chromium-normal-guardian-1","nav-chromium-normal-guardian-2","nav-chromium-normal-guardian-3","nav-chromium-throttled-admin-0","nav-chromium-throttled-admin-1","nav-chromium-throttled-admin-2","nav-chromium-throttled-admin-3","nav-chromium-throttled-teacher-0","nav-chromium-throttled-teacher-1","nav-chromium-throttled-teacher-2","nav-chromium-throttled-teacher-3","nav-chromium-throttled-guardian-0","nav-chromium-throttled-guardian-1","nav-chromium-throttled-guardian-2","nav-chromium-throttled-guardian-3","journey-chromium-finance-0","journey-chromium-finance-1","journey-chromium-finance-2","journey-chromium-finance-3","journey-chromium-students-0","journey-chromium-students-1","journey-chromium-students-2","journey-chromium-students-3","journey-chromium-home-0","journey-chromium-home-1","journey-chromium-home-2","journey-chromium-home-3","invariants-chromium","nav-webkit-normal-admin-0","nav-webkit-normal-admin-1","nav-webkit-normal-admin-2","nav-webkit-normal-admin-3","nav-webkit-normal-teacher-0","nav-webkit-normal-teacher-1","nav-webkit-normal-teacher-2","nav-webkit-normal-teacher-3","nav-webkit-normal-guardian-0","nav-webkit-normal-guardian-1","nav-webkit-normal-guardian-2","nav-webkit-normal-guardian-3","journey-webkit-finance-0","journey-webkit-finance-1","journey-webkit-finance-2","journey-webkit-finance-3","journey-webkit-students-0","journey-webkit-students-1","journey-webkit-students-2","journey-webkit-students-3","journey-webkit-home-0","journey-webkit-home-1","journey-webkit-home-2","journey-webkit-home-3","invariants-webkit"]' || (github.head_ref == 'feat/unified-profile-account-management' && '["session","api","standard-chromium-nav-normal","standard-chromium-nav-throttled","standard-chromium-pending","standard-chromium-more","standard-chromium-family","standard-chromium-guardian","standard-chromium-profile","standard-chromium-admin","standard-webkit-pending","standard-webkit-more","standard-webkit-family","standard-webkit-guardian","standard-webkit-profile","standard-webkit-admin"]' || '["session","api","standard-chromium-nav-normal","standard-chromium-nav-throttled","standard-chromium-pending","standard-chromium-more","standard-chromium-family","standard-chromium-guardian","standard-webkit-pending","standard-webkit-more","standard-webkit-family","standard-webkit-guardian"]')) }}
         exclude:
           - revision: baseline
             slice: invariants-chromium
           - revision: baseline
             slice: invariants-webkit
+          - revision: baseline
+            slice: standard-chromium-pending
+          - revision: baseline
+            slice: standard-chromium-more
+          - revision: baseline
+            slice: standard-chromium-family
+          - revision: baseline
+            slice: standard-chromium-guardian
+          - revision: baseline
+            slice: standard-webkit-pending
+          - revision: baseline
+            slice: standard-webkit-more
+          - revision: baseline
+            slice: standard-webkit-family
+          - revision: baseline
+            slice: standard-webkit-guardian
+          - revision: baseline
+            slice: standard-chromium-profile
+          - revision: baseline
+            slice: standard-chromium-admin
+          - revision: baseline
+            slice: standard-webkit-profile
+          - revision: baseline
+            slice: standard-webkit-admin
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -541,7 +577,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_APP_SHA"
           test "$(git -C comparison-harness rev-parse HEAD)" = "$EXPECTED_HARNESS_SHA"
           echo "QA_PERFORMANCE_HARNESS_SHA=$(git -C comparison-harness rev-parse HEAD)" >> "$GITHUB_ENV"
-          for file in qa/performance/production-bindings.mjs qa/performance/production-transport.mjs qa/performance/run-production.mjs qa/performance/api-baseline.test.ts qa/performance/acceptance-budget.mjs qa/performance/production-shards.mjs qa/performance/navigation-probe.mjs qa/web/ui-performance.spec.ts qa/web/ui-production-session.spec.ts qa/web/ui-navigation-pending.spec.ts qa/web/ui-more-back.spec.ts qa/web/ui-family-management.spec.ts qa/web/ui-guardian-native-home.spec.ts qa/web/ui-guardian-children.spec.ts qa/web/ui-pr43-performance.spec.ts qa/support/target.ts qa/fixtures/school.ts qa/playwright.config.ts; do
+          for file in qa/performance/production-bindings.mjs qa/performance/production-transport.mjs qa/performance/run-production.mjs qa/performance/api-baseline.test.ts qa/performance/acceptance-budget.mjs qa/performance/production-shards.mjs qa/performance/navigation-probe.mjs qa/web/ui-performance.spec.ts qa/web/ui-production-session.spec.ts qa/web/ui-navigation-pending.spec.ts qa/web/ui-more-back.spec.ts qa/web/ui-family-management.spec.ts qa/web/ui-guardian-native-home.spec.ts qa/web/ui-guardian-children.spec.ts qa/web/ui-pr43-performance.spec.ts qa/web/ui-account-profile.spec.ts qa/web/ui-admin-oversight.spec.ts qa/web/ui-work-queues-ready.spec.ts qa/support/target.ts qa/fixtures/school.ts qa/playwright.config.ts; do
             cp "comparison-harness/$file" "$file"
           done
           cp comparison-harness/qa/start-stack.ps1 qa/start-stack.ps1
@@ -566,7 +602,6 @@ jobs:
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
           case "$QA_PRODUCTION_SLICE" in
-            legacy) pnpm exec playwright install --with-deps chromium webkit ;;
             session|*-chromium*) pnpm exec playwright install --with-deps chromium ;;
             *-webkit*) pnpm exec playwright install --with-deps webkit ;;
             api) ;;
@@ -595,14 +630,14 @@ jobs:
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/**/error-context.md
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
-        if: ${{ always() && matrix.slice != 'legacy' }}
+        if: always()
         with:
           name: production-shard-result-${{ matrix.revision }}-${{ matrix.slice }}
           path: qa-artifacts/performance/*.json
           if-no-files-found: error
 
   production-comparison-completeness:
-    if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'ci/five-minute-test-shards') }}
+    if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'ci/five-minute-test-shards' || github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management') }}
     needs: readiness-production-comparison
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -624,6 +659,8 @@ jobs:
           path: ${{ runner.temp }}/production-shards
       - name: Require complete evidence and original performance budgets
         env:
+          QA_PR43_PERFORMANCE: ${{ (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'ci/five-minute-test-shards') && '1' || '0' }}
+          QA_UNIFIED_PROFILE_ACCEPTANCE: ${{ github.head_ref == 'feat/unified-profile-account-management' && '1' || '0' }}
           BASELINE_SHA: ${{ github.head_ref == 'feat/admin-family-finance-contact-workflows' && 'a01c9c0fcf9f5eff879d6c52e51450afadfd621e' || github.event.pull_request.base.sha }}
           CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
         run: node qa/performance/verify-production-shards.mjs "$RUNNER_TEMP/production-shards" "$BASELINE_SHA" "$CANDIDATE_SHA"

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {productionSlices, sampleRange, mergeNavigation} from './production-shards.mjs';
+import {productionSlices, sampleRange, mergeNavigation, standardProductionSlices, standardAcceptanceGroups} from './production-shards.mjs';
 
 test('strict production shards cover each browser, network and role exactly four times',()=>{
  const slices=productionSlices();
@@ -25,4 +25,11 @@ test('merging enforces twenty distinct observations and original p95 budgets',()
  assert.equal(mergeNavigation(slow).pass,false);
  const stale=structuredClone(reports);stale[1].head='different';
  assert.throws(()=>mergeNavigation(stale));
+});
+
+test('standard production mode has no monolithic legacy slice and keeps baseline and candidate scopes',()=>{
+ assert.deepEqual(standardProductionSlices(false,true),["session","api","standard-chromium-nav-normal","standard-chromium-nav-throttled"]);
+ assert.deepEqual(standardProductionSlices(false,false),["session","api","standard-chromium-nav-normal","standard-chromium-nav-throttled","standard-chromium-pending","standard-chromium-more","standard-chromium-family","standard-chromium-guardian","standard-webkit-pending","standard-webkit-more","standard-webkit-family","standard-webkit-guardian"]);
+ assert.deepEqual(standardProductionSlices(true,false),["session","api","standard-chromium-nav-normal","standard-chromium-nav-throttled","standard-chromium-pending","standard-chromium-more","standard-chromium-family","standard-chromium-guardian","standard-chromium-profile","standard-chromium-admin","standard-webkit-pending","standard-webkit-more","standard-webkit-family","standard-webkit-guardian","standard-webkit-profile","standard-webkit-admin"]);
+ assert.deepEqual(Object.keys(standardAcceptanceGroups),["pending","more","family","guardian","profile","admin"]);
 });
