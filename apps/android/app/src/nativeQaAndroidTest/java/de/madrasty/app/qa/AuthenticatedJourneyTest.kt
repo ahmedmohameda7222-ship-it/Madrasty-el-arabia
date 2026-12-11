@@ -1463,7 +1463,16 @@ class AuthenticatedJourneyTest {
                 val anchor=if(anchorTag==null)marker else hasTestTag(anchorTag)
                 if(scroll){
                     compose.waitUntil(30_000){compose.onAllNodes(anchor).fetchSemanticsNodes().size==1}
-                    compose.onNode(anchor).performScrollTo().assertIsDisplayed()
+                    // A locale/theme update may remeasure the scroll container.
+                    // Do not move an already-visible target, and check its actual
+                    // visibility after the new layout has settled.
+                    compose.waitForIdle()
+                    val node=compose.onNode(anchor)
+                    if(!node.isDisplayed())node.performScrollTo()
+                    compose.waitForIdle()
+                    if(!node.isDisplayed())node.performScrollTo()
+                    compose.waitUntil(30_000){node.isDisplayed()}
+                    node.assertIsDisplayed()
                 }
                 captureProfile("$name-$lang-"+if(mode)"dark" else "light")
             }
