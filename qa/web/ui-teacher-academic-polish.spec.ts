@@ -5,7 +5,7 @@ import { setUpCalendar } from "../fixtures/calendar";
 import { schoolClock as clock } from "../fixtures/clock";
 import { schoolFixtures } from "../fixtures/school";
 import { fixtureApi } from "../support/api";
-import { localOrigin } from "../support/target";
+import { localOrigin, performanceProduction } from "../support/target";
 
 test.use({
   userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
@@ -172,6 +172,12 @@ async function expectReadablePublishAction(button:Locator) {
   expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 }
 
+async function warmGuardianAcademicRoute(context:import("@playwright/test").BrowserContext,path:string,apiPath:string){
+  for(const target of [path,apiPath]){
+    const response=await context.request.get(localOrigin+target,{maxRedirects:0});
+    try{expect(response.status(),target).toBe(200);}finally{await response.dispose();}
+  }
+}
 async function captureAcademicState(page:Page, browserName:string, role:"teacher"|"guardian", locale:"de"|"ar", theme:"light"|"dark", state:string, target:Locator) {
   await expect(target).toBeVisible({timeout:25_000});
   await expect(page.getByRole("main").locator("[data-async-state=loading]")).toHaveCount(0,{timeout:25_000});
@@ -233,11 +239,14 @@ test("Teacher exam editing and reviewed publication remain separate from Parent 
     expect((await fixtureApi(school,family,{token:parent})).payload.data.resultScore).toBe(0);
     const marks=(await fixtureApi(school,`${root}/marks`,{token:teacher})).payload.data;
     expect(marks.find((entry:{studentId:string})=>entry.studentId===ids.omar)?.score).toBeNull();
-    await context.addCookies([{name:"madrasty-session",value:parent,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await page.close();
+    await context.addCookies([{name:"madrasty-session",value:parent,url:localOrigin,httpOnly:true,sameSite:"Lax"},{name:"madrasty-ui-locale",value:"ar",url:localOrigin,sameSite:"Lax"}]);
     const familyPage=await context.newPage();
     try{
       await familyPage.emulateMedia({colorScheme:"dark"});
-      await familyPage.goto(`/ar/school/more/exams?child=${ids.ahmed}&exam=${created.id}`);
+      const path=`/ar/school/more/exams?child=${ids.ahmed}&exam=${created.id}`;
+      if(!performanceProduction)await warmGuardianAcademicRoute(context,path,`/api/v1/academics/exams/${created.id}?childId=${ids.ahmed}`);
+      await familyPage.goto(path);
       await expect(familyPage.locator("html")).toHaveAttribute("dir","rtl");
       const result=familyPage.getByRole("heading",{name:"النتيجة المنشورة",exact:true});
       await captureAcademicState(familyPage,browserName,"guardian","ar","dark","exam-published-result",result);
@@ -344,11 +353,15 @@ test("Teacher homework and evaluation editors keep saved content and explicit pu
     expect(result.participation).toBe(5);
     expect(result.strengths).toBe("QA reviewed strengths");
     }finally{await evaluationPage.close();}
-    await context.addCookies([{name:"madrasty-session",value:parent,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await page.close();
+    await context.addCookies([{name:"madrasty-session",value:parent,url:localOrigin,httpOnly:true,sameSite:"Lax"},{name:"madrasty-ui-locale",value:"ar",url:localOrigin,sameSite:"Lax"}]);
     const familyPage=await context.newPage();
     try{
       await familyPage.emulateMedia({colorScheme:"dark"});
-      await familyPage.goto(`/ar/school/more/evaluations?child=${ids.ahmed}&evaluation=${evaluation.id}`);
+      const path=`/ar/school/more/evaluations?child=${ids.ahmed}&evaluation=${evaluation.id}`;
+      if(!performanceProduction)await warmGuardianAcademicRoute(context,path,`/api/v1/academics/evaluations/${evaluation.id}?childId=${ids.ahmed}`);
+      await familyPage.goto(path);
+      await expect(familyPage.locator("html")).toHaveAttribute("dir","rtl");
       await captureAcademicState(familyPage,browserName,"guardian","ar","dark","evaluation-published",familyPage.getByText("QA reviewed strengths",{exact:true}));
       await expect(familyPage.locator("html")).toHaveAttribute("dir","rtl");
       await expect(familyPage.getByRole("heading",{name:evaluationTitle,exact:true})).toBeVisible();
@@ -356,7 +369,9 @@ test("Teacher homework and evaluation editors keep saved content and explicit pu
     const familyHomework=await context.newPage();
     try{
       await familyHomework.emulateMedia({colorScheme:"dark"});
-      await familyHomework.goto(`/ar/school/more/homework?child=${ids.ahmed}&work=${work.id}`);
+      const path=`/ar/school/more/homework?child=${ids.ahmed}&work=${work.id}`;
+      if(!performanceProduction)await warmGuardianAcademicRoute(context,path,`/api/v1/academics/homework/${work.id}?childId=${ids.ahmed}`);
+      await familyHomework.goto(path);
       await captureAcademicState(familyHomework,browserName,"guardian","ar","dark","homework-populated-detail",familyHomework.getByText("QA updated synthetic assignment",{exact:true}));
     }finally{await familyHomework.close();}
   }finally{await school.close();}

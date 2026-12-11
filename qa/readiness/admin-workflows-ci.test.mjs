@@ -288,3 +288,18 @@ test("browser setup routes known slow Azure mirror through official Ubuntu archi
  assert.match(script,/pnpm exec playwright install --with-deps/);
  assert.doesNotMatch(script,/allow-unauthenticated|AllowInsecureRepositories|trusted=yes/);
 });
+
+test("offline reconciliation and installed service worker have independent browser contracts",()=>{
+ const source=readFileSync("qa/web/attendance-offline.spec.ts","utf8");
+ assert.match(source,/test\.describe\("live attendance reconciliation",/);
+ assert.match(source,/test\.use\(\{serviceWorkers:"block"\}\)/);
+ assert.match(source,/waitForEvent\("requestfailed",[^;\n]+timeout:15_000/);
+ assert.match(source,/installed service worker separates Home/);
+ assert.match(source,/navigator\.serviceWorker\.controller/);
+});
+test("academic guardian documents use explicit Arabic preference and warmed dev routes",()=>{
+ const source=readFileSync("qa/web/ui-teacher-academic-polish.spec.ts","utf8");
+ assert.match(source,/name:"madrasty-ui-locale",value:"ar"/);
+ assert.match(source,/await page\.close\(\);\n    await context\.addCookies/);
+ assert.match(source,/if\(!performanceProduction\)await warmGuardianAcademicRoute/);
+});

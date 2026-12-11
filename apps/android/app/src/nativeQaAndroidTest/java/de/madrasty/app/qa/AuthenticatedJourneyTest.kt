@@ -1703,6 +1703,8 @@ class AuthenticatedJourneyTest {
         val language=mutableStateOf("de")
         val dark=mutableStateOf(false)
         lateinit var model:IdentityViewModel
+        lateinit var contentView:android.view.View
+        lateinit var focusManager:androidx.compose.ui.focus.FocusManager
         val nav=mutableStateOf(SchoolNavigation().apply{choose(SchoolTab.Messages)})
         instrumentation.runOnMainSync{
             model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
@@ -1728,12 +1730,25 @@ class AuthenticatedJourneyTest {
             val target=hasSetTextAction() and hasText(label,substring=false)
             compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
             compose.onNode(target).performScrollTo().performTextReplacement(value)
-            androidx.test.espresso.Espresso.closeSoftKeyboard()
+            compose.runOnIdle{focusManager.clearFocus(force=true)}
+            if(android.os.Build.VERSION.SDK_INT>=30){
+                compose.runOnIdle{contentView.windowInsetsController?.hide(android.view.WindowInsets.Type.ime())}
+                compose.waitUntil(15_000){
+                    var ready=false
+                    instrumentation.runOnMainSync{
+                        ready=contentView.hasWindowFocus()&&contentView.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime())==false
+                    }
+                    ready
+                }
+            }else androidx.test.espresso.Espresso.closeSoftKeyboard()
         }
         fun rows(path:String)=runBlocking(Dispatchers.Main.immediate){array(model.schoolRequest(path))}.let{value->(0 until value.length()).map(value::getJSONObject)}
         val publications=mutableMapOf<String,String>()
         try{
             compose.setContent {
+                val view=androidx.compose.ui.platform.LocalView.current
+                val focus=androidx.compose.ui.platform.LocalFocusManager.current
+                androidx.compose.runtime.SideEffect{contentView=view;focusManager=focus}
                 InterfaceLanguageProvider(language.value,{language.value=it}){
                     SchoolTheme(darkMode=dark.value){Surface{
                         val session=model.session

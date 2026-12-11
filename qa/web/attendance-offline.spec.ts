@@ -6,6 +6,11 @@ import { schoolFixtures } from "../fixtures/school";
 import { fixtureApi } from "../support/api";
 import { fixtureEmail, localOrigin } from "../support/target";
 
+// The first case exercises live-document offline edits and API reconciliation.
+ // The following case independently requires the actual installed service
+ // worker and its offline navigation fallback. Do not mix document contracts.
+test.describe("live attendance reconciliation",()=>{
+  test.use({serviceWorkers:"block"});
 test("desktop web reconnects one safe attendance edit and surfaces the conflicting row", async ({ page, context }) => {
   const school = schoolFixtures();
   try {
@@ -40,7 +45,7 @@ test("desktop web reconnects one safe attendance edit and surfaces the conflicti
     await secondMark.selectOption("present");
     await page.getByRole("button", { name: "Entwurf speichern" }).click();
     await expect(page.getByText("Der Entwurf wurde auf dem Gerät gespeichert und wartet auf Abgleich.")).toBeVisible();
-    const offlineRefresh = page.waitForEvent("requestfailed", (request) => new URL(request.url()).pathname === "/api/v1/attendance/classes");
+    const offlineRefresh = page.waitForEvent("requestfailed", {predicate:request=>new URL(request.url()).pathname === "/api/v1/attendance/classes",timeout:15_000});
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await offlineRefresh;
     await expect(page.getByRole("button", { name: "Erneut versuchen" }).first()).toBeVisible();
@@ -59,9 +64,9 @@ test("desktop web reconnects one safe attendance edit and surfaces the conflicti
     expect(result.payload.data.rows.find((row: { studentId: string }) => row.studentId === ids.ahmed).status).toBe("absent_excused");
     await expect(page.getByRole("button", { name: "Gespeicherten Status übernehmen" })).toBeVisible();
   } finally {
-    await context.setOffline(false);
-    await school.close();
+    try{await context.setOffline(false);}finally{await school.close();}
   }
+});
 });
 
 test("installed service worker separates Home connection failure from empty attendance and reconnects",async({page,context})=>{
