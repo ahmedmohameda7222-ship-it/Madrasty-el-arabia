@@ -134,3 +134,67 @@ test("parallel wrapper rejects conflicting legacy and V3 inputs before launch",(
     assert.deepEqual(readdirSync(scratch),[]);
   }finally{rmSync(scratch,{recursive:true,force:true});}
 });
+
+// Execute the checked-in Actions script in a disposable request directory.
+import {execFileSync} from "node:child_process";
+import {copyFileSync,existsSync,writeFileSync} from "node:fs";
+test("B00 workflow binds exact requests to fixtures, job outputs and persona matrices",t=>{
+  const workflow=readFileSync(".github/workflows/native-ui-v3-qa.yml","utf8").replaceAll("\r","");
+  const script=workflow.split("Validate exact B00 scope")[1].split("<<'JS'\n")[1].split("\n          JS\n")[0];
+  const cwd=mkdtempSync(join(tmpdir(),"b00-scope-"));
+  t.after(()=>rmSync(cwd,{recursive:true,force:true}));
+  const docs="docs/execution/";
+  mkdirSync(join(cwd,docs),{recursive:true});
+  const manifest=docs+"native-ui-v3-fixtures.md";
+  copyFileSync(manifest,join(cwd,manifest));
+  const git=(...args)=>execFileSync("git",args,{encoding:"utf8"}).trim();
+  const env={...process.env,GIT_DIR:git("rev-parse","--absolute-git-dir"),
+    EXPECTED_SHA:git("rev-parse","HEAD"),EXPECTED_REF:"refs/heads/feat/native-ui-v3-2026-12-11"};
+  const roles=["admin","teacher","guardian"];
+  const repair=["identity-admin","identity-teacher","identity-guardian"];
+  const existing="existing-fixture-01", identity="web-identity-fixture-01", motion="native-motion-fixture-01";
+  const small="web-roster-fixture-01",large="web-large-roster-fixture-01";
+  let index=0;
+  function check(id,fixture,flags,expectedRoles=roles,extra={},override={}){
+    const request={request_id:"B00-"+id,fixture_manifest_revision:"B00-"+fixture,batch:"B00",mode:"phase",case_ids:[],...extra};
+    writeFileSync(join(cwd,docs+"native-ui-v3-ci-request.json"),JSON.stringify(request));
+    const output=join(cwd,String(++index));
+    const result=spawnSync(process.execPath,["--input-type=module"],{input:script,cwd,encoding:"utf8",
+      env:{...env,GITHUB_OUTPUT:output,...override}});
+    if(!flags){
+      assert.equal(result.status,1,id);
+      assert.match(result.stderr,/ERR_ASSERTION/,id);
+      assert.equal(existsSync(output),false,id);
+      return;
+    }
+    assert.equal(result.status,0,id+" "+result.stderr);
+    const expected=["baseline","native","compatibility","identity","motion","roster"].map(k=>k+"="+flags.includes(k));
+    assert.deepEqual(readFileSync(output,"utf8").trimEnd().split(/\r?\n/).sort(),
+      [...expected,"web_roles="+JSON.stringify(expectedRoles)].sort(),id);
+  }
+  check("existing-baseline-01",existing,["baseline","native"]);
+  check("native-cache-probe-01",existing,["native"]);
+  check("native-admin-ime-01",existing,["native"]);
+  check("web-compatibility-01",existing,["compatibility"]);
+  check("web-identity-baseline-01",identity,["identity"],[...repair,"identity-login"]);
+  for(const suffix of ["01","02"]){
+    check("web-identity-repair-"+suffix,identity,["identity"],repair);
+    check("native-motion-probe-"+suffix,motion,["motion"]);
+  }
+  check("harness-bootstrap-01","harness-only",[]);
+  check("web-roster-probe-01",small,["compatibility"]);
+  check("web-large-roster-01",large,["roster"]);
+  check("web-roster-probe-01",large);
+  check("web-large-roster-01",small);
+  check("web-roster-probe-02",small);
+  check("native-motion-probe-02",existing);
+  check("harness-bootstrap-01-extra","harness-only");
+  for(const extra of [{batch:"B01"},{case_ids:["UI-T01-01"]},{mode:"final"},{unexpected:true}]){
+    check("web-large-roster-01",large,null,roles,extra);
+  }
+  for(const override of [{EXPECTED_REF:"refs/heads/main"},{EXPECTED_SHA:"bad"}]){
+    check("web-large-roster-01",large,null,roles,{},override);
+  }
+  writeFileSync(join(cwd,manifest),"B00-"+large);
+  check("web-roster-probe-01",small);
+});

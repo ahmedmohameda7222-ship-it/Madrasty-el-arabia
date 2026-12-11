@@ -1,12 +1,12 @@
 # Native UI V3 — Progress and session handoff
 
-**Design approval:** owner instructed “Tmam start” following the V3 approval/plan prompt on 2026-12-11; V3 approved collectively for plan publication. **Execution approval: PENDING.** No product code, real application tests, compatibility probes, device review, merge or deployment authorized/executed in this planning phase. The frozen documents retain their original status language as historical provenance; this ledger records later owner decision without modifying their original bytes.
+**Execution approved.** Owner authorized inline Codex continuation on 2026-12-12. Preserve frozen scope and evidence gates. Merge and deployment remain unauthorized.
 
 - Baseline main: `1821d9f47fffa7729badf8465ed875225d442163`, tree `9c6ee27f034665ed63cc33caff52e901681097c7`.
 - Feature branch: `feat/native-ui-v3-2026-12-11`. Frozen-design commit: `20fb2f01394b726a79b81417cde1e5593c90570d` (8 exact V3 files, byte-identical verified Git blobs).
 - Plan: `docs/superpowers/plans/2026-12-11-native-ui-v2.md`; task registry and consumer bindings next to it. Scope: D01–D22, B00–B10, 48 task cards, 130 scenario owners, 276 consumer/copy row bindings, 56 protected rows, 175 numbered trace records + 12 additional areas, 250 static scene seeds, 181 consumer-region seeds, 16 VR targets, 6 compatibility gates.
 - Branch protection: classic read returned 403; rulesets returned empty list, not proof of no required checks. Merge policy UNKNOWN, must verify at B00/final.
-- Existing authenticated native runner hardcodes legacy AuthenticatedJourneyTest. B00-04 must bind V3 class/method selector safely and test it; new CI workflow is a planning requirement, not currently executed.
+- B00-04 runner protocol implemented. Actual allowlisted V3 journeys and acceptance remain pending.
 - Original missing Placement JSON not recovered; reconstructed file lookup from verified Markdown included in V3 screen catalog.
 
 ## Batch state
@@ -25,11 +25,11 @@
 | B09 | NOT_STARTED | Every remaining consumer, scene, visual and physical/performance evidence |
 | B10 | NOT_STARTED | Single-candidate full applicable tests and mandatory checks |
 
-**Counters:** application tests run 0; compatibility gates run 0/6; actual scene captures 0; visual targets independently accepted 0/16; product tasks accepted 0. Planning file/hash/structure validation is not application test evidence.
+**Counters:** B00 characterization underway. 0/48 tasks, 0/130 scenarios and 0/16 independent visual targets accepted.
 
 ## Next exact step
 
-Obtain owner approval of complete implementation plan, not just design. Re-read actual `main`, active branch, PR/CI and uncommitted changes if accessible. Execute B00-01 from the plan only after approval. Keep old product roadmap and open unrelated PRs intact. Do not begin Product Code until affected B00 bindings, tests and compatibility supported/fallback path verified.
+Resume the latest B00 checkpoint below. Product edits depend on verified affected bindings and compatibility evidence.
 
 ## Append-only checkpoint template
 
@@ -212,3 +212,9 @@ Owner execution approval: explicit V3 implementation authorization in the preced
 
 - Exact candidate c62a9caceebf83ada5485aa54a15ce2fc8960ec3 run 48900251981/job 150389328511: one exact Chromium test passed, retry 0, exit 0. Artifact 16584605431 SHA256 5921fce08e2c81cee025ef0e340695abdf0661d29d126fea94a34518d11b114f, downloaded and verified ZIP CRC, exact JSON result and SHA; three actual 390x844 PNGs opened. F-W-G5-ROSTER-01, Chromium 159.0.8154.6, isolated Next development, real Android browser adapter, 100 actual enrolled rows, 2 × (3 warmups + 20 measured wheel samples). Observed idle RAF interval 16.7ms; first-movement p50/p95 16.3/16.4ms in both runs; frame gap p50/p95 16.7/16.8ms then 16.7/16.7ms, estimated missed frames 0 in sampled windows. Scroll reads 0/1, mutations 0/0. Selected MA-000055 remained focused and present in draft through scrolling, real save verified exactly one persisted present and 99 unaffected rows; total browser API mutations 1. Before/after scroll image shows preserved focus/value, after-save image shows actual saved message and all unchanged nearby rows. No independent visual acceptance, no production-class baseline, no physical gesture, no field INP or complete G5/CR-10 credit. Source-backed evidence supports keeping current roster rendering until comparable actual candidate evidence demonstrates need; gradebook/chat/native remain separate.
 - Rerun scope collision corrected at 4f02ae886dd57aad86dbe257975d54504c54294c; G3 correction run 48900844506 pending observation. Preserve old artifact and distinct 62-row roster/gradebook fixture.
+
+## B00-04 / B00-03 - workflow regression and isolated 62-row request
+
+- Main still 1821d9f. PR #49 open. At 7f3ac65, main protection API returned 404 Branch not protected and effective main rules returned no entries. Recheck at final gate.
+- 48900376212 and 48900517361 failed bootstrap. Executed historical 86db43f validator locally and reproduced duplicate roster SyntaxError (infrastructure only). Upstream 4f02ae8 already separated both routes. qa/native/native-ui-v3-runner.test.mjs now executes the actual workflow script with isolated inputs. BASELINE_PASS on 7f3ac65 workflow, Node 24, 12 valid and 12 rejected requests including swapped fixtures and wrong SHA/ref. Windows full suite 12/14, two existing /bin/bash ENOENT. Check Linux suite on next candidate.
+- docs/execution/native-ui-v3-ci-request.json restored exact 73faf59 request for previously skipped 62-row G5 in both engines. Inspect results and G3 48900844506. Preserve independent 100-row pass. No product RED or acceptance.
