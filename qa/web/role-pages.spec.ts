@@ -212,7 +212,7 @@ test("promoted teacher uses five tabs and returns to the teaching tools",async({
       const returnResponse=await returned;
       expect(returnResponse.status()).toBe(200);
       await expect.poll(()=>returnedPersona).toBe("teacher");
-      expect((await fixtureApi(school,"/auth/session",{token:elevated})).payload.data.activePersona).toBe("teacher");
+      expect((await fixtureApi(school,"/auth/session",{token:teacher})).payload.data.activePersona).toBe("teacher");
       await expect(page).toHaveURL(/\/de\/school\/more$/,{timeout:30000});
       await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","teacher");
       await expect(nav.locator('a[href*="/school/attendance"]')).toBeVisible();

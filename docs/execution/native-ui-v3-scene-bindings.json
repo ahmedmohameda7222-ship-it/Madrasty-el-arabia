@@ -4060,5 +4060,1088 @@
       "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
       "status": "SOURCE_BOUND_RUNTIME_PENDING"
     }
-  ]
+  ],
+  "root_source_bindings": [
+    {
+      "seed_id": "W-ROOT-home",
+      "platform": "web",
+      "source_bindings": [
+        {
+          "id": "WF-073",
+          "path": "apps/web/src/features/school/SchoolHome.tsx",
+          "baseline_blob_sha": "a446baa6003f7f6b4b9c2f9405409cc951b24ecc",
+          "symbol": "SchoolHome@32; TeacherHome@49; GuardianHome@72; TodayLessons@98"
+        },
+        {
+          "id": "WF-071",
+          "path": "apps/web/src/features/school/HomeGreeting.tsx",
+          "baseline_blob_sha": "9ea9f717535f4b121f88cffb2f0bceb2b4e9220a",
+          "symbol": "HomeGreeting@9"
+        },
+        {
+          "id": "WF-077",
+          "path": "apps/web/src/features/school/WorkQueues.tsx",
+          "baseline_blob_sha": "15dc930c39ec349f5e803f2d302bce0519391c26",
+          "symbol": "SchoolUpdates@47; AdminWork@70; WorkQueue@186"
+        },
+        {
+          "id": "WR-013",
+          "path": "apps/web/src/app/[locale]/school/[tab]/page.tsx",
+          "baseline_blob_sha": "383ff2c9717598dc5ce39cb06d6f4f0fb6bdaf58",
+          "symbol": "SchoolPage; tabs; HomeGreeting; SchoolHome; Families; Children; DailyAttendance; CommunicationHub; SchoolPublishing; MoreGroup"
+        },
+        {
+          "id": "WU-013",
+          "path": "apps/web/src/ui/Shell.tsx",
+          "baseline_blob_sha": "45ab98cf0207986fe65ead126c61ccfb5372dcbb",
+          "symbol": "SchoolHeader@32; SchoolShell@55; ScopedShell@75; ScopeSheet@382"
+        },
+        {
+          "id": "AX-034",
+          "path": "apps/web/src/ui/tab-ownership.ts",
+          "baseline_blob_sha": "ea36b4137bd26fdc12b53eb9cd3550f71bba5b92",
+          "symbol": "resolveSchoolTab and ownership helpers"
+        }
+      ],
+      "authorized_role_candidates": [
+        "admin",
+        "teacher",
+        "guardian"
+      ],
+      "actual_route_or_workspace_args": "optional asOf: schoolDateSchema; no query for first baseline",
+      "root_destination": "/{locale}/school/home",
+      "render_predicate": "authenticated activePersona in admin/teacher/guardian",
+      "dispatcher": "SchoolPage -> HomeGreeting + SchoolHome; SchoolHome dispatches AdminWork / TeacherHome / GuardianHome",
+      "existing_handler": "SchoolShell destinations; GuardianHome uses remembered authorized child; TeacherHome uses /me/teaching",
+      "source_observed_conditions": [
+        "Guardian selection not ready -> initialLoading",
+        "Guardian child list empty -> empty",
+        "TodayLessons missing date/timezone -> setup message",
+        "Teacher no assignments or lessons -> localized empty copy"
+      ],
+      "fixture_candidates": [
+        "F-W-ADMIN-01",
+        "F-W-GUARDIAN-01"
+      ],
+      "platform_profiles": [
+        "WI",
+        "WA",
+        "WD",
+        "I"
+      ],
+      "required_case_ids": [
+        "UI-T01-01",
+        "UI-T02-10",
+        "UI-T03-01",
+        "UI-T03-04",
+        "UI-T04-01",
+        "UI-T08-07",
+        "UI-T09-03",
+        "UI-T12-01",
+        "UI-T12-02",
+        "UI-T12-03",
+        "UI-T12-07",
+        "UI-T12-09"
+      ],
+      "visual_target_ids": [
+        "VR01",
+        "VR02",
+        "VR03",
+        "VR05",
+        "VR08",
+        "VR16"
+      ],
+      "status": "SOURCE_BOUND_RUNTIME_UNVERIFIED",
+      "runtime_scene_instances": [],
+      "blocker": "Exact fixture capability snapshots, all nested state branches, variant-specific tests and actual captures not yet verified."
+    },
+    {
+      "seed_id": "A-ROOT-home",
+      "platform": "android",
+      "source_bindings": [
+        {
+          "id": "AK-077",
+          "path": "apps/android/app/src/main/java/de/madrasty/app/school/SchoolHomeScreen.kt",
+          "baseline_blob_sha": "5c1e7917f445dc168272545a96d403745c4d33d1",
+          "symbol": "SchoolHomeScreen@91; AdminHome@136; DashboardPanel@287; DashboardValue@293; AdminTasksScreen@301; TeacherHome@339; GuardianHome@371; HomeSchedule@393; HomeLesson@430; SchoolWorkQueueScreen@446; HomeUpdates@513"
+        },
+        {
+          "id": "AK-064",
+          "path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+          "baseline_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+          "symbol": "SchoolWorkspace@329; SchoolWorkspaceContent@342; SchoolTabs@589; FamilyWorkspace@675; SchoolManagement@686; SettingsGroup@730; OpenPage@755; SchoolNavigation@187; workspaceTabOwner; WorkspacePage dispatch@466–581"
+        },
+        {
+          "id": "AK-088",
+          "path": "apps/android/app/src/main/java/de/madrasty/app/ui/SchoolShell.kt",
+          "baseline_blob_sha": "c48b9c56697fe95bd21c04dc83e95bd2240d4b7c",
+          "symbol": "SchoolShell@78; SchoolIcon@172; SchoolNavigationBar@177"
+        },
+        {
+          "id": "AK-063",
+          "path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolCapabilityAccess.kt",
+          "baseline_blob_sha": "19e5a39a506a2b0ce0067532695f07955cfbd31e",
+          "symbol": "capability model"
+        }
+      ],
+      "authorized_role_candidates": [
+        "admin",
+        "teacher",
+        "guardian"
+      ],
+      "actual_route_or_workspace_args": "WorkspacePage.Tabs, SchoolTab.Home; state.workDate; optional authorized state.child",
+      "root_destination": "SchoolTab.Home",
+      "render_predicate": "authenticated session persona; SchoolWorkspaceContent rights and SchoolShell tabsFor",
+      "dispatcher": "SchoolTabs -> SchoolHomeScreen",
+      "existing_handler": "existing SchoolHomeScreen callbacks via SchoolNavigation.open/choose; preserve child/date/scoped values",
+      "source_observed_conditions": [
+        "home refresh state and refresh version; deeper async region binding pending"
+      ],
+      "fixture_candidates": [],
+      "platform_profiles": [
+        "A",
+        "AP"
+      ],
+      "required_case_ids": [
+        "UI-T01-01",
+        "UI-T02-10",
+        "UI-T03-01",
+        "UI-T03-04",
+        "UI-T04-01",
+        "UI-T08-07",
+        "UI-T09-03",
+        "UI-T12-01",
+        "UI-T12-02",
+        "UI-T12-03",
+        "UI-T12-07",
+        "UI-T12-09"
+      ],
+      "visual_target_ids": [
+        "VR01",
+        "VR02",
+        "VR03",
+        "VR05",
+        "VR08",
+        "VR16"
+      ],
+      "status": "SOURCE_BOUND_RUNTIME_UNVERIFIED",
+      "runtime_scene_instances": [],
+      "blocker": "Exact fixture capability snapshots, all nested state branches, variant-specific tests and actual captures not yet verified."
+    },
+    {
+      "seed_id": "W-ROOT-students",
+      "platform": "web",
+      "source_bindings": [
+        {
+          "id": "WF-066",
+          "path": "apps/web/src/features/school/Families.tsx",
+          "baseline_blob_sha": "08c5d96400df2a5530320147ac941ed14dda5e8b",
+          "symbol": "Families@88; RecordPicker@138; RecordEditor@163; ProfileForm@201; Relationships@262; Children@327; ChildDetail@349"
+        },
+        {
+          "id": "WF-067",
+          "path": "apps/web/src/features/school/FamilyGroups.tsx",
+          "baseline_blob_sha": "7a059546cd106060e4a03b6c1e195b8ebc54e099",
+          "symbol": "FamilyGroupList@24; FamilyGroupProfile@39; GroupChild@69; GroupGuardian@80"
+        },
+        {
+          "id": "WF-053",
+          "path": "apps/web/src/features/identity/Invitations.tsx",
+          "baseline_blob_sha": "cc42fb1f19629692b4bdd68a2ead1995690e809f",
+          "symbol": "InvitationLanding@49; InviteWorkspace@117; InviteGuardianButton@215"
+        },
+        {
+          "id": "WR-013",
+          "path": "apps/web/src/app/[locale]/school/[tab]/page.tsx",
+          "baseline_blob_sha": "383ff2c9717598dc5ce39cb06d6f4f0fb6bdaf58",
+          "symbol": "SchoolPage; tabs; HomeGreeting; SchoolHome; Families; Children; DailyAttendance; CommunicationHub; SchoolPublishing; MoreGroup"
+        },
+        {
+          "id": "WU-013",
+          "path": "apps/web/src/ui/Shell.tsx",
+          "baseline_blob_sha": "45ab98cf0207986fe65ead126c61ccfb5372dcbb",
+          "symbol": "SchoolHeader@32; SchoolShell@55; ScopedShell@75; ScopeSheet@382"
+        },
+        {
+          "id": "AX-034",
+          "path": "apps/web/src/ui/tab-ownership.ts",
+          "baseline_blob_sha": "ea36b4137bd26fdc12b53eb9cd3550f71bba5b92",
+          "symbol": "resolveSchoolTab and ownership helpers"
+        }
+      ],
+      "authorized_role_candidates": [
+        "admin"
+      ],
+      "actual_route_or_workspace_args": "optional batchId/invite UUID; no query for root",
+      "root_destination": "/{locale}/school/students",
+      "render_predicate": "activePersona admin AND schoolMenuAccess capabilities includes students.manage; otherwise notFound",
+      "dispatcher": "SchoolPage -> Families + optional InviteWorkspace",
+      "existing_handler": "Families access props financeIssue, financeRead, oversight, stops derived from live capabilities; do not infer rights",
+      "source_observed_conditions": [
+        "optional InviteWorkspace when batchId or invite is supplied"
+      ],
+      "fixture_candidates": [],
+      "platform_profiles": [
+        "WI",
+        "WA",
+        "WD",
+        "I"
+      ],
+      "required_case_ids": [
+        "UI-T01-01",
+        "UI-T02-10",
+        "UI-T03-01",
+        "UI-T03-04",
+        "UI-T04-01",
+        "UI-T08-07",
+        "UI-T09-03",
+        "UI-T12-01",
+        "UI-T12-02",
+        "UI-T12-03",
+        "UI-T12-07",
+        "UI-T12-09"
+      ],
+      "visual_target_ids": [
+        "VR01",
+        "VR02",
+        "VR03",
+        "VR05",
+        "VR08",
+        "VR16"
+      ],
+      "status": "SOURCE_BOUND_RUNTIME_UNVERIFIED",
+      "runtime_scene_instances": [],
+      "blocker": "Exact fixture capability snapshots, all nested state branches, variant-specific tests and actual captures not yet verified."
+    },
+    {
+      "seed_id": "A-ROOT-students",
+      "platform": "android",
+      "source_bindings": [
+        {
+          "id": "AK-073",
+          "path": "apps/android/app/src/main/java/de/madrasty/app/school/FamiliesScreen.kt",
+          "baseline_blob_sha": "ac2c600573b9aee1107f7df8463546c43618614b",
+          "symbol": "FamiliesScreen@59; RecordPicker@102; FamilyRecord@154; ProfileForm@194; RelationshipEditor@235; ChildrenScreen@321; GuardianChildDirectory@399; ChildActionGroup@406"
+        },
+        {
+          "id": "AK-064",
+          "path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+          "baseline_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+          "symbol": "SchoolWorkspace@329; SchoolWorkspaceContent@342; SchoolTabs@589; FamilyWorkspace@675; SchoolManagement@686; SettingsGroup@730; OpenPage@755; SchoolNavigation@187; workspaceTabOwner; WorkspacePage dispatch@466–581"
+        },
+        {
+          "id": "AK-088",
+          "path": "apps/android/app/src/main/java/de/madrasty/app/ui/SchoolShell.kt",
+          "baseline_blob_sha": "c48b9c56697fe95bd21c04dc83e95bd2240d4b7c",
+          "symbol": "SchoolShell@78; SchoolIcon@172; SchoolNavigationBar@177"
+        },
+        {
+          "id": "AK-063",
+          "path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolCapabilityAccess.kt",
+          "baseline_blob_sha": "19e5a39a506a2b0ce0067532695f07955cfbd31e",
+          "symbol": "capability model"
+        }
+      ],
+      "authorized_role_candidates": [
+        "admin"
+      ],
+      "actual_route_or_workspace_args": "WorkspacePage.Tabs, SchoolTab.Students",
+      "root_destination": "SchoolTab.Students",
+      "render_predicate": "Persona.Admin AND rights.students (students.manage); SchoolShell filters tab when false",
+      "dispatcher": "SchoolTabs -> FamiliesScreen",
+      "existing_handler": "openEnrollment, openImport, openPayer only billing, openInvoices only invoiceViewer, openStops only stopManager",
+      "source_observed_conditions": [
+        "conditional permission-specific callbacks; nested family state pending"
+      ],
+      "fixture_candidates": [],
+      "platform_profiles": [
+        "A",
+        "AP"
+      ],
+      "required_case_ids": [
+        "UI-T01-01",
+        "UI-T02-10",
+        "UI-T03-01",
+        "UI-T03-04",
+        "UI-T04-01",
+        "UI-T08-07",
+        "UI-T09-03",
+        "UI-T12-01",
+        "UI-T12-02",
+        "UI-T12-03",
+        "UI-T12-07",
+        "UI-T12-09"
+      ],
+      "visual_target_ids": [
+        "VR01",
+        "VR02",
+        "VR03",
+        "VR05",
+        "VR08",
+        "VR16"
+      ],
+      "status": "SOURCE_BOUND_RUNTIME_UNVERIFIED",
+      "runtime_scene_instances": [],
+      "blocker": "Exact fixture capability snapshots, all nested state branches, variant-specific tests and actual captures not yet verified."
+    },
+    {
+      "seed_id": "W-ROOT-attendance",
+      "platform": "web",
+      "source_bindings": [
+        {
+          "id": "WF-013",
+          "path": "apps/web/src/features/attendance/DailySheet.tsx",
+          "baseline_blob_sha": "0e6d794294426a5bdcd325dc1c784647af4dddd8",
+          "symbol": "DailyAttendance@54; Pending@134; Sheet@182"
+        },
+        {
+          "id": "WR-013",
+          "path": "apps/web/src/app/[locale]/school/[tab]/page.tsx",
+          "baseline_blob_sha": "383ff2c9717598dc5ce39cb06d6f4f0fb6bdaf58",
+          "symbol": "SchoolPage; tabs; HomeGreeting; SchoolHome; Families; Children; DailyAttendance; CommunicationHub; SchoolPublishing; MoreGroup"
+        },
+        {
+          "id": "WU-013",
+          "path": "apps/web/src/ui/Shell.tsx",
+          "baseline_blob_sha": "45ab98cf0207986fe65ead126c61ccfb5372dcbb",
+          "symbol": "SchoolHeader@32; SchoolShell@55; ScopedShell@75; ScopeSheet@382"
+        },
+        {
+          "id": "AX-034",
+          "path": "apps/web/src/ui/tab-ownership.ts",
+          "baseline_blob_sha": "ea36b4137bd26fdc12b53eb9cd3550f71bba5b92",
+          "symbol": "resolveSchoolTab and ownership helpers"
+        }
+      ],
+      "authorized_role_candidates": [
+        "teacher"
+      ],
+      "actual_route_or_workspace_args": "class UUID and date schoolDateSchema; existing baseline /de/school/attendance?date=schoolClock.homeworkDue",
+      "root_destination": "/{locale}/school/attendance",
+      "render_predicate": "activePersona teacher; sheet shown only when chosen authorized class and exact day match sheet target",
+      "dispatcher": "SchoolPage -> DailyAttendance",
+      "existing_handler": "chooseClass -> persist({classId:id}); date submit -> persist({date:next}); existing read /attendance/classes, /attendance/classes/{classId}/days/{day}",
+      "source_observed_conditions": [
+        "class catalog empty -> AsyncSurface empty",
+        "sheet mounted only on authorized match",
+        "existing offline and history links"
+      ],
+      "fixture_candidates": [
+        "F-W-TEACHER-01"
+      ],
+      "platform_profiles": [
+        "WI",
+        "WA",
+        "WD",
+        "I"
+      ],
+      "required_case_ids": [
+        "UI-T01-01",
+        "UI-T02-10",
+        "UI-T03-01",
+        "UI-T03-04",
+        "UI-T04-01",
+        "UI-T08-07",
+        "UI-T09-03",
+        "UI-T12-01",
+        "UI-T12-02",
+        "UI-T12-03",
+        "UI-T12-07",
+        "UI-T12-09"
+      ],
+      "visual_target_ids": [
+        "VR01",
+        "VR02",
+        "VR03",
+        "VR05",
+        "VR08",
+        "VR16"
+      ],
+      "status": "SOURCE_BOUND_RUNTIME_UNVERIFIED",
+      "runtime_scene_instances": [],
+      "blocker": "Exact fixture capability snapshots, all nested state branches, variant-specific tests and actual captures not yet verified."
+    },
+    {
+      "seed_id": "A-ROOT-attendance",
+      "platform": "android",
+      "source_bindings": [
+        {
+          "id": "AK-019",
+          "path": "apps/android/app/src/main/java/de/madrasty/app/attendance/DailySheetScreen.kt",
+          "baseline_blob_sha": "2f03a1402aa8951ebc3072e74ee6e5958a9ae719",
+          "symbol": "DailySheetScreen@72; ActiveSheet@157; AttendanceStatus@397; AttendanceConfirmationDialog@410"
+        },
+        {
+          "id": "AK-064",
+          "path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+          "baseline_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+          "symbol": "SchoolWorkspace@329; SchoolWorkspaceContent@342; SchoolTabs@589; FamilyWorkspace@675; SchoolManagement@686; SettingsGroup@730; OpenPage@755; SchoolNavigation@187; workspaceTabOwner; WorkspacePage dispatch@466–581"
+        },
+        {
+          "id": "AK-088",
+          "path": "apps/android/app/src/main/java/de/madrasty/app/ui/SchoolShell.kt",
+          "baseline_blob_sha": "c48b9c56697fe95bd21c04dc83e95bd2240d4b7c",
+          "symbol": "SchoolShell@78; SchoolIcon@172; SchoolNavigationBar@177"
+        },
+        {
+          "id": "AK-063",
+          "path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolCapabilityAccess.kt",
+          "baseline_blob_sha": "19e5a39a506a2b0ce0067532695f07955cfbd31e",
+          "symbol": "capability model"
+        }
+      ],
+      "authorized_role_candidates": [
+        "teacher"
+      ],
+      "actual_route_or_workspace_args": "WorkspacePage.Tabs, SchoolTab.Attendance; initialClass=state.attendanceClass,initialDate=state.attendanceDate",
+      "root_destination": "SchoolTab.Attendance",
+      "render_predicate": "Persona.Teacher; authorized class/date from actual API",
+      "dispatcher": "SchoolTabs -> DailySheetScreen",
+      "existing_handler": "openOffline -> OfflineAttendance; openHistory -> AttendanceHistory(classId,rowId); existing choose clears class/date",
+      "source_observed_conditions": [
+        "root scrollContent=false; sheet/async states pending actual consumer inspection"
+      ],
+      "fixture_candidates": [],
+      "platform_profiles": [
+        "A",
+        "AP"
+      ],
+      "required_case_ids": [
+        "UI-T01-01",
+        "UI-T02-10",
+        "UI-T03-01",
+        "UI-T03-04",
+        "UI-T04-01",
+        "UI-T08-07",
+        "UI-T09-03",
+        "UI-T12-01",
+        "UI-T12-02",
+        "UI-T12-03",
+        "UI-T12-07",
+        "UI-T12-09"
+      ],
+      "visual_target_ids": [
+        "VR01",
+        "VR02",
+        "VR03",
+        "VR05",
+        "VR08",
+        "VR16"
+      ],
+      "status": "SOURCE_BOUND_RUNTIME_UNVERIFIED",
+      "runtime_scene_instances": [],
+      "blocker": "Exact fixture capability snapshots, all nested state branches, variant-specific tests and actual captures not yet verified."
+    },
+    {
+      "seed_id": "W-ROOT-children",
+      "platform": "web",
+      "source_bindings": [
+        {
+          "id": "WF-066",
+          "path": "apps/web/src/features/school/Families.tsx",
+          "baseline_blob_sha": "08c5d96400df2a5530320147ac941ed14dda5e8b",
+          "symbol": "Families@88; RecordPicker@138; RecordEditor@163; ProfileForm@201; Relationships@262; Children@327; ChildDetail@349"
+        },
+        {
+          "id": "WF-070",
+          "path": "apps/web/src/features/school/GuardianChildMenu.tsx",
+          "baseline_blob_sha": "b88c491f26e97829b4cd57af8fbaf42993506d64",
+          "symbol": "GuardianChildMenu@8"
+        },
+        {
+          "id": "WR-013",
+          "path": "apps/web/src/app/[locale]/school/[tab]/page.tsx",
+          "baseline_blob_sha": "383ff2c9717598dc5ce39cb06d6f4f0fb6bdaf58",
+          "symbol": "SchoolPage; tabs; HomeGreeting; SchoolHome; Families; Children; DailyAttendance; CommunicationHub; SchoolPublishing; MoreGroup"
+        },
+        {
+          "id": "WU-013",
+          "path": "apps/web/src/ui/Shell.tsx",
+          "baseline_blob_sha": "45ab98cf0207986fe65ead126c61ccfb5372dcbb",
+          "symbol": "SchoolHeader@32; SchoolShell@55; ScopedShell@75; ScopeSheet@382"
+        },
+        {
+          "id": "AX-034",
+          "path": "apps/web/src/ui/tab-ownership.ts",
+          "baseline_blob_sha": "ea36b4137bd26fdc12b53eb9cd3550f71bba5b92",
+          "symbol": "resolveSchoolTab and ownership helpers"
+        }
+      ],
+      "authorized_role_candidates": [
+        "guardian"
+      ],
+      "actual_route_or_workspace_args": "optional child UUID; actual authorized fixture child returned by /me/children?limit=100",
+      "root_destination": "/{locale}/school/children",
+      "render_predicate": "activePersona guardian; useAuthorizedGuardianChild validates requested and available records",
+      "dispatcher": "SchoolPage -> Children -> ChildDetail",
+      "existing_handler": "choose child via existing hook; ChildDetail childLink sets returnChild and optional child or student query",
+      "source_observed_conditions": [
+        "available.error -> error",
+        "!ready or missing data -> initialLoading",
+        "no linked children -> empty",
+        "selected -> ChildDetail",
+        "foreign requested child -> forbidden + GuardianChildMenu"
+      ],
+      "fixture_candidates": [
+        "F-W-GUARDIAN-01"
+      ],
+      "platform_profiles": [
+        "WI",
+        "WA",
+        "WD",
+        "I"
+      ],
+      "required_case_ids": [
+        "UI-T01-01",
+        "UI-T02-10",
+        "UI-T03-01",
+        "UI-T03-04",
+        "UI-T04-01",
+        "UI-T08-07",
+        "UI-T09-03",
+        "UI-T12-01",
+        "UI-T12-02",
+        "UI-T12-03",
+        "UI-T12-07",
+        "UI-T12-09"
+      ],
+      "visual_target_ids": [
+        "VR01",
+        "VR02",
+        "VR03",
+        "VR05",
+        "VR08",
+        "VR16"
+      ],
+      "status": "SOURCE_BOUND_RUNTIME_UNVERIFIED",
+      "runtime_scene_instances": [],
+      "blocker": "Exact fixture capability snapshots, all nested state branches, variant-specific tests and actual captures not yet verified."
+    },
+    {
+      "seed_id": "A-ROOT-children",
+      "platform": "android",
+      "source_bindings": [
+        {
+          "id": "AK-073",
+          "path": "apps/android/app/src/main/java/de/madrasty/app/school/FamiliesScreen.kt",
+          "baseline_blob_sha": "ac2c600573b9aee1107f7df8463546c43618614b",
+          "symbol": "FamiliesScreen@59; RecordPicker@102; FamilyRecord@154; ProfileForm@194; RelationshipEditor@235; ChildrenScreen@321; GuardianChildDirectory@399; ChildActionGroup@406"
+        },
+        {
+          "id": "AK-064",
+          "path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+          "baseline_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+          "symbol": "SchoolWorkspace@329; SchoolWorkspaceContent@342; SchoolTabs@589; FamilyWorkspace@675; SchoolManagement@686; SettingsGroup@730; OpenPage@755; SchoolNavigation@187; workspaceTabOwner; WorkspacePage dispatch@466–581"
+        },
+        {
+          "id": "AK-088",
+          "path": "apps/android/app/src/main/java/de/madrasty/app/ui/SchoolShell.kt",
+          "baseline_blob_sha": "c48b9c56697fe95bd21c04dc83e95bd2240d4b7c",
+          "symbol": "SchoolShell@78; SchoolIcon@172; SchoolNavigationBar@177"
+        },
+        {
+          "id": "AK-063",
+          "path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolCapabilityAccess.kt",
+          "baseline_blob_sha": "19e5a39a506a2b0ce0067532695f07955cfbd31e",
+          "symbol": "capability model"
+        }
+      ],
+      "authorized_role_candidates": [
+        "guardian"
+      ],
+      "actual_route_or_workspace_args": "WorkspacePage.Tabs, SchoolTab.Children; authorized state.child via LocalGuardianSelection",
+      "root_destination": "SchoolTab.Children",
+      "render_predicate": "Persona.Guardian",
+      "dispatcher": "SchoolTabs -> ChildrenScreen",
+      "existing_handler": "existing timetable/excuse/history/curriculum/activity/homework/evaluation/exam/report/invoice/finance/stop/news/events/offline callbacks",
+      "source_observed_conditions": [
+        "selected and permitted child required; deeper child states pending"
+      ],
+      "fixture_candidates": [],
+      "platform_profiles": [
+        "A",
+        "AP"
+      ],
+      "required_case_ids": [
+        "UI-T01-01",
+        "UI-T02-10",
+        "UI-T03-01",
+        "UI-T03-04",
+        "UI-T04-01",
+        "UI-T08-07",
+        "UI-T09-03",
+        "UI-T12-01",
+        "UI-T12-02",
+        "UI-T12-03",
+        "UI-T12-07",
+        "UI-T12-09"
+      ],
+      "visual_target_ids": [
+        "VR01",
+        "VR02",
+        "VR03",
+        "VR05",
+        "VR08",
+        "VR16"
+      ],
+      "status": "SOURCE_BOUND_RUNTIME_UNVERIFIED",
+      "runtime_scene_instances": [],
+      "blocker": "Exact fixture capability snapshots, all nested state branches, variant-specific tests and actual captures not yet verified."
+    },
+    {
+      "seed_id": "W-ROOT-messages",
+      "platform": "web",
+      "source_bindings": [
+        {
+          "id": "WF-017",
+          "path": "apps/web/src/features/comms/CommunicationHub.tsx",
+          "baseline_blob_sha": "7fdb0d6b23a685eaff1e0ebe8e24d24a3b51d4a9",
+          "symbol": "CommunicationHub@12; CommunicationFeed@20"
+        },
+        {
+          "id": "WF-026",
+          "path": "apps/web/src/features/comms/ThreadInbox.tsx",
+          "baseline_blob_sha": "33ed26722000c9e3e3f17fb9cf8257508479db24",
+          "symbol": "ThreadInbox@32; ThreadRow@116; ContactProfile@141"
+        },
+        {
+          "id": "WR-013",
+          "path": "apps/web/src/app/[locale]/school/[tab]/page.tsx",
+          "baseline_blob_sha": "383ff2c9717598dc5ce39cb06d6f4f0fb6bdaf58",
+          "symbol": "SchoolPage; tabs; HomeGreeting; SchoolHome; Families; Children; DailyAttendance; CommunicationHub; SchoolPublishing; MoreGroup"
+        },
+        {
+          "id": "WU-013",
+          "path": "apps/web/src/ui/Shell.tsx",
+          "baseline_blob_sha": "45ab98cf0207986fe65ead126c61ccfb5372dcbb",
+          "symbol": "SchoolHeader@32; SchoolShell@55; ScopedShell@75; ScopeSheet@382"
+        },
+        {
+          "id": "AX-034",
+          "path": "apps/web/src/ui/tab-ownership.ts",
+          "baseline_blob_sha": "ea36b4137bd26fdc12b53eb9cd3550f71bba5b92",
+          "symbol": "resolveSchoolTab and ownership helpers"
+        }
+      ],
+      "authorized_role_candidates": [
+        "admin",
+        "teacher",
+        "guardian"
+      ],
+      "actual_route_or_workspace_args": "root has no valid thread and no redirected section or broadcast-compose",
+      "root_destination": "/{locale}/school/messages",
+      "render_predicate": "authenticated persona; admin compose menu only when activePersona admin",
+      "dispatcher": "SchoolPage -> CommunicationHub -> ThreadInbox",
+      "existing_handler": "compose to /directory; admin also ?section=broadcast-compose; thread passed as validated UUID",
+      "source_observed_conditions": [
+        "admin compose menu open/closed",
+        "thread query selects detail (separate seed)",
+        "legacy feed/broadcast/calendar queries redirect"
+      ],
+      "fixture_candidates": [],
+      "platform_profiles": [
+        "WI",
+        "WA",
+        "WD",
+        "I"
+      ],
+      "required_case_ids": [
+        "UI-T01-01",
+        "UI-T02-10",
+        "UI-T03-01",
+        "UI-T03-04",
+        "UI-T04-01",
+        "UI-T08-07",
+        "UI-T09-03",
+        "UI-T11-01",
+        "UI-T11-02",
+        "UI-T11-03",
+        "UI-T12-01",
+        "UI-T12-02",
+        "UI-T12-03",
+        "UI-T12-07",
+        "UI-T12-09"
+      ],
+      "visual_target_ids": [
+        "VR01",
+        "VR02",
+        "VR03",
+        "VR05",
+        "VR08",
+        "VR12",
+        "VR16"
+      ],
+      "status": "SOURCE_BOUND_RUNTIME_UNVERIFIED",
+      "runtime_scene_instances": [],
+      "blocker": "Exact fixture capability snapshots, all nested state branches, variant-specific tests and actual captures not yet verified."
+    },
+    {
+      "seed_id": "A-ROOT-messages",
+      "platform": "android",
+      "source_bindings": [
+        {
+          "id": "AK-035",
+          "path": "apps/android/app/src/main/java/de/madrasty/app/comms/ThreadInbox.kt",
+          "baseline_blob_sha": "3ec4424eaab5f6869045959e9aff56e0ce22aef9",
+          "symbol": "ThreadInbox@99; ThreadRows@168; ThreadBack@208; ThreadScreen@214; ContactProfileDialog@242; ThreadAvatar@284"
+        },
+        {
+          "id": "AK-064",
+          "path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+          "baseline_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+          "symbol": "SchoolWorkspace@329; SchoolWorkspaceContent@342; SchoolTabs@589; FamilyWorkspace@675; SchoolManagement@686; SettingsGroup@730; OpenPage@755; SchoolNavigation@187; workspaceTabOwner; WorkspacePage dispatch@466–581"
+        },
+        {
+          "id": "AK-088",
+          "path": "apps/android/app/src/main/java/de/madrasty/app/ui/SchoolShell.kt",
+          "baseline_blob_sha": "c48b9c56697fe95bd21c04dc83e95bd2240d4b7c",
+          "symbol": "SchoolShell@78; SchoolIcon@172; SchoolNavigationBar@177"
+        },
+        {
+          "id": "AK-063",
+          "path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolCapabilityAccess.kt",
+          "baseline_blob_sha": "19e5a39a506a2b0ce0067532695f07955cfbd31e",
+          "symbol": "capability model"
+        }
+      ],
+      "authorized_role_candidates": [
+        "admin",
+        "teacher",
+        "guardian"
+      ],
+      "actual_route_or_workspace_args": "WorkspacePage.Tabs, SchoolTab.Messages; inbox state",
+      "root_destination": "SchoolTab.Messages",
+      "render_predicate": "authenticated persona; admin compose menu only Persona.Admin",
+      "dispatcher": "SchoolTabs -> ThreadInbox",
+      "existing_handler": "state.openThread; admin DropdownMenu Directory/Broadcasts; nonadmin Directory",
+      "source_observed_conditions": [
+        "compose menu expanded/closed; thread is separate WorkspacePage; root scrollContent=false"
+      ],
+      "fixture_candidates": [],
+      "platform_profiles": [
+        "A",
+        "AP"
+      ],
+      "required_case_ids": [
+        "UI-T01-01",
+        "UI-T02-10",
+        "UI-T03-01",
+        "UI-T03-04",
+        "UI-T04-01",
+        "UI-T08-07",
+        "UI-T09-03",
+        "UI-T11-01",
+        "UI-T11-02",
+        "UI-T11-03",
+        "UI-T12-01",
+        "UI-T12-02",
+        "UI-T12-03",
+        "UI-T12-07",
+        "UI-T12-09"
+      ],
+      "visual_target_ids": [
+        "VR01",
+        "VR02",
+        "VR03",
+        "VR05",
+        "VR08",
+        "VR12",
+        "VR16"
+      ],
+      "status": "SOURCE_BOUND_RUNTIME_UNVERIFIED",
+      "runtime_scene_instances": [],
+      "blocker": "Exact fixture capability snapshots, all nested state branches, variant-specific tests and actual captures not yet verified."
+    },
+    {
+      "seed_id": "W-ROOT-calendar",
+      "platform": "web",
+      "source_bindings": [
+        {
+          "id": "WF-023",
+          "path": "apps/web/src/features/comms/SchoolPublishing.tsx",
+          "baseline_blob_sha": "f82482eb392343529cf5960d2f8bc5440a37291e",
+          "symbol": "SchoolPublishing@77; CalendarPublishing@83; PublishingWithOptions@103; PublishingPanel@108; MonthPicker@203; ContentCard@238; EventDate@249; PublishingEditor@256"
+        },
+        {
+          "id": "WR-013",
+          "path": "apps/web/src/app/[locale]/school/[tab]/page.tsx",
+          "baseline_blob_sha": "383ff2c9717598dc5ce39cb06d6f4f0fb6bdaf58",
+          "symbol": "SchoolPage; tabs; HomeGreeting; SchoolHome; Families; Children; DailyAttendance; CommunicationHub; SchoolPublishing; MoreGroup"
+        },
+        {
+          "id": "WU-013",
+          "path": "apps/web/src/ui/Shell.tsx",
+          "baseline_blob_sha": "45ab98cf0207986fe65ead126c61ccfb5372dcbb",
+          "symbol": "SchoolHeader@32; SchoolShell@55; ScopedShell@75; ScopeSheet@382"
+        },
+        {
+          "id": "AX-034",
+          "path": "apps/web/src/ui/tab-ownership.ts",
+          "baseline_blob_sha": "ea36b4137bd26fdc12b53eb9cd3550f71bba5b92",
+          "symbol": "resolveSchoolTab and ownership helpers"
+        }
+      ],
+      "authorized_role_candidates": [
+        "admin",
+        "teacher",
+        "guardian"
+      ],
+      "actual_route_or_workspace_args": "month/day/classId/view validated; root no selected item/create",
+      "root_destination": "/{locale}/school/calendar",
+      "render_predicate": "authenticated persona; canWrite only options.schoolWide or classes.some(canWrite)",
+      "dispatcher": "SchoolPage -> SchoolPublishing(kind=event,embedded=true) -> CalendarPublishing",
+      "existing_handler": "GET /comms/calendar?projection=workspace with validated filters; no new API",
+      "source_observed_conditions": [
+        "authorization errors -> AcademicReadError",
+        "no options and no error -> initialLoading",
+        "data/options -> PublishingPanel",
+        "selected item or add=1 -> separate editor/detail seed"
+      ],
+      "fixture_candidates": [],
+      "platform_profiles": [
+        "WI",
+        "WA",
+        "WD",
+        "I"
+      ],
+      "required_case_ids": [
+        "UI-T01-01",
+        "UI-T02-10",
+        "UI-T10-01",
+        "UI-T10-02",
+        "UI-T10-03",
+        "UI-T10-04",
+        "UI-T12-01",
+        "UI-T12-02",
+        "UI-T12-03",
+        "UI-T12-07",
+        "UI-T12-09",
+        "UI-T12-11"
+      ],
+      "visual_target_ids": [
+        "VR01",
+        "VR02",
+        "VR09",
+        "VR11",
+        "VR16"
+      ],
+      "status": "SOURCE_BOUND_RUNTIME_UNVERIFIED",
+      "runtime_scene_instances": [],
+      "blocker": "Exact fixture capability snapshots, all nested state branches, variant-specific tests and actual captures not yet verified."
+    },
+    {
+      "seed_id": "A-ROOT-calendar",
+      "platform": "android",
+      "source_bindings": [
+        {
+          "id": "AK-033",
+          "path": "apps/android/app/src/main/java/de/madrasty/app/comms/SchoolPublishing.kt",
+          "baseline_blob_sha": "021f1220b61ff7ea8a45aa6292bab62469891139",
+          "symbol": "SchoolPublicationScreen@92; PublicationFeed@148; MonthGrid@233; PublicationCard@280; EventTimingLine@294; PublicationEditor@326; LocalizedFields@503; PickDate@512; PickTime@521"
+        },
+        {
+          "id": "AK-064",
+          "path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+          "baseline_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+          "symbol": "SchoolWorkspace@329; SchoolWorkspaceContent@342; SchoolTabs@589; FamilyWorkspace@675; SchoolManagement@686; SettingsGroup@730; OpenPage@755; SchoolNavigation@187; workspaceTabOwner; WorkspacePage dispatch@466–581"
+        },
+        {
+          "id": "AK-088",
+          "path": "apps/android/app/src/main/java/de/madrasty/app/ui/SchoolShell.kt",
+          "baseline_blob_sha": "c48b9c56697fe95bd21c04dc83e95bd2240d4b7c",
+          "symbol": "SchoolShell@78; SchoolIcon@172; SchoolNavigationBar@177"
+        },
+        {
+          "id": "AK-063",
+          "path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolCapabilityAccess.kt",
+          "baseline_blob_sha": "19e5a39a506a2b0ce0067532695f07955cfbd31e",
+          "symbol": "capability model"
+        }
+      ],
+      "authorized_role_candidates": [
+        "admin",
+        "teacher",
+        "guardian"
+      ],
+      "actual_route_or_workspace_args": "WorkspacePage.Tabs, SchoolTab.Calendar; PublicationSection.Events, embedded=true",
+      "root_destination": "SchoolTab.Calendar",
+      "render_predicate": "authenticated persona; real publication permissions remain provider-derived",
+      "dispatcher": "SchoolTabs -> SchoolPublicationScreen",
+      "existing_handler": "existing close callback chooses Home; embedded root",
+      "source_observed_conditions": [
+        "nested options, feed and editor states pending source binding"
+      ],
+      "fixture_candidates": [],
+      "platform_profiles": [
+        "A",
+        "AP"
+      ],
+      "required_case_ids": [
+        "UI-T01-01",
+        "UI-T02-10",
+        "UI-T10-01",
+        "UI-T10-02",
+        "UI-T10-03",
+        "UI-T10-04",
+        "UI-T12-01",
+        "UI-T12-02",
+        "UI-T12-03",
+        "UI-T12-07",
+        "UI-T12-09",
+        "UI-T12-11"
+      ],
+      "visual_target_ids": [
+        "VR01",
+        "VR02",
+        "VR09",
+        "VR11",
+        "VR16"
+      ],
+      "status": "SOURCE_BOUND_RUNTIME_UNVERIFIED",
+      "runtime_scene_instances": [],
+      "blocker": "Exact fixture capability snapshots, all nested state branches, variant-specific tests and actual captures not yet verified."
+    },
+    {
+      "seed_id": "W-ROOT-more",
+      "platform": "web",
+      "source_bindings": [
+        {
+          "id": "WR-013",
+          "path": "apps/web/src/app/[locale]/school/[tab]/page.tsx",
+          "baseline_blob_sha": "383ff2c9717598dc5ce39cb06d6f4f0fb6bdaf58",
+          "symbol": "SchoolPage; tabs; HomeGreeting; SchoolHome; Families; Children; DailyAttendance; CommunicationHub; SchoolPublishing; MoreGroup"
+        },
+        {
+          "id": "WU-007",
+          "path": "apps/web/src/ui/MoreGroup.tsx",
+          "baseline_blob_sha": "a986594f4eb474674f685456471fb7d9986e4644",
+          "symbol": "MoreGroup@3"
+        },
+        {
+          "id": "WU-013",
+          "path": "apps/web/src/ui/Shell.tsx",
+          "baseline_blob_sha": "45ab98cf0207986fe65ead126c61ccfb5372dcbb",
+          "symbol": "SchoolHeader@32; SchoolShell@55; ScopedShell@75; ScopeSheet@382"
+        },
+        {
+          "id": "AX-034",
+          "path": "apps/web/src/ui/tab-ownership.ts",
+          "baseline_blob_sha": "ea36b4137bd26fdc12b53eb9cd3550f71bba5b92",
+          "symbol": "resolveSchoolTab and ownership helpers"
+        }
+      ],
+      "authorized_role_candidates": [
+        "admin",
+        "teacher"
+      ],
+      "actual_route_or_workspace_args": "none for root; Guardian /more redirects account/preferences",
+      "root_destination": "/{locale}/school/more",
+      "render_predicate": "activePersona admin or teacher; admin groups and rows gated by current schoolMenuAccess capability keys/moderation/stopManager",
+      "dispatcher": "SchoolPage -> MoreGroup",
+      "existing_handler": "existing MoreGroup links; no role or permission changes",
+      "source_observed_conditions": [
+        "conditional capability-specific groups/links; runtime actor rights pending"
+      ],
+      "fixture_candidates": [],
+      "platform_profiles": [
+        "WI",
+        "WA",
+        "WD",
+        "I"
+      ],
+      "required_case_ids": [
+        "UI-T01-01",
+        "UI-T02-10",
+        "UI-T03-01",
+        "UI-T03-04",
+        "UI-T04-01",
+        "UI-T08-07",
+        "UI-T09-03",
+        "UI-T12-01",
+        "UI-T12-02",
+        "UI-T12-03",
+        "UI-T12-07",
+        "UI-T12-09"
+      ],
+      "visual_target_ids": [
+        "VR01",
+        "VR02",
+        "VR03",
+        "VR05",
+        "VR08",
+        "VR16"
+      ],
+      "status": "SOURCE_BOUND_RUNTIME_UNVERIFIED",
+      "runtime_scene_instances": [],
+      "blocker": "Exact fixture capability snapshots, all nested state branches, variant-specific tests and actual captures not yet verified."
+    },
+    {
+      "seed_id": "A-ROOT-more",
+      "platform": "android",
+      "source_bindings": [
+        {
+          "id": "AK-064",
+          "path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+          "baseline_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+          "symbol": "SchoolWorkspace@329; SchoolWorkspaceContent@342; SchoolTabs@589; FamilyWorkspace@675; SchoolManagement@686; SettingsGroup@730; OpenPage@755; SchoolNavigation@187; workspaceTabOwner; WorkspacePage dispatch@466–581"
+        },
+        {
+          "id": "AK-088",
+          "path": "apps/android/app/src/main/java/de/madrasty/app/ui/SchoolShell.kt",
+          "baseline_blob_sha": "c48b9c56697fe95bd21c04dc83e95bd2240d4b7c",
+          "symbol": "SchoolShell@78; SchoolIcon@172; SchoolNavigationBar@177"
+        },
+        {
+          "id": "AK-063",
+          "path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolCapabilityAccess.kt",
+          "baseline_blob_sha": "19e5a39a506a2b0ce0067532695f07955cfbd31e",
+          "symbol": "capability model"
+        }
+      ],
+      "authorized_role_candidates": [
+        "admin",
+        "teacher"
+      ],
+      "actual_route_or_workspace_args": "WorkspacePage.Tabs, SchoolTab.More",
+      "root_destination": "SchoolTab.More",
+      "render_predicate": "Persona.Admin or Persona.Teacher; tabsFor excludes Guardian",
+      "dispatcher": "SchoolTabs -> SchoolManagement",
+      "existing_handler": "existing SchoolManagement model/session/state/rights",
+      "source_observed_conditions": [
+        "actual capabilities and deeper group branches pending"
+      ],
+      "fixture_candidates": [],
+      "platform_profiles": [
+        "A",
+        "AP"
+      ],
+      "required_case_ids": [
+        "UI-T01-01",
+        "UI-T02-10",
+        "UI-T03-01",
+        "UI-T03-04",
+        "UI-T04-01",
+        "UI-T08-07",
+        "UI-T09-03",
+        "UI-T12-01",
+        "UI-T12-02",
+        "UI-T12-03",
+        "UI-T12-07",
+        "UI-T12-09"
+      ],
+      "visual_target_ids": [
+        "VR01",
+        "VR02",
+        "VR03",
+        "VR05",
+        "VR08",
+        "VR16"
+      ],
+      "status": "SOURCE_BOUND_RUNTIME_UNVERIFIED",
+      "runtime_scene_instances": [],
+      "blocker": "Exact fixture capability snapshots, all nested state branches, variant-specific tests and actual captures not yet verified."
+    }
+  ],
+  "root_source_binding_scope": "14 root seed dispatch and authorization bindings; source-only, not complete scene census or UI evidence",
+  "root_source_binding_inspection_sha": "db31bf93b16eb5c084514202740ce1b44d634001"
 }

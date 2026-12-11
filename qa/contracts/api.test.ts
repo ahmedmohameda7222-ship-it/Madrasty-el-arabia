@@ -16,7 +16,17 @@ const contract = parse(source.toString("utf8"));
 test("the local contract declares the expected API operations with unique identifiers", () => {
   const ids = Object.values(contract.paths).flatMap((entries) => Object.values(entries as Record<string, { operationId?: string }>))
     .flatMap((operation) => operation.operationId ? [operation.operationId] : []);
-  assert.equal(ids.length, 291);
+  // Approved password-only authenticator removal (#46, 7f4fe1d): six retired
+  // operations were removed and one current-password proof operation added.
+  const retired = ["listMfaFactors", "enrollMfa", "createMfaChallenge", "verifyMfa", "createBankChangeChallenge", "verifyBankChangeChallenge"];
+  assert.equal(ids.length, 291 - retired.length + 1);
+  for (const id of retired) assert.ok(!ids.includes(id), id + " must remain retired");
+  const bankProof = contract.paths["/finance/bank/step-up"].post;
+  assert.equal(bankProof.operationId, "verifyBankPassword");
+  assert.ok(bankProof.responses["201"]);
+  const proofInput = bankProof.requestBody.content["application/json"].schema;
+  assert.deepEqual([...proofInput.required].sort(), ["beneficiary", "currentPassword", "iban", "revision"]);
+  assert.equal(proofInput.properties.currentPassword.writeOnly, true);
   assert.ok(ids.includes("changeStaffAccountLifecycle"));
   assert.ok(ids.includes("listAdminCandidates"));
   assert.ok(ids.includes("changeAdminMembership"));

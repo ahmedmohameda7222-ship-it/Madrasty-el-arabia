@@ -13,12 +13,14 @@ function luminance(hex) {
   return values[0]*.2126+values[1]*.7152+values[2]*.0722;
 }
 const contrast=(a,b)=>(Math.max(luminance(a),luminance(b))+.05)/(Math.min(luminance(a),luminance(b))+.05);
-const lightCss=web.match(/\.school-shell:is\(\[data-persona="guardian"\], \[data-persona="teacher"\]\):is\(\[data-platform="ios"\], \[data-platform="android"\]\) \{([^}]+)\}/)[1];
-const webToken=(name)=>lightCss.match(new RegExp("--"+name+":\\s*#([a-f0-9]{6})","i"))[1].toUpperCase();
+// The common platform rule is role-independent; iOS overrides its own light palette.
+const lightCss=web.match(/^\s*\.school-shell:is\(\[data-platform="ios"\], \[data-platform="android"\]\) \{([^}]+)\}/m)[1];
+const iosLight=web.match(/^\s*\.school-shell\[data-platform="ios"\] \{([^}]+)\}/m)[1];
+const webToken=(name,css=lightCss)=>css.match(new RegExp("--"+name+":\\s*#([a-f0-9]{6})","i"))[1].toUpperCase();
 const androidLight=android.match(/else -> colors\.copy\(([\s\S]*?)\n\s*\)/)[1];
 const androidToken=name=>androidLight.match(new RegExp(name+" = Color\\(0xFF([a-f0-9]{6})\\)","i"))[1].toUpperCase();
 
-test("parent/teacher mobile light surfaces are neutral, not warm cream, and consistent across clients",()=>{
+test("role-independent Android mobile light surfaces are neutral, not warm cream, and consistent across clients",()=>{
   for(const [w,a] of [["canvas","background"],["inset","surfaceVariant"],["rule","outlineVariant"]]){
     const color=webToken(w), [r,g,b]=rgb(color);
     assert.ok(b>=r && Math.max(r,g,b)-Math.min(r,g,b)<=12, w+" should be neutral near-gray");
@@ -30,6 +32,19 @@ test("foreground and accent retain accessible contrast on the mobile light canva
   const ink=base.match(/--ink:\s*#([a-f0-9]{6})/i)[1];
   const primary=base.match(/--primary:\s*#([a-f0-9]{6})/i)[1];
   for(const surface of [webToken("canvas"),webToken("inset"),"FFFFFF"]){
+    assert.ok(contrast(surface,ink)>=4.5);
+    assert.ok(contrast(surface,primary)>=4.5);
+  }
+});
+
+test("role-independent iOS light surfaces have the approved separate neutral palette and accessible contrast",()=>{
+  const ink=webToken("ink",iosLight), primary=webToken("primary",iosLight);
+  for(const [name,expected] of [["canvas","F2F2F7"],["inset","E9E9EE"],["rule","D8D8DF"]]){
+    const color=webToken(name,iosLight), [r,g,b]=rgb(color);
+    assert.equal(color,expected,name+" matches the iOS baseline");
+    assert.ok(b>=r && Math.max(r,g,b)-Math.min(r,g,b)<=12,name+" should be neutral near-gray");
+  }
+  for(const surface of [webToken("canvas",iosLight),webToken("inset",iosLight),"FFFFFF"]){
     assert.ok(contrast(surface,ink)>=4.5);
     assert.ok(contrast(surface,primary)>=4.5);
   }
