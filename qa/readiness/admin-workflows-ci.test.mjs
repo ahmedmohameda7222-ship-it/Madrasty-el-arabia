@@ -18,10 +18,12 @@ test("admin workflows candidate gets exact HEAD static, browser and domain check
   }
   assert.deepEqual(performance.jobs["performance-integration"].strategy.matrix.browser, ["chromium", "webkit"]);
   const browser = performance.jobs["performance-integration"].steps.find(step => step.name === "Measure protected APIs and mobile navigation").run;
-  assert.ok(browser.includes(branch));
-  assert.ok(browser.includes("ui-notification-reliability.spec.ts"));
+  const phase=performance.jobs["performance-integration"].strategy.matrix.phase;
+  assert.ok(phase.includes(branch));
+  assert.ok(phase.includes("ui-notification-reliability.spec.ts"));
+  assert.match(browser,/QA_BROWSER_PHASE/);
   const domain = performance.jobs["domain-regression"].steps.find(step => step.name === "Verify domain authorization and behavior against isolated QA").run;
-  assert.match(domain, /contracts school policy academics communication finance/);
+  assert.deepEqual(performance.jobs["domain-regression"].strategy.matrix.suite, ["contracts","school","policy","academics","communication","finance","dispatch"]);
   assert.match(domain, /qa\/ops\/dispatch\.test\.ts/);
 });
 
@@ -127,55 +129,177 @@ test("admin mutation browser suites have fresh independent exact-head fixture ru
  const job=performance.jobs["admin-workflow-integration"];
  assert.ok(job,"admin workflows must not share the long-lived navigation dev server");
  assert.ok(job.if.includes(branch)&&job.if.includes("head.repo.full_name == github.repository"));
- assert.equal(job["runs-on"],"ubuntu-latest");
+ assert.equal(job["runs-on"],"ubuntu-24.04");
  assert.equal(checkout(job).with.ref,'${{ github.event.pull_request.head.sha }}');
  assert.equal(job.strategy["fail-fast"],false);
  assert.deepEqual(job.strategy.matrix.browser,["chromium","webkit"]);
- assert.ok(job.steps.some(s=>s.run==="pwsh -NoProfile -File qa/start-stack.ps1"));
+ assert.ok(job.steps.some(s=>s.run?.includes("pwsh -NoProfile -File qa/start-stack.ps1 &")&&s.run.includes('wait "$stack_pid"')));
  const script=job.steps.find(s=>s.name==="Verify admin workflows on a fresh isolated fixture server").run;
  const core=performance.jobs["performance-integration"].steps.find(s=>s.name==="Measure protected APIs and mobile navigation").run;
  assert.match(script,/qa\/local\.ps1 -Serve/);
  assert.match(script,/--trace retain-on-failure/);
  assert.match(script,/pnpm qa:web --project=\$\{\{ matrix\.browser \}\}/);
  for(const spec of ["ui-admin-family-finance.spec.ts","ui-admin-shared-contact.spec.ts","ui-delegated-admin.spec.ts"]){
-   assert.ok(script.includes(spec),spec);
-   assert.ok(!core.includes(spec),spec+" must not run on the aged server");
+   assert.ok(job.strategy.matrix.spec.includes(spec),spec);
+   assert.ok(!performance.jobs["performance-integration"].strategy.matrix.phase.includes(spec),spec+" belongs to an isolated admin runner");
  }
- assert.ok(core.includes("ui-notification-reliability.spec.ts"));
+ assert.ok(performance.jobs["performance-integration"].strategy.matrix.phase.includes("ui-notification-reliability.spec.ts"));
  const artifact=job.steps.find(s=>s.uses?.startsWith("actions/upload-artifact@"));
  assert.equal(artifact.if,"always()");
  for(const suffix of ["trace.zip","*.png","error-context.md"])assert.ok(artifact.with.path.includes(suffix));
 });
 
-test("admin candidate separates long browser phases without resetting fixtures or dropping latency checks",()=>{
+test("browser phases retain all original cases and isolate each test runner",()=>{
  const job=performance.jobs["performance-integration"];
+ assert.equal(job["timeout-minutes"],5);
+ assert.equal(job.strategy["fail-fast"],false);
+ const phase=job.strategy.matrix.phase;
+ for(const name of ["api","perf-admin","perf-teacher","perf-guardian","ui-sign-in-errors.spec.ts","ui-navigation-probe.spec.ts","ui-navigation-pending.spec.ts","ui-work-queues-ready.spec.ts","ui-more-back.spec.ts","ui-admin-oversight.spec.ts","role-signin","role-desktop","role-first-run","role-install","role-switch","role-promoted","admin-mfa.spec.ts","attendance-offline.spec.ts","ui-guardian-learning-polish.spec.ts","ui-parent-teacher-polish.spec.ts","teacher-academic-roster","teacher-academic-picker","teacher-academic-offering","teacher-academic-exam","teacher-academic-editors","ui-teacher-attendance-polish.spec.ts","ui-guardian-children.spec.ts","ui-guardian-native-home.spec.ts","ui-academic-empty.spec.ts","ui-notification-reliability.spec.ts"])assert.ok(phase.includes('"'+name+'"'),name);
+ assert.deepEqual(job.strategy.matrix.exclude,[
+   {browser:"webkit",phase:"admin-mfa.spec.ts"},
+   {browser:"webkit",phase:"attendance-offline.spec.ts"}
+ ]);
  const script=job.steps.find(s=>s.name==="Measure protected APIs and mobile navigation").run;
  assert.match(script,/source qa\/readiness\/browser-dev-server\.sh/);
  assert.match(script,/qa_browser_start_server/);
- const expanded=script.indexOf("POLISH_CAPTURE_STAGE=after");
- const notices=script.indexOf("ui-notification-reliability.spec.ts");
- assert.ok(expanded>0&&notices>expanded);
- const expandedPrefix=script.slice(0,expanded);
- const noticesPrefix=script.slice(expanded,notices);
- assert.match(expandedPrefix,/qa_browser_restart_server/);
- assert.match(noticesPrefix,/qa_browser_restart_server/);
- assert.match(script,/POLISH_CAPTURE_STAGE=after[^\n]*--trace retain-on-failure/);
- assert.match(script,/ui-performance.spec.ts/);
- assert.match(script,/api-baseline.test.ts/);
+ assert.ok(script.includes("ui-performance.spec.ts"));
+ assert.ok(script.includes("api-baseline.test.ts"));
+ assert.ok(script.includes("launch-http.test.mjs"));
+ assert.ok(script.includes('POLISH_CAPTURE_STAGE=after'));
+ assert.ok(script.includes('"$QA_BROWSER_PHASE"'));
  assert.equal((script.match(/qa\/start-stack\.ps1/g)||[]).length,0,"do not reset fixtures mid-run");
- const diag=job.steps.find(s=>s.name==="Print browser/server failure diagnostics").run;
- assert.match(diag,/memory threshold/i);
+ assert.match(job.steps.find(s=>s.name==="Print browser/server failure diagnostics").run,/memory threshold/i);
 });
-
-test("admin domain phases restart the dev server between suites without resetting fixture state",()=>{
+test("domain regression isolates all seven suites in five-minute jobs",()=>{
  const job=performance.jobs["domain-regression"];
  const script=job.steps.find(s=>s.name==="Verify domain authorization and behavior against isolated QA").run;
- assert.match(script,/source qa\/readiness\/browser-dev-server\.sh/);
+ assert.equal(job["timeout-minutes"],5);
+ assert.equal(job.strategy["fail-fast"],false);
+ assert.deepEqual(job.strategy.matrix.suite,["contracts","school","policy","academics","communication","finance","dispatch"]);
  assert.match(script,/qa_browser_start_server/);
- assert.match(script,/contracts school policy academics communication finance/);
- assert.match(script,/qa_browser_restart_server/);
- assert.match(script,/qa_browser_restart_server[\s\S]*qa\/ops\/dispatch\.test\.ts/);
- assert.match(script,/pnpm "qa:\$suite" \|\| suite_status=1/);
+ assert.ok(script.includes('pnpm "qa:$QA_DOMAIN_SUITE"'));
+ assert.ok(script.includes("qa/ops/dispatch.test.ts"));
+ assert.ok(script.includes('qa/contracts/fixtures.test.ts'));
  assert.equal((script.match(/qa\/start-stack\.ps1/g)||[]).length,0);
  assert.ok(job.steps.some(step=>step.if==="failure()"&&step.run?.includes("memory threshold")));
+});
+test("admin compiled and development acceptance retains all nine specs in isolated jobs",()=>{
+ const job=performance.jobs["admin-workflow-integration"];
+ assert.equal(job["timeout-minutes"],5);
+ for(const spec of ["ui-admin-family-finance.spec.ts","ui-admin-shared-contact.spec.ts","ui-delegated-admin.spec.ts","ui-unified-roles.spec.ts","ui-contact-refresh.spec.ts","ui-guardian-children.spec.ts","ui-communication-chat.spec.ts","ui-account-profile.spec.ts","ui-parent-teacher-polish.spec.ts"])assert.ok(job.strategy.matrix.spec.includes('"'+spec+'"'),spec);
+ assert.equal(job.steps.find(s=>s.name==="Verify all admin and unified roles journeys on compiled app").env.QA_ACCEPTANCE_SPEC,'${{ matrix.spec }}');
+});
+
+test("browser-only system packages are never installed for API-only or communication domain shards",()=>{
+ const job=performance.jobs["performance-integration"];
+ assert.equal(job.steps.find(s=>s.run?.includes("install-browser.sh")).if,"matrix.phase != 'api'");
+ for(const path of [".github/workflows/native-reference-parity.yml",".github/workflows/final-parent-changed-checks.yml"]){
+  const workflow=parse(readFileSync(path,"utf8"));
+  const j=workflow.jobs["populated-acceptance"]??workflow.jobs["changed-domain-acceptance"];
+  assert.equal(j.steps.find(s=>s.run?.includes("install-browser.sh")).if,"${{ !startsWith(matrix.phase, 'comm-') }}");
+ }
+});
+test("teacher academic cases are separate exact-title shards and preserve every scenario",()=>{
+ const j=performance.jobs["performance-integration"];
+ const script=j.steps.find(s=>s.name==="Measure protected APIs and mobile navigation").run;
+ const source=readFileSync("qa/web/ui-teacher-academic-polish.spec.ts","utf8");
+ const titles=[...source.matchAll(/^test\("([^"]+)",/gm)].map(m=>m[1]);
+ const cases=[...script.matchAll(/^\s+(teacher-academic-[\w-]+)\) title="([^"]+)" ;;/gm)].map(m=>[m[1],m[2]]);
+ assert.deepEqual(cases.map(c=>c[1]).sort(),titles.sort());
+ assert.equal(new Set(cases.map(c=>c[0])).size,titles.length);
+ for(const [phase] of cases)assert.ok(j.strategy.matrix.phase.includes('"'+phase+'"'));
+ assert.ok(!j.strategy.matrix.phase.includes('"ui-teacher-academic-polish.spec.ts"'));
+ assert.ok(script.includes('--grep "$title$"'));
+ assert.equal(j["timeout-minutes"],5);
+});
+test("all browser runners pin the supported LTS rather than a moving image",()=>{
+ for(const path of [".github/workflows/communication-playwright-audit.yml",".github/workflows/final-parent-changed-checks.yml",".github/workflows/final-parent-native-smoke.yml",".github/workflows/final-parent-release-acceptance.yml",".github/workflows/native-reference-parity.yml",".github/workflows/performance-regression.yml",".github/workflows/prelaunch-checks.yml",".github/workflows/ui-remediation-checks.yml" ]){
+  const workflow=parse(readFileSync(path,"utf8"));
+  for(const [name,j] of Object.entries(workflow.jobs)){
+   if(j.steps?.some(s=>s.run?.includes("install-browser.sh")))assert.equal(j["runs-on"],"ubuntu-24.04",path+":"+name);
+  }
+ }
+});
+
+ test("role page shards select every original scenario exactly once",()=>{
+ const j=performance.jobs["performance-integration"];
+ const script=j.steps.find(s=>s.name==="Measure protected APIs and mobile navigation").run;
+ const source=readFileSync("qa/web/role-pages.spec.ts","utf8");
+ const titles=[...source.matchAll(/^test\("([^"]+)",/gm)].map(m=>m[1]);
+ for(const row of source.matchAll(/\{ locale: "(ar|de)", dir: "(?:rtl|ltr)", width: (\d+), principal: "([^"]+)"/g))titles.push(row[1]+" "+row[2]+"px "+row[3]+" can sign in and reach the correct school home");
+ for(const locale of ["ar","de"])titles.push(locale+" isolated install page exposes standalone metadata and does not advertise an unconfigured APK");
+ const cases=[...script.matchAll(/^\s+(role-[\w-]+)\) pattern="([^"]+)" ;;/gm)];
+ assert.equal(titles.length,9);
+ assert.equal(cases.length,6);
+ assert.equal(new Set(cases.map(m=>m[1])).size,cases.length);
+ for(const title of titles)assert.equal(cases.filter(m=>new RegExp(m[2]).test(title)).length,1,title);
+ for(const m of cases){assert.ok(titles.some(title=>new RegExp(m[2]).test(title)));assert.ok(j.strategy.matrix.phase.includes('"'+m[1]+'"'));}
+ assert.ok(!j.strategy.matrix.phase.includes('"role-pages.spec.ts"'));
+ assert.ok(script.includes('role-pages.spec.ts --grep "$pattern"'));
+});
+
+test("browser dependency preparation keeps the pinned Playwright install and official Ubuntu sources",()=>{
+ const script=readFileSync("qa/readiness/install-browser.sh","utf8");
+ assert.ok(script.includes('RUNNER_ENVIRONMENT:-}'));
+ assert.ok(script.includes('github-hosted'));
+ assert.ok(script.includes('hosts == {"packages.microsoft.com"}'));
+ assert.ok(script.includes('pnpm exec playwright install --with-deps "$@"'));
+ assert.doesNotMatch(script,/allow-unauthenticated|AllowInsecureRepositories|trusted=yes/);
+ for(const job of Object.values(performance.jobs)){
+  const harness=job.steps?.find(s=>s.run?.includes("rm -rf comparison-harness"));
+  if(harness)assert.ok(harness.run.includes("cp comparison-harness/qa/readiness/install-browser.sh qa/readiness/install-browser.sh"));
+ }
+});
+
+test("browser and disposable provider setup overlap without ignoring either status",()=>{
+ for(const [job,expected] of [
+  [performance.jobs["performance-integration"],"matrix.phase != 'api'"],
+  [performance.jobs["admin-workflow-integration"],undefined],
+  [performance.jobs["readiness-production-comparison"],undefined],
+  [native.jobs["populated-acceptance"],"${{ !startsWith(matrix.phase, 'comm-') }}"],
+ ]){
+   const step=job.steps.find(s=>s.run?.includes("qa/start-stack.ps1 &"));
+   assert.ok(step);
+   assert.equal(step.if,expected);
+   assert.match(step.run,/set -euo pipefail/);
+   assert.match(step.run,/stack_pid=\$!/);
+   assert.ok(step.run.indexOf("qa/start-stack.ps1 &")<step.run.indexOf("install-browser.sh"));
+   assert.ok(step.run.lastIndexOf('wait "$stack_pid"')>step.run.lastIndexOf("install-browser.sh"));
+   assert.match(step.run,/trap - EXIT/);
+ }
+});
+
+test("browser setup routes known slow Azure mirror through official Ubuntu archive",()=>{
+ const script=readFileSync("qa/readiness/install-browser.sh","utf8");
+ assert.match(script,/\/etc\/apt\/apt-mirrors.txt/);
+ assert.match(script,/https:\/\/archive\.ubuntu\.com\/ubuntu/);
+ // Exercise the actual Python substitution against synthetic APT mirror
+ // lines, including priority metadata, without touching host configuration.
+ const line=script.split("\n").find(line=>line.trimStart().startsWith("updated=re.sub("));
+ assert.ok(line);
+ const sample="http://azure.archive.ubuntu.com/ubuntu/\n  https://azure.archive.ubuntu.com/ubuntu priority:1\nhttps://security.ubuntu.com/ubuntu\n# http://azure.archive.ubuntu.com/ubuntu\nhttp://azure.archive.ubuntu.com/ubuntu-other\n";
+ const expected="https://archive.ubuntu.com/ubuntu\n  https://archive.ubuntu.com/ubuntu priority:1\nhttps://security.ubuntu.com/ubuntu\n# http://azure.archive.ubuntu.com/ubuntu\nhttp://azure.archive.ubuntu.com/ubuntu-other\n";
+ const result=spawnSync("python3",["-c","import re,sys\noriginal=sys.stdin.read()\n"+line.trim()+"\nsys.stdout.write(updated)"],{input:sample,encoding:"utf8"});
+ assert.equal(result.status,0,result.stderr);
+ assert.equal(result.stdout,expected);
+ const repeat=spawnSync("python3",["-c","import re,sys\noriginal=sys.stdin.read()\n"+line.trim()+"\nsys.stdout.write(updated)"],{input:expected,encoding:"utf8"});
+ assert.equal(repeat.status,0,repeat.stderr);
+ assert.equal(repeat.stdout,expected);
+ assert.match(script,/pnpm exec playwright install --with-deps/);
+ assert.doesNotMatch(script,/allow-unauthenticated|AllowInsecureRepositories|trusted=yes/);
+});
+
+test("offline reconciliation and installed service worker have independent browser contracts",()=>{
+ const source=readFileSync("qa/web/attendance-offline.spec.ts","utf8");
+ assert.match(source,/test\.describe\("live attendance reconciliation",/);
+ assert.match(source,/test\.use\(\{serviceWorkers:"block"\}\)/);
+ assert.match(source,/waitForEvent\("requestfailed",[^;\n]+timeout:15_000/);
+ assert.match(source,/installed service worker separates Home/);
+ assert.match(source,/navigator\.serviceWorker\.controller/);
+});
+test("academic guardian documents use explicit Arabic preference and warmed dev routes",()=>{
+ const source=readFileSync("qa/web/ui-teacher-academic-polish.spec.ts","utf8");
+ assert.match(source,/name:"madrasty-ui-locale",value:"ar"/);
+ assert.match(source,/await page\.close\(\);\n    await context\.addCookies/);
+ assert.match(source,/if\(!performanceProduction\)await warmGuardianAcademicRoute/);
 });

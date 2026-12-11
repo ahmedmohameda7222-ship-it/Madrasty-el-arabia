@@ -9,8 +9,8 @@ export function assessLatency(samples, budgetMs, failures=0){
 
 // A passing process alone does not establish repeated functional acceptance.
 // Check the actual Playwright JSON results, including skipped and retried tests.
-export function assessJourneyReport(report){
-  const required=20;
+export function assessJourneyReport(report,required=20){
+  if(![5,20].includes(required))throw new TypeError('Expected five shard or twenty full repetitions');
   const specs=suites=>Array.isArray(suites)?suites.flatMap(suite=>[
     ...(Array.isArray(suite.specs)?suite.specs:[]),...specs(suite.suites)
   ]):[];

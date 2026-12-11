@@ -12,7 +12,7 @@ concurrency:
 jobs:
   performance-regression:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,12 +42,18 @@ jobs:
           path: qa-artifacts/readiness/
           if-no-files-found: error
   performance-integration:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
+        phase: ${{ fromJSON(format('["api","perf-admin","perf-teacher","perf-guardian","ui-sign-in-errors.spec.ts","ui-navigation-probe.spec.ts","ui-navigation-pending.spec.ts","ui-work-queues-ready.spec.ts","ui-more-back.spec.ts","ui-admin-oversight.spec.ts","role-signin","role-desktop","role-first-run","role-install","role-switch","role-promoted","admin-mfa.spec.ts","attendance-offline.spec.ts"{0}{1}]', (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'ci/five-minute-test-shards')) && ',"ui-guardian-learning-polish.spec.ts","ui-parent-teacher-polish.spec.ts","teacher-academic-roster","teacher-academic-picker","teacher-academic-offering","teacher-academic-exam","teacher-academic-editors","ui-teacher-attendance-polish.spec.ts","ui-guardian-children.spec.ts","ui-guardian-native-home.spec.ts","ui-academic-empty.spec.ts"' || '', (github.event_name == 'pull_request' && (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'ci/five-minute-test-shards')))) && ',"ui-notification-reliability.spec.ts"' || '')) }}
+        exclude:
+          - browser: webkit
+            phase: admin-mfa.spec.ts
+          - browser: webkit
+            phase: attendance-offline.spec.ts
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -66,36 +72,65 @@ jobs:
       - run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
-      - run: pwsh -NoProfile -File qa/start-stack.ps1
-      - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      - if: matrix.phase == 'api'
+        run: pwsh -NoProfile -File qa/start-stack.ps1
+      - if: matrix.phase != 'api'
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/start-stack.ps1 &
+          stack_pid=$!
+          trap 'kill "$stack_pid" 2>/dev/null || true' EXIT
+          bash qa/readiness/install-browser.sh ${{ matrix.browser }}
+          wait "$stack_pid"
+          trap - EXIT
       - name: Measure protected APIs and mobile navigation
         shell: bash
+        env:
+          QA_BROWSER_PHASE: ${{ matrix.phase }}
+          QA_BROWSER_PROJECT: ${{ matrix.browser }}
         run: |
           set -euo pipefail
           export QA_SCREENSHOTS_ONLY=1
+          export POLISH_CAPTURE_STAGE=after
           source qa/readiness/browser-dev-server.sh
           trap 'qa_browser_stop_server || true' EXIT
           qa_browser_start_server "$RUNNER_TEMP/madrasty-performance.log"
-          QA_LAUNCH_ORIGIN=http://127.0.0.1:4300 node --test qa/identity/launch-http.test.mjs
-          pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/performance/api-baseline.test.ts
-          suite_status=0
-          pnpm qa:web --project=${{ matrix.browser }} --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/core" ui-sign-in-errors.spec.ts ui-performance.spec.ts ui-navigation-probe.spec.ts ui-navigation-pending.spec.ts ui-work-queues-ready.spec.ts ui-more-back.spec.ts ui-admin-oversight.spec.ts role-pages.spec.ts || suite_status=1
-          if [[ "${{ matrix.browser }}" == "chromium" ]]; then
-            pnpm qa:web --project=chromium --timeout=120000 --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/offline-and-mfa" admin-mfa.spec.ts attendance-offline.spec.ts || suite_status=1
-          fi
-          if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management'))) }}" == "true" ]]; then
-            if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows' }}" == "true" ]]; then
-              qa_browser_restart_server
-            fi
-            POLISH_CAPTURE_STAGE=after pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/expanded" ui-guardian-learning-polish.spec.ts ui-parent-teacher-polish.spec.ts ui-teacher-academic-polish.spec.ts ui-teacher-attendance-polish.spec.ts ui-guardian-children.spec.ts ui-guardian-native-home.spec.ts ui-academic-empty.spec.ts || suite_status=1
-          fi
-          if [[ "${{ github.event_name == 'pull_request' && (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows')) }}" == "true" ]]; then
-            if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows' }}" == "true" ]]; then
-              qa_browser_restart_server
-            fi
-            pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/notifications" ui-notification-reliability.spec.ts || suite_status=1
-          fi
-          exit "$suite_status"
+          case "$QA_BROWSER_PHASE" in
+            api)
+              QA_LAUNCH_ORIGIN=http://127.0.0.1:4300 node --test qa/identity/launch-http.test.mjs
+              pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/performance/api-baseline.test.ts
+              ;;
+            perf-admin|perf-teacher|perf-guardian)
+              pnpm qa:web --project="$QA_BROWSER_PROJECT" --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/$QA_BROWSER_PHASE" ui-performance.spec.ts --grep "record mobile navigation timings: ${QA_BROWSER_PHASE#perf-}$"
+              ;;
+            role-*)
+              case "$QA_BROWSER_PHASE" in
+                role-signin) pattern="can sign in and reach the correct school home$" ;;
+                role-desktop) pattern="the desktop administrator can reach calendar and finances from the administration navigation$" ;;
+                role-first-run) pattern="first-run administration exposes school setup and keeps the route while switching language$" ;;
+                role-install) pattern="isolated install page exposes standalone metadata and does not advertise an unconfigured APK$" ;;
+                role-switch) pattern="role switch cancellation preserves the current session; confirmation switches to the authorized role$" ;;
+                role-promoted) pattern="promoted teacher uses five tabs and returns to the teaching tools$" ;;
+                *) exit 1 ;;
+              esac
+              pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/$QA_BROWSER_PHASE" role-pages.spec.ts --grep "$pattern"
+              ;;
+            teacher-academic-*)
+              case "$QA_BROWSER_PHASE" in
+                teacher-academic-roster) title="Teacher can open a homework roster and save zero without grading the second pupil" ;;
+                teacher-academic-picker) title="Teacher iPhone homework and grading show one operable class picker" ;;
+                teacher-academic-offering) title="Teacher offering selectors show the selected context at 320px" ;;
+                teacher-academic-exam) title="Teacher exam editing and reviewed publication remain separate from Parent result visibility" ;;
+                teacher-academic-editors) title="Teacher homework and evaluation editors keep saved content and explicit publish confirmation" ;;
+                *) exit 1 ;;
+              esac
+              pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/$QA_BROWSER_PHASE" ui-teacher-academic-polish.spec.ts --grep "$title$"
+              ;;
+            *.spec.ts)
+              pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/$QA_BROWSER_PHASE" "$QA_BROWSER_PHASE"
+              ;;
+            *) echo "Invalid browser test phase: $QA_BROWSER_PHASE" >&2; exit 1 ;;
+          esac
       - name: Print browser/server failure diagnostics
         if: failure()
         shell: bash
@@ -106,7 +141,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: performance-evidence-${{ matrix.browser }}
+          name: performance-evidence-${{ matrix.browser }}-${{ matrix.phase }}
           path: |
             qa-artifacts/performance/
             qa-artifacts/notification-reliability/
@@ -117,13 +152,14 @@ jobs:
   admin-workflow-integration:
     # Run the complete unified-role mutation journeys on a compiled HTTPS app.
     # Keep the independent development navigation/performance gates unchanged.
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
+        spec: ${{ fromJSON(format('["ui-admin-family-finance.spec.ts","ui-admin-shared-contact.spec.ts","ui-delegated-admin.spec.ts"{0}]', (github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards') && ',"ui-unified-roles.spec.ts","ui-contact-refresh.spec.ts","ui-guardian-children.spec.ts","ui-communication-chat.spec.ts","ui-account-profile.spec.ts","ui-parent-teacher-polish.spec.ts"' || '')) }}
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -142,31 +178,40 @@ jobs:
       - run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
-      - run: pwsh -NoProfile -File qa/start-stack.ps1
-      - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
-      - name: Install local certificate tooling for compiled browser acceptance
-        if: ${{ github.head_ref == 'fix/unified-roles-contact-settings' }}
+      - name: Prepare disposable database and selected browser concurrently
         run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/start-stack.ps1 &
+          stack_pid=$!
+          trap 'kill "$stack_pid" 2>/dev/null || true' EXIT
+          bash qa/readiness/install-browser.sh ${{ matrix.browser }}
+          wait "$stack_pid"
+          trap - EXIT
+      - name: Install local certificate tooling for compiled browser acceptance
+        if: ${{ github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards' }}
+        run: |
+          bash qa/readiness/install-browser.sh --prepare-only
           sudo apt-get update
           sudo apt-get install -y libnss3-tools
       - name: Verify all admin and unified roles journeys on compiled app
-        if: ${{ github.head_ref == 'fix/unified-roles-contact-settings' }}
+        if: ${{ github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards' }}
         env:
           QA_UNIFIED_ROLES_ACCEPTANCE: "1"
           QA_ACCEPTANCE_BROWSER: ${{ matrix.browser }}
+          QA_ACCEPTANCE_SPEC: ${{ matrix.spec }}
         run: node qa/performance/run-production.mjs
       - name: Verify admin workflows on a fresh isolated fixture server
-        if: ${{ github.head_ref != 'fix/unified-roles-contact-settings' }}
+        if: ${{ !(github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards') }}
         shell: bash
+        env:
+          QA_ACCEPTANCE_SPEC: ${{ matrix.spec }}
         run: |
           set -euo pipefail
           QA_SCREENSHOTS_ONLY=1 pwsh -NoProfile -File qa/local.ps1 -Serve > "$RUNNER_TEMP/madrasty-admin-workflows.log" 2>&1 &
           web_pid=$!
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
-          suite_status=0
-          pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/admin-workflows" ui-admin-family-finance.spec.ts ui-admin-shared-contact.spec.ts ui-delegated-admin.spec.ts || suite_status=1
-          exit "$suite_status"
+          pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/admin-workflows" "$QA_ACCEPTANCE_SPEC"
       - name: Print isolated browser/server failure diagnostics
         if: failure()
         shell: bash
@@ -176,7 +221,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: admin-workflow-evidence-${{ matrix.browser }}
+          name: admin-workflow-evidence-${{ matrix.browser }}-${{ matrix.spec }}
           path: |
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/admin-workflows/**/trace.zip
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/admin-workflows/**/*.png
@@ -186,7 +231,11 @@ jobs:
           if-no-files-found: warn
   domain-regression:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [contracts, school, policy, academics, communication, finance, dispatch]
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -208,23 +257,24 @@ jobs:
       - run: pwsh -NoProfile -File qa/start-stack.ps1
       - name: Verify domain authorization and behavior against isolated QA
         shell: bash
+        env:
+          QA_DOMAIN_SUITE: ${{ matrix.suite }}
         run: |
           set -euo pipefail
           source qa/readiness/browser-dev-server.sh
           trap 'qa_browser_stop_server || true' EXIT
           qa_browser_start_server "$RUNNER_TEMP/madrasty-performance-domain.log"
-          suite_status=0
-          for suite in contracts school policy academics communication finance; do
-            if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows' }}" == "true" && ( "$suite" == "communication" || "$suite" == "finance" ) ]]; then
-              qa_browser_restart_server
-            fi
-            pnpm "qa:$suite" || suite_status=1
-          done
-          if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows' }}" == "true" ]]; then
-            qa_browser_restart_server
-          fi
-          pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/ops/dispatch.test.ts || suite_status=1
-          exit "$suite_status"
+          # Each suite starts with its own disposable provider and seeded identities.
+          pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-name-pattern="unconfigured school" qa/contracts/fixtures.test.ts
+          case "$QA_DOMAIN_SUITE" in
+            contracts|school|policy|academics|communication|finance)
+              pnpm "qa:$QA_DOMAIN_SUITE"
+              ;;
+            dispatch)
+              pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/ops/dispatch.test.ts
+              ;;
+            *) echo "Invalid domain suite" >&2; exit 1 ;;
+          esac
       - name: Print domain server failure diagnostics
         if: failure()
         shell: bash
@@ -237,7 +287,7 @@ jobs:
     # Separate clean hosted runner; never touch a linked database or provider.
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows')) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 5
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -266,7 +316,7 @@ jobs:
     # Separate clean hosted runner; never touch a linked database or provider.
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 5
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -294,12 +344,13 @@ jobs:
   readiness-comparison:
     # Only the owner-authorized readiness initiative needs this extra paired run.
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
         revision: [baseline, candidate]
+        phase: [api-admin, api-teacher, api-guardian, normal-admin, normal-teacher, normal-guardian, throttled-admin, throttled-teacher, throttled-guardian]
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -317,11 +368,14 @@ jobs:
           echo "QA_PERFORMANCE_HARNESS_SHA=$(git -C comparison-harness rev-parse HEAD)" >> "$GITHUB_ENV"
           cp comparison-harness/qa/web/ui-performance.spec.ts qa/web/ui-performance.spec.ts
           cp comparison-harness/qa/performance/navigation-probe.mjs qa/performance/navigation-probe.mjs
+          cp comparison-harness/qa/performance/production-shards.mjs qa/performance/production-shards.mjs
+          cp comparison-harness/qa/performance/acceptance-budget.mjs qa/performance/acceptance-budget.mjs
           cp comparison-harness/qa/performance/api-baseline.test.ts qa/performance/api-baseline.test.ts
           cp comparison-harness/qa/support/target.ts qa/support/target.ts
           cp comparison-harness/qa/start-stack.ps1 qa/start-stack.ps1
           mkdir -p qa/readiness
           cp comparison-harness/qa/readiness/runner-ports.mjs qa/readiness/runner-ports.mjs
+          cp comparison-harness/qa/readiness/install-browser.sh qa/readiness/install-browser.sh
           rm -rf comparison-harness
           echo "Target application SHA: $(git rev-parse HEAD)"
       - uses: actions/setup-node@v4
@@ -337,9 +391,11 @@ jobs:
       - run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps chromium
+          bash qa/readiness/install-browser.sh chromium
       - run: pwsh -NoProfile -File qa/start-stack.ps1
       - name: Collect paired API and navigation timings
+        env:
+          QA_COMPARISON_PHASE: ${{ matrix.phase }}
         shell: bash
         run: |
           set -euo pipefail
@@ -347,15 +403,17 @@ jobs:
           web_pid=$!
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
-          pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/performance/api-baseline.test.ts
           export QA_PERFORMANCE_BASELINE="${{ matrix.revision == 'baseline' && '1' || '0' }}"
-          QA_PERFORMANCE_NETWORK=normal pnpm qa:web --project=chromium ui-performance.spec.ts
-          QA_PERFORMANCE_NETWORK=throttled pnpm qa:web --project=chromium ui-performance.spec.ts
+          case "$QA_COMPARISON_PHASE" in
+            api-*) QA_PERFORMANCE_API_PERSONA="${QA_COMPARISON_PHASE#api-}" pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/performance/api-baseline.test.ts ;;
+            normal-*|throttled-*) QA_PERFORMANCE_NETWORK="${QA_COMPARISON_PHASE%-*}" pnpm qa:web --project=chromium ui-performance.spec.ts --grep "record mobile navigation timings: ${QA_COMPARISON_PHASE#*-}$" ;;
+            *) exit 1 ;;
+          esac
       - name: Preserve paired measurements and failure evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: readiness-comparison-${{ matrix.revision }}
+          name: readiness-comparison-${{ matrix.revision }}-${{ matrix.phase }}
           path: |
             qa-artifacts/performance/
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/**/error-context.md
@@ -363,13 +421,195 @@ jobs:
 
   readiness-role-routes:
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 50
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
-        # The two-child traversal needs a fresh fixture server and browser runner.
-        batch: [primary, delegated, teachers, guardians, guardian-two-children]
+        include:
+          - id: "admin-admin-ar-0"
+            case: "admin:admin:ar"
+            shard: "0"
+          - id: "admin-admin-ar-1"
+            case: "admin:admin:ar"
+            shard: "1"
+          - id: "admin-admin-ar-2"
+            case: "admin:admin:ar"
+            shard: "2"
+          - id: "admin-admin-ar-3"
+            case: "admin:admin:ar"
+            shard: "3"
+          - id: "teacher-teacher-de-0"
+            case: "teacher:teacher:de"
+            shard: "0"
+          - id: "teacher-teacher-de-1"
+            case: "teacher:teacher:de"
+            shard: "1"
+          - id: "teacher-teacher-de-2"
+            case: "teacher:teacher:de"
+            shard: "2"
+          - id: "teacher-teacher-de-3"
+            case: "teacher:teacher:de"
+            shard: "3"
+          - id: "guardian-ar-guardian-de-0"
+            case: "guardian-ar:guardian:de"
+            shard: "0"
+          - id: "guardian-ar-guardian-de-1"
+            case: "guardian-ar:guardian:de"
+            shard: "1"
+          - id: "guardian-ar-guardian-de-2"
+            case: "guardian-ar:guardian:de"
+            shard: "2"
+          - id: "guardian-ar-guardian-de-3"
+            case: "guardian-ar:guardian:de"
+            shard: "3"
+          - id: "guardian-ar-guardian-de-4"
+            case: "guardian-ar:guardian:de"
+            shard: "4"
+          - id: "guardian-ar-guardian-de-5"
+            case: "guardian-ar:guardian:de"
+            shard: "5"
+          - id: "admin-two-admin-de-0"
+            case: "admin-two:admin:de"
+            shard: "0"
+          - id: "admin-two-admin-de-1"
+            case: "admin-two:admin:de"
+            shard: "1"
+          - id: "admin-two-admin-de-2"
+            case: "admin-two:admin:de"
+            shard: "2"
+          - id: "admin-two-admin-de-3"
+            case: "admin-two:admin:de"
+            shard: "3"
+          - id: "office-admin-de-0"
+            case: "office:admin:de"
+            shard: "0"
+          - id: "office-admin-de-1"
+            case: "office:admin:de"
+            shard: "1"
+          - id: "office-admin-de-2"
+            case: "office:admin:de"
+            shard: "2"
+          - id: "office-admin-de-3"
+            case: "office:admin:de"
+            shard: "3"
+          - id: "finance-admin-de-0"
+            case: "finance:admin:de"
+            shard: "0"
+          - id: "finance-admin-de-1"
+            case: "finance:admin:de"
+            shard: "1"
+          - id: "finance-admin-de-2"
+            case: "finance:admin:de"
+            shard: "2"
+          - id: "finance-admin-de-3"
+            case: "finance:admin:de"
+            shard: "3"
+          - id: "supervisor-admin-de-0"
+            case: "supervisor:admin:de"
+            shard: "0"
+          - id: "supervisor-admin-de-1"
+            case: "supervisor:admin:de"
+            shard: "1"
+          - id: "supervisor-admin-de-2"
+            case: "supervisor:admin:de"
+            shard: "2"
+          - id: "supervisor-admin-de-3"
+            case: "supervisor:admin:de"
+            shard: "3"
+          - id: "teacher-other-teacher-de-0"
+            case: "teacher-other:teacher:de"
+            shard: "0"
+          - id: "teacher-other-teacher-de-1"
+            case: "teacher-other:teacher:de"
+            shard: "1"
+          - id: "teacher-other-teacher-de-2"
+            case: "teacher-other:teacher:de"
+            shard: "2"
+          - id: "teacher-other-teacher-de-3"
+            case: "teacher-other:teacher:de"
+            shard: "3"
+          - id: "substitute-teacher-ar-0"
+            case: "substitute:teacher:ar"
+            shard: "0"
+          - id: "substitute-teacher-ar-1"
+            case: "substitute:teacher:ar"
+            shard: "1"
+          - id: "substitute-teacher-ar-2"
+            case: "substitute:teacher:ar"
+            shard: "2"
+          - id: "substitute-teacher-ar-3"
+            case: "substitute:teacher:ar"
+            shard: "3"
+          - id: "dual-role-teacher-de-0"
+            case: "dual-role:teacher:de"
+            shard: "0"
+          - id: "dual-role-teacher-de-1"
+            case: "dual-role:teacher:de"
+            shard: "1"
+          - id: "dual-role-teacher-de-2"
+            case: "dual-role:teacher:de"
+            shard: "2"
+          - id: "dual-role-teacher-de-3"
+            case: "dual-role:teacher:de"
+            shard: "3"
+          - id: "guardian-de-guardian-de-0"
+            case: "guardian-de:guardian:de"
+            shard: "0"
+          - id: "guardian-de-guardian-de-1"
+            case: "guardian-de:guardian:de"
+            shard: "1"
+          - id: "guardian-de-guardian-de-2"
+            case: "guardian-de:guardian:de"
+            shard: "2"
+          - id: "guardian-de-guardian-de-3"
+            case: "guardian-de:guardian:de"
+            shard: "3"
+          - id: "guardian-de-guardian-de-4"
+            case: "guardian-de:guardian:de"
+            shard: "4"
+          - id: "guardian-de-guardian-de-5"
+            case: "guardian-de:guardian:de"
+            shard: "5"
+          - id: "guardian-other-guardian-ar-0"
+            case: "guardian-other:guardian:ar"
+            shard: "0"
+          - id: "guardian-other-guardian-ar-1"
+            case: "guardian-other:guardian:ar"
+            shard: "1"
+          - id: "guardian-other-guardian-ar-2"
+            case: "guardian-other:guardian:ar"
+            shard: "2"
+          - id: "guardian-other-guardian-ar-3"
+            case: "guardian-other:guardian:ar"
+            shard: "3"
+          - id: "guardian-other-guardian-ar-4"
+            case: "guardian-other:guardian:ar"
+            shard: "4"
+          - id: "guardian-other-guardian-ar-5"
+            case: "guardian-other:guardian:ar"
+            shard: "5"
+          - id: "dual-role-guardian-de-0"
+            case: "dual-role:guardian:de"
+            shard: "0"
+          - id: "dual-role-guardian-de-1"
+            case: "dual-role:guardian:de"
+            shard: "1"
+          - id: "dual-role-guardian-de-2"
+            case: "dual-role:guardian:de"
+            shard: "2"
+          - id: "dual-role-guardian-de-3"
+            case: "dual-role:guardian:de"
+            shard: "3"
+          - id: "dual-role-guardian-de-4"
+            case: "dual-role:guardian:de"
+            shard: "4"
+          - id: "dual-role-guardian-de-5"
+            case: "dual-role:guardian:de"
+            shard: "5"
+          - id: "delegated-extra"
+            case: "delegated-extra"
+            shard: ""
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -389,10 +629,11 @@ jobs:
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
       - run: pwsh -NoProfile -File qa/start-stack.ps1
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: bash qa/readiness/install-browser.sh chromium
       - name: Observe actual role-visible routes against disposable school
         env:
-          QA_ROUTE_AUDIT_BATCH: ${{ matrix.batch }}
+          QA_ROUTE_AUDIT_CASE: ${{ matrix.case }}
+          QA_ROUTE_AUDIT_SHARD: ${{ matrix.shard }}
         shell: bash
         run: |
           set -euo pipefail
@@ -400,9 +641,10 @@ jobs:
           web_pid=$!
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
-          pnpm qa:web --project=chromium ui-readiness-routes.spec.ts
-          if [[ "$QA_ROUTE_AUDIT_BATCH" == delegated ]]; then
+          if [[ "$QA_ROUTE_AUDIT_CASE" == delegated-extra ]]; then
             pnpm qa:web --project=chromium ui-delegated-admin.spec.ts
+          else
+            pnpm qa:web --project=chromium ui-readiness-routes.spec.ts
           fi
       - name: Export observed action matrix without inferring acceptance
         if: always()
@@ -414,7 +656,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: readiness-role-routes-${{ matrix.batch }}
+          name: readiness-role-routes-${{ matrix.id }}
           path: |
             qa-artifacts/readiness/routes-*.json
             qa-artifacts/readiness/observed-actions.tsv
@@ -423,7 +665,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: readiness-role-route-errors-${{ matrix.batch }}
+          name: readiness-role-route-errors-${{ matrix.id }}
           path: ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/**/error-context.md
           if-no-files-found: warn
 
@@ -445,7 +687,9 @@ jobs:
           path: qa-artifacts/readiness
           merge-multiple: true
       - name: Require all distinct principal observations at exact HEAD
-        run: node qa/readiness/observed-audit.mjs qa-artifacts/readiness "$(git rev-parse HEAD)" --require-all
+        run: |
+          node qa/readiness/observed-audit.mjs qa-artifacts/readiness "$(git rev-parse HEAD)" --require-all --require-shards
+          test "${{ needs.readiness-role-routes.result }}" = success
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -456,8 +700,12 @@ jobs:
   notification-production:
     # Private disposable hosted-runner stack only; no preview/deployment.
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows')) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -478,18 +726,20 @@ jobs:
         run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps chromium webkit
+          bash qa/readiness/install-browser.sh ${{ matrix.browser }}
+          bash qa/readiness/install-browser.sh --prepare-only
           sudo apt-get update
           sudo apt-get install -y libnss3-tools
       - run: pwsh -NoProfile -File qa/start-stack.ps1
       - name: Verify real compiled notification navigation over trusted HTTPS and database TLS
         env:
           QA_NOTIFICATION_ACCEPTANCE: "1"
+          QA_ACCEPTANCE_BROWSER: ${{ matrix.browser }}
         run: node qa/performance/run-production.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: notification-production-evidence
+          name: notification-production-evidence-${{ matrix.browser }}
           path: |
             qa-artifacts/notification-reliability/
             ${{ runner.temp }}/notification-production/**/trace.zip
@@ -498,13 +748,43 @@ jobs:
 
   readiness-production-comparison:
     # Private disposable hosted-runner stack only; no preview or deployment.
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'feat/admin-family-finance-contact-workflows') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'ci/five-minute-test-shards') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
         revision: [baseline, candidate]
+        slice: ${{ fromJSON((github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'ci/five-minute-test-shards') && '["session","api-admin","api-teacher","api-guardian","nav-chromium-normal-admin-0","nav-chromium-normal-admin-1","nav-chromium-normal-admin-2","nav-chromium-normal-admin-3","nav-chromium-normal-teacher-0","nav-chromium-normal-teacher-1","nav-chromium-normal-teacher-2","nav-chromium-normal-teacher-3","nav-chromium-normal-guardian-0","nav-chromium-normal-guardian-1","nav-chromium-normal-guardian-2","nav-chromium-normal-guardian-3","nav-chromium-throttled-admin-0","nav-chromium-throttled-admin-1","nav-chromium-throttled-admin-2","nav-chromium-throttled-admin-3","nav-chromium-throttled-teacher-0","nav-chromium-throttled-teacher-1","nav-chromium-throttled-teacher-2","nav-chromium-throttled-teacher-3","nav-chromium-throttled-guardian-0","nav-chromium-throttled-guardian-1","nav-chromium-throttled-guardian-2","nav-chromium-throttled-guardian-3","journey-chromium-finance-0","journey-chromium-finance-1","journey-chromium-finance-2","journey-chromium-finance-3","journey-chromium-students-0","journey-chromium-students-1","journey-chromium-students-2","journey-chromium-students-3","journey-chromium-home-0","journey-chromium-home-1","journey-chromium-home-2","journey-chromium-home-3","invariants-chromium","nav-webkit-normal-admin-0","nav-webkit-normal-admin-1","nav-webkit-normal-admin-2","nav-webkit-normal-admin-3","nav-webkit-normal-teacher-0","nav-webkit-normal-teacher-1","nav-webkit-normal-teacher-2","nav-webkit-normal-teacher-3","nav-webkit-normal-guardian-0","nav-webkit-normal-guardian-1","nav-webkit-normal-guardian-2","nav-webkit-normal-guardian-3","journey-webkit-finance-0","journey-webkit-finance-1","journey-webkit-finance-2","journey-webkit-finance-3","journey-webkit-students-0","journey-webkit-students-1","journey-webkit-students-2","journey-webkit-students-3","journey-webkit-home-0","journey-webkit-home-1","journey-webkit-home-2","journey-webkit-home-3","invariants-webkit"]' || (github.head_ref == 'feat/unified-profile-account-management' && '["session","api-admin","api-teacher","api-guardian","standard-chromium-nav-normal-admin","standard-chromium-nav-normal-teacher","standard-chromium-nav-normal-guardian","standard-chromium-nav-throttled-admin","standard-chromium-nav-throttled-teacher","standard-chromium-nav-throttled-guardian","standard-chromium-pending","standard-chromium-more","standard-chromium-family","standard-chromium-guardian","standard-chromium-profile","standard-chromium-admin","standard-webkit-pending","standard-webkit-more","standard-webkit-family","standard-webkit-guardian","standard-webkit-profile","standard-webkit-admin"]' || '["session","api-admin","api-teacher","api-guardian","standard-chromium-nav-normal-admin","standard-chromium-nav-normal-teacher","standard-chromium-nav-normal-guardian","standard-chromium-nav-throttled-admin","standard-chromium-nav-throttled-teacher","standard-chromium-nav-throttled-guardian","standard-chromium-pending","standard-chromium-more","standard-chromium-family","standard-chromium-guardian","standard-webkit-pending","standard-webkit-more","standard-webkit-family","standard-webkit-guardian"]')) }}
+        exclude:
+          - revision: baseline
+            slice: invariants-chromium
+          - revision: baseline
+            slice: invariants-webkit
+          - revision: baseline
+            slice: standard-chromium-pending
+          - revision: baseline
+            slice: standard-chromium-more
+          - revision: baseline
+            slice: standard-chromium-family
+          - revision: baseline
+            slice: standard-chromium-guardian
+          - revision: baseline
+            slice: standard-webkit-pending
+          - revision: baseline
+            slice: standard-webkit-more
+          - revision: baseline
+            slice: standard-webkit-family
+          - revision: baseline
+            slice: standard-webkit-guardian
+          - revision: baseline
+            slice: standard-chromium-profile
+          - revision: baseline
+            slice: standard-chromium-admin
+          - revision: baseline
+            slice: standard-webkit-profile
+          - revision: baseline
+            slice: standard-webkit-admin
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -525,12 +805,13 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_APP_SHA"
           test "$(git -C comparison-harness rev-parse HEAD)" = "$EXPECTED_HARNESS_SHA"
           echo "QA_PERFORMANCE_HARNESS_SHA=$(git -C comparison-harness rev-parse HEAD)" >> "$GITHUB_ENV"
-          for file in qa/performance/production-bindings.mjs qa/performance/production-transport.mjs qa/performance/run-production.mjs qa/performance/api-baseline.test.ts qa/performance/acceptance-budget.mjs qa/performance/navigation-probe.mjs qa/web/ui-performance.spec.ts qa/web/ui-production-session.spec.ts qa/web/ui-navigation-pending.spec.ts qa/web/ui-more-back.spec.ts qa/web/ui-family-management.spec.ts qa/web/ui-guardian-native-home.spec.ts qa/web/ui-guardian-children.spec.ts qa/web/ui-pr43-performance.spec.ts qa/support/target.ts qa/fixtures/school.ts qa/playwright.config.ts; do
+          for file in qa/performance/production-bindings.mjs qa/performance/production-transport.mjs qa/performance/run-production.mjs qa/performance/api-baseline.test.ts qa/performance/acceptance-budget.mjs qa/performance/production-shards.mjs qa/performance/navigation-probe.mjs qa/web/ui-performance.spec.ts qa/web/ui-production-session.spec.ts qa/web/ui-navigation-pending.spec.ts qa/web/ui-more-back.spec.ts qa/web/ui-family-management.spec.ts qa/web/ui-guardian-native-home.spec.ts qa/web/ui-guardian-children.spec.ts qa/web/ui-pr43-performance.spec.ts qa/web/ui-account-profile.spec.ts qa/web/ui-admin-oversight.spec.ts qa/web/ui-work-queues-ready.spec.ts qa/support/target.ts qa/fixtures/school.ts qa/playwright.config.ts; do
             cp "comparison-harness/$file" "$file"
           done
           cp comparison-harness/qa/start-stack.ps1 qa/start-stack.ps1
           mkdir -p qa/readiness
           cp comparison-harness/qa/readiness/runner-ports.mjs qa/readiness/runner-ports.mjs
+          cp comparison-harness/qa/readiness/install-browser.sh qa/readiness/install-browser.sh
           rm -rf comparison-harness
           echo "Target application SHA: $(git rev-parse HEAD)"
       - uses: actions/setup-node@v4
@@ -544,26 +825,84 @@ jobs:
         with:
           version: "2.121.0"
       - name: Install browser and certificate tooling
+        env:
+          QA_PRODUCTION_SLICE: ${{ matrix.slice }}
         run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps chromium webkit
-          sudo apt-get update
-          sudo apt-get install -y libnss3-tools
-      - run: pwsh -NoProfile -File qa/start-stack.ps1
+          # The provider setup and browser/NSS installation are independent.
+          set -euo pipefail
+          pwsh -NoProfile -File qa/start-stack.ps1 &
+          stack_pid=$!
+          trap 'kill "$stack_pid" 2>/dev/null || true' EXIT
+          case "$QA_PRODUCTION_SLICE" in
+            session|*-chromium*) bash qa/readiness/install-browser.sh chromium ;;
+            *-webkit*) bash qa/readiness/install-browser.sh webkit ;;
+            api-*) ;;
+            *) exit 1 ;;
+          esac
+          if ! command -v certutil >/dev/null; then
+            bash qa/readiness/install-browser.sh --prepare-only
+            sudo apt-get update
+            sudo apt-get install -y libnss3-tools
+          fi
+          wait "$stack_pid"
+          trap - EXIT
       - name: Measure real production build over trusted HTTPS and database TLS
         env:
-          QA_PR43_PERFORMANCE: ${{ github.head_ref == 'feat/admin-family-finance-contact-workflows' && '1' || '0' }}
+          QA_PR43_PERFORMANCE: ${{ (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'ci/five-minute-test-shards') && '1' || '0' }}
+          QA_PRODUCTION_SLICE: ${{ matrix.slice }}
           QA_PERFORMANCE_BASELINE: ${{ matrix.revision == 'baseline' && '1' || '0' }}
           QA_UNIFIED_PROFILE_ACCEPTANCE: ${{ github.head_ref == 'feat/unified-profile-account-management' && matrix.revision == 'candidate' && '1' || '0' }}
         run: node qa/performance/run-production.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: readiness-production-comparison-${{ matrix.revision }}
+          name: readiness-production-comparison-${{ matrix.revision }}-${{ matrix.slice }}
           path: |
             qa-artifacts/performance/
             qa-artifacts/family/**/*-import-lifecycle.json
             qa-artifacts/family/**/*-import-failed.png
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/**/error-context.md
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-shard-result-${{ matrix.revision }}-${{ matrix.slice }}
+          path: qa-artifacts/performance/*.json
+          if-no-files-found: error
+
+  production-comparison-completeness:
+    if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'ci/five-minute-test-shards' || github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management') }}
+    needs: readiness-production-comparison
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Require all matrix jobs to pass
+        env:
+          MATRIX_RESULT: ${{ needs.readiness-production-comparison.result }}
+        run: test "$MATRIX_RESULT" = success
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: production-shard-result-*
+          path: ${{ runner.temp }}/production-shards
+      - name: Require complete evidence and original performance budgets
+        env:
+          QA_PR43_PERFORMANCE: ${{ (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'ci/five-minute-test-shards') && '1' || '0' }}
+          QA_UNIFIED_PROFILE_ACCEPTANCE: ${{ github.head_ref == 'feat/unified-profile-account-management' && '1' || '0' }}
+          BASELINE_SHA: ${{ github.head_ref == 'feat/admin-family-finance-contact-workflows' && 'a01c9c0fcf9f5eff879d6c52e51450afadfd621e' || github.event.pull_request.base.sha }}
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node qa/performance/verify-production-shards.mjs "$RUNNER_TEMP/production-shards" "$BASELINE_SHA" "$CANDIDATE_SHA"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-shard-summary
+          path: qa-artifacts/performance/production-shard-summary.json
           if-no-files-found: warn

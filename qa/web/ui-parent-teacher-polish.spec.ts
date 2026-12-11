@@ -85,13 +85,23 @@ test("Parent iPhone nav floats clear of the last action and keeps all tabs opera
 });
 
 
-test("Parent iPhone integrates child scope and uses a contextual back control", async ({ page, context, browserName }) => {
+test("Parent iPhone integrates child scope and uses a contextual back control", async ({ context, browserName }) => {
   const school = schoolFixtures();
   try {
     await school.seed();
     const token = await school.bearer("guardian-de", "guardian");
     await context.addCookies([{ name:performanceProduction?"__Host-madrasty-session":"madrasty-session", value: token, url: localOrigin, httpOnly:true,secure:performanceProduction,sameSite: "Lax" }]);
+    // Home and direct homework entry are separate documents. Dev compilation
+    // must not reload the outgoing Home while the direct entry is navigating.
+    if(!performanceProduction)for(const path of ["/de/school/home","/de/school/more/homework"]){
+      const warm=await context.request.get(localOrigin+path,{maxRedirects:0});
+      expect(warm.status()).toBe(200);
+      await warm.dispose();
+    }
     for (const width of [320, 390, 430]) {
+      {
+      const page=await context.newPage();
+      try{
       await page.setViewportSize({ width, height: 844 });
       await page.goto("/de/school/home");
       const hero = page.locator('.role-hero[data-persona="guardian"]');
@@ -131,6 +141,12 @@ test("Parent iPhone integrates child scope and uses a contextual back control", 
       await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
       await expect.poll(() => hero.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
       await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
+      }finally{await page.close();}
+      }
+      {
+      const page=await context.newPage();
+      try{
+      await page.setViewportSize({width,height:844});
       await page.goto("/de/school/more/homework");
       await expect(page.locator(".guardian-inline-scope bdi").first()).toBeVisible({ timeout: 25_000 });
       await expect(page.locator(".guardian-academic-list :is(.group-list, [data-async-state=empty])")).toBeVisible({ timeout: 25_000 });
@@ -148,6 +164,8 @@ test("Parent iPhone integrates child scope and uses a contextual back control", 
       }
       await back.click();
       await expect(page).toHaveURL(/\/de\/school\/children(?:\?|$)/);
+      }finally{await page.close();}
+      }
     }
   } finally { await school.close(); }
 });

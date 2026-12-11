@@ -1,0 +1,111 @@
+import assert from "node:assert/strict";
+import {test} from "node:test";
+import {readFileSync} from "node:fs";
+import {parse} from "yaml";
+import {nativeJourneys,selectedJourneys,verifyNativeXml,verifyNativeInstrumentation,screenshotMinimums} from "../native/native-shards.mjs";
+const workflow=parse(readFileSync(".github/workflows/native-reference-parity.yml","utf8"));
+const source=readFileSync("apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/AuthenticatedJourneyTest.kt","utf8");
+test("all real native methods have their own job at both original widths",()=>{
+ const job=workflow.jobs["native-authenticated-journeys"];
+ assert.equal(job["timeout-minutes"],5);
+ assert.equal(job.strategy["fail-fast"],false);
+ assert.deepEqual(job.strategy.matrix.width,[320,390]);
+ assert.deepEqual(job.strategy.matrix.journey,nativeJourneys);
+ assert.deepEqual([...source.matchAll(/@Test fun (\w+)\(/g)].map(m=>m[1]).sort(),[...nativeJourneys].sort());
+ assert.equal(new Set(nativeJourneys).size,20);
+ assert.ok(Object.values(screenshotMinimums).reduce((a,b)=>a+b,0)>=85);
+ assert.throws(()=>selectedJourneys("unknown"));
+ assert.deepEqual(selectedJourneys(nativeJourneys[0]),[nativeJourneys[0]]);
+ assert.deepEqual(workflow.jobs["native-authenticated-completeness"].needs,["native-authenticated-journeys","native-private-media"]);
+});
+test("native XML verification refuses missing, extra, failing or skipped methods",()=>{
+ const name=nativeJourneys[0];
+ const xml='<testsuites tests="1" failures="0" errors="0" skipped="0"><testsuite><testcase name="'+name+'" classname="de.madrasty.app.qa.AuthenticatedJourneyTest"/></testsuite></testsuites>';
+ assert.deepEqual(verifyNativeXml(xml,[name]),[name]);
+ for(const bad of [xml.replace('tests="1"','tests="0"'),xml.replace('skipped="0"','skipped="1"'),xml.replace('failures="0"','failures="1"'),xml.replace(name,nativeJourneys[1])])assert.throws(()=>verifyNativeXml(bad,[name]));
+});
+test("real fixtures never enter the saved Gradle cache",()=>{
+ const prep=workflow.jobs["native-compile-cache"];
+ const shards=workflow.jobs["native-authenticated-journeys"];
+ assert.ok(prep.steps.some(s=>s.uses==="actions/cache/save@v4"));
+ assert.ok(prep.steps.some(s=>s.run?.includes("printf '{}'")&&s.run?.includes("native-fixture.json")));
+ assert.ok(shards.steps.some(s=>s.uses==="actions/cache/restore@v4"));
+ assert.ok(!shards.steps.some(s=>s.uses==="actions/cache/save@v4"||s.uses==="actions/cache@v4"));
+});
+
+test("real provider preparation overlaps emulator boot without bypassing test status",()=>{
+ for(const path of [".github/workflows/native-reference-parity.yml",".github/workflows/prelaunch-checks.yml"]){
+   const job=parse(readFileSync(path,"utf8")).jobs["native-authenticated-journeys"];
+   const start=job.steps.findIndex(s=>s.run==="bash qa/native/parallel-auth.sh start");
+   const emulator=job.steps.findIndex(s=>s.uses==="reactivecircus/android-emulator-runner@v2");
+   assert.ok(start>=0&&emulator>start);
+   assert.match(job.steps[emulator].with.script,/parallel-auth\.sh await/);
+ }
+ const shell=readFileSync("qa/native/parallel-auth.sh","utf8");
+ assert.match(shell,/trap finish EXIT/);
+ assert.match(shell,/exit "\$code"/);
+ assert.match(readFileSync("qa/native/run-authenticated.mjs","utf8"),/spawn\("pwsh",\["-NoProfile","-File","qa\/start-stack\.ps1","-NativeAuthHttps"\]/);
+ const runner=readFileSync("qa/native/run-authenticated.mjs","utf8");
+ assert.ok(runner.indexOf('assert.ok(existsSync(emulatorReady)')<runner.indexOf('command("adb",["reverse"'));
+});
+
+test("raw Android instrumentation evidence rejects failed, skipped, missing and wrong methods",()=>{
+ const name=nativeJourneys[0],klass="de.madrasty.app.qa.AuthenticatedJourneyTest";
+ const record=code=>`INSTRUMENTATION_STATUS: class=${klass}\nINSTRUMENTATION_STATUS: test=${name}\nINSTRUMENTATION_STATUS: numtests=1\nINSTRUMENTATION_STATUS_CODE: ${code}\n`;
+ const raw=record(1)+record(0)+"OK (1 test)\nINSTRUMENTATION_CODE: -1\n";
+ assert.deepEqual(verifyNativeXml(verifyNativeInstrumentation(raw,name),[name]),[name]);
+ for(const bad of [raw.replace("STATUS_CODE: 0","STATUS_CODE: -2"),raw.replace("STATUS_CODE: 0","STATUS_CODE: -3"),raw.replace("OK (1 test)","FAILURES!!!"),raw.replace("CODE: -1","CODE: 0"),raw.replace(name,nativeJourneys[1]),record(1)+"INSTRUMENTATION_CODE: -1",raw+record(0),raw.replace("numtests=1","numtests=2")])assert.throws(()=>verifyNativeInstrumentation(bad,name));
+});
+test("native shards assemble before emulator wait and require actual instrument output",()=>{
+ const runner=readFileSync("qa/native/run-authenticated.mjs","utf8");
+ assert.ok(runner.indexOf('":app:assembleDebugAndroidTest"')<runner.indexOf('assert.ok(existsSync(emulatorReady)'));
+ assert.match(runner,/verifyNativeInstrumentation\(raw,selected\[0\]\)/);
+ assert.match(runner,/verifyNativeXml\(xml,selected\)/);
+ assert.match(runner,/connectedDebugAndroidTest/);
+ assert.match(runner,/de\.madrasty\.app\.nativeqa\.test\/androidx\.test\.runner\.AndroidJUnitRunner/);
+});
+
+test("direct authenticated APK assembly is independent of synthetic fixture seeding",()=>{
+ const runner=readFileSync("qa/native/run-authenticated.mjs","utf8");
+ const kotlin=readFileSync("apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/AuthenticatedJourneyTest.kt","utf8");
+ assert.match(runner,/Promise\.allSettled\(\[assemble,seed\]\)/);
+ assert.match(runner,/writeFileSync\(join\(root,"assets\/native-fixture.json"\),"\{\}"\)/);
+ assert.match(runner,/join\(root,"runtime\/assets\/native-fixture.json"\)/);
+ assert.match(runner,/run-as de\.madrasty\.app\.nativeqa/);
+ assert.match(runner,/input:fixtureBytes/);
+ assert.match(runner,/createHash\("sha256"\)/);
+ assert.match(runner,/"-e","fixtureMode","private-file"/);
+ assert.match(kotlin,/context\.filesDir\.resolve\("native-qa-fixture.json"\)/);
+ assert.match(kotlin,/instrumentation.context.assets.open\("native-fixture.json"\)/);
+ assert.match(runner,/rm -f files\/native-qa-fixture.json/);
+});
+
+test("public compile cache is restored for ordinary Android build and exact native shards",()=>{
+ for(const path of [".github/workflows/native-reference-parity.yml",".github/workflows/prelaunch-checks.yml"]){
+   const jobs=parse(readFileSync(path,"utf8")).jobs;
+   const shard=jobs["native-authenticated-journeys"];
+   assert.equal(shard.steps.find(s=>s.id==="native-cache").uses,"actions/cache/restore@v4");
+   assert.match(shard.steps.find(s=>s.run==="bash qa/native/parallel-auth.sh start").env.QA_NATIVE_PUBLIC_CACHE_HIT,/steps.native-cache.outputs.cache-hit/);
+ }
+ assert.equal(workflow.jobs.android.needs,"native-compile-cache");
+ assert.ok(workflow.jobs.android.steps.some(s=>s.uses==="actions/cache/restore@v4"));
+ const runner=readFileSync("qa/native/run-authenticated.mjs","utf8");
+ assert.ok(runner.indexOf('assemble=run("bash"')<runner.indexOf("await providerSetup"));
+ assert.match(runner,/QA_NATIVE_PUBLIC_CACHE_HIT==="true"\?\["--offline"\]/);
+});
+
+test("native calendar Back and broadcast use the current focused Android window, not a stale Compose view",()=>{
+ const helper=source.split("private fun awaitFocusedImeHidden(){")[1]?.split("private fun captureProfile")[0];
+ assert.ok(helper);
+ assert.match(helper,/WindowInspector\.getGlobalWindowViews\(\)/);
+ assert.match(helper,/focused\.windowInsetsController\?\.hide/);
+ assert.match(helper,/focused\.rootWindowInsets\?\.isVisible/);
+ const calendar=source.split("@Test fun nativeCalendarDraftExitAndPublicationPersistAcrossRoles(){")[1].split("@Test fun ")[0];
+ const broadcast=source.split("@Test fun nativeAdminContactBroadcastBothCohorts(){")[1].split("@Test fun ")[0];
+ assert.match(calendar,/awaitFocusedImeHidden\(\)\n\s*click\("Zurück"\)/);
+ assert.match(calendar,/awaitFocusedImeHidden\(\)\n\s*phase="system Back draft guard"\n\s*androidx\.test\.espresso\.Espresso\.pressBack\(\)/);
+ assert.match(calendar,/waitForText\("Ungespeicherte Änderungen verwerfen\?"\)/);
+ assert.match(broadcast,/awaitFocusedImeHidden\(\)/);
+ assert.doesNotMatch(calendar,/contentView\.hasWindowFocus/);
+ assert.doesNotMatch(broadcast,/contentView\.hasWindowFocus/);
+});

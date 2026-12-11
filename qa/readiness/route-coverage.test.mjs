@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {observedAudit} from "./observed-audit.mjs";
-import {routeAuditCases,routeCaseKey,routeCasesForBatch} from "./route-audit-cases.mjs";
+import {routeAuditCases,routeCaseKey,routeCasesForBatch,routeCasesForSelection,routeShardCount,partitionRouteKeys,routeEvidenceKey} from "./route-audit-cases.mjs";
 const head="a".repeat(40);
 function evidence(entry,index=0){
   const {actor,persona,locale,batch}=entry;
@@ -54,4 +54,26 @@ test("historical role-only reports cannot count as principal evidence",()=>{
   const result=observedAudit([input],head);
   assert.equal(result.summary.completeCases.length,0);
   assert.equal(result.summary.missingCases.length,13);
+});
+
+test("each role requires every independent route shard with matching initial destinations",()=>{
+ const role=routeAuditCases.find(r=>r.actor==="guardian-ar");
+ const count=routeShardCount(role);
+ const initialRoutes=Array.from({length:13},(_,i)=>"/de/school/route-"+String(i).padStart(2,"0"));
+ const inputs=Array.from({length:count},(_,shard)=>{
+   const item=evidence(role,shard);
+   const assignedRoutes=partitionRouteKeys(initialRoutes,role,shard);
+   Object.assign(item.report,{shard,shardCount:count,initialRoutes,assignedRoutes,discovered:assignedRoutes.length,rows:assignedRoutes.map(routeKey=>({role:role.persona,locale:role.locale,href:routeKey,routeKey,outcome:"observed",status:200,controls:[],api:[]}))});
+   return item;
+ });
+ assert.deepEqual(inputs.flatMap(x=>x.report.assignedRoutes).sort(),initialRoutes);
+ assert.deepEqual(observedAudit(inputs,head).summary.completeCases,[routeCaseKey(role)]);
+ assert.equal(observedAudit(inputs.slice(1),head).summary.completeCases.length,0);
+ const broken=structuredClone(inputs);broken[0].report.rows.pop();broken[0].report.discovered--;
+ assert.equal(observedAudit(broken,head).summary.completeCases.length,0);
+ const different=structuredClone(inputs);different[0].report.initialRoutes.pop();
+ assert.equal(observedAudit(different,head).summary.completeCases.length,0);
+ assert.throws(()=>observedAudit([...inputs,{...inputs[0],file:"routes-duplicate.json"}],head),/Repeated audit shard/);
+ assert.equal(routeCasesForSelection(undefined,routeCaseKey(role)).length,1);
+ assert.equal(routeEvidenceKey("/children?child=12345678-1234-1234-1234-123456789abc",{ahmed:"12345678-1234-1234-1234-123456789abc"}),"/children?child=~fixture-ahmed");
 });

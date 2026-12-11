@@ -8,11 +8,15 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: native-reference-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   android:
-    if: github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings')))
+    needs: native-compile-cache
+    if: github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards')))
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,6 +29,14 @@ jobs:
         with:
           packages: 'platform-tools'
           log-accepted-android-sdk-licenses: 'false'
+      - name: Restore public Android dependency cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/build-cache-1
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: native-public-compile-v1-${{ runner.os }}-${{ github.event.pull_request.head.sha || github.sha }}
       - run: |
           sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
       - run: |
@@ -38,12 +50,13 @@ jobs:
           if-no-files-found: warn
   guardian-navigation:
     if: github.event_name != 'pull_request' && github.ref != 'refs/heads/fix/notification-reliability-coverage'
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
+        phase: [navigation, screens, voice, chat-actions]
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -61,7 +74,7 @@ jobs:
           pnpm install --frozen-lockfile
       - run: pwsh -NoProfile -File qa/start-stack.ps1
       - run: node --test qa/final-parent/voice-worklet.test.mjs
-      - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      - run: bash qa/readiness/install-browser.sh ${{ matrix.browser }}
       - name: Verify guardian navigation in real isolated QA app
         env:
           QA_SCREENSHOTS_ONLY: "1"
@@ -72,25 +85,26 @@ jobs:
           web_pid=$!
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
-          suite_status=0
-          pnpm qa:web --project=${{ matrix.browser }} --timeout=180000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/native-reference/navigation" ui-more-back.spec.ts ui-final-parent-finance.spec.ts --grep "guardian finance starts|guardian Kinder opens|German More navigation" || suite_status=1
-          pnpm qa:web --project=${{ matrix.browser }} --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/native-reference/screens" ui-native-reference-capture.spec.ts || suite_status=1
-          pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/native-reference/voice" ui-native-reference-voice.spec.ts || suite_status=1
-          pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/native-reference/chat-actions" ui-communication-chat.spec.ts --grep "direct chat presents sent and received bubbles|a touch long press exposes message actions" || suite_status=1
-          exit "$suite_status"
+          case "${{ matrix.phase }}" in
+            navigation) pnpm qa:web --project=${{ matrix.browser }} --timeout=180000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/native-reference/navigation" ui-more-back.spec.ts ui-final-parent-finance.spec.ts --grep "guardian finance starts|guardian Kinder opens|German More navigation" ;;
+            screens) pnpm qa:web --project=${{ matrix.browser }} --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/native-reference/screens" ui-native-reference-capture.spec.ts ;;
+            voice) pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/native-reference/voice" ui-native-reference-voice.spec.ts ;;
+            chat-actions) pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/native-reference/chat-actions" ui-communication-chat.spec.ts --grep "direct chat presents sent and received bubbles|a touch long press exposes message actions" ;;
+            *) exit 1 ;;
+          esac
       - if: failure()
         run: tail -100 "$RUNNER_TEMP/madrasty-native-reference.log" || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: native-reference-kinder-${{ matrix.browser }}
+          name: native-reference-kinder-${{ matrix.browser }}-${{ matrix.phase }}
           path: ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/native-reference
           if-no-files-found: warn
 
   authenticated-voice-delivery:
     if: github.event_name != 'pull_request' && github.ref != 'refs/heads/fix/notification-reliability-coverage'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
@@ -110,7 +124,8 @@ jobs:
       - run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps ${{ matrix.browser }}
+          bash qa/readiness/install-browser.sh ${{ matrix.browser }}
+          bash qa/readiness/install-browser.sh --prepare-only
           sudo apt-get update
           sudo apt-get install -y libnss3-tools
       - run: pwsh -NoProfile -File qa/start-stack.ps1 -NativeAuthHttps
@@ -127,8 +142,13 @@ jobs:
 
   production-navigation:
     if: github.event_name != 'pull_request' && github.ref != 'refs/heads/fix/notification-reliability-coverage'
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+        phase: [0, 1, 2, 3, 4]
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -144,29 +164,104 @@ jobs:
       - run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps chromium webkit
+          bash qa/readiness/install-browser.sh ${{ matrix.browser }}
+          bash qa/readiness/install-browser.sh --prepare-only
           sudo apt-get update
           sudo apt-get install -y libnss3-tools
       - run: pwsh -NoProfile -File qa/start-stack.ps1
       - name: Verify native reference navigation against production HTTPS build
         env:
           QA_NATIVE_REFERENCE_ACCEPTANCE: "1"
+          QA_ACCEPTANCE_BROWSER: ${{ matrix.browser }}
+          QA_NATIVE_REFERENCE_BATCH: ${{ matrix.phase }}
         run: node qa/performance/run-production.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: native-reference-production
+          name: native-reference-production-${{ matrix.browser }}-${{ matrix.phase }}
           path: ${{ runner.temp }}/native-reference-production
           if-no-files-found: warn
 
-  native-authenticated-journeys:
-    if: github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings')))
+  native-compile-cache:
+    if: github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards')))
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Restore only the public compile cache
+        id: compile-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/build-cache-1
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: native-public-compile-v1-${{ runner.os }}-${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Compile with dummy resources (no provider or fixture credentials)
+        if: steps.compile-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+          root="$RUNNER_TEMP/native-public-compile"
+          mkdir -p "$root/res/raw" "$root/res/xml" "$root/assets"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=compile-only.invalid' -keyout "$RUNNER_TEMP/compile-only.key" -out "$root/res/raw/qa_loopback_ca.pem" 2>/dev/null
+          rm "$RUNNER_TEMP/compile-only.key"
+          printf '%s' '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:networkSecurityConfig="@xml/qa_network_security" /></manifest>' > "$root/AndroidManifest.xml"
+          printf '%s' '<network-security-config><domain-config cleartextTrafficPermitted="false"><domain includeSubdomains="false">127.0.0.1</domain><trust-anchors><certificates src="@raw/qa_loopback_ca" /></trust-anchors></domain-config></network-security-config>' > "$root/res/xml/qa_network_security.xml"
+          printf '{}' > "$root/assets/native-fixture.json"
+          chmod +x apps/android/gradlew
+          ./apps/android/gradlew -p apps/android :app:assembleDebug :app:assembleDebugAndroidTest -Pmadrasty.apiOrigin=https://127.0.0.1:4301 -Pmadrasty.applicationId=de.madrasty.app.nativeqa "-Pmadrasty.nativeQaDir=$root" --no-daemon --build-cache --stacktrace
+      - name: Save credential-free compilation cache only
+        if: steps.compile-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.gradle/caches/build-cache-1
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: native-public-compile-v1-${{ runner.os }}-${{ github.event.pull_request.head.sha || github.sha }}
+
+  native-authenticated-journeys:
+    if: github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: native-compile-cache
     strategy:
       fail-fast: false
       matrix:
         width: [320, 390]
+        journey:
+          - nativeRoleProfileLoginMatrix
+          - nativeRoleProfileGuardianGerman
+          - nativeRoleProfileGuardianArabic
+          - nativeRoleProfileTeacherGerman
+          - nativeRoleProfileTeacherArabic
+          - nativeRoleProfileAdminGerman
+          - nativeRoleProfileAdminArabic
+          - nativeNoticeInboxRefreshReadAndAuthorizedChildNavigation
+          - germanLoginChildReportBackAndLogoutUseRealApis
+          - encryptedRestoreAndConcealedChildScope
+          - teacherAndDualPersonaUseActualScopedSessions
+          - rootAndDelegatedAdminRequireRealMfaAndDifferentManagementAuthority
+          - nativeAttendanceExcuseAndApprovalPersistAcrossRoles
+          - nativeFinancePaymentPersistsAndPayerReadsReceipt
+          - nativeCalendarDraftExitAndPublicationPersistAcrossRoles
+          - nativeContactVoiceDeliveryAndRecipientPlayback
+          - supervisorAttendanceShowsOnlyApprovedRecordsAndNoPrivateActions
+          - nativeAdminCustomFamilyInvoiceAndSchedule
+          - nativeAdminContactBroadcastBothCohorts
+          - nativePromotedTeacherSwitchesAdminAndReturnsToTeaching
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -190,13 +285,26 @@ jobs:
         with:
           packages: 'platform-tools'
           log-accepted-android-sdk-licenses: 'false'
+      - name: Restore public compilation cache (never save fixture data)
+        id: native-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/build-cache-1
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: native-public-compile-v1-${{ runner.os }}-${{ github.event.pull_request.head.sha || github.sha }}
       - name: Install pinned workspace and Android SDK
         run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
           sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
-      - name: Provision isolated provider with exact HTTPS token issuer
-        run: pwsh -NoProfile -File qa/start-stack.ps1 -NativeAuthHttps
+      - name: Prepare isolated provider and fixtures concurrently with emulator boot
+        env:
+          QA_NATIVE_WIDTH_DP: ${{ matrix.width }}
+          QA_NATIVE_JOURNEY: ${{ matrix.journey }}
+          QA_NATIVE_PUBLIC_CACHE_HIT: ${{ steps.native-cache.outputs.cache-hit }}
+        run: bash qa/native/parallel-auth.sh start
       - name: Enable KVM for disposable emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -213,24 +321,84 @@ jobs:
           script: |
             adb shell wm size $((${{ matrix.width }} * 2))x1688
             adb shell wm density 320
-            QA_NATIVE_WIDTH_DP=${{ matrix.width }} node qa/native/run-authenticated.mjs
+            QA_NATIVE_WIDTH_DP=${{ matrix.width }} QA_NATIVE_JOURNEY=${{ matrix.journey }} bash qa/native/parallel-auth.sh await
       - name: Preserve instrumentation result summary (no APKs or fixture credentials)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: native-reference-authenticated-${{ matrix.width }}
+          name: native-reference-authenticated-${{ matrix.width }}-${{ matrix.journey }}
           path: |
             apps/android/app/build/outputs/androidTest-results/connected/**/*.xml
-            qa-artifacts/native-media/acceptance.json
             qa-artifacts/native-account/
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 7
 
 
-  populated-acceptance:
-    if: (github.event_name != 'pull_request' && github.ref != 'refs/heads/fix/notification-reliability-coverage') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings'))
+  native-private-media:
+    if: github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards')))
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        width: [320, 390]
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - run: pwsh -NoProfile -File qa/start-stack.ps1 -NativeAuthHttps
+      - name: Verify the independent private media gate
+        env:
+          QA_FINAL_PARENT_MEDIA_ONLY: '1'
+        run: node qa/native/run-authenticated.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-private-media-${{ matrix.width }}
+          path: qa-artifacts/native-media/acceptance.json
+          if-no-files-found: error
+
+  native-authenticated-completeness:
+    if: always() && (github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards'))))
+    needs: [native-authenticated-journeys, native-private-media]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every native and private media matrix job to pass
+        env:
+          JOURNEYS: ${{ needs.native-authenticated-journeys.result }}
+          MEDIA: ${{ needs.native-private-media.result }}
+        run: test "$JOURNEYS" = success && test "$MEDIA" = success
+
+  populated-acceptance:
+    if: (github.event_name != 'pull_request' && github.ref != 'refs/heads/fix/notification-reliability-coverage') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+        phase: [finance, homework, curriculum, exams, attendance, timetable, report, assessments-de, assessments-ar, comm-chat, comm-atomic-compose, comm-unread-count, comm-calendar]
+        exclude:
+          - browser: chromium
+            phase: comm-chat
+          - browser: chromium
+            phase: comm-atomic-compose
+          - browser: chromium
+            phase: comm-unread-count
+          - browser: chromium
+            phase: comm-calendar
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -250,9 +418,18 @@ jobs:
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
       - name: Apply migrations in disposable synthetic database
+        if: ${{ startsWith(matrix.phase, 'comm-') }}
         run: pwsh -NoProfile -File qa/start-stack.ps1
-      - name: Install Chromium and WebKit for populated guardian checks
-        run: pnpm exec playwright install --with-deps chromium webkit
+      - name: Install selected browser for populated guardian checks
+        if: ${{ !startsWith(matrix.phase, 'comm-') }}
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/start-stack.ps1 &
+          stack_pid=$!
+          trap 'kill "$stack_pid" 2>/dev/null || true' EXIT
+          bash qa/readiness/install-browser.sh ${{ matrix.browser }}
+          wait "$stack_pid"
+          trap - EXIT
       - name: Verify isolated and pre-populated academic regression fixtures and week return
         env:
           QA_SCREENSHOTS_ONLY: "1"
@@ -266,28 +443,34 @@ jobs:
           export QA_FIXTURE_CLOCK="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           echo "Shared populated fixture clock: $QA_FIXTURE_CLOCK"
           pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-name-pattern="unconfigured school" qa/contracts/fixtures.test.ts
-          pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-concurrency=1 qa/academics/attendance.test.ts qa/academics/curriculum.test.ts qa/academics/results.test.ts
-          pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-concurrency=1 qa/communication/chat.test.ts qa/communication/atomic-compose.test.ts qa/communication/unread-count.test.ts qa/communication/calendar.test.ts
-          pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-concurrency=1 qa/finance/ledger.test.ts
-          suite_status=0
-          for browser in chromium webkit; do
-            pnpm qa:web --project="$browser" --timeout=180000 --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/populated-$browser" ui-final-parent-finance.spec.ts ui-final-parent-academics.spec.ts --grep "payer overview previews|populated parent academic screens" || suite_status=1
-          done
-          exit "$suite_status"
+          phase="${{ matrix.phase }}"
+          run_domain() { pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-concurrency=1 "$@"; }
+          case "$phase" in
+            finance) run_domain qa/finance/ledger.test.ts; spec=ui-final-parent-finance.spec.ts; grep="payer overview previews" ;;
+            homework) run_domain --test-name-pattern="homework distinguishes" qa/academics/results.test.ts; spec=ui-final-parent-academics.spec.ts; grep="preserve actual results and dated rooms: homework$" ;;
+            curriculum|timetable) run_domain qa/academics/curriculum.test.ts; spec=ui-final-parent-academics.spec.ts; grep="preserve actual results and dated rooms: $phase$" ;;
+            exams) run_domain --test-name-pattern="exam announcements and published scores|restoring a teaching day" qa/academics/results.test.ts; spec=ui-final-parent-academics.spec.ts; grep="preserve actual results and dated rooms: exams$" ;;
+            attendance) run_domain qa/academics/attendance.test.ts; spec=ui-final-parent-academics.spec.ts; grep="preserve actual results and dated rooms: attendance$" ;;
+            report) run_domain qa/academics/attendance.test.ts qa/academics/curriculum.test.ts qa/academics/results.test.ts; spec=ui-final-parent-academics.spec.ts; grep="preserve actual results and dated rooms: report$" ;;
+            assessments-de|assessments-ar) run_domain --test-name-pattern="periodic evaluation|assessed activity" qa/academics/results.test.ts; spec=ui-final-parent-academics.spec.ts; grep="localize evaluation periods and activity groups: ${phase#assessments-}$" ;;
+            comm-*) run_domain "qa/communication/${phase#comm-}.test.ts"; exit 0 ;;
+            *) exit 1 ;;
+          esac
+          pnpm qa:web --project=${{ matrix.browser }} --timeout=180000 --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/populated-${{ matrix.browser }}" "$spec" --grep "$grep"
       - name: Print scoped diagnostics on failure
         if: failure()
         run: tail -100 "$RUNNER_TEMP/madrasty-final-parent.log" || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: native-reference-populated
+          name: native-reference-populated-${{ matrix.browser }}-${{ matrix.phase }}
           path: ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/populated-*
           if-no-files-found: warn
 
   exact-finance-reference:
     if: github.event_name != 'pull_request' && github.ref != 'refs/heads/fix/notification-reliability-coverage'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
@@ -307,7 +490,7 @@ jobs:
       - run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps ${{ matrix.browser }}
+          bash qa/readiness/install-browser.sh ${{ matrix.browser }}
       - run: pwsh -NoProfile -File qa/start-stack.ps1
       - name: Verify the approved finance arithmetic on actual isolated data
         env:

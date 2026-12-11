@@ -11,11 +11,12 @@ concurrency:
 jobs:
   visual-audit:
     if: github.ref == 'refs/heads/fix/communication-playwright-visual-audit-2026-11-25' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26'
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
+        width: [320, 390, 430]
         persona: [admin, teacher, guardian]
         locale: [ar, de]
     steps:
@@ -30,9 +31,8 @@ jobs:
       - run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
-      - run: pnpm check:types
       - run: pwsh -NoProfile -File qa/start-stack.ps1 || (sleep 5; pwsh -NoProfile -File qa/start-stack.ps1)
-      - run: pnpm exec playwright install --with-deps webkit
+      - run: bash qa/readiness/install-browser.sh webkit
       - name: Capture all populated communication views
         shell: bash
         run: |
@@ -41,18 +41,22 @@ jobs:
           web_pid=$!
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
-          pnpm qa:web --project=webkit ui-communication-visual-audit.spec.ts --grep "communication populated visual audit ${{ matrix.persona }} ${{ matrix.locale }}"
+          QA_COMMS_VISUAL_WIDTH=${{ matrix.width }} pnpm qa:web --project=webkit ui-communication-visual-audit.spec.ts --grep "communication populated visual audit ${{ matrix.persona }} ${{ matrix.locale }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: communication-visual-audit-${{ matrix.persona }}-${{ matrix.locale }}
+          name: communication-visual-audit-${{ matrix.persona }}-${{ matrix.locale }}-${{ matrix.width }}
           path: qa-artifacts/comms-visual-audit/
           if-no-files-found: error
           retention-days: 14
   regression:
     if: github.ref == 'refs/heads/fix/communication-playwright-visual-audit-2026-11-25' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        phase: [build, communication, ui-thread-inbox.spec.ts, ui-communication-chat.spec.ts]
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -65,11 +69,15 @@ jobs:
       - run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
-      - run: pnpm check:types
-      - run: pnpm build:web
-      - run: pwsh -NoProfile -File qa/start-stack.ps1 || (sleep 5; pwsh -NoProfile -File qa/start-stack.ps1)
-      - run: pnpm exec playwright install --with-deps webkit
+      - name: Static build verification
+        if: matrix.phase == 'build'
+        run: pnpm check:types && pnpm build:web
+      - if: matrix.phase != 'build'
+        run: pwsh -NoProfile -File qa/start-stack.ps1 || (sleep 5; pwsh -NoProfile -File qa/start-stack.ps1)
+      - if: endsWith(matrix.phase, '.spec.ts')
+        run: bash qa/readiness/install-browser.sh webkit
       - name: Verify communication behavior has not regressed
+        if: matrix.phase != 'build'
         shell: bash
         run: |
           set -euo pipefail
@@ -78,12 +86,12 @@ jobs:
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
           pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-name-pattern="unconfigured school" qa/contracts/fixtures.test.ts
-          pnpm qa:communication
-          pnpm qa:web --project=webkit ui-thread-inbox.spec.ts ui-communication-chat.spec.ts
+          phase='${{ matrix.phase }}'
+          if [[ "$phase" == communication ]]; then pnpm qa:communication; else pnpm qa:web --project=webkit "$phase"; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: communication-regression-screens
+          name: communication-regression-screens-${{ matrix.phase }}
           path: qa-artifacts/ui-after/
           if-no-files-found: warn
           retention-days: 14

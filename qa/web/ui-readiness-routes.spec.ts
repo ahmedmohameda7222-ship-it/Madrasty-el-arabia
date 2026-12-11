@@ -2,7 +2,7 @@ import {execFileSync} from "node:child_process";
 import {mkdirSync,writeFileSync} from "node:fs";
 import {expect,test,type Page,type Request} from "@playwright/test";
 import {schoolFixtures,type Principal,type Persona} from "../fixtures/school";
-import {routeCasesForBatch} from "../readiness/route-audit-cases.mjs";
+import {routeCasesForSelection,routeShardIndex,routeShardCount,partitionRouteKeys,routeEvidenceKey} from "../readiness/route-audit-cases.mjs";
 import {setUpCalendar} from "../fixtures/calendar";
 import {fixtureApi} from "../support/api";
 import {localOrigin} from "../support/target";
@@ -11,10 +11,10 @@ import {localOrigin} from "../support/target";
 // All accounts and records are disposable local fixtures. Report every
 // observed destination, including failures, without guessing action coverage.
 type RouteCase={actor:Principal;persona:Persona;locale:"ar"|"de";batch:string;navCount:number;children?:number};
-const roles=routeCasesForBatch(process.env.QA_ROUTE_AUDIT_BATCH) as readonly RouteCase[];
+const roles=routeCasesForSelection(process.env.QA_ROUTE_AUDIT_BATCH,process.env.QA_ROUTE_AUDIT_CASE) as readonly RouteCase[];
 type Target={href:string;source:string};
 type Observation={
-  role:string; locale:string; href:string; source:string; finalUrl?:string;
+  role:string; locale:string; href:string; source:string; finalUrl?:string; routeKey?:string;
   status?:number; headings?:string[]; controls?:{scope:string;kind:string;label:string;href:string|null;disabled:boolean}[];
   api:{method:string;path:string;status:number}[]; asyncStates?:string[];
   outcome:"observed"|"failed"; error?:string; elapsedMs?:number;
@@ -28,16 +28,16 @@ async function linkTargets(page:Page,selector:string,source:string):Promise<Targ
 
 for(const role of roles){
   test("readiness route inventory follows "+role.actor+"/"+role.persona+" destinations with real school data",async({context},testInfo)=>{
-    // Expanded nested routes and two independent child scopes need a bounded
-    // role-level budget beyond the original 5 minute read-only discovery.
-    test.setTimeout(role.persona==="guardian"?600_000:420_000);
+    const shard=routeShardIndex(process.env.QA_ROUTE_AUDIT_SHARD,role);
+    test.setTimeout(shard===null?(role.persona==="guardian"?600_000:420_000):180_000);
     const school=schoolFixtures(), rows:Observation[]=[];
     const unique=new Map<string,Target>();
     const head=execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim();
     mkdirSync("qa-artifacts/readiness",{recursive:true});
-    const report=`qa-artifacts/readiness/routes-${role.actor}-${role.persona}-${role.locale}-${testInfo.project.name}.json`;
+    const report=`qa-artifacts/readiness/routes-${role.actor}-${role.persona}-${role.locale}-${testInfo.project.name}${shard===null?"":"-shard-"+shard}.json`;
     let setupComplete=false;
-    const save=()=>writeFileSync(report,JSON.stringify({head,actor:role.actor,persona:role.persona,locale:role.locale,batch:role.batch,setupComplete,
+    let initialRoutes:string[]=[],assignedRoutes:string[]=[];
+    const save=()=>writeFileSync(report,JSON.stringify({head,actor:role.actor,persona:role.persona,locale:role.locale,batch:role.batch,setupComplete,...(shard===null?{}:{shard,shardCount:routeShardCount(role),initialRoutes,assignedRoutes}),
       limitation:"Read-only route observations. Controls enumerated, not all executed. Mutation and authorization tests remain separate.",
       discovered:unique.size,pending:[...unique.values()].filter(target=>!rows.some(row=>row.href===target.href)),rows},null,2)+"\n");
     try{
@@ -99,10 +99,20 @@ for(const role of roles){
         targets.push({href:`/${role.locale}/directory`,source:"communication directory"});
       }finally{await discovery.close();}
 
-      for(const target of targets)unique.set(target.href,target);
+      const initial=new Map(targets.map(target=>[target.href,target]));
+      const keyOf=(href:string)=>routeEvidenceKey(href,ids);
+      initialRoutes=[...initial.keys()].map(keyOf).sort();
+      if(shard!==null){
+        expect(new Set(initialRoutes).size,"distinct logical fixture routes").toBe(initial.size);
+        assignedRoutes=partitionRouteKeys(initialRoutes,role,shard);
+        expect(assignedRoutes.length,"every route shard must own actual destinations").toBeGreaterThan(0);
+      }
+      for(const target of initial.values())if(shard===null||assignedRoutes.includes(keyOf(target.href)))unique.set(target.href,target);
       setupComplete=true;
       save();
-      const queuedPaths=new Set([...unique.keys()].map(href=>new URL(href,localOrigin).pathname));
+      // All initial paths are assigned somewhere; nested-only paths are still
+      // followed from each owned root, even if another shard also finds them.
+      const queuedPaths=new Set([...initial.keys()].map(href=>new URL(href,localOrigin).pathname));
       // Keep every initially discovered child scope, then also follow new
       // protected page paths advertised by actual nested UI (Home shortcuts,
       // finance navigation, work queues, etc.). Do not follow API/download,
@@ -112,7 +122,7 @@ for(const role of roles){
           const started=performance.now();
           const page=await context.newPage();
           page.setDefaultTimeout(30_000);
-          const row:Observation={role:role.persona,locale:role.locale,...target,api:[],outcome:"failed"};
+          const row:Observation={role:role.persona,locale:role.locale,...target,routeKey:keyOf(target.href),api:[],outcome:"failed"};
           rows.push(row);
           const errors:string[]=[];
           const pending=new Set<Request>();

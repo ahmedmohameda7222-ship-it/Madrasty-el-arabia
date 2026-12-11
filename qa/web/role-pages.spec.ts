@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { schoolFixtures } from "../fixtures/school";
+import { setUpCalendar } from "../fixtures/calendar";
 import { randomUUID } from "node:crypto";
 import { fixtureApi } from "../support/api";
 import { fixtureEmail, localOrigin } from "../support/target";
@@ -41,6 +42,8 @@ test("the desktop administrator can reach calendar and finances from the adminis
   try {
     await school.seed();
     const token = await school.bearer("admin", "admin");
+    // The family invoice list requires a configured billing school month.
+    await setUpCalendar(school,token);
     await context.addCookies([{ name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" }]);
     await page.setViewportSize({width:1280,height:820});
     // Keep Next scripts paused to verify that the server-rendered links are visible.
@@ -127,7 +130,14 @@ test("role switch cancellation preserves the current session; confirmation switc
   const school=schoolFixtures();
   try{
     await school.seed();
+    // The shared school office is intentionally unavailable until an active admin has verified MFA.
+    await school.bearer("admin","admin");
     const token=await school.bearer("dual-role","guardian");
+    const session=(await fixtureApi(school,"/auth/session",{token})).payload.data;
+    if(session.activePersona!=="guardian")await fixtureApi(school,"/auth/persona",{token,persona:session.activePersona,method:"POST",body:{persona:"guardian"}});
+    expect((await fixtureApi(school,"/auth/session",{token})).payload.data.activePersona).toBe("guardian");
+    const contacts=(await fixtureApi(school,"/directory?limit=100",{token,persona:"guardian"})).payload.data;
+    expect(contacts.some((contact:{target:{kind:string;id:string}})=>contact.target.kind==="office"&&contact.target.id==="student_affairs")).toBe(true);
     await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"},{name:"madrasty-csrf",value:"a".repeat(64),url:localOrigin,sameSite:"Lax"}]);
     const thread=(await fixtureApi(school,"/threads",{token,persona:"guardian",method:"POST",key:randomUUID(),body:{target:{kind:"office",id:"student_affairs"}},status:[200,201]})).payload.data;
     await page.goto("/de/school/messages?section=chat&thread="+thread.threadId);

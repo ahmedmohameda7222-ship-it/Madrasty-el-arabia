@@ -23,8 +23,11 @@ test("measure protected API paths with synthetic admin, teacher and guardian ses
     ] as const;
     const strict=performanceProduction&&process.env.QA_PR43_PERFORMANCE==="1";
     const baselineDiagnostic=process.env.QA_PERFORMANCE_BASELINE==="1";
+    const selectedPersona=process.env.QA_PERFORMANCE_API_PERSONA;
+    assert.ok(!selectedPersona||cases.some(entry=>entry.persona===selectedPersona),"Unknown API persona");
+    const selectedCases=cases.filter(entry=>!selectedPersona||entry.persona===selectedPersona);
     const samples=[];
-    for(const entry of cases)for(const path of entry.paths)for(let iteration=0;iteration<(strict?20:3);iteration++){
+    for(const entry of selectedCases)for(const path of entry.paths)for(let iteration=0;iteration<(strict?20:3);iteration++){
       const started=performance.now();
       const {response}=await fixtureApi(school,path,{token:entry.token,persona:entry.persona});
       const timing=response.headers.get("server-timing")??"";
@@ -34,7 +37,7 @@ test("measure protected API paths with synthetic admin, teacher and guardian ses
       assert.match(response.headers.get("cache-control")??"",/private, no-store/);
       samples.push({persona:entry.persona,path,iteration,wallMs:Math.round(performance.now()-started),timing});
     }
-    const acceptance=strict?cases.flatMap(entry=>entry.paths.map(path=>({
+    const acceptance=strict?selectedCases.flatMap(entry=>entry.paths.map(path=>({
       persona:entry.persona,path,...assessLatency(samples.filter(sample=>sample.persona===entry.persona&&sample.path===path).map(sample=>sample.wallMs),path==="/finance/reports/summary"?1000:300)
     }))):[];
     mkdirSync("qa-artifacts/performance",{recursive:true});

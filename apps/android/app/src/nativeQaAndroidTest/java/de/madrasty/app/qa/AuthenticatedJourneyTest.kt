@@ -65,7 +65,15 @@ class AuthenticatedJourneyTest {
     private val fixture by lazy {
         assertEquals("https://127.0.0.1:4301",BuildConfig.API_ORIGIN)
         assertEquals("de.madrasty.app.nativeqa",context.packageName)
-        JSONObject(instrumentation.context.assets.open("native-fixture.json").bufferedReader().use{it.readText()})
+        val mode=InstrumentationRegistry.getArguments().getString("fixtureMode")
+        val content=when(mode){
+            // The runner supplies only synthetic data through adb stdin into
+            // this isolated debug package. No fallback if private mode fails.
+            "private-file" -> context.filesDir.resolve("native-qa-fixture.json").readText()
+            null -> instrumentation.context.assets.open("native-fixture.json").bufferedReader().use{it.readText()}
+            else -> error("Unsupported native QA fixture mode")
+        }
+        JSONObject(content)
     }
     private fun email(principal:String)=fixture.getJSONObject("emails").getString(principal).also {
         check(it.matches(Regex("qa-[a-f0-9]{32}\\.[a-z-]+@madrasty\\.invalid")))
@@ -84,6 +92,27 @@ class AuthenticatedJourneyTest {
         compose.waitUntil(30_000){compose.onAllNodesWithText(label,substring=false).fetchSemanticsNodes().isNotEmpty()}
     }
 
+    // Dialogs and localized CompositionLocals can replace the original
+    // Compose root. Resolve the real focused window on every poll instead of
+    // retaining a view captured before the dialog was opened.
+    private fun awaitFocusedImeHidden(){
+        if(android.os.Build.VERSION.SDK_INT<30){
+            androidx.test.espresso.Espresso.closeSoftKeyboard()
+            return
+        }
+        compose.waitUntil(15_000){
+            var ready=false
+            instrumentation.runOnMainSync{
+                val focused=android.view.inspector.WindowInspector.getGlobalWindowViews().firstOrNull{it.hasWindowFocus()}
+                if(focused!=null){
+                    ready=focused.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime())==false
+                    if(!ready)focused.windowInsetsController?.hide(android.view.WindowInsets.Type.ime())
+                }
+            }
+            ready
+        }
+    }
+
     private fun captureProfile(name:String){
         compose.waitForIdle()
         val bitmap=compose.onRoot().captureToImage().asAndroidBitmap()
@@ -99,7 +128,15 @@ class AuthenticatedJourneyTest {
         bitmap.recycle()
     }
 
-    @Test fun nativeRoleProfileVisualMatrix(){
+    @Test fun nativeRoleProfileLoginMatrix()=runRoleProfileVisualMatrix(null,null)
+    @Test fun nativeRoleProfileGuardianGerman()=runRoleProfileVisualMatrix("guardian-de","de")
+    @Test fun nativeRoleProfileGuardianArabic()=runRoleProfileVisualMatrix("guardian-de","ar")
+    @Test fun nativeRoleProfileTeacherGerman()=runRoleProfileVisualMatrix("teacher","de")
+    @Test fun nativeRoleProfileTeacherArabic()=runRoleProfileVisualMatrix("teacher","ar")
+    @Test fun nativeRoleProfileAdminGerman()=runRoleProfileVisualMatrix("admin","de")
+    @Test fun nativeRoleProfileAdminArabic()=runRoleProfileVisualMatrix("admin","ar")
+
+    private fun runRoleProfileVisualMatrix(selectedPrincipal:String?,selectedLanguage:String?){
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
         instrumentation.runOnMainSync{
@@ -132,12 +169,12 @@ class AuthenticatedJourneyTest {
             }
             compose.waitUntil(30_000){!model.pending}
             // Blank real login forms only: never put credentials or MFA secrets in PNGs.
-            for(lang in listOf("de","ar"))for(mode in listOf(false,true)){
+            if(selectedPrincipal==null)for(lang in listOf("de","ar"))for(mode in listOf(false,true)){
                 reset(lang,mode)
                 waitForText(if(lang=="de")"Anmelden" else "تسجيل الدخول")
                 captureProfile("login-"+lang+"-"+(if(mode)"dark" else "light"))
             }
-            for((principal,persona) in listOf("guardian-de" to Persona.Guardian,"teacher" to Persona.Teacher,"admin" to Persona.Admin)){
+            for((principal,persona) in listOf("guardian-de" to Persona.Guardian,"teacher" to Persona.Teacher,"admin" to Persona.Admin).filter{it.first==selectedPrincipal}){
                 phase="$principal sign-in"
                 reset("de",false)
                 compose.runOnIdle{model.signIn(email(principal),password)}
@@ -203,7 +240,7 @@ class AuthenticatedJourneyTest {
                 click("Speichern")
                 compose.waitUntil(30_000){compose.onAllNodes(hasClickAction() and hasText("Bearbeiten",substring=false)).fetchSemanticsNodes().size==1}
                 assertEquals(previous,read().getJSONObject(section).let{if(it.isNull("phone"))"" else it.getString("phone")})
-                for(lang in listOf("de","ar"))for(mode in listOf(false,true)){
+                for(lang in listOf(requireNotNull(selectedLanguage)))for(mode in listOf(false,true)){
                     reset(lang,mode,WorkspacePage.Profile)
                     val ar=lang=="ar"
                     val prefix="matrix-"+principal+"-"+lang+"-"+(if(mode)"dark" else "light")
@@ -980,7 +1017,6 @@ class AuthenticatedJourneyTest {
     @Test fun nativeCalendarDraftExitAndPublicationPersistAcrossRoles(){
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
-        lateinit var contentView:android.view.View
         val classroom=fixture.getJSONObject("attendance").getString("classId")
         val title="Native QA Elternabend "+classroom.take(8)
         val discarded="Native QA unsaved "+classroom.take(8)
@@ -1010,10 +1046,9 @@ class AuthenticatedJourneyTest {
             node.assertIsDisplayed().assertIsEnabled().performClick()
         }
         fun field(label:String)=compose.onNode(hasSetTextAction() and hasText(label,substring=false))
+        var phase="initial composition"
         try{
             compose.setContent {
-                val view=androidx.compose.ui.platform.LocalView.current
-                androidx.compose.runtime.SideEffect{contentView=view}
                 InterfaceLanguageProvider("de",{}) {
                     SchoolTheme(darkMode=false) {
                         Surface {
@@ -1022,6 +1057,7 @@ class AuthenticatedJourneyTest {
                     }
                 }
             }
+            phase="teacher authentication and calendar feed"
             signIn("teacher",Persona.Teacher)
             val options=read("/school/publishing-options")
             val choices=options.getJSONArray("classes")
@@ -1030,29 +1066,24 @@ class AuthenticatedJourneyTest {
             val month=day.take(7)
             val managed="/events?view=managed&month=$month&classId=$classroom&limit=100"
             fun matches(value:JSONObject,label:String)=value.getJSONObject("copy").optJSONObject("de")?.optString("title")==label
+            phase="create unsaved draft"
             click("Neue Veranstaltung")
             waitForText("Titel")
             compose.onAllNodes(hasText("Zurück",substring=false) and hasClickAction()).assertCountEquals(1)
             field("Titel").performScrollTo().performTextInput(discarded)
+            awaitFocusedImeHidden()
             click("Zurück")
             waitForText("Ungespeicherte Änderungen verwerfen?")
             click("Weiter bearbeiten",dialog=true)
             field("Titel").assertTextContains(discarded)
-            // The real Android Back action must use the same guard as the header.
-            // Wait for the dismissed modal's actual window focus to return. Espresso's
-            // closeSoftKeyboard root picker can select the previous dialog root.
+            // The actual Android Back must exercise the same live draft guard.
+            // Ensure the modal is gone and the currently focused window has
+            // completed IME dismissal. Do not retain the pre-dialog root.
             compose.waitUntil(30_000){compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty()}
-            if(android.os.Build.VERSION.SDK_INT>=30){
-                compose.runOnIdle{contentView.windowInsetsController?.hide(android.view.WindowInsets.Type.ime())}
-                compose.waitUntil(30_000){
-                    var ready=false
-                    instrumentation.runOnMainSync{
-                        ready=contentView.hasWindowFocus()&&contentView.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime())==false
-                    }
-                    ready
-                }
-            }else androidx.test.espresso.Espresso.closeSoftKeyboard()
-            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            phase="wait for focused window and IME"
+            awaitFocusedImeHidden()
+            phase="system Back draft guard"
+            androidx.test.espresso.Espresso.pressBack()
             waitForText("Ungespeicherte Änderungen verwerfen?")
             click("Änderungen verwerfen",dialog=true)
             waitForText("Neue Veranstaltung")
@@ -1061,6 +1092,7 @@ class AuthenticatedJourneyTest {
 
             click("Neue Veranstaltung")
             waitForText("Titel")
+            phase="class selection and draft persistence"
             val classChoice=hasClickAction() and hasText("Klasse A",substring=true)
             compose.waitUntil(30_000){compose.onAllNodes(classChoice).fetchSemanticsNodes().size==1}
             compose.onNode(classChoice).performScrollTo().performClick()
@@ -1074,6 +1106,7 @@ class AuthenticatedJourneyTest {
             assertEquals("draft",draft.getString("state"))
             assertEquals(classroom,draft.getJSONObject("audience").getString("classId"))
             assertEquals(day,draft.getJSONObject("timing").getJSONObject("start").getString("date"))
+            phase="publish and verify saved event"
             click("Veröffentlichen")
             waitForText("Veröffentlicht.")
             val published=read("/events/$eventId")
@@ -1085,6 +1118,7 @@ class AuthenticatedJourneyTest {
             compose.onNodeWithText("Ungespeicherte Änderungen verwerfen?").assertDoesNotExist()
             signOut()
 
+            phase="authorized guardian visibility"
             signIn("guardian-de",Persona.Guardian)
             val actual=read("/events/$eventId")
             assertEquals("published",actual.getString("state"))
@@ -1094,9 +1128,14 @@ class AuthenticatedJourneyTest {
             compose.onNodeWithText(title,substring=true).performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("Neue Veranstaltung",substring=false).assertDoesNotExist()
             signOut()
+            phase="unrelated guardian denial"
             signIn("guardian-other",Persona.Guardian)
             runBlocking{denied(404){model.schoolRequest("/events/$eventId")}}
             signOut()
+        }catch(failure:Throwable){
+            // Fixed stage and source locations only; do not dump fixture/UI data.
+            android.util.Log.e("MadrastyNativeQA","Calendar phase: "+phase+"; "+failure.javaClass.name+" at "+failure.stackTrace.take(8).joinToString(" | "))
+            throw failure
         }finally{
             if(model.session!=null){
                 instrumentation.runOnMainSync{model.signOut(false)}
@@ -1695,7 +1734,7 @@ class AuthenticatedJourneyTest {
             val target=hasSetTextAction() and hasText(label,substring=false)
             compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
             compose.onNode(target).performScrollTo().performTextReplacement(value)
-            androidx.test.espresso.Espresso.closeSoftKeyboard()
+            awaitFocusedImeHidden()
         }
         fun rows(path:String)=runBlocking(Dispatchers.Main.immediate){array(model.schoolRequest(path))}.let{value->(0 until value.length()).map(value::getJSONObject)}
         val publications=mutableMapOf<String,String>()

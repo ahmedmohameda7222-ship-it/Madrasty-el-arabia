@@ -79,14 +79,21 @@ test("class event draft, publication, idempotency, update and withdrawal preserv
   const otherRead=await fixtureApi(school,path,{token:otherTeacher,status:[200,404]});
   if(otherRead.response.status===200)await visible(school,"teacher-other",otherTeacher,draft.id,"school_publication","event");
   else await absent(school,"teacher-other",draft.id);
-  const dualTeacher=await school.bearer("dual-role","teacher");
-  await fixtureApi(school,path,{token:dualTeacher,status:404});
+  async function dualSession(persona:"teacher"|"guardian"){
+    const token=await school.bearer("dual-role",persona);
+    const current=(await fixtureApi(school,"/auth/session",{token})).payload.data;
+    if(current.activePersona!==persona)await fixtureApi(school,"/auth/persona",{token,persona:current.activePersona,method:"POST",body:{persona}});
+    assert.equal((await fixtureApi(school,"/auth/session",{token})).payload.data.activePersona,persona);
+    return token;
+  }
+  const dualTeacher=await dualSession("teacher");
+  await fixtureApi(school,path,{token:dualTeacher,persona:"teacher",status:404});
   const dualEvidence=await school.notificationSourceEvidence("dual-role",draft.id);
   assert.equal(dualEvidence.notices.filter(n=>n.persona==="teacher").length,0,"unassigned teacher persona must not receive the class notice");
   // Privacy suite revokes this fixture's family link before communication runs.
   // Read the actual link state; never restore a revoked link to make this test pass.
-  const dualGuardian=await school.bearer("dual-role","guardian");
-  const guardianRead=await fixtureApi(school,path,{token:dualGuardian,status:[200,404]});
+  const dualGuardian=await dualSession("guardian");
+  const guardianRead=await fixtureApi(school,path,{token:dualGuardian,persona:"guardian",status:[200,404]});
   assert.equal(dualEvidence.notices.filter(n=>n.persona==="guardian").length,guardianRead.response.status===200?1:0,
     "only a currently authorized guardian persona receives a notice");
   assert.equal((await fixtureApi(school,"/notifications/"+notice,{token:outsider})).payload.data.state,"unavailable");

@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import {execFileSync,spawn} from "node:child_process";
 import {copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
+import {createHash} from "node:crypto";
 import {homedir} from "node:os";
 import {parseEnv} from "node:util";
 import {get} from "node:https";
 import {setTimeout as delay} from "node:timers/promises";
 import {productionBindings,productionOrigin as webOrigin} from "../performance/production-bindings.mjs";
 import {localCertificates,loopbackProxy} from "../performance/production-transport.mjs";
+import {selectedJourneys,verifyNativeXml,verifyNativeInstrumentation,screenshotMinimums} from "./native-shards.mjs";
 
 const authOrigin="https://127.0.0.1:55425";
 assert.equal(process.env.GITHUB_ACTIONS,"true");
@@ -21,25 +23,28 @@ const command=(file,args)=>{
   try{return execFileSync(file,args,{encoding:"utf8",stdio:["ignore","pipe","pipe"]}).trim();}
   catch{throw Error("Local native fixture command failed: "+file+" "+args[0]);}
 };
-const container="supabase_db_madrasty_final_qa";
-assert.equal(command("docker",["inspect","--format",'{{ index .Config.Labels "com.supabase.cli.project" }}|{{ index .Config.Labels "com.supabase.cli.workdir" }}',container]),"madrasty_final_qa|"+workdir);
-const local=parseEnv(readFileSync("qa/.env.local","utf8"));
-const checked=productionBindings(local);
-let status;
-try{status=JSON.parse(command("supabase",["status","--workdir",workdir,"-o","json"]));}
-catch{throw Error("Could not read the isolated CLI status");}
-assert.ok(status.API_URL==="http://127.0.0.1:55421","Unexpected local Auth address");
-assert.ok(typeof status.PUBLISHABLE_KEY==="string"&&status.PUBLISHABLE_KEY.startsWith("sb_publishable_"),"Local CLI must provide an actual publishable key");
 const root=mkdtempSync(join(process.env.RUNNER_TEMP,"madrasty-native-auth-"));
-const seedEnv={...process.env,...local};
-const appEnv={...process.env,...checked,APP_ORIGIN:process.env.QA_NATIVE_VOICE_BROWSER?"http://127.0.0.1:4300":webOrigin,SUPABASE_URL:authOrigin,SUPABASE_PUBLISHABLE_KEY:status.PUBLISHABLE_KEY};
-for(const env of [seedEnv,appEnv]){
-  for(const name of ["QA_PERFORMANCE_MODE","NODE_ENV","DATABASE_TLS_CA_PEM","BREVO_API_KEY","RESEND_API_KEY","FCM_SERVICE_ACCOUNT_B64","WEB_PUSH_PRIVATE_KEY","WEB_PUSH_PUBLIC_KEY","SCHOOL_EMAIL_PROVIDER","NODE_TLS_REJECT_UNAUTHORIZED"])delete env[name];
-}
+const emulatorReady=process.env.QA_NATIVE_EMULATOR_READY_FILE;
+const direct=Boolean(emulatorReady&&process.env.QA_NATIVE_JOURNEY&&process.env.QA_FINAL_PARENT_MEDIA_ONLY!=="1");
+const gradleArgs=["apps/android/gradlew","-p","apps/android"];
+const qaArgs=["-Pmadrasty.apiOrigin="+webOrigin,"-Pmadrasty.applicationId=de.madrasty.app.nativeqa","-Pmadrasty.nativeQaDir="+root,"--no-daemon","--build-cache","--stacktrace"];
+const fixturePath=direct?join(root,"runtime/assets/native-fixture.json"):join(root,"assets/native-fixture.json");
 const run=(file,args,env=process.env)=>new Promise((resolve,reject)=>{
   const child=spawn(file,args,{stdio:"inherit",env});
   child.once("error",()=>reject(Error("Could not run "+file)));
   child.once("exit",(code,signal)=>code===0?resolve():reject(Error(file+" exited "+(code??signal))));
+});
+const instrument=(selector)=>new Promise((resolve,reject)=>{
+  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file","-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
+  let output="",overflow=false;
+  child.stdout.setEncoding("utf8");
+  child.stdout.on("data",chunk=>{
+    if(overflow)return;
+    if(output.length+chunk.length>2_000_000){overflow=true;child.kill();return;}
+    output+=chunk;
+  });
+  child.once("error",()=>reject(Error("Could not run Android instrumentation")));
+  child.once("close",(code,signal)=>code===0&&!overflow?resolve(output):reject(Error("Android instrumentation transport failed: "+(code??signal))));
 });
 const listen=(proxy,port)=>new Promise((resolve,reject)=>proxy.once("error",reject).listen(port,"127.0.0.1",resolve));
 const read=(url,ca)=>new Promise((resolve,reject)=>{
@@ -53,18 +58,48 @@ const read=(url,ca)=>new Promise((resolve,reject)=>{
   request.on("error",reject);
   request.on("timeout",()=>request.destroy(Error("Local request timeout")));
 });
-let next,webProxy,authProxy;
+let next,webProxy,authProxy,assemble,providerSetup;
+let privateFixtureInstalled=false;
 const forwarded=[];
 try{
   const certificates=localCertificates(root);
   const ca=readFileSync(certificates.ca,"utf8");
-  appEnv.NODE_EXTRA_CA_CERTS=certificates.ca;
   mkdirSync(join(root,"res/raw"),{recursive:true});
   mkdirSync(join(root,"res/xml"),{recursive:true});
   mkdirSync(join(root,"assets"),{recursive:true});
   copyFileSync(certificates.ca,join(root,"res/raw/qa_loopback_ca.pem"));
   writeFileSync(join(root,"AndroidManifest.xml"),'<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:networkSecurityConfig="@xml/qa_network_security" /></manifest>');
   writeFileSync(join(root,"res/xml/qa_network_security.xml"),'<network-security-config><domain-config cleartextTrafficPermitted="false"><domain includeSubdomains="false">127.0.0.1</domain><trust-anchors><certificates src="@raw/qa_loopback_ca" /></trust-anchors></domain-config></network-security-config>');
+  if(direct){
+    assert.equal(emulatorReady,join(process.env.RUNNER_TEMP,"native-parallel/emulator-ready"));
+    mkdirSync(join(root,"runtime/assets"),{recursive:true,mode:0o700});
+    writeFileSync(join(root,"assets/native-fixture.json"),"{}");
+    console.log("Building credential-free QA APKs concurrently with disposable provider startup");
+    // Attach rejection handlers immediately; neither setup may be silently lost.
+    assemble=run("bash",[...gradleArgs,":app:assembleDebug",":app:assembleDebugAndroidTest",...qaArgs,...(process.env.QA_NATIVE_PUBLIC_CACHE_HIT==="true"?["--offline"]:[])]);
+    assemble.catch(()=>{});
+    providerSetup=new Promise((resolve,reject)=>{
+      const child=spawn("pwsh",["-NoProfile","-File","qa/start-stack.ps1","-NativeAuthHttps"],{stdio:"ignore"});
+      child.once("error",()=>reject(Error("Disposable provider launch failed")));
+      child.once("close",code=>code===0?resolve():reject(Error("Disposable provider setup failed: "+code)));
+    });
+    await providerSetup;
+  }
+  const container="supabase_db_madrasty_final_qa";
+  assert.equal(command("docker",["inspect","--format",'{{ index .Config.Labels "com.supabase.cli.project" }}|{{ index .Config.Labels "com.supabase.cli.workdir" }}',container]),"madrasty_final_qa|"+workdir);
+  const local=parseEnv(readFileSync("qa/.env.local","utf8"));
+  const checked=productionBindings(local);
+  let status;
+  try{status=JSON.parse(command("supabase",["status","--workdir",workdir,"-o","json"]));}
+  catch{throw Error("Could not read the isolated CLI status");}
+  assert.ok(status.API_URL==="http://127.0.0.1:55421","Unexpected local Auth address");
+  assert.ok(typeof status.PUBLISHABLE_KEY==="string"&&status.PUBLISHABLE_KEY.startsWith("sb_publishable_"),"Local CLI must provide an actual publishable key");
+  const seedEnv={...process.env,...local};
+  const appEnv={...process.env,...checked,APP_ORIGIN:process.env.QA_NATIVE_VOICE_BROWSER?"http://127.0.0.1:4300":webOrigin,SUPABASE_URL:authOrigin,SUPABASE_PUBLISHABLE_KEY:status.PUBLISHABLE_KEY};
+  for(const env of [seedEnv,appEnv]){
+    for(const name of ["QA_PERFORMANCE_MODE","NODE_ENV","DATABASE_TLS_CA_PEM","BREVO_API_KEY","RESEND_API_KEY","FCM_SERVICE_ACCOUNT_B64","WEB_PUSH_PRIVATE_KEY","WEB_PUSH_PUBLIC_KEY","SCHOOL_EMAIL_PROVIDER","NODE_TLS_REJECT_UNAUTHORIZED"])delete env[name];
+  }
+  appEnv.NODE_EXTRA_CA_CERTS=certificates.ca;
   // Actual CLI Auth and actual Next API; TLS terminates only on runner loopback.
   // The backend verifies the provider's real issuer and signature normally.
   authProxy=loopbackProxy({...certificates.web,origin:authOrigin,upstreamPort:55421});
@@ -101,11 +136,27 @@ try{
       if(trusted){command("sudo",["rm","-f",trustFile]);command("sudo",["update-ca-certificates","--fresh"]);}
     }
   }else{
-  await run("pnpm",["exec","tsx","qa/native/seed.ts",join(root,"assets/native-fixture.json")],seedEnv);
+  if(direct){
+    const seed=run("pnpm",["exec","tsx","qa/native/seed.ts",fixturePath],seedEnv);
+    const outcomes=await Promise.allSettled([assemble,seed]);
+    const errors=outcomes.filter(result=>result.status==="rejected").map(result=>result.reason);
+    if(errors.length)throw new AggregateError(errors,"QA APK assembly or provider seed failed");
+    console.log("QA APK assembly and real provider fixture seed finished");
+  }else{
+    await run("pnpm",["exec","tsx","qa/native/seed.ts",fixturePath],seedEnv);
+  }
   if(process.env.QA_FINAL_PARENT_MEDIA_ONLY==="1"){
     // Use the identical trusted fixture, without unrelated emulator journeys.
     await run("pnpm",["exec","tsx","--test","qa/native/private-media.test.ts"],{...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca});
   }else{
+  // Direct ADB execution avoids Gradle's redundant connected-test UTP
+  // host dependencies. Both real fixture and APK must be ready before install.
+  const selected=selectedJourneys(process.env.QA_NATIVE_JOURNEY);
+  if(emulatorReady){
+    assert.equal(emulatorReady,join(process.env.RUNNER_TEMP,"native-parallel/emulator-ready"));
+    for(let i=0;i<180&&!existsSync(emulatorReady);i++)await delay(1000);
+    assert.ok(existsSync(emulatorReady),"Disposable emulator never signaled readiness");
+  }
   for(const port of [4301,55425]){
     command("adb",["reverse","tcp:"+port,"tcp:"+port]);forwarded.push(port);
   }
@@ -114,6 +165,7 @@ try{
   assert.match(command("adb",["shell","wm","size"]),new RegExp("Override size: "+width*2+"x1688(?:\\s|$)"),"Native QA viewport width not applied");
   assert.match(command("adb",["shell","wm","density"]),/Override density: 320(?:\s|$)/,"Native QA density not applied");
   console.log("Verified native HTTPS configuration and "+width+"dp viewport; running real Android Auth and Compose tests");
+  const selector=selected.map(name=>"de.madrasty.app.qa.AuthenticatedJourneyTest#"+name).join(",");
   let instrumentationFailure;
   // Run the real delivery worker for publications created by instrumentation.
   // This is the verified disposable database and the host-only worker credential;
@@ -134,26 +186,51 @@ try{
     }catch(error){broadcastPumpError=error;}
   })();
   try {
-  await run("bash",["apps/android/gradlew","-p","apps/android",":app:connectedDebugAndroidTest",
-    "-Pmadrasty.apiOrigin="+webOrigin,"-Pmadrasty.applicationId=de.madrasty.app.nativeqa",
-    "-Pmadrasty.nativeQaDir="+root,
-    "-Pandroid.testInstrumentationRunnerArguments.class=de.madrasty.app.qa.AuthenticatedJourneyTest",
-    "--no-daemon","--stacktrace"]);
-  // A successful Gradle exit alone does not establish that the selected tests ran.
   const reports="apps/android/app/build/outputs/androidTest-results/connected/debug";
+  if(direct){
+    const apk=(directory)=>{
+      const files=readdirSync(directory).filter(name=>name.endsWith(".apk"));
+      assert.equal(files.length,1,"Exactly one assembled APK expected");
+      return join(directory,files[0]);
+    };
+    await run("adb",["install","-r","-t",apk("apps/android/app/build/outputs/apk/debug")]);
+    await run("adb",["install","-r","-t",apk("apps/android/app/build/outputs/apk/androidTest/debug")]);
+    const fixtureBytes=readFileSync(fixturePath);
+    assert.ok(fixtureBytes.length>2&&fixtureBytes.length<128_000,"Expected bounded synthetic fixture");
+    // No credential in argv, shared storage, stdout or uploaded artifacts.
+    // run-as succeeds only for the isolated debuggable package.
+    privateFixtureInstalled=true;
+    try{
+      execFileSync("adb",["shell","-T","run-as de.madrasty.app.nativeqa sh -c 'umask 077; mkdir -p files; cat > files/native-qa-fixture.json'"],{input:fixtureBytes,stdio:["pipe","pipe","pipe"]});
+    }catch{throw Error("Could not provision isolated private native fixture");}
+    const digest=createHash("sha256").update(fixtureBytes).digest("hex");
+    const deviceHash=command("adb",["shell","run-as","de.madrasty.app.nativeqa","sha256sum","files/native-qa-fixture.json"]).split(/\s+/)[0];
+    assert.ok(deviceHash===digest,"Native fixture integrity check failed");
+    console.log("Verified private native fixture; starting exact Android method "+selected[0]);
+    const raw=await instrument(selector);
+    // Report only source locations from failed instrumentation, not exception
+    // messages, UI trees, raw fixture values, or the full output stream.
+    let xml;
+    try{xml=verifyNativeInstrumentation(raw,selected[0]);}
+    catch(error){
+      const sites=[...new Set([...raw.matchAll(/AuthenticatedJourneyTest\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
+      if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
+      throw error;
+    }
+    mkdirSync(reports,{recursive:true});
+    writeFileSync(join(reports,"TEST-native-shard.xml"),xml);
+  }else{
+    await run("bash",[...gradleArgs,":app:connectedDebugAndroidTest",...qaArgs,"-Pandroid.testInstrumentationRunnerArguments.class="+selector]);
+  }
+  // An exit code alone is not sufficient. Both execution paths require exact test evidence.
   const xmlFiles=readdirSync(reports).filter(name=>name.startsWith("TEST-")&&name.endsWith(".xml"));
   assert.equal(xmlFiles.length,1,"Expected one connected emulator result");
   const xml=readFileSync(join(reports,xmlFiles[0]),"utf8");
-  const suite=xml.match(/<testsuites\b[^>]*>/)?.[0]??"";
-  const attr=(name)=>suite.match(new RegExp(name+'="(\\d+)"'))?.[1];
-  assert.equal(attr("tests"),"14","All fourteen native journeys must execute");
-  for(const name of ["failures","errors","skipped"])assert.equal(attr(name),"0",name);
-  const names=[...xml.matchAll(/<testcase\b[^>]*name="([^"]+)" classname="de\.madrasty\.app\.qa\.AuthenticatedJourneyTest"/g)].map(match=>match[1]).sort();
-  assert.deepEqual(names,["nativeRoleProfileVisualMatrix","encryptedRestoreAndConcealedChildScope","germanLoginChildReportBackAndLogoutUseRealApis","rootAndDelegatedAdminRequireRealMfaAndDifferentManagementAuthority","teacherAndDualPersonaUseActualScopedSessions","nativeAttendanceExcuseAndApprovalPersistAcrossRoles","nativeFinancePaymentPersistsAndPayerReadsReceipt","nativeCalendarDraftExitAndPublicationPersistAcrossRoles","supervisorAttendanceShowsOnlyApprovedRecordsAndNoPrivateActions","nativeContactVoiceDeliveryAndRecipientPlayback","nativeNoticeInboxRefreshReadAndAuthorizedChildNavigation","nativeAdminCustomFamilyInvoiceAndSchedule","nativeAdminContactBroadcastBothCohorts","nativePromotedTeacherSwitchesAdminAndReturnsToTeaching"].sort());
-  console.log("Verified 14/14 real authenticated Android journeys");
+  verifyNativeXml(xml,selected);
+  console.log("Verified "+selected.length+"/"+selected.length+" selected real authenticated Android journeys");
   } catch(error) {
     instrumentationFailure=error;
-    console.error("Native instrumentation or exact result gate failed; independent media acceptance will still execute.");
+    console.error("Native instrumentation or exact result gate failed.");
     try{console.error(command("adb",["logcat","-d","-s","MadrastyNativeQA:E","*:S"]));}catch{/* Emulator may already be gone. */}
   }
   stopBroadcastPump=true;
@@ -161,16 +238,19 @@ try{
   if(broadcastPumpError)instrumentationFailure=new AggregateError([instrumentationFailure,broadcastPumpError].filter(Boolean),"Native broadcast worker or instrumentation failed");
   // Preserve partial PNG evidence on failure; never count a failed run as passed.
   try {
-    mkdirSync("qa-artifacts/native-account",{recursive:true});
-    command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
-    assert.ok(readdirSync("qa-artifacts/native-account").filter(name=>name.endsWith(".png")).length>=85,"Expected real account screenshots across three roles, two languages and two themes");
+    const minimum=selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
+    if(minimum>0){
+      mkdirSync("qa-artifacts/native-account",{recursive:true});
+      command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
+      assert.ok(readdirSync("qa-artifacts/native-account").filter(name=>name.endsWith(".png")).length>=minimum,"Expected real screenshots for every selected visual journey");
+    }
   } catch(error) {
     if(!instrumentationFailure) instrumentationFailure=error;
     else console.error("Partial native account screenshots could not be collected: "+error.message);
   }
   // Both independent acceptance gates must execute and both must pass.
   let mediaFailure;
-  try {
+  if(!process.env.QA_NATIVE_JOURNEY)try {
     await run("pnpm",["exec","tsx","--test","qa/native/private-media.test.ts"],{...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca});
   } catch(error) {mediaFailure=error;}
   const failures=[instrumentationFailure,mediaFailure].filter(Boolean);
@@ -178,6 +258,12 @@ try{
   }
   }
 }finally{
+  // Keep the private resource directory alive until asynchronous assembly exits.
+  if(assemble)await Promise.allSettled([assemble]);
+  if(privateFixtureInstalled){
+    try{command("adb",["shell","run-as de.madrasty.app.nativeqa sh -c 'rm -f files/native-qa-fixture.json'"]);}
+    catch{console.error("Private QA fixture cleanup failed; disposable emulator will be destroyed");}
+  }
   for(const port of forwarded){try{command("adb",["reverse","--remove","tcp:"+port]);}catch{/* Disconnected emulator. */}}
   if(next?.pid){try{process.kill(-next.pid,"SIGTERM");}catch{/* Already stopped. */}}
   for(const proxy of [webProxy,authProxy])if(proxy?.listening){

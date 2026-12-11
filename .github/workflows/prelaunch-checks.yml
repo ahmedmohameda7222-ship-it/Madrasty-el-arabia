@@ -15,7 +15,7 @@ jobs:
   build-web:
     if: ${{ github.event_name != 'pull_request' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || (github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'fix/guardian-children-header-icons'))) || github.head_ref == 'fix/finance-end-to-end-audit-2026-11-27' || github.head_ref == 'fix/finance-invoice-first-2026-11-27' || github.head_ref == 'fix/pause-next-month-simple' || github.head_ref == 'feat/finance-v2-workspace-2026-11-27' || github.head_ref == 'feat/professional-invoice-pdf-2026-11-27')) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,7 +48,11 @@ jobs:
   dashboard-integration:
     if: ${{ github.event_name != 'pull_request' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) || github.head_ref == 'fix/finance-end-to-end-audit-2026-11-27' || github.head_ref == 'fix/finance-invoice-first-2026-11-27' || github.head_ref == 'fix/pause-next-month-simple' || github.head_ref == 'feat/finance-v2-workspace-2026-11-27')) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [attendance, finance]
     steps:
       - name: Set disposable runner workspace
         run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
@@ -74,21 +78,29 @@ jobs:
       - name: Check first-run setup, queues and protected finance records
         shell: bash
         run: |
+          set -euo pipefail
           pwsh -NoProfile -File qa/local.ps1 -Serve > "$RUNNER_TEMP/madrasty-qa-web.log" 2>&1 &
           web_pid=$!
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 15 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
           pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-name-pattern="unconfigured school" qa/contracts/fixtures.test.ts
-          pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/academics/attendance.test.ts
-          pnpm qa:finance
+          if [[ '${{ matrix.suite }}' == attendance ]]; then
+            pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/academics/attendance.test.ts
+          else
+            pnpm qa:finance
+          fi
       - name: Show safe finance renderer diagnostics on failure
         if: failure()
         shell: bash
         run: grep -E 'Finance PDF stage|API request failed' "$RUNNER_TEMP/madrasty-qa-web.log" || true
   admin-start-verification:
     if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management'))) || github.ref == 'refs/heads/feat/admin-start-redesign-2026-11-24' || github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        phase: [api, ui-admin-start-redesign.spec.ts, ui-work-queues-ready.spec.ts]
     steps:
       - name: Set isolated dashboard QA workspace
         run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
@@ -112,7 +124,8 @@ jobs:
       - name: Prepare dashboard-only database
         run: pwsh -NoProfile -File qa/start-stack.ps1
       - name: Install WebKit
-        run: pnpm exec playwright install --with-deps webkit
+        if: matrix.phase != 'api'
+        run: bash qa/readiness/install-browser.sh webkit
       - name: Verify admin dashboard API then browser against the isolated fixture
         shell: bash
         run: |
@@ -121,19 +134,22 @@ jobs:
           web_pid=$!
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
-          pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/admin-start/overview.test.ts
-          pnpm qa:web --project=webkit ui-admin-start-redesign.spec.ts ui-work-queues-ready.spec.ts
+          if [[ '${{ matrix.phase }}' == api ]]; then
+            pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/admin-start/overview.test.ts
+          else
+            pnpm qa:web --project=webkit '${{ matrix.phase }}'
+          fi
       - name: Preserve dashboard mobile screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: admin-start-webkit-mobile
+          name: admin-start-webkit-mobile-${{ matrix.phase }}
           path: qa-artifacts/admin-start/
           if-no-files-found: warn
   domain-acceptance:
     if: ${{ (contains(fromJSON('["refs/heads/fix/workflow-remediation-2026-11-22","refs/heads/fix/admin-managed-teachers-only-2026-11-22","refs/heads/feat/calendar-preview-to-app-2026-11-22","refs/heads/feat/family-first-direct-staff-accounts-2026-11-23","refs/heads/feat/staff-dark-workflow-class-subject-2026-11-23","refs/heads/feat/admin-supervision-readonly-2026-11-23","refs/heads/fix/volunteer-teacher-single-role-2026-11-23","refs/heads/feat/admin-class-monitoring-2026-11-23","refs/heads/feat/wochenplan-class-first-multiteacher-2026-11-23","refs/heads/feat/finance-simple-monthly-workflow-2026-11-24","refs/heads/fix/finance-mobile-ux-2026-11-24","refs/heads/remove/audit-and-delivery-status-2026-11-24","refs/heads/feat/admin-start-redesign-2026-11-24","refs/heads/feat/communication-center-2026-11-25","refs/heads/feat/family-management-2026-11-25","refs/heads/fix/preserve-state-language-2026-11-26","refs/heads/feat/communication-native-redesign-2026-11-26","refs/heads/feat/chat-direct-microphone-2026-11-26","refs/heads/fix/finance-end-to-end-audit-2026-11-27"]'), github.ref)) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) || github.head_ref == 'fix/finance-end-to-end-audit-2026-11-27' || github.head_ref == 'fix/finance-invoice-first-2026-11-27' || github.head_ref == 'fix/pause-next-month-simple' || github.head_ref == 'feat/finance-v2-workspace-2026-11-27')) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 5
     steps:
       - name: Bind the disposable QA workspace
         run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
@@ -184,7 +200,7 @@ jobs:
   android-debug:
     if: ${{ (contains(fromJSON('["refs/heads/fix/workflow-remediation-2026-11-22","refs/heads/fix/admin-managed-teachers-only-2026-11-22","refs/heads/feat/calendar-preview-to-app-2026-11-22","refs/heads/feat/family-first-direct-staff-accounts-2026-11-23","refs/heads/feat/staff-dark-workflow-class-subject-2026-11-23","refs/heads/feat/admin-supervision-readonly-2026-11-23","refs/heads/fix/volunteer-teacher-single-role-2026-11-23","refs/heads/feat/admin-class-monitoring-2026-11-23","refs/heads/feat/wochenplan-class-first-multiteacher-2026-11-23","refs/heads/feat/finance-simple-monthly-workflow-2026-11-24","refs/heads/fix/finance-mobile-ux-2026-11-24","refs/heads/remove/audit-and-delivery-status-2026-11-24","refs/heads/feat/admin-start-redesign-2026-11-24","refs/heads/feat/communication-center-2026-11-25","refs/heads/feat/family-management-2026-11-25","refs/heads/fix/preserve-state-language-2026-11-26","refs/heads/feat/communication-native-redesign-2026-11-26","refs/heads/feat/chat-direct-microphone-2026-11-26","refs/heads/fix/finance-end-to-end-audit-2026-11-27"]'), github.ref)) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || (github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'fix/guardian-children-header-icons'))) || github.head_ref == 'fix/finance-end-to-end-audit-2026-11-27' || github.head_ref == 'fix/finance-invoice-first-2026-11-27' || github.head_ref == 'fix/pause-next-month-simple' || github.head_ref == 'feat/finance-v2-workspace-2026-11-27')) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
@@ -221,19 +237,91 @@ jobs:
             curl --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 15 --output /dev/null --write-out 'HTTP %{http_code} total=%{time_total}s\n' "$url" || true
           done
 
+  native-compile-cache:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Restore only the public compile cache
+        id: compile-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/build-cache-1
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: prelaunch-native-public-compile-v1-${{ runner.os }}-${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Compile with dummy resources (no provider or fixture credentials)
+        if: steps.compile-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+          root="$RUNNER_TEMP/native-public-compile"
+          mkdir -p "$root/res/raw" "$root/res/xml" "$root/assets"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=compile-only.invalid' -keyout "$RUNNER_TEMP/compile-only.key" -out "$root/res/raw/qa_loopback_ca.pem" 2>/dev/null
+          rm "$RUNNER_TEMP/compile-only.key"
+          printf '%s' '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:networkSecurityConfig="@xml/qa_network_security" /></manifest>' > "$root/AndroidManifest.xml"
+          printf '%s' '<network-security-config><domain-config cleartextTrafficPermitted="false"><domain includeSubdomains="false">127.0.0.1</domain><trust-anchors><certificates src="@raw/qa_loopback_ca" /></trust-anchors></domain-config></network-security-config>' > "$root/res/xml/qa_network_security.xml"
+          printf '{}' > "$root/assets/native-fixture.json"
+          chmod +x apps/android/gradlew
+          ./apps/android/gradlew -p apps/android :app:assembleDebug :app:assembleDebugAndroidTest -Pmadrasty.apiOrigin=https://127.0.0.1:4301 -Pmadrasty.applicationId=de.madrasty.app.nativeqa "-Pmadrasty.nativeQaDir=$root" --no-daemon --build-cache --stacktrace
+      - name: Save credential-free compilation cache only
+        if: steps.compile-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.gradle/caches/build-cache-1
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: prelaunch-native-public-compile-v1-${{ runner.os }}-${{ github.event.pull_request.head.sha || github.sha }}
+
   native-authenticated-journeys:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 5
+    needs: native-compile-cache
     strategy:
       fail-fast: false
       matrix:
         width: ${{ fromJSON(github.head_ref == 'feat/unified-profile-account-management' && '[320,390]' || '[390]') }}
+        journey:
+          - nativeRoleProfileLoginMatrix
+          - nativeRoleProfileGuardianGerman
+          - nativeRoleProfileGuardianArabic
+          - nativeRoleProfileTeacherGerman
+          - nativeRoleProfileTeacherArabic
+          - nativeRoleProfileAdminGerman
+          - nativeRoleProfileAdminArabic
+          - nativeNoticeInboxRefreshReadAndAuthorizedChildNavigation
+          - germanLoginChildReportBackAndLogoutUseRealApis
+          - encryptedRestoreAndConcealedChildScope
+          - teacherAndDualPersonaUseActualScopedSessions
+          - rootAndDelegatedAdminRequireRealMfaAndDifferentManagementAuthority
+          - nativeAttendanceExcuseAndApprovalPersistAcrossRoles
+          - nativeFinancePaymentPersistsAndPayerReadsReceipt
+          - nativeCalendarDraftExitAndPublicationPersistAcrossRoles
+          - nativeContactVoiceDeliveryAndRecipientPlayback
+          - supervisorAttendanceShowsOnlyApprovedRecordsAndNoPrivateActions
+          - nativeAdminCustomFamilyInvoiceAndSchedule
+          - nativeAdminContactBroadcastBothCohorts
+          - nativePromotedTeacherSwitchesAdminAndReturnsToTeaching
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -252,13 +340,26 @@ jobs:
         with:
           packages: 'platform-tools'
           log-accepted-android-sdk-licenses: 'false'
+      - name: Restore public compilation cache (never save fixture data)
+        id: native-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/build-cache-1
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: prelaunch-native-public-compile-v1-${{ runner.os }}-${{ github.event.pull_request.head.sha || github.sha }}
       - name: Install pinned workspace and Android SDK
         run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
           sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
-      - name: Provision isolated provider with exact HTTPS token issuer
-        run: pwsh -NoProfile -File qa/start-stack.ps1 -NativeAuthHttps
+      - name: Prepare isolated provider and fixtures concurrently with emulator boot
+        env:
+          QA_NATIVE_WIDTH_DP: ${{ matrix.width }}
+          QA_NATIVE_JOURNEY: ${{ matrix.journey }}
+          QA_NATIVE_PUBLIC_CACHE_HIT: ${{ steps.native-cache.outputs.cache-hit }}
+        run: bash qa/native/parallel-auth.sh start
       - name: Enable KVM for disposable emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -275,86 +376,383 @@ jobs:
           script: |
             adb shell wm size $((${{ matrix.width }} * 2))x1688
             adb shell wm density 320
-            QA_NATIVE_WIDTH_DP=${{ matrix.width }} node qa/native/run-authenticated.mjs
+            QA_NATIVE_WIDTH_DP=${{ matrix.width }} QA_NATIVE_JOURNEY=${{ matrix.journey }} bash qa/native/parallel-auth.sh await
       - name: Preserve instrumentation result summary (no APKs or fixture credentials)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.width == 390 && 'native-authenticated-results' || 'native-authenticated-results-320' }}
+          name: native-reference-authenticated-${{ matrix.width }}-${{ matrix.journey }}
           path: |
             apps/android/app/build/outputs/androidTest-results/connected/**/*.xml
-            qa-artifacts/native-media/acceptance.json
             qa-artifacts/native-account/
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 7
 
-  finance-native-visual:
-    if: ${{ (github.ref == 'refs/heads/fix/finance-mobile-ux-2026-11-24') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) || github.head_ref == 'fix/finance-end-to-end-audit-2026-11-27' || github.head_ref == 'fix/finance-invoice-first-2026-11-27' || github.head_ref == 'fix/pause-next-month-simple' || github.head_ref == 'feat/finance-v2-workspace-2026-11-27')) }}
+  native-private-media:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
-        width: [320, 390]
+        width: ${{ fromJSON(github.head_ref == 'feat/unified-profile-account-management' && '[320,390]' || '[390]') }}
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - run: pwsh -NoProfile -File qa/start-stack.ps1 -NativeAuthHttps
+      - name: Verify the independent private media gate
+        env:
+          QA_FINAL_PARENT_MEDIA_ONLY: '1'
+        run: node qa/native/run-authenticated.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-private-media-${{ matrix.width }}
+          path: qa-artifacts/native-media/acceptance.json
+          if-no-files-found: error
+
+  native-authenticated-completeness:
+    if: always() && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management'))
+    needs: [native-authenticated-journeys, native-private-media]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every native and private media matrix job to pass
+        env:
+          JOURNEYS: ${{ needs.native-authenticated-journeys.result }}
+          MEDIA: ${{ needs.native-private-media.result }}
+        run: test "$JOURNEYS" = success && test "$MEDIA" = success
+
+  finance-native-visual:
+    if: ${{ (github.ref == 'refs/heads/fix/finance-mobile-ux-2026-11-24') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) || github.head_ref == 'fix/finance-end-to-end-audit-2026-11-27' || github.head_ref == 'fix/finance-invoice-first-2026-11-27' || github.head_ref == 'fix/pause-next-month-simple' || github.head_ref == 'feat/finance-v2-workspace-2026-11-27')) }}
+    needs: native-visual-apks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - width: 320
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#calendarIsAnIndependentMainDestinationForEachPersona"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#calendarIsIndependentPrimaryDestination"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#calendarDatesRemainSelectableWithoutSummary"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#inboxRowsAreLazyAndOpenTheCorrectThread"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#nativeInboxSwipeRevealsActionsWithoutMutatingUntilChosen"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#nativeDraftsKeepThreadsSeparateAndDoNotEraseEditedText"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#firstContactComposerStaysAtBottomInNormalAndReducedViewport"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#germanLight"
+            folder: "madrasty-comms-qa"
+            count: 1
+          - width: 320
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#arabicDark"
+            folder: "madrasty-comms-qa"
+            count: 1
+          - width: 320
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#nativeLongPressOpensActionsAndCopiesMessage"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#nativeAttachmentActionsUseCompactMaterialMenu"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.finance.FinanceVisualTest#adminDeLight"
+            folder: "madrasty-finance-qa"
+            count: 1
+          - width: 320
+            journey: "de.madrasty.app.finance.FinanceVisualTest#adminArDark"
+            folder: "madrasty-finance-qa"
+            count: 1
+          - width: 320
+            journey: "de.madrasty.app.finance.FinanceVisualTest#payerDeDark"
+            folder: "madrasty-finance-qa"
+            count: 1
+          - width: 320
+            journey: "de.madrasty.app.finance.FinanceVisualTest#payerArLight"
+            folder: "madrasty-finance-qa"
+            count: 1
+          - width: 320
+            journey: "de.madrasty.app.finance.FinanceVisualTest#parentMonthPickerSelectsAndClearsRealMonth"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.school.FamilyVisualTest#germanLight"
+            folder: "madrasty-family-qa"
+            count: 5
+          - width: 320
+            journey: "de.madrasty.app.school.FamilyVisualTest#germanDark"
+            folder: "madrasty-family-qa"
+            count: 5
+          - width: 320
+            journey: "de.madrasty.app.school.FamilyVisualTest#arabicLight"
+            folder: "madrasty-family-qa"
+            count: 5
+          - width: 320
+            journey: "de.madrasty.app.school.FamilyVisualTest#arabicDark"
+            folder: "madrasty-family-qa"
+            count: 5
+          - width: 320
+            journey: "de.madrasty.app.school.LanguageStateTest#attendanceConfirmationUsesInterfaceLanguageAndPreservesCancelAndConfirm"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.school.LanguageStateTest#notificationSettingsUseTheSelectedLanguageWhileTheSheetIsOpen"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.school.LanguageStateTest#signOutConfirmationUsesTheSelectedGermanInterfaceAndCanBeCancelled"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.school.LanguageStateTest#changingLanguagePreservesWizardStepAndEnteredData"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.school.NativePolishShellTest#guardianChildMenuShowsOnlySelectedChildAndChangesContext"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.school.NativePolishShellTest#detailHeaderKeepsLocalizedBackActionAndLongTitleTogether"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.school.NativePolishShellTest#outlinedFieldsUseTheMediumShapeForParentAndTeacherAndKeepTheAdminDefault"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.school.NativePolishShellTest#teacherEvaluationChoicesWrapAtMobileWidthAndKeepSingleSelection"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.school.NativePolishShellTest#guardianScopeRowsFillTheSheetAndBackDismissesItBeforeLeavingChildren"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.school.NativePolishShellTest#teacherDarkPaletteContinuesIntoTheGradebook"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.school.NativePolishShellTest#teacherGradeIdentityUsesFullWidthAndAlignedEditableScore"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.school.NativePolishShellTest#gradeFieldHasStudentContextAndRemainsEditable"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.school.NativePolishShellTest#datePickerUsesTheSelectedInterfaceLanguage"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#calendarIsAnIndependentMainDestinationForEachPersona"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#calendarIsIndependentPrimaryDestination"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#calendarDatesRemainSelectableWithoutSummary"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#inboxRowsAreLazyAndOpenTheCorrectThread"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#nativeInboxSwipeRevealsActionsWithoutMutatingUntilChosen"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#nativeDraftsKeepThreadsSeparateAndDoNotEraseEditedText"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#firstContactComposerStaysAtBottomInNormalAndReducedViewport"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#germanLight"
+            folder: "madrasty-comms-qa"
+            count: 1
+          - width: 390
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#arabicDark"
+            folder: "madrasty-comms-qa"
+            count: 1
+          - width: 390
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#nativeLongPressOpensActionsAndCopiesMessage"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#nativeAttachmentActionsUseCompactMaterialMenu"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.finance.FinanceVisualTest#adminDeLight"
+            folder: "madrasty-finance-qa"
+            count: 1
+          - width: 390
+            journey: "de.madrasty.app.finance.FinanceVisualTest#adminArDark"
+            folder: "madrasty-finance-qa"
+            count: 1
+          - width: 390
+            journey: "de.madrasty.app.finance.FinanceVisualTest#payerDeDark"
+            folder: "madrasty-finance-qa"
+            count: 1
+          - width: 390
+            journey: "de.madrasty.app.finance.FinanceVisualTest#payerArLight"
+            folder: "madrasty-finance-qa"
+            count: 1
+          - width: 390
+            journey: "de.madrasty.app.finance.FinanceVisualTest#parentMonthPickerSelectsAndClearsRealMonth"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.school.FamilyVisualTest#germanLight"
+            folder: "madrasty-family-qa"
+            count: 5
+          - width: 390
+            journey: "de.madrasty.app.school.FamilyVisualTest#germanDark"
+            folder: "madrasty-family-qa"
+            count: 5
+          - width: 390
+            journey: "de.madrasty.app.school.FamilyVisualTest#arabicLight"
+            folder: "madrasty-family-qa"
+            count: 5
+          - width: 390
+            journey: "de.madrasty.app.school.FamilyVisualTest#arabicDark"
+            folder: "madrasty-family-qa"
+            count: 5
+          - width: 390
+            journey: "de.madrasty.app.school.LanguageStateTest#attendanceConfirmationUsesInterfaceLanguageAndPreservesCancelAndConfirm"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.school.LanguageStateTest#notificationSettingsUseTheSelectedLanguageWhileTheSheetIsOpen"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.school.LanguageStateTest#signOutConfirmationUsesTheSelectedGermanInterfaceAndCanBeCancelled"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.school.LanguageStateTest#changingLanguagePreservesWizardStepAndEnteredData"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.school.NativePolishShellTest#guardianChildMenuShowsOnlySelectedChildAndChangesContext"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.school.NativePolishShellTest#detailHeaderKeepsLocalizedBackActionAndLongTitleTogether"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.school.NativePolishShellTest#outlinedFieldsUseTheMediumShapeForParentAndTeacherAndKeepTheAdminDefault"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.school.NativePolishShellTest#teacherEvaluationChoicesWrapAtMobileWidthAndKeepSingleSelection"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.school.NativePolishShellTest#guardianScopeRowsFillTheSheetAndBackDismissesItBeforeLeavingChildren"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.school.NativePolishShellTest#teacherDarkPaletteContinuesIntoTheGradebook"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.school.NativePolishShellTest#teacherGradeIdentityUsesFullWidthAndAlignedEditableScore"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.school.NativePolishShellTest#gradeFieldHasStudentContextAndRemainsEditable"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.school.NativePolishShellTest#datePickerUsesTheSelectedInterfaceLanguage"
+            folder: ""
+            count: 0
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) && github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/setup-java@v4
+      - uses: actions/download-artifact@v4
         with:
-          distribution: temurin
-          java-version: '17'
-      - uses: android-actions/setup-android@v4
-        with:
-          packages: 'platform-tools'
-          log-accepted-android-sdk-licenses: 'false'
-      - name: Install required Android platform and build tools
+          name: ordinary-native-test-apks
+          path: qa-native-apks
+      - name: Verify artifact revision and integrity
         run: |
-          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
-      - name: Enable KVM for disposable emulator
+          test "$(cat qa-native-apks/commit)" = "$(git rev-parse HEAD)"
+          (cd qa-native-apks && sha256sum --check SHA256SUMS)
+      - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Compile app and instrumentation APK before booting the emulator
-        run: |
-          chmod +x apps/android/gradlew
-          ./apps/android/gradlew -p apps/android :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --stacktrace
-      - name: Capture production Compose finance components
+      - name: Run one exact Compose instrumentation method
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           arch: x86_64
-          # The 320dp Google launcher repeatedly raised an ANR and owned input.
-          # Keep the identical real Android tests at 320dp on the AOSP image;
-          # Google APIs remain covered at 390dp and in the communication matrix.
           target: ${{ matrix.width == 320 && 'default' || 'google_apis' }}
           profile: pixel_2
           disable-animations: true
           script: |
             adb shell wm size $((${{ matrix.width }} * 2))x1688
             adb shell wm density 320
-            adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME
-            chmod +x apps/android/gradlew
-            ./apps/android/gradlew -p apps/android :app:connectedDebugAndroidTest --no-daemon --stacktrace
-            mkdir -p qa-artifacts/native-finance-${{ matrix.width }}
-            adb pull /sdcard/Download/madrasty-finance-qa/. qa-artifacts/native-finance-${{ matrix.width }}/
-            test "$(find qa-artifacts/native-finance-${{ matrix.width }} -name '*.png' | wc -l)" -eq 4
-      - name: Preserve native finance layout evidence
+            bash qa/native/run-visual-shard.sh "${{ matrix.journey }}" "${{ matrix.folder }}" "${{ matrix.count }}"
+      - uses: actions/upload-artifact@v4
         if: always()
-        uses: actions/upload-artifact@v4
         with:
-          name: madrasty-finance-native-${{ matrix.width }}
-          path: |
-            qa-artifacts/native-finance-${{ matrix.width }}/
-            apps/android/app/build/outputs/androidTest-results/
-          if-no-files-found: warn
+          name: finance-native-visual-${{ matrix.width }}-${{ strategy.job-index }}
+          path: qa-artifacts/native-visual/
+          if-no-files-found: error
           retention-days: 7
 
   communication-webkit:
     if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management'))) || github.ref == 'refs/heads/feat/communication-center-2026-11-25' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        spec: [ui-thread-inbox.spec.ts, ui-communication-chat.spec.ts]
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -374,7 +772,7 @@ jobs:
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
       - run: pwsh -NoProfile -File qa/start-stack.ps1
-      - run: pnpm exec playwright install --with-deps webkit
+      - run: bash qa/readiness/install-browser.sh webkit
       - name: Mobile communication browser acceptance
         shell: bash
         run: |
@@ -383,11 +781,11 @@ jobs:
           web_pid=$!
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
-          pnpm qa:web --project=webkit ui-thread-inbox.spec.ts ui-communication-chat.spec.ts
+          pnpm qa:web --project=webkit '${{ matrix.spec }}'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: communication-webkit
+          name: communication-webkit-${{ matrix.spec }}
           path: |
             qa-artifacts/ui-after/
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/**/error-context.md
@@ -395,84 +793,147 @@ jobs:
           if-no-files-found: warn
 
   communication-native-visual:
-    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management'))) || github.ref == 'refs/heads/feat/communication-center-2026-11-25' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26'
+    if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management'))) || github.ref == 'refs/heads/feat/communication-center-2026-11-25' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26' }}
+    needs: native-visual-apks
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
-        width: [320, 390]
+        include:
+          - width: 320
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#calendarIsAnIndependentMainDestinationForEachPersona"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#calendarIsIndependentPrimaryDestination"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#calendarDatesRemainSelectableWithoutSummary"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#inboxRowsAreLazyAndOpenTheCorrectThread"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#nativeInboxSwipeRevealsActionsWithoutMutatingUntilChosen"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#nativeDraftsKeepThreadsSeparateAndDoNotEraseEditedText"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#firstContactComposerStaysAtBottomInNormalAndReducedViewport"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#germanLight"
+            folder: "madrasty-comms-qa"
+            count: 1
+          - width: 320
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#arabicDark"
+            folder: "madrasty-comms-qa"
+            count: 1
+          - width: 320
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#nativeLongPressOpensActionsAndCopiesMessage"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#nativeAttachmentActionsUseCompactMaterialMenu"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#calendarIsAnIndependentMainDestinationForEachPersona"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#calendarIsIndependentPrimaryDestination"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#calendarDatesRemainSelectableWithoutSummary"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#inboxRowsAreLazyAndOpenTheCorrectThread"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#nativeInboxSwipeRevealsActionsWithoutMutatingUntilChosen"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#nativeDraftsKeepThreadsSeparateAndDoNotEraseEditedText"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#firstContactComposerStaysAtBottomInNormalAndReducedViewport"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#germanLight"
+            folder: "madrasty-comms-qa"
+            count: 1
+          - width: 390
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#arabicDark"
+            folder: "madrasty-comms-qa"
+            count: 1
+          - width: 390
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#nativeLongPressOpensActionsAndCopiesMessage"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#nativeAttachmentActionsUseCompactMaterialMenu"
+            folder: ""
+            count: 0
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) && github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/setup-java@v4
+      - uses: actions/download-artifact@v4
         with:
-          distribution: temurin
-          java-version: '17'
-      - uses: android-actions/setup-android@v4
-        with:
-          packages: 'platform-tools'
-          log-accepted-android-sdk-licenses: 'false'
-      - name: Install required Android platform and build tools
+          name: ordinary-native-test-apks
+          path: qa-native-apks
+      - name: Verify artifact revision and integrity
         run: |
-          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
-      - name: Enable KVM for disposable emulator
+          test "$(cat qa-native-apks/commit)" = "$(git rev-parse HEAD)"
+          (cd qa-native-apks && sha256sum --check SHA256SUMS)
+      - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Prepare checksum-pinned Gradle distribution before emulator
-        shell: bash
-        run: |
-          set -euo pipefail
-          chmod +x apps/android/gradlew
-          # Bootstrap transport only; never retry a failed instrumentation test.
-          for attempt in 1 2 3; do
-            if ./apps/android/gradlew -p apps/android --version; then exit 0; fi
-            if [[ "$attempt" == 3 ]]; then exit 1; fi
-            sleep "$((attempt * 5))"
-          done
-      - name: Compile communication app and instrumentation APK before booting the emulator
-        run: |
-          chmod +x apps/android/gradlew
-          ./apps/android/gradlew -p apps/android :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --stacktrace
-      - name: Capture production Compose communication bubbles
+      - name: Run one exact Compose instrumentation method
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           arch: x86_64
-          # NexusLauncher ANR intercepted real clipboard input at 320dp; keep Google APIs at 390dp.
           target: ${{ matrix.width == 320 && 'default' || 'google_apis' }}
           profile: pixel_2
           disable-animations: true
           script: |
             adb shell wm size $((${{ matrix.width }} * 2))x1688
             adb shell wm density 320
-            chmod +x apps/android/gradlew
-            ./apps/android/gradlew -p apps/android :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.madrasty.app.comms.CommunicationVisualTest --no-daemon --stacktrace
-            mkdir -p qa-artifacts/native-comms-${{ matrix.width }}
-            adb pull /sdcard/Download/madrasty-comms-qa/. qa-artifacts/native-comms-${{ matrix.width }}/
-            test "$(find qa-artifacts/native-comms-${{ matrix.width }} -name '*.png' | wc -l)" -eq 2
-      - name: Preserve native communication layout evidence
+            bash qa/native/run-visual-shard.sh "${{ matrix.journey }}" "${{ matrix.folder }}" "${{ matrix.count }}"
+      - uses: actions/upload-artifact@v4
         if: always()
-        uses: actions/upload-artifact@v4
         with:
-          name: madrasty-comms-native-${{ matrix.width }}
-          path: |
-            qa-artifacts/native-comms-${{ matrix.width }}/
-            apps/android/app/build/outputs/androidTest-results/
-          if-no-files-found: warn
+          name: communication-native-visual-${{ matrix.width }}-${{ strategy.job-index }}
+          path: qa-artifacts/native-visual/
+          if-no-files-found: error
           retention-days: 7
-
 
   family-browser:
     if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management'))) || github.ref == 'refs/heads/feat/family-management-2026-11-25'
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
+        spec: [ui-guided-workflows.spec.ts, ui-family-management.spec.ts]
         browser: [webkit, chromium]
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
@@ -501,7 +962,7 @@ jobs:
             sleep 5
             pwsh -NoProfile -File qa/start-stack.ps1
           fi
-      - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      - run: bash qa/readiness/install-browser.sh ${{ matrix.browser }}
       - name: Verify family wizard and mobile UI
         shell: bash
         run: |
@@ -510,11 +971,11 @@ jobs:
           web_pid=$!
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
-          pnpm qa:web --project=${{ matrix.browser }} ui-guided-workflows.spec.ts ui-family-management.spec.ts
+          pnpm qa:web --project=${{ matrix.browser }} '${{ matrix.spec }}'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: family-${{ matrix.browser }}
+          name: family-${{ matrix.browser }}-${{ matrix.spec }}
           path: |
             qa-artifacts/family/
             test-results/
@@ -522,34 +983,80 @@ jobs:
           if-no-files-found: warn
 
   family-native-visual:
-    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management'))) || github.ref == 'refs/heads/feat/family-management-2026-11-25'
+    if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management'))) || github.ref == 'refs/heads/feat/family-management-2026-11-25' }}
+    needs: native-visual-apks
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
-        width: [320, 390, 430]
+        include:
+          - width: 320
+            journey: "de.madrasty.app.school.FamilyVisualTest#germanLight"
+            folder: "madrasty-family-qa"
+            count: 5
+          - width: 320
+            journey: "de.madrasty.app.school.FamilyVisualTest#germanDark"
+            folder: "madrasty-family-qa"
+            count: 5
+          - width: 320
+            journey: "de.madrasty.app.school.FamilyVisualTest#arabicLight"
+            folder: "madrasty-family-qa"
+            count: 5
+          - width: 320
+            journey: "de.madrasty.app.school.FamilyVisualTest#arabicDark"
+            folder: "madrasty-family-qa"
+            count: 5
+          - width: 390
+            journey: "de.madrasty.app.school.FamilyVisualTest#germanLight"
+            folder: "madrasty-family-qa"
+            count: 5
+          - width: 390
+            journey: "de.madrasty.app.school.FamilyVisualTest#germanDark"
+            folder: "madrasty-family-qa"
+            count: 5
+          - width: 390
+            journey: "de.madrasty.app.school.FamilyVisualTest#arabicLight"
+            folder: "madrasty-family-qa"
+            count: 5
+          - width: 390
+            journey: "de.madrasty.app.school.FamilyVisualTest#arabicDark"
+            folder: "madrasty-family-qa"
+            count: 5
+          - width: 430
+            journey: "de.madrasty.app.school.FamilyVisualTest#germanLight"
+            folder: "madrasty-family-qa"
+            count: 5
+          - width: 430
+            journey: "de.madrasty.app.school.FamilyVisualTest#germanDark"
+            folder: "madrasty-family-qa"
+            count: 5
+          - width: 430
+            journey: "de.madrasty.app.school.FamilyVisualTest#arabicLight"
+            folder: "madrasty-family-qa"
+            count: 5
+          - width: 430
+            journey: "de.madrasty.app.school.FamilyVisualTest#arabicDark"
+            folder: "madrasty-family-qa"
+            count: 5
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) && github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/setup-java@v4
+      - uses: actions/download-artifact@v4
         with:
-          distribution: temurin
-          java-version: '17'
-      - uses: android-actions/setup-android@v4
-        with:
-          packages: 'platform-tools'
-          log-accepted-android-sdk-licenses: 'false'
-      - name: Install Android SDK
+          name: ordinary-native-test-apks
+          path: qa-native-apks
+      - name: Verify artifact revision and integrity
         run: |
-          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+          test "$(cat qa-native-apks/commit)" = "$(git rev-parse HEAD)"
+          (cd qa-native-apks && sha256sum --check SHA256SUMS)
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Capture actual family wizard on Android
+      - name: Run one exact Compose instrumentation method
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -560,27 +1067,23 @@ jobs:
           script: |
             adb shell wm size $((${{ matrix.width }} * 2))x1688
             adb shell wm density 320
-            chmod +x apps/android/gradlew
-            mkdir -p qa-artifacts/native-family
-            ./apps/android/gradlew -p apps/android :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.madrasty.app.school.FamilyVisualTest --no-daemon --stacktrace
-            adb pull /sdcard/Download/madrasty-family-qa/. qa-artifacts/native-family/
-            test "$(find qa-artifacts/native-family -name '*.png' | wc -l)" -eq 20
+            bash qa/native/run-visual-shard.sh "${{ matrix.journey }}" "${{ matrix.folder }}" "${{ matrix.count }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: family-native-${{ matrix.width }}
-          path: |
-            qa-artifacts/native-family/
-            apps/android/app/build/outputs/androidTest-results/
-          if-no-files-found: warn
+          name: family-native-visual-${{ matrix.width }}-${{ strategy.job-index }}
+          path: qa-artifacts/native-visual/
+          if-no-files-found: error
+          retention-days: 7
 
   language-regression:
     if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management'))) || github.ref == 'refs/heads/fix/preserve-state-language-2026-11-26' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
+        test: ['language switch keeps an unsaved family wizard', 'language switch keeps selected import file', 'sign-in fields and password visibility', 'guardian chat keeps unsent message', 'app settings do not reset unsaved staff permission edits']
         browser: [webkit, chromium]
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
@@ -601,7 +1104,7 @@ jobs:
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
       - run: pwsh -NoProfile -File qa/start-stack.ps1 || (sleep 5; pwsh -NoProfile -File qa/start-stack.ps1)
-      - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      - run: bash qa/readiness/install-browser.sh ${{ matrix.browser }}
       - name: Verify language does not reset current screen
         shell: bash
         run: |
@@ -610,33 +1113,51 @@ jobs:
           web_pid=$!
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
-          pnpm qa:web --project=${{ matrix.browser }} ui-language-state.spec.ts
+          pnpm qa:web --project=${{ matrix.browser }} ui-language-state.spec.ts --grep '${{ matrix.test }}'
 
   language-native-regression:
-    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management'))) || github.ref == 'refs/heads/fix/preserve-state-language-2026-11-26' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26'
+    if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management'))) || github.ref == 'refs/heads/fix/preserve-state-language-2026-11-26' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26' }}
+    needs: native-visual-apks
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - width: 390
+            journey: "de.madrasty.app.school.LanguageStateTest#attendanceConfirmationUsesInterfaceLanguageAndPreservesCancelAndConfirm"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.school.LanguageStateTest#notificationSettingsUseTheSelectedLanguageWhileTheSheetIsOpen"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.school.LanguageStateTest#signOutConfirmationUsesTheSelectedGermanInterfaceAndCanBeCancelled"
+            folder: ""
+            count: 0
+          - width: 390
+            journey: "de.madrasty.app.school.LanguageStateTest#changingLanguagePreservesWizardStepAndEnteredData"
+            folder: ""
+            count: 0
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) && github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/setup-java@v4
+      - uses: actions/download-artifact@v4
         with:
-          distribution: temurin
-          java-version: '17'
-      - uses: android-actions/setup-android@v4
-        with:
-          packages: 'platform-tools'
-          log-accepted-android-sdk-licenses: 'false'
-      - name: Install Android SDK
+          name: ordinary-native-test-apks
+          path: qa-native-apks
+      - name: Verify artifact revision and integrity
         run: |
-          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+          test "$(cat qa-native-apks/commit)" = "$(git rev-parse HEAD)"
+          (cd qa-native-apks && sha256sum --check SHA256SUMS)
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Verify native in-place language switch
+      - name: Run one exact Compose instrumentation method
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -645,21 +1166,25 @@ jobs:
           profile: pixel_2
           disable-animations: true
           script: |
-            adb shell wm size 780x1688
+            adb shell wm size $((${{ matrix.width }} * 2))x1688
             adb shell wm density 320
-            chmod +x apps/android/gradlew
-            ./apps/android/gradlew -p apps/android :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.madrasty.app.school.LanguageStateTest --no-daemon --stacktrace
+            bash qa/native/run-visual-shard.sh "${{ matrix.journey }}" "${{ matrix.folder }}" "${{ matrix.count }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: language-native-results
-          path: apps/android/app/build/outputs/androidTest-results/
-          if-no-files-found: warn
+          name: language-native-regression-${{ matrix.width }}-${{ strategy.job-index }}
+          path: qa-artifacts/native-visual/
+          if-no-files-found: error
+          retention-days: 7
 
   unified-profile-acceptance:
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'fix/guardian-children-header-icons') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        phase: ${{ fromJSON(github.head_ref == 'fix/guardian-children-header-icons' && '["chromium","webkit"]' || '["chromium","webkit","unified-profile","account-security"]') }}
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -677,7 +1202,7 @@ jobs:
         run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps chromium webkit
+          case '${{ matrix.phase }}' in chromium|webkit) bash qa/readiness/install-browser.sh '${{ matrix.phase }}' ;; esac
       - name: Provision isolated synthetic school
         run: pwsh -NoProfile -File qa/start-stack.ps1 || (sleep 5; pwsh -NoProfile -File qa/start-stack.ps1)
       - name: Verify own profile, credentials and native web entry points
@@ -689,20 +1214,17 @@ jobs:
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
           failures=0
-          if [[ "${GITHUB_HEAD_REF:-}" == "fix/guardian-children-header-icons" ]]; then
-            # This follow-up only removes redundant shortcuts and swaps two assets.
-            # Keep the original account/security acceptance intact for its own branch.
-            for browser in chromium webkit; do
-              pnpm qa:web --project="$browser" ui-account-profile.spec.ts --grep "Kinder omits redundant family overview" || failures=$((failures+1))
-            done
-          else
-            for spec in qa/policy/unified-profile.test.ts qa/policy/account-security.test.ts; do
-              pnpm exec tsx --env-file-if-exists=qa/.env.local --test "$spec" || failures=$((failures+1))
-            done
-            for browser in chromium webkit; do
-              pnpm qa:web --project="$browser" ui-account-profile.spec.ts || failures=$((failures+1))
-            done
-          fi
+          phase='${{ matrix.phase }}'
+          case "$phase" in
+            chromium|webkit)
+              if [[ "${GITHUB_HEAD_REF:-}" == "fix/guardian-children-header-icons" ]]; then
+                pnpm qa:web --project="$phase" ui-account-profile.spec.ts --grep "Kinder omits redundant family overview" || failures=$((failures+1))
+              else
+                pnpm qa:web --project="$phase" ui-account-profile.spec.ts || failures=$((failures+1))
+              fi ;;
+            unified-profile|account-security) pnpm exec tsx --env-file-if-exists=qa/.env.local --test "qa/policy/$phase.test.ts" || failures=$((failures+1)) ;;
+            *) exit 1 ;;
+          esac
           if [[ "$failures" -ne 0 ]]; then
             # Only synthetic loopback QA. Avoid printing tokens, emails or credentials.
             grep -E "GET /(ar|de)/account/profile|Error:|Fast Refresh|⨯" "$RUNNER_TEMP/madrasty-profile-web.log" | sed -E 's/[A-Za-z0-9_-]{32,}/[redacted]/g; s/([?&][^= ]+=)[^& ]+/\1[redacted]/g' | tail -n 100 || true
@@ -712,6 +1234,44 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: unified-profile-visual-evidence
+          name: unified-profile-visual-evidence-${{ matrix.phase }}
           path: qa-artifacts/unified-profile
           if-no-files-found: warn
+
+  native-visual-apks:
+    if: ${{ ((github.ref == 'refs/heads/fix/finance-mobile-ux-2026-11-24') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) || github.head_ref == 'fix/finance-end-to-end-audit-2026-11-27' || github.head_ref == 'fix/finance-invoice-first-2026-11-27' || github.head_ref == 'fix/pause-next-month-simple' || github.head_ref == 'feat/finance-v2-workspace-2026-11-27'))) || ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management'))) || github.ref == 'refs/heads/feat/communication-center-2026-11-25' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26') || ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management'))) || github.ref == 'refs/heads/feat/family-management-2026-11-25') || ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management'))) || github.ref == 'refs/heads/fix/preserve-state-language-2026-11-26' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) && github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: 'false'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: |
+          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+      - name: Compile ordinary debug test APKs once (no authenticated fixture assets)
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x apps/android/gradlew
+          ./apps/android/gradlew -p apps/android :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --build-cache --stacktrace
+          mkdir -p qa-native-apks
+          cp apps/android/app/build/outputs/apk/debug/app-debug.apk qa-native-apks/app.apk
+          cp apps/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk qa-native-apks/tests.apk
+          git rev-parse HEAD > qa-native-apks/commit
+          (cd qa-native-apks && sha256sum app.apk tests.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ordinary-native-test-apks
+          path: qa-native-apks/
+          if-no-files-found: error
+          retention-days: 1
+

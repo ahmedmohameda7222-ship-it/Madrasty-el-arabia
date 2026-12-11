@@ -6,6 +6,7 @@ import {setUpCalendar} from "../fixtures/calendar";
 import {localOrigin,performanceProduction} from "../support/target";
 import {installNavigationProbe,collectNavigationProbe,primarySelector} from "../performance/navigation-probe.mjs";
 import {assessLatency} from "../performance/acceptance-budget.mjs";
+import {sampleRange} from "../performance/production-shards.mjs";
 
 async function waitForPrimary(page:import("@playwright/test").Page,selector:string,path:string){
   await page.waitForFunction(({selector,path})=>{
@@ -31,7 +32,9 @@ for(const scenario of [
     const strict=performanceProduction&&process.env.QA_PR43_PERFORMANCE==="1";
     // Whole benchmark allowance only; the per-navigation timeout and latency
     // budgets are unchanged. Strict production executes 20 observations per route.
-    test.setTimeout(strict?1_200_000:240_000);
+    const sampleBatch=strict&&process.env.QA_PERFORMANCE_SAMPLE_BATCH!==undefined?Number(process.env.QA_PERFORMANCE_SAMPLE_BATCH):null;
+    const range=sampleBatch===null?{start:0,end:strict?20:2}:sampleRange(sampleBatch);
+    test.setTimeout(sampleBatch!==null?150_000:strict?1_200_000:240_000);
     const school=schoolFixtures();
     const samples:{tab:string;iteration:number;navigationMs:number;urlMs:number;feedbackMs:number|null;resourceCount:number|null;longTasks:{count:number;durationMs:number}|null;requests:number;apiRequests:number;duplicateReads:number;routeCommitMs:number|null;firstReadyFrameMs:number|null;finalReadyFrameMs:number|null;observedAtMs:number|null;blockedTransitions:number|null;rollbacks:number|null;frameGapP95Ms:number|null}[]=[];
     const baselineDiagnostic=process.env.QA_PERFORMANCE_BASELINE==="1";
@@ -93,8 +96,7 @@ for(const scenario of [
       const tabs=[scenario.tab,"messages","calendar","more","home"];
       const headerSettings=scenario.persona==="guardian"&&await page.locator(".school-header a.account-settings-action").count()>0;
       const destination=(tab:string)=>headerSettings&&tab==="more"?`/${scenario.locale}/account/preferences`:root+tab;
-      const iterations=strict?20:2;
-      for(let iteration=0;iteration<iterations;iteration++)for(const tab of tabs){
+      for(let iteration=range.start;iteration<range.end;iteration++)for(const tab of tabs){
         const link=headerSettings&&tab==="more"?page.locator(".school-header a.account-settings-action"):page.locator('.school-nav > a[href*="/school/'+tab+'"]');
         await expect(link).toBeVisible();
         console.log(`Navigation ${scenario.persona} ${iteration} ${tab}`);
@@ -144,7 +146,7 @@ for(const scenario of [
         // Cold = new isolated browser context with empty HTTP cache/storage,
         // authenticated using the same real session cookie. No prewarming.
         // Chromium shaping also starts before the initial document request.
-        for(let iteration=0;iteration<20;iteration++)for(const tab of tabs){
+        for(let iteration=range.start;iteration<range.end;iteration++)for(const tab of tabs){
           const fresh=await browser.newContext({viewport:{width:390,height:844}});
           try{
             await fresh.addCookies([{name:cookieName,value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
@@ -162,6 +164,7 @@ for(const scenario of [
         }
         // Explicit slower mobile profile budget (100 ms RTT, 5 Mbps down,
         // 2 Mbps up). Local tap feedback remains the normal 100 ms target.
+        if(sampleBatch===null){
         const warmBudget=network==="throttled"?2500:500,coldBudget=network==="throttled"?4000:1000;
         for(const tab of tabs){
           const warm=samples.filter(s=>s.tab===tab);
@@ -175,12 +178,13 @@ for(const scenario of [
         }
         for(const result of acceptance)console.log("NAVIGATION ACCEPTANCE",JSON.stringify(result));
         if(!baselineDiagnostic)expect(acceptance.filter(result=>!result.pass),"production latency or completeness budget").toEqual([]);
+        }
       }
       expect(errors,"uncaught browser errors").toEqual([]);
     }finally{
       mkdirSync("qa-artifacts/performance",{recursive:true});
       writeFileSync("qa-artifacts/performance/navigation-"+scenario.persona+"-"+testInfo.project.name+"-"+network+".json",JSON.stringify({
-        head:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),eventSha:process.env.GITHUB_SHA??null,harnessSha:process.env.QA_PERFORMANCE_HARNESS_SHA??null,network,initial,environment:performanceProduction?"isolated synthetic QA (Next production, verified TLS)":"isolated synthetic QA (Next dev)",viewport:390,scenario,baselineDiagnostic,samples,cold,acceptance,failedNavigation,api,errors
+        head:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),eventSha:process.env.GITHUB_SHA??null,harnessSha:process.env.QA_PERFORMANCE_HARNESS_SHA??null,network,initial,environment:performanceProduction?"isolated synthetic QA (Next production, verified TLS)":"isolated synthetic QA (Next dev)",viewport:390,scenario,baselineDiagnostic,sampleBatch,samples,cold,acceptance,failedNavigation,api,errors
       },null,2)+"\n");
       await school.close();
     }

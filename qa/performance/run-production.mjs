@@ -1,5 +1,5 @@
 import {execFileSync,spawn} from "node:child_process";
-import {existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync} from "node:fs";
+import {existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {homedir} from "node:os";
 import {parseEnv} from "node:util";
@@ -10,6 +10,7 @@ import postgres from "postgres";
 import {productionBindings,productionOrigin} from "./production-bindings.mjs";
 import {localCertificates,loopbackProxy} from "./production-transport.mjs";
 import {assessJourneyReport} from "./acceptance-budget.mjs";
+import {productionSlices,journeys,standardProductionSlices,standardAcceptanceGroups} from "./production-shards.mjs";
 
 // Deliberately refuse developer machines, self-hosted runners and nonlocal
 // bindings: this job configures certificates on a disposable fixture DB only.
@@ -91,11 +92,53 @@ try{
     ready=await health(ca).catch(()=>false);if(!ready)await delay(2000);
   }
   assert.ok(ready,"production HTTPS health endpoint unavailable");
-  if(process.env.QA_NOTIFICATION_ACCEPTANCE==="1"){
+  const slice=process.env.QA_PRODUCTION_SLICE;
+  if(slice&&slice!=="legacy"){
+    const strict=process.env.QA_PR43_PERFORMANCE==="1";
+    const baseline=process.env.QA_PERFORMANCE_BASELINE==="1";
+    const profile=process.env.QA_UNIFIED_PROFILE_ACCEPTANCE==="1";
+    assert.ok((strict?productionSlices():standardProductionSlices(profile,baseline)).includes(slice),"Unknown production comparison slice");
+    const [kind,browser,part,role,batch]=slice.split("-");
+    if(kind==="session"){
+      await run("pnpm",["qa:web","--project=chromium","--trace","retain-on-failure","--output","qa-artifacts/performance/traces/session","ui-production-session.spec.ts"]);
+    }else if(kind==="api"){
+      await run("pnpm",["exec","tsx","--env-file-if-exists=qa/.env.local","--test","qa/performance/api-baseline.test.ts"],{...env,QA_PERFORMANCE_API_PERSONA:browser});
+    }else if(kind==="standard"){
+      assert.equal(strict,false);
+      const args=["qa:web","--project="+browser,"--trace","retain-on-failure","--output","qa-artifacts/performance/traces/"+slice];
+      if(part==="nav"){
+        assert.equal(browser,"chromium");
+        await run("pnpm",[...args,"ui-performance.spec.ts","--grep","record mobile navigation timings: "+batch+"$"],{...env,QA_PERFORMANCE_NETWORK:role});
+      }else{
+        assert.ok(!baseline,"Candidate-only standard acceptance");
+        const [specs,grep]=standardAcceptanceGroups[part];
+        await run("pnpm",[...args,"--timeout=120000",...specs,"--grep",grep]);
+      }
+    }else if(kind==="nav"){
+      await run("pnpm",["qa:web","--project="+browser,"--trace","retain-on-failure","--output","qa-artifacts/performance/traces/"+slice,"ui-performance.spec.ts","--grep","record mobile navigation timings: "+role+"$"],
+        {...env,QA_PERFORMANCE_NETWORK:part,QA_PERFORMANCE_SAMPLE_BATCH:batch});
+    }else if(kind==="journey"){
+      const [spec,grep]=journeys[part];
+      const report=join(process.cwd(),"qa-artifacts/performance",browser+"-"+spec+".json");
+      mkdirSync(join(process.cwd(),"qa-artifacts/performance"),{recursive:true});
+      await run("pnpm",["qa:web","--project="+browser,"--trace","retain-on-failure","--repeat-each=5","--retries=0","--reporter=line,json","--output","qa-artifacts/performance/traces/"+slice,spec,"--grep",grep],{...env,PLAYWRIGHT_JSON_OUTPUT_FILE:report});
+      assert.ok(assessJourneyReport(JSON.parse(readFileSync(report,"utf8")),5).pass,"Five independent successful repetitions required in each of four shards");
+    }else if(kind==="invariants"){
+      assert.ok(!baseline,"Candidate-only invariants");
+      await run("pnpm",["qa:web","--project="+browser,"--trace","retain-on-failure","--output","qa-artifacts/performance/traces/"+slice,"ui-pr43-performance.spec.ts","ui-guardian-children.spec.ts"]);
+    }else throw Error("Unsupported slice");
+    verifyApplicationTls();
+    mkdirSync("qa-artifacts/performance",{recursive:true});
+    writeFileSync("qa-artifacts/performance/production-slice.json",JSON.stringify({
+      slice,revision:baseline?"baseline":"candidate",head:command("git",["rev-parse","HEAD"]).trim(),harnessSha:process.env.QA_PERFORMANCE_HARNESS_SHA
+    }));
+  }else if(process.env.QA_NOTIFICATION_ACCEPTANCE==="1"){
     // Measure cold notification navigation on the real compiled application,
     // with the same trusted local HTTPS/TLS setup and without providers.
+    const selected=process.env.QA_ACCEPTANCE_BROWSER;
+    if(selected)assert.ok(["chromium","webkit"].includes(selected),"Unknown notification browser");
     const failures=[];
-    for(const browser of ["chromium","webkit"]){
+    for(const browser of selected?[selected]:["chromium","webkit"]){
       try{
         await run("pnpm",["qa:web","--project="+browser,"--timeout=120000","--trace","retain-on-failure",
           "--output",join(process.env.RUNNER_TEMP,"notification-production",browser),"ui-notification-reliability.spec.ts"]);
@@ -113,8 +156,12 @@ try{
       ["admin-workflows",["ui-admin-family-finance.spec.ts","ui-admin-shared-contact.spec.ts","ui-delegated-admin.spec.ts"]],
       ["unified-roles",["ui-unified-roles.spec.ts","ui-contact-refresh.spec.ts","ui-guardian-children.spec.ts","ui-communication-chat.spec.ts","ui-account-profile.spec.ts","ui-parent-teacher-polish.spec.ts"]]
     ];
+    const selected=process.env.QA_ACCEPTANCE_SPEC;
+    assert.ok(!selected||groups.some(([,specs])=>specs.includes(selected)),"Unknown compiled acceptance spec");
     const failures=[];
-    for(const [name,specs] of groups){
+    for(const [name,allSpecs] of groups){
+      const specs=selected?allSpecs.filter(spec=>spec===selected):allSpecs;
+      if(!specs.length)continue;
       try{
         await run("pnpm",["qa:web","--project="+browser,"--timeout=120000","--trace","retain-on-failure",
           "--output",join(process.env.RUNNER_TEMP,"MadrastyBuild/qa-supabase/playwright",name),...specs],
@@ -127,14 +174,19 @@ try{
     // Dedicated branch acceptance, over the exact same production HTTPS/TLS harness.
     // No development prewarming and no relaxation of the cold navigation bounds.
     const failures=[];
-    for(const browser of ["chromium","webkit"]){
-      for(const [specs,grep] of [
+    const selectedBrowser=process.env.QA_ACCEPTANCE_BROWSER;
+    const batch=process.env.QA_NATIVE_REFERENCE_BATCH;
+    assert.ok(!selectedBrowser||["chromium","webkit"].includes(selectedBrowser),"Unknown browser");
+    assert.ok(batch===undefined||/^[0-4]$/.test(batch),"Unknown native reference phase");
+    for(const browser of selectedBrowser?[selectedBrowser]:["chromium","webkit"]){
+      for(const [index,[specs,grep]] of [
         [["ui-more-back.spec.ts","ui-final-parent-finance.spec.ts"],"guardian finance starts|guardian Kinder opens|German More navigation"],
         [["ui-native-reference-overlay.spec.ts"],"guardian overlays"],
         [["ui-native-reference-capture.spec.ts"],"capture authenticated Kinder reference evidence|capture authenticated parent root and academic states"],
         [["ui-account-profile.spec.ts"],"guardian settings contain only app preferences"],
         [["ui-guardian-native-home.spec.ts","ui-guardian-children.spec.ts"],"Parent home keeps the whole identity|Multi-child parent Home|guardian report link remains usable"]
-      ]){
+      ].entries()){
+        if(batch!==undefined&&index!==Number(batch))continue;
         try{await run("pnpm",["qa:web","--project="+browser,"--output",join(process.env.RUNNER_TEMP,"native-reference-production",browser,specs[0]),...specs,"--grep",grep]);}
         catch(error){failures.push(new Error(browser+" "+specs.join(",")+" failed",{cause:error}));}
       }

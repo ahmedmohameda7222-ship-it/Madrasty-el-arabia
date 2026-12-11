@@ -183,7 +183,9 @@ for(const scenario of cases){
       await login(page,school,scenario,actor);
       const ar=scenario.locale==="ar",base="/"+scenario.locale,hub=base+"/school/messages";
       const words={all:ar?"كل الأشخاص":"Alle Personen",search:ar?"ابحث عن شخص":"Person suchen",unread:ar?"غير مقروءة":"Ungelesen",archive:ar?"المؤرشفة":"Archiviert",newEvent:ar?"حدث جديد":"Neue Veranstaltung",report:ar?"الإبلاغ عن الرسالة":"Nachricht melden",title:ar?"العنوان":"Titel",body:ar?"النص":"Text"};
-      for(const width of [320,390,430]){
+      const selectedWidth=process.env.QA_COMMS_VISUAL_WIDTH;
+      if(selectedWidth&&!["320","390","430"].includes(selectedWidth))throw Error("Unknown visual audit width");
+      for(const width of [320,390,430].filter(width=>!selectedWidth||String(width)===selectedWidth)){
         await page.setViewportSize({width,height:844});
         await page.emulateMedia({colorScheme:width===390?"dark":"light",reducedMotion:"reduce"});
         const prefix=key+"-"+width+(width===390?"-dark":"-light");
