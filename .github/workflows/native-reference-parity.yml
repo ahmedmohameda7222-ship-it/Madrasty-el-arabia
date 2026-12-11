@@ -407,10 +407,18 @@ jobs:
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
       - name: Apply migrations in disposable synthetic database
+        if: ${{ startsWith(matrix.phase, 'comm-') }}
         run: pwsh -NoProfile -File qa/start-stack.ps1
       - name: Install selected browser for populated guardian checks
         if: ${{ !startsWith(matrix.phase, 'comm-') }}
-        run: bash qa/readiness/install-browser.sh ${{ matrix.browser }}
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/start-stack.ps1 &
+          stack_pid=$!
+          trap 'kill "$stack_pid" 2>/dev/null || true' EXIT
+          bash qa/readiness/install-browser.sh ${{ matrix.browser }}
+          wait "$stack_pid"
+          trap - EXIT
       - name: Verify isolated and pre-populated academic regression fixtures and week return
         env:
           QA_SCREENSHOTS_ONLY: "1"

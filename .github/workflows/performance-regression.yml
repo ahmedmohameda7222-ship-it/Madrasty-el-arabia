@@ -72,9 +72,17 @@ jobs:
       - run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
-      - run: pwsh -NoProfile -File qa/start-stack.ps1
+      - if: matrix.phase == 'api'
+        run: pwsh -NoProfile -File qa/start-stack.ps1
       - if: matrix.phase != 'api'
-        run: bash qa/readiness/install-browser.sh ${{ matrix.browser }}
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/start-stack.ps1 &
+          stack_pid=$!
+          trap 'kill "$stack_pid" 2>/dev/null || true' EXIT
+          bash qa/readiness/install-browser.sh ${{ matrix.browser }}
+          wait "$stack_pid"
+          trap - EXIT
       - name: Measure protected APIs and mobile navigation
         shell: bash
         env:
@@ -170,8 +178,15 @@ jobs:
       - run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
-      - run: pwsh -NoProfile -File qa/start-stack.ps1
-      - run: bash qa/readiness/install-browser.sh ${{ matrix.browser }}
+      - name: Prepare disposable database and selected browser concurrently
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/start-stack.ps1 &
+          stack_pid=$!
+          trap 'kill "$stack_pid" 2>/dev/null || true' EXIT
+          bash qa/readiness/install-browser.sh ${{ matrix.browser }}
+          wait "$stack_pid"
+          trap - EXIT
       - name: Install local certificate tooling for compiled browser acceptance
         if: ${{ github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards' }}
         run: |
@@ -815,6 +830,11 @@ jobs:
         run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
+          # The provider setup and browser/NSS installation are independent.
+          set -euo pipefail
+          pwsh -NoProfile -File qa/start-stack.ps1 &
+          stack_pid=$!
+          trap 'kill "$stack_pid" 2>/dev/null || true' EXIT
           case "$QA_PRODUCTION_SLICE" in
             session|*-chromium*) bash qa/readiness/install-browser.sh chromium ;;
             *-webkit*) bash qa/readiness/install-browser.sh webkit ;;
@@ -826,7 +846,8 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y libnss3-tools
           fi
-      - run: pwsh -NoProfile -File qa/start-stack.ps1
+          wait "$stack_pid"
+          trap - EXIT
       - name: Measure real production build over trusted HTTPS and database TLS
         env:
           QA_PR43_PERFORMANCE: ${{ (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'ci/five-minute-test-shards') && '1' || '0' }}

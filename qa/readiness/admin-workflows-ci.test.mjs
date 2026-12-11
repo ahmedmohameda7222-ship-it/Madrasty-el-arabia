@@ -133,7 +133,7 @@ test("admin mutation browser suites have fresh independent exact-head fixture ru
  assert.equal(checkout(job).with.ref,'${{ github.event.pull_request.head.sha }}');
  assert.equal(job.strategy["fail-fast"],false);
  assert.deepEqual(job.strategy.matrix.browser,["chromium","webkit"]);
- assert.ok(job.steps.some(s=>s.run==="pwsh -NoProfile -File qa/start-stack.ps1"));
+ assert.ok(job.steps.some(s=>s.run?.includes("pwsh -NoProfile -File qa/start-stack.ps1 &")&&s.run.includes('wait "$stack_pid"')));
  const script=job.steps.find(s=>s.name==="Verify admin workflows on a fresh isolated fixture server").run;
  const core=performance.jobs["performance-integration"].steps.find(s=>s.name==="Measure protected APIs and mobile navigation").run;
  assert.match(script,/qa\/local\.ps1 -Serve/);
@@ -248,5 +248,23 @@ test("browser dependency preparation keeps the pinned Playwright install and off
  for(const job of Object.values(performance.jobs)){
   const harness=job.steps?.find(s=>s.run?.includes("rm -rf comparison-harness"));
   if(harness)assert.ok(harness.run.includes("cp comparison-harness/qa/readiness/install-browser.sh qa/readiness/install-browser.sh"));
+ }
+});
+
+test("browser and disposable provider setup overlap without ignoring either status",()=>{
+ for(const [job,expected] of [
+  [performance.jobs["performance-integration"],"matrix.phase != 'api'"],
+  [performance.jobs["admin-workflow-integration"],undefined],
+  [performance.jobs["readiness-production-comparison"],undefined],
+  [native.jobs["populated-acceptance"],"${{ !startsWith(matrix.phase, 'comm-') }}"],
+ ]){
+   const step=job.steps.find(s=>s.run?.includes("qa/start-stack.ps1 &"));
+   assert.ok(step);
+   assert.equal(step.if,expected);
+   assert.match(step.run,/set -euo pipefail/);
+   assert.match(step.run,/stack_pid=\$!/);
+   assert.ok(step.run.indexOf("qa/start-stack.ps1 &")<step.run.indexOf("install-browser.sh"));
+   assert.ok(step.run.lastIndexOf('wait "$stack_pid"')>step.run.lastIndexOf("install-browser.sh"));
+   assert.match(step.run,/trap - EXIT/);
  }
 });

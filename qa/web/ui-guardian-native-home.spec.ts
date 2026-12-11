@@ -91,6 +91,16 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
     // Each direct entry is its own document, independent of the preceding
     // router.replace transition. Verify that the destination actually renders.
     for(const detail of ["attendance","excuse"]){
+      // Warm only the dev compiler, not the browser; production keeps cold entry.
+      // The actual authenticated Back tap and destination assertions stay intact.
+      if(!performanceProduction){
+        const api=detail==="attendance"?`/api/v1/children/${id}/attendance?limit=30&period=current_month`:`/api/v1/children/${id}/attendance/excuses`;
+        for(const path of [`/de/school/children/${id}/${detail}`,api]){
+          const warm=await context.request.get(localOrigin+path,{maxRedirects:0});
+          expect(warm.status()).toBe(200);
+          await warm.dispose();
+        }
+      }
       const direct=await context.newPage();
       try{
         await direct.goto(`/de/school/children/${id}/${detail}`);
