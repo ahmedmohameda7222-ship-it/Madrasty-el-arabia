@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import {
   childSummarySchema, teachingViewSchema, timetableTodaySchema, type Locale,
 } from "@madrasty/contracts";
 import { useAccountScope, useGuardianSelection } from "@/ui/AccountScope";
+import { SchoolRefreshRevision } from "@/ui/PullToRefresh";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 import { RoleHero } from "@/ui/RoleHero";
 import { GuardianChildMenu } from "./GuardianChildMenu";
@@ -35,13 +36,14 @@ export function SchoolHome({locale,asOf}:{locale:Locale;asOf?:string}){
 }
 
 function useHomeRefresh(){
+  const workspaceRefresh=useContext(SchoolRefreshRevision);
   const [refresh,setRefresh]=useState(0);
   useEffect(()=>{
     const reload=()=>setRefresh((count)=>count+1);
     window.addEventListener("focus",reload);
     return ()=>window.removeEventListener("focus",reload);
   },[]);
-  return refresh;
+  return refresh + workspaceRefresh;
 }
 
 function TeacherHome({locale}:{locale:Locale}){

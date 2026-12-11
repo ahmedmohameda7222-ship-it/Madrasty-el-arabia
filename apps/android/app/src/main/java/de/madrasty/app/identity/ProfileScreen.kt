@@ -52,7 +52,7 @@ internal suspend fun IdentityViewModel.readOwnProfile(summary:Boolean=false) =
     decodeData(schoolRequest(if(summary) "/account/profile?summary=1" else "/account/profile")) { it as JSONObject }.data
 
 @Composable
-internal fun ProfileGreeting(model: IdentityViewModel, refresh: Int) {
+internal fun ProfileGreeting(model: IdentityViewModel, refresh: Int, onSettled: () -> Unit = {}) {
     val account = model.session?.actor
     var name by remember(account) { mutableStateOf("") }
     LaunchedEffect(account,refresh) {
@@ -60,6 +60,7 @@ internal fun ProfileGreeting(model: IdentityViewModel, refresh: Int) {
             is AsyncState.Ready -> name = if(result.content.isNull("displayName")) "" else result.content.getString("displayName")
             else -> name = ""
         }
+        onSettled()
     }
     // Presentation follows the device-local clock, independent of school scheduling dates.
     var band by remember { mutableStateOf(greetingBand(LocalTime.now().hour)) }

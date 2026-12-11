@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import de.madrasty.app.ui.SchoolNavigationBar
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.key
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.HorizontalDivider
@@ -110,7 +109,7 @@ import de.madrasty.app.school.TimetableScreen
 import de.madrasty.app.school.WorkQueueSelection
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
-import de.madrasty.app.ui.MobileRoleTheme
+import de.madrasty.app.ui.SchoolWorkspaceTheme
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.PolishRow
@@ -331,7 +330,7 @@ internal fun SchoolWorkspace(model: IdentityViewModel, session: SchoolSession, s
     if (session.actor.persona == Persona.Admin) {
         SchoolWorkspaceContent(model, session, state)
     } else {
-        MobileRoleTheme(session.actor.persona) {
+        SchoolWorkspaceTheme {
             Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 CompositionLocalProvider(LocalGuardianSelection provides GuardianSelection(state.child){state.child=it}){SchoolWorkspaceContent(model, session, state)}
             }
@@ -591,8 +590,15 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
     val counts=ChatThreadCounts(model,state.inbox.countRevision)
     val inboxActive=state.tab==SchoolTab.Messages
     var composeMenu by remember{mutableStateOf(false)}
+    var homeRefresh by remember(session.actor) { mutableStateOf(0) }
+    var homeRefreshing by remember(session.actor) { mutableStateOf(false) }
     SchoolShell(session.actor,state.tab,state::choose,roleAction=roleAction,mayManageStudents=rights.students,scrollContent=!inboxActive && state.tab != SchoolTab.Attendance,unreadMessages=counts.unread,profileAction={state.open(WorkspacePage.Profile)},settingsAction={state.open(WorkspacePage.Account)},
-        notificationAction={
+        homeRefreshing=homeRefreshing,refreshHome={
+            if (!homeRefreshing) {
+                homeRefreshing = true
+                homeRefresh++
+            }
+        },notificationAction={
         NotificationAction(model){state.open(WorkspacePage.Notifications())}
     }){tab->
         if(tab!=SchoolTab.Home&&tab!=SchoolTab.Messages&&tab!=SchoolTab.Calendar)Text(stringResource(tab.label),Modifier.semantics{heading()},style=MaterialTheme.typography.headlineMedium)
@@ -620,6 +626,8 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                 openSchedule={state.open(WorkspacePage.Timetable(it))},
                  openUpdates={state.open(WorkspacePage.Updates)},
                  openNotificationPreferences={state.open(WorkspacePage.Account)},
+                 pullRefreshVersion=homeRefresh,
+                 onRefreshSettled={homeRefreshing=false},
             )
             SchoolTab.Attendance -> DailySheetScreen(model,initialClass=state.attendanceClass,initialDate=state.attendanceDate,
                 openOffline={state.open(WorkspacePage.OfflineAttendance)},openHistory={classId,rowId->
@@ -676,55 +684,50 @@ private fun FamilyWorkspace(model:IdentityViewModel,page:WorkspacePage.Family,cl
 
 @Composable
 private fun SchoolManagement(model:IdentityViewModel,session:SchoolSession,state:SchoolNavigation,rights:SchoolRights){
-    val polished = rights.persona != Persona.Admin
-    SettingsGroup(R.string.settings_group_account, polished) {
-        OpenPage(state,WorkspacePage.OfflineAttendance,R.string.drafts_on_device,polished)
+    SettingsGroup(R.string.settings_group_account) {
+        OpenPage(state,WorkspacePage.OfflineAttendance,R.string.drafts_on_device)
     }
     if(rights.persona!=Persona.Admin||rights.school||rights.students||rights.academic||rights.staffProvisioning||rights.attendance){
-        SettingsGroup(R.string.settings_group_school, polished) {
-            if(rights.monitor)OpenPage(state,WorkspacePage.AcademicMonitor,R.string.monitor_title,polished)
+        SettingsGroup(R.string.settings_group_school) {
+            if(rights.monitor)OpenPage(state,WorkspacePage.AcademicMonitor,R.string.monitor_title)
             if(rights.persona!=Persona.Admin){
-            if(rights.allows(WorkspacePage.Gradebook()))OpenPage(state,WorkspacePage.Gradebook(),R.string.gradebook_title,polished)
-            if(rights.allows(WorkspacePage.Homework()))OpenPage(state,WorkspacePage.Homework(),R.string.homework_title,polished)
-            if(rights.allows(WorkspacePage.Report()))OpenPage(state,WorkspacePage.Report(),R.string.report_title,polished)
-            if(rights.allows(WorkspacePage.Exams()))OpenPage(state,WorkspacePage.Exams(),R.string.exam_title,polished)
-            if(rights.allows(WorkspacePage.Evaluations()))OpenPage(state,WorkspacePage.Evaluations(),R.string.evaluation_title,polished)
-            if(rights.allows(WorkspacePage.AcademicWork()))OpenPage(state,WorkspacePage.AcademicWork(),R.string.academic_work,polished)
-            if(rights.allows(WorkspacePage.Curriculum()))OpenPage(state,WorkspacePage.Curriculum(),R.string.curriculum_title,polished)
+            if(rights.allows(WorkspacePage.Gradebook()))OpenPage(state,WorkspacePage.Gradebook(),R.string.gradebook_title)
+            if(rights.allows(WorkspacePage.Homework()))OpenPage(state,WorkspacePage.Homework(),R.string.homework_title)
+            if(rights.allows(WorkspacePage.Report()))OpenPage(state,WorkspacePage.Report(),R.string.report_title)
+            if(rights.allows(WorkspacePage.Exams()))OpenPage(state,WorkspacePage.Exams(),R.string.exam_title)
+            if(rights.allows(WorkspacePage.Evaluations()))OpenPage(state,WorkspacePage.Evaluations(),R.string.evaluation_title)
+            if(rights.allows(WorkspacePage.AcademicWork()))OpenPage(state,WorkspacePage.AcademicWork(),R.string.academic_work)
+            if(rights.allows(WorkspacePage.Curriculum()))OpenPage(state,WorkspacePage.Curriculum(),R.string.curriculum_title)
             }
-            if(rights.allows(WorkspacePage.Timetable()))OpenPage(state,WorkspacePage.Timetable(),R.string.timetable_title,polished)
-            if(rights.allows(WorkspacePage.Assignments()))OpenPage(state,WorkspacePage.Assignments(),R.string.staff_assignments,polished)
-            if(rights.attendance)OpenPage(state,WorkspacePage.AttendanceReview(),R.string.attendance_review,polished)
-            if(rights.school)OpenPage(state,WorkspacePage.Calendar,R.string.school_calendar,polished)
-            if(rights.school||rights.students)OpenPage(state,WorkspacePage.Enrollment(),R.string.enrollments,polished)
-            if(rights.students)OpenPage(state,WorkspacePage.Invitations(),R.string.invite_title,polished)
+            if(rights.allows(WorkspacePage.Timetable()))OpenPage(state,WorkspacePage.Timetable(),R.string.timetable_title)
+            if(rights.allows(WorkspacePage.Assignments()))OpenPage(state,WorkspacePage.Assignments(),R.string.staff_assignments)
+            if(rights.attendance)OpenPage(state,WorkspacePage.AttendanceReview(),R.string.attendance_review)
+            if(rights.school)OpenPage(state,WorkspacePage.Calendar,R.string.school_calendar)
+            if(rights.school||rights.students)OpenPage(state,WorkspacePage.Enrollment(),R.string.enrollments)
+            if(rights.students)OpenPage(state,WorkspacePage.Invitations(),R.string.invite_title)
         }
     }
     if(rights.stopManager||rights.persona==Persona.Guardian){
-        if (polished) {
-            PolishGroup { OpenPage(state, WorkspacePage.Stops(), R.string.stop_title, polished) }
-        } else {
-            OpenPage(state, WorkspacePage.Stops(), R.string.stop_title, polished)
-        }
+        PolishGroup { OpenPage(state, WorkspacePage.Stops(), R.string.stop_title) }
     }
     if(rights.invoiceViewer||rights.bank||rights.receiptViewer){
-        SettingsGroup(R.string.settings_group_finance, polished) {
-            if(rights.receiptViewer||rights.persona==Persona.Guardian)OpenPage(state,WorkspacePage.FinanceReport(),if(rights.persona==Persona.Guardian)R.string.parent_finance else R.string.finance_report_title,polished)
-            if(rights.invoiceViewer&&rights.persona!=Persona.Guardian)OpenPage(state,WorkspacePage.Invoices(),R.string.fee_invoices,polished)
-            if(rights.receiptViewer)OpenPage(state,WorkspacePage.Receipts(),R.string.finance_cash_bank,polished)
-            if(rights.billing)OpenPage(state,WorkspacePage.FeeSettings(),R.string.fee_settings,polished)
-            else if(rights.bank)OpenPage(state,WorkspacePage.Bank,R.string.fee_settings,polished)
+        SettingsGroup(R.string.settings_group_finance) {
+            if(rights.receiptViewer||rights.persona==Persona.Guardian)OpenPage(state,WorkspacePage.FinanceReport(),if(rights.persona==Persona.Guardian)R.string.parent_finance else R.string.finance_report_title)
+            if(rights.invoiceViewer&&rights.persona!=Persona.Guardian)OpenPage(state,WorkspacePage.Invoices(),R.string.fee_invoices)
+            if(rights.receiptViewer)OpenPage(state,WorkspacePage.Receipts(),R.string.finance_cash_bank)
+            if(rights.billing)OpenPage(state,WorkspacePage.FeeSettings(),R.string.fee_settings)
+            else if(rights.bank)OpenPage(state,WorkspacePage.Bank,R.string.fee_settings)
         }
     }
     if(rights.moderation){
-        SettingsGroup(R.string.settings_group_access, polished) {
-            OpenPage(state,WorkspacePage.MessageReports,R.string.chat_reports,polished)
+        SettingsGroup(R.string.settings_group_access) {
+            OpenPage(state,WorkspacePage.MessageReports,R.string.chat_reports)
         }
     }
 }
 
 @Composable
-private fun SettingsGroup(label:Int, polished: Boolean, content:@Composable () -> Unit) {
+private fun SettingsGroup(label:Int, content:@Composable () -> Unit) {
     val sectionIcon = when (label) {
         R.string.settings_group_account -> R.drawable.ic_settings
         R.string.settings_group_school -> R.drawable.ic_home
@@ -736,33 +739,23 @@ private fun SettingsGroup(label:Int, polished: Boolean, content:@Composable () -
             headlineContent = {
                 Text(stringResource(label), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             },
-            leadingContent = if (polished) ({
+            leadingContent = {
                 Icon(painterResource(sectionIcon), null, tint = MaterialTheme.colorScheme.primary)
-            }) else null,
+            },
         )
     }
-    if (polished) {
-        PolishGroup {
+    PolishGroup {
             header()
             HorizontalDivider(Modifier.padding(horizontal = 16.dp))
             content()
-        }
-    } else {
-        header()
-        content()
-        HorizontalDivider()
     }
 }
 
 @Composable
-private fun OpenPage(state: SchoolNavigation, page: WorkspacePage, label: Int, polished: Boolean) {
-    if (polished) {
-        PolishRow(
+private fun OpenPage(state: SchoolNavigation, page: WorkspacePage, label: Int) {
+    PolishRow(
             title = stringResource(label),
             trailing = { Icon(painterResource(R.drawable.ic_chevron_end), null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
             onClick = { state.open(page) },
-        )
-    } else {
-        ListItem(headlineContent = { Text(stringResource(label)) }, modifier = Modifier.fillMaxWidth().clickable { state.open(page) })
-    }
+    )
 }

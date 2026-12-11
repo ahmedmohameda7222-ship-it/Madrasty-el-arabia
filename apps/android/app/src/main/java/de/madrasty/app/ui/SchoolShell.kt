@@ -21,13 +21,13 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -89,11 +89,12 @@ fun SchoolShell(
     profileAction: (() -> Unit)? = null,
     settingsAction: (() -> Unit)? = null,
     roleAction: (() -> Unit)? = null,
+    homeRefreshing: Boolean = false,
+    refreshHome: (() -> Unit)? = null,
     content: @Composable (SchoolTab) -> Unit,
 ) {
     key(actor.accountId, actor.sessionId, actor.persona) {
         val tabs = tabsFor(actor.persona).filter { it != SchoolTab.Students || mayManageStudents }
-        val polished = actor.persona != Persona.Admin
         val active = selected.takeIf { it in tabs } ?: SchoolTab.Home
         var pickerVisible by rememberSaveable { mutableStateOf(false) }
         val states = rememberSaveableStateHolder()
@@ -104,6 +105,10 @@ fun SchoolShell(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
                 TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        scrolledContainerColor = MaterialTheme.colorScheme.background,
+                    ),
                     title = {
                         if(active==SchoolTab.Messages||active==SchoolTab.Calendar){
                             Text(stringResource(active.label),Modifier.semantics{heading()})
@@ -111,8 +116,8 @@ fun SchoolShell(
                             Image(painterResource(R.drawable.school_seal), null, Modifier.size(36.dp))
                             Text(
                                 stringResource(R.string.app_name), Modifier.semantics { heading() },
-                                maxLines = if (polished) 2 else Int.MAX_VALUE,
-                                overflow = if (polished) TextOverflow.Ellipsis else TextOverflow.Clip,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     },
@@ -125,9 +130,7 @@ fun SchoolShell(
                         }
                         InterfaceSettingsAction(settingsAction)
                         if (choices.isNotEmpty()) {
-                            if (polished) FilledTonalButton(onClick = { pickerVisible = true }) {
-                                Text(stringResource(R.string.choose_scope))
-                            } else TextButton(onClick = { pickerVisible = true }) {
+                            FilledTonalButton(onClick = { pickerVisible = true }) {
                                 Text(stringResource(R.string.choose_scope))
                             }
                         }
@@ -139,7 +142,7 @@ fun SchoolShell(
                 SchoolNavigationBar(actor.persona, active, changeTab, unreadMessages, mayManageStudents)
             },
         ) { insets ->
-            Box(Modifier.fillMaxSize().padding(insets).imePadding()) {
+            val body: @Composable () -> Unit = {
                 states.SaveableStateProvider(active.name) {
                     val scroll=rememberScrollState()
                     Column(Modifier.fillMaxSize().then(if(scrollContent)Modifier.verticalScroll(scroll) else Modifier).padding(16.dp),
@@ -149,31 +152,18 @@ fun SchoolShell(
                     }
                 }
             }
+            val area = Modifier.fillMaxSize().padding(insets).imePadding()
+            if (active == SchoolTab.Home && refreshHome != null) {
+                PullToRefreshBox(isRefreshing = homeRefreshing, onRefresh = refreshHome, modifier = area) {
+                    body()
+                }
+            } else {
+                Box(area) { body() }
+            }
         }
 
         if (pickerVisible) {
-            if (polished) {
-                PolishScopeSheet(choices, selectedScope?.id, onDismiss = { pickerVisible = false }, onSelect = selectScope)
-            } else {
-                ModalBottomSheet(onDismissRequest = { pickerVisible = false }) {
-                    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-                        Text(stringResource(R.string.choose), Modifier.semantics { heading() })
-                        TextButton(onClick = { pickerVisible = false }) { Text(stringResource(R.string.close)) }
-                        choices.forEach { option ->
-                            androidx.compose.material3.FilterChip(
-                                selected = option.id == selectedScope?.id,
-                                onClick = { selectScope(option.id); pickerVisible = false },
-                                label = {
-                                    Column {
-                                        Text(isolate(option.label))
-                                        option.detail?.let { Text(isolate(it), style = MaterialTheme.typography.bodySmall) }
-                                    }
-                                },
-                            )
-                        }
-                    }
-                }
-            }
+            PolishScopeSheet(choices, selectedScope?.id, onDismiss = { pickerVisible = false }, onSelect = selectScope)
         }
     }
 }
@@ -186,11 +176,10 @@ private fun SchoolIcon(icon: Int) {
 @Composable
 internal fun SchoolNavigationBar(persona: Persona, active: SchoolTab, changeTab: (SchoolTab) -> Unit, unreadMessages: Int = 0, mayManageStudents: Boolean = true) {
     val tabs = tabsFor(persona).filter { it != SchoolTab.Students || mayManageStudents }
-    val polished = persona != Persona.Admin
-    NavigationBar(containerColor = if (polished) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface) {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceVariant) {
         tabs.forEach { tab ->
             val fullLabel = stringResource(if(persona==Persona.Admin&&tab==SchoolTab.More) R.string.nav_admin else tab.label)
-            val visibleLabel = if (polished && tab == SchoolTab.Attendance) {
+            val visibleLabel = if (tab == SchoolTab.Attendance) {
                 stringResource(R.string.nav_attendance_compact)
             } else fullLabel
             val abbreviated = visibleLabel != fullLabel

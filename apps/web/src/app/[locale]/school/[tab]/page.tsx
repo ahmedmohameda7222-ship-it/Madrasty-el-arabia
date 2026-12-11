@@ -51,7 +51,6 @@ export default async function SchoolPage({ params, searchParams }: {
   if (tab === "students" && !families) notFound();
   const familyAccess = families ? [billing, finance, posting, attendance, academic, stopManager] : [false,false,false,false,false,false];
   const welcome=tab==="home"?await schoolProfile(session).catch(()=>null):null;
-  const groupedMenu = session.activePersona !== "admin";
   return (
     <>
       {tab === "home" ? <HomeGreeting locale={locale} name={welcome?.displayName} /> : tab !== "messages" && tab !== "students" && (
@@ -67,7 +66,7 @@ export default async function SchoolPage({ params, searchParams }: {
       {tab === "children" && <Children locale={locale} />}
       {tab === "attendance" && session.activePersona === "teacher" && <DailyAttendance locale={locale} initialClass={z.uuid().safeParse(search.class).data} initialDate={schoolDateSchema.safeParse(search.date).data} />}
       {tab === "more" && <div className="more-index">
-        {(session.activePersona !== "admin" || calendar || academic || teacherInvites) && <MoreGroup group="learning" title={<>{groupedMenu && <Icon name="school"/>}{locale === "ar" ? "التعليم والحضور" : "Unterricht und Anwesenheit"}</>}>
+        {(session.activePersona !== "admin" || calendar || academic || teacherInvites) && <MoreGroup group="learning" title={<><Icon name="school"/>{locale === "ar" ? "التعليم والحضور" : "Unterricht und Anwesenheit"}</>}>
           <div className="more-rows">
             {session.activePersona==="admin" && (academic && attendance) &&
               <Link className="more-row" href={`/${locale}/school/more/oversight`}>
@@ -86,13 +85,13 @@ export default async function SchoolPage({ params, searchParams }: {
               href={`/${locale}/school/more/timetable`}>{locale === "ar" ? "الجدول الأسبوعي" : "Wochenplan"}</Link>}
             {session.activePersona==="teacher" && <Link className="more-row" href={`/${locale}/school/attendance`}>{locale === "ar" ? "مراجعة الحضور" : "Anwesenheit prüfen"}</Link>}
           </div></MoreGroup>}
-        {(placement || calendar || academic || stopManager || session.activePersona==="guardian") && <MoreGroup group="admissions" title={<>{groupedMenu && <Icon name="students"/>}{locale==="ar"?"القيد وشؤون الطلبة":"Aufnahme und Schulverwaltung"}</>}><div className="more-rows">
+        {(placement || calendar || academic || stopManager || session.activePersona==="guardian") && <MoreGroup group="admissions" title={<><Icon name="students"/>{locale==="ar"?"القيد وشؤون الطلبة":"Aufnahme und Schulverwaltung"}</>}><div className="more-rows">
             {(calendar || placement || academic) && <Link className="more-row" href={`/${locale}/school/more/classes`}>{locale === "ar" ? "الفصول وقيد الطلبة" : "Klassen und Einschreibungen"}</Link>}
             {calendar && <Link className="more-row" href={`/${locale}/school/more/calendar`}>{locale === "ar" ? "السنة الدراسية والتقويم" : "Schuljahr und Kalender"}</Link>}
             {(stopManager||session.activePersona==="guardian")&&<Link className="more-row" href={`/${locale}/school/more/enrollment-stops`}>{locale==="ar"?"التوقف المؤقت":"Teilnahmepausen"}</Link>}
           </div>
         </MoreGroup>}
-        {session.activePersona!=="guardian"&&(finance||billing||posting||bank)&&<MoreGroup group="finance" title={<>{groupedMenu && <Icon name="receipt"/>}{locale==="ar"?"الحسابات":"Buchhaltung"}</>}>
+        {session.activePersona!=="guardian"&&(finance||billing||posting||bank)&&<MoreGroup group="finance" title={<><Icon name="receipt"/>{locale==="ar"?"الحسابات":"Buchhaltung"}</>}>
           <div className="more-rows">
             {(finance||posting)&&<Link className="more-row" href={`/${locale}/school/more/finance-reports`}>{locale==="ar"?"ملخص الحسابات":"Finanzübersicht"}</Link>}
             {(finance||billing||posting)&&<Link className="more-row" href={`/${locale}/school/more/invoices`}>{locale==="ar"?"الفواتير":"Rechnungen"}</Link>}

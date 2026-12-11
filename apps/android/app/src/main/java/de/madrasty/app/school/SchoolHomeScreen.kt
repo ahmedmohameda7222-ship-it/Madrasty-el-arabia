@@ -116,11 +116,13 @@ fun SchoolHomeScreen(
     openMore: () -> Unit,
     openUpdates: () -> Unit = openNews,
     openNotificationPreferences: () -> Unit = {},
+    pullRefreshVersion: Int = 0,
+    onRefreshSettled: () -> Unit = {},
 ) {
     val locales = LocalConfiguration.current.locales
     val language = locales[0].language
-    val refresh = foregroundVersion()
-    ProfileGreeting(model,refresh)
+    val refresh = foregroundVersion() + pullRefreshVersion
+    ProfileGreeting(model,refresh,onRefreshSettled)
     de.madrasty.app.comms.NotificationOnboarding(model,openNotificationPreferences)
     when (persona) {
         Persona.Admin -> AdminHome(model,workDate,changeWorkDate,openQueue,openDirectory,openSetup,

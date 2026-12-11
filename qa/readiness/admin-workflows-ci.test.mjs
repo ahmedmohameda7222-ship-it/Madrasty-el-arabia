@@ -67,7 +67,7 @@ test("parent report year control has an explicit accessible name and full touch 
 });
 test("native reference secondary text retains 4.5:1 contrast on all light surfaces",()=>{
  const css=readFileSync("apps/web/src/app/native-polish.css","utf8");
- const body=css.match(/\.school-shell\[data-reference-root="true"\]\[data-platform="ios"\]\s*\{([^}]+)\}/)[1];
+ const body=css.match(/\.school-shell\[data-platform="ios"\]\s*\{([^}]+)\}/)[1];
  const col=key=>body.match(new RegExp("--"+key+":\\s*(#[a-f0-9]{6})"))[1];
  const lum=hex=>hex.slice(1).match(/../g).map(c=>parseInt(c,16)/255).map(c=>c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4).reduce((s,c,i)=>s+c*[.2126,.7152,.0722][i],0);
  for(const bg of [col("canvas"),col("inset"),"#ffffff"])assert.ok((lum(bg)+.05)/(lum(col("muted"))+.05)>=4.5);

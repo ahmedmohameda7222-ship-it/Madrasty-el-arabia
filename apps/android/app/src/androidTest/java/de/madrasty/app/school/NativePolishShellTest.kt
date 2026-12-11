@@ -48,7 +48,7 @@ import de.madrasty.app.identity.SchoolSession
 import de.madrasty.app.identity.SchoolWorkspace
 import de.madrasty.app.identity.WorkspacePage
 import de.madrasty.app.ui.InterfaceLanguageProvider
-import de.madrasty.app.ui.MobileRoleTheme
+import de.madrasty.app.ui.SchoolWorkspaceTheme
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.PolishDateField
 import de.madrasty.app.ui.PolishDetailHeader
@@ -119,7 +119,7 @@ class NativePolishShellTest {
                 val defaultShape = OutlinedTextFieldDefaults.shape
                 val mediumShape = MaterialTheme.shapes.medium
                 for (persona in listOf(Persona.Guardian, Persona.Teacher, Persona.Admin)) {
-                    MobileRoleTheme(persona) {
+                    SchoolWorkspaceTheme {
                         val fieldShape = OutlinedTextFieldDefaults.shape
                         SideEffect {
                             actual[persona] = fieldShape
@@ -237,7 +237,7 @@ class NativePolishShellTest {
         compose.setContent {
             InterfaceLanguageProvider("de", {}) {
                 SchoolTheme(darkMode = false) {
-                    MobileRoleTheme(Persona.Teacher) {
+                    SchoolWorkspaceTheme {
                         Column(Modifier.width(280.dp)) {
                             TeacherGradeIdentity(longName,"MA-000001","Offen",raw,true){raw=it}
                             TeacherGradeIdentity("QA Child Two","MA-000002","Offen","",true){}

@@ -128,3 +128,64 @@ for(const allDevices of [false,true]){
     }
   });
 }
+
+test.describe("shared iPhone school chrome", () => {
+  test.use({
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
+    viewport: {width: 390, height: 844},
+    colorScheme: "dark",
+  });
+
+  test("uses one header and surface across the school roles and keeps the header fixed on refresh", async ({page,context}) => {
+    const school = schoolFixtures();
+    try {
+      await school.seed();
+      const colors = [];
+      for (const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher"],["admin","admin"]] as const) {
+        const token = await school.bearer(principal,persona);
+        await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+        await page.goto("/de/school/home");
+        const shell = page.locator(".school-shell");
+        await expect(shell).toHaveAttribute("data-platform","ios");
+        await expect(shell).toHaveAttribute("data-persona",persona);
+        await expect(shell.locator(".school-header .brand")).toBeVisible();
+        const css = await shell.evaluate(node => {
+          const header = node.querySelector(".school-header")!;
+          const content = node.querySelector(".school-content")!;
+          return {
+            header: getComputedStyle(header).backgroundColor,
+            content: getComputedStyle(content).backgroundColor,
+            border: getComputedStyle(header).borderBottomWidth,
+            navigation: getComputedStyle(node.querySelector(".school-nav")!).borderRadius,
+          };
+        });
+        expect(css.header).toBe(css.content);
+        expect(css.border).toBe("0px");
+        colors.push(css);
+      }
+      expect(colors[1]).toEqual(colors[0]);
+      expect(colors[2]).toEqual(colors[0]);
+
+      const main = page.locator(".school-content");
+      const header = page.locator(".school-shell > .school-header");
+      await main.evaluate(element => { element.scrollTop = 0; });
+      const top = (await header.boundingBox())!.y;
+      const swipe = (type:string,y:number) => main.evaluate((element,{type,y}) => {
+        const event = new Event(type,{bubbles:true,cancelable:true});
+        Object.defineProperty(event,"touches",{value:type==="touchend"?[]:[{clientX:120,clientY:y}]});
+        element.dispatchEvent(event);
+      },{type,y});
+      await swipe("touchstart",200);
+      await swipe("touchmove",304);
+      const indicator = main.getByRole("status",{name:"Aktualisieren"});
+      await expect(indicator).toBeVisible();
+      expect((await indicator.boundingBox())!.y).toBeGreaterThanOrEqual(top+(await header.boundingBox())!.height);
+      expect((await header.boundingBox())!.y).toBe(top);
+      const refreshed = page.waitForRequest(request => new URL(request.url()).pathname === "/api/v1/school/work-queues");
+      await swipe("touchend",304);
+      await refreshed;
+      await expect(indicator).toHaveCount(0);
+      expect((await header.boundingBox())!.y).toBe(top);
+    } finally { await school.close(); }
+  });
+});
