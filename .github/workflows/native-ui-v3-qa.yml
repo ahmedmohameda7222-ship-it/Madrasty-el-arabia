@@ -47,7 +47,7 @@ jobs:
           assert.equal(request.mode,"phase");
           assert.deepEqual(request.case_ids,[]);
           const baseline=request.request_id==="B00-existing-baseline-01";
-          const native=baseline||request.request_id==="B00-native-cache-probe-01";
+          const native=baseline||request.request_id==="B00-native-cache-probe-01"||request.request_id==="B00-native-admin-ime-01";
           const compatibility=request.request_id==="B00-web-compatibility-01";
           const identity=request.request_id==="B00-web-identity-baseline-01";
           if(identity){

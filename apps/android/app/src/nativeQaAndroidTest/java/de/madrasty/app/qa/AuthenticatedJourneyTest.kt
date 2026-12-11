@@ -92,12 +92,12 @@ class AuthenticatedJourneyTest {
     // Dialogs and localized CompositionLocals can replace the original
     // Compose root. Resolve the real focused window on every poll instead of
     // retaining a view captured before the dialog was opened.
-    private fun awaitFocusedImeHidden(){
+    private fun awaitFocusedImeHidden(timeoutMillis:Long=15_000){
         if(android.os.Build.VERSION.SDK_INT<30){
             androidx.test.espresso.Espresso.closeSoftKeyboard()
             return
         }
-        compose.waitUntil(15_000){
+        compose.waitUntil(timeoutMillis){
             var ready=false
             instrumentation.runOnMainSync{
                 val focused=android.view.inspector.WindowInspector.getGlobalWindowViews().firstOrNull{it.hasWindowFocus()}
@@ -198,20 +198,24 @@ class AuthenticatedJourneyTest {
                 compose.onNode(hasClickAction() and hasText("Speichern",substring=false)).assertIsDisplayed()
                 // Complete IME animation before the real cancel tap. Keep the
                 // dirty-form confirmation and persistence assertions unchanged.
-                if(android.os.Build.VERSION.SDK_INT>=30){
-                    compose.runOnIdle{
-                        android.view.inspector.WindowInspector.getGlobalWindowViews()
-                            .firstOrNull{it.hasWindowFocus()}?.windowInsetsController?.hide(android.view.WindowInsets.Type.ime())
-                    }
-                    compose.waitUntil(30_000){
-                        var ready=false
-                        instrumentation.runOnMainSync{
-                            val focused=android.view.inspector.WindowInspector.getGlobalWindowViews().firstOrNull{it.hasWindowFocus()}
-                            ready=focused?.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime())==false
+                try{
+                    // The focused window may not yet be the final editor window.
+                    // Re-resolve and request hide on every poll; no change to the
+                    // required hidden-IME predicate or existing 30s limit.
+                    awaitFocusedImeHidden(30_000)
+                }catch(failure:Throwable){
+                    instrumentation.runOnMainSync{
+                        val windows=android.view.inspector.WindowInspector.getGlobalWindowViews()
+                        val focused=windows.filter{it.hasWindowFocus()}
+                        val states=focused.map{view->
+                            val visible=if(android.os.Build.VERSION.SDK_INT>=30)view.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) else null
+                            "imeVisible="+visible+",controller="+(view.windowInsetsController!=null)
                         }
-                        ready
+                        android.util.Log.e("MadrastyNativeQA","Profile IME diagnostic: windows="+windows.size+",focused="+focused.size+",states="+states)
                     }
-                }else androidx.test.espresso.Espresso.closeSoftKeyboard()
+                    runCatching{captureProfile("profile-"+principal+"-ime-failure")}
+                    throw failure
+                }
                 click("Abbrechen")
                 try{
                     compose.waitUntil(10000){compose.onAllNodesWithTag("profile-discard-cancel").fetchSemanticsNodes().size==1}
