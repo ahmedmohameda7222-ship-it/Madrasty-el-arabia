@@ -15,6 +15,8 @@ jobs:
     name: B00 runner protocol unit verification (not phase acceptance)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      baseline: ${{ steps.scope.outputs.baseline }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,25 +25,33 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-      - name: Validate exact bootstrap scope
+      - name: Validate exact B00 scope
+        id: scope
         env:
           EXPECTED_SHA: ${{ github.sha }}
           EXPECTED_REF: ${{ github.ref }}
         run: |
           node --input-type=module <<'JS'
           import assert from "node:assert/strict";
-          import {readFileSync} from "node:fs";
+          import {readFileSync,appendFileSync} from "node:fs";
           import {execFileSync} from "node:child_process";
           assert.equal(process.env.EXPECTED_REF,"refs/heads/feat/native-ui-v3-2026-12-11");
           assert.equal(execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),process.env.EXPECTED_SHA);
           const request=JSON.parse(readFileSync("docs/execution/native-ui-v3-ci-request.json","utf8"));
           assert.deepEqual(Object.keys(request).sort(),["batch","case_ids","fixture_manifest_revision","mode","request_id"].sort());
-          assert.match(request.request_id,/^B00-harness-bootstrap-[0-9]+$/);
           assert.equal(request.batch,"B00");
           assert.equal(request.mode,"phase");
           assert.deepEqual(request.case_ids,[]);
-          assert.equal(request.fixture_manifest_revision,"B00-harness-only");
-          console.log("B00 protocol-only bootstrap on "+process.env.EXPECTED_SHA+"; no UI acceptance or phase credit");
+          const baseline=request.request_id==="B00-existing-baseline-01";
+          if(baseline){
+            assert.equal(request.fixture_manifest_revision,"B00-existing-fixture-01");
+            assert.ok(readFileSync("docs/execution/native-ui-v3-fixtures.md","utf8").includes("B00-existing-fixture-01"));
+          }else{
+            assert.match(request.request_id,/^B00-harness-bootstrap-[0-9]+$/);
+            assert.equal(request.fixture_manifest_revision,"B00-harness-only");
+          }
+          appendFileSync(process.env.GITHUB_OUTPUT,"baseline="+baseline+"\n");
+          console.log("B00 "+(baseline?"existing baseline capture":"protocol-only bootstrap")+" on "+process.env.EXPECTED_SHA+"; no V3 acceptance or phase credit");
           JS
       - name: Run exact V3 runner protocol tests
         run: node --test qa/native/native-ui-v3-runner.test.mjs
@@ -55,3 +65,185 @@ jobs:
           name: native-ui-v3-b00-runner-bootstrap
           path: qa-artifacts/native-ui-v3/
           if-no-files-found: error
+
+  web-baseline:
+    name: B00 existing web baseline (${{ matrix.project }}, ${{ matrix.role }})
+    needs: runner-unit-bootstrap
+    if: needs.runner-unit-bootstrap.outputs.baseline == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium, webkit]
+        role: [admin, teacher, guardian]
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - name: Prepare disposable stack and selected browser
+        env:
+          QA_BROWSER_PROJECT: ${{ matrix.project }}
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/start-stack.ps1 &
+          stack_pid=$!
+          trap 'kill "$stack_pid" 2>/dev/null || true' EXIT
+          bash qa/readiness/install-browser.sh "$QA_BROWSER_PROJECT"
+          wait "$stack_pid"
+          trap - EXIT
+      - name: Exact existing role capture (not V3 acceptance)
+        shell: bash
+        env:
+          QA_SCREENSHOTS_ONLY: "1"
+          POLISH_CAPTURE_STAGE: before
+          QA_BROWSER_PROJECT: ${{ matrix.project }}
+          BASELINE_ROLE: ${{ matrix.role }}
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          case "$BASELINE_ROLE" in
+            admin)
+              spec=ui-admin-start-redesign.spec.ts
+              title='admin dashboard is compact, localized, theme-safe and uses real notebook and data'
+              ;;
+            teacher)
+              spec=ui-teacher-attendance-polish.spec.ts
+              title='Teacher attendance keeps a full-size class selector and existing open-sheet action'
+              ;;
+            guardian)
+              spec=ui-guardian-native-home.spec.ts
+              title='Parent home keeps the whole identity and the child hub presents all scoped actions once'
+              ;;
+            *) exit 2 ;;
+          esac
+          export BASELINE_TITLE="$title"
+          source qa/readiness/browser-dev-server.sh
+          trap 'qa_browser_stop_server || true' EXIT
+          qa_browser_start_server "$RUNNER_TEMP/native-ui-v3-browser.log"
+          pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-name-pattern="unconfigured school" qa/contracts/fixtures.test.ts
+          export PLAYWRIGHT_JSON_OUTPUT_FILE="$RUNNER_TEMP/v3-discovery.json"
+          pnpm qa:web --project="$QA_BROWSER_PROJECT" --grep "$title$" "$spec" --list --reporter=json
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import {readFileSync} from "node:fs";
+          const r=JSON.parse(readFileSync(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE,"utf8"));
+          const specs=s=>(s.specs??[]).concat((s.suites??[]).flatMap(specs));
+          const selected=specs(r).flatMap(s=>s.tests.map(t=>({title:s.title,project:t.projectName})));
+          assert.deepEqual(selected,[{title:process.env.BASELINE_TITLE,project:process.env.QA_BROWSER_PROJECT}]);
+          console.log("Exact baseline discovery count: 1");
+          JS
+          export PLAYWRIGHT_JSON_OUTPUT_FILE="$RUNNER_TEMP/v3-results.json"
+          status=0
+          pnpm qa:web --project="$QA_BROWSER_PROJECT" --grep "$title$" "$spec" --retries=0 --reporter=line,json || status=$?
+          export BASELINE_EXIT="$status"
+          mkdir -p qa-artifacts/native-ui-v3
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import {readFileSync,writeFileSync} from "node:fs";
+          const r=JSON.parse(readFileSync(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE,"utf8"));
+          const specs=s=>(s.specs??[]).concat((s.suites??[]).flatMap(specs));
+          const selected=specs(r).flatMap(s=>s.tests.map(t=>({title:s.title,project:t.projectName,expected:t.expectedStatus,status:t.status,attempts:t.results.map(x=>({status:x.status,retry:x.retry}))})));
+          const record={sha:process.env.EXPECTED_SHA,role:process.env.BASELINE_ROLE,project:process.env.QA_BROWSER_PROJECT,exit:Number(process.env.BASELINE_EXIT),selected,scope:"legacy baseline only"};
+          writeFileSync("qa-artifacts/native-ui-v3/baseline-result.json",JSON.stringify(record,null,2));
+          console.log(JSON.stringify(record));
+          assert.equal(selected.length,1);
+          assert.equal(selected[0].title,process.env.BASELINE_TITLE);
+          assert.equal(selected[0].project,process.env.QA_BROWSER_PROJECT);
+          assert.equal(selected[0].expected,"passed");
+          assert.deepEqual(selected[0].attempts,[{status:"passed",retry:0}]);
+          assert.equal(record.exit,0);
+          JS
+      - name: Retain baseline screenshots and sanitized result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-ui-v3-b00-web-${{ matrix.project }}-${{ matrix.role }}
+          path: |
+            qa-artifacts/admin-start/*.png
+            qa-artifacts/parent-teacher-polish/**/*.png
+            qa-artifacts/native-ui-v3/baseline-result.json
+          if-no-files-found: error
+          retention-days: 7
+
+  native-baseline:
+    name: B00 existing authenticated native baseline (${{ matrix.journey }})
+    needs: runner-unit-bootstrap
+    if: needs.runner-unit-bootstrap.outputs.baseline == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        journey: [nativeRoleProfileGuardianGerman, nativeRoleProfileTeacherGerman, nativeRoleProfileAdminGerman]
+    env:
+      QA_NATIVE_WIDTH_DP: "390"
+      QA_NATIVE_JOURNEY: ${{ matrix.journey }}
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: "false"
+      - name: Install pinned dependencies and SDK
+        run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+      - name: Prepare real disposable provider and debug APKs
+        run: bash qa/native/parallel-auth.sh start
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Execute selected existing authenticated journey
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_2
+          disable-animations: false
+          script: |
+            adb shell wm size 780x1688
+            adb shell wm density 320
+            bash qa/native/parallel-auth.sh await
+      - name: Retain real baseline screenshots and exact instrument result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-ui-v3-b00-native-${{ matrix.journey }}
+          path: |
+            apps/android/app/build/outputs/androidTest-results/connected/**/*.xml
+            qa-artifacts/native-account/*.png
+          if-no-files-found: error
+          retention-days: 7
