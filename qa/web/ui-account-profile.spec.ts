@@ -381,3 +381,36 @@ test("server rendered profile never offers an inert edit action before hydration
   await expect(page.locator('#school-content input[name="name"]')).toBeVisible();
  }finally{resume();await school.close();}
 });
+
+test("recovery password explains the rules and requires matching entries", async ({page}) => {
+  let submitted = 0;
+  await page.route("**/api/v1/auth/recovery/complete", async route => {
+    submitted++;
+    await route.fulfill({ status: 204 });
+  });
+  await page.goto("/de/account/security/recover?token_hash=syntheticPlaceholder2026");
+  const password = page.locator('input[name="password"]');
+  const confirmation = page.locator('input[name="confirmPassword"]');
+  const save = page.getByRole("button", { name: "Bestätigen", exact: true });
+  const feedback = page.locator(".auth-card");
+  await expect(password).toHaveAttribute("minlength", "6");
+  await expect(page.getByText(/Mindestens 6 Zeichen.*Sonderzeichen/)).toBeVisible();
+
+  await password.fill("Abcd12");
+  await confirmation.fill("Abcd12");
+  await save.click();
+  await expect(feedback.getByRole("alert")).toContainText("Sonderzeichen");
+
+  await password.fill("Abc1!x");
+  await confirmation.fill("Abc1!y");
+  await save.click();
+  await expect(feedback.getByRole("alert")).toHaveText("Die Passwörter stimmen nicht überein.");
+  expect(submitted).toBe(0);
+
+  await confirmation.fill("Abc1!x");
+  await save.click();
+  await expect(page.getByRole("status")).toHaveText("Das Passwort wurde erfolgreich geändert.");
+  await page.getByRole("link", { name: "Weiter zur Anmeldung" }).click();
+  await expect(page).toHaveURL(/\/de\/account\/sign-in$/);
+  expect(submitted).toBe(1);
+});

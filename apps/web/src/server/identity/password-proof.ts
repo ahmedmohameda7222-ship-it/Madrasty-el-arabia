@@ -16,6 +16,9 @@ export async function withPasswordProof<T>(
   if (claims.sub !== user.id || !allowAuthMail(user.email)) throw new ApiError("forbidden");
   await rateLimitSignIn(request, user.email.toLowerCase());
   const auth = await authProvider().signInWithPassword({ email: user.email, password });
+  if (auth.error?.code === "invalid_credentials") {
+    throw new ApiError("unauthenticated", { currentPassword: "password.wrongCurrent" });
+  }
   if (auth.error) providerFailure(auth.error);
   const temporary = auth.data.session?.access_token;
   if (!temporary) throw new ApiError("unauthenticated");

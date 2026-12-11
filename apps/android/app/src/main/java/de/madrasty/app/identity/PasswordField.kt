@@ -15,6 +15,16 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import de.madrasty.app.R
 
+private val passwordUpper = Regex("[A-Z]")
+private val passwordLower = Regex("[a-z]")
+private val passwordDigit = Regex("[0-9]")
+private val passwordSymbol = Regex("""[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]""")
+
+internal fun meetsNewPasswordRequirements(value: String): Boolean =
+    value.length in 6..128 && passwordUpper.containsMatchIn(value) &&
+        passwordLower.containsMatchIn(value) && passwordDigit.containsMatchIn(value) &&
+        passwordSymbol.containsMatchIn(value)
+
 @Composable
 internal fun PasswordField(value:String, onValueChange:(String)->Unit, label:Int, enabled:Boolean=true) {
     var visible by remember { mutableStateOf(false) }

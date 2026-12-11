@@ -1,4 +1,5 @@
 import "server-only";
+import { ApiError } from "@/server/http";
 import { withRuntime } from "@/server/db/scoped";
 import { providerRequest } from "./provider-request";
 import { providerSignOut } from "./session";
@@ -11,9 +12,18 @@ export async function changeOwnPassword(request: Request, access: string, curren
     // Always attempt provider revocation after mutation, without swallowing failures.
     await rotateCredential({
       cutoff: () => withRuntime(tx => tx`select app.recover_account(${user.id})`),
-      update: () => providerRequest("/user", temporaryAccess, {
-        method: "PUT", body: JSON.stringify({ password: newPassword, current_password: currentPassword }),
-      }),
+      update: async () => {
+        try {
+          await providerRequest("/user", temporaryAccess, {
+            method: "PUT", body: JSON.stringify({ password: newPassword, current_password: currentPassword }),
+          });
+        } catch (error) {
+          if (error instanceof ApiError && error.code === "validation") {
+            throw new ApiError("validation", { newPassword: "password.rejected" });
+          }
+          throw error;
+        }
+      },
       revoke: () => providerSignOut(temporaryAccess, true),
     });
   });

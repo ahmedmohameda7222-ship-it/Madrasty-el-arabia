@@ -13,7 +13,7 @@ for (const principal of ["guardian-de", "admin"] as const) {
     const school = schoolFixtures();
     const email = fixtureEmail(school.run, principal);
     const previousPassword = school.password;
-    const newPassword = randomBytes(24).toString("base64url");
+    const newPassword = "Aa1!" + randomBytes(1).toString("hex");
     const send = (path: string, body: unknown) => fetch(`${target.origin}/api/v1/auth/${path}`, {
       method: "POST",
       headers: { origin: target.origin, "content-type": "application/json" },

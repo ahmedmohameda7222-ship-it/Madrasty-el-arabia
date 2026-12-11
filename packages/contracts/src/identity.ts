@@ -1,3 +1,4 @@
+import { newPasswordSchema } from "./security";
 import { z } from "zod";
 import { personaSchema } from "./http";
 import { capabilitySchema } from "./capabilities";
@@ -31,7 +32,7 @@ export const directStaffAccountInput = z.object({
   role: z.enum(["teacher", "admin"]),
   displayName: z.string().trim().min(1).max(200),
   email: z.email().max(254).transform((email) => email.trim().toLowerCase()),
-  password: z.string().min(12).max(128),
+  password: newPasswordSchema,
   workPhone: z.string().trim().min(1).max(48).nullable().optional(),
   correspondenceLocale: z.enum(["ar", "de"]).default("de"),
   assignment: staffClassAssignmentInput.optional(),

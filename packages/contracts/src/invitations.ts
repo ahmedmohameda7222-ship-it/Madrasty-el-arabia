@@ -1,3 +1,4 @@
+import { newPasswordSchema } from "./security";
 import { z } from "zod";
 import { localeSchema, pageQuerySchema, personaSchema, revisionSchema } from "./http";
 
@@ -28,7 +29,7 @@ export const batchOutputSchema = z.object({ operationId: z.uuid(), issued: z.int
 export const reissueInvitationInput = z.object({ revision: revisionSchema, correctedEmail: z.email().max(254).optional() });
 export const redeemInvitationInput = z.object({ token: invitationToken });
 export const activateInvitationInput = redeemInvitationInput.extend({
-  proof: providerInviteProof, password: z.string().min(12).max(128),
+  proof: providerInviteProof, password: newPasswordSchema,
 });
 export const activatedInvitationSchema = z.object({ accountId: z.uuid(), persona: personaSchema });
 export type Invitation = z.infer<typeof invitationSchema>;
