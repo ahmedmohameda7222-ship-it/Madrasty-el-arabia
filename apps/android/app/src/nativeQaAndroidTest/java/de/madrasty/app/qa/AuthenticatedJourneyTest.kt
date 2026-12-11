@@ -238,7 +238,7 @@ class AuthenticatedJourneyTest {
                     click(emailLabel)
                     compose.onNodeWithContentDescription(eye).performScrollTo().assertIsDisplayed()
                     captureProfile(prefix+"-email")
-                    click(if(ar)"رجوع" else "Zurück")
+                    click(if(ar)"عودة" else "Zurück")
                     waitForText(if(ar)"بياناتي" else "Meine Daten")
                     click(passLabel)
                     compose.waitUntil(30_000){compose.onAllNodesWithContentDescription(eye).fetchSemanticsNodes().size==3}

@@ -93,8 +93,9 @@ test("existing accounts gain Admin without losing teacher or guardian identity; 
    await lifecycle("reactivate",current.revision,randomUUID(),409);
   }finally{
    const restored=(await lifecycle("reactivate",suspended.revision,randomUUID())).payload.data;
-   assert.equal(restored.accountId,current.accountId);
+   assert.equal(restored.status,"active");
    assert.deepEqual(restored.personas,["teacher"]);
+   assert.equal((await candidate("teacher")).accountId,current.accountId);
   }
   assert.deepEqual((await fixtureApi(school,"/me/teaching",{token:await school.bearer("teacher","teacher"),persona:"teacher"})).payload.data,teacherBefore);
   assert.deepEqual((await fixtureApi(school,"/me/children",{token:await school.bearer("guardian-de","guardian"),persona:"guardian"})).payload.data,guardianBefore);

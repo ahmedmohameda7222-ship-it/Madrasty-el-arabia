@@ -6,6 +6,28 @@ create table app.staff_account_suspension (
 alter table app.staff_account_suspension enable row level security;
 revoke all on app.staff_account_suspension from public, anon, authenticated, service_role, app_runtime;
 
+-- Suspension is an access lock, not a resignation or permanent reassignment.
+-- Preserve the existing assignment UUIDs, revisions, reservations and history.
+-- Other teacher-grant revocations continue to end assignments as before.
+create or replace function app.end_teacher_assignments() returns trigger
+language plpgsql security definer set search_path = pg_catalog
+as $
+begin
+  if exists (select 1 from app.staff_account_suspension s
+    where s.account_id = new.account_id and s.deleted_at is null
+      and 'teacher' = any(s.prior_personas)) then
+    return new;
+  end if;
+  update app.teaching_assignment set revoked_at = new.revoked_at, revision = revision + 1
+  where staff_id in (select id from app.staff_profile where account_id = new.account_id) and revoked_at is null;
+  update app.substitute_assignment set revoked_at = new.revoked_at, revision = revision + 1
+  where revoked_at is null and (staff_id in (select id from app.staff_profile where account_id = new.account_id)
+    or assignment_id in (select t.id from app.teaching_assignment t join app.staff_profile p on p.id = t.staff_id
+      where p.account_id = new.account_id and t.revoked_at is not null));
+  return new;
+end
+$;
+
 create function app.staff_lifecycle_allowed(target uuid) returns boolean
 language sql stable security definer set search_path = pg_catalog
 as $$
@@ -76,6 +98,16 @@ begin
     update app.account set status = 'disabled' where id = target;
     if person.provider_subject is not null then perform app.recover_account(person.provider_subject); end if;
     if operation = 'delete' then
+      -- A previously suspended teacher's grant was already revoked. Explicitly
+      -- close the preserved assignments because the grant trigger cannot fire again.
+      if prior.account_id is not null and 'teacher' = any(prior.prior_personas) then
+        update app.teaching_assignment set revoked_at = now(), revision = revision + 1
+          where staff_id in (select id from app.staff_profile where account_id = target) and revoked_at is null;
+        update app.substitute_assignment set revoked_at = now(), revision = revision + 1
+          where revoked_at is null and (staff_id in (select id from app.staff_profile where account_id = target)
+            or assignment_id in (select t.id from app.teaching_assignment t join app.staff_profile p on p.id = t.staff_id
+              where p.account_id = target and t.revoked_at is not null));
+      end if;
       update app.staff_profile set work_email = null, work_phone = null, revision = revision + 1 where account_id = target;
     end if;
   else

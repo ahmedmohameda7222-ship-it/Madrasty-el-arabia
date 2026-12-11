@@ -160,12 +160,12 @@ test("guardian contact picker searches the complete authorized directory without
     await page.getByRole("button",{name:"Alle Personen"}).click();
     const unrelated="Johannes Peter Schneider";
     const search=page.getByRole("searchbox",{name:"Person suchen"});
-    const deniedSearch=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/directory"&&new URL(r.url()).searchParams.get("query")===unrelated);
+    const deniedSearch=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/directory"&&new URL(r.url()).searchParams.get("query")===unrelated&&new URL(r.url()).searchParams.get("view")==="all"&&r.ok());
     await search.fill(unrelated);
     expect((await (await deniedSearch).json()).data).toEqual([]);
     await expect(page.locator(".comms-person-row").filter({hasText:unrelated})).toHaveCount(0);
     const allowed="يوسف عبد الرحمن محمود";
-    const allowedSearch=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/directory"&&new URL(r.url()).searchParams.get("query")===allowed);
+    const allowedSearch=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/directory"&&new URL(r.url()).searchParams.get("query")===allowed&&new URL(r.url()).searchParams.get("view")==="all"&&r.ok());
     await search.fill(allowed);
     expect((await (await allowedSearch).json()).data.map((row:{displayName:string})=>row.displayName)).toEqual([allowed]);
     await expect(page.locator(".comms-person-row").filter({hasText:allowed})).toBeVisible();
@@ -638,7 +638,7 @@ for(const scenario of [
         }else{
           await expect(page.locator(".comms-hub-tabs")).toHaveCount(0);
           if(section==="chat"){
-            await expect(page.locator(".school-nav [aria-current=page]")).toHaveText(ar?"التواصل":"Kontakt");
+            await expect(page.locator(".school-nav [aria-current=page]")).toHaveAccessibleName(ar?"التواصل":"Kontakt");
             await expect(content.getByRole("heading",{name:ar?"التواصل":"Kontakt",exact:true})).toBeVisible();
           }else{
             await expect(page).toHaveURL(new RegExp("/"+scenario.locale+"/school/more/updates(?:\\?|$)"));
