@@ -33,7 +33,7 @@ import org.json.JSONObject
 import de.madrasty.app.R
 import de.madrasty.app.qa.withWindowDiagnostics
 import de.madrasty.app.ui.SchoolTheme
-import de.madrasty.app.ui.MobileRoleTheme
+import de.madrasty.app.ui.SchoolWorkspaceTheme
 import de.madrasty.app.ui.SchoolShell
 import de.madrasty.app.ui.SchoolPartition
 import de.madrasty.app.ui.SchoolTab
@@ -309,7 +309,7 @@ class CommunicationVisualTest {
             CompositionLocalProvider(LocalContext provides localized,LocalConfiguration provides localized.resources.configuration,
                 LocalActivityResultRegistryOwner provides registryOwner,LocalLayoutDirection provides if(ar)LayoutDirection.Rtl else LayoutDirection.Ltr){
                 SchoolTheme(darkMode=dark){
-                  MobileRoleTheme(if(ar) Persona.Guardian else Persona.Teacher) {
+                  SchoolWorkspaceTheme {
                     Surface(color=MaterialTheme.colorScheme.background){
                         Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                             Text(if(ar)"المحادثات" else "Chats",style=MaterialTheme.typography.headlineSmall)

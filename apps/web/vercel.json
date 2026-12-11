@@ -4,7 +4,8 @@
   "git": {
     "deploymentEnabled": {
       "feat/parent-teacher-native-ui-polish": false,
-      "feat/production-readiness-native-experience": false
+      "feat/production-readiness-native-experience": false,
+      "change/shared-school-ui": false
     }
   }
 }

@@ -1,5 +1,5 @@
 @media (max-width: 959px) {
-  .school-shell:is([data-persona="guardian"], [data-persona="teacher"]) {
+  .school-shell {
     .more-group {
       border-radius: 24px;
     }

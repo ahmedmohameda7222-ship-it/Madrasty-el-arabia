@@ -231,7 +231,7 @@
     border-radius: 24px;
   }
 
-  .school-shell:is([data-persona="guardian"], [data-persona="teacher"]):is([data-platform="ios"], [data-platform="android"]) {
+  .school-shell:is([data-platform="ios"], [data-platform="android"]) {
     --canvas: #f7f8fa;
     --card: white;
     --inset: #f0f2f4;
@@ -240,7 +240,7 @@
     color: var(--ink);
   }
 
-  :root[data-theme="dark"] .school-shell:is([data-persona="guardian"], [data-persona="teacher"]):is([data-platform="ios"], [data-platform="android"]) {
+  :root[data-theme="dark"] .school-shell:is([data-platform="ios"], [data-platform="android"]) {
     --canvas: #121212;
     --card: #1c1c1c;
     --inset: #282828;
@@ -248,7 +248,7 @@
   }
 
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) .school-shell:is([data-persona="guardian"], [data-persona="teacher"]):is([data-platform="ios"], [data-platform="android"]) {
+    :root:not([data-theme="light"]) .school-shell:is([data-platform="ios"], [data-platform="android"]) {
       --canvas: #121212;
       --card: #1c1c1c;
       --inset: #282828;
@@ -256,9 +256,7 @@
     }
   }
 
-  /* The measured Kinder reference is the first migrated root. Other pages
-     retain their current palette until their own visual comparison. */
-  .school-shell[data-reference-root="true"][data-platform="ios"] {
+  .school-shell[data-platform="ios"] {
     --reference-nav-bottom: 9px;
     --reference-nav-side: 11px;
     --reference-nav-radius: 33px;
@@ -272,7 +270,7 @@
     --reference-selected: #deeee9;
     --reference-glass: rgba(255,255,255,.86);
   }
-  :root[data-theme="dark"] .school-shell[data-reference-root="true"][data-platform="ios"] {
+  :root[data-theme="dark"] .school-shell[data-platform="ios"] {
     --canvas: #000;
     --card: #1c1c1e;
     --inset: #2c2c2e;
@@ -284,7 +282,7 @@
     --reference-glass: rgba(28,28,30,.88);
   }
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) .school-shell[data-reference-root="true"][data-platform="ios"] {
+    :root:not([data-theme="light"]) .school-shell[data-platform="ios"] {
       --canvas: #000;
       --card: #1c1c1e;
       --inset: #2c2c2e;
@@ -297,14 +295,12 @@
     }
   }
 
-  .school-shell[data-reference-root="true"][data-platform="ios"] {
+  .school-shell[data-platform="ios"] {
     > .school-header {
-      justify-content: flex-end;
       gap: 9px;
       border: 0;
       background: var(--canvas);
     }
-    > .school-header .brand { display: none; }
     > .school-header .header-actions { gap: 9px; }
     > .school-header .header-actions > :is(.notice-link,.account-profile-action,.account-settings-action,.account-role-action) {
       min-inline-size: 44px;
@@ -324,7 +320,7 @@
     }
   }
 
-  .school-shell:is([data-persona="guardian"], [data-persona="teacher"])[data-platform="ios"] {
+  .school-shell[data-platform="ios"] {
     --glass-shadow: 0 6px 24px rgb(0 0 0 / 14%);
     --ios-tab-clearance: calc(max(70px, 3.75rem) + max(8px, env(safe-area-inset-bottom)));
 
@@ -361,7 +357,7 @@
       background: var(--reference-selected,color-mix(in srgb, var(--primary) 12%, var(--card)));
     }
 
-    &[data-reference-root="true"] .school-nav > a {
+    .school-nav > a {
       gap: 3px;
       padding: 6px 0;
       border-radius: 27px;
@@ -370,8 +366,8 @@
       line-height: 1.2;
       color: var(--ink);
     }
-    &[data-reference-root="true"] .school-nav > a[aria-current] { color: var(--primary); }
-    &[data-reference-root="true"] .school-nav > a svg { width: 23px; height: 23px; }
+    .school-nav > a[aria-current] { color: var(--primary); }
+    .school-nav > a svg { width: 23px; height: 23px; }
 
     &:not([data-view="thread"]) .school-content:not(:has(> .comms-directory[data-compose="true"])) {
       padding-block-end: var(--ios-tab-clearance);
@@ -437,7 +433,7 @@
     }
   }
 
-  .school-shell:is([data-persona="guardian"], [data-persona="teacher"])[data-platform="ios"][data-view="thread"] {
+  .school-shell[data-platform="ios"][data-view="thread"] {
     .school-content {
       padding: 0;
     }
@@ -450,7 +446,7 @@
 
   @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     @media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
-      .school-shell:is([data-persona="guardian"], [data-persona="teacher"])[data-platform="ios"] .school-nav {
+      .school-shell[data-platform="ios"] .school-nav {
         background: var(--reference-glass,color-mix(in srgb, var(--card) 80%, transparent));
         border-color: color-mix(in srgb, var(--ink) 16%, transparent);
         box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%), var(--glass-shadow);
@@ -460,7 +456,7 @@
     }
   }
 
-  .school-shell:is([data-persona="guardian"], [data-persona="teacher"])[data-platform="android"] {
+  .school-shell[data-platform="android"] {
     .school-nav {
       background: var(--inset);
     }
@@ -489,17 +485,16 @@
   }
 }
 
-/* Narrow guardian routes keep one visible Back placement before and after platform hydration. Desktop-width and Admin shell stay unchanged; teacher platform behavior remains unchanged. */
 .school-header-context { display: none; }
 .role-hero[data-persona="guardian"] > div { min-inline-size: 0; flex: 1 1 auto; }
 .role-hero[data-persona="guardian"] h2 { overflow-wrap: anywhere; }
 .role-hero[data-persona="guardian"] .guardian-home-scope { padding: 0; margin: 8px 0 12px; background: transparent; border: 0; color: var(--ink); }
-.role-hero[data-persona="guardian"] .guardian-home-scope > button { background: transparent; color: white; border: 1px solid currentColor; max-inline-size: 100%; white-space: normal; }
+.role-hero[data-persona="guardian"] .guardian-home-scope > button { background: transparent; color: var(--on-primary); border: 1px solid currentColor; max-inline-size: 100%; white-space: normal; }
 @media (max-width: 959px) {
-  .school-shell:is([data-persona="guardian"], [data-persona="teacher"]:is([data-platform="ios"],:not([data-platform])))[data-contextual-back="true"] :is(.school-header) .brand { display: none; }
-  .school-shell:is([data-persona="guardian"], [data-persona="teacher"]:is([data-platform="ios"],:not([data-platform])))[data-contextual-back="true"] .school-header-context { display: flex; flex: 1 1 auto; min-inline-size: 0; }
-  .school-shell:is([data-persona="guardian"], [data-persona="teacher"]:is([data-platform="ios"],:not([data-platform])))[data-contextual-back="true"] .school-header-context .more-back-link { background: transparent; color: var(--primary); padding-inline: 4px; min-block-size: 44px; min-inline-size: 44px; max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; }
-  .school-shell:is([data-persona="guardian"], [data-persona="teacher"]:is([data-platform="ios"],:not([data-platform])))[data-contextual-back="true"] .school-content > .shell-context-back { display: none; }
+  .school-shell[data-contextual-back="true"] :is(.school-header) .brand { display: none; }
+  .school-shell[data-contextual-back="true"] .school-header-context { display: flex; flex: 1 1 auto; min-inline-size: 0; }
+  .school-shell[data-contextual-back="true"] .school-header-context .more-back-link { background: transparent; color: var(--primary); padding-inline: 4px; min-block-size: 44px; min-inline-size: 44px; max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+  .school-shell[data-contextual-back="true"] .school-content > .shell-context-back { display: none; }
   .school-shell[data-persona="guardian"] .role-hero[data-persona="guardian"] h2 { font-size: 1.15rem; line-height: 1.25; }
   .school-shell[data-persona="guardian"] .role-hero[data-persona="guardian"] img { max-inline-size: 24%; }
   .school-shell[data-persona="guardian"] .role-hero[data-persona="guardian"] .guardian-home-scope > button { border-radius: 24px; }
@@ -529,11 +524,11 @@
 
 /* Five labels must fit at ordinary text size on a compact iPhone. Large text may wrap. */
 @media (max-width: 360px) {
-  .school-shell:is([data-persona="guardian"], [data-persona="teacher"])[data-platform="ios"] .school-nav[data-columns="5"] > a {
+  .school-shell[data-platform="ios"] .school-nav[data-columns="5"] > a {
     font-size: .6875rem;
     padding-inline: 0;
   }
-  .school-shell:is([data-persona="guardian"], [data-persona="teacher"])[data-platform="ios"] .school-content > h1 {
+  .school-shell[data-platform="ios"] .school-content > h1 {
     font-size: 1.65rem;
     hyphens: auto;
   }
@@ -777,9 +772,6 @@
 /* Follow the actual 393px capture comparison: Start retains its brand; child
    report/finance use the same reference palette and contextual toolbar. */
 @media (max-width:959px){
- .school-shell[data-reference-start="true"][data-platform="ios"] >.school-header{justify-content:space-between}
- .school-shell[data-reference-start="true"][data-platform="ios"] >.school-header .brand{display:flex;font-size:14px}
- .school-shell[data-reference-start="true"][data-platform="ios"] .school-header .brand img{width:32px;height:32px;border-radius:8px}
  .school-shell[data-reference-root="true"][data-platform="ios"] .school-content h1{font-size:2.125rem;font-weight:750;line-height:1.13;letter-spacing:-1.1px}
  .school-shell[data-reference-inbox="true"][data-platform="ios"]{--canvas:#fff;--card:#fff;--inset:#e9e9ee}
  :root[data-theme="dark"] .school-shell[data-reference-inbox="true"][data-platform="ios"]{--canvas:#000;--card:#000;--inset:#2c2c2e}

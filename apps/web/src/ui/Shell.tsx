@@ -2,11 +2,12 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { z } from "zod";
 import { dictionary } from "@/i18n";
 import { displayPath } from "@/i18n/presentation";
+import { PullRefreshIndicator, SchoolRefreshRevision, usePullToRefresh } from "./PullToRefresh";
 import { AppSettingsSheet } from "./AppSettingsSheet";
 import { sessionSchema } from "@madrasty/contracts";
 import { ApiResponseError, requestApi } from "@/api/client";
@@ -99,6 +100,18 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
     tabs.current=navigationMemory.tabs;
   },[actor.accountId,actor.sessionId,actor.persona]);
   const root = `/${locale}/school`;
+  const router = useRouter();
+  const [refreshing, startRefresh] = useTransition();
+  const [refreshRevision, setRefreshRevision] = useState(0);
+  const canPullRefresh = pathname === `${root}/home` || pathname === `${root}/more`;
+  const refreshOffset = usePullToRefresh(main, {
+    disabled: !canPullRefresh,
+    refreshing,
+    onRefresh: () => startRefresh(() => {
+      setRefreshRevision(revision => revision + 1);
+      router.refresh();
+    }),
+  });
   const threadScreen=pathname===`${root}/messages`&&childScope.safeParse(routeParams.get("thread")).success;
   const chatViewport=threadScreen||pathname===`/${locale}/directory`;
   useLayoutEffect(()=>{
@@ -234,24 +247,28 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
   const visibleDestinations = guardian ? destinations.filter(tab => tab !== "more") : destinations;
   const commSection=pathname===`/${locale}/directory`?"chat":pathname===`${root}/more/updates`?"home":[`${root}/more/news`,`${root}/more/broadcasts`].includes(pathname)?"feed":undefined;
   const showBack = onProfile || showMoreBack || Boolean(returnChild && (pathname.startsWith(`${root}/children/`) || pathname===`${root}/calendar`));
-  const compactBack = actor.persona !== "admin" && pathname !== `/${locale}/directory` && showBack;
+  const compactBack = pathname !== `/${locale}/directory` && showBack;
   const active = resolveSchoolTab({persona:actor.persona,pathname,root,destinations,commSection,returnChild,overlayCaller:guardian&&(onProfile||onNotifications||onPreferences)?returnTo:undefined});
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     const system = window.matchMedia("(prefers-color-scheme: dark)");
+    const iosChrome = window.matchMedia("(max-width: 959px)");
     const tags = Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'));
     const original = tags.map(tag => tag.content);
     const apply = () => {
       for (const tag of tags) {
         const dark = theme === "dark" || (theme === "system" && (tag.media ? tag.media.includes("dark") : system.matches));
-        tag.content = dark ? "#121212" : "#F7F8FA";
+        const ios = shell.current?.dataset.platform === "ios" && iosChrome.matches;
+        tag.content = ios ? (dark ? "#000000" : "#F2F2F7") : (dark ? "#121212" : "#F7F8FA");
       }
     };
     apply();
     system.addEventListener("change", apply);
+    iosChrome.addEventListener("change", apply);
     return () => {
       system.removeEventListener("change", apply);
+      iosChrome.removeEventListener("change", apply);
       tags.forEach((tag,index)=>{tag.content=original[index]!;});
       delete document.documentElement.dataset.theme;
     };
@@ -273,7 +290,7 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
     };
     const focusRestored = restoreFocus();
     // A mobile tab can render a loading surface before its scroll range and focus target exist.
-    let restoring = actor.persona !== "admin" && !!previous &&
+    let restoring = !!previous &&
       (Math.abs(area.scrollTop - previous.top) > 1 || !focusRestored);
     const observer = restoring && previous ? new MutationObserver(() => {
       area.scrollTop = previous.top;
@@ -350,11 +367,12 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
         </nav>
         <span id="chat-nav-unread" className="chat-nav-screenreader">{unreadMessages>0?(locale==="ar"?`${unreadMessages} رسائل غير مقروءة`:`${unreadMessages} ungelesene Nachrichten`):""}</span>
         <main id="school-content" ref={main} className="school-content" tabIndex={-1} inert={!!changingTo}>
+          {canPullRefresh && <PullRefreshIndicator locale={locale} offset={refreshOffset} refreshing={refreshing}/>}
           {switchError && <p role="alert">{locale === "ar" ? "تعذر تغيير الواجهة. حاول مرة أخرى." : "Die Ansicht konnte nicht gewechselt werden. Bitte erneut versuchen."}</p>}
           {showBack && (onProfile||onPreferences||guardian&&onNotifications||invoiceBack?<div className={compactBack?"shell-context-back":undefined}>{(onProfile||onPreferences||guardian&&onNotifications)?profileBack:invoiceBack}</div>:<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} className={compactBack ? "shell-context-back" : undefined} />)}
           {selectedScope && <p className="scope-label"><bdi>{selectedScope.label}</bdi>{selectedScope.detail && <> · <bdi>{selectedScope.detail}</bdi></>}</p>}
           {preserveDraftLanguage&&<div className="draft-language-action"><AppSettingsSheet locale={locale} languageOnly/></div>}
-          <ChatThreadCountsContext.Provider value={threadCounts}>{children}</ChatThreadCountsContext.Provider>
+          <ChatThreadCountsContext.Provider value={threadCounts}><SchoolRefreshRevision.Provider value={refreshRevision}>{children}</SchoolRefreshRevision.Provider></ChatThreadCountsContext.Provider>
         </main>
       </div>
     </div>

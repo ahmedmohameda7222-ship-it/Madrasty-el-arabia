@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { queuePageSchema, schoolPublishingEntry, workQueuesSchema, type Locale, type QueueItem, type WorkQueueKey } from "@madrasty/contracts";
 import { ApiResponseError, requestApi } from "@/api/client";
 import { dictionary } from "@/i18n";
 import { useAccountScope } from "@/ui/AccountScope";
+import { SchoolRefreshRevision } from "@/ui/PullToRefresh";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 import { RoleHero } from "@/ui/RoleHero";
 import { HomeUpdates } from "../comms/HomeUpdates";
@@ -70,7 +71,8 @@ export function AdminWork({locale,initialDay,tasksOnly=false}:{locale:Locale;ini
   const text=copy[locale],t=dashboardCopy[locale],labels=overviewCopy[locale],base=`/${locale}/school`;
   const [dateText,setDate]=useState(initialDay??"");
   const [asOf,setAsOf]=useState(initialDay);
-  const [version,setVersion]=useState(0);
+  const [localVersion,setVersion]=useState(0);
+  const version=localVersion+useContext(SchoolRefreshRevision);
   const result=useTimetableRead(`/school/work-queues${query(asOf)}`,workQueuesSchema,version);
   useEffect(()=>{
     const refresh=()=>setVersion(count=>count+1);
