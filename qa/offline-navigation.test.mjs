@@ -92,3 +92,11 @@ test("offline Home remains the same control through pageshow refresh and wins ov
   await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(ui.transitions,["/de/school/home"],"a reconnect must not override explicit Home");
 });
+
+test("session action controls cannot silently swallow a click before hydration",()=>{
+ const source=readFileSync("apps/web/src/features/identity/SessionControls.tsx","utf8").split("export function SessionControls(")[1];
+ assert.match(source,/const \[hydrated,setHydrated\]=useState\(false\)/);
+ assert.match(source,/useEffect\(\(\)=>setHydrated\(true\),\[\]\)/);
+ assert.match(source,/disabled=\{!hydrated\|\|pending\} onClick=\{\(\) => signOut\(false\)\}/);
+ assert.match(source,/disabled=\{!hydrated\|\|pending\} onClick=\{\(\) => signOut\(true\)\}/);
+});

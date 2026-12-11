@@ -110,8 +110,14 @@ for(const allDevices of [false,true]){
       const token=(await context.cookies(localOrigin)).find(cookie=>cookie.name===(performanceProduction?"__Host-madrasty-session":"madrasty-session"))?.value;
       expect(token).toBeTruthy();
       await page.goto("/de/account/preferences");
+      const signOut=page.getByRole("button",{name:allDevices?"Von allen Geräten abmelden":"Abmelden",exact:true});
+      await expect(signOut).toBeEnabled();
       page.once("dialog", dialog=>dialog.accept());
-      await page.getByRole("button",{name:allDevices?"Von allen Geräten abmelden":"Abmelden",exact:true}).click();
+      const response=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/auth/sign-out"&&r.request().method()==="POST");
+      await signOut.click();
+      const revoked=await response;
+      expect(revoked.status()).toBe(204);
+      expect(revoked.request().postDataJSON()).toEqual({allDevices});
       await expect(page).toHaveURL(/\/de\/account\/sign-in/,{timeout:15000});
       const status=async(bearer:string)=> (await requestSchoolSession(bearer)).status();
       expect(await status(token!)).toBe(401);

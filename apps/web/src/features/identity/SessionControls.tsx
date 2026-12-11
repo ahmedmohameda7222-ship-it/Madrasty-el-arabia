@@ -119,6 +119,10 @@ export function SessionControls({ locale, session, showRoleSwitch = true }: { lo
   const text = labels[locale];
   const [pending, setPending] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  // SSR renders before React can handle a sign-out click; explicitly gate
+  // actions until mounted, as the adjacent preferences form already does.
+  const [hydrated,setHydrated]=useState(false);
+  useEffect(()=>setHydrated(true),[]);
   const [error, setError] = useState("");
   const [revocation, setRevocation] = useState<boolean | null>(null);
 
@@ -170,7 +174,7 @@ export function SessionControls({ locale, session, showRoleSwitch = true }: { lo
     <div className="session-controls">
       {!signingOut && showRoleSwitch && session.personas.length > 1 && (
         <label>{text.switch}
-          <select value={session.activePersona} disabled={pending}
+          <select value={session.activePersona} disabled={!hydrated||pending}
             onChange={(event) => void switchPersona(event.target.value as Persona)}>
             {session.personas.map((persona) => <option key={persona} value={persona}>{dictionary(locale)[persona]}</option>)}
           </select>
@@ -178,8 +182,8 @@ export function SessionControls({ locale, session, showRoleSwitch = true }: { lo
       )}
       {!signingOut && (
         <div className="header-actions">
-          <button type="button" className="plain-button" disabled={pending} onClick={() => signOut(false)}><AccountIcon name="logout"/>{text.signOut}</button>
-          <button type="button" className="plain-button" disabled={pending} onClick={() => signOut(true)}><AccountIcon name="logout"/>{text.all}</button>
+          <button type="button" className="plain-button" disabled={!hydrated||pending} onClick={() => signOut(false)}><AccountIcon name="logout"/>{text.signOut}</button>
+          <button type="button" className="plain-button" disabled={!hydrated||pending} onClick={() => signOut(true)}><AccountIcon name="logout"/>{text.all}</button>
         </div>
       )}
       {signingOut && revocation !== null && (
