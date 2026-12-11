@@ -11,7 +11,7 @@ revoke all on app.staff_account_suspension from public, anon, authenticated, ser
 -- Other teacher-grant revocations continue to end assignments as before.
 create or replace function app.end_teacher_assignments() returns trigger
 language plpgsql security definer set search_path = pg_catalog
-as $
+as $$
 begin
   if exists (select 1 from app.staff_account_suspension s
     where s.account_id = new.account_id and s.deleted_at is null
@@ -26,7 +26,7 @@ begin
       where p.account_id = new.account_id and t.revoked_at is not null));
   return new;
 end
-$;
+$$;
 
 create function app.staff_lifecycle_allowed(target uuid) returns boolean
 language sql stable security definer set search_path = pg_catalog
