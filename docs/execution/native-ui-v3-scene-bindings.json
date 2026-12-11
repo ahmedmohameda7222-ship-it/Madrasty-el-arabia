@@ -6513,7 +6513,7 @@
     ],
     "public_login": "12 per engine",
     "artifact_prefix": "qa-artifacts/unified-profile/{browser}/{persona-or-login}/{width}-{locale}-{theme}",
-    "status": "SCHEDULED_NOT_EXECUTED",
+    "status": "LEGACY_BASELINE_PARTIAL",
     "notes": "Existing matrix may expose baseline defects (e.g. admin without personal record, locale resolution); retain failures and actual screenshots without credit. Do not equate matrix candidate with reachable complete scene."
   },
   "web_route_source_bindings": [
@@ -7275,5 +7275,337 @@
     }
   ],
   "web_route_source_binding_inspection_sha": "4b8eb145b89ba4b0704d92406aac5656df8a635d",
-  "web_route_source_binding_scope": "All 51 frozen web route wrappers read, verified unchanged from pinned product baseline at current HEAD; not runtime coverage."
+  "web_route_source_binding_scope": "All 51 frozen web route wrappers read, verified unchanged from pinned product baseline at current HEAD; not runtime coverage.",
+  "identity_baseline_runtime_evidence": [
+    {
+      "run_id": 48897972760,
+      "sha": "63d7cb5af882ad361190f44f1a6f9addc077d841",
+      "engine": "chromium",
+      "role": "admin",
+      "job_id": 150381426484,
+      "artifact_id": 16581566910,
+      "digest": "sha256:8d65caee3aa74194b8723699bca0e75c1de4565c90cce76e03e1b51715e83617",
+      "png_count": 48,
+      "zip_crc_verified": true,
+      "exact_result_verified": true,
+      "tests": 1,
+      "retries": 0,
+      "exit": 0,
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING",
+      "variants": {
+        "widths": [
+          320,
+          390,
+          1280
+        ],
+        "locales": [
+          "de",
+          "ar"
+        ],
+        "themes": [
+          "light",
+          "dark"
+        ],
+        "screens": [
+          "profile",
+          "edit",
+          "email",
+          "password"
+        ]
+      },
+      "failure": null,
+      "adapter": "Unverified; no explicit mobile UA; no WI/WA claim",
+      "v3_acceptance": false
+    },
+    {
+      "run_id": 48897972760,
+      "sha": "63d7cb5af882ad361190f44f1a6f9addc077d841",
+      "engine": "chromium",
+      "role": "teacher",
+      "job_id": 150381426277,
+      "artifact_id": 16582180722,
+      "digest": "sha256:4597c90e50a36a7f38210f3721badb00ad73f00bffec42673776425191d373bc",
+      "png_count": 48,
+      "zip_crc_verified": true,
+      "exact_result_verified": true,
+      "tests": 1,
+      "retries": 0,
+      "exit": 0,
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING",
+      "variants": {
+        "widths": [
+          320,
+          390,
+          1280
+        ],
+        "locales": [
+          "de",
+          "ar"
+        ],
+        "themes": [
+          "light",
+          "dark"
+        ],
+        "screens": [
+          "profile",
+          "edit",
+          "email",
+          "password"
+        ]
+      },
+      "failure": null,
+      "adapter": "Unverified; no explicit mobile UA; no WI/WA claim",
+      "v3_acceptance": false
+    },
+    {
+      "run_id": 48897972760,
+      "sha": "63d7cb5af882ad361190f44f1a6f9addc077d841",
+      "engine": "chromium",
+      "role": "guardian",
+      "job_id": 150381426328,
+      "artifact_id": 16581112437,
+      "digest": "sha256:d06e254f437992a125610e1901136791c4af94476d4d63001c4d5219c9467a3d",
+      "png_count": 72,
+      "zip_crc_verified": true,
+      "exact_result_verified": true,
+      "tests": 1,
+      "retries": 0,
+      "exit": 0,
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING",
+      "variants": {
+        "widths": [
+          320,
+          390,
+          1280
+        ],
+        "locales": [
+          "de",
+          "ar"
+        ],
+        "themes": [
+          "light",
+          "dark"
+        ],
+        "screens": [
+          "profile",
+          "edit",
+          "email",
+          "password",
+          "child",
+          "settings"
+        ]
+      },
+      "failure": null,
+      "adapter": "Unverified; no explicit mobile UA; no WI/WA claim",
+      "v3_acceptance": false
+    },
+    {
+      "run_id": 48897972760,
+      "sha": "63d7cb5af882ad361190f44f1a6f9addc077d841",
+      "engine": "chromium",
+      "role": "login",
+      "job_id": 150381426316,
+      "artifact_id": 16582195770,
+      "digest": "sha256:e5ceabd3647a8710fdcb47262c64f51af7740cbff25748bf206f6c3a20ac5de5",
+      "png_count": 12,
+      "zip_crc_verified": true,
+      "exact_result_verified": true,
+      "tests": 1,
+      "retries": 0,
+      "exit": 0,
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING",
+      "variants": {
+        "widths": [
+          320,
+          390,
+          1280
+        ],
+        "locales": [
+          "de",
+          "ar"
+        ],
+        "themes": [
+          "light",
+          "dark"
+        ],
+        "screens": [
+          "login"
+        ]
+      },
+      "failure": null,
+      "adapter": "Unverified; no explicit mobile UA; no WI/WA claim",
+      "v3_acceptance": false
+    },
+    {
+      "run_id": 48897972760,
+      "sha": "63d7cb5af882ad361190f44f1a6f9addc077d841",
+      "engine": "webkit",
+      "role": "login",
+      "job_id": 150381426390,
+      "artifact_id": 16581322436,
+      "digest": "sha256:78098c4f1ab4ab8eb4579e0bbac03109fb764f2128aba34aa36f2bd651b3dfb7",
+      "png_count": 12,
+      "zip_crc_verified": true,
+      "exact_result_verified": true,
+      "tests": 1,
+      "retries": 0,
+      "exit": 0,
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING",
+      "variants": {
+        "widths": [
+          320,
+          390,
+          1280
+        ],
+        "locales": [
+          "de",
+          "ar"
+        ],
+        "themes": [
+          "light",
+          "dark"
+        ],
+        "screens": [
+          "login"
+        ]
+      },
+      "failure": null,
+      "adapter": "Unverified; no explicit mobile UA; no WI/WA claim",
+      "v3_acceptance": false
+    },
+    {
+      "run_id": 48897972760,
+      "sha": "63d7cb5af882ad361190f44f1a6f9addc077d841",
+      "engine": "webkit",
+      "role": "admin",
+      "job_id": 150381426266,
+      "artifact_id": 16580503032,
+      "digest": "sha256:f7ef56431e08d2255bd9fd0fb4f05ec8e7ff603b4492dfc733f754f5bf87b425",
+      "png_count": 2,
+      "zip_crc_verified": true,
+      "exact_result_verified": true,
+      "tests": 1,
+      "retries": 0,
+      "exit": 1,
+      "status": "LEGACY_BASELINE_PARTIAL_FAILED",
+      "variants": {
+        "widths": [
+          320
+        ],
+        "locales": [
+          "de"
+        ],
+        "themes": [
+          "light"
+        ],
+        "screens": [
+          "profile",
+          "edit"
+        ]
+      },
+      "failure": "Direct document navigation interrupted by navigation to /de/account/profile; cause not verified",
+      "adapter": "Unverified; no explicit mobile UA; no WI/WA claim",
+      "v3_acceptance": false
+    },
+    {
+      "run_id": 48897972760,
+      "sha": "63d7cb5af882ad361190f44f1a6f9addc077d841",
+      "engine": "webkit",
+      "role": "teacher",
+      "job_id": 150381426236,
+      "artifact_id": 16580503009,
+      "digest": "sha256:2a3eee0787fc602e34b91aaa59cef652bc4c75154ae92e0bfd54af9298a90a6c",
+      "png_count": 2,
+      "zip_crc_verified": true,
+      "exact_result_verified": true,
+      "tests": 1,
+      "retries": 0,
+      "exit": 1,
+      "status": "LEGACY_BASELINE_PARTIAL_FAILED",
+      "variants": {
+        "widths": [
+          320
+        ],
+        "locales": [
+          "de"
+        ],
+        "themes": [
+          "light"
+        ],
+        "screens": [
+          "profile",
+          "edit"
+        ]
+      },
+      "failure": "Direct document navigation interrupted by navigation to /de/account/profile; cause not verified",
+      "adapter": "Unverified; no explicit mobile UA; no WI/WA claim",
+      "v3_acceptance": false
+    },
+    {
+      "run_id": 48897972760,
+      "sha": "63d7cb5af882ad361190f44f1a6f9addc077d841",
+      "engine": "webkit",
+      "role": "guardian",
+      "job_id": 150381426388,
+      "artifact_id": 16581903144,
+      "digest": "sha256:7f0e823a7e48ef4689cff1936f8e39ba555e63e8018607532a0eb2f77190f7d1",
+      "png_count": 3,
+      "zip_crc_verified": true,
+      "exact_result_verified": true,
+      "tests": 1,
+      "retries": 0,
+      "exit": 1,
+      "status": "LEGACY_BASELINE_PARTIAL_FAILED",
+      "variants": {
+        "widths": [
+          320
+        ],
+        "locales": [
+          "de"
+        ],
+        "themes": [
+          "light"
+        ],
+        "screens": [
+          "profile",
+          "edit",
+          "child"
+        ]
+      },
+      "failure": "Direct document navigation interrupted by navigation to /de/account/profile; cause not verified",
+      "adapter": "Unverified; no explicit mobile UA; no WI/WA claim",
+      "v3_acceptance": false
+    }
+  ],
+  "compatibility_browser_retry_evidence": {
+    "run_id": 48898241514,
+    "sha": "cac5c2164204169130e3515b94e5e5d6808248e9",
+    "scope": "Partial G4/G6 browser characterization, not gate acceptance",
+    "results": [
+      {
+        "engine": "chromium",
+        "job_id": 150382417325,
+        "artifact_id": 16581863930,
+        "digest": "sha256:1d49f9960b885b4473c9cbfdb3f384839aacffef5b265123e6460beb08f98a61",
+        "measurement_records": 12,
+        "png_count": 20
+      },
+      {
+        "engine": "webkit",
+        "job_id": 150382417287,
+        "artifact_id": 16581342769,
+        "digest": "sha256:a39f07e734f0d5dc14745b328488c6efb0d18b4733fda4242df48fe04f7e5a2b",
+        "measurement_records": 6,
+        "png_count": 10
+      }
+    ],
+    "exact_one_test_passed_each": true,
+    "retries": 0,
+    "zip_sha_crc_verified": true,
+    "observations": [
+      "WebKit scrollIntoViewIfNeeded is programmatic geometry, not physical gesture.",
+      "German 200% root text breaks long labels and bottom navigation; Arabic 200% wraps child identity.",
+      "No system font scaling, physical device, real IME, independent visual approval or full gate acceptance."
+    ]
+  }
 }
