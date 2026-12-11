@@ -1,9 +1,20 @@
 #!/usr/bin/env bash
 # Prepare the real provider and fixture during disposable emulator boot.
 set -euo pipefail
-: "${RUNNER_TEMP:?}" "${QA_NATIVE_WIDTH_DP:?}" "${QA_NATIVE_JOURNEY:?}"
+: "${RUNNER_TEMP:?}" "${QA_NATIVE_WIDTH_DP:?}"
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted && "${RUNNER_OS:-}" == Linux ]]
 [[ "${LOCALAPPDATA:-}" == "$RUNNER_TEMP" ]]
+# V3 uses a separate allowlisted key; the authenticated runner validates it
+# before creating any fixture or launching external setup.
+if [[ ${QA_NATIVE_V3_CASE+x} == x ]]; then
+  if [[ -n "${QA_NATIVE_JOURNEY:-}" ]]; then
+    echo "Conflicting legacy and V3 native journey selection" >&2
+    exit 2
+  fi
+  : "${QA_NATIVE_V3_CASE:?}"
+else
+  : "${QA_NATIVE_JOURNEY:?}"
+fi
 state="$RUNNER_TEMP/native-parallel"
 case "${1:-}" in
   start)
