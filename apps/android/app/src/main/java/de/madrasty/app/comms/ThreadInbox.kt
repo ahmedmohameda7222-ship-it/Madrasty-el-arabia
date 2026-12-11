@@ -42,7 +42,6 @@ import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -78,7 +77,6 @@ import org.json.JSONArray
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.school.Field
 import de.madrasty.app.school.Submit
-import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.school.timetableObject
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.AsyncState
@@ -88,11 +86,7 @@ import de.madrasty.app.ui.isolate
 import org.json.JSONObject
 
 private val officeTitles=mapOf("student_affairs" to R.string.conversation_student_affairs,"accounts" to R.string.conversation_accounts)
-private val caseLabels=mapOf(
-    "open" to R.string.conversation_case_open,
-    "in_progress" to R.string.conversation_case_in_progress,
-    "closed" to R.string.conversation_case_closed,
-)
+
 // SchoolNavigation is recreated for each account/session/persona.
 internal class ThreadInboxState {
     var countRevision by mutableStateOf(0)
@@ -102,7 +96,7 @@ internal class ThreadInboxState {
 }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(String)->Unit,archivedThreads:Int?=null){
+internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(String)->Unit,archivedThreads:Int?=null,compose: @Composable () -> Unit = {}){
     val version=threadRefreshVersion(poll=true)
     val scope=rememberCoroutineScope()
     var manual by remember{mutableStateOf(0)}
@@ -119,7 +113,9 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
         val filterLabel=if(androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language=="de")"Unterhaltungen filtern" else "تصفية المحادثات"
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
             FilterChip(state.filter=="archive",onClick={selectFilter(if(state.filter=="archive")"all" else "archive")},label={Text(stringResource(R.string.chat_archive_filter)+(archivedThreads?.let{" · "+it.toString()}?:""))})
-            Box{
+            Row(verticalAlignment=Alignment.CenterVertically){
+                compose()
+                Box{
                 IconButton(onClick={filtersOpen=true},modifier=Modifier.semantics{contentDescription=filterLabel}){Text("⋯",style=MaterialTheme.typography.titleLarge)}
                 DropdownMenu(expanded=filtersOpen,onDismissRequest={filtersOpen=false}){
                     for((filter,label) in listOf("all" to R.string.directory_all,"unread" to R.string.comms_unread)){
@@ -129,6 +125,7 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
                 }
             }
         }
+            }
         val term=queryTerm.takeIf(String::isNotEmpty)?.let{"&q=${Uri.encode(it)}"}.orEmpty()
         val path="/threads?limit=30&includeEmpty=false&archived=${state.filter=="archive"}&unread=${state.filter=="unread"}$term"
         var view by remember(path){mutableStateOf<AsyncState<WirePage<List<JSONObject>>>>(AsyncState.InitialLoading())}
@@ -143,7 +140,7 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
         }
         if(refreshError)Row(verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.generic_error),Modifier.weight(1f));TextButton(onClick={manual++}){Text(stringResource(R.string.retry))}}
         if(actionError)Text(stringResource(R.string.generic_error),color=MaterialTheme.colorScheme.error)
-        PullToRefreshBox(isRefreshing=refreshing,onRefresh={refreshing=true;manual++;state.countRevision++},modifier=Modifier.weight(1f).fillMaxWidth()){
+        PullToRefreshBox(isRefreshing=refreshing,onRefresh={if(!refreshing){refreshing=true;manual++;state.countRevision++}},modifier=Modifier.weight(1f).fillMaxWidth()){
             Column(Modifier.fillMaxSize()){
                 AsyncSurface(view){page->
                     if(page.data.isEmpty())Text(stringResource(R.string.empty))
@@ -216,7 +213,6 @@ private fun ThreadBack(close:()->Unit){
 @Composable
 internal fun ThreadScreen(model:IdentityViewModel,id:String,drafts:NativeChatDrafts,openReference:(ReportTarget)->Unit,close:()->Unit){
     var changed by remember{mutableStateOf(0)}
-    var showDetails by remember(id){mutableStateOf(false)}
     var showContact by remember(id){mutableStateOf(false)}
     var optionsOpen by remember(id){mutableStateOf(false)}
     val revision=threadRefreshVersion()+changed
@@ -237,17 +233,6 @@ internal fun ThreadScreen(model:IdentityViewModel,id:String,drafts:NativeChatDra
             }
             if(model.session?.actor?.persona==de.madrasty.app.ui.Persona.Admin)Text(stringResource(if(value.getString("kind")=="office")R.string.chat_sender_shared_hint else R.string.chat_sender_private_hint),style=MaterialTheme.typography.labelSmall)
             if(showContact)ContactProfileDialog(value,model.session?.actor?.persona==de.madrasty.app.ui.Persona.Admin,openReference){showContact=false}
-            val officeCase=value.string("caseId")
-            if(value.getJSONArray("references").length()>0||officeCase!=null){
-                TextButton(onClick={showDetails=!showDetails}){Text(stringResource(R.string.conversation_references))}
-                if(showDetails){
-                    Column(Modifier.heightIn(max=180.dp).verticalScroll(rememberScrollState())){
-                    value.string("caseStatus")?.let{caseLabels[it]}?.let{Text(stringResource(it))}
-                    ReferencedRecords(value,openReference)
-                    if(value.optBoolean("canManageCase")&&officeCase!=null)OfficeCaseEditor(model,officeCase,revision){changed++}
-                    }
-                }
-            }
             Conversation(model,value,Modifier.weight(1f),drafts,optionsOpen=optionsOpen,closeOptions={optionsOpen=false}){changed++}
         }
     }
@@ -286,64 +271,6 @@ private fun ContactProfileDialog(thread:JSONObject,staff:Boolean,open:(ReportTar
             }
         }
     }},confirmButton={TextButton(onClick=close){Text(stringResource(R.string.close))}})
-}
-
-@Composable
-private fun ReferencedRecords(value:JSONObject,open:(ReportTarget)->Unit){
-    val references=value.getJSONArray("references")
-    if(references.length()==0)return
-    Text(stringResource(R.string.conversation_references),style=MaterialTheme.typography.titleMedium)
-    for(index in 0 until references.length()){
-        val item=references.getJSONObject(index)
-        val kind=item.getString("kind")
-        val id=item.getString("id")
-        val child=item.string("childId")
-        when(kind){
-            "homework"->TextButton(onClick={open(ReportTarget(kind,id,child))}){Text(stringResource(R.string.homework_title))}
-            "attendance"->TextButton(onClick={open(ReportTarget(kind,id,child))}){Text(stringResource(R.string.report_attendance))}
-            "invoice"->TextButton(onClick={open(ReportTarget(kind,id,child))}){Text(stringResource(R.string.conversation_invoice))}
-        }
-    }
-}
-
-@Composable
-private fun OfficeCaseEditor(model:IdentityViewModel,id:String,version:Int,changed:()->Unit){
-    val view=academicRead("/office-cases/$id",version){model.timetableObject(it)}
-    AsyncSurface(view){data->
-        if(data.optBoolean("canManage"))key(data.getInt("revision")){
-            OfficeCaseForm(model,id,data,changed)
-        }
-    }
-}
-
-@Composable
-private fun OfficeCaseForm(model:IdentityViewModel,id:String,data:JSONObject,changed:()->Unit){
-    var status by remember{mutableStateOf(data.getString("status"))}
-    var assignee by remember{mutableStateOf(data.string("assigneeId"))}
-    val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
-    val people=data.getJSONArray("delegates")
-    Text(stringResource(R.string.conversation_case),style=MaterialTheme.typography.titleMedium)
-    for((key,label) in caseLabels){
-        FilterChip(status==key,onClick={status=key},label={Text(stringResource(label))})
-    }
-    Text(stringResource(R.string.conversation_assignee))
-    FilterChip(assignee==null,onClick={assignee=null},label={Text(stringResource(R.string.conversation_unassigned))})
-    for(index in 0 until people.length()){
-        val person=people.getJSONObject(index)
-        val account=person.getString("accountId")
-        FilterChip(assignee==account,onClick={assignee=account},label={Text(isolate(person.getString("displayName")))})
-    }
-    val dirty=status!=data.getString("status")||assignee!=data.string("assigneeId")
-    Submit(dirty){
-        val input=JSONObject().put("revision",data.getInt("revision")).put("status",status).put("assigneeId",assignee?:JSONObject.NULL)
-        try{
-            model.schoolCommand(attempts,"/office-cases/$id","PATCH",input)
-            changed()
-        }catch(error:HttpFailure){
-            if(error.status in listOf(401,403,404,409))changed()
-            throw error
-        }
-    }
 }
 
 @Composable

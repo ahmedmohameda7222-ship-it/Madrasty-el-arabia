@@ -18,7 +18,7 @@ async function editor(ctx: ActorContext, tx: Transaction) {
 
 const profileFields = (tx: Transaction) => tx`id, account_id as "accountId", display_name as "displayName", role,
   title_ar as "titleAr", title_de as "titleDe", work_email as "workEmail", work_phone as "workPhone",
-  active_from::text as "activeFrom", active_until::text as "activeUntil", disabled_at is not null as disabled, revision`;
+  active_from::text as "activeFrom", active_until::text as "activeUntil", disabled_at is not null as disabled, revision, app.staff_workspace_membership(account_id) as membership`;
 
 async function profile(tx: Transaction, id: string, lock = false) {
   const [row] = await tx`select ${profileFields(tx)} from app.staff_profile where id = ${id} ${lock ? tx`for update` : tx``}`;
@@ -40,7 +40,7 @@ export function listStaff(ctx: ActorContext, input: z.infer<typeof staffListInpu
     const records = await tx`
       select ${profileFields(tx)} from app.staff_profile where
         (${input.cursor ?? null}::uuid is null or id > ${input.cursor ?? null}::uuid)
-        and (${term} = '' or strpos(lower(display_name), ${term}) > 0)
+        and (${term} = '' or strpos(lower(display_name || ' ' || coalesce(work_email, '') || ' ' || coalesce(app.staff_workspace_membership(account_id)->>'email', '')), ${term}) > 0)
       order by id limit ${input.limit + 1}`;
     const rows = staffSchema.array().parse(records);
     return { rows: rows.slice(0, input.limit), nextCursor: rows.length > input.limit ? rows[input.limit - 1].id : undefined };
@@ -75,7 +75,7 @@ export function changeStaff(ctx: ActorContext, id: string, key: string | null, i
     authorize: async (tx) => {
       await editor(ctx, tx);
       const current = await profile(tx, id);
-      if (current.role === "admin" || input.role === "admin" || current.role !== input.role
+      if (current.membership?.wasAdmin || current.role === "admin" || input.role === "admin" || current.role !== input.role
         || current.accountId !== input.accountId) {
         const [owner] = await tx<{ allowed: boolean }[]>`select app.is_hauptadmin() as allowed`;
         if (!owner?.allowed) throw new ApiError("forbidden");
@@ -84,7 +84,7 @@ export function changeStaff(ctx: ActorContext, id: string, key: string | null, i
     mutate: async (tx) => {
       await tx`select app.lock_school_calendar()`;
       const current = await profile(tx, id, true);
-      if (current.role === "admin" || input.role === "admin" || current.role !== input.role
+      if (current.membership?.wasAdmin || current.role === "admin" || input.role === "admin" || current.role !== input.role
         || current.accountId !== input.accountId) {
         const [root] = await tx<{ allowed: boolean }[]>`select app.is_hauptadmin() as allowed`;
         if (!root?.allowed) throw new ApiError("forbidden");

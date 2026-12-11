@@ -178,7 +178,7 @@ function RefundForm({locale,item,today,refresh}:{locale:Locale;item:ReceiptStaff
       await command(`/finance/receipts/${item.id}/refunds`,"POST",input.data,receiptRefundResult);
       refresh(ar?"تم تسجيل رد المبلغ":"Erstattung erfasst");
     }catch(problem){
-      if(problem instanceof ApiResponseError&&problem.status===409)setError(ar?"البيانات اتغيرت. حدّث الإيصال أو راجع مرجع العملية.":"Daten wurden geändert. Beleg oder Buchungsreferenz prüfen.");
+      if(problem instanceof ApiResponseError&&problem.status===409)setError(ar?"تغيّرت البيانات. حدّث الإيصال أو راجع مرجع العملية.":"Daten wurden geändert. Beleg oder Buchungsreferenz prüfen.");
       else if(problem instanceof ApiResponseError&&problem.status===422)setError(ar?"تعذر رد المبلغ. راجع الرصيد والتخصيص؛ تسويات التوقف لها مسار مستقل.":"Erstattung nicht möglich. Prüfe Kassenbestand und Zuordnung. Teilnahmepausen haben eine eigene Gebührenkorrektur.");
       else setError(timetableError(locale,problem));
     }finally{lock.current=false;setBusy(false);}

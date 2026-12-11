@@ -103,6 +103,26 @@ try{
       verifyApplicationTls();
     }
     if(failures.length)throw new AggregateError(failures,"Notification production acceptance failed");
+  }else if(process.env.QA_UNIFIED_ROLES_ACCEPTANCE==="1"){
+    // Run the same full browser acceptance suite on the compiled app. This
+    // avoids Next dev HMR restarting navigations in WebKit. The isolated HTTPS
+    // proxy, secure session cookies and DB TLS are unchanged.
+    const browser=process.env.QA_ACCEPTANCE_BROWSER;
+    assert.ok(browser==="chromium"||browser==="webkit","Expected an explicit supported acceptance browser");
+    const groups=[
+      ["admin-workflows",["ui-admin-family-finance.spec.ts","ui-admin-shared-contact.spec.ts","ui-delegated-admin.spec.ts"]],
+      ["unified-roles",["ui-unified-roles.spec.ts","ui-contact-refresh.spec.ts","ui-guardian-children.spec.ts","ui-communication-chat.spec.ts","ui-account-profile.spec.ts","ui-parent-teacher-polish.spec.ts"]]
+    ];
+    const failures=[];
+    for(const [name,specs] of groups){
+      try{
+        await run("pnpm",["qa:web","--project="+browser,"--timeout=120000","--trace","retain-on-failure",
+          "--output",join(process.env.RUNNER_TEMP,"MadrastyBuild/qa-supabase/playwright",name),...specs],
+          {...env,QA_SCREENSHOTS_ONLY:"1"});
+      }catch(error){failures.push(new Error(browser+" "+name+" failed",{cause:error}));}
+      verifyApplicationTls();
+    }
+    if(failures.length)throw new AggregateError(failures,"Unified roles production-build acceptance failed");
   }else if(process.env.QA_NATIVE_REFERENCE_ACCEPTANCE==="1"){
     // Dedicated branch acceptance, over the exact same production HTTPS/TLS harness.
     // No development prewarming and no relaxation of the cold navigation bounds.

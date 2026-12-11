@@ -11,7 +11,7 @@ import {
   type ChildLink, type Guardian, type Locale, type Student,
 } from "@madrasty/contracts";
 import { ApiResponseError, requestApi, requestScopedRead } from "@/api/client";
-import { useAccountScope, useGuardianSelection } from "@/ui/AccountScope";
+import { useAccountScope } from "@/ui/AccountScope";
 import { useAdminCommand } from "@/api/commands";
 import { dictionary, localizedError } from "@/i18n";
 import { AsyncSurface } from "@/ui/AsyncSurface";
@@ -19,6 +19,7 @@ import { GuardianInviteManager } from "@/features/identity/GuardianInviteManager
 import { NewFamilyForm, AddFamilyChildForm, relationNames } from "./NewFamily";
 import { FamilyGroupList, FamilyGroupProfile } from "./FamilyGroups";
 import { Icon } from "@/ui/Icon";
+import { useAuthorizedGuardianChild } from "./useAuthorizedGuardianChild";
 import { collectChildPages } from "./child-list";
 import { GuardianChildMenu, type GuardianChildChoice } from "./GuardianChildMenu";
 import { readDirectorySearch, writeDirectorySearch, directoryDestination, guardianRelationshipDestination, directoryBackTarget } from "./directory-filter-state";
@@ -110,7 +111,7 @@ export function Families({locale,access}:{locale:Locale;access:FamilyAccess}){
  const back=()=>go(directoryBackTarget({mode,legacy,guardian,group,fromFamily,returnStudent}));
  const returnThread=search.get("from")==="contact"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(search.get("thread")??"")?search.get("thread"):null;
  const relationshipHref=(studentId:string,guardianId:string,linkId:string)=>`/${locale}/school/students?${guardianRelationshipDestination(new URLSearchParams(search.toString()),studentId,guardianId,linkId,fromFamily)}`;
- const backButton=returnThread?<Link className="family-back plain-button" href={`/${locale}/school/messages?thread=${returnThread}`}><Icon name="back"/>{ar?"رجوع للمحادثة":"Zurück zum Chat"}</Link>:<button type="button" className="family-back plain-button" onClick={back}><Icon name="back"/>{ar?"رجوع":"Zurück"}</button>;
+ const backButton=returnThread?<Link className="family-back plain-button" href={`/${locale}/school/messages?thread=${returnThread}`}><Icon name="back"/>{ar?"العودة إلى المحادثة":"Zurück zum Chat"}</Link>:<button type="button" className="family-back plain-button" onClick={back}><Icon name="back"/>{ar?"عودة":"Zurück"}</button>;
  if(creating)return <div className="family-workspace">{backButton}<NewFamilyForm locale={locale} financeIssue={access.financeIssue} cancel={()=>list("guardians")} saved={(id,familyId)=>{overview.retry();if(familyId)go({view:"guardians",family:familyId},true);else openPerson("guardians",id,true);}}/></div>;
  if(group&&!target)return <div className="family-workspace">{backButton}<FamilyGroupProfile key={group} locale={locale} id={group} financeIssue={access.financeIssue} initialAction={action} openPerson={(kind,id)=>openPerson(kind,id)}/></div>;
  if(target)return <div className="family-workspace">{backButton}<RecordEditor locale={locale} mode={mode} target={target} key={mode+":"+target+":"+(forStudent??"")} initialLink={initialLink} forStudent={forStudent} access={access} relationshipHref={relationshipHref} saved={id=>{openPerson(mode,id,true);overview.retry();}}/></div>;
@@ -323,46 +324,23 @@ function Relationships({ locale, record, initialLink, forStudent, changed }: { l
   </section>;
 }
 
-export function Children({ locale, initialChild }: { locale: Locale; initialChild?:string }) {
+export function Children({ locale }: { locale: Locale }) {
   const search = useSearchParams();
-  const chosen = recordId.safeParse(search.get("child")).data ?? initialChild;
-  const { ready, childId, rememberChild } = useGuardianSelection();
-  function setChosen(id: string) {
-    const url = new URL(window.location.href);
-    url.searchParams.set("child",id);
-    window.history.replaceState(null,"",url);
-    rememberChild(id);
-  }
+  const requested = recordId.safeParse(search.get("child")).data;
   const available = useRead("/me/children?limit=100", childrenSchema, true, 0, collectChildPages);
   useEffect(() => {
     const onFocus = () => available.retry();
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, [available.retry]);
-  const preferred = chosen ?? childId;
-  const matched = available.data?.find(({ id }) => id === preferred);
-  // Reject arbitrary foreign deep links. A previously authorized saved choice that has
-  // disappeared may recover to the first currently authorized child.
-  const foreign = Boolean(chosen && chosen !== childId && !matched);
-  const selected = matched ?? (!foreign ? available.data?.[0] : undefined);
-  useEffect(() => {
-    if (!ready || !available.data) return;
-    if (selected) {
-      if (chosen && chosen === childId && chosen !== selected.id) {
-        const url = new URL(window.location.href);
-        url.searchParams.set("child",selected.id);
-        window.history.replaceState(null,"",url);
-      }
-      if (childId !== selected.id) rememberChild(selected.id);
-    } else if (childId && !available.data.some(row => row.id === childId)) rememberChild(undefined);
-  }, [ready, available.data, selected?.id, childId, chosen, rememberChild]);
+  const { selected, choose, ready, foreign } = useAuthorizedGuardianChild(available.data, requested, true, true);
   return <><AsyncSurface locale={locale} state={available.error
     ? { kind: "error", retry: available.retry, message: errorText(locale, available.error) }
     : !ready || !available.data ? { kind: "initialLoading" } : !available.data.length ? { kind: "empty", message: locale==="ar"?"لا يوجد أبناء مرتبطون بحسابك حاليًا. تواصل مع إدارة المدرسة لربط بياناتهم.":"Mit Ihrem Konto sind derzeit keine Kinder verknüpft. Wenden Sie sich für die Zuordnung an die Schule." }
     : { kind: "ready", content: (
       <section className="auth-card guardian-child-panel">
-        {selected ? <ChildDetail key={selected.id} locale={locale} child={selected} choices={available.data} onSelect={setChosen}/>
-          : chosen && <><AsyncSurface locale={locale} state={{kind:"forbidden"}}/><GuardianChildMenu locale={locale} choices={available.data} onSelect={setChosen}/></>}
+        {selected ? <ChildDetail key={selected.id} locale={locale} child={selected} choices={available.data} onSelect={choose}/>
+          : foreign && <><AsyncSurface locale={locale} state={{kind:"forbidden"}}/><GuardianChildMenu locale={locale} choices={available.data} onSelect={choose}/></>}
       </section>
     ) }} />
     </>;

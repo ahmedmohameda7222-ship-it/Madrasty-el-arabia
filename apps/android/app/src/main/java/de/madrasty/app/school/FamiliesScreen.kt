@@ -47,6 +47,7 @@ import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.PolishRow
 import de.madrasty.app.ui.ScopeOption
 import de.madrasty.app.ui.GuardianChildPicker
+import de.madrasty.app.ui.rememberAuthorizedGuardianChild
 import de.madrasty.app.ui.isolate
 import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
@@ -317,35 +318,33 @@ private fun RelationshipEditor(model: IdentityViewModel, record: JSONObject,
 }
 
 @Composable
-fun ChildrenScreen(model: IdentityViewModel, chosen: String?, choose: (String) -> Unit,
+fun ChildrenScreen(model: IdentityViewModel,
     openTimetable: (String) -> Unit, openExcuse: (String) -> Unit, openHistory: (String) -> Unit, openCurriculum:(String)->Unit, openActivities:(String)->Unit, openHomework:(String)->Unit, openEvaluations:(String)->Unit, openExams:(String)->Unit, openReport:(String)->Unit, openInvoices:(String)->Unit, openFinance:(String)->Unit, openStop:(String)->Unit,
     openNews:()->Unit, openEvents:()->Unit,
     openOffline:(()->Unit)?=null,
 ) {
-    var state by remember { mutableStateOf<Picker>(AsyncState.InitialLoading()) }
+    var state by remember { mutableStateOf<AsyncState<List<JSONObject>>>(AsyncState.InitialLoading()) }
     var count by remember { mutableStateOf(0) }
-    val rows = (state as? AsyncState.Ready)?.content?.data.orEmpty()
-    val selectedId = if (chosen == null) rows.firstOrNull()?.getString("id")
-        else rows.firstOrNull { it.getString("id") == chosen }?.getString("id")
-    var selected by remember(selectedId) { mutableStateOf<AsyncState<JSONObject>>(AsyncState.InitialLoading()) }
     LaunchedEffect(count) {
-        state = try { AsyncState.Ready(listPage(model, "/me/children?limit=100")) }
-        catch (error: CancellationException) { throw error }
-        catch (error: HttpFailure) {
-            if (error.status in listOf(401,403,404)) AsyncState.Forbidden() else AsyncState.Error(retry = { count++ })
-        } catch (_: Exception) { AsyncState.Error(retry = { count++ }) }
-    }
-    LaunchedEffect(selectedId, count) {
-        val id = selectedId ?: return@LaunchedEffect
-        selected = AsyncState.InitialLoading()
-        selected = try { AsyncState.Ready(item(model, "/me/children/$id")) }
-        catch (error: CancellationException) { throw error }
+        state = try {
+            val path = "/me/children?limit=100"
+            val children = mutableListOf<JSONObject>()
+            val seen = mutableSetOf<String>()
+            var cursor: String? = null
+            do {
+                val page = listPage(model, path + (cursor?.let { "&cursor=${Uri.encode(it)}" } ?: ""))
+                children.addAll(page.data)
+                cursor = page.nextCursor
+                if (cursor != null) check(seen.add(cursor))
+            } while (cursor != null)
+            AsyncState.Ready(children)
+        } catch (error: CancellationException) { throw error }
         catch (error: HttpFailure) {
             if (error.status in listOf(401,403,404)) AsyncState.Forbidden() else AsyncState.Error(retry = { count++ })
         } catch (_: Exception) { AsyncState.Error(retry = { count++ }) }
     }
     AsyncSurface(state) { records ->
-        if (records.data.isEmpty()) Text(stringResource(R.string.empty))
+        if (records.isEmpty()) Text(stringResource(R.string.empty))
         // Keep access to locally stored drafts, which is not a family-finance shortcut.
         openOffline?.let{open->
             PolishGroup {
@@ -354,19 +353,14 @@ fun ChildrenScreen(model: IdentityViewModel, chosen: String?, choose: (String) -
                     trailing={Icon(painterResource(R.drawable.ic_comms_back),null,Modifier.size(18.dp).rotate(180f))},onClick=open)
             }
         }
-        val choices = records.data.map { ScopeOption(it.getString("id"),it.getString("displayName")) }
-        LaunchedEffect(selectedId,chosen) { if (chosen == null && selectedId != null) choose(selectedId) }
-        if (chosen != null && selectedId == null && records.data.isNotEmpty()) {
-            AsyncSurface<JSONObject>(AsyncState.Forbidden()) {}
-            GuardianChildPicker(choices,null,fm("Kind auswählen","اختر الطفل"),choose)
-        }
-        if (selectedId != null) {
-            AsyncSurface(selected) { child ->
+        val choices = records.map { ScopeOption(it.getString("id"), it.getString("displayName")) }
+        val selection = rememberAuthorizedGuardianChild(choices, null)
+        records.firstOrNull { it.getString("id") == selection.id }?.let { child ->
                 val language = LocalConfiguration.current.locales[0].language
                 val id = child.getString("id")
                 PolishGroup {
                     Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        GuardianChildPicker(choices,id,child.getString("displayName"),choose)
+                        GuardianChildPicker(choices,id,child.getString("displayName"),selection.choose)
                         Text(
                             "${stringResource(R.string.student_number)} · \u2066${child.getString("studentNumber")}\u2069",
                             style = MaterialTheme.typography.bodySmall,
@@ -397,7 +391,6 @@ fun ChildrenScreen(model: IdentityViewModel, chosen: String?, choose: (String) -
                     ChildAction(R.string.school_news, R.drawable.ic_messages, openNews),
                     ChildAction(R.string.school_events, R.drawable.ic_calendar, openEvents),
                 ))
-            }
         }
     }
 }

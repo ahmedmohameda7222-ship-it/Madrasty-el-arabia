@@ -20,7 +20,7 @@ begin
       and u.email_confirmed_at is not null
   ) then raise exception 'Expected a confirmed synthetic QA identity'; end if;
   if name not in ('admin', 'admin-two', 'office', 'finance', 'supervisor', 'teacher', 'teacher-other',
-    'substitute', 'dual-role', 'guardian-ar', 'guardian-de', 'guardian-other', 'guardian-race') then
+    'substitute', 'dual-role', 'guardian-ar', 'guardian-de', 'guardian-other', 'guardian-race', 'guardian-finance-payer', 'guardian-finance-peer') then
     raise exception 'Unknown QA principal';
   end if;
 
@@ -40,7 +40,7 @@ begin
         when 'dual-role' then 'محمود صالح'
       end, 'teacher', 'مدرس', 'Lehrkraft', '2026-01-01');
   end if;
-  if name in ('guardian-ar', 'guardian-de', 'guardian-other', 'dual-role', 'guardian-race') then
+  if name in ('guardian-ar', 'guardian-de', 'guardian-other', 'dual-role', 'guardian-race', 'guardian-finance-payer', 'guardian-finance-peer') then
     insert into app.persona_grant (account_id, persona) values (account, 'guardian');
     insert into app.guardian_profile (account_id, source_namespace, external_key, display_name, contact_email, correspondence_locale)
       values (account, run, name, case name
@@ -48,6 +48,8 @@ begin
           when 'guardian-de' then 'Johanna Marie Sophie von Hohenlohe-Langenburg-Wiśniewska-Kowalczyk'
           when 'guardian-other' then 'أمينة'
           when 'guardian-race' then 'QA Notification Race Guardian'
+          when 'guardian-finance-payer' then 'QA Finance Payer Guardian'
+          when 'guardian-finance-peer' then 'QA Finance Nonpayer Guardian'
           when 'dual-role' then 'محمود صالح'
         end, run || '.' || name || '@madrasty.invalid',
         case when name = 'guardian-ar' then 'ar' else 'de' end);
@@ -566,3 +568,38 @@ as $$
 $$;
 revoke all on function qa.automatic_invoice_schedule_probe() from public,anon,authenticated,service_role,app_runtime,app_delivery_worker;
 grant execute on function qa.automatic_invoice_schedule_probe() to madrasty_qa_fixture;
+
+-- Synthetic regression only: model a high-sequence backfill with an older timestamp.
+create or replace function qa.historical_broadcast_fixture(run text,publication uuid,recipient uuid)
+returns uuid language plpgsql security definer set search_path=pg_catalog
+as $$
+declare result uuid;
+begin
+  if run !~ '^qa-[0-9a-f]{32}$' or not exists(select 1 from qa.actor where run_id=run and account_id=recipient)
+     or not exists(select 1 from app.broadcast_publication b join qa.actor a on a.account_id=b.publisher_id and a.run_id=run where b.id=publication)
+  then raise exception 'Expected synthetic publication and recipient'; end if;
+  update app.thread_message m set created_at=m.created_at-interval '1 day',broadcast_historical=true
+    from app.office_case c where c.thread_id=m.thread_id and c.requester_id=recipient and m.broadcast_id=publication
+      and not m.broadcast_historical returning m.id into strict result;
+  return result;
+end
+$$;
+revoke all on function qa.historical_broadcast_fixture(text,uuid,uuid) from public,anon,authenticated,service_role,app_runtime,app_delivery_worker;
+grant execute on function qa.historical_broadcast_fixture(text,uuid,uuid) to madrasty_qa_fixture;
+
+-- Invoke the real historical projector only for a publication and recipient
+-- belonging to the current disposable fixture namespace.
+create or replace function qa.project_historical_broadcast_fixture(run text,publication uuid,recipient uuid)
+returns uuid language plpgsql security definer set search_path=pg_catalog
+as $$
+begin
+  if run !~ '^qa-[0-9a-f]{32}$'
+    or not exists(select 1 from qa.actor where run_id=run and account_id=recipient)
+    or not exists(select 1 from app.broadcast_publication b join qa.actor a
+      on a.account_id=b.publisher_id and a.run_id=run where b.id=publication)
+  then raise exception 'Expected synthetic publication and recipient'; end if;
+  return app.project_broadcast_message(publication,recipient,true);
+end
+$$;
+revoke all on function qa.project_historical_broadcast_fixture(text,uuid,uuid) from public,anon,authenticated,service_role,app_runtime,app_delivery_worker;
+grant execute on function qa.project_historical_broadcast_fixture(text,uuid,uuid) to madrasty_qa_fixture;

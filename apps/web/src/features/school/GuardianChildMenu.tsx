@@ -9,6 +9,8 @@ export function GuardianChildMenu({ locale, choices, selected, onSelect }: {
   locale: Locale; choices: readonly GuardianChildChoice[]; selected?: GuardianChildChoice; onSelect: (id: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [interactive,setInteractive]=useState(false);
+  useEffect(()=>setInteractive(true),[]);
   const wrapper = useRef<HTMLSpanElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLSpanElement>(null);
@@ -34,7 +36,7 @@ export function GuardianChildMenu({ locale, choices, selected, onSelect }: {
   return <span className="guardian-child-menu" ref={wrapper} onBlur={event => {
     if (event.relatedTarget && !wrapper.current?.contains(event.relatedTarget)) setOpen(false);
   }}>
-    <button ref={trigger} type="button" className="guardian-child-trigger" aria-expanded={open} aria-controls={open ? id : undefined}
+    <button ref={trigger} type="button" disabled={!interactive} className="guardian-child-trigger" aria-expanded={open} aria-controls={open ? id : undefined}
       aria-label={selected ? label + ": " + selected.displayName : label} onClick={() => setOpen(value => !value)}>
       <bdi>{selected?.displayName ?? label}</bdi><span aria-hidden="true" className="guardian-child-chevron"/>
     </button>

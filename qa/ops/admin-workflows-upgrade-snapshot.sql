@@ -16,7 +16,7 @@ begin
     'student','child_link','school_year','school_class','enrollment',
     'fee_payer_version','fee_tariff','invoice','invoice_line',
     'finance_receipt','receipt_posting','receipt_allocation','receipt_reversal',
-    'thread','thread_message','office_case','thread_reader',
+    'thread','thread_message','office_case','thread_reader','thread_participant',
     'broadcast_publication','broadcast_recipient','attendance_approved_revision',
     'curriculum_publication','homework','homework_roster','exam_result','exam_result_publication',
     'evaluation_publication','notification','outbox_event','delivery_job'

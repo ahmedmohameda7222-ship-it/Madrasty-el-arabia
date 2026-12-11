@@ -101,7 +101,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Unable to install the local fixture functions.
 $run = 'qa-' + [guid]::NewGuid().ToString('N')
 $collisionRun = 'qa-' + [guid]::NewGuid().ToString('N')
 $principalNames = @('admin','admin-two','office','finance','supervisor','teacher','teacher-other',
-  'substitute','dual-role','guardian-ar','guardian-de','guardian-other','guardian-race')
+  'substitute','dual-role','guardian-ar','guardian-de','guardian-other','guardian-race',
+  'guardian-finance-payer','guardian-finance-peer','staff-lifecycle')
 $recipients = foreach ($item in @($run, $collisionRun)) {
   foreach ($principal in $principalNames) { "$item.$principal@madrasty.invalid" }
 }

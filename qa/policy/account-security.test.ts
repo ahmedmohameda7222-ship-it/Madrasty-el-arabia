@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { test } from "node:test";
 import { schoolFixtures } from "../fixtures/school";
 import { fixtureApi } from "../support/api";
-import { fixtureEmail, requireFixtureTarget, performanceProduction } from "../support/target";
+import { fixtureEmail, localMail, requireFixtureTarget, performanceProduction } from "../support/target";
 
 test("authenticated password change verifies current password, rejects stale sessions and accepts only the new password", async () => {
   const school=schoolFixtures(), target=requireFixtureTarget(process.env);
@@ -95,14 +95,14 @@ test("email change requires both isolated mailbox confirmations and preserves sc
   type Mail={ID:string;Subject:string;To:{Address:string}[]};
   let message:Mail|undefined;
   for(let i=0;i<30&&!message;i++){
-   const response=await fetch("http://127.0.0.1:55424/api/v1/messages",{signal:AbortSignal.timeout(4000)});
+   const response=await fetch(localMail+"/api/v1/messages",{signal:AbortSignal.timeout(4000)});
    assert.ok(response.ok);
    const inbox=await response.json() as {messages:Mail[]};
    message=inbox.messages.find(m=>m.Subject.includes("E-Mail-Adresse ändern")&&m.To.some(t=>t.Address===email));
    if(!message)await new Promise(resolve=>setTimeout(resolve,300));
   }
   assert.ok(message,"Expected isolated email change confirmation");
-  const response=await fetch("http://127.0.0.1:55424/api/v1/message/"+encodeURIComponent(message.ID),{signal:AbortSignal.timeout(4000)});
+  const response=await fetch(localMail+"/api/v1/message/"+encodeURIComponent(message.ID),{signal:AbortSignal.timeout(4000)});
   assert.ok(response.ok);
   const {HTML}=await response.json() as {HTML:string};
   const href=HTML.match(/href="([^"]+)"/)?.[1];assert.ok(href);

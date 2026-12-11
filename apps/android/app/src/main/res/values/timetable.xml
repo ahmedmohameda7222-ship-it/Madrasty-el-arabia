@@ -10,7 +10,7 @@
     <string name="timetable_all_classes">كل الفصول</string>
     <string name="timetable_build">إعداد الجدول</string>
     <string name="timetable_edit">تعديل موعد</string>
-    <string name="timetable_empty">ما فيش دروس مجدولة في الأسبوع ده.</string>
+    <string name="timetable_empty">لا توجد دروس مجدولة في هذا الأسبوع.</string>
     <string name="timetable_closed">عطلة أو يوم بدون تدريس</string>
     <string name="timetable_substitute">مدرس بديل</string>
     <string name="timetable_assignment">تكليف المادة</string>

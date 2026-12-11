@@ -5,13 +5,14 @@ import { setUpCalendar } from "../fixtures/calendar";
 import { schoolClock as clock } from "../fixtures/clock";
 import { schoolFixtures } from "../fixtures/school";
 import { fixtureApi } from "../support/api";
+import { localDatabasePort } from "../support/target";
 
 test("the PostgreSQL public roles cannot read the application schema and its private records", async () => {
   const school = schoolFixtures();
   const url = new URL(process.env.DATABASE_URL ?? "invalid:");
   assert.equal(url.origin, "null");
   assert.equal(url.hostname, "127.0.0.1");
-  assert.equal(url.port, "55422");
+  assert.equal(url.port, localDatabasePort);
   assert.equal(url.username, "madrasty_qa_runtime");
   const sql = postgres(url.href, { max: 1, prepare: false });
   try {

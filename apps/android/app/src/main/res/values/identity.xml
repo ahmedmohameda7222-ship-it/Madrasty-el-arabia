@@ -14,8 +14,6 @@
     <string name="persona_admin">الإدارة</string>
     <string name="persona_teacher">المدرس</string>
     <string name="persona_guardian">ولي الأمر</string>
-    <string name="change_persona">تغيير الدور</string>
-    <string name="switch_notice">قد تُحذف المسودات المرتبطة بالدور الحالي.</string>
     <string name="confirm">متابعة</string>
     <string name="comms_new_message">رسالة جديدة</string>
     <string name="comms_my_contacts">جهات اتصالي</string>

@@ -51,7 +51,7 @@ fun RecoveryLink() {
 }
 
 @Composable
-fun SecurityScreen(model: IdentityViewModel, session: SchoolSession, action:String?=null, close: () -> Unit) {
+fun SecurityScreen(model: IdentityViewModel, session: SchoolSession, action:String?=null, returnToRole: (() -> Unit)? = null, close: () -> Unit) {
     val isAdmin = session.actor.persona == Persona.Admin
     val unverified = isAdmin && session.assurance != "aal2"
     var code by remember { mutableStateOf("") }
@@ -70,6 +70,7 @@ fun SecurityScreen(model: IdentityViewModel, session: SchoolSession, action:Stri
     ) {
         Text(stringResource(when(action){"email"->R.string.email_change;"password"->R.string.password_change;else->R.string.security}), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
         if (!unverified) TextButton(onClick = close) { Text(stringResource(R.string.back)) }
+        if (unverified && returnToRole != null) TextButton(onClick = returnToRole) { Text(stringResource(R.string.nav_role_switch)) }
         if (isAdmin) {
             Text(stringResource(if (unverified) R.string.mfa_required else R.string.verified),
                 Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
@@ -122,12 +123,17 @@ fun SecurityScreen(model: IdentityViewModel, session: SchoolSession, action:Stri
                 enabled=!model.pending&&current.isNotEmpty()&&next.length in 12..128&&next==repeated&&next!=current,
                 modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.password_change))}
         }
-        if(confirmPasswordChange) AlertDialog(
-            onDismissRequest={confirmPasswordChange=false},
-            text={Text(stringResource(R.string.password_change_notice))},
-            confirmButton={TextButton(onClick={confirmPasswordChange=false;model.changePassword(current,next);current="";next="";repeated=""}){Text(stringResource(R.string.confirm))}},
-            dismissButton={TextButton(onClick={confirmPasswordChange=false}){Text(stringResource(R.string.cancel))}}
-        )
+        if(confirmPasswordChange) {
+            val notice=stringResource(R.string.password_change_notice)
+            val confirmLabel=stringResource(R.string.confirm)
+            val cancelLabel=stringResource(R.string.cancel)
+            AlertDialog(
+                onDismissRequest={confirmPasswordChange=false},
+                text={Text(notice)},
+                confirmButton={TextButton(onClick={confirmPasswordChange=false;model.changePassword(current,next);current="";next="";repeated=""}){Text(confirmLabel)}},
+                dismissButton={TextButton(onClick={confirmPasswordChange=false}){Text(cancelLabel)}}
+            )
+        }
         if (unverified) TextButton(onClick = { model.signOut(false) }, enabled = !model.pending) {
             Text(stringResource(R.string.sign_out))
         }

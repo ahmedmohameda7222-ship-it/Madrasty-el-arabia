@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -42,10 +43,10 @@ import de.madrasty.app.identity.HttpFailure
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
-import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.isolate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import org.json.JSONObject
 import java.text.NumberFormat
 import java.time.Instant
@@ -92,20 +93,18 @@ private class BroadcastFormState(language:String){
     var de by mutableStateOf(BroadcastText())
 }
 private enum class BroadcastTab(val label:Int){
-    Inbox(R.string.broadcast_inbox),Compose(R.string.broadcast_new),History(R.string.broadcast_history),
+    Compose(R.string.broadcast_new),History(R.string.broadcast_history),
 }
 
 @Composable
-internal fun BroadcastHub(model:IdentityViewModel,persona:Persona,initial:String?,close:()->Unit,contactCompose:Boolean?=null){
+internal fun BroadcastHub(model:IdentityViewModel,close:()->Unit){
     val language=if(LocalContext.current.resources.configuration.locales[0].language=="de")"de" else "ar"
     val locale=Locale.forLanguageTag(language)
-    var selected by remember(initial){mutableStateOf(initial)}
-    var tab by remember(persona){mutableStateOf(if(persona==Persona.Admin&&contactCompose!=false)BroadcastTab.Compose else BroadcastTab.Inbox)}
+    var tab by remember{mutableStateOf(BroadcastTab.Compose)}
     var refresh by remember{mutableIntStateOf(0)}
     val draft=remember(model.session?.actor){BroadcastFormState(language)}
     val version=refresh+model.attendanceNetworkRevision
-    val options=if(persona==Persona.Guardian)AsyncState.Ready(BroadcastOptions(false,emptyList())) else
-        academicRead("/broadcasts/options",version){path->
+    val options=academicRead("/broadcasts/options",version){path->
             val data=model.broadcastRecord(path)
             val classes=data.getJSONArray("classes")
             BroadcastOptions(data.getBoolean("schoolWide"),List(classes.length()){index->
@@ -115,45 +114,44 @@ internal fun BroadcastHub(model:IdentityViewModel,persona:Persona,initial:String
             })
         }
     val allowed=(options as? AsyncState.Ready)?.content?.kinds?.isNotEmpty()==true
-    fun back(){
-        if(selected==null||initial!=null)close()
-        else selected=null
-    }
-    BackHandler(onBack=::back)
+    BackHandler(onBack=close)
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement=Arrangement.spacedBy(8.dp)){
-        TextButton(onClick=::back){Text(stringResource(R.string.back))}
+        TextButton(onClick=close){Text(stringResource(R.string.back))}
         Text(stringResource(R.string.broadcast_title),style=MaterialTheme.typography.headlineMedium)
-        val opened=selected
-        if(opened!=null){
-            val item=academicRead("/broadcasts/inbox/$opened?locale=$language",version){model.broadcastRecord(it)}
-            AsyncSurface(item){
-                Text(stringResource(R.string.broadcast_school_sender))
-                BroadcastCard(language,BroadcastText.read(it),time=localizedTime(it.getString("publishedAt"),locale))
-            }
-            return@Column
-        }
         FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)){
             for(option in BroadcastTab.entries){
-                if(option==BroadcastTab.Inbox||allowed)FilterChip(selected=tab==option,onClick={tab=option},label={Text(stringResource(option.label))})
+                if(allowed)FilterChip(selected=tab==option,onClick={tab=option},label={Text(stringResource(option.label))})
             }
             TextButton(onClick={refresh++}){Text(stringResource(R.string.broadcast_refresh))}
         }
         when(tab){
-            BroadcastTab.Inbox->academicPages(model,"/broadcasts/inbox?limit=25&locale=$language",version){rows->
-                rows.forEach{row->
-                    HorizontalDivider()
-                    Text(stringResource(R.string.broadcast_school_sender))
-                    Text(isolate(row.getString("title")),style=MaterialTheme.typography.titleMedium)
-                    Text(isolate(localizedTime(row.getString("publishedAt"),locale)))
-                    TextButton(onClick={selected=row.getString("id")}){Text(stringResource(R.string.broadcast_open))}
-                }
-            }
             BroadcastTab.Compose->AsyncSurface(options){value->
                 if(value.kinds.isEmpty())Text(stringResource(R.string.broadcast_no_recipients))
                 else BroadcastComposer(model,value,locale,draft){refresh++}
             }
             BroadcastTab.History->if(allowed)BroadcastHistory(model,locale,version)
+        }
+    }
+}
+
+@Composable
+internal fun BroadcastThreadLink(model: IdentityViewModel, publication: String, open: (String) -> Unit, close: () -> Unit) {
+    val result = academicRead("/broadcasts/inbox/$publication", model.attendanceNetworkRevision) { path ->
+        // A publication can be readable before the delivery worker projects its private message.
+        // Keep the real recipient link pending, without falling back to a retired inbox.
+        repeat(30) {
+            val thread=model.broadcastRecord(path).optString("threadId")
+            if(thread.isNotBlank())return@academicRead thread
+            delay(1000)
+        }
+        error("Broadcast delivery is still pending")
+    }
+    BackHandler(onBack = close)
+    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp)) {
+        TextButton(onClick = close) { Text(stringResource(R.string.back)) }
+        AsyncSurface(result) { thread ->
+            LaunchedEffect(thread) { open(thread) }
         }
     }
 }

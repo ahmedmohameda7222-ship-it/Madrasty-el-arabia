@@ -14,7 +14,7 @@ import { AsyncSurface } from "@/ui/AsyncSurface";
 import { DirectStaffForm } from "./DirectStaffForm";
 
 const words = {
-  ar: { title:"المدرسون والإدارة", profiles:"المدرسون والإدارة", assignments:"تكليفات الفصول", newProfile:"إضافة مدرس", newAssignment:"إضافة تكليف",
+  ar: { title:"المعلمون والإدارة", profiles:"المعلمون والإدارة", assignments:"تكليفات الفصول", newProfile:"إضافة مدرس", newAssignment:"إضافة تكليف",
     choose:"اختر", name:"الاسم المهني", role:"الدور المهني", teacher:"مدرس", admin:"إدارة", principal:"مدير", deputy:"وكيل", office:"موظف مكتب",
     titleAr:"المسمى بالعربية", titleDe:"المسمى بالألمانية", email:"بريد العمل", phone:"هاتف العمل", account:"حساب المدرسة", noAccount:"بدون ربط",
     from:"بداية السريان", until:"تاريخ الانتهاء (غير مشمول)", save:"حفظ", class:"الفصل", year:"السنة الدراسية", kind:"نوع التكليف",
@@ -138,7 +138,7 @@ export function StaffAssignments({locale,initialYear,initialClass,canCreateAdmin
         <div className="header-actions">
           <button className="primary-button" onClick={()=>{setRecord(undefined);setNewRole("teacher");}}>{text.newProfile}</button>
           {canCreateAdmin&&<button className="plain-button" onClick={()=>{setRecord(undefined);setNewRole("admin");}}>
-            {locale==="ar"?"إضافة Admin":"Admin hinzufügen"}
+            {locale==="ar"?"إضافة مسؤول إداري":"Admin hinzufügen"}
           </button>}
         </div>
       </section>

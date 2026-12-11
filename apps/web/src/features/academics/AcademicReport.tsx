@@ -25,7 +25,7 @@ const copy={
     unmarked_day:"حالة غير مسجلة خارج الإجمالي",delivered_lesson:"شرح فعلي مسجّل",missing_score:"درجة فارغة خارج الحساب",
     recorded_score:"درجة مسجلة داخل الحساب",published_evaluation:"تقييم منشور",published_result:"نتيجة منشورة",
     sources:"السجلات المستخدمة في التقرير",open:"فتح السجل",version:"المراجعة",refresh:"تحديث التقرير",
-    participation:"المشاركة",understanding:"الفهم",preparation:"التحضير",emptyMarks:"ما فيش درجات مسجلة",
+    participation:"المشاركة",understanding:"الفهم",preparation:"التحضير",emptyMarks:"لا توجد درجات مسجلة",
     mean:"متوسط الواجبات من ٢٠",marked:"درجات مسجلة",assigned:"واجبات مكلّف بها",days:"أيام لها حالة معتمدة",date:"التاريخ"},
   de:{title:"Lernbericht",from:"Ab Datum",to:"Bis Datum",show:"Bericht anzeigen",period:"Zeitraum anzeigen",
     pupil:"Schülerin oder Schüler",search:"Name oder Schülernummer",find:"Schüler suchen",class:"Klasse",allClasses:"Alle berechtigten Klassen",

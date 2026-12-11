@@ -4,11 +4,11 @@
     <string name="attendance_date">يوم الحضور (YYYY-MM-DD)</string>
     <string name="attendance_day_action">اعرض اليوم</string>
     <string name="attendance_pending_sheets">كشوف بانتظار الاعتماد</string>
-    <string name="attendance_no_pending">ما فيش كشوف بانتظار الاعتماد في اليوم ده.</string>
+    <string name="attendance_no_pending">لا توجد كشوف بانتظار الاعتماد في هذا اليوم.</string>
     <string name="attendance_open">افتح كشف الحضور</string>
     <string name="attendance_draft">مسودة الحضور</string>
     <string name="attendance_approved">تم اعتماد الكشف</string>
-    <string name="attendance_unstarted">الكشف لسه ما اتفتحش.</string>
+    <string name="attendance_unstarted">لم يُفتح الكشف بعد.</string>
     <string name="attendance_closed">اليوم مغلق للتسجيل أو الاعتماد.</string>
     <string name="attendance_incomplete">سجّل حالة كل طالب قبل الاعتماد.</string>
     <string name="attendance_present">حاضر</string>
@@ -16,7 +16,7 @@
     <string name="attendance_absent_unexcused">غائب بدون عذر</string>
     <string name="attendance_absent_excused">غائب بعذر</string>
     <string name="attendance_unmarked">بدون تسجيل</string>
-    <string name="attendance_mark_all">سجّل الحضور للي لسه من غير حالة</string>
+    <string name="attendance_mark_all">سجّل حضور الطلبة الذين لم تُحدّد حالتهم بعد</string>
     <string name="attendance_confirm_bulk">تأكيد التسجيل الجماعي</string>
     <string name="attendance_save">حفظ المسودة</string>
     <string name="attendance_approve">اعتماد الحضور</string>

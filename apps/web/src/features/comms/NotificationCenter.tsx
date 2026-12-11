@@ -20,12 +20,12 @@ import {
 } from "./push-device";
 
 const copy={
-  ar:{title:"الإشعارات",unread:"غير المقروءة",all:"كل الإشعارات",mark:"تحديد كمقروء",markAll:"تحديد الكل كمقروء",open:"افتح الإشعار",updated:"اتحدّث",back:"رجوع للإشعارات",
-    refresh:"تحديث",unavailable:"التفاصيل مش متاحة لحسابك حاليًا.",preferences:"تفضيلات الحساب",correspondence:"لغة المراسلات",
+  ar:{title:"الإشعارات",unread:"غير المقروءة",all:"كل الإشعارات",mark:"تحديد كمقروء",markAll:"تحديد الكل كمقروء",open:"افتح الإشعار",updated:"تم التحديث",back:"العودة إلى الإشعارات",
+    refresh:"تحديث",unavailable:"التفاصيل غير متاحة لحسابك حاليًا.",preferences:"تفضيلات الحساب",correspondence:"لغة المراسلات",
     ar:"العربية",de:"الألمانية",device:"إشعارات الجهاز",enable:"تفعيل على الجهاز ده",disable:"إيقاف على الجهاز ده",enabled:"إشعارات الجهاز مفعّلة.",
     denied:"السماح بإشعارات الجهاز موقوف في إعداداته.",pushUnavailable:"إشعارات الجهاز غير متاحة. الإشعارات داخل التطبيق والبريد شغّالين حسب إعداداتك.",
     install:"على iPhone اختار إضافة إلى الشاشة الرئيسية من قائمة المشاركة في Safari، وبعدها افتح التطبيق من الأيقونة.",
-    offer:"فعّل الإشعارات لو عايز تعرف مواعيد الدراسة والواجبات والرسائل الجديدة من غير ما تفتح التطبيق. تقدر توقفها في أي وقت.",later:"مش دلوقتي",notConfigured:"إشعارات الجهاز لسه مش متاحة من المدرسة. صندوق الإشعارات داخل التطبيق شغّال.",
+    offer:"فعّل الإشعارات لتلقّي مواعيد الدراسة والواجبات والرسائل الجديدة. يمكنك إيقافها في أي وقت.",later:"لاحقًا",notConfigured:"إشعارات الجهاز غير متاحة حاليًا. يمكنك الاطّلاع على الإشعارات داخل التطبيق.",
     news:"أخبار المدرسة",event:"الحدث المدرسي",calendar_day:"يوم الدراسة",timetable:"جدول الحصص",thread:"المحادثة",broadcast:"الإعلان",child:"ملف الطالب",attendance:"سجل الحضور",exam:"الامتحان",evaluation:"التقييم",
     homework:"الواجب",activity:"النشاط",invoice:"الفاتورة",receipt:"الإيصال",fee_stop:"طلب عدم الاستمرار"},
   de:{title:"Benachrichtigungen",unread:"Ungelesen",all:"Alle Benachrichtigungen",mark:"Als gelesen markieren",markAll:"Alle als gelesen markieren",open:"Benachrichtigung öffnen",
@@ -161,7 +161,7 @@ function ScopedNotificationCenter({locale,selected}:{locale:Locale;selected?:str
         {error&&<p role="alert">{error}</p>}
         <AcademicPageItems locale={locale} page={rows}>{(entries)=>{
           const visible=entries.filter((item)=>!onlyUnread||!read[item.id]);
-          if(!visible.length)return <AsyncSurface locale={locale} state={{kind:"empty",message:locale==="ar"?"مفيش إشعارات في القائمة دي.":"In dieser Liste gibt es keine Benachrichtigungen."}}/>;
+          if(!visible.length)return <AsyncSurface locale={locale} state={{kind:"empty",message:locale==="ar"?"لا توجد إشعارات في هذه القائمة.":"In dieser Liste gibt es keine Benachrichtigungen."}}/>;
           return <ul className="group-list">{visible.map((entry)=>{
             const unread=!entry.readAt&&!read[entry.id]&&!entry.superseded;
             return <li key={entry.id} className="timetable-day">

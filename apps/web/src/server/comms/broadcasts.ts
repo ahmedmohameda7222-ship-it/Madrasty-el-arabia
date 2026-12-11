@@ -1,7 +1,7 @@
 import "server-only";
 import {
   broadcastEntry,broadcastOptions,broadcastPreview,broadcastReceipt,broadcastSent,
-  type BroadcastDraft,type Locale,type pageQuerySchema,
+  type BroadcastDraft,type Locale,type SchoolSession,type pageQuerySchema,
 } from "@madrasty/contracts";
 import {z} from "zod";
 import {commitCommand,hashCommand} from "@/server/db/commands";
@@ -97,6 +97,16 @@ export function readReceivedBroadcast(actor:ActorContext,id:string,locale:Locale
   return withActor(actor,async(tx)=>{
     const [row]=await tx`select ${receivedColumns(tx,locale)} from app.received_school_broadcasts(${id})`;
     if(!row)throw new ApiError("not_found");
-    return broadcastEntry.parse(row);
+    const [target]=await tx<{threadId:string;messageId:string}[]>`
+      select thread_id as "threadId",message_id as "messageId" from app.broadcast_chat_target(${id}::uuid)`;
+    return broadcastEntry.parse({...row,...target});
+  });
+}
+
+export function schoolBroadcastThread(session:SchoolSession,id:string){
+  return withActor({accountId:session.accountId,sessionId:session.sessionId,persona:session.activePersona,
+    assurance:session.assurance,requestId:crypto.randomUUID()},async tx=>{
+    const [target]=await tx<{threadId:string}[]>`select thread_id as "threadId" from app.broadcast_chat_target(${id}::uuid)`;
+    return target?.threadId;
   });
 }

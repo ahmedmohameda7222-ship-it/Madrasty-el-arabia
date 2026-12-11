@@ -12,9 +12,9 @@ import styles from "./StaffWorkspace.module.css";
 import {PasswordField} from "@/features/identity/PasswordField";
 
 const copy={
-  ar:{teacher:"إضافة مدرس",admin:"إضافة Admin",name:"الاسم",email:"البريد الإلكتروني",
-    password:"كلمة المرور",passwordHint:"كلمة المرور دي ثابتة، مش مؤقتة، ويمكن تغييرها بعدين من إعدادات الحساب.",
-    phone:"التليفون (اختياري)",language:"اللغة",permissions:"صلاحيات الإدارة",save:"إنشاء الحساب",cancel:"إلغاء",
+  ar:{teacher:"إضافة مدرس",admin:"إضافة مسؤول إداري",name:"الاسم",email:"البريد الإلكتروني",
+    password:"كلمة المرور",passwordHint:"كلمة المرور هذه ثابتة، غير مؤقتة، ويمكن تغييرها بعدين من إعدادات الحساب.",
+    phone:"الهاتف (اختياري)",language:"اللغة",permissions:"صلاحيات الإدارة",save:"إنشاء الحساب",cancel:"إلغاء",
     year:"السنة الدراسية",class:"الفصل (اختياري)",noClass:"بدون فصل حاليًا",
     select:"اختر",assigning:"الفصل",
   },
@@ -116,7 +116,7 @@ export function DirectStaffForm({locale,role,canCreateAdmin,canAssignClasses=tru
         </div>
       </>}
       {role==="admin"&&canCreateAdmin&&<fieldset className={styles.details}><legend>{t.permissions}</legend>
-        <p className={styles.muted}>{locale==="ar"?"كل صلاحيات الإدارة التشغيلية متاحة تلقائيًا. إدارة أدوار Admin للمدير الرئيسي فقط.":"Alle operativen Admin-Berechtigungen werden automatisch vergeben. Die Admin-Rollenverwaltung bleibt dem Hauptadmin vorbehalten."}</p>
+        <p className={styles.muted}>{locale==="ar"?"كل صلاحيات الإدارة التشغيلية متاحة تلقائيًا. يدير مدير المدرسة الرئيسي أدوار الإدارة.":"Alle operativen Admin-Berechtigungen werden automatisch vergeben. Die Admin-Rollenverwaltung bleibt dem Hauptadmin vorbehalten."}</p>
         <ul>{adminOperationalCapabilities.map(key=><li key={key}>{grants[key][locale==="ar"?0:1]}</li>)}</ul>
       </fieldset>}
       {problem&&<p className={styles.error} role="alert">{problem}</p>}

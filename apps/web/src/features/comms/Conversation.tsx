@@ -23,8 +23,8 @@ import { PrivateChatMedia,ReportMessage,reportCopy } from "./ReportQueue";
 const copy={
   ar:{search:"ابحث في المحادثة",find:"بحث",clear:"مسح البحث",older:"رسائل أقدم",body:"رسالتك",send:"إرسال",
     sending:"جارٍ الإرسال",failed:"الإرسال تعذّر. المسودة محفوظة هنا.",retry:"أعد الإرسال",reply:"رد",cancelReply:"إلغاء الرد",
-    reactions:"التفاعلات",school:"المدرسة",seen:"اتقرأت",delivered:"تم التوصيل",sent:"اترسلت",archive:"أرشفة عندي",restore:"إرجاع للمحادثات",
-    archived:"مؤرشفة عندك",closed:"المحادثة للعرض فقط.",photo:"صورة",voice:"رسالة صوتية",target:"افتح الرسالة المقتبسة"},
+    reactions:"التفاعلات",school:"المدرسة",seen:"قُرئت",delivered:"تم التوصيل",sent:"أُرسلت",archive:"الأرشفة لديّ",restore:"إعادة إلى المحادثات",
+    archived:"مؤرشفة لديك",closed:"المحادثة للعرض فقط.",photo:"صورة",voice:"رسالة صوتية",target:"افتح الرسالة المقتبسة"},
   de:{search:"Unterhaltung durchsuchen",find:"Suchen",clear:"Suche zurücksetzen",older:"Ältere Nachrichten",body:"Nachricht",send:"Senden",
     sending:"Wird gesendet",failed:"Nachricht konnte nicht gesendet werden. Der Entwurf ist hier verfügbar.",retry:"Erneut senden",reply:"Antworten",
     cancelReply:"Antwort verwerfen",reactions:"Reaktionen",school:"Schule",seen:"Gelesen",delivered:"Zugestellt",sent:"Gesendet",archive:"Für mich archivieren",
@@ -266,7 +266,7 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
   const expanded=useRef(false),acknowledged=useRef(thread.readThroughSeq),jumpPending=useRef<string|undefined>(undefined);
   const liveActions=useRef({deny,recognize,updateArchive});liveActions.current={deny,recognize,updateArchive};
   const highest=useRef<string|undefined>(undefined);
-  const path=`/threads/${thread.id}/messages?limit=30${term?`&q=${encodeURIComponent(term)}`:""}` as const;
+  const path=`/threads/${thread.id}/messages?limit=30&timeline=true${term?`&q=${encodeURIComponent(term)}`:""}` as const;
 
   useEffect(()=>{
     if(ack&&!term)setRows((old)=>merge(old??[],[ack]));
@@ -280,18 +280,20 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
       try{
         const result=await requestApi(path,messageList,{signal:abort.signal,headers:{"X-School-Persona":persona}});
         if(abort.signal.aborted)return;
-        const visible=result.data[0]?.sequence;
-        const oldest=result.data.at(-1)?.sequence;
-        if(!term&&highest.current&&oldest&&BigInt(oldest)>BigInt(highest.current)+1n){
+        const newest=(items:ChatMessage[])=>items.reduce<string|undefined>((max,item)=>!max||newer(item.sequence,max)?item.sequence:max,undefined);
+        const visible=newest(result.data);
+        let readVisible=newest(result.data.filter(message=>!message.broadcastHistorical));
+        if(!term&&highest.current&&visible&&newer(visible,highest.current)){
           let after=highest.current;
           while(visible&&newer(visible,after)){
-            const gap=await requestApi(`/threads/${thread.id}/messages?limit=100&after=${after}`,messageList,{
+            const gap=await requestApi(`/threads/${thread.id}/messages?limit=100&timeline=true&after=${after}`,messageList,{
               signal:abort.signal,headers:{"X-School-Persona":persona},
             });
             const last=gap.data.at(-1)?.sequence;
             if(abort.signal.aborted||!last||!newer(last,after))break;
             setRows((old)=>merge(old??[],gap.data));
             liveActions.current.recognize(gap.data);
+            if(!readVisible||newer(last,readVisible))readVisible=last;
             after=last;
           }
         }
@@ -300,9 +302,9 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
         liveActions.current.recognize(result.data);
         if(!expanded.current)setCursor(result.meta?.nextCursor);
         failures=0;nextPoll=0;setFailure("");
-        if(!term&&visible&&newer(visible,acknowledged.current)){
+        if(!term&&readVisible&&newer(readVisible,acknowledged.current)){
           const saved=await requestApi(`/threads/${thread.id}/state`,threadReaderState,{
-            method:"PATCH",headers:webHeaders(persona),signal:abort.signal,body:JSON.stringify({readThroughSeq:visible}),
+            method:"PATCH",headers:webHeaders(persona),signal:abort.signal,body:JSON.stringify({readThroughSeq:readVisible}),
           });
           acknowledged.current=saved.data.readThroughSeq;
           window.dispatchEvent(new Event("madrasty-notices-changed"));
@@ -340,8 +342,7 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
   async function jump(quote:NonNullable<ChatMessage["reply"]>){
     if(!rows?.some((row)=>row.id===quote.id)){
       try{
-        const before=String(BigInt(quote.sequence)+1n);
-        const result=await requestApi(`/threads/${thread.id}/messages?limit=20&before=${before}`,messageList,{headers});
+        const result=await requestApi(`/threads/${thread.id}/messages?limit=20&timeline=true&at=${quote.sequence}`,messageList,{headers});
         setRows((old)=>merge(old??[],result.data));
       }catch(problem){if(unavailable(problem))deny();else setFailure(timetableError(locale,problem));return;}
     }
@@ -378,15 +379,17 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
   }
 
   if(!rows)return <AsyncSurface locale={locale} state={failure?{kind:"error",message:failure,retry:()=>setInitialAttempt((n)=>n+1)}:{kind:"initialLoading"}}/>;
+  const timeline = [...rows].sort((a,b)=>a.createdAt.localeCompare(b.createdAt));
   return <>
     {cursor&&<button type="button" className="plain-button" onClick={()=>void older()} disabled={paging}>{text.older}</button>}
     {failure&&<p role="alert">{failure}</p>}
     {!rows.length&&<p className="comms-empty-thread" role="status">{term?(locale==="ar"?"لا توجد رسائل مطابقة":"Keine passenden Nachrichten"):(locale==="ar"?"لا توجد رسائل بعد":"Noch keine Nachrichten")}</p> }
-    <ol className="comms-timeline">{rows.map((original,index)=>{const pending=Object.prototype.hasOwnProperty.call(optimistic,original.id);const message=pending?{...original,reactions:projectReaction(original.reactions,optimistic[original.id]??null)}:original;const date=new Date(message.createdAt);const stamp=date.toLocaleTimeString(locale==="ar"?"ar":"de-DE",{hour:"2-digit",minute:"2-digit"});const delivered=message.counterpartDelivered===true||message.counterpartRead===true;const status=message.own?(delivered?text.delivered:text.sent):"";const newDay=index===0||new Date(rows[index-1]!.createdAt).toDateString()!==date.toDateString();return <Fragment key={message.id}>{newDay&&<li className="comms-day-divider">{date.toLocaleDateString(locale==="ar"?"ar":"de-DE",{day:"numeric",month:"long",year:"numeric"})}</li>}<li id={`message-${message.id}`} tabIndex={-1} data-own={message.own} data-highlight={highlight===message.id} className="comms-message">
+    <ol className="comms-timeline">{timeline.map((original,index)=>{const pending=Object.prototype.hasOwnProperty.call(optimistic,original.id);const message=pending?{...original,reactions:projectReaction(original.reactions,optimistic[original.id]??null)}:original;const date=new Date(message.createdAt);const stamp=date.toLocaleTimeString(locale==="ar"?"ar":"de-DE",{hour:"2-digit",minute:"2-digit"});const delivered=message.counterpartDelivered===true||message.counterpartRead===true;const status=message.own?(delivered?text.delivered:text.sent):"";const newDay=index===0||new Date(timeline[index-1]!.createdAt).toDateString()!==date.toDateString();return <Fragment key={message.id}>{newDay&&<li className="comms-day-divider">{date.toLocaleDateString(locale==="ar"?"ar":"de-DE",{day:"numeric",month:"long",year:"numeric"})}</li>}<li id={`message-${message.id}`} tabIndex={-1} data-own={message.own} data-highlight={highlight===message.id} className="comms-message">
       {!message.own&&(thread.kind!=="direct"||message.source==="system")&&<strong className="comms-message-author"><bdi>{message.authorName??text.school}</bdi></strong>}
       {message.reply&&<button type="button" className="plain-button" aria-label={text.target} onClick={()=>{
         if(message.reply)void jump(message.reply);
       }}><bdi>{message.reply.authorName??text.school}</bdi>{message.reply.preview&&<> · <bdi>{message.reply.preview}</bdi></>}</button>}
+      {message.broadcastTitle&&<strong dir="auto">{message.broadcastTitle}</strong>}
       {message.body&&<p dir="auto" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}
         onPointerDown={beginPress} onPointerMove={movePress} onPointerUp={event=>{const origin=swipe.current;swipe.current=null;cancelPress();if(origin?.pointerId===event.pointerId&&thread.canReply&&message.replyable){const dx=event.clientX-origin.x,dy=event.clientY-origin.y;if(Math.abs(dx)>=64&&Math.abs(dx)>Math.abs(dy)*1.5)reply(message);}}} onPointerCancel={()=>{swipe.current=null;cancelPress();}} onPointerLeave={()=>{swipe.current=null;cancelPress();}}
         onContextMenu={(event)=>{
@@ -394,6 +397,7 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
           const actions=event.currentTarget.closest(".comms-message")?.querySelector<HTMLDetailsElement>(".comms-message-actions");
           if(actions){pauseFollow();actions.open=true;}
         }}>{message.body}</p>}
+      {message.broadcastId&&<small className="comms-broadcast-marker">{locale==="ar"?"رسالة جماعية":"Broadcast"}</small>}
       {message.attachments.map((file)=><PrivateChatMedia key={file.id} locale={locale} kind={file.kind} durationMs={file.durationMs}
         path={`/api/v1/threads/${thread.id}/media/${file.id}`}/>)}
       {message.source==="human"&&!message.body&&!message.attachments.length&&<p>{reportCopy[locale].removed}</p>}

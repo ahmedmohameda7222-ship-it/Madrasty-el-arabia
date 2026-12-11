@@ -11,8 +11,8 @@ import { AsyncSurface } from "@/ui/AsyncSurface";
 export const timetableWords = {
   ar: {
     title:"الجدول الأسبوعي", previous:"الأسبوع السابق", next:"الأسبوع التالي", date:"الأسبوع الذي يتضمن", today:"هذا الأسبوع",
-    canceled:"عطلة أو يوم بدون تدريس", substitute:"مدرس بديل", noLessons:"ما فيش دروس مجدولة في الأسبوع ده.",
-    selectChild:"اختر طالب", allClasses:"كل الفصول", choose:"اختر", back:"رجوع", edit:"تعديل موعد", build:"إعداد الجدول",
+    canceled:"عطلة أو يوم بدون تدريس", substitute:"مدرس بديل", noLessons:"لا توجد دروس مجدولة في هذا الأسبوع.",
+    selectChild:"اختر طالب", allClasses:"كل الفصول", choose:"اختر", back:"عودة", edit:"تعديل موعد", build:"إعداد الجدول",
     classroom:"الفصل", teacher:"المدرس", room:"القاعة", rooms:"القاعات", createRoom:"إضافة قاعة", roomCode:"رمز القاعة",
     nameAr:"الاسم بالعربية", nameDe:"الاسم بالألمانية", year:"السنة الدراسية", assignment:"تكليف المادة",
     weekday:"اليوم", start:"بداية الحصة (HH:MM)", end:"نهاية الحصة (HH:MM)", from:"أول يوم في الفترة",

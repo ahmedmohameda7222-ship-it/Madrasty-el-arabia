@@ -15,6 +15,8 @@ function schoolUrl(path: string) {
 
 export async function requestRecovery(email: string, locale: Locale) {
   if (!allowAuthMail(email)) return;
+  const [state] = await withRuntime(tx => tx<{ blocked: boolean }[]>`select app.staff_recovery_blocked(null, ${email}) as blocked`);
+  if (state.blocked) return;
   const { error } = await authProvider().resetPasswordForEmail(email, {
     redirectTo: schoolUrl(`/${locale}/account/security/recover`),
   });
@@ -26,9 +28,20 @@ export async function completeRecovery(challenge: string, password: string) {
   if (error) providerFailure(error);
   if (!data.session || !data.user) throw new ApiError("unauthenticated");
   const access = data.session.access_token;
-  const claims = await verifiedClaims(access);
-  await withRuntime((tx) => tx`select app.recover_account(${claims.sub})`);
-  await providerRequest("/user", access, { method: "PUT", body: JSON.stringify({ password }) });
+  try {
+    const claims = await verifiedClaims(access);
+    await withRuntime(async tx => {
+      const [state] = await tx<{ blocked: boolean }[]>`select app.staff_recovery_blocked(${claims.sub}::uuid, null) as blocked`;
+      if (state.blocked) throw new ApiError("unauthenticated");
+      await tx`select app.recover_account(${claims.sub})`;
+    });
+    await providerRequest("/user", access, { method: "PUT", body: JSON.stringify({ password }) });
+  } catch (error) {
+    // The provider may have issued a session before the school rejects recovery.
+    // Revoke that temporary session on every failed completion.
+    await providerSignOut(access, false).catch(() => undefined);
+    throw error;
+  }
   await providerSignOut(access, true).catch(() => {
     console.warn("Password recovery provider global logout pending reconciliation");
   });

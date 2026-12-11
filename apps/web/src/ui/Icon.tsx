@@ -15,6 +15,8 @@ const paths = {
   plus: "M12 5v14M5 12h14",
   close: "m6 6 12 12M18 6 6 18",
   sendUp: "M12 19V5m-6 6 6-6 6 6",
+  // Lucide refresh-cw, from Supericons. See docs/licenses/account-icons.md.
+  switchRole: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5",
   retry: "M3 11a9 9 0 1 1 2.7 7M3 4v7h7",
   photo: "M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15 9h.01",
   camera: "M3 7h4l2-3h6l2 3h4v13H3zM12 9a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z",

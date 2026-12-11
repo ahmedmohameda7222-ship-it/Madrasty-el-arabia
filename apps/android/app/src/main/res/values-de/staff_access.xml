@@ -1,5 +1,4 @@
 <resources>
-    <string name="staff_access">Zugriff für Mitarbeitende</string>
     <string name="choose_staff">Person auswählen</string>
     <string name="staff_more">Weitere anzeigen</string>
     <string name="access_roles">Rollen</string>

@@ -3,27 +3,39 @@ package de.madrasty.app.identity
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
@@ -32,8 +44,11 @@ import de.madrasty.app.api.decodeData
 import de.madrasty.app.school.Submit
 import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.ui.LocalChangeInterfaceLanguage
+import de.madrasty.app.ui.PolishGroup
+import de.madrasty.app.ui.PolishRow
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
+import androidx.compose.ui.platform.testTag
 import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
 
@@ -62,31 +77,83 @@ data class AccountPreference(
 internal suspend fun IdentityViewModel.readPreferences(locale: String) =
     decodeData(schoolRequest("/account/preferences?locale=$locale")) { AccountPreference.read(it as JSONObject) }.data
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AccountScreen(model: IdentityViewModel, close: () -> Unit) {
+fun AccountScreen(model: IdentityViewModel, openProfile: () -> Unit, openSecurity: () -> Unit, openNotifications: () -> Unit,
+    roleAction: (() -> Unit)?, close: () -> Unit) {
+    val locale = if (LocalConfiguration.current.locales[0].language == "de") "de" else "ar"
+    var reload by remember { mutableStateOf(0) }
+    var refreshing by remember { mutableStateOf(false) }
+    var refreshError by remember { mutableStateOf(false) }
+    var state by remember { mutableStateOf<AsyncState<AccountPreference>>(AsyncState.InitialLoading()) }
+    fun refresh() {
+        if (refreshing) return
+        refreshing = true
+        model.refreshSessionOnResume()
+        reload++
+    }
+    LaunchedEffect(reload, locale) {
+        try {
+            val result = loadAccountSurface(::refresh) { model.readPreferences(locale).copy(uiLocale=locale) }
+            refreshError = state is AsyncState.Ready && (result is AsyncState.Error || result is AsyncState.Offline)
+            if (!refreshError) state = result
+        } finally {
+            refreshing = false
+        }
+    }
+
     BackHandler(onBack=close)
-    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        TextButton(onClick=close){Text(stringResource(R.string.back))}
-        Text(stringResource(R.string.app_settings),style=MaterialTheme.typography.headlineMedium)
-        AccountPreferencesContent(model)
+    Scaffold(topBar={TopAppBar(
+        title={Text(stringResource(R.string.app_settings))},
+        navigationIcon={IconButton(onClick=close){Icon(painterResource(R.drawable.ic_comms_back),stringResource(R.string.back))}},
+        actions={if(roleAction!=null)IconButton(onClick=roleAction){Icon(painterResource(R.drawable.ic_role_switch),stringResource(R.string.nav_role_switch))}},
+    )}){ insets ->
+        PullToRefreshBox(isRefreshing=refreshing,onRefresh=::refresh,modifier=Modifier.fillMaxSize().padding(insets)){
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                AsyncSurface(state){preferences->
+                    PreferencesEditor(model,preferences,save={state=AsyncState.Ready(it)},reload=::refresh)
+                }
+                if(refreshError){
+                    Text(stringResource(R.string.generic_error),color=MaterialTheme.colorScheme.error)
+                    TextButton(onClick=::refresh){Text(stringResource(R.string.retry))}
+                }
+                AppDeviceNotificationPreferences(model,locale)
+                PolishGroup {
+                    PolishRow(title=stringResource(R.string.profile_title),onClick=openProfile)
+                    HorizontalDivider()
+                    PolishRow(title=stringResource(R.string.security),onClick=openSecurity)
+                    HorizontalDivider()
+                    PolishRow(title=stringResource(R.string.account_device_settings),onClick=openNotifications)
+                    HorizontalDivider()
+                    SignOutRows(model)
+                }
+            }
+        }
     }
 }
 
 @Composable
-internal fun AccountPreferencesContent(model:IdentityViewModel){
-    val fallback = if (LocalConfiguration.current.locales[0].language == "de") "de" else "ar"
-    var reload by remember { mutableStateOf(0) }
-    var state by remember { mutableStateOf<AsyncState<AccountPreference>>(AsyncState.InitialLoading()) }
-    LaunchedEffect(reload) {
-        state = AsyncState.InitialLoading()
-        state = loadAccountSurface({ reload++ }) { model.readPreferences(fallback).copy(uiLocale=fallback) }
+internal fun SignOutRows(model:IdentityViewModel) {
+    var revoke by remember { mutableStateOf<Boolean?>(null) }
+    for (all in listOf(false,true)) {
+        if(all)HorizontalDivider()
+        ListItem(
+            modifier=Modifier.heightIn(min=48.dp).testTag(if(all)"settings-sign-out-all" else "settings-sign-out").clickable(enabled=!model.pending){revoke=all},
+            headlineContent={Text(stringResource(if(all)R.string.sign_out_all else R.string.sign_out),color=MaterialTheme.colorScheme.error)},
+        )
     }
-        AsyncSurface(state) { preferences ->
-            key(preferences.revision,reload) {
-                PreferencesEditor(model, preferences, save = { state = AsyncState.Ready(it) }, reload = { reload++ })
-            }
-        }
-        AppDeviceNotificationPreferences(model,fallback)
+    revoke?.let{all ->
+        // Resolve strings before entering the platform dialog composition.
+        val prompt=stringResource(R.string.sign_out_confirm)
+        val confirmLabel=stringResource(R.string.confirm)
+        val cancelLabel=stringResource(R.string.cancel)
+        AlertDialog(
+            onDismissRequest={revoke=null},
+            text={Text(prompt)},
+            confirmButton={TextButton(modifier=Modifier.testTag("settings-sign-out-confirm"),onClick={revoke=null;model.signOut(all)}){Text(confirmLabel)}},
+            dismissButton={TextButton(modifier=Modifier.testTag("settings-sign-out-cancel"),onClick={revoke=null}){Text(cancelLabel)}},
+        )
+    }
 }
 
 @Composable
@@ -105,19 +172,26 @@ private fun PreferencesEditor(model: IdentityViewModel, initial: AccountPreferen
     var value by remember { mutableStateOf(initial) }
     val interfaceLanguage=LocalConfiguration.current.locales[0].language
     val changeInterfaceLanguage=LocalChangeInterfaceLanguage.current
-    var previousLanguage by remember{mutableStateOf(interfaceLanguage)}
-    LaunchedEffect(interfaceLanguage){
-        val before=previousLanguage;previousLanguage=interfaceLanguage
-        if(value.uiLocale==before)value=value.copy(uiLocale=interfaceLanguage)
-    }
+    var confirmed by remember { mutableStateOf(initial) }
     var conflict by remember { mutableStateOf(false) }
-    Text(stringResource(R.string.account_ui_language))
-    LanguageChoice(interfaceLanguage) { changeInterfaceLanguage?.invoke(it) }
-    Text(stringResource(R.string.account_mail_language))
-    LanguageChoice(value.correspondenceLocale) { value = value.copy(correspondenceLocale = it) }
-    Text(stringResource(R.string.account_appearance))
-    listOf("system" to R.string.account_theme_system,"light" to R.string.account_theme_light,"dark" to R.string.account_theme_dark).forEach { (theme,label) ->
-        FilterChip(value.theme == theme, onClick = { value = value.copy(theme = theme) }, label = { Text(stringResource(label)) })
+    LaunchedEffect(initial,interfaceLanguage){
+        value=value.copy(
+            uiLocale=interfaceLanguage,revision=initial.revision,
+            correspondenceLocale=if(value.correspondenceLocale==confirmed.correspondenceLocale)initial.correspondenceLocale else value.correspondenceLocale,
+            theme=if(value.theme==confirmed.theme)initial.theme else value.theme,
+        )
+        confirmed=initial
+        conflict=false
+    }
+    val languages=mapOf("ar" to "العربية","de" to "Deutsch")
+    val themes=mapOf("system" to stringResource(R.string.account_theme_system),
+        "light" to stringResource(R.string.account_theme_light),"dark" to stringResource(R.string.account_theme_dark))
+    PolishGroup {
+        PreferenceMenu(stringResource(R.string.account_ui_language),interfaceLanguage,languages){changeInterfaceLanguage?.invoke(it)}
+        HorizontalDivider()
+        PreferenceMenu(stringResource(R.string.account_mail_language),value.correspondenceLocale,languages){value=value.copy(correspondenceLocale=it)}
+        HorizontalDivider()
+        PreferenceMenu(stringResource(R.string.account_appearance),value.theme,themes){value=value.copy(theme=it)}
     }
     Submit(!conflict && value != initial,R.string.account_save) {
         val account = model.session?.actor?.accountId
@@ -126,6 +200,8 @@ private fun PreferencesEditor(model: IdentityViewModel, initial: AccountPreferen
             if (account != null && account == model.session?.actor?.accountId) {
                 model.applyPreferences(account,updated)
                 changeInterfaceLanguage?.invoke(updated.uiLocale)
+                value = updated
+                confirmed = updated
                 save(updated)
             }
         } catch (error: HttpFailure) {
@@ -140,9 +216,13 @@ private fun PreferencesEditor(model: IdentityViewModel, initial: AccountPreferen
 }
 
 @Composable
-private fun LanguageChoice(current: String, change: (String) -> Unit) {
-    listOf("ar" to "العربية","de" to "Deutsch").forEach { (locale,label) ->
-        FilterChip(current == locale, onClick = { change(locale) }, label = { Text(label) })
+private fun PreferenceMenu(label:String,selected:String,choices:Map<String,String>,choose:(String)->Unit) {
+    var open by remember{mutableStateOf(false)}
+    Box {
+        PolishRow(title=label,trailing={Text(choices[selected].orEmpty())},onClick={open=true})
+        DropdownMenu(expanded=open,onDismissRequest={open=false}){
+            choices.forEach{(key,value)->DropdownMenuItem(text={Text(value)},onClick={open=false;choose(key)})}
+        }
     }
 }
 

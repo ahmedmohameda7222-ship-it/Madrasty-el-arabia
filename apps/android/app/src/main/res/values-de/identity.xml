@@ -14,8 +14,6 @@
     <string name="persona_admin">Verwaltung</string>
     <string name="persona_teacher">Lehrkraft</string>
     <string name="persona_guardian">Sorgeberechtigte</string>
-    <string name="change_persona">Rolle wechseln</string>
-    <string name="switch_notice">Entwürfe für die aktuelle Rolle können verloren gehen.</string>
     <string name="confirm">Fortfahren</string>
     <string name="comms_new_message">Neue Nachricht</string>
     <string name="comms_my_contacts">Meine Kontakte</string>

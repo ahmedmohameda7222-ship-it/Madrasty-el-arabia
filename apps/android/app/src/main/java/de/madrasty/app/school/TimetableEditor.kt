@@ -164,7 +164,7 @@ internal fun TimetableEditor(
     if(initial != null && occurrenceDate != null){
         Text(isolate(occurrenceDate)+" · "+timetableDay(initial.getInt("weekday"),language))
         FilterChip(scope=="single",onClick={scope="single";replaceQueue(emptyList())},
-            label={Text(if(language=="de") "Nur diesen Termin" else "الحصة دي بس")})
+            label={Text(if(language=="de") "Nur diesen Termin" else "هذه الحصة بس")})
         FilterChip(scope=="future",onClick={scope="future";replaceQueue(emptyList())},
             label={Text(if(language=="de") "Alle künftigen Termine dieses Wochentags" else "نفس اليوم في كل الأسابيع الجاية")})
     } else {

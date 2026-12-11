@@ -15,7 +15,7 @@ export { webHeaders } from "@/api/client-headers";
 
 const labels = {
   ar: { invalidCredentials: "البريد الإلكتروني أو كلمة المرور غير صحيحة.", signIn: "تسجيل الدخول", email: "البريد الإلكتروني", password: "كلمة السر", show: "إظهار", hide: "إخفاء",
-    signOut: "تسجيل الخروج", all: "تسجيل الخروج من كل الأجهزة", switch: "تغيير الدور", switchNotice: "قد تُحذف المسودات المرتبطة بالدور الحالي. هل تريد المتابعة؟", unsent: "تسجيل الخروج قد يحذف المسودات غير المرسلة. هل تريد المتابعة؟", revoked: "الخروج من الأجهزة ينتظر اتصال الخادم." },
+    signOut: "تسجيل الخروج", all: "تسجيل الخروج من جميع الأجهزة", switch: "تغيير الدور", switchNotice: "قد تُحذف المسودات المرتبطة بالدور الحالي. هل تريد المتابعة؟", unsent: "تسجيل الخروج قد يحذف المسودات غير المرسلة. هل تريد المتابعة؟", revoked: "الخروج من الأجهزة ينتظر اتصال الخادم." },
   de: { invalidCredentials: "E-Mail-Adresse oder Passwort ist falsch.", signIn: "Anmelden", email: "E-Mail-Adresse", password: "Passwort", show: "Anzeigen", hide: "Verbergen",
     signOut: "Abmelden", all: "Von allen Geräten abmelden", switch: "Rolle wechseln", switchNotice: "Entwürfe für die aktuelle Rolle können verloren gehen. Möchten Sie fortfahren?", unsent: "Beim Abmelden können ungesendete Entwürfe verloren gehen. Möchten Sie fortfahren?", revoked: "Die Abmeldung wartet auf eine Verbindung zum Server." },
 } as const;
@@ -178,8 +178,8 @@ export function SessionControls({ locale, session, showRoleSwitch = true }: { lo
       )}
       {!signingOut && (
         <div className="header-actions">
-          <button type="button" className="plain-button" disabled={pending} onClick={() => signOut(false)}><AccountIcon name="logout"/> {text.signOut}</button>
-          <button type="button" className="plain-button" disabled={pending} onClick={() => signOut(true)}>{text.all}</button>
+          <button type="button" className="plain-button" disabled={pending} onClick={() => signOut(false)}><AccountIcon name="logout"/>{text.signOut}</button>
+          <button type="button" className="plain-button" disabled={pending} onClick={() => signOut(true)}><AccountIcon name="logout"/>{text.all}</button>
         </div>
       )}
       {signingOut && revocation !== null && (

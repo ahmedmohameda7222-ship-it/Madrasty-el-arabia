@@ -111,7 +111,7 @@ for (const locale of ["ar", "de"]) {
     // Isolated QA uses HTTP localhost; androidRelease deliberately requires
     // HTTPS release configuration. Never advertise an unavailable download.
     await expect(page.locator("a[href='/download/android']")).toHaveCount(0);
-    await expect(page.getByText(locale==="ar"?"النسخة الموقّعة لسه مش متاحة للتنزيل.":"Die signierte APK steht noch nicht zum Download bereit.",{exact:true})).toBeVisible();
+    await expect(page.getByText(locale==="ar"?"النسخة الموقّعة غير متاحة للتنزيل حاليًا.":"Die signierte APK steht noch nicht zum Download bereit.",{exact:true})).toBeVisible();
     await expect(page.getByRole("link",{name:locale==="ar"?"تسجيل الدخول من الويب":"Im Browser anmelden"})).toHaveAttribute("href",`/${locale}/account/sign-in`);
     const manifestHref = await page.locator('link[rel="manifest"]').first().getAttribute("href");
     expect(manifestHref).toBeTruthy();
@@ -129,24 +129,26 @@ test("role switch cancellation preserves the current session; confirmation switc
     await school.seed();
     const token=await school.bearer("dual-role","guardian");
     await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"},{name:"madrasty-csrf",value:"a".repeat(64),url:localOrigin,sameSite:"Lax"}]);
-    await page.goto("/de/school/more");
+    const thread=(await fixtureApi(school,"/threads",{token,persona:"guardian",method:"POST",key:randomUUID(),body:{target:{kind:"office",id:"student_affairs"}},status:[200,201]})).payload.data;
+    await page.goto("/de/school/messages?section=chat&thread="+thread.threadId);
+    const draft=page.locator(".comms-composer textarea");
+    await draft.fill("Unsent draft");
+    const selector=page.locator(".school-header").getByRole("button",{name:/Zur Ansicht für .* wechseln/});
+    await expect(selector).toBeEnabled();
     await expect(page.getByRole("combobox",{name:"Rolle wechseln",exact:true})).toHaveCount(0);
-    await page.locator(".school-header").getByRole("link",{name:"Profil",exact:true}).click();
-    await expect(page).toHaveURL(/\/de\/account\/profile(?:\?.*)?$/);
-    const selector=page.getByRole("combobox",{name:"Rolle wechseln",exact:true});
-    await expect(selector).toHaveValue("guardian");
     let requests=0;
     page.on("request",request=>{if(new URL(request.url()).pathname==="/api/v1/auth/persona")requests++;});
     page.once("dialog",async dialog=>{
       expect(dialog.message()).toContain("Entwürfe");
       await dialog.dismiss();
     });
-    await selector.selectOption("teacher");
-    await expect(selector).toHaveValue("guardian");
+    await selector.click();
+    await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","guardian");
+    await expect(draft).toHaveValue("Unsent draft");
     expect(requests).toBe(0);
     page.once("dialog",dialog=>dialog.accept());
     const switched=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/auth/persona"&&response.request().method()==="POST");
-    await selector.selectOption("teacher");
+    await selector.click();
     expect((await switched).status()).toBe(200);
     await expect(page).toHaveURL("/de/school/home",{timeout:20_000});
     await expect(page.locator('.school-nav > a[href*="/school/attendance"]')).toBeVisible();
@@ -170,17 +172,14 @@ test("promoted teacher uses five tabs and returns to the teaching tools",async({
       await context.addCookies([{name:"madrasty-session",value:teacher,url:localOrigin,httpOnly:true,sameSite:"Lax"},{name:"madrasty-csrf",value:"a".repeat(64),url:localOrigin,sameSite:"Lax"}]);
       await page.goto("/de/school/home");
       const nav=page.locator(".school-nav");
-      await expect(nav.getByRole("button",{name:"Admin",exact:true})).toBeVisible();
+      const adminSwitch=page.locator(".school-header").getByRole("button",{name:"Zur Verwaltung wechseln",exact:true});
+      await expect(adminSwitch).toBeEnabled();
+      await expect(nav.getByRole("button",{name:"Admin",exact:true})).toHaveCount(0);
       await expect(nav.locator(":scope > a, :scope > button")).toHaveCount(5);
-      await expect(nav.getByRole("link",{name:"Mehr",exact:true})).toHaveCount(0);
-      await page.getByRole("link",{name:"Lehrkraft-Werkzeuge",exact:true}).click();
+      await nav.getByRole("link",{name:"Mehr",exact:true}).click();
       await expect(page).toHaveURL(/\/de\/school\/more$/);
       await expect(page.getByRole("heading",{name:"Mehr",exact:true})).toBeVisible();
-      page.once("dialog",dialog=>dialog.dismiss());
-      await nav.getByRole("button",{name:"Admin",exact:true}).click();
-      await expect(page).toHaveURL(/\/de\/school\/more$/);
-      page.once("dialog",dialog=>dialog.accept());
-      await nav.getByRole("button",{name:"Admin",exact:true}).click();
+      await adminSwitch.click();
       await expect(page).toHaveURL(/\/de\/account\/security$/,{timeout:30000});
       // Existing isolated fixture completes provider MFA. The separate real
       // browser enrollment test retains responsibility for QR/challenge UX.
@@ -189,15 +188,13 @@ test("promoted teacher uses five tabs and returns to the teaching tools",async({
       if(active.activePersona!=="teacher")await fixtureApi(school,"/auth/persona",{token:elevated,persona:active.activePersona,method:"POST",body:{persona:"teacher"}});
       await context.addCookies([{name:"madrasty-session",value:elevated,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
       await page.goto("/de/school/more");
-      page.once("dialog",dialog=>dialog.accept());
-      await nav.getByRole("button",{name:"Admin",exact:true}).click();
+      await adminSwitch.click();
       await expect(page).toHaveURL(/\/de\/school\/home$/,{timeout:30000});
       await expect(nav.getByRole("link",{name:"Admin",exact:true})).toBeVisible();
       await expect(nav.locator('a[href*="/school/students"]')).toBeVisible();
       expect(await page.locator(".school-shell").getAttribute("data-persona")).toBe("admin");
       await nav.getByRole("link",{name:"Admin",exact:true}).click();
       await expect(page).toHaveURL(/\/de\/school\/more$/);
-      page.once("dialog",dialog=>dialog.accept());
       // Observe the actual parsed response in the document before the app replaces
       // that document. This does not intercept, replay or mock the request.
       let returnedPersona: unknown;
@@ -212,7 +209,7 @@ test("promoted teacher uses five tabs and returns to the teaching tools",async({
         };
       });
       const returned=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/auth/persona"&&response.request().method()==="POST",{timeout:10_000});
-      await nav.getByRole("button",{name:"Lehrer",exact:true}).click();
+      await page.locator(".school-header").getByRole("button",{name:/Zur Ansicht für .* wechseln/}).click();
       const returnResponse=await returned;
       expect(returnResponse.status()).toBe(200);
       await expect.poll(()=>returnedPersona).toBe("teacher");

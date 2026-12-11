@@ -6,10 +6,10 @@ export {genericPushEnvelope} from "./providers/push-attempt";
 
 const copy={
   ar:{
-    school:"مدرستي العربية",generic:"في تحديث جديد في حسابك. سجّل الدخول عشان تشوف التفاصيل.",open:"افتح الإشعار",
-    inviteTitle:"دعوة لتفعيل حساب مدرستي العربية",inviteBody:"مدرستي العربية أرسلت لك دعوة. استخدم الرابط الخاص عشان تفعّل حسابك أو تربط الدعوة بحسابك الحالي.",
+    school:"مدرستي العربية",generic:"في تحديث جديد في حسابك. سجّل الدخول للاطّلاع على التفاصيل.",open:"افتح الإشعار",
+    inviteTitle:"دعوة لتفعيل حساب مدرستي العربية",inviteBody:"مدرستي العربية أرسلت لك دعوة. استخدم الرابط الخاص لتفعيل حسابك أو ربط الدعوة بحسابك الحالي.",
     broadcast:"إعلان من المدرسة",human_message:"عندك رسالة غير مقروءة",attendance_unexcused:"إشعار حضور مدرسي",
-    attendance_corrected:"تحديث سجل الحضور",exam_scheduled:"تحديث موعد امتحان",result_published:"اتنشرت نتيجة جديدة",
+    attendance_corrected:"تحديث سجل الحضور",exam_scheduled:"تحديث موعد امتحان",result_published:"نُشرت نتيجة جديدة",
     result_corrected:"تحديث نتيجة",invoice_issued:"فاتورة مدرسية جديدة",invoice_reminder:"تذكير بفاتورة مدرسية",
     payment_recorded:"اتسجّل السداد",payment_reversed:"تحديث سجل السداد",school_update:"إشعار من المدرسة",
   },

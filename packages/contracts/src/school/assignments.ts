@@ -18,7 +18,19 @@ const window = <T extends z.ZodType<{ from: string; untilExclusive: string }>>(s
 export const staffInput = profile.refine(({ activeFrom, activeUntil }) => !activeUntil || activeUntil > activeFrom, { path: ["activeUntil"] });
 export const staffChangeInput = profile.extend({ revision: revisionSchema })
   .refine(({ activeFrom, activeUntil }) => !activeUntil || activeUntil > activeFrom, { path: ["activeUntil"] });
-export const staffSchema = profile.extend({ id: z.uuid(), revision: revisionSchema, disabled: z.boolean() });
+export const staffMembershipSchema = z.object({
+  personas: personaSchema.array(), revision: revisionSchema,
+  status: z.enum(["active", "pending", "disabled", "deleted"]),
+  isRoot: z.boolean(), wasAdmin: z.boolean(), canManage: z.boolean(), canReactivate: z.boolean(),
+  email: z.string().nullable().optional(),
+});
+export const staffLifecycleInput = z.object({
+  action: z.enum(["deactivate", "reactivate", "delete"]), revision: revisionSchema,
+  reason: z.string().trim().min(4).max(400).optional(),
+}).strict();
+export const staffSchema = profile.extend({
+  id: z.uuid(), revision: revisionSchema, disabled: z.boolean(), membership: staffMembershipSchema.nullable().optional(),
+});
 
 export const staffListInput = pageQuerySchema.extend({ query: z.string().trim().max(120).optional(), cursor: z.uuid().optional() });
 export const staffAccountSchema = z.object({ accountId: z.uuid(), displayName: z.string(), roles: personaSchema.array() });

@@ -1,5 +1,4 @@
 <resources>
-    <string name="staff_access">صلاحيات الموظفين</string>
     <string name="choose_staff">اختر موظفًا</string>
     <string name="staff_more">عرض المزيد</string>
     <string name="access_roles">الأدوار</string>
@@ -15,7 +14,7 @@
     <string name="mfa_enabled">التحقق بخطوتين مفعّل</string>
     <string name="mfa_disabled">التحقق بخطوتين غير مفعّل</string>
     <string name="access_reauth">أعد تأكيد تطبيق المصادقة قبل حفظ الصلاحيات.</string>
-    <string name="suspendfamily">تعطيل صلاحيات الموظف يُبقي صلاحية ولي الأمر لو موجودة.</string>
+    <string name="suspendfamily">يُبقي تعطيل صلاحيات الموظف دور ولي الأمر إن كان مفعّلًا.</string>
     <string name="accesschanged">تم حفظ التغييرات</string>
     <string name="permission_access_manage">إدارة الصلاحيات</string>
     <string name="permission_school_manage">إعدادات المدرسة والفصول</string>

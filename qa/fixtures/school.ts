@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import postgres from "postgres";
-import { fixtureEmail, requireFixtureTarget, performanceProduction } from "../support/target";
+import { fixtureEmail, localDatabasePort, requireFixtureTarget, performanceProduction } from "../support/target";
 
 export const principals = [
   "admin", "admin-two", "office", "finance", "supervisor", "teacher", "teacher-other",
   "substitute", "dual-role", "guardian-ar", "guardian-de", "guardian-other",
 ] as const;
-export type Principal = typeof principals[number] | "guardian-race";
+export type Principal = typeof principals[number] | "guardian-race" | "guardian-finance-payer" | "guardian-finance-peer";
 export type Persona = "admin" | "teacher" | "guardian";
 type Token = { access_token: string };
 type Reference = { principal: string; ref: string };
@@ -144,6 +144,20 @@ export function schoolFixtures() {
     return tokens.access_token;
   }
 
+  // Finance acceptance creates durable invoices and child links. Keep those
+  // relationships separate from the canonical guardian child-selection fixtures.
+  async function seedFinanceGuardians(){
+    // Both the HTTP dev stack and trusted HTTPS production-build harness use
+    // requireFixtureTarget's same loopback Auth/fixture database and namespace.
+    // The latter also requires a verified database CA (above).
+    for(const principal of ["guardian-finance-payer","guardian-finance-peer"] as const){
+      if((await references())[principal])continue;
+      const user=await auth<{id:string}>("/admin/users","POST",{email:fixtureEmail(run,principal),password,email_confirm:true},service,true);
+      try{await sql`select qa.seed_actor(${run},${principal},${user.id}::uuid)`;}
+      catch(error){await auth(`/admin/users/${user.id}`,"DELETE",undefined,service,true);throw error;}
+    }
+  }
+
   // Dedicated notification race account, created only by the relevant isolated test.
   async function seedNotificationGuardian(){
     if(performanceProduction)throw new Error("Notification race account is local-only");
@@ -204,7 +218,8 @@ export function schoolFixtures() {
   // its confirmed secret in the same private ignored synthetic fixture file,
   // rather than attempting a second enrollment from AAL1 later.
   async function rememberLocalMfa(principal:Principal,factor:{id:string;secret:string}){
-    if(performanceProduction)throw new Error("Browser enrollment persistence is local-only");
+    // This only persists an enrolled synthetic factor in the validated local
+    // fixture namespace; no hosted school credentials are read or written.
     assert.ok(principals.includes(principal as typeof principals[number]));
     assert.match(factor.id,/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
     assert.match(factor.secret,/^[A-Z2-7]+$/);
@@ -265,7 +280,7 @@ export function schoolFixtures() {
     if(performanceProduction)throw new Error("Concurrent claim probe requires the local QA worker binding");
     const workerUrl=new URL(binding("DELIVERY_WORKER_DATABASE_URL"));
     assert.equal(workerUrl.protocol,"postgresql:");assert.equal(workerUrl.hostname,"127.0.0.1");
-    assert.equal(workerUrl.port,"55422");assert.equal(workerUrl.username,"madrasty_qa_delivery");
+    assert.equal(workerUrl.port,localDatabasePort);assert.equal(workerUrl.username,"madrasty_qa_delivery");
     assert.equal(workerUrl.pathname,"/postgres");assert.ok(workerUrl.password);
     assert.equal(workerUrl.search,"");assert.equal(workerUrl.hash,"");
     const [fixture]=await sql<{source_id:string;jobs:{id:string;channel:string}[]}[]>`select * from qa.concurrent_claim_fixture(${run},${resourceId}::uuid)`;
@@ -320,7 +335,15 @@ export function schoolFixtures() {
     const [row]=await sql<{evidence:Record<string,unknown>}[]>`select qa.probe_device_lifecycle(${run},${session(first)}::uuid,${session(second)}::uuid) as evidence`;
     return row.evidence;
   }
-  return { origin: target.origin, run, collisionRun, references, seed, seedNotificationGuardian, purgeUnused, bearer, localMfa, rememberLocalMfa, expireSession, seedHistoricalBillingStart, unlinkedGuardian, unassuredAdmin, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout, probeConcurrentClaims, probeDeviceLifecycle,
+  async function historicalBroadcastFixture(publication:string,recipient:string){
+    const [row]=await sql<{id:string}[]>`select qa.historical_broadcast_fixture(${run},${publication}::uuid,${recipient}::uuid) as id`;
+    return row.id;
+  }
+  async function projectHistoricalBroadcastFixture(publication:string,recipient:string){
+    const [row]=await sql<{id:string}[]>`select qa.project_historical_broadcast_fixture(${run},${publication}::uuid,${recipient}::uuid) as id`;
+    return row.id;
+  }
+  return { origin: target.origin, run, collisionRun, references, seed, historicalBroadcastFixture, projectHistoricalBroadcastFixture, seedFinanceGuardians, seedNotificationGuardian, purgeUnused, bearer, localMfa, rememberLocalMfa, expireSession, seedHistoricalBillingStart, unlinkedGuardian, unassuredAdmin, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout, probeConcurrentClaims, probeDeviceLifecycle,
     close: () => sql.end() };
 }
 

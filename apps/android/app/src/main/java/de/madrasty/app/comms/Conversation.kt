@@ -312,7 +312,7 @@ private fun MessageTimeline(
     updateArchive:(Boolean)->Unit,reply:(JSONObject)->Unit,
 ){
     val id=thread.getString("id")
-    val path="/threads/$id/messages?limit=30"+if(term.isEmpty())"" else "&q=${Uri.encode(term)}"
+    val path="/threads/$id/messages?limit=30&timeline=true"+if(term.isEmpty())"" else "&q=${Uri.encode(term)}"
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     val coroutine=rememberCoroutineScope()
     val denied by rememberUpdatedState(deny)
@@ -351,17 +351,18 @@ private fun MessageTimeline(
             if(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)){
                 try{
                     val page=model.chatPage(path)
-                    val newest=page.data.firstOrNull()?.getString("sequence")?.toLong()
-                    val oldest=page.data.lastOrNull()?.getString("sequence")?.toLong()
+                    val newest=page.data.maxOfOrNull { it.getString("sequence").toLong() }
+                    var readVisible=page.data.filterNot { it.optBoolean("broadcastHistorical") }.maxOfOrNull { it.getString("sequence").toLong() }
                     val previous=highest
-                    if(term.isEmpty()&&previous!=null&&oldest!=null&&newest!=null&&oldest>previous+1){
+                    if(term.isEmpty()&&previous!=null&&newest!=null&&newest>previous){
                         var after:Long=previous
                         while(after<newest){
-                            val gap=model.chatPage("/threads/$id/messages?limit=100&after=$after")
+                            val gap=model.chatPage("/threads/$id/messages?limit=100&timeline=true&after=$after")
                             val last=gap.data.lastOrNull()?.getString("sequence")?.toLong()?:break
                             if(last<=after)break
                             records=mergeChat(records.orEmpty(),gap.data)
                             recognizeLatest(gap.data)
+                            readVisible=maxOf(readVisible?:0L,last)
                             after=last
                         }
                     }
@@ -370,8 +371,9 @@ private fun MessageTimeline(
                     recognizeLatest(page.data)
                     if(!expanded)before=page.nextCursor
                     needsRetry=false
-                    if(term.isEmpty()&&newest!=null&&newest>read){
-                        val result=model.chatCommand("/threads/$id/state",JSONObject().put("readThroughSeq",newest.toString()),"PATCH")
+                    val through=readVisible
+                    if(term.isEmpty()&&through!=null&&through>read){
+                        val result=model.chatCommand("/threads/$id/state",JSONObject().put("readThroughSeq",through.toString()),"PATCH")
                         read=result.getString("readThroughSeq").toLong()
                         archiveChanged(result.getBoolean("archived"))
                     }
@@ -407,7 +409,7 @@ private fun MessageTimeline(
     val dateLocale=LocalConfiguration.current.locales[0]
     val zone=ZoneId.systemDefault()
     var previousDay:java.time.LocalDate?=null
-    for(message in rows){
+    for(message in rows.sortedBy { it.getString("createdAt") }){
         val day=Instant.parse(message.getString("createdAt")).atZone(zone).toLocalDate()
         if(day!=previousDay){
             Text(day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(dateLocale)),modifier=Modifier.fillMaxWidth().padding(vertical=8.dp),textAlign=androidx.compose.ui.text.style.TextAlign.Center,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -421,10 +423,8 @@ private fun MessageTimeline(
                         val quoted=target.getString("id")
                         if(records.orEmpty().none{it.getString("id")==quoted}){
                             val seq=target.getString("sequence").toLong()
-                            if(seq<Long.MAX_VALUE){
-                                val page=model.chatPage("/threads/$id/messages?limit=20&before=${seq+1}")
-                                records=mergeChat(records.orEmpty(),page.data)
-                            }
+                            val page=model.chatPage("/threads/$id/messages?limit=20&timeline=true&at=$seq")
+                            records=mergeChat(records.orEmpty(),page.data)
                         }
                         focus=quoted
                     }catch(error:CancellationException){throw error}
@@ -458,12 +458,14 @@ internal fun ChatMessageItem(
                 (quote.string("preview")?.let{" · "+isolate(it)}?:""))
         }
     }
+    message.string("broadcastTitle")?.let{Text(isolate(it),style=MaterialTheme.typography.titleSmall)}
     message.string("body")?.let{body->
         Text(isolate(body),modifier=Modifier.then(if(message.optBoolean("replyable")&&thread.optBoolean("canReply"))Modifier.pointerInput(message.getString("id")){
             var dx=0f
             detectHorizontalDragGestures(onDragStart={dx=0f},onDragEnd={if(kotlin.math.abs(dx)>=64.dp.toPx())reply(message)},onHorizontalDrag={change,amount->change.consume();dx+=amount})
         }else Modifier).combinedClickable(onClick={},onLongClick={actions=true}))
     }
+    if(message.string("broadcastId")!=null)Text(stringResource(R.string.chat_broadcast_marker),style=MaterialTheme.typography.labelSmall)
     val media=message.getJSONArray("attachments")
     val threadId=thread.getString("id")
     for(index in 0 until media.length()){

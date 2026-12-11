@@ -19,9 +19,9 @@ import { AcademicPageItems, AcademicScopeValue, offeringText,useAcademicPage } f
 const copy={
   ar:{title:"الواجبات",child:"الطفل",offering:"المادة والفصل والسنة",newWork:"إضافة واجب",edit:"تعديل الواجب",
     titleLabel:"عنوان الواجب",instructions:"التعليمات",issue:"تاريخ التكليف",due:"موعد التسليم",reference:"الدرس المرتبط",
-    noLesson:"بدون درس مرتبط",back:"رجوع للواجبات",save:"حفظ الواجب",cancel:"إلغاء",saved:"اتحفظ الواجب.",
+    noLesson:"بدون درس مرتبط",back:"العودة إلى الواجبات",save:"حفظ الواجب",cancel:"إلغاء",saved:"اتحفظ الواجب.",
     enrolled:"تاريخ الانضمام للفصل",addedLater:"اتضاف الواجب بعد انضمام الطالب للفصل",
-    score:"الدرجة من ٢٠",pending:"الدرجة لسه ما اتسجلتش",feedback:"ملاحظات التصحيح",roster:"عدد الطلاب في الكشف",
+    score:"الدرجة من ٢٠",pending:"لم تُسجَّل الدرجة بعد",feedback:"ملاحظات التصحيح",roster:"عدد الطلاب في الكشف",
     openLesson:"عرض الدرس",refresh:"تحديث",more:"عرض المزيد"},
   de:{title:"Hausaufgaben",child:"Kind",offering:"Fach, Klasse und Schuljahr",newWork:"Hausaufgabe anlegen",edit:"Hausaufgabe bearbeiten",
     titleLabel:"Titel der Hausaufgabe",instructions:"Aufgabenstellung",issue:"Aufgegeben am",due:"Fällig am",reference:"Zugeordnete Unterrichtsstunde",

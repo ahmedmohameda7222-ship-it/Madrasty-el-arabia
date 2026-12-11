@@ -195,7 +195,7 @@ export function FamilyImport({ locale, job }: { locale: Locale; job?:string }) {
 
   const rows=preview?.rows.filter(row=>filter==="all"||row.disposition===filter)??[];
   return <div className="family-workspace family-import">
-    <Link className="plain-button family-back" href={`/${locale}/school/students`}>{tr("Zurück","رجوع")}</Link>
+    <Link className="plain-button family-back" href={`/${locale}/school/students`}>{tr("Zurück","عودة")}</Link>
     <h1>{text.title}</h1>
     <p role="status">{tr("Schritt","الخطوة")} {stage}/4 · {[tr("Datei auswählen","اختيار الملف"),text.mapping,text.review,text.receipt][stage-1]}</p>
     {stage===1&&<section className="auth-card">

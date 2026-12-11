@@ -14,7 +14,7 @@ const copy={
   ar:{gallery:"اختيار صورة",camera:"تصوير",record:"سجّل صوت",stop:"إنهاء التسجيل",cancel:"إلغاء التسجيل",audio:"معاينة التسجيل",
     photo:"معاينة الصورة",upload:"تجهيز المرفق",retry:"أعد رفع المرفق",discard:"حذف المرفق من المسودة",ready:"المرفق جاهز للإرسال",
     working:"جارٍ تجهيز المرفق",unsupported:"تعذّر تجهيز الملف بهذا الحجم أو التنسيق.",permission:"اسمح بالميكروفون في إعدادات جهازك أو المتصفح.",
-    failed:"تعذّر رفع المرفق. تقدر تعيد المحاولة.",expired:"الجلسة انتهت أو صلاحية المحادثة اتغيّرت.",recording:"جارٍ التسجيل"},
+    failed:"تعذّر رفع المرفق. يمكنك إعادة المحاولة.",expired:"انتهت الجلسة أو تغيّرت صلاحية الوصول إلى المحادثة.",recording:"جارٍ التسجيل"},
   de:{gallery:"Foto auswählen",camera:"Foto aufnehmen",record:"Audio aufnehmen",stop:"Aufnahme beenden",cancel:"Aufnahme verwerfen",audio:"Aufnahme anhören",
     photo:"Fotovorschau",upload:"Anhang vorbereiten",retry:"Anhang erneut hochladen",discard:"Anhang aus Entwurf entfernen",ready:"Anhang ist sendebereit",
     working:"Anhang wird vorbereitet",unsupported:"Die Dateigröße oder das Dateiformat wird nicht unterstützt.",permission:"Erlaube den Zugriff auf das Mikrofon in den Geräte- oder Browsereinstellungen.",

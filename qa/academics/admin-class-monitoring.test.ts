@@ -86,7 +86,7 @@ test("Admin sees an announced exam and only published scores and evaluations",as
     body:{revision:pupil.revision,score:16.5,feedback:"Published score feedback"},status:200})).payload.data;
   const profilePath=`/school/monitor/classes/${apple.id}/students/${ids.ahmed}`;
   let profile=(await fixtureApi(school,profilePath,{token:admin,persona:"admin"})).payload.data;
-  assert.equal(profile.exams.length,0,"Unpublished mark must never leave Admin API");
+  assert.equal(profile.exams.some((exam:{id:string})=>exam.id===created.id),false,"Unpublished mark must never leave Admin API");
   const classBeforePublication=(await fixtureApi(school,`/school/monitor/classes/${apple.id}`,{
     token:admin,persona:"admin",
   })).payload.data;

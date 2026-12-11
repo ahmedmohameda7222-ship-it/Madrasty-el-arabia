@@ -12,17 +12,18 @@ export const messageAttachment=z.object({
   id,kind:z.enum(["photo","voice"]),contentType:z.string(),bytes:z.int().positive(),durationMs:z.int().positive().nullable(),
 });
 const quote=z.object({
-  id,sequence:sequenceSchema,authorName:z.string().nullable(),source:messageSource,preview:z.string().nullable(),
+  id,sequence:sequenceSchema,authorName:z.string().nullable(),source:messageSource,preview:z.string().nullable(),broadcastId:id.nullable().optional(),
 });
 export const chatMessage=z.object({
   id,threadId:id,sequence:sequenceSchema,source:messageSource,authorName:z.string().nullable(),body:z.string().nullable(),
   own:z.boolean(),clientMessageId:id.nullable(),createdAt:z.iso.datetime(),replyable:z.boolean(),reply:quote.nullable(),
+  broadcastId:id.nullable().optional(),broadcastTitle:z.string().nullable().optional(),broadcastHistorical:z.boolean().optional(),
   attachments:messageAttachment.array(),reactions:messageReaction.array(),counterpartRead:z.boolean().nullable(),counterpartDelivered:z.boolean().nullable().optional(),
 });
 export const chatMessagesQuery=pageQuerySchema.pick({limit:true}).extend({
-  before:sequenceSchema.optional(),after:sequenceSchema.optional(),q:z.string().trim().max(120).optional(),
+  before:sequenceSchema.optional(),after:sequenceSchema.optional(),at:sequenceSchema.optional(),timeline:z.literal("true").transform(()=>true).optional(),q:z.string().trim().max(120).optional(),
   mediaOnly:z.enum(["true","false"]).transform(value=>value==="true").optional(),
-}).refine((value)=>!(value.before&&value.after),{path:["after"],message:"error.validation"});
+}).refine((value)=>[value.before,value.after,value.at].filter(v=>v!==undefined).length<=1&&(!value.at||value.timeline),{path:["after"],message:"error.validation"});
 export const postMessageInput=z.object({
   clientMessageId:id,body:z.string().trim().min(1).max(4000).optional(),
   attachmentIds:id.array().max(4).optional(),replyToId:id.optional(),

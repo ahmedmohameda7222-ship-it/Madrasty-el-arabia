@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { setUpCalendar } from "../fixtures/calendar";
 import { schoolFixtures } from "../fixtures/school";
-import { localOrigin } from "../support/target";
+import {localOrigin, performanceProduction} from "../support/target";
 
 test.use({
   userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
@@ -20,7 +20,7 @@ test("Parent iPhone nav floats clear of the last action and keeps all tabs opera
     await school.seed();
     await setUpCalendar(school, await school.bearer("admin", "admin"));
     const token = await school.bearer("guardian-de", "guardian");
-    await context.addCookies([{ name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" }]);
+    await context.addCookies([{ name:performanceProduction?"__Host-madrasty-session":"madrasty-session", value: token, url: localOrigin, httpOnly:true,secure:performanceProduction,sameSite: "Lax" }]);
     await page.goto("/de/school/children");
     const shell = page.locator(".school-shell");
     const navigation = page.locator(".school-nav");
@@ -58,8 +58,9 @@ test("Parent iPhone nav floats clear of the last action and keeps all tabs opera
       expect(bounds.height).toBeGreaterThanOrEqual(44);
     }
 
-    await navigation.getByRole("link", { name: "Einstellungen" }).click();
-    await expect(page.getByRole("heading", { name: "Einstellungen", exact: true })).toBeVisible();
+    await expect(navigation.getByRole("link", { name: "Einstellungen", exact: true })).toHaveCount(0);
+    await page.locator(".school-header").getByRole("link", { name: "App-Einstellungen", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "App-Einstellungen", exact: true })).toBeVisible();
     await navigation.getByRole("link", { name: "Kinder" }).click();
     await expect(page).toHaveURL(/\/de\/school\/children(?:\?|$)/, { timeout: 20_000 });
     await expect(actions.last()).toBeInViewport({ timeout: 15_000 });
@@ -89,7 +90,7 @@ test("Parent iPhone integrates child scope and uses a contextual back control", 
   try {
     await school.seed();
     const token = await school.bearer("guardian-de", "guardian");
-    await context.addCookies([{ name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" }]);
+    await context.addCookies([{ name:performanceProduction?"__Host-madrasty-session":"madrasty-session", value: token, url: localOrigin, httpOnly:true,secure:performanceProduction,sameSite: "Lax" }]);
     for (const width of [320, 390, 430]) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto("/de/school/home");

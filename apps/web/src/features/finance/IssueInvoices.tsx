@@ -80,7 +80,7 @@ function InvoiceIssuer({locale,initial,preferred,mayConfigureBank,family,initial
       const response=await command("/finance/invoice-batches","POST",{previewId:preview.previewId,revision:preview.revision},invoiceBatch);
       setReceipt(response);
     }catch(problem){
-      if(problem instanceof ApiResponseError&&problem.status===409){setPlan(undefined);setRefresh(n=>n+1);setError(ar?"البيانات اتغيرت. راجع العدد الجديد واضغط إصدار مرة أخرى.":"Die Daten haben sich geändert. Prüfe die neue Anzahl und erstelle erneut.");}
+      if(problem instanceof ApiResponseError&&problem.status===409){setPlan(undefined);setRefresh(n=>n+1);setError(ar?"تغيّرت البيانات. راجع العدد الجديد ثم اختر الإصدار مرة أخرى.":"Die Daten haben sich geändert. Prüfe die neue Anzahl und erstelle erneut.");}
       else setError(timetableError(locale,problem));
     }finally{locked.current=false;setBusy(false);}
   }
@@ -93,7 +93,7 @@ function InvoiceIssuer({locale,initial,preferred,mayConfigureBank,family,initial
     <Link className="plain-button" href={invoiceReturn}>{ar?"تم":"Fertig"}</Link>
   </div>;
   return <div className="auth-form">
-    <Link className="plain-button" href={invoiceReturn}>{ar?"رجوع للفواتير":"Zurück zu Rechnungen"}</Link>
+    <Link className="plain-button" href={invoiceReturn}>{ar?"العودة إلى الفواتير":"Zurück zu Rechnungen"}</Link>
     <form className="auth-form" noValidate onSubmit={issue}>
       <fieldset className="auth-form" disabled={busy||!!fixing}>
         <label>{ar?"نوع الفاتورة":"Rechnungsart"}<select value={kind} onChange={e=>{invalidate();const next=e.target.value as typeof kind;setKind(next);if(next!=="monthly")setScope("student");}}>

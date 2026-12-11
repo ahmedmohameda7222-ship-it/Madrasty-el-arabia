@@ -14,7 +14,7 @@
     <string name="directory_title">دليل التواصل</string>
     <string name="directory_query">الاسم أو الوظيفة</string>
     <string name="directory_all">الكل</string>
-    <string name="directory_empty">ما فيش جهات اتصال مطابقة.</string>
+    <string name="directory_empty">لا توجد جهات اتصال مطابقة.</string>
     <string name="directory_mail">إرسال بريد لجهة العمل</string>
     <string name="directory_call">اتصال بهاتف العمل</string>
     <string name="directory_external_unavailable">فتح التطبيق المناسب غير متاح على الجهاز.</string>

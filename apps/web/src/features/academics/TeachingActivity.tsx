@@ -21,7 +21,7 @@ const copy={
   ar:{title:"الشرح والأنشطة",teaching:"سجل الشرح",activity:"الأنشطة والتقييم",child:"الطفل",context:"المادة والفصل والسنة",
     newLog:"تسجيل شرح",addActivity:"إضافة نشاط",date:"التاريخ الفعلي",notes:"محتوى الشرح الفعلي",teacher:"تكليف المدرس",
     plan:"خطة الدرس",planDate:"التاريخ المخطّط",planned:"الخطة الحالية",published:"النسخة المنشورة",none:"بدون درس مرتبط",
-    edit:"تعديل",save:"حفظ",cancel:"إلغاء",back:"رجوع",name:"اسم النشاط",maximum:"الدرجة القصوى",score:"الدرجة",
+    edit:"تعديل",save:"حفظ",cancel:"إلغاء",back:"عودة",name:"اسم النشاط",maximum:"الدرجة القصوى",score:"الدرجة",
     pending:"الدرجة غير مسجلة",correction:"سبب تصحيح الدرجة المعروضة للأسرة",history:"التصحيحات السابقة",
     more:"عرض المزيد",saved:"اتحفظت التغييرات.",token:"اختر التكليف المناسب",refresh:"تحديث",classRoster:"كشف درجات النشاط"},
   de:{title:"Unterricht und Aktivitäten",teaching:"Unterrichtsdokumentation",activity:"Bewertete Aktivitäten",child:"Kind",context:"Fach, Klasse und Schuljahr",

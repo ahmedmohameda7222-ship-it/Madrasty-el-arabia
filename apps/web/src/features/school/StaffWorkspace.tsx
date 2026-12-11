@@ -1,19 +1,20 @@
 "use client";
-import {useEffect,useMemo,useState,type FormEvent} from "react";
+import {useEffect,useState,type FormEvent} from "react";
 import Link from "next/link";
-import {staffSchema,type StaffProfile,type Locale} from "@madrasty/contracts";
+import {adminMembershipResult,staffMembershipSchema,staffSchema,type StaffProfile,type Locale} from "@madrasty/contracts";
 import {requestApi,ApiResponseError} from "@/api/client";
 import {useAdminCommand} from "@/api/commands";
 import {dictionary,localizedError} from "@/i18n";
+import {ExistingAdminAccount} from "./ExistingAdminAccount";
 import {DirectStaffForm} from "./DirectStaffForm";
 import css from "./StaffWorkspace.module.css";
 
 const list=staffSchema.array();
 const labels={
- ar:{heading:"المدرسون والإدارة",teacher:"مدرس",admin:"Admin",teachers:"المدرسون",admins:"الإدارة",all:"إجمالي الفريق",
- search:"ابحث عن مدرس أو إداري",addTeacher:"إضافة مدرس",addAdmin:"إضافة Admin",list:"أعضاء الفريق",
+ ar:{heading:"المعلمون والإدارة",teacher:"مدرس",admin:"الإدارة",teachers:"المدرسون",admins:"الإدارة",all:"إجمالي الفريق",
+ search:"ابحث عن مدرس أو إداري",addTeacher:"إضافة مدرس",addAdmin:"إضافة مسؤول إداري",list:"أعضاء الفريق",
  details:"بيانات العضو",edit:"تعديل البيانات",save:"حفظ التعديلات",cancel:"إلغاء",
- name:"الاسم",email:"البريد الإلكتروني",phone:"التليفون",activeFrom:"تاريخ بدء العمل",activeUntil:"تاريخ نهاية العمل",
+ name:"الاسم",email:"البريد الإلكتروني",phone:"الهاتف",activeFrom:"تاريخ بدء العمل",activeUntil:"تاريخ نهاية العمل",
  classLink:"فتح الفصول والتكليفات",noResults:"لا توجد نتائج مطابقة",notLinked:"الحساب غير مربوط",
  inactive:"غير نشط",active:"نشط",saved:"تم حفظ التعديلات",more:"عرض المزيد"},
  de:{heading:"Lehrkräfte und Verwaltung",teacher:"Lehrkraft",admin:"Admin",teachers:"Lehrkräfte",admins:"Admins",all:"Team",
@@ -23,23 +24,66 @@ const labels={
  classLink:"Klassen und Zuordnungen öffnen",noResults:"Keine passenden Personen",notLinked:"Konto nicht verknüpft",
  inactive:"Inaktiv",active:"Aktiv",saved:"Änderungen gespeichert",more:"Weitere anzeigen"},
 } as const;
+const lifecycleLabels={
+ ar:{root:"مدير المدرسة الرئيسي",guardian:"ولي الأمر",adminOff:"إلغاء دور الإدارة",adminOn:"إعادة تفعيل دور الإدارة",
+  deactivate:"تعطيل الحساب",reactivate:"إعادة تفعيل الحساب",delete:"حذف الحساب",deleted:"محذوف",pending:"بانتظار التفعيل",
+  confirm:"تأكيد",updated:"تم تحديث الحساب",security:"إعادة التحقق بخطوتين",
+  deleteDetail:"سيُمنع تسجيل الدخول إلى هذا الحساب بصورة دائمة. ستُحتفظ بالسجلات المدرسية."},
+ de:{root:"Hauptadmin",guardian:"Elternteil",adminOff:"Admin deaktivieren",adminOn:"Admin reaktivieren",
+  deactivate:"Konto deaktivieren",reactivate:"Konto reaktivieren",delete:"Konto löschen",deleted:"Gelöscht",pending:"Aktivierung ausstehend",
+  confirm:"Bestätigen",updated:"Konto aktualisiert",security:"Zweiten Faktor erneut bestätigen",
+  deleteDetail:"Die Anmeldung für dieses Konto wird dauerhaft gesperrt. Schulunterlagen bleiben erhalten."},
+} as const;
+type Action="adminOff"|"adminOn"|"deactivate"|"reactivate"|"delete";
 function err(locale:Locale,error:unknown){return error instanceof ApiResponseError?localizedError(locale,error.messageKey):dictionary(locale)["error.unavailable"];}
 const initials=(name:string)=>name.split(/\s+/).filter(Boolean).slice(0,2).map(part=>part[0]).join("").toUpperCase();
 export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateAdmin:boolean}){
- const t=labels[locale],cmd=useAdminCommand();
+ const t=labels[locale], life=lifecycleLabels[locale], cmd=useAdminCommand();
+ const [pendingAction,setPendingAction]=useState<{kind:Action;accountId:string;revision:number}>();
+ const [safeLink,setSafeLink]=useState(false);
  const [people,setPeople]=useState<StaffProfile[]>([]),[query,setQuery]=useState(""),[selected,setSelected]=useState<string|null>(null);
  const [cursor,setCursor]=useState<string|undefined>(),[reload,setReload]=useState(0);
- const [newRole,setNewRole]=useState<"teacher"|"admin"|null>(null),[editing,setEditing]=useState(false);
+ const [newRole,setNewRole]=useState<"teacher"|"admin"|"choose"|"existing"|null>(null),[editing,setEditing]=useState(false);
  const [busy,setBusy]=useState(false),[problem,setProblem]=useState(""),[feedback,setFeedback]=useState("");
  useEffect(()=>{
   const ctrl=new AbortController();
-  requestApi("/school/staff?limit=100",list,{signal:ctrl.signal})
-   .then(({data,meta})=>{setPeople(data);setCursor(meta?.nextCursor);setSelected(current=>current??data[0]?.id??null);})
+  requestApi(`/school/staff?${new URLSearchParams({limit:"50",query:query.trim()})}`,list,{signal:ctrl.signal})
+   .then(({data,meta})=>{if(ctrl.signal.aborted)return;setPeople(data);setCursor(meta?.nextCursor);setSelected(current=>data.some(person=>person.id===current)?current:data[0]?.id??null);})
    .catch(e=>{if(!ctrl.signal.aborted)setProblem(err(locale,e));});
   return()=>ctrl.abort();
- },[reload]);
- const visible=useMemo(()=>people.filter(person=>person.displayName.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())||person.workEmail?.toLowerCase().includes(query.trim().toLowerCase())),[people,query]);
+ },[query,reload,locale]);
  const chosen=people.find(person=>person.id===selected);
+ const action=pendingAction&&chosen?.accountId===pendingAction.accountId&&chosen.membership?.revision===pendingAction.revision&&chosen.membership.canManage?pendingAction.kind:undefined;
+ function setAction(kind:Action|undefined){
+  if(!kind){setPendingAction(undefined);return;}
+  if(chosen?.accountId&&chosen.membership?.canManage)setPendingAction({kind,accountId:chosen.accountId,revision:chosen.membership.revision});
+ }
+ const roles=(person:StaffProfile)=>{
+  const membership=person.membership;
+  if(!membership)return person.accountId? t.inactive : person.role==="teacher"?t.teacher:t.admin;
+  return membership.personas.map(role=>role==="admin"?(membership.isRoot?life.root:t.admin):role==="teacher"?t.teacher:life.guardian).join(" · ") || t.inactive;
+ };
+ const status=(person:StaffProfile)=>person.membership?.status==="deleted"?life.deleted:
+  person.membership?.status==="pending"?life.pending:person.disabled||person.membership?.status==="disabled"||person.membership?.personas.length===0?t.inactive:t.active;
+ async function changeAccount(){
+  if(!pendingAction||!action||busy)return;
+  const {accountId,revision}=pendingAction;
+  setBusy(true);setProblem("");setFeedback("");setSafeLink(false);
+  try{
+   if(action==="adminOff"||action==="adminOn"){
+    await cmd(`/staff/${accountId}/admin-membership`,"PATCH",{revision,enabled:action==="adminOn"},adminMembershipResult);
+   }else{
+    await cmd(`/staff/${accountId}/account-lifecycle`,"POST",{revision,action},staffMembershipSchema);
+   }
+   setAction(undefined);setFeedback(life.updated);setReload(n=>n+1);
+  }catch(error){
+   if(error instanceof ApiResponseError){
+    if(error.code==="stale_revision"){setAction(undefined);setReload(n=>n+1);}
+    if(error.status===403)setSafeLink(true);
+   }
+   setProblem(err(locale,error));
+  }finally{setBusy(false);}
+ }
  const onSave=(event:FormEvent<HTMLFormElement>)=>{
   event.preventDefault();if(!chosen)return;
   const form=new FormData(event.currentTarget);
@@ -58,38 +102,46 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
     <h1 className={css.title}>{t.heading}</h1>
     <div className={css.actions}>
       <button className={css.primary} onClick={()=>{setNewRole("teacher");setEditing(false);}}>{t.addTeacher}</button>
-      {canCreateAdmin&&<button className={css.secondary} onClick={()=>{setNewRole("admin");setEditing(false);}}>{t.addAdmin}</button>}
+      {canCreateAdmin&&<button className={css.secondary} onClick={()=>{setNewRole("choose");setEditing(false);}}>{t.addAdmin}</button>}
     </div>
   </div>
   <div className={css.toolbar}>
     <div className={css.counts}>
-      <span className={css.counter}><strong>{people.filter(x=>x.role==="teacher").length}</strong>{t.teachers}</span>
-      <span className={css.counter}><strong>{people.filter(x=>x.role==="admin").length}</strong>{t.admins}</span>
+      <span className={css.counter}><strong>{people.filter(x=>x.membership?x.membership.personas.includes("teacher"):x.role==="teacher").length}</strong>{t.teachers}</span>
+      <span className={css.counter}><strong>{people.filter(x=>x.membership?.personas.includes("admin")).length}</strong>{t.admins}</span>
       <span className={css.counter}><strong>{people.length}</strong>{t.all}</span>
     </div>
   </div>
-  {newRole&&<DirectStaffForm locale={locale} role={newRole} canCreateAdmin={canCreateAdmin}
+  {newRole==="choose"&&<div className={css.actions}>
+    <button type="button" className={css.secondary} onClick={()=>setNewRole("existing")}>{locale==="ar"?"حساب موجود":"Bestehendes Konto"}</button>
+    <button type="button" className={css.secondary} onClick={()=>setNewRole("admin")}>{locale==="ar"?"إنشاء حساب جديد":"Neues Konto erstellen"}</button>
+    <button type="button" className={css.secondary} onClick={()=>setNewRole(null)}>{t.cancel}</button>
+  </div>}
+  {newRole==="existing"&&<ExistingAdminAccount locale={locale} cancel={()=>setNewRole(null)} saved={()=>{
+    setNewRole(null);setReload(value=>value+1);setFeedback(locale==="ar"?"تم منح دور الإدارة":"Admin-Rolle gespeichert");
+  }}/>}
+  {(newRole==="teacher"||newRole==="admin")&&<DirectStaffForm locale={locale} role={newRole} canCreateAdmin={canCreateAdmin}
     saved={()=>{setNewRole(null);setReload(value=>value+1);}} cancel={()=>setNewRole(null)}/>}
   <div className={css.grid}>
     <section className={css.card}>
       <div className={css.cardHeader}><h2 className={css.cardTitle}>{t.list}</h2></div>
       <label className={css.field}>{t.search}
-        <input className={css.input} value={query} onChange={e=>setQuery(e.target.value)} type="search" aria-label={t.search}/>
+        <input className={css.input} value={query} onChange={e=>{setAction(undefined);setEditing(false);setQuery(e.target.value.slice(0,120));}} type="search" aria-label={t.search}/>
       </label>
-      <ul className={css.list}>{visible.map(person=><li key={person.id}>
+      <ul className={css.list}>{people.map(person=><li key={person.id}>
         <button type="button" className={css.person} aria-pressed={selected===person.id}
-          onClick={()=>{setSelected(person.id);setEditing(false);setFeedback("");}}>
+          onClick={()=>{setSelected(person.id);setEditing(false);setAction(undefined);setFeedback("");setProblem("");setSafeLink(false);}}>
           <span className={css.avatar} aria-hidden="true">{initials(person.displayName)}</span>
           <span className={css.personInfo}>
             <bdi className={css.personName}>{person.displayName}</bdi>
-            <span className={css.personMeta}>{person.workEmail??(person.accountId?"":t.notLinked)}</span>
+            <span className={css.personMeta}>{person.workEmail??person.membership?.email??(person.accountId?"":t.notLinked)}</span>
           </span>
-          <span className={css.role}>{person.role==="teacher"?t.teacher:t.admin}</span>
+          <span className={css.role}>{roles(person)}</span>
         </button>
       </li>)}</ul>
-      {visible.length===0&&<p className={css.empty}>{t.noResults}</p>}
+      {people.length===0&&<p className={css.empty}>{t.noResults}</p>}
       {cursor&&<button type="button" className={css.secondary} onClick={()=>{
-        void requestApi(`/school/staff?limit=100&cursor=${cursor}`,list).then(({data,meta})=>{
+        void requestApi(`/school/staff?${new URLSearchParams({limit:"50",query:query.trim(),cursor})}`,list).then(({data,meta})=>{
           setPeople(current=>[...current,...data]);setCursor(meta?.nextCursor);
         }).catch(e=>setProblem(err(locale,e)));
       }}>{t.more}</button>}
@@ -99,7 +151,7 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
       {chosen&&<div className={css.stack}>
         <div className={css.actions}><span className={css.avatar}>{initials(chosen.displayName)}</span>
           <div className={css.personInfo}><strong><bdi>{chosen.displayName}</bdi></strong>
-            <span className={css.smallLabel}>{chosen.role==="teacher"?t.teacher:t.admin} · {chosen.disabled?t.inactive:t.active}</span>
+            <span className={css.smallLabel}>{roles(chosen)} · {status(chosen)}</span>
           </div></div>
         {editing?<form className={css.stack} onSubmit={onSave}>
           <label className={css.field}>{t.name}<input name="name" className={css.input} defaultValue={chosen.displayName} required maxLength={200}/></label>
@@ -110,16 +162,34 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
             <button type="button" className={css.secondary} onClick={()=>setEditing(false)}>{t.cancel}</button>
           </div>
         </form>:<>
-          {chosen.workEmail&&<p className={css.muted}><bdi>{chosen.workEmail}</bdi></p>}
+          {(chosen.workEmail||chosen.membership?.email)&&<p className={css.muted}><bdi>{chosen.workEmail??chosen.membership?.email}</bdi></p>}
           {chosen.workPhone&&<p className={css.muted}><bdi>{chosen.workPhone}</bdi></p>}
           <p className={css.muted}>{t.activeFrom}: <bdi>{chosen.activeFrom}</bdi></p>
           {chosen.activeUntil&&<p className={css.muted}>{t.activeUntil}: <bdi>{chosen.activeUntil}</bdi></p>}
-          {(chosen.role==="teacher"||canCreateAdmin)&&<button type="button" className={css.secondary} onClick={()=>setEditing(true)}>{t.edit}</button>}
+          {(chosen.membership?.status!=="deleted"&&(chosen.membership?.wasAdmin?canCreateAdmin:chosen.role==="teacher"||canCreateAdmin))&&<button type="button" className={css.secondary} onClick={()=>setEditing(true)}>{t.edit}</button>}
           {chosen.role==="teacher"&&<Link className={css.smallButton} href={`/${locale}/school/more/classes`}>{t.classLink}</Link>}
+          {chosen.membership?.canManage&&chosen.membership.status!=="deleted"&&!action&&<div className={css.actions}>
+            {canCreateAdmin&&chosen.membership.status==="active"&&chosen.membership.wasAdmin&&(()=>{
+              const next=chosen.membership.personas.includes("admin")?"adminOff":"adminOn";
+              return <button type="button" className={css.secondary} onClick={()=>setAction(next)}>{life[next]}</button>;
+            })()}
+            {chosen.membership.status==="active"&&<button type="button" className={css.secondary} onClick={()=>setAction("deactivate")}>{life.deactivate}</button>}
+            {chosen.membership.canReactivate&&<button type="button" className={css.secondary} onClick={()=>setAction("reactivate")}>{life.reactivate}</button>}
+            <button type="button" className={css.secondary} onClick={()=>setAction("delete")}>{life.delete}</button>
+          </div>}
+          {action&&<section aria-label={life[action]}>
+            <p>{life[action]} · <bdi>{chosen.displayName}</bdi></p>
+            {action==="delete"&&<p>{life.deleteDetail}</p>}
+            <div className={css.actions}>
+              <button type="button" className={css.primary} disabled={busy} onClick={()=>void changeAccount()}>{life.confirm}</button>
+              <button type="button" className={css.secondary} disabled={busy} onClick={()=>setAction(undefined)}>{t.cancel}</button>
+            </div>
+          </section>}
         </>}
       </div>}
       {feedback&&<p className={css.success} role="status">{feedback}</p>}
       {problem&&<p className={css.error} role="alert">{problem}</p>}
+      {safeLink&&<Link className={css.smallButton} href={`/${locale}/account/security?returnTo=${encodeURIComponent(`/${locale}/school/more/assignments`)}`}>{life.security}</Link>}
     </aside>
   </div>
  </main>;

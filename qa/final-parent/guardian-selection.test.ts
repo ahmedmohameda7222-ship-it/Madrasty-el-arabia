@@ -17,3 +17,7 @@ test("switching a scoped child preserves date/filter context but discards the pr
  assert.equal(guardianSelectionLocation("/de/school/more/invoices?child=a","b"),undefined);
  assert.equal(guardianSelectionLocation("https://outside.invalid/de/school/more/homework","b"),undefined);
 });
+
+test("children root writes the chosen child through the common location mapper", () => {
+  assert.equal(guardianSelectionLocation("/de/school/children?child=a#summary", "b"), "/de/school/children?child=b#summary");
+});

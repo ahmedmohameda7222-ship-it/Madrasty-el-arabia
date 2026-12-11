@@ -16,9 +16,9 @@ export const receiptCopy={
     allocate:"تخصيص دفعة",amount:"مبلغ التخصيص",current:"الرصيد قبل",after:"الرصيد بعد",remove:"حذف",due:"الاستحقاق",
     reason:"السبب",unapply:"إلغاء تخصيص",void_receipt:"إلغاء الإيصال",reverseHint:"الإلغاء المحاسبي ما بيرجعش فلوس للبنك.",
     correction:"تم تصحيح التخصيص",recorded:"تم تسجيل الإيصال",allocateEvent:"تم تخصيص السداد",reversed:"تم فك التخصيص",
-    refund:"تم تسجيل رد مبلغ",voidEvent:"تم إلغاء الإيصال",history:"سجل العمليات",open:"فتح الإيصال",use:"اختيار الفاتورة",back:"رجوع",
-    exact:"هيتخصص المبلغ فورًا لو لسه مساوي للرصيد المستحق على الفاتورة وقت الحفظ.",unmatched:"هيتسجل المبلغ ويحتاج مطابقة يدوية.",
-    stale:"الإيصال أو الفاتورة اتغيّروا. حدّث البيانات وراجعها من جديد.",corrected:"تم تصحيح الإيصال",
+    refund:"تم تسجيل رد مبلغ",voidEvent:"تم إلغاء الإيصال",history:"سجل العمليات",open:"فتح الإيصال",use:"اختيار الفاتورة",back:"عودة",
+    exact:"سيُخصَّص المبلغ فورًا إذا ظل مساويًا للرصيد المستحق على الفاتورة وقت الحفظ.",unmatched:"هيتسجل المبلغ ويحتاج مطابقة يدوية.",
+    stale:"تغيّر الإيصال أو الفاتورة. حدّث البيانات وراجعها من جديد.",corrected:"تم تصحيح الإيصال",
   },
   de:{
     title:"Belege",record:"Zahlung erfassen",queue:"Zahlungen abgleichen",needs_matching:"Abgleich erforderlich",allocated:"Vollständig zugeordnet",voided:"Buchhalterisch storniert",

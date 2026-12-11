@@ -16,7 +16,7 @@ import { Icon } from "@/ui/Icon";
 const words = {
   ar: { title:"رسالة جديدة", query:"ابحث عن شخص", mine:"جهات اتصالي", all:"كل الأشخاص", teacher:"المدرسون",
     ownTeachers:"مدرسو أبنائي", admin:"إدارة المدرسة", guardian:"أولياء الأمور", more:"عرض المزيد",
-    empty:"لا توجد جهات اتصال مطابقة.", back:"رجوع للأشخاص", unavailable:"جهة الاتصال غير متاحة.",
+    empty:"لا توجد جهات اتصال مطابقة.", back:"العودة إلى الأشخاص", unavailable:"جهة الاتصال غير متاحة.",
     mail:"بريد العمل", call:"هاتف العمل", start:"اكتب رسالة", send:"إرسال", media:"إضافة مرفق" },
   de: { title:"Neue Nachricht", query:"Person suchen", mine:"Meine Kontakte", all:"Alle Personen", teacher:"Lehrkräfte",
     ownTeachers:"Lehrkräfte meiner Kinder", admin:"Schulverwaltung", guardian:"Eltern", more:"Weitere anzeigen",

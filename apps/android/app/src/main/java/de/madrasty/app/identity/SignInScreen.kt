@@ -50,6 +50,8 @@ import de.madrasty.app.ui.InterfaceLanguageWorkspace
 import de.madrasty.app.navigation.PendingSchoolResource
 import de.madrasty.app.navigation.SchoolResourceLink
 import de.madrasty.app.ui.Persona
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -59,7 +61,7 @@ import org.json.JSONArray
 import de.madrasty.app.api.decodeData
 import de.madrasty.app.comms.detachAndroidPush
 
-private data class TeacherNavigationContext(val tab: de.madrasty.app.ui.SchoolTab,val attendanceClass:String?,val attendanceDate:String?,val workDate:String)
+private data class RoleNavigationContext(val tab: de.madrasty.app.ui.SchoolTab,val attendanceClass:String?,val attendanceDate:String?,val workDate:String,val child:String?)
 class IdentityViewModel(application: Application) : AndroidViewModel(application) {
     private val attendanceDrafts = AttendanceDraftStore(application)
     private val repository = AuthRepository(application,attendanceDrafts)
@@ -142,27 +144,67 @@ class IdentityViewModel(application: Application) : AndroidViewModel(application
         passwordChanged=false
     }
 
-    private var teacherResume: Pair<de.madrasty.app.ui.SchoolPartition, TeacherNavigationContext>? = null
+    var switchingPersona by mutableStateOf<Persona?>(null)
+        private set
+
+    fun dismissRoleSwitchFailure() {
+        if (failure == R.string.nav_role_switch_failed) failure = null
+    }
+
+    private val roleNavigation = mutableMapOf<de.madrasty.app.ui.SchoolPartition, RoleNavigationContext>()
     internal fun switchWorkspace(persona: Persona, navigation: SchoolNavigation) {
-        val actor=session?.actor ?: return
-        if(actor.persona==Persona.Teacher) teacherResume=actor to TeacherNavigationContext(navigation.tab,navigation.attendanceClass,navigation.attendanceDate,navigation.workDate)
+        val actor = session?.actor ?: return
+        if (pending) return
+        roleNavigation.keys.removeAll { it.accountId != actor.accountId || it.sessionId != actor.sessionId }
+        roleNavigation[actor] = RoleNavigationContext(navigation.tab, navigation.attendanceClass, navigation.attendanceDate, navigation.workDate, navigation.child)
+        switchingPersona = persona
         switch(persona)
     }
-    internal fun restoredNavigation(): SchoolNavigation {
-        val next=SchoolNavigation()
-        val actor=session?.actor ?: return next
-        val saved=teacherResume
-        if(actor.persona==Persona.Teacher && saved?.first==actor){
-            next.tab=saved.second.tab;next.attendanceClass=saved.second.attendanceClass;next.attendanceDate=saved.second.attendanceDate;next.workDate=saved.second.workDate
-            teacherResume=null
-        }
-        return next
+
+    internal fun restoredNavigation(): SchoolNavigation = SchoolNavigation().apply {
+        val saved = roleNavigation[session?.actor] ?: return@apply
+        tab = saved.tab
+        attendanceClass = saved.attendanceClass
+        attendanceDate = saved.attendanceDate
+        workDate = saved.workDate
+        child = saved.child
     }
-    fun switch(persona: Persona) = run(R.string.auth_unavailable) {
-        clearSecurity()
-        val next=repository.switchPersona(persona)
-        detachAndroidPush(getApplication<Application>())
-        session=next
+
+    private var refreshingSession = false
+    fun refreshSessionOnResume() {
+        val previous = session ?: return
+        if (previous.offlineOnly) {
+            reconnectAttendance()
+            return
+        }
+        if (refreshingSession || pending) return
+        refreshingSession = true
+        viewModelScope.launch {
+            try {
+                val confirmed = repository.refreshSchoolSession()
+                if (session?.actor == previous.actor && !pending) {
+                    if (confirmed?.actor != previous.actor) detachAndroidPush(getApplication<Application>())
+                    session = confirmed
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // Keep the current session on a network or server failure.
+            } finally {
+                refreshingSession = false
+            }
+        }
+    }
+
+    fun switch(persona: Persona) = run(if (switchingPersona == null) R.string.auth_unavailable else R.string.nav_role_switch_failed) {
+        try {
+            val next = repository.switchPersona(persona)
+            clearSecurity()
+            detachAndroidPush(getApplication<Application>())
+            session = next
+        } finally {
+            switchingPersona = null
+        }
     }
 
     var verifiedFactor by mutableStateOf<String?>(null)
@@ -299,6 +341,7 @@ class IdentityViewModel(application: Application) : AndroidViewModel(application
     fun signOut(all: Boolean) {
         clearSecurity()
         session = null
+        roleNavigation.clear()
         attendanceResume = null
         pendingPushNotice = null
         preference = null
@@ -336,6 +379,7 @@ fun IdentityScreen(model: IdentityViewModel, callback: Uri?, consumed: () -> Uni
         InterfaceLanguageWorkspace { InvitationLanding(model, invite, consumed) }
         return
     }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.refreshSessionOnResume() }
     val session = model.session
     val navigation = remember(session?.actor) { model.restoredNavigation() }
     val pendingNotice=model.pendingPushNotice
@@ -379,44 +423,4 @@ private fun SignInScreen(model: IdentityViewModel) {
         ) { Text(stringResource(if (model.pending) R.string.loading else R.string.sign_in)) }
         RecoveryLink()
     }
-}
-
-@Composable
-internal fun AccountActions(model: IdentityViewModel, session: SchoolSession) {
-    var revoke by remember { mutableStateOf<Boolean?>(null) }
-    var chosen by remember { mutableStateOf<Persona?>(null) }
-    if (session.personas.size > 1) {
-        Text(stringResource(R.string.change_persona))
-        session.personas.filter { it != session.actor.persona }.forEach { persona ->
-            TextButton(onClick = { chosen = persona }, enabled = !model.pending) {
-                Text(stringResource(personaLabel(persona)))
-            }
-        }
-    }
-    TextButton(onClick = { revoke = false }, enabled = !model.pending) { Text(stringResource(R.string.sign_out)) }
-    TextButton(onClick = { revoke = true }, enabled = !model.pending) { Text(stringResource(R.string.sign_out_all)) }
-    model.failure?.let { Text(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
-
-    if (revoke != null || chosen != null) {
-        val cancelling = { revoke = null; chosen = null }
-        val message = stringResource(if (revoke == null) R.string.switch_notice else R.string.sign_out_confirm)
-        val confirmLabel = stringResource(R.string.confirm)
-        val cancelLabel = stringResource(R.string.cancel)
-        AlertDialog(
-            onDismissRequest = cancelling,
-            text = { Text(message) },
-            confirmButton = { TextButton(onClick = {
-                revoke?.let(model::signOut)
-                chosen?.let(model::switch)
-                cancelling()
-            }) { Text(confirmLabel) } },
-            dismissButton = { TextButton(onClick = cancelling) { Text(cancelLabel) } },
-        )
-    }
-}
-
-private fun personaLabel(persona: Persona): Int = when (persona) {
-    Persona.Admin -> R.string.persona_admin
-    Persona.Teacher -> R.string.persona_teacher
-    Persona.Guardian -> R.string.persona_guardian
 }

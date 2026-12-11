@@ -16,5 +16,5 @@
     <string name="attendance_actual_present">وصل في الموعد</string>
     <string name="attendance_actual_late">وصل متأخر</string>
     <string name="attendance_actual_save">سجّل الحضور الفعلي</string>
-    <string name="attendance_arrival_retry">الحالة اتغيّرت. راجعها وأكّد الحضور مرة تانية.</string>
+    <string name="attendance_arrival_retry">تغيّرت الحالة. راجعها وأكّد الحضور مرة أخرى.</string>
 </resources>

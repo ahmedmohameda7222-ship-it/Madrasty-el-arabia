@@ -3,7 +3,7 @@
     <string name="comms_first_send">إرسال</string>
     <string name="comms_first_media">إضافة مرفق</string>
     <string name="chat_copy_text">نسخ النص</string>
-    <string name="notices_onboarding">فعّل الإشعارات علشان تعرف مواعيد الدراسة والواجبات والرسائل الجديدة. تقدر توقفها في أي وقت.</string>
-    <string name="notices_later">مش دلوقتي</string>
+    <string name="notices_onboarding">فعّل الإشعارات لتلقّي مواعيد الدراسة والواجبات والرسائل الجديدة. يمكنك إيقافها في أي وقت.</string>
+    <string name="notices_later">لاحقًا</string>
     <string name="publish_reminder">تذكير قبل الحدث</string>
 </resources>
