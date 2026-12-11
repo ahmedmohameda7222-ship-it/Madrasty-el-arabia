@@ -6,16 +6,9 @@ on:
 permissions:
   contents: read
 jobs:
-  compose-interactions:
+  native-visual-apks:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    strategy:
-      fail-fast: false
-      matrix:
-        journey:
-          - 'de.madrasty.app.comms.CommunicationVisualTest#nativeAttachmentActionsUseCompactMaterialMenu'
-          - 'de.madrasty.app.school.NativePolishShellTest#guardianChildMenuShowsOnlySelectedChildAndChangesContext'
-          - 'de.madrasty.app.finance.FinanceVisualTest#parentMonthPickerSelectsAndClearsRealMonth'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -26,18 +19,63 @@ jobs:
         with:
           packages: 'platform-tools'
           log-accepted-android-sdk-licenses: 'false'
+      - uses: gradle/actions/setup-gradle@v4
       - run: |
           sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
-      - name: Enable KVM for disposable emulator
+      - name: Compile ordinary debug test APKs once (no authenticated fixture assets)
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x apps/android/gradlew
+          ./apps/android/gradlew -p apps/android :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --build-cache --stacktrace
+          mkdir -p qa-native-apks
+          cp apps/android/app/build/outputs/apk/debug/app-debug.apk qa-native-apks/app.apk
+          cp apps/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk qa-native-apks/tests.apk
+          git rev-parse HEAD > qa-native-apks/commit
+          (cd qa-native-apks && sha256sum app.apk tests.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ordinary-native-test-apks
+          path: qa-native-apks/
+          if-no-files-found: error
+          retention-days: 1
+
+  compose-interactions:
+    needs: native-visual-apks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - width: 320
+            journey: "de.madrasty.app.comms.CommunicationVisualTest#nativeAttachmentActionsUseCompactMaterialMenu"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.finance.FinanceVisualTest#parentMonthPickerSelectsAndClearsRealMonth"
+            folder: ""
+            count: 0
+          - width: 320
+            journey: "de.madrasty.app.school.NativePolishShellTest#guardianChildMenuShowsOnlySelectedChildAndChangesContext"
+            folder: ""
+            count: 0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ordinary-native-test-apks
+          path: qa-native-apks
+      - name: Verify artifact revision and integrity
+        run: |
+          test "$(cat qa-native-apks/commit)" = "$(git rev-parse HEAD)"
+          (cd qa-native-apks && sha256sum --check SHA256SUMS)
+      - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Compile app and selected instrumentation sources
-        run: |
-          chmod +x apps/android/gradlew
-          ./apps/android/gradlew -p apps/android :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --stacktrace
-      - name: Three focused real Compose interaction tests with localized dialog actions
+      - name: Run one exact Compose instrumentation method
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -46,25 +84,14 @@ jobs:
           profile: pixel_2
           disable-animations: true
           script: |
-            adb shell wm size 640x1688
+            adb shell wm size $((${{ matrix.width }} * 2))x1688
             adb shell wm density 320
-            ./apps/android/gradlew -p apps/android :app:connectedDebugAndroidTest '-Pandroid.testInstrumentationRunnerArguments.class=${{ matrix.journey }}' --no-daemon --stacktrace
-      - name: Verify the selected instrumentation XML record
-        env:
-          EXPECTED_JOURNEY: ${{ matrix.journey }}
-        run: |
-          python3 - <<'PY'
-          import glob,os,xml.etree.ElementTree as ET
-          cases=[c for p in glob.glob('apps/android/app/build/outputs/androidTest-results/connected/**/*.xml',recursive=True) for c in ET.parse(p).getroot().iter('testcase')]
-          clazz,method=os.environ['EXPECTED_JOURNEY'].split('#')
-          assert [(c.attrib['classname'],c.attrib['name']) for c in cases]==[(clazz,method)], [(c.attrib) for c in cases]
-          assert all(c.find('failure') is None and c.find('error') is None and c.find('skipped') is None for c in cases)
-          print('Selected native interaction test executed and passed.')
-          PY
-      - name: Preserve targeted instrumentation evidence
+            bash qa/native/run-visual-shard.sh "${{ matrix.journey }}" "${{ matrix.folder }}" "${{ matrix.count }}"
+      - uses: actions/upload-artifact@v4
         if: always()
-        uses: actions/upload-artifact@v4
         with:
-          name: final-parent-compose-interactions-${{ strategy.job-index }}
-          path: apps/android/app/build/outputs/androidTest-results/connected/**/*.xml
-          if-no-files-found: warn
+          name: compose-interactions-${{ matrix.width }}-${{ strategy.job-index }}
+          path: qa-artifacts/native-visual/
+          if-no-files-found: error
+          retention-days: 7
+
