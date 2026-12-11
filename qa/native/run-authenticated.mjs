@@ -9,7 +9,7 @@ import {get} from "node:https";
 import {setTimeout as delay} from "node:timers/promises";
 import {productionBindings,productionOrigin as webOrigin} from "../performance/production-bindings.mjs";
 import {localCertificates,loopbackProxy} from "../performance/production-transport.mjs";
-import {selectedJourneys,verifyNativeXml,verifyNativeInstrumentation,screenshotMinimums} from "./native-shards.mjs";
+import {selectedJourneys,verifyNativeXml,verifyNativeInstrumentation,screenshotMinimums,resolveV3NativeRun} from "./native-shards.mjs";
 
 const authOrigin="https://127.0.0.1:55425";
 assert.equal(process.env.GITHUB_ACTIONS,"true");
@@ -18,14 +18,21 @@ assert.equal(process.env.RUNNER_OS,"Linux");
 assert.ok(process.env.RUNNER_TEMP);
 assert.equal(process.env.LOCALAPPDATA,process.env.RUNNER_TEMP);
 assert.notEqual(process.env.NODE_TLS_REJECT_UNAUTHORIZED,"0");
+// Validate a V3 request before any certificates, fixtures, provider or emulator setup.
+const v3Run=process.env.QA_NATIVE_V3_CASE===undefined?undefined:resolveV3NativeRun(
+  process.env,
+  JSON.parse(readFileSync(new URL("./native-ui-v3-selection.json",import.meta.url),"utf8")),
+  JSON.parse(readFileSync(new URL("../../docs/design/native-ui-acceptance-registry-v3.json",import.meta.url),"utf8"))
+);
 const workdir=join(process.env.RUNNER_TEMP,"MadrastyBuild/qa-supabase");
 const command=(file,args)=>{
   try{return execFileSync(file,args,{encoding:"utf8",stdio:["ignore","pipe","pipe"]}).trim();}
   catch{throw Error("Local native fixture command failed: "+file+" "+args[0]);}
 };
-const root=mkdtempSync(join(process.env.RUNNER_TEMP,"madrasty-native-auth-"));
 const emulatorReady=process.env.QA_NATIVE_EMULATOR_READY_FILE;
-const direct=Boolean(emulatorReady&&process.env.QA_NATIVE_JOURNEY&&process.env.QA_FINAL_PARENT_MEDIA_ONLY!=="1");
+if(v3Run)assert.equal(emulatorReady,join(process.env.RUNNER_TEMP,"native-parallel/emulator-ready"),"V3 requires the disposable private-file emulator runner");
+const root=mkdtempSync(join(process.env.RUNNER_TEMP,"madrasty-native-auth-"));
+const direct=Boolean(emulatorReady&&(process.env.QA_NATIVE_JOURNEY||v3Run)&&process.env.QA_FINAL_PARENT_MEDIA_ONLY!=="1");
 const gradleArgs=["apps/android/gradlew","-p","apps/android"];
 const qaArgs=["-Pmadrasty.apiOrigin="+webOrigin,"-Pmadrasty.applicationId=de.madrasty.app.nativeqa","-Pmadrasty.nativeQaDir="+root,"--no-daemon","--build-cache","--stacktrace"];
 const fixturePath=direct?join(root,"runtime/assets/native-fixture.json"):join(root,"assets/native-fixture.json");
@@ -151,7 +158,7 @@ try{
   }else{
   // Direct ADB execution avoids Gradle's redundant connected-test UTP
   // host dependencies. Both real fixture and APK must be ready before install.
-  const selected=selectedJourneys(process.env.QA_NATIVE_JOURNEY);
+  const selected=v3Run?.selected??selectedJourneys(process.env.QA_NATIVE_JOURNEY);
   if(emulatorReady){
     assert.equal(emulatorReady,join(process.env.RUNNER_TEMP,"native-parallel/emulator-ready"));
     for(let i=0;i<180&&!existsSync(emulatorReady);i++)await delay(1000);
@@ -165,7 +172,7 @@ try{
   assert.match(command("adb",["shell","wm","size"]),new RegExp("Override size: "+width*2+"x1688(?:\\s|$)"),"Native QA viewport width not applied");
   assert.match(command("adb",["shell","wm","density"]),/Override density: 320(?:\s|$)/,"Native QA density not applied");
   console.log("Verified native HTTPS configuration and "+width+"dp viewport; running real Android Auth and Compose tests");
-  const selector=selected.map(name=>"de.madrasty.app.qa.AuthenticatedJourneyTest#"+name).join(",");
+  const selector=v3Run?.selector??selected.map(name=>"de.madrasty.app.qa.AuthenticatedJourneyTest#"+name).join(",");
   let instrumentationFailure;
   // Run the real delivery worker for publications created by instrumentation.
   // This is the verified disposable database and the host-only worker credential;
@@ -211,9 +218,9 @@ try{
     // Report only source locations from failed instrumentation, not exception
     // messages, UI trees, raw fixture values, or the full output stream.
     let xml;
-    try{xml=verifyNativeInstrumentation(raw,selected[0]);}
+    try{xml=v3Run?verifyNativeInstrumentation(raw,selected[0],v3Run.className):verifyNativeInstrumentation(raw,selected[0]);}
     catch(error){
-      const sites=[...new Set([...raw.matchAll(/AuthenticatedJourneyTest\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
+      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeV2JourneyTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
       if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
       throw error;
     }
@@ -226,7 +233,8 @@ try{
   const xmlFiles=readdirSync(reports).filter(name=>name.startsWith("TEST-")&&name.endsWith(".xml"));
   assert.equal(xmlFiles.length,1,"Expected one connected emulator result");
   const xml=readFileSync(join(reports,xmlFiles[0]),"utf8");
-  verifyNativeXml(xml,selected);
+  if(v3Run)verifyNativeXml(xml,selected,v3Run.className);
+  else verifyNativeXml(xml,selected);
   console.log("Verified "+selected.length+"/"+selected.length+" selected real authenticated Android journeys");
   } catch(error) {
     instrumentationFailure=error;
@@ -238,7 +246,7 @@ try{
   if(broadcastPumpError)instrumentationFailure=new AggregateError([instrumentationFailure,broadcastPumpError].filter(Boolean),"Native broadcast worker or instrumentation failed");
   // Preserve partial PNG evidence on failure; never count a failed run as passed.
   try {
-    const minimum=selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
+    const minimum=v3Run?.screenshotMinimum??selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
     if(minimum>0){
       mkdirSync("qa-artifacts/native-account",{recursive:true});
       command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
@@ -250,7 +258,7 @@ try{
   }
   // Both independent acceptance gates must execute and both must pass.
   let mediaFailure;
-  if(!process.env.QA_NATIVE_JOURNEY)try {
+  if(!process.env.QA_NATIVE_JOURNEY&&!v3Run)try {
     await run("pnpm",["exec","tsx","--test","qa/native/private-media.test.ts"],{...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca});
   } catch(error) {mediaFailure=error;}
   const failures=[instrumentationFailure,mediaFailure].filter(Boolean);
