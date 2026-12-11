@@ -381,12 +381,194 @@ jobs:
   readiness-role-routes:
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
-        # The two-child traversal needs a fresh fixture server and browser runner.
-        batch: [primary, delegated, teachers, guardians, guardian-two-children]
+        include:
+          - id: "admin-admin-ar-0"
+            case: "admin:admin:ar"
+            shard: "0"
+          - id: "admin-admin-ar-1"
+            case: "admin:admin:ar"
+            shard: "1"
+          - id: "admin-admin-ar-2"
+            case: "admin:admin:ar"
+            shard: "2"
+          - id: "admin-admin-ar-3"
+            case: "admin:admin:ar"
+            shard: "3"
+          - id: "teacher-teacher-de-0"
+            case: "teacher:teacher:de"
+            shard: "0"
+          - id: "teacher-teacher-de-1"
+            case: "teacher:teacher:de"
+            shard: "1"
+          - id: "teacher-teacher-de-2"
+            case: "teacher:teacher:de"
+            shard: "2"
+          - id: "teacher-teacher-de-3"
+            case: "teacher:teacher:de"
+            shard: "3"
+          - id: "guardian-ar-guardian-de-0"
+            case: "guardian-ar:guardian:de"
+            shard: "0"
+          - id: "guardian-ar-guardian-de-1"
+            case: "guardian-ar:guardian:de"
+            shard: "1"
+          - id: "guardian-ar-guardian-de-2"
+            case: "guardian-ar:guardian:de"
+            shard: "2"
+          - id: "guardian-ar-guardian-de-3"
+            case: "guardian-ar:guardian:de"
+            shard: "3"
+          - id: "guardian-ar-guardian-de-4"
+            case: "guardian-ar:guardian:de"
+            shard: "4"
+          - id: "guardian-ar-guardian-de-5"
+            case: "guardian-ar:guardian:de"
+            shard: "5"
+          - id: "admin-two-admin-de-0"
+            case: "admin-two:admin:de"
+            shard: "0"
+          - id: "admin-two-admin-de-1"
+            case: "admin-two:admin:de"
+            shard: "1"
+          - id: "admin-two-admin-de-2"
+            case: "admin-two:admin:de"
+            shard: "2"
+          - id: "admin-two-admin-de-3"
+            case: "admin-two:admin:de"
+            shard: "3"
+          - id: "office-admin-de-0"
+            case: "office:admin:de"
+            shard: "0"
+          - id: "office-admin-de-1"
+            case: "office:admin:de"
+            shard: "1"
+          - id: "office-admin-de-2"
+            case: "office:admin:de"
+            shard: "2"
+          - id: "office-admin-de-3"
+            case: "office:admin:de"
+            shard: "3"
+          - id: "finance-admin-de-0"
+            case: "finance:admin:de"
+            shard: "0"
+          - id: "finance-admin-de-1"
+            case: "finance:admin:de"
+            shard: "1"
+          - id: "finance-admin-de-2"
+            case: "finance:admin:de"
+            shard: "2"
+          - id: "finance-admin-de-3"
+            case: "finance:admin:de"
+            shard: "3"
+          - id: "supervisor-admin-de-0"
+            case: "supervisor:admin:de"
+            shard: "0"
+          - id: "supervisor-admin-de-1"
+            case: "supervisor:admin:de"
+            shard: "1"
+          - id: "supervisor-admin-de-2"
+            case: "supervisor:admin:de"
+            shard: "2"
+          - id: "supervisor-admin-de-3"
+            case: "supervisor:admin:de"
+            shard: "3"
+          - id: "teacher-other-teacher-de-0"
+            case: "teacher-other:teacher:de"
+            shard: "0"
+          - id: "teacher-other-teacher-de-1"
+            case: "teacher-other:teacher:de"
+            shard: "1"
+          - id: "teacher-other-teacher-de-2"
+            case: "teacher-other:teacher:de"
+            shard: "2"
+          - id: "teacher-other-teacher-de-3"
+            case: "teacher-other:teacher:de"
+            shard: "3"
+          - id: "substitute-teacher-ar-0"
+            case: "substitute:teacher:ar"
+            shard: "0"
+          - id: "substitute-teacher-ar-1"
+            case: "substitute:teacher:ar"
+            shard: "1"
+          - id: "substitute-teacher-ar-2"
+            case: "substitute:teacher:ar"
+            shard: "2"
+          - id: "substitute-teacher-ar-3"
+            case: "substitute:teacher:ar"
+            shard: "3"
+          - id: "dual-role-teacher-de-0"
+            case: "dual-role:teacher:de"
+            shard: "0"
+          - id: "dual-role-teacher-de-1"
+            case: "dual-role:teacher:de"
+            shard: "1"
+          - id: "dual-role-teacher-de-2"
+            case: "dual-role:teacher:de"
+            shard: "2"
+          - id: "dual-role-teacher-de-3"
+            case: "dual-role:teacher:de"
+            shard: "3"
+          - id: "guardian-de-guardian-de-0"
+            case: "guardian-de:guardian:de"
+            shard: "0"
+          - id: "guardian-de-guardian-de-1"
+            case: "guardian-de:guardian:de"
+            shard: "1"
+          - id: "guardian-de-guardian-de-2"
+            case: "guardian-de:guardian:de"
+            shard: "2"
+          - id: "guardian-de-guardian-de-3"
+            case: "guardian-de:guardian:de"
+            shard: "3"
+          - id: "guardian-de-guardian-de-4"
+            case: "guardian-de:guardian:de"
+            shard: "4"
+          - id: "guardian-de-guardian-de-5"
+            case: "guardian-de:guardian:de"
+            shard: "5"
+          - id: "guardian-other-guardian-ar-0"
+            case: "guardian-other:guardian:ar"
+            shard: "0"
+          - id: "guardian-other-guardian-ar-1"
+            case: "guardian-other:guardian:ar"
+            shard: "1"
+          - id: "guardian-other-guardian-ar-2"
+            case: "guardian-other:guardian:ar"
+            shard: "2"
+          - id: "guardian-other-guardian-ar-3"
+            case: "guardian-other:guardian:ar"
+            shard: "3"
+          - id: "guardian-other-guardian-ar-4"
+            case: "guardian-other:guardian:ar"
+            shard: "4"
+          - id: "guardian-other-guardian-ar-5"
+            case: "guardian-other:guardian:ar"
+            shard: "5"
+          - id: "dual-role-guardian-de-0"
+            case: "dual-role:guardian:de"
+            shard: "0"
+          - id: "dual-role-guardian-de-1"
+            case: "dual-role:guardian:de"
+            shard: "1"
+          - id: "dual-role-guardian-de-2"
+            case: "dual-role:guardian:de"
+            shard: "2"
+          - id: "dual-role-guardian-de-3"
+            case: "dual-role:guardian:de"
+            shard: "3"
+          - id: "dual-role-guardian-de-4"
+            case: "dual-role:guardian:de"
+            shard: "4"
+          - id: "dual-role-guardian-de-5"
+            case: "dual-role:guardian:de"
+            shard: "5"
+          - id: "delegated-extra"
+            case: "delegated-extra"
+            shard: ""
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -409,7 +591,8 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - name: Observe actual role-visible routes against disposable school
         env:
-          QA_ROUTE_AUDIT_BATCH: ${{ matrix.batch }}
+          QA_ROUTE_AUDIT_CASE: ${{ matrix.case }}
+          QA_ROUTE_AUDIT_SHARD: ${{ matrix.shard }}
         shell: bash
         run: |
           set -euo pipefail
@@ -417,9 +600,10 @@ jobs:
           web_pid=$!
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
-          pnpm qa:web --project=chromium ui-readiness-routes.spec.ts
-          if [[ "$QA_ROUTE_AUDIT_BATCH" == delegated ]]; then
+          if [[ "$QA_ROUTE_AUDIT_CASE" == delegated-extra ]]; then
             pnpm qa:web --project=chromium ui-delegated-admin.spec.ts
+          else
+            pnpm qa:web --project=chromium ui-readiness-routes.spec.ts
           fi
       - name: Export observed action matrix without inferring acceptance
         if: always()
@@ -431,7 +615,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: readiness-role-routes-${{ matrix.batch }}
+          name: readiness-role-routes-${{ matrix.id }}
           path: |
             qa-artifacts/readiness/routes-*.json
             qa-artifacts/readiness/observed-actions.tsv
@@ -440,7 +624,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: readiness-role-route-errors-${{ matrix.batch }}
+          name: readiness-role-route-errors-${{ matrix.id }}
           path: ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/**/error-context.md
           if-no-files-found: warn
 
@@ -462,7 +646,9 @@ jobs:
           path: qa-artifacts/readiness
           merge-multiple: true
       - name: Require all distinct principal observations at exact HEAD
-        run: node qa/readiness/observed-audit.mjs qa-artifacts/readiness "$(git rev-parse HEAD)" --require-all
+        run: |
+          node qa/readiness/observed-audit.mjs qa-artifacts/readiness "$(git rev-parse HEAD)" --require-all --require-shards
+          test "${{ needs.readiness-role-routes.result }}" = success
       - uses: actions/upload-artifact@v4
         if: always()
         with:
