@@ -13,7 +13,7 @@
 
 | Batch | State | Next gate |
 |---|---|---|
-| B00 | NOT_STARTED — approval pending | Baseline, real fixture/scene/consumer bindings, G1–G6, safe QA/CI harness |
+| B00 | IN_PROGRESS — execution approved; see append-only checkpoints | Baseline, real fixture/scene/consumer bindings, G1–G6, safe QA/CI harness |
 | B01 | NOT_STARTED | Rendered design tokens/typography/icon states |
 | B02 | NOT_STARTED | Shell/navigation/guard and inset integration |
 | B03 | NOT_STARTED | Controls/grouped rows/hit targets |
@@ -50,3 +50,14 @@ Next ready task / exact resume action:
 ```
 
 Never overwrite earlier evidence or claim completion from source inspection alone. Update this ledger and task-instance evidence after each verified slice; use actual commits and output, not expected future results. Plan publication and approval are distinct from implementation, acceptance and release.
+
+## Execution checkpoint — B00-01 preflight / B00-04 verifier slice · 2026-12-11
+
+Owner execution approval: explicit V3 implementation authorization in the preceding conversation, reaffirmed in the continuation request. Supersedes historical "PENDING" text above. No merge or deployment authorization.
+
+- Inspected PR #49 (open draft), main `1821d9f47fffa7729badf8465ed875225d442163`, feature parent `647d79d5431e1208d794f51da674afb94a11101f`. Previous preflight: eight frozen source blob hashes matched; 332/332 source paths exist in the baseline tree; task registry contains 48 tasks, 130 scenarios, 175 numbered trace entries, 12 additional areas, 56 protected file IDs with zero task write-scope violations. Other open PRs remain intact. Local full checkout/uncommitted state unavailable: `git ls-remote` failed with "Could not resolve host: github.com". A minimal isolated scratch directory is used only for byte-verified pure QA modules.
+- Baseline CI: run 48888605925 failed (jobs 150348933472 palette test selector null, 150348933992 API count 286 vs 291, 150348934170 promoted teacher undefined elevated; policy job cancelled); runs 48888605910, 48888605884, 48888605886 skipped. Branch protection HTTP 403; rulesets returned empty, not proof of no required policy. Existing test defects remain open; no protected code or legacy checks changed.
+- B00-04 first independently executable slice: `qa/native/native-shards.mjs` (parent blob `cb190cc67915243586bd652ae6d823c114186d5e`, verified locally with git hash-object), new `qa/native/native-ui-v3-runner.test.mjs`. Exact class and method verification now supports the V3 class, rejects arbitrary classes, mismatched methods, extra testcase records, failed/skipped results, preserves default legacy selection/stream acceptance. New file and changed module verified as Git blobs `c576378d7e2740006e3a09b01d33b19865f1d146`, `3ace6884808e797b9917ab4c6804e0bd43b68147`.
+- Actual RED: Node v22.16.0, `node --test qa/native/native-ui-v3-runner.test.mjs` on byte-verified original module, exit 1, 5 tests / 2 pass / 3 fail; exact V3 XML returned empty names, raw V3 stream rejected unknown journey, wrong-class XML incorrectly accepted. GREEN: same command after narrow verifier edit, exit 0, 5/5 pass, 0 failures/skips; repeated green 5/5. These are synthetic runner-protocol unit tests, not UI acceptance, not a registered fixture or physical/emulator evidence. Related legacy dynamic behavior included in the unit test; full existing readiness suite/Node 24 remains unrun. No application changes.
+- State: B00-01 IN_PROGRESS (baseline captures and runnable environment unverified); B00-04 IN_PROGRESS (pure verifier component slice verified; allowlist and real authenticated runner selection not yet wired); B00-02/03 NOT_STARTED; 0/48 tasks accepted, 0/130 UI scenarios, 0/6 G gates, 0/16 visual targets independently accepted. Current checkpoint commit is the commit containing this appended entry, not an accepted batch. All required consumer integration pending.
+- Exact next action: add failing focused tests for validated V3 allowlist selection (reject simultaneous legacy/V3, unknown ID, wrong class/count/method, unbound variant); implement only after observing RED; preserve original legacy API/defaults; then wire real runner selection and validated branch-only CI bootstrap. No fake fixture/method binding. B00-02 real source/scene census and B00-03 isolated probes/captures still required before affected product edits. If workflow write access unavailable, record actual error and retain remaining independent work. Do not waive device or independent visual gate.
