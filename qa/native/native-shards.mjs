@@ -39,7 +39,24 @@ export const screenshotMinimums={
   "nativeAdminContactBroadcastBothCohorts": 8,
   "nativePromotedTeacherSwitchesAdminAndReturnsToTeaching": 8
 };
-export function selectedJourneys(value){
+export function selectedJourneys(value,v3Case,allowlist,registry){
+  if(v3Case!==undefined){
+    assert.ok(value===undefined||value==="","Conflicting legacy and V3 native journey selection");
+    const key=typeof v3Case==="string"&&v3Case.match(/^(UI-T(\d{2})-(\d{2}))(?::[A-Za-z0-9_-]+)?$/);
+    assert.ok(key,"Invalid V3 case key");
+    assert.equal(allowlist?.version,1,"Unknown V3 allowlist version");
+    assert.ok(allowlist.cases&&Object.hasOwn(allowlist.cases,v3Case),"Unbound V3 case variant");
+    const entry=allowlist.cases[v3Case];
+    assert.equal(entry.case_id,key[1],"V3 case ID mismatch");
+    assert.equal(entry.className,v3Class,"Unknown V3 journey class");
+    assert.equal(entry.expected_count,1,"Exactly one V3 journey must execute");
+    assert.ok(Number.isSafeInteger(entry.screenshot_minimum)&&entry.screenshot_minimum>=0,"Invalid V3 artifact minimum");
+    assert.match(entry.method,new RegExp("^uiT"+key[2]+key[3]+"[A-Za-z0-9_]*$"),"V3 method must match registered case");
+    const matches=registry?.cases?.filter(c=>c.id===entry.case_id)??[];
+    assert.equal(matches.length,1,"Unknown or duplicate registered V3 case");
+    assert.equal(matches[0].test_destinations?.android,"apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/NativeV2JourneyTest.kt","V3 case is not an authenticated native journey");
+    return [entry.method];
+  }
   if(value===undefined||value==="")return nativeJourneys;
   assert.ok(nativeJourneys.includes(value),"Unknown native journey");
   return [value];

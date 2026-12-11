@@ -1,0 +1,7 @@
+{
+  "request_id": "B00-harness-bootstrap-01",
+  "batch": "B00",
+  "mode": "phase",
+  "case_ids": [],
+  "fixture_manifest_revision": "B00-harness-only"
+}

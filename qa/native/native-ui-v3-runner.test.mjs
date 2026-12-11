@@ -40,3 +40,26 @@ test("verifiers reject arbitrary classes even with matching evidence",()=>{
   assert.throws(()=>verifyNativeXml(xml(klass,method),[method],klass));
   assert.throws(()=>verifyNativeInstrumentation(raw(klass,method),method,klass));
 });
+
+// The allowlist fixture exercises selection only. It never authorizes an APK run.
+const caseId="UI-T03-01";
+const variant=caseId+":fixture";
+const entry={case_id:caseId,className:v3Class,method,expected_count:1,screenshot_minimum:2};
+const registry={cases:[{id:caseId,test_destinations:{android:"apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/NativeV2JourneyTest.kt"}}]};
+const allowlist={version:1,cases:{[variant]:entry}};
+
+test("V3 selection resolves only the registered allowlisted case variant",()=>{
+  assert.deepEqual(selectedJourneys(undefined,variant,allowlist,registry),[method]);
+});
+test("V3 selection rejects legacy conflict, empty or unknown key and unbound variant",()=>{
+  for(const [legacy,key,list] of [[nativeJourneys[0],variant,allowlist],[undefined,"",allowlist],[undefined,caseId,allowlist],[undefined,variant,{version:1,cases:{}}],[undefined,"toString",allowlist]]){
+    assert.throws(()=>selectedJourneys(legacy,key,list,registry));
+  }
+});
+test("V3 selection rejects mismatched case, class, method, count, and artifact minimum",()=>{
+  for(const changed of [{case_id:"UI-T03-02"},{className:legacyClass},{method:"uiT0302Fixture"},{method:"uiT0301;bad"},{expected_count:2},{screenshot_minimum:-1},{screenshot_minimum:"2"}]){
+    assert.throws(()=>selectedJourneys(undefined,variant,{version:1,cases:{[variant]:{...entry,...changed}}},registry));
+  }
+  assert.throws(()=>selectedJourneys(undefined,variant,allowlist,{cases:[]}));
+  assert.throws(()=>selectedJourneys(undefined,variant,allowlist,{cases:[{id:caseId,test_destinations:{android:"wrong.kt"}}]}));
+});

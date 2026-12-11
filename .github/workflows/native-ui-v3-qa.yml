@@ -1,0 +1,57 @@
+name: Native UI V3 isolated QA
+on:
+  push:
+    branches: [feat/native-ui-v3-2026-12-11]
+    paths:
+      - docs/execution/native-ui-v3-ci-request.json
+      - .github/workflows/native-ui-v3-qa.yml
+permissions:
+  contents: read
+concurrency:
+  group: native-ui-v3-${{ github.ref }}-${{ github.run_id }}
+  cancel-in-progress: false
+jobs:
+  runner-unit-bootstrap:
+    name: B00 runner protocol unit verification (not phase acceptance)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Validate exact bootstrap scope
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+          EXPECTED_REF: ${{ github.ref }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import {readFileSync} from "node:fs";
+          import {execFileSync} from "node:child_process";
+          assert.equal(process.env.EXPECTED_REF,"refs/heads/feat/native-ui-v3-2026-12-11");
+          assert.equal(execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),process.env.EXPECTED_SHA);
+          const request=JSON.parse(readFileSync("docs/execution/native-ui-v3-ci-request.json","utf8"));
+          assert.deepEqual(Object.keys(request).sort(),["batch","case_ids","fixture_manifest_revision","mode","request_id"].sort());
+          assert.match(request.request_id,/^B00-harness-bootstrap-[0-9]+$/);
+          assert.equal(request.batch,"B00");
+          assert.equal(request.mode,"phase");
+          assert.deepEqual(request.case_ids,[]);
+          assert.equal(request.fixture_manifest_revision,"B00-harness-only");
+          console.log("B00 protocol-only bootstrap on "+process.env.EXPECTED_SHA+"; no UI acceptance or phase credit");
+          JS
+      - name: Run exact V3 runner protocol tests
+        run: node --test qa/native/native-ui-v3-runner.test.mjs
+      - name: Record tested SHA and explicit evidence limits
+        run: |
+          mkdir -p qa-artifacts/native-ui-v3
+          git rev-parse HEAD > qa-artifacts/native-ui-v3/tested-sha.txt
+          printf '%s\n' 'Runner unit tests only; no fixture, application, emulator, compatibility, visual, or B00 acceptance evidence.' > qa-artifacts/native-ui-v3/scope.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-ui-v3-b00-runner-bootstrap
+          path: qa-artifacts/native-ui-v3/
+          if-no-files-found: error
