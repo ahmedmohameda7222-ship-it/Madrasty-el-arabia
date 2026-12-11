@@ -77,8 +77,16 @@ test("B00 G4 G6 browser characterization",async({browser,browserName},info)=>{
           const beforeScroll=await measure(page);
           const bounds=await main.boundingBox();
           expect(bounds).not.toBeNull();
-          await page.mouse.move(bounds!.x+bounds!.width/2,bounds!.y+bounds!.height/2);
-          await page.mouse.wheel(0,480);
+          // Playwright mobile WebKit rejects mouse.wheel. Characterize actual
+          // scroll-container geometry through the existing last child action;
+          // this is not physical swipe or scroll-input acceptance.
+          const scrollInput=browserName==="webkit"&&profile.mobile?"scroll-into-view geometry only":"pointer wheel";
+          if(scrollInput==="scroll-into-view geometry only"){
+            await actions.last().scrollIntoViewIfNeeded();
+          }else{
+            await page.mouse.move(bounds!.x+bounds!.width/2,bounds!.y+bounds!.height/2);
+            await page.mouse.wheel(0,480);
+          }
           if(beforeScroll.main.scrollHeight>beforeScroll.main.clientHeight+1)await expect.poll(()=>main.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
           const afterScroll=await measure(page);
           await page.goto("/"+locale+"/school/messages");
@@ -110,7 +118,7 @@ test("B00 G4 G6 browser characterization",async({browser,browserName},info)=>{
           const refreshed=page.waitForResponse(r=>r.url().includes("/api/v1/threads?")&&r.request().method()==="GET");
           await refresh.click();
           expect((await refreshed).ok()).toBe(true);
-          evidence.push({gate:"G6",profile:profile.id,locale,browserVersion:browser.version(),beforeScroll,afterScroll,focused,reducedViewport,restored:await measure(page),interaction:"real search and refresh; pointer wheel; simulated viewport reduction; physical IME/gesture unsupported-path evidence pending",images:[stem+".png"]});
+          evidence.push({gate:"G6",profile:profile.id,locale,browserVersion:browser.version(),beforeScroll,afterScroll,focused,reducedViewport,restored:await measure(page),interaction:"real search and refresh; "+scrollInput+"; simulated viewport reduction; physical IME/gesture unsupported-path evidence pending",scrollInput,images:[stem+".png"]});
         }finally{await context.close();}
       }
     }
