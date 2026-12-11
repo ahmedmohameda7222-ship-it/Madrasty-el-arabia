@@ -1,5 +1,5 @@
 import {execFileSync,spawn} from "node:child_process";
-import {existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync} from "node:fs";
+import {existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {homedir} from "node:os";
 import {parseEnv} from "node:util";
@@ -10,6 +10,7 @@ import postgres from "postgres";
 import {productionBindings,productionOrigin} from "./production-bindings.mjs";
 import {localCertificates,loopbackProxy} from "./production-transport.mjs";
 import {assessJourneyReport} from "./acceptance-budget.mjs";
+import {productionSlices,journeys} from "./production-shards.mjs";
 
 // Deliberately refuse developer machines, self-hosted runners and nonlocal
 // bindings: this job configures certificates on a disposable fixture DB only.
@@ -91,7 +92,35 @@ try{
     ready=await health(ca).catch(()=>false);if(!ready)await delay(2000);
   }
   assert.ok(ready,"production HTTPS health endpoint unavailable");
-  if(process.env.QA_NOTIFICATION_ACCEPTANCE==="1"){
+  const slice=process.env.QA_PRODUCTION_SLICE;
+  if(slice&&slice!=="legacy"){
+    assert.equal(process.env.QA_PR43_PERFORMANCE,"1");
+    assert.ok(productionSlices().includes(slice),"Unknown production comparison slice");
+    const [kind,browser,part,role,batch]=slice.split("-");
+    const baseline=process.env.QA_PERFORMANCE_BASELINE==="1";
+    if(kind==="session"){
+      await run("pnpm",["qa:web","--project=chromium","--trace","retain-on-failure","--output","qa-artifacts/performance/traces/session","ui-production-session.spec.ts"]);
+    }else if(kind==="api"){
+      await run("pnpm",["exec","tsx","--env-file-if-exists=qa/.env.local","--test","qa/performance/api-baseline.test.ts"]);
+    }else if(kind==="nav"){
+      await run("pnpm",["qa:web","--project="+browser,"--trace","retain-on-failure","--output","qa-artifacts/performance/traces/"+slice,"ui-performance.spec.ts","--grep","record mobile navigation timings: "+role+"$"],
+        {...env,QA_PERFORMANCE_NETWORK:part,QA_PERFORMANCE_SAMPLE_BATCH:batch});
+    }else if(kind==="journey"){
+      const [spec,grep]=journeys[part];
+      const report=join(process.cwd(),"qa-artifacts/performance",browser+"-"+spec+".json");
+      mkdirSync(join(process.cwd(),"qa-artifacts/performance"),{recursive:true});
+      await run("pnpm",["qa:web","--project="+browser,"--trace","retain-on-failure","--repeat-each=5","--retries=0","--reporter=line,json","--output","qa-artifacts/performance/traces/"+slice,spec,"--grep",grep],{...env,PLAYWRIGHT_JSON_OUTPUT_FILE:report});
+      assert.ok(assessJourneyReport(JSON.parse(readFileSync(report,"utf8")),5).pass,"Five independent successful repetitions required in each of four shards");
+    }else if(kind==="invariants"){
+      assert.ok(!baseline,"Candidate-only invariants");
+      await run("pnpm",["qa:web","--project="+browser,"--trace","retain-on-failure","--output","qa-artifacts/performance/traces/"+slice,"ui-pr43-performance.spec.ts","ui-guardian-children.spec.ts"]);
+    }else throw Error("Unsupported slice");
+    verifyApplicationTls();
+    mkdirSync("qa-artifacts/performance",{recursive:true});
+    writeFileSync("qa-artifacts/performance/production-slice.json",JSON.stringify({
+      slice,revision:baseline?"baseline":"candidate",head:command("git",["rev-parse","HEAD"]).trim(),harnessSha:process.env.QA_PERFORMANCE_HARNESS_SHA
+    }));
+  }else if(process.env.QA_NOTIFICATION_ACCEPTANCE==="1"){
     // Measure cold notification navigation on the real compiled application,
     // with the same trusted local HTTPS/TLS setup and without providers.
     const failures=[];
