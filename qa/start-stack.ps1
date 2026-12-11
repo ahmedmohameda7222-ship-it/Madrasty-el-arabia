@@ -39,6 +39,8 @@ enabled = false
 site_url = "http://127.0.0.1:4300"
 additional_redirect_urls = ["http://127.0.0.1:4300/**"]
 enable_signup = false
+minimum_password_length = 6
+password_requirements = "lower_upper_letters_digits_symbols"
 [auth.hook.custom_access_token]
 enabled = true
 uri = "pg-functions://postgres/app/block_revoked_auth_refresh"

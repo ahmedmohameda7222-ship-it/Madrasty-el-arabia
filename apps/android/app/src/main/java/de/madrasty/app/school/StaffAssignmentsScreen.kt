@@ -35,6 +35,7 @@ import de.madrasty.app.identity.ExistingAdminAccount
 import de.madrasty.app.identity.HttpFailure
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.identity.PasswordField
+import de.madrasty.app.identity.meetsNewPasswordRequirements
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.isolate
@@ -248,6 +249,7 @@ private fun DirectStaffAccountForm(model: IdentityViewModel, role: String,
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var repeatedPassword by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var locale by remember { mutableStateOf(language) }
     var assign by remember { mutableStateOf(false) }
@@ -273,6 +275,8 @@ private fun DirectStaffAccountForm(model: IdentityViewModel, role: String,
     Field(R.string.staff_name, name, !saving) { name = it.take(200) }
     Field(R.string.staff_email, email, !saving) { email = it.take(254) }
     PasswordField(password, { password = it.take(128) }, R.string.password, !saving)
+    Text(stringResource(R.string.password_requirements), style = MaterialTheme.typography.bodySmall)
+    PasswordField(repeatedPassword, { repeatedPassword = it.take(128) }, R.string.password_repeat, !saving)
     Text(stringResource(R.string.staff_permanent_password))
     Field(R.string.staff_phone, phone, !saving) { phone = it.take(48) }
     Choice(locale == "ar", R.string.language_ar) { if (!saving) locale = "ar" }
@@ -296,7 +300,7 @@ private fun DirectStaffAccountForm(model: IdentityViewModel, role: String,
     }
     if (role == "admin") Text(stringResource(R.string.staff_admin_fixed_rights))
     val valid = name.isNotBlank() && android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
-        && password.length in 12..128
+        && meetsNewPasswordRequirements(password) && password == repeatedPassword
         && (!assign || classroom.isNotEmpty())
     Submit(valid && !saving, R.string.staff_create_account, modifier = Modifier.testTag("staff-create-submit")) {
         saving = true
@@ -316,7 +320,7 @@ private fun DirectStaffAccountForm(model: IdentityViewModel, role: String,
             check(created.getString("role") == submittedRole)
             java.util.UUID.fromString(created.getString("accountId"))
             java.util.UUID.fromString(created.getString("staffId"))
-            password = ""; name = ""; email = ""; phone = ""; assign = false; year = ""; classroom = ""
+            password = ""; repeatedPassword = ""; name = ""; email = ""; phone = ""; assign = false; year = ""; classroom = ""
             saved()
         } finally { saving = false }
     }

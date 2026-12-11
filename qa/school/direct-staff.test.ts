@@ -61,7 +61,7 @@ test("Hauptadmin provisions a teacher with full class responsibility and a subje
     assert.ok(fiqh);
     const teacher=directStaffAccountInput.parse({
       role:"teacher",displayName:"Test Teacher Full Class",email:`qa-${school.run}-class-teacher@madrasty.invalid`,
-      password:"permanent-school-password-2026",workPhone:null,correspondenceLocale:"de",capabilities:[],
+      password:"Permanent-school-password-2026!",workPhone:null,correspondenceLocale:"de",capabilities:[],
       assignment:{classId:classroom.id,kind:"primary",subjectId:fiqh.id},
     });
     const created=directStaffAccountSchema.parse((await fixtureApi(school,"/staff/provision",{

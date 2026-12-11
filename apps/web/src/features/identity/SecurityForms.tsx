@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { z } from "zod";
-import { type Persona, type Locale } from "@madrasty/contracts";
+import { newPasswordMinimum, newPasswordMaximum, newPasswordSchema, type Persona, type Locale } from "@madrasty/contracts";
 import { ApiResponseError, requestApi } from "@/api/client";
 import { dictionary, localizedError } from "@/i18n";
 import { webHeaders } from "./SessionControls";
@@ -18,14 +18,14 @@ const labels = {
     email: "البريد الإلكتروني", newEmail: "البريد الإلكتروني الجديد", newPassword: "كلمة السر الجديدة",
     currentPassword: "كلمة السر الحالية", send: "إرسال رابط", sent: "إذا كان الحساب متاحًا، فسيصلك رابط عبر البريد الإلكتروني.",
     confirm: "تأكيد", signin: "تسجيل الدخول", verified: "تم التحقق",
-    passwordChange: "تغيير كلمة السر", repeat: "تأكيد كلمة السر الجديدة", mismatch: "كلمتا السر غير متطابقتين.", passwordNotice: "بعد التغيير ستحتاج لتسجيل الدخول من جديد. قد تُحذف المسودات غير المرسلة.", emailPending: "أُرسل طلب التغيير. أكّد الرابط في كل من البريد القديم والجديد.", emailNotice: "يلزم تأكيد العنوان القديم والجديد قبل اكتمال التغيير.", address: "تغيير البريد الإلكتروني", activated: "الحساب جاهز لتسجيل الدخول", expired: "الرابط غير متاح. اطلب رابطًا جديدًا.",
+    passwordChange: "تغيير كلمة السر", repeat: "تأكيد كلمة السر الجديدة", mismatch: "كلمتا السر غير متطابقتين.", passwordNotice: "بعد التغيير ستحتاج لتسجيل الدخول من جديد. قد تُحذف المسودات غير المرسلة.", emailPending: "أُرسل طلب التغيير. أكّد الرابط في كل من البريد القديم والجديد.", emailNotice: "يلزم تأكيد العنوان القديم والجديد قبل اكتمال التغيير.", address: "تغيير البريد الإلكتروني", expired: "الرابط غير متاح. اطلب رابطًا جديدًا.",
   },
   de: {
     security: "Kontosicherheit", reset: "Passwort zurücksetzen", activate: "Verwaltungskonto aktivieren",
     email: "E-Mail-Adresse", newEmail: "Neue E-Mail-Adresse", newPassword: "Neues Passwort",
     currentPassword: "Aktuelles Passwort", send: "Link senden", sent: "Falls das Konto verfügbar ist, erhalten Sie einen Link per E-Mail.",
     confirm: "Bestätigen", signin: "Anmelden", verified: "Verifiziert",
-    passwordChange: "Passwort ändern", repeat: "Neues Passwort bestätigen", mismatch: "Die Passwörter stimmen nicht überein.", passwordNotice: "Nach der Änderung melden Sie sich erneut an. Nicht gesendete Entwürfe können verloren gehen.", emailPending: "Änderung angefordert. Bestätigen Sie den Link in beiden Postfächern.", emailNotice: "Bestätigen Sie die bisherige und die neue E-Mail-Adresse, um die Änderung abzuschließen.", address: "E-Mail-Adresse ändern", activated: "Sie können sich jetzt anmelden", expired: "Der Link ist ungültig. Fordern Sie einen neuen Link an.",
+    passwordChange: "Passwort ändern", repeat: "Neues Passwort bestätigen", mismatch: "Die Passwörter stimmen nicht überein.", passwordNotice: "Nach der Änderung melden Sie sich erneut an. Nicht gesendete Entwürfe können verloren gehen.", emailPending: "Änderung angefordert. Bestätigen Sie den Link in beiden Postfächern.", emailNotice: "Bestätigen Sie die bisherige und die neue E-Mail-Adresse, um die Änderung abzuschließen.", address: "E-Mail-Adresse ändern", expired: "Der Link ist ungültig. Fordern Sie einen neuen Link an.",
   },
 } as const;
 
@@ -58,6 +58,12 @@ export function EmailAction({ locale, action, token }: {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const input = new FormData(event.currentTarget);
+    if (token && action !== "email") {
+      if (input.get("password") !== input.get("confirmPassword")) { setFailure(text.mismatch); return; }
+      if (!newPasswordSchema.safeParse(input.get("password")).success) {
+        setFailure(dictionary(locale)["password.requirements"]); return;
+      }
+    }
     setPending(true);
     setFailure("");
     try {
@@ -68,8 +74,15 @@ export function EmailAction({ locale, action, token }: {
         const response = await fetch(`/api/v1/auth/${path}`, requestBody({
           challenge: token, ...(action !== "email" && { newPassword: input.get("password") }),
         }));
-        if (!response.ok) throw new ApiResponseError(response.status, "invalid_link",
-          response.status >= 500 ? "error.unavailable" : "error.validation");
+        if (!response.ok) {
+          const body = await response.json().catch(() => null);
+          const failure = body?.error;
+          const key = failure?.fields?.newPassword ? "password.requirements"
+            : failure?.code === "validation" && action !== "email" ? "password.rejected"
+            : failure?.messageKey ?? "error.unavailable";
+          if (response.status === 401) { setFailure(text.expired); return; }
+          throw new ApiResponseError(response.status, failure?.code ?? "unavailable", key);
+        }
         history.replaceState(null, "", location.pathname);
       }
       setDone(true);
@@ -85,13 +98,15 @@ export function EmailAction({ locale, action, token }: {
       <h1>{title}</h1>
       {done ? (
         <div className="auth-form">
-          <p role="status">{requesting ? text.sent : action === "email" ? text.verified : text.activated}</p>
-          <Link href={`/${locale}/account/sign-in`}>{text.signin}</Link>
+          <p role="status">{requesting ? text.sent : action === "email" ? text.verified : dictionary(locale)[action === "recover" ? "password.changed" : "password.created"]}</p>
+          <Link className="primary-button" href={`/${locale}/account/sign-in`}>{requesting || action === "email" ? text.signin : dictionary(locale)["password.continue"]}</Link>
         </div>
       ) : (token || requesting) ? (
         <form className="auth-form" method="post" onSubmit={submit} aria-busy={pending}>
           {requesting && <label>{text.email}<input name="email" type="email" autoComplete="email" required /></label>}
-          {token && action !== "email" && <div className="account-preference-field"><label htmlFor="recovery-new-password">{text.newPassword}</label><PasswordField locale={locale} id="recovery-new-password" name="password" autoComplete="new-password" minLength={12} maxLength={128} disabled={pending} required /></div>}
+          {token && action !== "email" && <><div className="account-preference-field"><label htmlFor="recovery-new-password">{text.newPassword}</label><PasswordField locale={locale} id="recovery-new-password" name="password" aria-describedby="recovery-password-hint" autoComplete="new-password" minLength={newPasswordMinimum} maxLength={newPasswordMaximum} disabled={pending} required /></div>
+          <p id="recovery-password-hint">{dictionary(locale)["password.requirements"]}</p>
+          <div className="account-preference-field"><label htmlFor="recovery-confirm-password">{text.repeat}</label><PasswordField locale={locale} id="recovery-confirm-password" name="confirmPassword" autoComplete="new-password" minLength={newPasswordMinimum} maxLength={newPasswordMaximum} disabled={pending} required /></div></>}
           {failure && <p role="alert">{failure}</p>}
           <button className="primary-button" disabled={pending}>{requesting ? text.send : text.confirm}</button>
         </form>
@@ -105,6 +120,7 @@ export function AccountSecurity({ locale, persona, action }: { locale: Locale; p
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState("");
   const [sent, setSent] = useState(false);
+  const [passwordChanged, setPasswordChanged] = useState(false);
   async function run(action: () => Promise<void>) {
     setPending(true);
     setFailure("");
@@ -129,19 +145,36 @@ export function AccountSecurity({ locale, persona, action }: { locale: Locale; p
     event.preventDefault();
     const form=event.currentTarget, input=new FormData(form);
     if(input.get("newPassword")!==input.get("confirmPassword")){setFailure(text.mismatch);return}
+    if(!newPasswordSchema.safeParse(input.get("newPassword")).success){setFailure(dictionary(locale)["password.requirements"]);return}
+    if(input.get("currentPassword")===input.get("newPassword")){setFailure(dictionary(locale)["password.sameAsCurrent"]);return}
     if(pending||!window.confirm(text.passwordNotice))return;
     await run(async()=>{
       const response=await fetch("/api/v1/auth/password-change",{...requestBody({currentPassword:input.get("currentPassword"),newPassword:input.get("newPassword")},persona),cache:"no-store"});
       if(!response.ok){
         const body=await response.json().catch(()=>null);
-        throw new ApiResponseError(response.status,body?.error?.code??"unavailable",body?.error?.messageKey??"error.unavailable");
+        const failure=body?.error;
+        const key=failure?.fields?.currentPassword==="password.wrongCurrent" ? "password.wrongCurrent"
+          : failure?.fields?.newPassword==="password.rejected" ? "password.rejected"
+          : failure?.fields?.newPassword ? "password.requirements"
+          : failure?.messageKey??"error.unavailable";
+        throw new ApiResponseError(response.status,failure?.code??"unavailable",key);
       }
       form.reset();
       chatDrafts.clear();
       await Promise.allSettled([discardAttendanceDrafts(),detachBrowserPush(false)]);
-      window.location.replace(`/${locale}/account/sign-in?passwordChanged=1`);
+      setPasswordChanged(true);
     });
   }
+
+  if (passwordChanged) return (
+    <section className="auth-card">
+      <h1>{text.passwordChange}</h1>
+      <div className="auth-form">
+        <p role="status">{dictionary(locale)["password.changed"]}</p>
+        <Link className="primary-button" href={`/${locale}/account/sign-in`}>{dictionary(locale)["password.continue"]}</Link>
+      </div>
+    </section>
+  );
 
   return (
     <section className="auth-card">
@@ -157,8 +190,9 @@ export function AccountSecurity({ locale, persona, action }: { locale: Locale; p
       {action!=="email" && <form className="auth-form" method="post" onSubmit={changePassword}>
         <h2>{text.passwordChange}</h2>
         <div className="account-preference-field"><label htmlFor="change-currentPassword">{text.currentPassword}</label><PasswordField locale={locale} id="change-currentPassword" name="currentPassword" autoComplete="current-password" maxLength={1024} disabled={pending} required/></div>
-        <div className="account-preference-field"><label htmlFor="change-newPassword">{text.newPassword}</label><PasswordField locale={locale} id="change-newPassword" name="newPassword" autoComplete="new-password" minLength={12} maxLength={128} disabled={pending} required/></div>
-        <div className="account-preference-field"><label htmlFor="change-confirmPassword">{text.repeat}</label><PasswordField locale={locale} id="change-confirmPassword" name="confirmPassword" autoComplete="new-password" minLength={12} maxLength={128} disabled={pending} required/></div>
+        <div className="account-preference-field"><label htmlFor="change-newPassword">{text.newPassword}</label><PasswordField locale={locale} id="change-newPassword" name="newPassword" aria-describedby="change-password-hint" autoComplete="new-password" minLength={newPasswordMinimum} maxLength={newPasswordMaximum} disabled={pending} required/></div>
+        <p id="change-password-hint">{dictionary(locale)["password.requirements"]}</p>
+        <div className="account-preference-field"><label htmlFor="change-confirmPassword">{text.repeat}</label><PasswordField locale={locale} id="change-confirmPassword" name="confirmPassword" autoComplete="new-password" minLength={newPasswordMinimum} maxLength={newPasswordMaximum} disabled={pending} required/></div>
         <p>{text.passwordNotice}</p>
         <button className="primary-button" disabled={pending}>{text.passwordChange}</button>
       </form>}

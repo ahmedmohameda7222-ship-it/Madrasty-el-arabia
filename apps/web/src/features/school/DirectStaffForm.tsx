@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { z } from "zod";
 import {
   adminOperationalCapabilities, directStaffAccountInput, directStaffAccountSchema,
-  schoolClassSchema, yearSchema, type Locale,
+  newPasswordMinimum, newPasswordMaximum, newPasswordSchema, schoolClassSchema, yearSchema, type Locale,
 } from "@madrasty/contracts";
 import { useAdminCommand } from "@/api/commands";
 import { ApiResponseError, requestApi } from "@/api/client";
@@ -71,6 +71,8 @@ export function DirectStaffForm({locale,role,canCreateAdmin,canAssignClasses=tru
     event.preventDefault();
     if(role==="admin"&&!canCreateAdmin){setProblem(dictionary(locale)["error.forbidden"]);return;}
     const data=new FormData(event.currentTarget);
+    if(data.get("password")!==data.get("confirmPassword")){setProblem(dictionary(locale)["password.mismatch"]);return;}
+    if(!newPasswordSchema.safeParse(data.get("password")).success){setProblem(dictionary(locale)["password.requirements"]);return;}
     const parsed=directStaffAccountInput.safeParse({
       role,displayName:data.get("displayName"),email:data.get("email"),password:data.get("password"),
       workPhone:data.get("workPhone")||null,correspondenceLocale:data.get("locale"),
@@ -92,7 +94,9 @@ export function DirectStaffForm({locale,role,canCreateAdmin,canAssignClasses=tru
     <form className={styles.stack} method="post" onSubmit={submit}>
       <label className={styles.field}>{t.name}<input className={styles.input} name="displayName" maxLength={200} required/></label>
       <label className={styles.field}>{t.email}<input className={styles.input} name="email" type="email" dir="ltr" required autoComplete="off"/></label>
-      <div className={styles.field}><label htmlFor="staff-account-password">{t.password}</label><PasswordField locale={locale} className={styles.input} id="staff-account-password" name="password" minLength={12} maxLength={128} autoComplete="new-password" required/></div>
+      <div className={styles.field}><label htmlFor="staff-account-password">{t.password}</label><PasswordField locale={locale} className={styles.input} id="staff-account-password" name="password" aria-describedby="staff-password-requirements" minLength={newPasswordMinimum} maxLength={newPasswordMaximum} autoComplete="new-password" required/></div>
+      <p id="staff-password-requirements" className={styles.muted}>{dictionary(locale)["password.requirements"]}</p>
+      <div className={styles.field}><label htmlFor="staff-confirm-password">{locale==="ar"?"تأكيد كلمة المرور":"Passwort bestätigen"}</label><PasswordField locale={locale} id="staff-confirm-password" name="confirmPassword" minLength={newPasswordMinimum} maxLength={newPasswordMaximum} autoComplete="new-password" required/></div>
       <p className={styles.muted}>{t.passwordHint}</p>
       <div className={styles.twoCols}>
         <label className={styles.field}>{t.phone}<input className={styles.input} name="workPhone" type="tel" dir="ltr" maxLength={48}/></label>
