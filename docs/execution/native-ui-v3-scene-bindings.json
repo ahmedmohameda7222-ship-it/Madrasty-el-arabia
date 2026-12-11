@@ -5179,5 +5179,997 @@
     }
   ],
   "root_source_binding_scope": "14 root seed dispatch and authorization bindings; source-only, not complete scene census or UI evidence",
-  "root_source_binding_inspection_sha": "db31bf93b16eb5c084514202740ce1b44d634001"
+  "root_source_binding_inspection_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
+  "identity_source_bindings": [
+    {
+      "seed_id": "W-001-preferences",
+      "platform": "web",
+      "source_bindings": [
+        {
+          "id": "WR-001",
+          "path": "apps/web/src/app/[locale]/account/preferences/page.tsx",
+          "symbol": "PreferencesPage -> AccountPreferences",
+          "baseline_blob_sha": "5f61c4aa6698c71eb0ba29bc530b352803468026",
+          "source_inspected": true
+        },
+        {
+          "id": "WF-050",
+          "path": "apps/web/src/features/identity/AccountPreferences.tsx",
+          "symbol": "AccountPreferences@32",
+          "baseline_blob_sha": "074cde4e999e26dc2db2c9121beea5d843f57d20",
+          "source_inspected": true
+        }
+      ],
+      "authorized_role_candidates": [
+        "admin",
+        "teacher",
+        "guardian"
+      ],
+      "actual_route_or_workspace_args": "/{locale}/account/preferences?returnTo=<validated internal route>",
+      "caller": "SchoolHeader settingsHref; guardian more redirects here; account profile/settings return context",
+      "render_predicate": "webSchoolSession required; server schoolPreferences; AccountPreferences initial values",
+      "source_observed_conditions": [
+        "initial server preferences, pre-hydration controls disabled",
+        "language select applies through presentation provider; correspondence and theme draft values",
+        "save pending / confirmed status / localized error",
+        "stale_revision disables save; refresh retains user changes relative to confirmed values",
+        "PushPreferences device section; SessionControls current/all signout with role switch disabled"
+      ],
+      "existing_handler": "PATCH /account/preferences {...value,uiLocale:locale}; GET /account/preferences?locale=... with X-School-Persona; SessionControls /auth/sign-out",
+      "fixture_candidates": [
+        "F-W-IDENTITY-01"
+      ],
+      "existing_legacy_tests": [
+        "guardian settings contain only app preferences and Kinder omits redundant family overview",
+        "guardian mobile profile visual matrix"
+      ],
+      "expected_observation_literals": [
+        "App-Sprache",
+        "Sprache für Schulmitteilungen",
+        "Darstellung",
+        "Geräteeinstellung/Hell/Dunkel",
+        "Einstellungen speichern"
+      ],
+      "platform_profiles": [
+        "WI",
+        "WA",
+        "WD",
+        "I"
+      ],
+      "required_case_ids": [
+        "UI-T01-01",
+        "UI-T02-10",
+        "UI-T03-10",
+        "UI-T04-10",
+        "UI-T12-01",
+        "UI-T12-02",
+        "UI-T12-03",
+        "UI-T12-05",
+        "UI-T12-07",
+        "UI-T12-09"
+      ],
+      "additional_consumer_candidates": [
+        "UI-T02-06",
+        "UI-T06-11"
+      ],
+      "visual_target_ids": [
+        "VR01",
+        "VR05",
+        "VR06",
+        "VR15",
+        "VR16"
+      ],
+      "status": "SOURCE_BOUND_RUNTIME_UNVERIFIED",
+      "blocker": "Exact role capability, all variants/states, actual adapter and geometry, individual UI-T assertions and independent visual review remain unverified."
+    },
+    {
+      "seed_id": "W-002-profile-facts",
+      "platform": "web",
+      "source_bindings": [
+        {
+          "id": "WR-002",
+          "path": "apps/web/src/app/[locale]/account/profile/page.tsx",
+          "symbol": "ProfilePage -> ProfileEditor",
+          "baseline_blob_sha": "637547676fccd7cbba1a4836f3edba61fcd1e661",
+          "source_inspected": true
+        },
+        {
+          "id": "WF-056",
+          "path": "apps/web/src/features/identity/ProfileEditor.tsx",
+          "symbol": "ProfileEditor@21",
+          "baseline_blob_sha": "27caefee28a5ff5e01658cc984cb37e4a48b2cea",
+          "source_inspected": true
+        }
+      ],
+      "authorized_role_candidates": [
+        "admin",
+        "teacher",
+        "guardian"
+      ],
+      "actual_route_or_workspace_args": "/{locale}/account/profile?returnTo=<validated internal route>",
+      "caller": "SchoolHeader profileHref; AccountPreferences Profil link; security Back",
+      "render_predicate": "webSchoolSession and server schoolProfile; read-only personal guardian/staff data; root admin without personal record has no self edit button",
+      "source_observed_conditions": [
+        "server facts ready; controls disabled until hydrated",
+        "guardian child list empty or authorized children; selected child detail, optional class",
+        "teacher assignments loading/error/empty/ready; exclude revoked",
+        "personal or child facts read, account security links when not editing",
+        "GET profile error + reload"
+      ],
+      "existing_handler": "GET /account/profile, guardian /me/children?limit=100, teacher /me/teaching; child selection in local state",
+      "fixture_candidates": [
+        "F-W-IDENTITY-01"
+      ],
+      "existing_legacy_tests": [
+        "admin mobile profile visual matrix",
+        "teacher mobile profile visual matrix",
+        "guardian mobile profile visual matrix",
+        "server rendered profile never offers an inert edit action before hydration"
+      ],
+      "expected_observation_literals": [
+        "Profil",
+        "Meine Daten",
+        "E-Mail-Adresse zur Anmeldung",
+        "Geburtsdatum",
+        "Handynummer",
+        "Wohnadresse (optional)",
+        "guardian Meine Kinder",
+        "teacher Klassen und Fächer"
+      ],
+      "platform_profiles": [
+        "WI",
+        "WA",
+        "WD",
+        "I"
+      ],
+      "required_case_ids": [
+        "UI-T01-01",
+        "UI-T02-10",
+        "UI-T03-10",
+        "UI-T04-10",
+        "UI-T12-01",
+        "UI-T12-02",
+        "UI-T12-03",
+        "UI-T12-05",
+        "UI-T12-07",
+        "UI-T12-09"
+      ],
+      "additional_consumer_candidates": [
+        "UI-T01-07",
+        "UI-T02-04",
+        "UI-T03-05",
+        "UI-T04-04",
+        "UI-T04-05",
+        "UI-T04-07",
+        "UI-T05-01",
+        "UI-T05-02",
+        "UI-T05-03",
+        "UI-T05-04",
+        "UI-T05-05",
+        "UI-T06-01",
+        "UI-T06-02",
+        "UI-T06-03",
+        "UI-T06-08",
+        "UI-T06-09",
+        "UI-T07-03",
+        "UI-T07-04",
+        "UI-T07-07",
+        "UI-T09-14",
+        "UI-T10-04"
+      ],
+      "visual_target_ids": [
+        "VR01",
+        "VR05",
+        "VR06",
+        "VR15",
+        "VR16"
+      ],
+      "status": "SOURCE_BOUND_RUNTIME_UNVERIFIED",
+      "blocker": "Exact role capability, all variants/states, actual adapter and geometry, individual UI-T assertions and independent visual review remain unverified."
+    },
+    {
+      "seed_id": "W-002-profile-edit",
+      "platform": "web",
+      "source_bindings": [
+        {
+          "id": "WR-002",
+          "path": "apps/web/src/app/[locale]/account/profile/page.tsx",
+          "symbol": "ProfilePage -> ProfileEditor",
+          "baseline_blob_sha": "637547676fccd7cbba1a4836f3edba61fcd1e661",
+          "source_inspected": true
+        },
+        {
+          "id": "WF-056",
+          "path": "apps/web/src/features/identity/ProfileEditor.tsx",
+          "symbol": "ProfileEditor@21",
+          "baseline_blob_sha": "27caefee28a5ff5e01658cc984cb37e4a48b2cea",
+          "source_inspected": true
+        }
+      ],
+      "authorized_role_candidates": [
+        "admin with staff record",
+        "teacher",
+        "guardian"
+      ],
+      "actual_route_or_workspace_args": "same profile route; edit target self or selected authorized child ID and original revision",
+      "caller": "hydrated Bearbeiten on self or selected child",
+      "render_predicate": "personal exists and no current editing for self; child is present in profile.children; edit.target matches self/child",
+      "source_observed_conditions": [
+        "edit draft, dirty, cancel confirmation, busy, invalid local validation, server failure retains edit, retry refresh guarded, confirmed save returns facts",
+        "stale refresh cannot replace original revision; selected second child must stay isolated"
+      ],
+      "existing_handler": "PATCH /account/profile validated guardian/staff payload {revision,displayName,birthDate,phone,address or emergencyAddress}; child {kind:child,id,revision,displayName,birthDate}; GET confirmed profile; beforeunload and link guard",
+      "fixture_candidates": [
+        "F-W-IDENTITY-01"
+      ],
+      "existing_legacy_tests": [
+        "guardian edits the selected second child, never the first, and reloads confirmed values",
+        "a delayed profile refresh cannot silently replace the revision of an open edit",
+        "admin mobile profile visual matrix",
+        "teacher mobile profile visual matrix",
+        "guardian mobile profile visual matrix"
+      ],
+      "expected_observation_literals": [
+        "Speichern",
+        "Abbrechen",
+        "Nicht gespeicherte Änderungen verwerfen?",
+        "required name maxLength 200",
+        "phone type tel dir ltr",
+        "child edit only name and date"
+      ],
+      "platform_profiles": [
+        "WI",
+        "WA",
+        "WD",
+        "I"
+      ],
+      "required_case_ids": [
+        "UI-T01-01",
+        "UI-T02-10",
+        "UI-T03-05",
+        "UI-T04-04",
+        "UI-T05-01",
+        "UI-T06-01",
+        "UI-T06-03",
+        "UI-T12-01",
+        "UI-T12-02",
+        "UI-T12-03",
+        "UI-T12-07",
+        "UI-T12-09"
+      ],
+      "additional_consumer_candidates": [
+        "UI-T01-07",
+        "UI-T02-04",
+        "UI-T03-10",
+        "UI-T04-05",
+        "UI-T04-07",
+        "UI-T05-02",
+        "UI-T05-03",
+        "UI-T05-04",
+        "UI-T05-05",
+        "UI-T06-02",
+        "UI-T06-08",
+        "UI-T06-09",
+        "UI-T07-03",
+        "UI-T07-04",
+        "UI-T07-07",
+        "UI-T09-14",
+        "UI-T10-04"
+      ],
+      "visual_target_ids": [
+        "VR01",
+        "VR04",
+        "VR06",
+        "VR10",
+        "VR16"
+      ],
+      "status": "SOURCE_BOUND_RUNTIME_UNVERIFIED",
+      "blocker": "Exact role capability, all variants/states, actual adapter and geometry, individual UI-T assertions and independent visual review remain unverified."
+    },
+    {
+      "seed_id": "W-003-email-action",
+      "platform": "web",
+      "source_bindings": [
+        {
+          "id": "WR-003",
+          "path": "apps/web/src/app/[locale]/account/security/[action]/page.tsx",
+          "symbol": "EmailActionPage -> EmailAction",
+          "baseline_blob_sha": "16a39db9ef3550202554146e032486c7450b5e95",
+          "source_inspected": true
+        },
+        {
+          "id": "WF-057",
+          "path": "apps/web/src/features/identity/SecurityForms.tsx",
+          "symbol": "RecoveryLink@42; EmailAction@46; AccountSecurity@118",
+          "baseline_blob_sha": "a3be7fdb45f436869e353c7c785038fcdee22b17",
+          "source_inspected": true
+        }
+      ],
+      "authorized_role_candidates": [
+        "public recovery request",
+        "recipient with real synthetic challenge"
+      ],
+      "actual_route_or_workspace_args": "/{locale}/account/security/{recover|email|activate}?token_hash=<runtime secret never stored>",
+      "caller": "RecoveryLink from SignIn; actual issued local mail link for completion/confirmation",
+      "render_predicate": "route action enum; recover without token=request form; email/activate without token=expired alert; token required for completion",
+      "source_observed_conditions": [
+        "request email / pending / generic success",
+        "token recovery or activation new password and repeat, mismatch, schema error",
+        "email token confirmation no password",
+        "invalid/expired 401 alert, server validation failure, success strips token query and links sign-in"
+      ],
+      "existing_handler": "POST /auth/recovery/request {email,locale}; POST /api/v1/auth/{recovery/complete|email-change/confirm|bootstrap/complete} {challenge,newPassword when not email}",
+      "fixture_candidates": [
+        "F-W-PUBLIC-IDENTITY-01; actual local mail challenge fixture still pending"
+      ],
+      "existing_legacy_tests": [
+        "recovery password explains the rules and requires matching entries"
+      ],
+      "expected_observation_literals": [
+        "Passwort zurücksetzen",
+        "Link senden",
+        "Der Link ist ungültig. Fordern Sie einen neuen Link an.",
+        "Die Passwörter stimmen nicht überein."
+      ],
+      "platform_profiles": [
+        "WI",
+        "WA",
+        "WD",
+        "I"
+      ],
+      "required_case_ids": [
+        "UI-T01-01",
+        "UI-T02-10",
+        "UI-T03-10",
+        "UI-T06-01",
+        "UI-T12-01",
+        "UI-T12-02",
+        "UI-T12-03",
+        "UI-T12-05",
+        "UI-T12-07",
+        "UI-T12-09"
+      ],
+      "additional_consumer_candidates": [
+        "UI-T02-05",
+        "UI-T06-03",
+        "UI-T06-09"
+      ],
+      "visual_target_ids": [
+        "VR01",
+        "VR06",
+        "VR15",
+        "VR16"
+      ],
+      "status": "SOURCE_BOUND_RUNTIME_UNVERIFIED",
+      "blocker": "Exact role capability, all variants/states, actual adapter and geometry, individual UI-T assertions and independent visual review remain unverified."
+    },
+    {
+      "seed_id": "W-004-security",
+      "platform": "web",
+      "source_bindings": [
+        {
+          "id": "WR-004",
+          "path": "apps/web/src/app/[locale]/account/security/page.tsx",
+          "symbol": "SecurityPage -> AccountSecurity",
+          "baseline_blob_sha": "60683e1b414005996402887666a3d4ddd9d78242",
+          "source_inspected": true
+        },
+        {
+          "id": "WF-057",
+          "path": "apps/web/src/features/identity/SecurityForms.tsx",
+          "symbol": "RecoveryLink@42; EmailAction@46; AccountSecurity@118",
+          "baseline_blob_sha": "a3be7fdb45f436869e353c7c785038fcdee22b17",
+          "source_inspected": true
+        },
+        {
+          "id": "WF-058",
+          "path": "apps/web/src/features/identity/SessionControls.tsx",
+          "symbol": "SignInForm@52; SessionControls@118",
+          "baseline_blob_sha": "50aece5479fffe711eb720b734486187dc7b9a97",
+          "source_inspected": true
+        }
+      ],
+      "authorized_role_candidates": [
+        "admin",
+        "teacher",
+        "guardian"
+      ],
+      "actual_route_or_workspace_args": "/{locale}/account/security?action=email|password|omitted&returnTo=<validated internal route>",
+      "caller": "profile links and preferences Kontosicherheit; Back uses validated profile return",
+      "render_predicate": "webSchoolSession; action email hides password form; action password hides email form; omitted shows both",
+      "source_observed_conditions": [
+        "email change input/current proof/pending/sent/failed",
+        "password current/new/repeat, mismatch/invalid/same/current proof, confirm warning, pending/error/success",
+        "confirmed change clears local drafts and detaches push then continue sign-in"
+      ],
+      "existing_handler": "POST /auth/email-change {newEmail,reauthProof,locale}; POST /api/v1/auth/password-change {currentPassword,newPassword}; no payload changes",
+      "fixture_candidates": [
+        "F-W-IDENTITY-01"
+      ],
+      "existing_legacy_tests": [
+        "admin mobile profile visual matrix",
+        "teacher mobile profile visual matrix",
+        "guardian mobile profile visual matrix"
+      ],
+      "expected_observation_literals": [
+        "email action exactly one password input",
+        "password action exactly three independently toggled fields",
+        "current password autocomplete current-password; new/repeat new-password",
+        "confirmation notice retained"
+      ],
+      "platform_profiles": [
+        "WI",
+        "WA",
+        "WD",
+        "I"
+      ],
+      "required_case_ids": [
+        "UI-T01-01",
+        "UI-T02-10",
+        "UI-T03-10",
+        "UI-T06-09",
+        "UI-T12-01",
+        "UI-T12-02",
+        "UI-T12-03",
+        "UI-T12-05",
+        "UI-T12-07",
+        "UI-T12-09"
+      ],
+      "additional_consumer_candidates": [
+        "UI-T02-05",
+        "UI-T06-01",
+        "UI-T06-03"
+      ],
+      "visual_target_ids": [
+        "VR01",
+        "VR06",
+        "VR15",
+        "VR16"
+      ],
+      "status": "SOURCE_BOUND_RUNTIME_UNVERIFIED",
+      "blocker": "Exact role capability, all variants/states, actual adapter and geometry, individual UI-T assertions and independent visual review remain unverified."
+    },
+    {
+      "seed_id": "W-005-sign-in",
+      "platform": "web",
+      "source_bindings": [
+        {
+          "id": "WR-005",
+          "path": "apps/web/src/app/[locale]/account/sign-in/page.tsx",
+          "symbol": "SignIn -> SignInForm; RecoveryLink; OptionalInstallLink",
+          "baseline_blob_sha": "bd7c12b48d39694cad2e9c77bec2b97fc6c1ee36",
+          "source_inspected": true
+        },
+        {
+          "id": "WF-058",
+          "path": "apps/web/src/features/identity/SessionControls.tsx",
+          "symbol": "SignInForm@52; SessionControls@118",
+          "baseline_blob_sha": "50aece5479fffe711eb720b734486187dc7b9a97",
+          "source_inspected": true
+        },
+        {
+          "id": "WF-057",
+          "path": "apps/web/src/features/identity/SecurityForms.tsx",
+          "symbol": "RecoveryLink@42; EmailAction@46; AccountSecurity@118",
+          "baseline_blob_sha": "a3be7fdb45f436869e353c7c785038fcdee22b17",
+          "source_inspected": true
+        },
+        {
+          "id": "WF-054",
+          "path": "apps/web/src/features/identity/OptionalInstallLink.tsx",
+          "symbol": "OptionalInstallLink@7",
+          "baseline_blob_sha": "31c17e3489eb5d3249b4bb8903fd61d7ca5b2da1",
+          "source_inspected": true
+        }
+      ],
+      "authorized_role_candidates": [
+        "public signed-out",
+        "refreshable existing session"
+      ],
+      "actual_route_or_workspace_args": "/{locale}/account/sign-in?next=<validated school path>&android=1&passwordChanged=1 (individual optional conditions)",
+      "caller": "protected route redirect, public entry, successful password change/recovery, safe resource return",
+      "render_predicate": "SignIn validates internal tab/notice/resource destination; refreshable cookie presence; SignInForm hydration",
+      "source_observed_conditions": [
+        "blank form, password concealed / eye toggled",
+        "hydration/pending or refreshable reconnect",
+        "invalid credentials localized alert",
+        "android continuation or passwordChanged notice",
+        "standalone hides optional install link",
+        "safe next vs external rejected"
+      ],
+      "existing_handler": "POST /auth/sign-in {email trimmed,password}; POST /auth/session for refresh; GET account/preferences for preferred locale; safe destination",
+      "fixture_candidates": [
+        "F-W-PUBLIC-IDENTITY-01"
+      ],
+      "existing_legacy_tests": [
+        "public login screenshots in both languages and appearances",
+        "sign-in has an accessible eye icon that toggles password without submitting",
+        "invalid sign-in credentials have a clear de message",
+        "invalid sign-in credentials have a clear ar message"
+      ],
+      "expected_observation_literals": [
+        "Anmelden",
+        "E-Mail-Adresse",
+        "Passwort",
+        "password autocomplete current-password",
+        "E-Mail-Adresse oder Passwort ist falsch."
+      ],
+      "platform_profiles": [
+        "WI",
+        "WA",
+        "WD",
+        "I"
+      ],
+      "required_case_ids": [
+        "UI-T01-01",
+        "UI-T02-10",
+        "UI-T03-10",
+        "UI-T06-01",
+        "UI-T12-01",
+        "UI-T12-02",
+        "UI-T12-03",
+        "UI-T12-05",
+        "UI-T12-07",
+        "UI-T12-09"
+      ],
+      "additional_consumer_candidates": [
+        "UI-T02-05",
+        "UI-T06-03",
+        "UI-T06-09"
+      ],
+      "visual_target_ids": [
+        "VR01",
+        "VR06",
+        "VR15",
+        "VR16"
+      ],
+      "status": "SOURCE_BOUND_RUNTIME_UNVERIFIED",
+      "blocker": "Exact role capability, all variants/states, actual adapter and geometry, individual UI-T assertions and independent visual review remain unverified."
+    },
+    {
+      "seed_id": "W-NEST-account-menu",
+      "platform": "web",
+      "source_bindings": [
+        {
+          "id": "WU-003",
+          "path": "apps/web/src/ui/AppSettingsSheet.tsx",
+          "symbol": "AppSettingsSheet@7",
+          "baseline_blob_sha": "08e770e88f8e98f3d5c4a1795e5af084e8fab39c",
+          "source_inspected": true
+        },
+        {
+          "id": "WU-013",
+          "path": "apps/web/src/ui/Shell.tsx",
+          "symbol": "SchoolHeader@32; SchoolShell@55; ScopedShell@75; ScopeSheet@382",
+          "baseline_blob_sha": "45ab98cf0207986fe65ead126c61ccfb5372dcbb",
+          "source_inspected": true
+        }
+      ],
+      "authorized_role_candidates": [
+        "public header",
+        "authenticated draft-language screen only for existing sheet",
+        "authenticated admin/teacher/guardian header links"
+      ],
+      "actual_route_or_workspace_args": "public SchoolHeader without profileHref; authenticated /students, /students/import, /more/calendar draft-language action; ordinary authenticated header profile/settings links",
+      "caller": "AppSettingsSheet in SchoolHeader when !profileHref; ScopedShell preserveDraftLanguage",
+      "render_predicate": "public AppSettingsSheet uses showModal; languageOnly variant on existing draft preservation routes; ordinary authenticated header has separate links, not combined account overlay",
+      "source_observed_conditions": [
+        "closed, open dialog with LanguageSettings, close returns focus",
+        "language-only draft variant",
+        "authenticated header existing separate settings/profile and role action; future unified account menu not baseline feature"
+      ],
+      "existing_handler": "dialog.showModal / close / onClose restore trigger; LanguageSettings provider; existing profile/settings href",
+      "fixture_candidates": [
+        "F-W-PUBLIC-IDENTITY-01 and F-W-IDENTITY-01; draft fixture pending"
+      ],
+      "existing_legacy_tests": [
+        "guardian settings contain only app preferences and Kinder omits redundant family overview"
+      ],
+      "expected_observation_literals": [
+        "App-Einstellungen or App-Sprache",
+        "Schließen",
+        "aria-haspopup=dialog; focus restored",
+        "do not misclassify authenticated links as current combined menu"
+      ],
+      "platform_profiles": [
+        "WI",
+        "WA",
+        "WD",
+        "I"
+      ],
+      "required_case_ids": [
+        "UI-T01-01",
+        "UI-T02-10",
+        "UI-T07-03",
+        "UI-T07-06",
+        "UI-T07-07",
+        "UI-T12-01",
+        "UI-T12-02",
+        "UI-T12-03",
+        "UI-T12-07",
+        "UI-T12-09"
+      ],
+      "additional_consumer_candidates": [
+        "UI-T01-03",
+        "UI-T01-04",
+        "UI-T01-08",
+        "UI-T01-12",
+        "UI-T03-01",
+        "UI-T03-02",
+        "UI-T03-03",
+        "UI-T03-04",
+        "UI-T03-05",
+        "UI-T03-06",
+        "UI-T03-07",
+        "UI-T03-08",
+        "UI-T03-09",
+        "UI-T03-10",
+        "UI-T04-01",
+        "UI-T04-02",
+        "UI-T04-03",
+        "UI-T04-04",
+        "UI-T04-05",
+        "UI-T04-06",
+        "UI-T04-07",
+        "UI-T04-08",
+        "UI-T04-09",
+        "UI-T04-10",
+        "UI-T05-05",
+        "UI-T05-06",
+        "UI-T06-08",
+        "UI-T07-01",
+        "UI-T07-02",
+        "UI-T07-04",
+        "UI-T07-05",
+        "UI-T07-08",
+        "UI-T08-01",
+        "UI-T08-02",
+        "UI-T08-03",
+        "UI-T08-04",
+        "UI-T08-05",
+        "UI-T08-09",
+        "UI-T08-10",
+        "UI-T08-11",
+        "UI-T08-12",
+        "UI-T08-14",
+        "UI-T08-16",
+        "UI-T08-17",
+        "UI-T09-07",
+        "UI-T09-11",
+        "UI-T11-04",
+        "UI-T11-06",
+        "UI-T11-07",
+        "UI-T11-10",
+        "UI-T12-08",
+        "UI-T12-10",
+        "UI-T12-11",
+        "UI-T12-12",
+        "UI-T12-14"
+      ],
+      "visual_target_ids": [
+        "VR01",
+        "VR07",
+        "VR09",
+        "VR16"
+      ],
+      "status": "SOURCE_BOUND_RUNTIME_UNVERIFIED",
+      "blocker": "Exact role capability, all variants/states, actual adapter and geometry, individual UI-T assertions and independent visual review remain unverified."
+    }
+  ],
+  "identity_consumer_region_bindings": [
+    {
+      "file_id": "WU-003",
+      "path": "apps/web/src/ui/AppSettingsSheet.tsx",
+      "source_region": "AppSettingsSheet@7",
+      "profile": "OVER",
+      "placement": "Use shared dialog/sheet wrapper for existing settings trigger and rows; focus and restore; medium/full according to content.",
+      "candidate_scene_ids": [
+        "W-NEST-account-menu"
+      ],
+      "candidate_case_ids": [
+        "UI-T01-03",
+        "UI-T03-01",
+        "UI-T04-05",
+        "UI-T05-05",
+        "UI-T05-06",
+        "UI-T07-01",
+        "UI-T07-02",
+        "UI-T07-03",
+        "UI-T07-04",
+        "UI-T07-05",
+        "UI-T07-06",
+        "UI-T07-08",
+        "UI-T08-01",
+        "UI-T08-05",
+        "UI-T08-11",
+        "UI-T09-11",
+        "UI-T12-03",
+        "UI-T12-07",
+        "UI-T12-09",
+        "UI-T12-14"
+      ],
+      "binding": "Source regions observed; exact per-case test and runtime state mapping pending, no N/A or acceptance.",
+      "status": "SOURCE_BOUND_EXACT_CASE_ASSERTIONS_PENDING",
+      "source_observed_regions": [
+        "AppSettingsSheet trigger showModal/open; close button and dialog onClose restore focus; public/draft language only"
+      ],
+      "candidate_case_ids_pending": [
+        "UI-T01-03",
+        "UI-T03-01",
+        "UI-T04-05",
+        "UI-T05-05",
+        "UI-T05-06",
+        "UI-T07-01",
+        "UI-T07-02",
+        "UI-T07-03",
+        "UI-T07-04",
+        "UI-T07-05",
+        "UI-T07-06",
+        "UI-T07-08",
+        "UI-T08-01",
+        "UI-T08-05",
+        "UI-T08-11",
+        "UI-T09-11",
+        "UI-T12-03",
+        "UI-T12-07",
+        "UI-T12-09",
+        "UI-T12-14"
+      ]
+    },
+    {
+      "file_id": "WF-050",
+      "path": "apps/web/src/features/identity/AccountPreferences.tsx",
+      "source_region": "AccountPreferences@32",
+      "profile": "DETAIL",
+      "placement": "Grouped language/theme/notification/security/role entry rows, same component irrespective of role; active preference edit uses sheet if already present.",
+      "candidate_scene_ids": [
+        "W-001-preferences"
+      ],
+      "candidate_case_ids": [
+        "UI-T02-06",
+        "UI-T06-11",
+        "UI-T12-07",
+        "UI-T12-09"
+      ],
+      "binding": "Source regions observed; exact per-case test and runtime state mapping pending, no N/A or acceptance.",
+      "status": "SOURCE_BOUND_EXACT_CASE_ASSERTIONS_PENDING",
+      "source_observed_regions": [
+        "AccountPreferences general UI/correspondence/theme selects; save/refresh/stale feedback; device PushPreferences; links and SessionControls"
+      ],
+      "candidate_case_ids_pending": [
+        "UI-T02-06",
+        "UI-T06-11",
+        "UI-T12-07",
+        "UI-T12-09"
+      ]
+    },
+    {
+      "file_id": "WF-054",
+      "path": "apps/web/src/features/identity/OptionalInstallLink.tsx",
+      "source_region": "OptionalInstallLink@7",
+      "profile": "PUBLIC",
+      "placement": "Secondary install action with platform-appropriate localized copy, no fake native prompt.",
+      "candidate_scene_ids": [
+        "W-005-sign-in",
+        "W-007-install-help"
+      ],
+      "candidate_case_ids": [
+        "UI-T12-07",
+        "UI-T12-09"
+      ],
+      "binding": "Source regions observed; exact per-case test and runtime state mapping pending, no N/A or acceptance.",
+      "status": "SOURCE_BOUND_EXACT_CASE_ASSERTIONS_PENDING",
+      "source_observed_regions": [
+        "OptionalInstallLink matchMedia standalone or navigator.standalone -> null; else link to /install"
+      ],
+      "candidate_case_ids_pending": [
+        "UI-T12-07",
+        "UI-T12-09"
+      ]
+    },
+    {
+      "file_id": "WF-056",
+      "path": "apps/web/src/features/identity/ProfileEditor.tsx",
+      "source_region": "ProfileEditor@21",
+      "profile": "MIX",
+      "placement": "Avatar/record detail groups, existing edits use task action area; replace internal browser confirm with shared confirmation while retaining beforeunload; preserve input on validation.",
+      "candidate_scene_ids": [
+        "W-002-profile-facts",
+        "W-002-profile-edit"
+      ],
+      "candidate_case_ids": [
+        "UI-T01-07",
+        "UI-T02-04",
+        "UI-T03-05",
+        "UI-T03-10",
+        "UI-T04-04",
+        "UI-T04-05",
+        "UI-T04-07",
+        "UI-T05-01",
+        "UI-T05-02",
+        "UI-T05-03",
+        "UI-T05-04",
+        "UI-T05-05",
+        "UI-T06-01",
+        "UI-T06-02",
+        "UI-T06-03",
+        "UI-T06-08",
+        "UI-T06-09",
+        "UI-T07-03",
+        "UI-T07-04",
+        "UI-T07-07",
+        "UI-T09-14",
+        "UI-T10-04",
+        "UI-T12-01",
+        "UI-T12-07",
+        "UI-T12-09"
+      ],
+      "binding": "Source regions observed; exact per-case test and runtime state mapping pending, no N/A or acceptance.",
+      "status": "SOURCE_BOUND_EXACT_CASE_ASSERTIONS_PENDING",
+      "source_observed_regions": [
+        "ProfileEditor self read/edit and guardian child selection/detail/edit; teacher assignment loading/error/empty/read; dirty and busy guard; confirmed patch+read"
+      ],
+      "candidate_case_ids_pending": [
+        "UI-T01-07",
+        "UI-T02-04",
+        "UI-T03-05",
+        "UI-T03-10",
+        "UI-T04-04",
+        "UI-T04-05",
+        "UI-T04-07",
+        "UI-T05-01",
+        "UI-T05-02",
+        "UI-T05-03",
+        "UI-T05-04",
+        "UI-T05-05",
+        "UI-T06-01",
+        "UI-T06-02",
+        "UI-T06-03",
+        "UI-T06-08",
+        "UI-T06-09",
+        "UI-T07-03",
+        "UI-T07-04",
+        "UI-T07-07",
+        "UI-T09-14",
+        "UI-T10-04",
+        "UI-T12-01",
+        "UI-T12-07",
+        "UI-T12-09"
+      ]
+    },
+    {
+      "file_id": "WF-057",
+      "path": "apps/web/src/features/identity/SecurityForms.tsx",
+      "source_region": "RecoveryLink@42; EmailAction@46; AccountSecurity@118",
+      "profile": "PUBLIC",
+      "placement": "Public/security task header, shared password/email fields and grouped security actions; preserve recovery, confirmation and error wording.",
+      "candidate_scene_ids": [
+        "W-003-email-action",
+        "W-004-security",
+        "W-005-sign-in"
+      ],
+      "candidate_case_ids": [
+        "UI-T02-05",
+        "UI-T03-10",
+        "UI-T06-01",
+        "UI-T06-03",
+        "UI-T06-09",
+        "UI-T12-07",
+        "UI-T12-09"
+      ],
+      "binding": "Source regions observed; exact per-case test and runtime state mapping pending, no N/A or acceptance.",
+      "status": "SOURCE_BOUND_EXACT_CASE_ASSERTIONS_PENDING",
+      "source_observed_regions": [
+        "RecoveryLink; EmailAction request/confirm/expired/success; AccountSecurity email and password conditional forms and success/error"
+      ],
+      "candidate_case_ids_pending": [
+        "UI-T02-05",
+        "UI-T03-10",
+        "UI-T06-01",
+        "UI-T06-03",
+        "UI-T06-09",
+        "UI-T12-07",
+        "UI-T12-09"
+      ]
+    },
+    {
+      "file_id": "WF-058",
+      "path": "apps/web/src/features/identity/SessionControls.tsx",
+      "source_region": "SignInForm@52; SessionControls@118",
+      "profile": "PUBLIC",
+      "placement": "Login form labels, focus, busy state; authenticated session rows and sign-out confirmation using existing actions; no extra storage.",
+      "candidate_scene_ids": [
+        "W-004-security",
+        "W-005-sign-in"
+      ],
+      "candidate_case_ids": [
+        "UI-T02-05",
+        "UI-T06-01",
+        "UI-T06-03",
+        "UI-T06-09",
+        "UI-T12-05",
+        "UI-T12-07",
+        "UI-T12-09"
+      ],
+      "binding": "Source regions observed; exact per-case test and runtime state mapping pending, no N/A or acceptance.",
+      "status": "SOURCE_BOUND_EXACT_CASE_ASSERTIONS_PENDING",
+      "source_observed_regions": [
+        "SignInForm hydrate/refresh/sign-in/invalid; SessionControls role switch if allowed, current/all signout, offline revocation retry"
+      ],
+      "candidate_case_ids_pending": [
+        "UI-T02-05",
+        "UI-T06-01",
+        "UI-T06-03",
+        "UI-T06-09",
+        "UI-T12-05",
+        "UI-T12-07",
+        "UI-T12-09"
+      ]
+    }
+  ],
+  "identity_source_binding_inspection_sha": "4b8eb145b89ba4b0704d92406aac5656df8a635d",
+  "identity_baseline_matrix": {
+    "fixture": "F-W-IDENTITY-01",
+    "source": "qa/web/ui-account-profile.spec.ts",
+    "source_blob_sha": "63d150ea00a41091be7581e0436e4eb7ae775051",
+    "request_id": "B00-web-identity-baseline-01",
+    "profiles": [
+      "chromium",
+      "webkit"
+    ],
+    "widths": [
+      320,
+      390,
+      1280
+    ],
+    "heights": {
+      "320": 844,
+      "390": 844,
+      "1280": 900
+    },
+    "locales": [
+      "de",
+      "ar"
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "theme_method": "existing emulateMedia; preference persistence not asserted by matrix",
+    "adapter": "test has touch but no explicit mobile UA; actual data-platform pending, never assume WI/WA",
+    "tests": [
+      {
+        "role": "admin",
+        "principal": "admin",
+        "title": "admin mobile profile visual matrix"
+      },
+      {
+        "role": "teacher",
+        "principal": "teacher",
+        "title": "teacher mobile profile visual matrix"
+      },
+      {
+        "role": "guardian",
+        "principal": "guardian-de",
+        "title": "guardian mobile profile visual matrix"
+      },
+      {
+        "role": "login",
+        "principal": null,
+        "title": "public login screenshots in both languages and appearances"
+      }
+    ],
+    "screens": [
+      "profile read (fullPage)",
+      "profile edit",
+      "security email",
+      "security password",
+      "guardian settings only",
+      "guardian child conditional"
+    ],
+    "public_login": "12 per engine",
+    "artifact_prefix": "qa-artifacts/unified-profile/{browser}/{persona-or-login}/{width}-{locale}-{theme}",
+    "status": "SCHEDULED_NOT_EXECUTED",
+    "notes": "Existing matrix may expose baseline defects (e.g. admin without personal record, locale resolution); retain failures and actual screenshots without credit. Do not equate matrix candidate with reachable complete scene."
+  }
 }

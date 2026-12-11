@@ -19,6 +19,8 @@ jobs:
       baseline: ${{ steps.scope.outputs.baseline }}
       native: ${{ steps.scope.outputs.native }}
       compatibility: ${{ steps.scope.outputs.compatibility }}
+      identity: ${{ steps.scope.outputs.identity }}
+      web_roles: ${{ steps.scope.outputs.web_roles }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,15 +49,19 @@ jobs:
           const baseline=request.request_id==="B00-existing-baseline-01";
           const native=baseline||request.request_id==="B00-native-cache-probe-01";
           const compatibility=request.request_id==="B00-web-compatibility-01";
-          if(native||compatibility){
+          const identity=request.request_id==="B00-web-identity-baseline-01";
+          if(identity){
+            assert.equal(request.fixture_manifest_revision,"B00-web-identity-fixture-01");
+            assert.ok(readFileSync("docs/execution/native-ui-v3-fixtures.md","utf8").includes("B00-web-identity-fixture-01"));
+          }else if(native||compatibility){
             assert.equal(request.fixture_manifest_revision,"B00-existing-fixture-01");
             assert.ok(readFileSync("docs/execution/native-ui-v3-fixtures.md","utf8").includes("B00-existing-fixture-01"));
           }else{
             assert.match(request.request_id,/^B00-harness-bootstrap-[0-9]+$/);
             assert.equal(request.fixture_manifest_revision,"B00-harness-only");
           }
-          appendFileSync(process.env.GITHUB_OUTPUT,"baseline="+baseline+"\nnative="+native+"\ncompatibility="+compatibility+"\n");
-          console.log("B00 "+(baseline?"existing baseline capture":native?"native cache hypothesis probe":compatibility?"web compatibility probe":"protocol-only bootstrap")+" on "+process.env.EXPECTED_SHA+"; no V3 acceptance or phase credit");
+          appendFileSync(process.env.GITHUB_OUTPUT,"baseline="+baseline+"\nnative="+native+"\ncompatibility="+compatibility+"\nidentity="+identity+"\nweb_roles="+JSON.stringify(identity?["identity-admin","identity-teacher","identity-guardian","identity-login"]:["admin","teacher","guardian"])+"\n");
+          console.log("B00 "+(baseline?"existing baseline capture":native?"native cache hypothesis probe":compatibility?"web compatibility probe":identity?"identity baseline capture":"protocol-only bootstrap")+" on "+process.env.EXPECTED_SHA+"; no V3 acceptance or phase credit");
           JS
       - name: Run exact V3 runner protocol tests
         run: node --test qa/native/native-ui-v3-runner.test.mjs
@@ -73,14 +79,14 @@ jobs:
   web-baseline:
     name: B00 existing web baseline (${{ matrix.project }}, ${{ matrix.role }})
     needs: runner-unit-bootstrap
-    if: needs.runner-unit-bootstrap.outputs.baseline == 'true'
+    if: needs.runner-unit-bootstrap.outputs.baseline == 'true' || needs.runner-unit-bootstrap.outputs.identity == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         project: [chromium, webkit]
-        role: [admin, teacher, guardian]
+        role: ${{ fromJSON(needs.runner-unit-bootstrap.outputs.web_roles) }}
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -132,6 +138,14 @@ jobs:
               spec=ui-guardian-native-home.spec.ts
               title='Parent home keeps the whole identity and the child hub presents all scoped actions once'
               ;;
+            identity-admin|identity-teacher|identity-guardian)
+              spec=ui-account-profile.spec.ts
+              title="${BASELINE_ROLE#identity-} mobile profile visual matrix"
+              ;;
+            identity-login)
+              spec=ui-account-profile.spec.ts
+              title='public login screenshots in both languages and appearances'
+              ;;
             *) exit 2 ;;
           esac
           export BASELINE_TITLE="$title"
@@ -179,6 +193,7 @@ jobs:
           path: |
             qa-artifacts/admin-start/*.png
             qa-artifacts/parent-teacher-polish/**/*.png
+            qa-artifacts/unified-profile/**/*.png
             qa-artifacts/native-ui-v3/baseline-result.json
           if-no-files-found: error
           retention-days: 7
