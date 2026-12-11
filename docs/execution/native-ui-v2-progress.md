@@ -226,3 +226,9 @@ Owner execution approval: explicit V3 implementation authorization in the preced
 ## B00-04 - G1 selector registration
 
 - Concurrent f9f0ace added back output after 1961d56. 48901436300 failed exact output comparison before emulators. Reproduced locally (back=false unexpected), extended qa/native/native-ui-v3-runner.test.mjs to require back for every output set, exact isolated G1 positive and both motion/back cross-fixture refusals. Focused Node test GREEN, 13 valid and 14 invalid inputs. Reordered docs/execution/native-ui-v3-ci-request.json keys to submit unchanged skipped G1 scope on corrected candidate. Check both API jobs. No G1 acceptance.
+
+## B00-04 / B00-03 - emulator command boundaries
+
+- 1961d5657e675d4b542793d0efbed85abcf6c667 / 48901366064 job 150392963315 Linux protocol 14/14, 0 skipped. Both G5 jobs failed fixture at ui-native-v2-contract.spec.ts:342 (object, expected array). Inspect data.rows and downstream shapes before retry.
+- 4f02ae886dd57aad86dbe257975d54504c54294c / 48900844506 job 150391352503 failed. Artifact 16584146413 SHA256 a54fb13849cbaf7a68c1a827a131ec231a23aceacd2ccaa223e3d453a955f80c digest, CRC, SHA and exact method verified. One G3 test passed in XML and raw output, but action ran status assignment and exit in separate sh processes, exit 2. No gate pass.
+- On 04f3eda, qa/native/native-ui-v3-runner.test.mjs reproduced empty status and both G1 split-if syntax errors with disposable emulator command doubles (3/3 harness RED). .github/workflows/native-ui-v3-qa.yml now runs one strict Bash invocation per probe, checks nonempty evidence, keeps selector and shard failure. Focused Node routing plus emulator tests 4/4 GREEN including exit 17, trace failure and video pull failure. No product RED. G1 48901561786 uses old shell, preserve results. Check corrected API 32/35 jobs then reselect motion 02.

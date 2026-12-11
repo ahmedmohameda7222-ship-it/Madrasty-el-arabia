@@ -582,13 +582,9 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Run exact G3 API spike on disposable emulator
         uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          arch: x86_64
-          target: default
-          profile: pixel_2
-          disable-animations: false
-          script: |
+        # The emulator action launches each input line in a separate sh process.
+        env:
+          PROBE_SCRIPT: |
             adb shell wm size 780x1688
             adb shell wm density 320
             adb logcat -c
@@ -600,7 +596,16 @@ jobs:
             status=0
             bash qa/native/run-visual-shard.sh 'de.madrasty.app.school.NativeV2ContractTest#b00G3FrozenMotionRetargetAndExplicitReducedPath' '' 0 || status=$?
             adb logcat -d -s NativeV3G3:I '*:S' > qa-artifacts/native-visual/motion-trace.txt
+            test -s qa-artifacts/native-visual/motion-trace.txt
             exit "$status"
+        with:
+          api-level: 35
+          arch: x86_64
+          target: default
+          profile: pixel_2
+          disable-animations: false
+          script: |
+            bash -euo pipefail -c "$PROBE_SCRIPT"
 
       - name: Retain exact G3 probe evidence
         if: always()
@@ -651,13 +656,9 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Run exact G1 API spike on disposable emulator
         uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: ${{ matrix.api }}
-          arch: x86_64
-          target: default
-          profile: pixel_2
-          disable-animations: false
-          script: |
+        # The emulator action launches each input line in a separate sh process.
+        env:
+          PROBE_SCRIPT: |
             adb shell wm size 780x1688
             adb shell wm density 320
             if [ "${{ matrix.api }}" = "35" ]; then
@@ -678,8 +679,18 @@ jobs:
             adb shell pkill -INT screenrecord || true
             wait "$recorder" || true
             adb pull /sdcard/native-v3-g1.mp4 qa-artifacts/native-visual/system-back.mp4 || status=1
+            test -s qa-artifacts/native-visual/system-back.mp4 || status=1
             adb logcat -d -s NativeV3G1:I '*:S' > qa-artifacts/native-visual/back-trace.txt
+            test -s qa-artifacts/native-visual/back-trace.txt
             exit "$status"
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: default
+          profile: pixel_2
+          disable-animations: false
+          script: |
+            bash -euo pipefail -c "$PROBE_SCRIPT"
 
       - name: Retain exact G1 probe evidence
         if: always()

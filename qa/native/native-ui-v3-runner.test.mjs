@@ -201,3 +201,50 @@ test("B00 workflow binds exact requests to fixtures, job outputs and persona mat
   writeFileSync(join(cwd,manifest),"B00-"+large);
   check("web-roster-probe-01",small);
 });
+
+// The emulator action starts a fresh sh -c for each nonempty script line.
+// Exercise real shell control flow with disposable adb and shard stand-ins.
+for(const [gate,api,method,trace] of [
+  ["G3",35,"b00G3FrozenMotionRetargetAndExplicitReducedPath","motion"],
+  ["G1",32,"b00G1SystemBackCompatibility","back"],
+  ["G1",35,"b00G1SystemBackCompatibility","back"],
+]){
+  test(`${gate} API ${api} retains trace and propagates probe failures across emulator commands`,t=>{
+    const workflow=readFileSync(".github/workflows/native-ui-v3-qa.yml","utf8").replaceAll("\r","");
+    const step=workflow.split("Run exact "+gate+" API spike")[1].split("\n      - name:")[0]
+      .replaceAll("${{ matrix.api }}",String(api));
+    const program=step.match(/PROBE_SCRIPT: \|\n((?:            .*\n)+)/)?.[1]??"";
+    const lines=step.split("script: |\n")[1].trim().split("\n").map(line=>line.trim()).filter(Boolean);
+    const shell=process.platform==="win32"?join(process.env.ProgramFiles,"Git/bin/bash.exe"):"/bin/bash";
+    for(const [shard,logcat,pull,expected] of [[0,0,0,0],[17,0,0,17],[0,9,0,9],...(gate==="G1"?[[0,0,1,1]]:[])]){
+      const cwd=mkdtempSync(join(tmpdir(),"b00-emulator-"));
+      t.after(()=>rmSync(cwd,{recursive:true,force:true}));
+      mkdirSync(join(cwd,"qa/native"),{recursive:true});
+      writeFileSync(join(cwd,"qa/native/run-visual-shard.sh"),'printf "%s\\n" "$@" > selector\nexit '+shard+'\n');
+      writeFileSync(join(cwd,"setup.sh"),`
+        git(){ echo synthetic; }
+        adb(){
+          echo "$*" >> calls
+          case "$*" in
+            "logcat -d"*) echo sampled; return ${logcat};;
+            "pull "*) echo video > "$3"; return ${pull};;
+            *) echo navbar;;
+          esac
+        }
+      `);
+      let result;
+      for(const line of lines){
+        result=spawnSync(shell,["-c",line],{cwd,encoding:"utf8",timeout:10000,
+          env:{...process.env,BASH_ENV:"./setup.sh",PROBE_SCRIPT:program}});
+        assert.ifError(result.error);
+        if(result.status!==0)break;
+      }
+      assert.equal(result.status,expected,result.stderr);
+      const read=file=>readFileSync(join(cwd,file),"utf8");
+      assert.equal(read("selector"),"de.madrasty.app.school.NativeV2ContractTest#"+method+"\n\n0\n");
+      assert.equal(read("qa-artifacts/native-visual/"+trace+"-trace.txt"),"sampled\n");
+      assert.equal(read("calls").includes("enable-exclusive"),gate==="G1"&&api===35);
+      if(gate==="G1")assert.ok(read("calls").includes("pull /sdcard/native-v3-g1.mp4"));
+    }
+  });
+}
