@@ -8,7 +8,11 @@ permissions:
 jobs:
   browser-interactions:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        spec: [ui-guardian-native-home.spec.ts, ui-final-parent-finance.spec.ts, ui-communication-chat.spec.ts]
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -37,12 +41,12 @@ jobs:
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
           pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-name-pattern="unconfigured school" qa/contracts/fixtures.test.ts
-          pnpm qa:web --project=webkit --timeout=120000 ui-guardian-native-home.spec.ts ui-final-parent-finance.spec.ts ui-communication-chat.spec.ts --grep 'Parent home keeps the whole identity|Multi-child parent Home|guardian settings opens|mobile chat composer keeps|message retry preserves'
+          pnpm qa:web --project=webkit --timeout=120000 ${{ matrix.spec }} --grep 'Parent home keeps the whole identity|Multi-child parent Home|guardian settings opens|mobile chat composer keeps|message retry preserves'
       - if: failure()
         run: tail -100 "$RUNNER_TEMP/final-parent-browser.log" || true
   private-media:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -70,7 +74,7 @@ jobs:
           if-no-files-found: warn
   migration-upgrade:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4

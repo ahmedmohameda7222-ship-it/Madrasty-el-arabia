@@ -8,7 +8,14 @@ permissions:
 jobs:
   compose-interactions:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        journey:
+          - 'de.madrasty.app.comms.CommunicationVisualTest#nativeAttachmentActionsUseCompactMaterialMenu'
+          - 'de.madrasty.app.school.NativePolishShellTest#guardianChildMenuShowsOnlySelectedChildAndChangesContext'
+          - 'de.madrasty.app.finance.FinanceVisualTest#parentMonthPickerSelectsAndClearsRealMonth'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -41,21 +48,23 @@ jobs:
           script: |
             adb shell wm size 640x1688
             adb shell wm density 320
-            ./apps/android/gradlew -p apps/android :app:connectedDebugAndroidTest '-Pandroid.testInstrumentationRunnerArguments.class=de.madrasty.app.comms.CommunicationVisualTest#nativeAttachmentActionsUseCompactMaterialMenu,de.madrasty.app.school.NativePolishShellTest#guardianChildMenuShowsOnlySelectedChildAndChangesContext,de.madrasty.app.finance.FinanceVisualTest#parentMonthPickerSelectsAndClearsRealMonth' --no-daemon --stacktrace
-      - name: Verify all three instrumentation XML records
+            ./apps/android/gradlew -p apps/android :app:connectedDebugAndroidTest '-Pandroid.testInstrumentationRunnerArguments.class=${{ matrix.journey }}' --no-daemon --stacktrace
+      - name: Verify the selected instrumentation XML record
+        env:
+          EXPECTED_JOURNEY: ${{ matrix.journey }}
         run: |
           python3 - <<'PY'
-          import glob,xml.etree.ElementTree as ET
+          import glob,os,xml.etree.ElementTree as ET
           cases=[c for p in glob.glob('apps/android/app/build/outputs/androidTest-results/connected/**/*.xml',recursive=True) for c in ET.parse(p).getroot().iter('testcase')]
-          expected={'nativeAttachmentActionsUseCompactMaterialMenu','guardianChildMenuShowsOnlySelectedChildAndChangesContext','parentMonthPickerSelectsAndClearsRealMonth'}
-          assert {c.attrib['name'] for c in cases}==expected, [(c.attrib) for c in cases]
+          clazz,method=os.environ['EXPECTED_JOURNEY'].split('#')
+          assert [(c.attrib['classname'],c.attrib['name']) for c in cases]==[(clazz,method)], [(c.attrib) for c in cases]
           assert all(c.find('failure') is None and c.find('error') is None and c.find('skipped') is None for c in cases)
-          print('Three targeted native interaction tests executed and passed.')
+          print('Selected native interaction test executed and passed.')
           PY
       - name: Preserve targeted instrumentation evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: final-parent-compose-interactions
+          name: final-parent-compose-interactions-${{ strategy.job-index }}
           path: apps/android/app/build/outputs/androidTest-results/connected/**/*.xml
           if-no-files-found: warn
