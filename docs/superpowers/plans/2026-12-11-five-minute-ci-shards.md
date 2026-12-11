@@ -43,3 +43,8 @@ Decision: preserve test file order within a job (especially MFA enrollment) rath
 - Split strict and standard API measurements by persona, validating all original endpoints, sample counts, distinct iterations and acceptance budgets; strict production matrix now 130 jobs.
 - Split populated guardian academic checks into six route sections and two localized assessment checks; run only their needed setup suites. Retain all original communication domain checks in independent jobs. Cold attendance sign-in uses a bounded 30-second readiness assertion after the observed successful API response and pending Home navigation.
 - Runtime verification remains pending; do not claim five-minute completion from job limits alone.
+
+## Native runtime follow-up
+- Initial sharded native run 48701351577: compile cache 206s, Android debug 172s, private-media 111/114s; real authenticated methods passed in 247–293s, but other shards timed out while booting, seeding or configuring Gradle. WebKit populated acceptance also exceeded the budget. A timeout is not a successful speedup.
+- Follow-up commits separate public ordinary APK compilation from exact visual methods, split populated guardian acceptance, and overlap isolated provider/fixture preparation with emulator boot. The worker must return its actual status and the native runner still checks exact test XML, screen dimensions and PNG evidence. No real fixture data is published or cached.
+- Cancel stale native workflow runs on new revisions to avoid exhausting shared hosted-runner capacity. Latest-head CI remains mandatory before merge.
