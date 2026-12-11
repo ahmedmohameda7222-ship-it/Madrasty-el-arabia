@@ -9,7 +9,7 @@ test("authenticated password change verifies current password, rejects stale ses
   const school=schoolFixtures(), target=requireFixtureTarget(process.env);
   const local=await school.unlinkedGuardian();
   const email=fixtureEmail(school.collisionRun,"guardian-de"), old=school.password;
-  const next=randomBytes(24).toString("base64url");
+  const next=randomBytes(24).toString("base64url")+"Aa1!";
   const path="/auth/password-change";
   const provider=(grant:string,body:unknown)=>fetch(target.auth+"/auth/v1/token?grant_type="+grant,{
     method:"POST",headers:{apikey:process.env.QA_ANON_KEY!,"content-type":"application/json"},body:JSON.stringify(body),
@@ -33,7 +33,8 @@ test("authenticated password change verifies current password, rejects stale ses
       assert.equal(error.includes(old)||error.includes(next),false,"credential values must not enter error responses");
     }
     await change({...body,currentPassword:old+"-wrong"},401);
-    await change({...body,newPassword:"short"},422);
+    await change({...body,newPassword:"Aa1!x"},422);
+    await change({...body,newPassword:"Abcd12"},422);
     await change({...body,newPassword:"x".repeat(129)},422);
     await change({...body,newPassword:old},422);
     const second=await signIn(old);
@@ -118,7 +119,7 @@ test("email change requires both isolated mailbox confirmations and preserves sc
 
 test("administrator can change password and log in with the new password",async()=>{
  const school=schoolFixtures(),target=requireFixtureTarget(process.env);
- const email=fixtureEmail(school.run,"admin-two"),old=school.password,next=randomBytes(24).toString("base64url");
+ const email=fixtureEmail(school.run,"admin-two"),old=school.password,next=randomBytes(24).toString("base64url")+"Aa1!";
  const provider=(path:string,body:unknown,token?:string)=>fetch(target.auth+"/auth/v1"+path,{
   method:"POST",headers:{apikey:process.env.QA_ANON_KEY!,"content-type":"application/json",...(token?{authorization:"Bearer "+token}:{})},body:JSON.stringify(body),redirect:"error",signal:AbortSignal.timeout(20000),
  });
@@ -130,7 +131,7 @@ test("administrator can change password and log in with the new password",async(
   const denied=await fixtureApi(school,"/auth/password-change",{
    method:"POST",token:access,persona:"admin",status:401,body:{currentPassword:old+"-wrong",newPassword:next},
   });
-  assert.equal(denied.payload.error.code,"unauthenticated");
+  assert.equal(denied.payload.error.fields.currentPassword,"password.wrongCurrent");
   assert.ok((await signIn(old)).ok,"wrong current password leaves the original password usable");
   await fixtureApi(school,"/auth/password-change",{method:"POST",token:access,persona:"admin",body:{currentPassword:old,newPassword:next},status:204});changed=true;
   await fixtureApi(school,"/auth/session",{token:access,status:401});

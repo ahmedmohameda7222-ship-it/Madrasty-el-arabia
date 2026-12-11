@@ -4,7 +4,7 @@ import { directStaffAccountInput } from "../../packages/contracts/src/identity";
 
 const base = {
   role: "teacher",displayName: "Sara",email: "sara@example.com",
-  password: "real-password-2026",workPhone: null,correspondenceLocale: "de",capabilities: [],
+  password: "Real-password-2026!",workPhone: null,correspondenceLocale: "de",capabilities: [],
 };
 
 test("a new teacher may be assigned a class and subject in the same operation", () => {

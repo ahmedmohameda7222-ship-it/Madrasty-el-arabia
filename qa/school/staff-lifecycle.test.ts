@@ -89,7 +89,7 @@ test("admin-only accounts can regain a revoked role and only Hauptadmin can susp
     assert.equal(deletion.status, "deleted");
     assert.ok([401,403].includes((await signIn()).status));
     assert.deepEqual((await read()).personas,[]);
-    const denied=await authPost("recovery/complete",{challenge,newPassword:randomUUID()+randomUUID()});
+    const denied=await authPost("recovery/complete",{challenge,newPassword:"Aa1!"+randomUUID()});
     assert.equal(denied.status,401);
     const mailIds=(await receipts()).map(m=>m.ID).sort();
     assert.equal((await recoveryRequest()).status,202);

@@ -4,10 +4,15 @@ import { localeSchema, revisionSchema } from "./http";
 const email = z.email().max(254).transform((value) => value.toLowerCase());
 const secret = z.string().min(16).max(256).regex(/^[A-Za-z0-9_-]+$/);
 
+export const newPasswordMinimum = 6;
+export const newPasswordMaximum = 128;
+export const newPasswordSchema = z.string().min(newPasswordMinimum).max(newPasswordMaximum)
+  .regex(/[A-Z]/).regex(/[a-z]/).regex(/[0-9]/).regex(/[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/);
+
 export const recoveryRequestInput = z.object({ email, locale: localeSchema });
 export const recoveryCompleteInput = z.object({
   challenge: secret,
-  newPassword: z.string().min(12).max(128),
+  newPassword: newPasswordSchema,
 });
 export const emailChangeInput = z.object({ newEmail: email, reauthProof: z.string().min(1).max(1024), locale: localeSchema.optional() });
 export const emailChangeConfirmInput = z.object({ challenge: secret });
@@ -19,5 +24,5 @@ export const deactivateStaffInput = z.object({
 
 export const passwordChangeInput = z.strictObject({
   currentPassword: z.string().min(1).max(1024),
-  newPassword: z.string().min(12).max(128),
+  newPassword: newPasswordSchema,
 }).refine(value => value.currentPassword !== value.newPassword, { path: ["newPassword"] });

@@ -8,6 +8,10 @@ The application checks the active administrator account and persona for admin ac
 
 Pending release acceptance includes password sign-in on both devices, root-only actions, and the complete bank review and save UI in Arabic and German. Live rollout requires explicit authorization. Before releasing, schedule the migration and updated clients together, disable TOTP enrollment and verification in hosted Auth, and use the Supabase Auth Admin API to remove the existing factors for confirmed school accounts. Hosted Auth can still require AAL2 for credential updates while verified factors remain. This cleanup is irreversible and was not performed. Verify existing administrator login, email and password changes, password recovery, and a synthetic bank change before accepting release.
 
+## Password policy and feedback · 2026-12-11
+
+New passwords require at least six characters, including an uppercase Latin letter, a lowercase Latin letter, a digit, and a special character. Creation, invitation, recovery, and password change require matching confirmation and show the rule in Arabic and German. After a successful password change or self-service setup, the app confirms success and offers a button to continue to sign-in. The login flow continues accepting existing passwords. Hosted Supabase Auth settings need to match the policy during the authorized release.
+
 ## Main administrator email recovery · 2026-12-11
 
 The published Vercel deployment is still on `d44194b2`. Read-only Supabase inspection confirmed that the main administrator is active, has a confirmed email, is eligible for recovery, and retains one verified factor. Supabase requires AAL2 for credential updates while that factor exists. The local password-only candidate completes the email recovery flow for a synthetic Hauptadmin and a guardian, rejects reuse, and restores the fixture credentials after the test. The next live step requires authorization for the coordinated release, removal of the existing factor, and a reset email to the confirmed mailbox.

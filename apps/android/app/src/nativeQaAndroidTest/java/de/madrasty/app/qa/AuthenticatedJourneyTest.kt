@@ -1862,6 +1862,7 @@ class AuthenticatedJourneyTest {
             fillStaff("Dienstlicher Name",staffName)
             fillStaff("Dienstliche E-Mail",staffEmail)
             fillStaff("Passwort",password)
+            fillStaff("Neues Passwort bestätigen",password)
             clickWorkflowControl("staff-create-submit","Konto erstellen",scroll=true)
             compose.waitUntil(45_000){compose.onAllNodesWithTag("staff-create-submit").fetchSemanticsNodes().isEmpty()}
             val provisioned=array(request("/school/staff?limit=20&query="+android.net.Uri.encode(staffName)))

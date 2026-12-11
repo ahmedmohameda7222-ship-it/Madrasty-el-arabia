@@ -1,4 +1,12 @@
 {
+  "password.changed": "Das Passwort wurde erfolgreich geändert.",
+  "password.created": "Das Passwort wurde erfolgreich festgelegt.",
+  "password.continue": "Weiter zur Anmeldung",
+  "password.wrongCurrent": "Das aktuelle Passwort ist falsch.",
+  "password.sameAsCurrent": "Das neue Passwort muss sich vom aktuellen unterscheiden.",
+  "password.rejected": "Der Anmeldedienst hat das neue Passwort abgelehnt. Wähle ein anderes Passwort, das die Anforderungen erfüllt.",
+  "password.requirements": "Mindestens 6 Zeichen mit einem Großbuchstaben, einem Kleinbuchstaben, einer Ziffer und einem Sonderzeichen wie ! oder @.",
+  "password.mismatch": "Die Passwörter stimmen nicht überein.",
   "school": "Madrasty El Arabia",
   "language": "Sprache",
   "navigation": "Hauptnavigation",

@@ -175,7 +175,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {"type":"object","required":["challenge","newPassword"],"properties":{"challenge":{"type":"string"},"newPassword":{"type":"string","minLength":12,"maxLength":128}}}
+            schema: {"type":"object","required":["challenge","newPassword"],"properties":{"challenge":{"type":"string"},"newPassword":{"type":"string","minLength":6,"maxLength":128,"allOf":[{"pattern":"[A-Z]"},{"pattern":"[a-z]"},{"pattern":"[0-9]"},{"pattern":"[\\u0021-\\u002f\\u003a-\\u0040\\u005b-\\u0060\\u007b-\\u007e]"}]}}}
       responses:
         '204':
           description: Completed
@@ -188,7 +188,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {"type":"object","required":["challenge","newPassword"],"properties":{"challenge":{"type":"string"},"newPassword":{"type":"string","minLength":12,"maxLength":128}}}
+            schema: {"type":"object","required":["challenge","newPassword"],"properties":{"challenge":{"type":"string"},"newPassword":{"type":"string","minLength":6,"maxLength":128,"allOf":[{"pattern":"[A-Z]"},{"pattern":"[a-z]"},{"pattern":"[0-9]"},{"pattern":"[\\u0021-\\u002f\\u003a-\\u0040\\u005b-\\u0060\\u007b-\\u007e]"}]}}}
       responses:
         '204':
           description: Completed
@@ -202,7 +202,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {"type":"object","additionalProperties":false,"required":["currentPassword","newPassword"],"properties":{"currentPassword":{"type":"string","minLength":1,"maxLength":1024},"newPassword":{"type":"string","minLength":12,"maxLength":128}}}
+            schema: {"type":"object","additionalProperties":false,"required":["currentPassword","newPassword"],"properties":{"currentPassword":{"type":"string","minLength":1,"maxLength":1024},"newPassword":{"type":"string","minLength":6,"maxLength":128,"allOf":[{"pattern":"[A-Z]"},{"pattern":"[a-z]"},{"pattern":"[0-9]"},{"pattern":"[\\u0021-\\u002f\\u003a-\\u0040\\u005b-\\u0060\\u007b-\\u007e]"}]}}}
       responses:
         '204':
           description: Password changed and sessions revoked
@@ -713,7 +713,7 @@ paths:
                 role: { type: string, enum: [teacher, admin] }
                 displayName: { type: string, minLength: 1 }
                 email: { type: string, format: email }
-                password: { type: string, minLength: 12, writeOnly: true }
+                password: { type: string, minLength: 6, maxLength: 128, writeOnly: true, "allOf":[{"pattern":"[A-Z]"},{"pattern":"[a-z]"},{"pattern":"[0-9]"},{"pattern":"[\\u0021-\\u002f\\u003a-\\u0040\\u005b-\\u0060\\u007b-\\u007e]"}] }
                 workPhone: { type: [string, 'null'] }
                 correspondenceLocale: { type: string, enum: [ar, de] }
                 capabilities: { type: array, items: { type: string }, uniqueItems: true }
@@ -1458,7 +1458,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {"type":"object","required":["token","proof","password"],"properties":{"token":{"type":"string"},"proof":{"type":"string"},"password":{"type":"string","minLength":12,"maxLength":128}}}
+            schema: {"type":"object","required":["token","proof","password"],"properties":{"token":{"type":"string"},"proof":{"type":"string"},"password":{"type":"string","minLength":6,"maxLength":128,"allOf":[{"pattern":"[A-Z]"},{"pattern":"[a-z]"},{"pattern":"[0-9]"},{"pattern":"[\\u0021-\\u002f\\u003a-\\u0040\\u005b-\\u0060\\u007b-\\u007e]"}]}}}
       responses:
         '200':
           description: Scoped invitation result

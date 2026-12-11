@@ -1,4 +1,7 @@
 <resources>
+    <string name="password_requirements">٦ خانات على الأقل، تشمل حرفًا لاتينيًا كبيرًا وحرفًا صغيرًا ورقمًا ورمزًا خاصًا مثل ! أو @.</string>
+    <string name="password_current_incorrect">كلمة السر الحالية غير صحيحة.</string>
+    <string name="password_new_rejected">لم يقبل مزوّد تسجيل الدخول كلمة السر الجديدة. جرّب كلمة سر مختلفة تستوفي الشروط.</string>
     <string name="password_current">كلمة السر الحالية</string>
     <string name="password_new">كلمة السر الجديدة</string>
     <string name="password_repeat">تأكيد كلمة السر الجديدة</string>
@@ -10,5 +13,7 @@
     <string name="profile_family_finance">شؤون الأسرة</string>
     <string name="email_change_notice">أكّد العنوان القديم والجديد لإكمال التغيير.</string>
     <string name="email_change_pending">أُرسل طلب التغيير. أكّد الرابط في كل من البريد القديم والجديد.</string>
-    <string name="password_changed_signin">سجّل الدخول بكلمة السر الجديدة.</string>
+    <string name="password_changed">تم تغيير كلمة السر بنجاح.</string>
+    <string name="password_created">تم تعيين كلمة السر بنجاح.</string>
+    <string name="password_continue_signin">متابعة لتسجيل الدخول</string>
 </resources>

@@ -79,10 +79,11 @@ fun SecurityScreen(model: IdentityViewModel, action:String?=null, close: () -> U
             Text(stringResource(R.string.password_change),style=MaterialTheme.typography.titleLarge)
             PasswordField(current,{current=it},R.string.password_current,!model.pending)
             PasswordField(next,{next=it},R.string.password_new,!model.pending)
+            Text(stringResource(R.string.password_requirements),style=MaterialTheme.typography.bodySmall)
             PasswordField(repeated,{repeated=it},R.string.password_repeat,!model.pending)
             Text(stringResource(R.string.password_change_notice),style=MaterialTheme.typography.bodySmall)
             Button(onClick={confirmPasswordChange=true},
-                enabled=!model.pending&&current.isNotEmpty()&&next.length in 12..128&&next==repeated&&next!=current,
+                enabled=!model.pending&&current.isNotEmpty()&&meetsNewPasswordRequirements(next)&&next==repeated&&next!=current,
                 modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.password_change))}
         }
         if(confirmPasswordChange) {

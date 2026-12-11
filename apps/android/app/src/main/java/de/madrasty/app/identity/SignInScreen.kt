@@ -69,6 +69,8 @@ class IdentityViewModel(application: Application) : AndroidViewModel(application
         private set
     var passwordChanged by mutableStateOf(false)
         private set
+    fun continueToSignIn() { passwordChanged = false }
+
     var pending by mutableStateOf(true)
         private set
     var failure by mutableStateOf<Int?>(null)
@@ -328,8 +330,15 @@ class IdentityViewModel(application: Application) : AndroidViewModel(application
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                failure = if (error is HttpFailure && error.status >= 500 && fallback == R.string.sign_in_failed)
-                    R.string.auth_unavailable else fallback
+                failure = when {
+                    error is HttpFailure && fallback == R.string.password_change_failed && "currentPassword" in error.fields ->
+                        R.string.password_current_incorrect
+                    error is HttpFailure && fallback == R.string.password_change_failed && "newPassword" in error.fields ->
+                        R.string.password_new_rejected
+                    error is HttpFailure && error.status >= 500 && fallback == R.string.sign_in_failed ->
+                        R.string.auth_unavailable
+                    else -> fallback
+                }
             } finally {
                 pending = false
             }
@@ -359,7 +368,16 @@ fun IdentityScreen(model: IdentityViewModel, callback: Uri?, consumed: () -> Uni
             model.routePushNotice(null)
         }
     }
-    if (session == null) {
+    if (session == null && model.passwordChanged) {
+        Column(
+            Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(stringResource(R.string.password_changed), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.headlineSmall)
+            Button(onClick = model::continueToSignIn) { Text(stringResource(R.string.password_continue_signin)) }
+        }
+    } else if (session == null) {
         SignInScreen(model)
     } else if (session.offlineOnly) {
         InterfaceLanguageWorkspace { OfflineAttendanceScreen(model,session) }
@@ -384,7 +402,6 @@ private fun SignInScreen(model: IdentityViewModel) {
             modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !model.pending,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
         PasswordField(password,{password=it},R.string.password,!model.pending)
-        if(model.passwordChanged)Text(stringResource(R.string.password_changed_signin),Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         model.failure?.let { Text(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         Button(
             onClick = { model.signIn(email, password); password = "" },

@@ -70,14 +70,17 @@ fun InvitationLanding(model: IdentityViewModel, uri: Uri, close: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.invite_landing), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
         when {
-            completed -> Text(stringResource(R.string.invite_success))
+            completed -> Text(stringResource(if (existing) R.string.invite_success else R.string.password_created))
             token == null -> Text(stringResource(R.string.invite_invalid))
             !open -> Button(onClick = { open = true }) { Text(stringResource(R.string.invite_continue)) }
             else -> {
                 if (existing) Field(R.string.email, email) { email = it }
                 PasswordInput(if (existing) R.string.password else R.string.invite_new_password, password) { password = it }
-                if (!existing) PasswordInput(R.string.invite_repeat_password, repeat) { repeat = it }
-                Submit(if (existing) email.isNotBlank() && password.isNotBlank() else password.length >= 12 && password == repeat,
+                if (!existing) {
+                    Text(stringResource(R.string.password_requirements))
+                    PasswordInput(R.string.invite_repeat_password, repeat) { repeat = it }
+                }
+                Submit(if (existing) email.isNotBlank() && password.isNotBlank() else meetsNewPasswordRequirements(password) && password == repeat,
                     if (existing) R.string.invite_confirm else R.string.invite_activate) {
                     val body = JSONObject().put("token", token).put("password", password)
                     if (existing) body.put("email", email.trim()) else body.put("proof", proof)
@@ -89,7 +92,8 @@ fun InvitationLanding(model: IdentityViewModel, uri: Uri, close: () -> Unit) {
                 }
             }
         }
-        TextButton(onClick = close) { Text(stringResource(if (completed) R.string.sign_in else R.string.close)) }
+        if (completed) Button(onClick = close) { Text(stringResource(R.string.password_continue_signin)) }
+        else TextButton(onClick = close) { Text(stringResource(R.string.close)) }
     }
 }
 

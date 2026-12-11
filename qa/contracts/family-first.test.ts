@@ -19,11 +19,14 @@ test("existing family child creation allows optional class",()=>{
   assert.equal(createFamilyChildInput.safeParse({displayName:""}).success,false);
 });
 test("staff provisioning validates teacher/admin accounts and strong passwords",()=>{
-  const staff={role:"teacher",displayName:"Sara",email:"sara@example.com",password:"strong-secret-123456",workPhone:null};
+  const staff={role:"teacher",displayName:"Sara",email:"sara@example.com",password:"Abc1!x",workPhone:null};
   assert.equal(directStaffAccountInput.safeParse(staff).success,true);
   assert.equal(directStaffAccountInput.safeParse({...staff,role:"admin"}).success,true);
   assert.equal(directStaffAccountInput.safeParse({...staff,role:"office"}).success,false);
   assert.equal(directStaffAccountInput.safeParse({...staff,password:"123"}).success,false);
+  for (const password of ["Ab1!x", "abc1!x", "ABC1!X", "Abcd!x", "Abcd12"]) {
+    assert.equal(directStaffAccountInput.safeParse({...staff,password}).success,false);
+  }
 });
 
 test("directory accepts the direct Admin staff role returned by PostgreSQL",()=>{
