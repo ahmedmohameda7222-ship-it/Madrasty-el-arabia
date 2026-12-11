@@ -12,7 +12,7 @@ concurrency:
 jobs:
   performance-regression:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,11 +43,17 @@ jobs:
           if-no-files-found: error
   performance-integration:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
+        phase: ${{ fromJSON(format('["api","perf-admin","perf-teacher","perf-guardian","ui-sign-in-errors.spec.ts","ui-navigation-probe.spec.ts","ui-navigation-pending.spec.ts","ui-work-queues-ready.spec.ts","ui-more-back.spec.ts","ui-admin-oversight.spec.ts","role-pages.spec.ts","admin-mfa.spec.ts","attendance-offline.spec.ts"{0}{1}]', (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'ci/five-minute-test-shards')) && ',"ui-guardian-learning-polish.spec.ts","ui-parent-teacher-polish.spec.ts","ui-teacher-academic-polish.spec.ts","ui-teacher-attendance-polish.spec.ts","ui-guardian-children.spec.ts","ui-guardian-native-home.spec.ts","ui-academic-empty.spec.ts"' || '', (github.event_name == 'pull_request' && (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'ci/five-minute-test-shards')))) && ',"ui-notification-reliability.spec.ts"' || '')) }}
+        exclude:
+          - browser: webkit
+            phase: admin-mfa.spec.ts
+          - browser: webkit
+            phase: attendance-offline.spec.ts
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -70,32 +76,29 @@ jobs:
       - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
       - name: Measure protected APIs and mobile navigation
         shell: bash
+        env:
+          QA_BROWSER_PHASE: ${{ matrix.phase }}
+          QA_BROWSER_PROJECT: ${{ matrix.browser }}
         run: |
           set -euo pipefail
           export QA_SCREENSHOTS_ONLY=1
+          export POLISH_CAPTURE_STAGE=after
           source qa/readiness/browser-dev-server.sh
           trap 'qa_browser_stop_server || true' EXIT
           qa_browser_start_server "$RUNNER_TEMP/madrasty-performance.log"
-          QA_LAUNCH_ORIGIN=http://127.0.0.1:4300 node --test qa/identity/launch-http.test.mjs
-          pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/performance/api-baseline.test.ts
-          suite_status=0
-          pnpm qa:web --project=${{ matrix.browser }} --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/core" ui-sign-in-errors.spec.ts ui-performance.spec.ts ui-navigation-probe.spec.ts ui-navigation-pending.spec.ts ui-work-queues-ready.spec.ts ui-more-back.spec.ts ui-admin-oversight.spec.ts role-pages.spec.ts || suite_status=1
-          if [[ "${{ matrix.browser }}" == "chromium" ]]; then
-            pnpm qa:web --project=chromium --timeout=120000 --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/offline-and-mfa" admin-mfa.spec.ts attendance-offline.spec.ts || suite_status=1
-          fi
-          if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management'))) }}" == "true" ]]; then
-            if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows' }}" == "true" ]]; then
-              qa_browser_restart_server
-            fi
-            POLISH_CAPTURE_STAGE=after pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/expanded" ui-guardian-learning-polish.spec.ts ui-parent-teacher-polish.spec.ts ui-teacher-academic-polish.spec.ts ui-teacher-attendance-polish.spec.ts ui-guardian-children.spec.ts ui-guardian-native-home.spec.ts ui-academic-empty.spec.ts || suite_status=1
-          fi
-          if [[ "${{ github.event_name == 'pull_request' && (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows')) }}" == "true" ]]; then
-            if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows' }}" == "true" ]]; then
-              qa_browser_restart_server
-            fi
-            pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/notifications" ui-notification-reliability.spec.ts || suite_status=1
-          fi
-          exit "$suite_status"
+          case "$QA_BROWSER_PHASE" in
+            api)
+              QA_LAUNCH_ORIGIN=http://127.0.0.1:4300 node --test qa/identity/launch-http.test.mjs
+              pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/performance/api-baseline.test.ts
+              ;;
+            perf-admin|perf-teacher|perf-guardian)
+              pnpm qa:web --project="$QA_BROWSER_PROJECT" --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/$QA_BROWSER_PHASE" ui-performance.spec.ts --grep "record mobile navigation timings: ${QA_BROWSER_PHASE#perf-}$"
+              ;;
+            *.spec.ts)
+              pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/$QA_BROWSER_PHASE" "$QA_BROWSER_PHASE"
+              ;;
+            *) echo "Invalid browser test phase: $QA_BROWSER_PHASE" >&2; exit 1 ;;
+          esac
       - name: Print browser/server failure diagnostics
         if: failure()
         shell: bash
@@ -106,7 +109,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: performance-evidence-${{ matrix.browser }}
+          name: performance-evidence-${{ matrix.browser }}-${{ matrix.phase }}
           path: |
             qa-artifacts/performance/
             qa-artifacts/notification-reliability/
@@ -117,13 +120,14 @@ jobs:
   admin-workflow-integration:
     # Run the complete unified-role mutation journeys on a compiled HTTPS app.
     # Keep the independent development navigation/performance gates unchanged.
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings') }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
+        spec: ${{ fromJSON(format('["ui-admin-family-finance.spec.ts","ui-admin-shared-contact.spec.ts","ui-delegated-admin.spec.ts"{0}]', (github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards') && ',"ui-unified-roles.spec.ts","ui-contact-refresh.spec.ts","ui-guardian-children.spec.ts","ui-communication-chat.spec.ts","ui-account-profile.spec.ts","ui-parent-teacher-polish.spec.ts"' || '')) }}
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -145,28 +149,29 @@ jobs:
       - run: pwsh -NoProfile -File qa/start-stack.ps1
       - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
       - name: Install local certificate tooling for compiled browser acceptance
-        if: ${{ github.head_ref == 'fix/unified-roles-contact-settings' }}
+        if: ${{ github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards' }}
         run: |
           sudo apt-get update
           sudo apt-get install -y libnss3-tools
       - name: Verify all admin and unified roles journeys on compiled app
-        if: ${{ github.head_ref == 'fix/unified-roles-contact-settings' }}
+        if: ${{ github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards' }}
         env:
           QA_UNIFIED_ROLES_ACCEPTANCE: "1"
           QA_ACCEPTANCE_BROWSER: ${{ matrix.browser }}
+          QA_ACCEPTANCE_SPEC: ${{ matrix.spec }}
         run: node qa/performance/run-production.mjs
       - name: Verify admin workflows on a fresh isolated fixture server
-        if: ${{ github.head_ref != 'fix/unified-roles-contact-settings' }}
+        if: ${{ !(github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards') }}
         shell: bash
+        env:
+          QA_ACCEPTANCE_SPEC: ${{ matrix.spec }}
         run: |
           set -euo pipefail
           QA_SCREENSHOTS_ONLY=1 pwsh -NoProfile -File qa/local.ps1 -Serve > "$RUNNER_TEMP/madrasty-admin-workflows.log" 2>&1 &
           web_pid=$!
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
-          suite_status=0
-          pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/admin-workflows" ui-admin-family-finance.spec.ts ui-admin-shared-contact.spec.ts ui-delegated-admin.spec.ts || suite_status=1
-          exit "$suite_status"
+          pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/admin-workflows" "$QA_ACCEPTANCE_SPEC"
       - name: Print isolated browser/server failure diagnostics
         if: failure()
         shell: bash
@@ -176,7 +181,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: admin-workflow-evidence-${{ matrix.browser }}
+          name: admin-workflow-evidence-${{ matrix.browser }}-${{ matrix.spec }}
           path: |
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/admin-workflows/**/trace.zip
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/admin-workflows/**/*.png
@@ -186,7 +191,11 @@ jobs:
           if-no-files-found: warn
   domain-regression:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [contracts, school, policy, academics, communication, finance, dispatch]
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -208,23 +217,24 @@ jobs:
       - run: pwsh -NoProfile -File qa/start-stack.ps1
       - name: Verify domain authorization and behavior against isolated QA
         shell: bash
+        env:
+          QA_DOMAIN_SUITE: ${{ matrix.suite }}
         run: |
           set -euo pipefail
           source qa/readiness/browser-dev-server.sh
           trap 'qa_browser_stop_server || true' EXIT
           qa_browser_start_server "$RUNNER_TEMP/madrasty-performance-domain.log"
-          suite_status=0
-          for suite in contracts school policy academics communication finance; do
-            if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows' }}" == "true" && ( "$suite" == "communication" || "$suite" == "finance" ) ]]; then
-              qa_browser_restart_server
-            fi
-            pnpm "qa:$suite" || suite_status=1
-          done
-          if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows' }}" == "true" ]]; then
-            qa_browser_restart_server
-          fi
-          pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/ops/dispatch.test.ts || suite_status=1
-          exit "$suite_status"
+          # Each suite starts with its own disposable provider and seeded identities.
+          pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-name-pattern="unconfigured school" qa/contracts/fixtures.test.ts
+          case "$QA_DOMAIN_SUITE" in
+            contracts|school|policy|academics|communication|finance)
+              pnpm "qa:$QA_DOMAIN_SUITE"
+              ;;
+            dispatch)
+              pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/ops/dispatch.test.ts
+              ;;
+            *) echo "Invalid domain suite" >&2; exit 1 ;;
+          esac
       - name: Print domain server failure diagnostics
         if: failure()
         shell: bash
@@ -237,7 +247,7 @@ jobs:
     # Separate clean hosted runner; never touch a linked database or provider.
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows')) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 5
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -266,7 +276,7 @@ jobs:
     # Separate clean hosted runner; never touch a linked database or provider.
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 5
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4

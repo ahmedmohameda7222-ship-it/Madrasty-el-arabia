@@ -142,8 +142,12 @@ try{
       ["admin-workflows",["ui-admin-family-finance.spec.ts","ui-admin-shared-contact.spec.ts","ui-delegated-admin.spec.ts"]],
       ["unified-roles",["ui-unified-roles.spec.ts","ui-contact-refresh.spec.ts","ui-guardian-children.spec.ts","ui-communication-chat.spec.ts","ui-account-profile.spec.ts","ui-parent-teacher-polish.spec.ts"]]
     ];
+    const selected=process.env.QA_ACCEPTANCE_SPEC;
+    assert.ok(!selected||groups.some(([,specs])=>specs.includes(selected)),"Unknown compiled acceptance spec");
     const failures=[];
-    for(const [name,specs] of groups){
+    for(const [name,allSpecs] of groups){
+      const specs=selected?allSpecs.filter(spec=>spec===selected):allSpecs;
+      if(!specs.length)continue;
       try{
         await run("pnpm",["qa:web","--project="+browser,"--timeout=120000","--trace","retain-on-failure",
           "--output",join(process.env.RUNNER_TEMP,"MadrastyBuild/qa-supabase/playwright",name),...specs],

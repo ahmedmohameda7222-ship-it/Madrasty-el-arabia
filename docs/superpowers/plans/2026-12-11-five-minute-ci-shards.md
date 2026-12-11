@@ -16,3 +16,12 @@ Base: 7fe35269bdb7ed3ad16b2b140acf84ba4ddbd1ba (PR #44 merged). Owner constraint
 - [ ] Legacy comparison mode, all other workflows and Android instrumentation remain to be split.
 
 Decision: split by browser, network, persona, sample batch and journey; do not reduce P95 observation counts or accept retries. Warm batches restart fresh browser contexts (measurement methodology differs in warm-up distribution; compare both revisions with the identical harness). Cold observations remain isolated. Dedicated runners repeat setup; a five-minute timeout is a guard, not evidence that the suite can finish within the budget. Main is not modified until verification.
+
+## Phase 2 — web and domain
+- [x] Development performance: per-file jobs and per-persona benchmark jobs; original browser-specific exclusions and branch conditions retained. Five-minute job ceiling.
+- [x] Domain regression: seven isolated fixture runners for contracts, school, policy, academics, communication, finance and dispatch. Seed baseline fixture separately on each runner.
+- [x] Admin/unified-role acceptance: independent browser/spec runners, exact candidate checkout and original compiled HTTPS/TLS checks.
+- [x] Static performance and upgrade jobs: five-minute ceiling, historical timings below five minutes for those jobs.
+- [ ] Verify all new jobs actually complete inside the budget; subdivide any slow files and shared-state dependencies revealed by CI.
+
+Decision: preserve test file order within a job (especially MFA enrollment) rather than blindly enable fullyParallel or change fixture behavior. Explicit new branch coverage exercises the expanded, notification and unified-role suites. No completed CI claim.

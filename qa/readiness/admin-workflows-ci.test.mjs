@@ -18,10 +18,12 @@ test("admin workflows candidate gets exact HEAD static, browser and domain check
   }
   assert.deepEqual(performance.jobs["performance-integration"].strategy.matrix.browser, ["chromium", "webkit"]);
   const browser = performance.jobs["performance-integration"].steps.find(step => step.name === "Measure protected APIs and mobile navigation").run;
-  assert.ok(browser.includes(branch));
-  assert.ok(browser.includes("ui-notification-reliability.spec.ts"));
+  const phase=performance.jobs["performance-integration"].strategy.matrix.phase;
+  assert.ok(phase.includes(branch));
+  assert.ok(phase.includes("ui-notification-reliability.spec.ts"));
+  assert.match(browser,/QA_BROWSER_PHASE/);
   const domain = performance.jobs["domain-regression"].steps.find(step => step.name === "Verify domain authorization and behavior against isolated QA").run;
-  assert.match(domain, /contracts school policy academics communication finance/);
+  assert.deepEqual(performance.jobs["domain-regression"].strategy.matrix.suite, ["contracts","school","policy","academics","communication","finance","dispatch"]);
   assert.match(domain, /qa\/ops\/dispatch\.test\.ts/);
 });
 
@@ -138,44 +140,52 @@ test("admin mutation browser suites have fresh independent exact-head fixture ru
  assert.match(script,/--trace retain-on-failure/);
  assert.match(script,/pnpm qa:web --project=\$\{\{ matrix\.browser \}\}/);
  for(const spec of ["ui-admin-family-finance.spec.ts","ui-admin-shared-contact.spec.ts","ui-delegated-admin.spec.ts"]){
-   assert.ok(script.includes(spec),spec);
-   assert.ok(!core.includes(spec),spec+" must not run on the aged server");
+   assert.ok(job.strategy.matrix.spec.includes(spec),spec);
+   assert.ok(!performance.jobs["performance-integration"].strategy.matrix.phase.includes(spec),spec+" belongs to an isolated admin runner");
  }
- assert.ok(core.includes("ui-notification-reliability.spec.ts"));
+ assert.ok(performance.jobs["performance-integration"].strategy.matrix.phase.includes("ui-notification-reliability.spec.ts"));
  const artifact=job.steps.find(s=>s.uses?.startsWith("actions/upload-artifact@"));
  assert.equal(artifact.if,"always()");
  for(const suffix of ["trace.zip","*.png","error-context.md"])assert.ok(artifact.with.path.includes(suffix));
 });
 
-test("admin candidate separates long browser phases without resetting fixtures or dropping latency checks",()=>{
+test("browser phases retain all original cases and isolate each test runner",()=>{
  const job=performance.jobs["performance-integration"];
+ assert.equal(job["timeout-minutes"],5);
+ assert.equal(job.strategy["fail-fast"],false);
+ const phase=job.strategy.matrix.phase;
+ for(const name of ["api","perf-admin","perf-teacher","perf-guardian","ui-sign-in-errors.spec.ts","ui-navigation-probe.spec.ts","ui-navigation-pending.spec.ts","ui-work-queues-ready.spec.ts","ui-more-back.spec.ts","ui-admin-oversight.spec.ts","role-pages.spec.ts","admin-mfa.spec.ts","attendance-offline.spec.ts","ui-guardian-learning-polish.spec.ts","ui-parent-teacher-polish.spec.ts","ui-teacher-academic-polish.spec.ts","ui-teacher-attendance-polish.spec.ts","ui-guardian-children.spec.ts","ui-guardian-native-home.spec.ts","ui-academic-empty.spec.ts","ui-notification-reliability.spec.ts"])assert.ok(phase.includes('"'+name+'"'),name);
+ assert.deepEqual(job.strategy.matrix.exclude,[
+   {browser:"webkit",phase:"admin-mfa.spec.ts"},
+   {browser:"webkit",phase:"attendance-offline.spec.ts"}
+ ]);
  const script=job.steps.find(s=>s.name==="Measure protected APIs and mobile navigation").run;
  assert.match(script,/source qa\/readiness\/browser-dev-server\.sh/);
  assert.match(script,/qa_browser_start_server/);
- const expanded=script.indexOf("POLISH_CAPTURE_STAGE=after");
- const notices=script.indexOf("ui-notification-reliability.spec.ts");
- assert.ok(expanded>0&&notices>expanded);
- const expandedPrefix=script.slice(0,expanded);
- const noticesPrefix=script.slice(expanded,notices);
- assert.match(expandedPrefix,/qa_browser_restart_server/);
- assert.match(noticesPrefix,/qa_browser_restart_server/);
- assert.match(script,/POLISH_CAPTURE_STAGE=after[^\n]*--trace retain-on-failure/);
- assert.match(script,/ui-performance.spec.ts/);
- assert.match(script,/api-baseline.test.ts/);
+ assert.ok(script.includes("ui-performance.spec.ts"));
+ assert.ok(script.includes("api-baseline.test.ts"));
+ assert.ok(script.includes("launch-http.test.mjs"));
+ assert.ok(script.includes('POLISH_CAPTURE_STAGE=after'));
+ assert.ok(script.includes('"$QA_BROWSER_PHASE"'));
  assert.equal((script.match(/qa\/start-stack\.ps1/g)||[]).length,0,"do not reset fixtures mid-run");
- const diag=job.steps.find(s=>s.name==="Print browser/server failure diagnostics").run;
- assert.match(diag,/memory threshold/i);
+ assert.match(job.steps.find(s=>s.name==="Print browser/server failure diagnostics").run,/memory threshold/i);
 });
-
-test("admin domain phases restart the dev server between suites without resetting fixture state",()=>{
+test("domain regression isolates all seven suites in five-minute jobs",()=>{
  const job=performance.jobs["domain-regression"];
  const script=job.steps.find(s=>s.name==="Verify domain authorization and behavior against isolated QA").run;
- assert.match(script,/source qa\/readiness\/browser-dev-server\.sh/);
+ assert.equal(job["timeout-minutes"],5);
+ assert.equal(job.strategy["fail-fast"],false);
+ assert.deepEqual(job.strategy.matrix.suite,["contracts","school","policy","academics","communication","finance","dispatch"]);
  assert.match(script,/qa_browser_start_server/);
- assert.match(script,/contracts school policy academics communication finance/);
- assert.match(script,/qa_browser_restart_server/);
- assert.match(script,/qa_browser_restart_server[\s\S]*qa\/ops\/dispatch\.test\.ts/);
- assert.match(script,/pnpm "qa:\$suite" \|\| suite_status=1/);
+ assert.ok(script.includes('pnpm "qa:$QA_DOMAIN_SUITE"'));
+ assert.ok(script.includes("qa/ops/dispatch.test.ts"));
+ assert.ok(script.includes('qa/contracts/fixtures.test.ts'));
  assert.equal((script.match(/qa\/start-stack\.ps1/g)||[]).length,0);
  assert.ok(job.steps.some(step=>step.if==="failure()"&&step.run?.includes("memory threshold")));
+});
+test("admin compiled and development acceptance retains all nine specs in isolated jobs",()=>{
+ const job=performance.jobs["admin-workflow-integration"];
+ assert.equal(job["timeout-minutes"],5);
+ for(const spec of ["ui-admin-family-finance.spec.ts","ui-admin-shared-contact.spec.ts","ui-delegated-admin.spec.ts","ui-unified-roles.spec.ts","ui-contact-refresh.spec.ts","ui-guardian-children.spec.ts","ui-communication-chat.spec.ts","ui-account-profile.spec.ts","ui-parent-teacher-polish.spec.ts"])assert.ok(job.strategy.matrix.spec.includes('"'+spec+'"'),spec);
+ assert.equal(job.steps.find(s=>s.name==="Verify all admin and unified roles journeys on compiled app").env.QA_ACCEPTANCE_SPEC,'${{ matrix.spec }}');
 });
