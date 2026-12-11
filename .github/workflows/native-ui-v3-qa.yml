@@ -18,6 +18,7 @@ jobs:
     outputs:
       baseline: ${{ steps.scope.outputs.baseline }}
       native: ${{ steps.scope.outputs.native }}
+      compatibility: ${{ steps.scope.outputs.compatibility }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,15 +46,16 @@ jobs:
           assert.deepEqual(request.case_ids,[]);
           const baseline=request.request_id==="B00-existing-baseline-01";
           const native=baseline||request.request_id==="B00-native-cache-probe-01";
-          if(native){
+          const compatibility=request.request_id==="B00-web-compatibility-01";
+          if(native||compatibility){
             assert.equal(request.fixture_manifest_revision,"B00-existing-fixture-01");
             assert.ok(readFileSync("docs/execution/native-ui-v3-fixtures.md","utf8").includes("B00-existing-fixture-01"));
           }else{
             assert.match(request.request_id,/^B00-harness-bootstrap-[0-9]+$/);
             assert.equal(request.fixture_manifest_revision,"B00-harness-only");
           }
-          appendFileSync(process.env.GITHUB_OUTPUT,"baseline="+baseline+"\nnative="+native+"\n");
-          console.log("B00 "+(baseline?"existing baseline capture":native?"native cache hypothesis probe":"protocol-only bootstrap")+" on "+process.env.EXPECTED_SHA+"; no V3 acceptance or phase credit");
+          appendFileSync(process.env.GITHUB_OUTPUT,"baseline="+baseline+"\nnative="+native+"\ncompatibility="+compatibility+"\n");
+          console.log("B00 "+(baseline?"existing baseline capture":native?"native cache hypothesis probe":compatibility?"web compatibility probe":"protocol-only bootstrap")+" on "+process.env.EXPECTED_SHA+"; no V3 acceptance or phase credit");
           JS
       - name: Run exact V3 runner protocol tests
         run: node --test qa/native/native-ui-v3-runner.test.mjs
@@ -177,6 +179,103 @@ jobs:
           path: |
             qa-artifacts/admin-start/*.png
             qa-artifacts/parent-teacher-polish/**/*.png
+            qa-artifacts/native-ui-v3/baseline-result.json
+          if-no-files-found: error
+          retention-days: 7
+
+  web-compatibility:
+    name: B00 G4/G6 browser characterization (${{ matrix.project }})
+    needs: runner-unit-bootstrap
+    if: needs.runner-unit-bootstrap.outputs.compatibility == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium, webkit]
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - name: Prepare disposable stack and selected browser
+        env:
+          QA_BROWSER_PROJECT: ${{ matrix.project }}
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/start-stack.ps1 &
+          stack_pid=$!
+          trap 'kill "$stack_pid" 2>/dev/null || true' EXIT
+          bash qa/readiness/install-browser.sh "$QA_BROWSER_PROJECT"
+          wait "$stack_pid"
+          trap - EXIT
+      - name: Exact G4/G6 browser characterization (not V3 acceptance)
+        shell: bash
+        env:
+          QA_SCREENSHOTS_ONLY: "1"
+          QA_BROWSER_PROJECT: ${{ matrix.project }}
+          BASELINE_ROLE: compatibility
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          spec=ui-native-v2-contract.spec.ts
+          title="B00 G4 G6 browser characterization"
+          export BASELINE_TITLE="$title"
+          source qa/readiness/browser-dev-server.sh
+          trap 'qa_browser_stop_server || true' EXIT
+          qa_browser_start_server "$RUNNER_TEMP/native-ui-v3-browser.log"
+          pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-name-pattern="unconfigured school" qa/contracts/fixtures.test.ts
+          export PLAYWRIGHT_JSON_OUTPUT_FILE="$RUNNER_TEMP/v3-discovery.json"
+          pnpm qa:web --project="$QA_BROWSER_PROJECT" --grep "$title$" "$spec" --list --reporter=json
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import {readFileSync} from "node:fs";
+          const r=JSON.parse(readFileSync(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE,"utf8"));
+          const specs=s=>(s.specs??[]).concat((s.suites??[]).flatMap(specs));
+          const selected=specs(r).flatMap(s=>s.tests.map(t=>({title:s.title,project:t.projectName})));
+          assert.deepEqual(selected,[{title:process.env.BASELINE_TITLE,project:process.env.QA_BROWSER_PROJECT}]);
+          console.log("Exact baseline discovery count: 1");
+          JS
+          export PLAYWRIGHT_JSON_OUTPUT_FILE="$RUNNER_TEMP/v3-results.json"
+          status=0
+          pnpm qa:web --project="$QA_BROWSER_PROJECT" --grep "$title$" "$spec" --retries=0 --reporter=line,json || status=$?
+          export BASELINE_EXIT="$status"
+          mkdir -p qa-artifacts/native-ui-v3
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import {readFileSync,writeFileSync} from "node:fs";
+          const r=JSON.parse(readFileSync(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE,"utf8"));
+          const specs=s=>(s.specs??[]).concat((s.suites??[]).flatMap(specs));
+          const selected=specs(r).flatMap(s=>s.tests.map(t=>({title:s.title,project:t.projectName,expected:t.expectedStatus,status:t.status,attempts:t.results.map(x=>({status:x.status,retry:x.retry}))})));
+          const record={sha:process.env.EXPECTED_SHA,role:process.env.BASELINE_ROLE,project:process.env.QA_BROWSER_PROJECT,exit:Number(process.env.BASELINE_EXIT),selected,scope:"partial G4/G6 browser characterization only"};
+          writeFileSync("qa-artifacts/native-ui-v3/baseline-result.json",JSON.stringify(record,null,2));
+          console.log(JSON.stringify(record));
+          assert.equal(selected.length,1);
+          assert.equal(selected[0].title,process.env.BASELINE_TITLE);
+          assert.equal(selected[0].project,process.env.QA_BROWSER_PROJECT);
+          assert.equal(selected[0].expected,"passed");
+          assert.deepEqual(selected[0].attempts,[{status:"passed",retry:0}]);
+          assert.equal(record.exit,0);
+          JS
+      - name: Retain browser compatibility measurements and images
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-ui-v3-b00-compatibility-${{ matrix.project }}
+          path: |
+            qa-artifacts/native-ui-v3/compatibility/
             qa-artifacts/native-ui-v3/baseline-result.json
           if-no-files-found: error
           retention-days: 7
