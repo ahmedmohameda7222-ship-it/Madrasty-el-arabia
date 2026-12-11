@@ -1,4 +1,7 @@
 import {mkdirSync,writeFileSync} from "node:fs";
+import {randomUUID} from "node:crypto";
+import {schoolClock} from "../fixtures/clock";
+import {fixtureApi} from "../support/api";
 import {expect,test,type Page} from "@playwright/test";
 import {schoolFixtures} from "../fixtures/school";
 import {setUpCalendar} from "../fixtures/calendar";
@@ -124,6 +127,155 @@ test("B00 G4 G6 browser characterization",async({browser,browserName},info)=>{
     }
   }finally{
     writeFileSync(directory+"/measurements.json",JSON.stringify({scope:"B00 partial browser characterization only",sha:process.env.EXPECTED_SHA??null,project:info.project.name,browser:browserName,browserVersion:browser.version(),physicalDevice:false,records:evidence},null,2));
+    await school.close();
+  }
+});
+
+type RosterRow = {studentId:string;displayName:string;status:string|null;studentNumber:string};
+const percentile=(values:number[],p:number)=>{
+  const sorted=[...values].sort((a,b)=>a-b);
+  if(!sorted.length)throw Error("No measured values");
+  return sorted[Math.ceil(sorted.length*p)-1];
+};
+async function scrollSample(page:Page,delta:number){
+  // The recorder observes actual wheel input and scroll movement. It does not
+  // synthesize scroll events, insert application delays or infer display FPS.
+  await page.evaluate(()=>{
+    const main=document.querySelector<HTMLElement>(".school-content")!;
+    const anchor=()=>{
+      const top=main.getBoundingClientRect().top;
+      return [...main.querySelectorAll(".attendance-roster > li")].find(el=>el.getBoundingClientRect().bottom>top)?.textContent?.match(/MA-\d{6,}/)?.[0]??null;
+    };
+    const before=main.scrollTop,firstAnchor=anchor();
+    let wheel:number|null=null,firstMovement:number|null=null;
+    const gaps:number[]=[];
+    const onWheel=()=>{wheel=performance.now();};
+    main.addEventListener("wheel",onWheel,{once:true,passive:true});
+    const result=new Promise<{before:number;after:number;firstAnchor:string|null;lastAnchor:string|null;gaps:number[];wheel:number|null;firstMovement:number|null}>(resolve=>{
+      let last:number|null=null,frames=0;
+      const frame=(now:number)=>{
+        if(last!==null&&wheel!==null)gaps.push(now-last);
+        last=now;
+        if(wheel!==null&&firstMovement===null&&main.scrollTop!==before)firstMovement=Math.max(0,now-wheel);
+        if((wheel!==null&&gaps.length>=16)||++frames>=180){
+          main.removeEventListener("wheel",onWheel);
+          resolve({before,after:main.scrollTop,firstAnchor,lastAnchor:anchor(),gaps,wheel,firstMovement});
+        }else requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    });
+    (window as unknown as {qaV3ScrollSample:typeof result}).qaV3ScrollSample=result;
+  });
+  await page.mouse.wheel(0,delta);
+  return page.evaluate(()=> (window as unknown as {qaV3ScrollSample:Promise<{before:number;after:number;firstAnchor:string|null;lastAnchor:string|null;gaps:number[];wheel:number|null;firstMovement:number|null}>}).qaV3ScrollSample);
+}
+test("B00 G5 large roster browser characterization",async({browser,browserName},info)=>{
+  test.setTimeout(300_000);
+  expect(browserName).toBe("chromium");
+  const school=schoolFixtures();
+  const directory="qa-artifacts/native-ui-v3/compatibility/"+info.project.name+"/g5-roster";
+  mkdirSync(directory,{recursive:true});
+  const evidence:{scope:string;sha:string|null;browser:string;buildClass:string;fixture:string;rows:number;viewport:number[];measurements:unknown[];edits:unknown[];refreshIntervalMs:number|null;completed:boolean}={scope:"B00 G5 partial real attendance roster characterization; not UI-T12-08 or field INP",sha:process.env.EXPECTED_SHA??null,browser:browser.version(),buildClass:performanceProduction?"isolated production":"isolated Next development",fixture:"F-W-G5-ROSTER-01",rows:100,viewport:[390,844],measurements:[],edits:[],refreshIntervalMs:null,completed:false};
+  try{
+    await school.seed();
+    const admin=await school.bearer("admin","admin");
+    const {year,ids,command}=await setUpCalendar(school,admin);
+    const {payload:staff}=await fixtureApi(school,"/school/staff",{token:admin});
+    const member=staff.data.find((entry:{accountId:string})=>entry.accountId===ids.teacher);
+    expect(member).toBeTruthy();
+    const classroom=await command("/school/classes","g5-roster-class",{yearId:year.id,code:"QA_G5_ROSTER",nameAr:"فصل اختبار الأداء",nameDe:"QA Leistungsprüfung",capacity:128});
+    await command("/school/classes/"+classroom.id+"/assignments","g5-roster-assignment",{staffId:member.id,kind:"primary",subjectId:null,from:schoolClock.startsOn,untilExclusive:schoolClock.endsExclusive,capabilities:["attendance.read","attendance.mark","attendance.approve","comms.class"]});
+    const studentIds:string[]=[];
+    for(let family=0;family<20;family++){
+      const children=Array.from({length:5},(_,i)=>({displayName:"QA G5 "+String(family*5+i+1).padStart(3,"0")+" محمد Prüfschüler",classId:classroom.id,guardianLinks:[{guardianIndex:0,relationship:"mother",approved:true}]}));
+      const data=await command("/school/families","g5-family-"+family,{guardians:[{displayName:"QA G5 Guardian "+family,contactEmail:null,contactPhone:null,correspondenceLocale:"de"}],children});
+      expect(data.children).toHaveLength(5);
+      studentIds.push(...data.children.map((c:{id:string})=>c.id));
+    }
+    expect(new Set(studentIds).size).toBe(100);
+    const teacher=await school.bearer("teacher","teacher");
+    const actor={token:teacher,persona:"teacher" as const};
+    const day=schoolClock.nextMonth+"-23";
+    const path="/attendance/classes/"+classroom.id+"/days/"+day;
+    const opened=await fixtureApi(school,path+"/open",{...actor,method:"POST",key:school.run+".g5-open"});
+    const rows:RosterRow[]=opened.payload.data.rows;
+    expect(rows).toHaveLength(100);
+    expect(rows.map(r=>r.studentId).sort()).toEqual([...studentIds].sort());
+    expect(rows.every(r=>r.status===null)).toBe(true);
+    const selected=rows[50];
+    const context=await browser.newContext({baseURL:localOrigin,viewport:{width:390,height:844},deviceScaleFactor:1,hasTouch:true,isMobile:true,userAgent:"Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",locale:"de-DE",colorScheme:"light",reducedMotion:"no-preference"});
+    try{
+      await context.route(url=>url.origin!==localOrigin,route=>route.abort());
+      await context.addCookies([
+        {name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:teacher,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},
+        {name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:randomUUID().replaceAll("-","")+randomUUID().replaceAll("-",""),url:localOrigin,secure:performanceProduction,sameSite:"Lax"},
+      ]);
+      const page=await context.newPage();
+      const route="/de/school/attendance?date="+day+"&class="+classroom.id;
+      const requests={reads:0,mutations:0};
+      page.on("request",r=>{if(new URL(r.url()).pathname.startsWith("/api/v1/")){if(r.method()==="GET")requests.reads++;else requests.mutations++;}});
+      await page.goto(route);
+      await expect(page.locator(".school-shell")).toHaveAttribute("data-platform","android");
+      await expect(page.locator(".attendance-roster > li")).toHaveCount(100,{timeout:30000});
+      const row=page.getByRole("combobox",{name:selected.displayName,exact:true});
+      await expect(row).toBeEnabled();
+      await row.scrollIntoViewIfNeeded();
+      await row.selectOption("present");
+      await row.focus();
+      await expect(row).toBeFocused();
+      await expect(row).toHaveValue("present");
+      const main=page.getByRole("main");
+      const bounds=await main.boundingBox();
+      expect(bounds).not.toBeNull();
+      await page.mouse.move(bounds!.x+12,bounds!.y+bounds!.height/2);
+      const idle=await page.evaluate(()=>new Promise<number[]>(resolve=>{
+        const times:number[]=[];
+        const frame=(now:number)=>{times.push(now);if(times.length===31)resolve(times.slice(1).map((t,i)=>t-times[i]));else requestAnimationFrame(frame);};
+        requestAnimationFrame(frame);
+      }));
+      const interval=percentile(idle,0.5);
+      expect(interval).toBeGreaterThan(0);
+      evidence.refreshIntervalMs=interval;
+      await page.screenshot({path:directory+"/before-scroll.png",animations:"disabled"});
+      for(let run=0;run<2;run++){
+        const samples:Awaited<ReturnType<typeof scrollSample>>[]=[];
+        const warmups:Awaited<ReturnType<typeof scrollSample>>[]=[];
+        const before={...requests};
+        for(let i=0;i<23;i++){
+          const delta=i%2===0?360:-360;
+          const sample=await scrollSample(page,delta);
+          (i<3?warmups:samples).push(sample);
+          evidence.measurements.push({run:run+1,index:i,warmup:i<3,...sample});
+          expect(sample.wheel).not.toBeNull();
+          expect(sample.firstMovement).not.toBeNull();
+          expect((sample.after-sample.before)*delta).toBeGreaterThan(0);
+          expect(sample.gaps).toHaveLength(16);
+          await expect(row).toHaveValue("present");
+          await expect(row).toBeFocused();
+          expect(requests.mutations).toBe(before.mutations);
+        }
+        expect(samples).toHaveLength(20);
+        const latency=samples.map(s=>s.firstMovement!);
+        const gaps=samples.flatMap(s=>s.gaps);
+        const missed=gaps.reduce((sum,g)=>sum+Math.max(0,Math.round(g/interval)-1),0);
+        evidence.measurements.push({run:run+1,summary:{warmups:warmups.length,measured:samples.length,latencyP50:percentile(latency,0.5),latencyP95:percentile(latency,0.95),frameGapP50:percentile(gaps,0.5),frameGapP95:percentile(gaps,0.95),estimatedMissedFrames:missed,estimatedMissedProportion:missed/(gaps.length+missed),requestDelta:{reads:requests.reads-before.reads,mutations:requests.mutations-before.mutations}}});
+      }
+      await row.scrollIntoViewIfNeeded();
+      await expect(row).toHaveValue("present");
+      await page.screenshot({path:directory+"/after-scroll.png",animations:"disabled"});
+      const beforeSave=await fixtureApi(school,path,actor);
+      expect(beforeSave.payload.data.rows.every((r:RosterRow)=>r.status===null)).toBe(true);
+      await page.getByRole("button",{name:"Entwurf speichern",exact:true}).click();
+      await expect.poll(async()=>(await fixtureApi(school,path,actor)).payload.data.rows.find((r:RosterRow)=>r.studentId===selected.studentId)?.status,{timeout:15000}).toBe("present");
+      const persisted:RosterRow[]=(await fixtureApi(school,path,actor)).payload.data.rows;
+      expect(persisted).toHaveLength(100);
+      expect(persisted.filter(r=>r.status!==null).map(r=>[r.studentId,r.status])).toEqual([[selected.studentId,"present"]]);
+      evidence.edits.push({studentNumber:selected.studentNumber,status:"present",otherRowsUnchanged:99,focusRetained:true,mutations:requests.mutations,reads:requests.reads});
+      await page.screenshot({path:directory+"/after-save.png",animations:"disabled"});
+      evidence.completed=true;
+    }finally{await context.close();}
+  }finally{
+    writeFileSync(directory+"/measurements.json",JSON.stringify(evidence,null,2));
     await school.close();
   }
 });

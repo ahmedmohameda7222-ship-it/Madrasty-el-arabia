@@ -1,7 +1,7 @@
 {
-  "request_id": "B00-web-identity-repair-02",
   "batch": "B00",
   "mode": "phase",
   "case_ids": [],
-  "fixture_manifest_revision": "B00-web-identity-fixture-01"
+  "request_id": "B00-web-large-roster-01",
+  "fixture_manifest_revision": "B00-web-roster-fixture-01"
 }
