@@ -53,3 +53,21 @@ export function verifyNativeXml(xml,expected){
   assert.deepEqual(names,[...expected].sort());
   return names;
 }
+
+/** Accept only the real AndroidJUnitRunner's complete, successful single-method stream. */
+export function verifyNativeInstrumentation(raw,expected){
+  assert.ok(nativeJourneys.includes(expected),"Unknown native journey");
+  const lines=raw.replace(/\r/g,"").split("\n");
+  const matches=(re)=>lines.map(line=>line.match(re)).filter(Boolean).map(match=>match[1]);
+  assert.deepEqual(matches(/^INSTRUMENTATION_STATUS_CODE: (-?\d+)\s*$/),["1","0"],"Expected one started and one passed method");
+  assert.deepEqual(matches(/^INSTRUMENTATION_CODE: (-?\d+)\s*$/),["-1"],"Android instrumentation must finish successfully");
+  assert.equal(lines.filter(line=>/^OK \(1 test\)\s*$/.test(line)).length,1,"JUnit must report exactly one passing test");
+  assert.ok(!lines.some(line=>/^(?:FAILURES!!!|INSTRUMENTATION_FAILED:|INSTRUMENTATION_ABORTED:|INSTRUMENTATION_STATUS: stack=)/.test(line)),"Android instrumentation reports failure");
+  const klass="de.madrasty.app.qa.AuthenticatedJourneyTest";
+  assert.deepEqual(matches(/^INSTRUMENTATION_STATUS: class=(.+?)\s*$/),[klass,klass]);
+  assert.deepEqual(matches(/^INSTRUMENTATION_STATUS: test=(.+?)\s*$/),[expected,expected]);
+  assert.deepEqual(matches(/^INSTRUMENTATION_STATUS: numtests=(\d+)\s*$/),["1","1"]);
+  const xml='<testsuites tests="1" failures="0" errors="0" skipped="0"><testsuite><testcase name="'+expected+'" classname="'+klass+'"/></testsuite></testsuites>';
+  verifyNativeXml(xml,[expected]);
+  return xml;
+}

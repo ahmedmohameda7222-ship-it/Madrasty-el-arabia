@@ -74,7 +74,7 @@ jobs:
           pnpm install --frozen-lockfile
       - run: pwsh -NoProfile -File qa/start-stack.ps1
       - if: matrix.phase != 'api'
-        run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+        run: bash qa/readiness/install-browser.sh ${{ matrix.browser }}
       - name: Measure protected APIs and mobile navigation
         shell: bash
         env:
@@ -171,10 +171,11 @@ jobs:
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
       - run: pwsh -NoProfile -File qa/start-stack.ps1
-      - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      - run: bash qa/readiness/install-browser.sh ${{ matrix.browser }}
       - name: Install local certificate tooling for compiled browser acceptance
         if: ${{ github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards' }}
         run: |
+          bash qa/readiness/install-browser.sh --prepare-only
           sudo apt-get update
           sudo apt-get install -y libnss3-tools
       - name: Verify all admin and unified roles journeys on compiled app
@@ -359,6 +360,7 @@ jobs:
           cp comparison-harness/qa/start-stack.ps1 qa/start-stack.ps1
           mkdir -p qa/readiness
           cp comparison-harness/qa/readiness/runner-ports.mjs qa/readiness/runner-ports.mjs
+          cp comparison-harness/qa/readiness/install-browser.sh qa/readiness/install-browser.sh
           rm -rf comparison-harness
           echo "Target application SHA: $(git rev-parse HEAD)"
       - uses: actions/setup-node@v4
@@ -374,7 +376,7 @@ jobs:
       - run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps chromium
+          bash qa/readiness/install-browser.sh chromium
       - run: pwsh -NoProfile -File qa/start-stack.ps1
       - name: Collect paired API and navigation timings
         env:
@@ -612,7 +614,7 @@ jobs:
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
       - run: pwsh -NoProfile -File qa/start-stack.ps1
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: bash qa/readiness/install-browser.sh chromium
       - name: Observe actual role-visible routes against disposable school
         env:
           QA_ROUTE_AUDIT_CASE: ${{ matrix.case }}
@@ -709,7 +711,8 @@ jobs:
         run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps ${{ matrix.browser }}
+          bash qa/readiness/install-browser.sh ${{ matrix.browser }}
+          bash qa/readiness/install-browser.sh --prepare-only
           sudo apt-get update
           sudo apt-get install -y libnss3-tools
       - run: pwsh -NoProfile -File qa/start-stack.ps1
@@ -793,6 +796,7 @@ jobs:
           cp comparison-harness/qa/start-stack.ps1 qa/start-stack.ps1
           mkdir -p qa/readiness
           cp comparison-harness/qa/readiness/runner-ports.mjs qa/readiness/runner-ports.mjs
+          cp comparison-harness/qa/readiness/install-browser.sh qa/readiness/install-browser.sh
           rm -rf comparison-harness
           echo "Target application SHA: $(git rev-parse HEAD)"
       - uses: actions/setup-node@v4
@@ -812,12 +816,13 @@ jobs:
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
           case "$QA_PRODUCTION_SLICE" in
-            session|*-chromium*) pnpm exec playwright install --with-deps chromium ;;
-            *-webkit*) pnpm exec playwright install --with-deps webkit ;;
+            session|*-chromium*) bash qa/readiness/install-browser.sh chromium ;;
+            *-webkit*) bash qa/readiness/install-browser.sh webkit ;;
             api-*) ;;
             *) exit 1 ;;
           esac
           if ! command -v certutil >/dev/null; then
+            bash qa/readiness/install-browser.sh --prepare-only
             sudo apt-get update
             sudo apt-get install -y libnss3-tools
           fi

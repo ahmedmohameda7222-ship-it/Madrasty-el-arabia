@@ -428,7 +428,7 @@ jobs:
         run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps chromium
+          bash qa/readiness/install-browser.sh chromium
       - name: Start isolated local Supabase
         shell: bash
         run: |
@@ -490,7 +490,7 @@ jobs:
         run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps firefox webkit
+          bash qa/readiness/install-browser.sh firefox webkit
       - name: Start disposable school and check mobile admin queues
         shell: bash
         run: |
@@ -725,7 +725,7 @@ jobs:
         run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps webkit
+          bash qa/readiness/install-browser.sh webkit
       - name: Start isolated school and run iPhone-emulated WebKit finance
         shell: bash
         run: |

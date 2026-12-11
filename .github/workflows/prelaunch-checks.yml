@@ -125,7 +125,7 @@ jobs:
         run: pwsh -NoProfile -File qa/start-stack.ps1
       - name: Install WebKit
         if: matrix.phase != 'api'
-        run: pnpm exec playwright install --with-deps webkit
+        run: bash qa/readiness/install-browser.sh webkit
       - name: Verify admin dashboard API then browser against the isolated fixture
         shell: bash
         run: |
@@ -770,7 +770,7 @@ jobs:
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
       - run: pwsh -NoProfile -File qa/start-stack.ps1
-      - run: pnpm exec playwright install --with-deps webkit
+      - run: bash qa/readiness/install-browser.sh webkit
       - name: Mobile communication browser acceptance
         shell: bash
         run: |
@@ -960,7 +960,7 @@ jobs:
             sleep 5
             pwsh -NoProfile -File qa/start-stack.ps1
           fi
-      - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      - run: bash qa/readiness/install-browser.sh ${{ matrix.browser }}
       - name: Verify family wizard and mobile UI
         shell: bash
         run: |
@@ -1102,7 +1102,7 @@ jobs:
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
       - run: pwsh -NoProfile -File qa/start-stack.ps1 || (sleep 5; pwsh -NoProfile -File qa/start-stack.ps1)
-      - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      - run: bash qa/readiness/install-browser.sh ${{ matrix.browser }}
       - name: Verify language does not reset current screen
         shell: bash
         run: |
@@ -1200,7 +1200,7 @@ jobs:
         run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
-          case '${{ matrix.phase }}' in chromium|webkit) pnpm exec playwright install --with-deps '${{ matrix.phase }}' ;; esac
+          case '${{ matrix.phase }}' in chromium|webkit) bash qa/readiness/install-browser.sh '${{ matrix.phase }}' ;; esac
       - name: Provision isolated synthetic school
         run: pwsh -NoProfile -File qa/start-stack.ps1 || (sleep 5; pwsh -NoProfile -File qa/start-stack.ps1)
       - name: Verify own profile, credentials and native web entry points

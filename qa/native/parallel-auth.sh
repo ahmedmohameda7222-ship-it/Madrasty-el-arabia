@@ -22,8 +22,12 @@ case "${1:-}" in
     ;;
   await)
     touch "$state/emulator-ready"
+    # Stream the existing worker diagnostics instead of losing all phase evidence on cancellation.
+    tail -n +1 -F -s 0.2 "$state/worker.log" &
+    logger=$!
+    trap 'kill "$logger" 2>/dev/null || true' EXIT
     while [[ ! -f "$state/status" ]]; do sleep 1; done
-    cat "$state/worker.log"
+    sleep 0.3
     code="$(cat "$state/status")"
     [[ "$code" =~ ^[0-9]+$ ]]
     exit "$code"

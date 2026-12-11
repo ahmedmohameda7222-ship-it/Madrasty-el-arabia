@@ -192,11 +192,11 @@ test("admin compiled and development acceptance retains all nine specs in isolat
 
 test("browser-only system packages are never installed for API-only or communication domain shards",()=>{
  const job=performance.jobs["performance-integration"];
- assert.equal(job.steps.find(s=>s.run?.includes("playwright install")).if,"matrix.phase != 'api'");
+ assert.equal(job.steps.find(s=>s.run?.includes("install-browser.sh")).if,"matrix.phase != 'api'");
  for(const path of [".github/workflows/native-reference-parity.yml",".github/workflows/final-parent-changed-checks.yml"]){
   const workflow=parse(readFileSync(path,"utf8"));
   const j=workflow.jobs["populated-acceptance"]??workflow.jobs["changed-domain-acceptance"];
-  assert.equal(j.steps.find(s=>s.run?.includes("playwright install")).if,"${{ !startsWith(matrix.phase, 'comm-') }}");
+  assert.equal(j.steps.find(s=>s.run?.includes("install-browser.sh")).if,"${{ !startsWith(matrix.phase, 'comm-') }}");
  }
 });
 test("teacher academic cases are separate exact-title shards and preserve every scenario",()=>{
@@ -216,7 +216,7 @@ test("all browser runners pin the supported LTS rather than a moving image",()=>
  for(const path of [".github/workflows/communication-playwright-audit.yml",".github/workflows/final-parent-changed-checks.yml",".github/workflows/final-parent-native-smoke.yml",".github/workflows/final-parent-release-acceptance.yml",".github/workflows/native-reference-parity.yml",".github/workflows/performance-regression.yml",".github/workflows/prelaunch-checks.yml",".github/workflows/ui-remediation-checks.yml" ]){
   const workflow=parse(readFileSync(path,"utf8"));
   for(const [name,j] of Object.entries(workflow.jobs)){
-   if(j.steps?.some(s=>s.run?.includes("playwright install")))assert.equal(j["runs-on"],"ubuntu-24.04",path+":"+name);
+   if(j.steps?.some(s=>s.run?.includes("install-browser.sh")))assert.equal(j["runs-on"],"ubuntu-24.04",path+":"+name);
   }
  }
 });
@@ -236,4 +236,17 @@ test("all browser runners pin the supported LTS rather than a moving image",()=>
  for(const m of cases){assert.ok(titles.some(title=>new RegExp(m[2]).test(title)));assert.ok(j.strategy.matrix.phase.includes('"'+m[1]+'"'));}
  assert.ok(!j.strategy.matrix.phase.includes('"role-pages.spec.ts"'));
  assert.ok(script.includes('role-pages.spec.ts --grep "$pattern"'));
+});
+
+test("browser dependency preparation keeps the pinned Playwright install and official Ubuntu sources",()=>{
+ const script=readFileSync("qa/readiness/install-browser.sh","utf8");
+ assert.ok(script.includes('RUNNER_ENVIRONMENT:-}'));
+ assert.ok(script.includes('github-hosted'));
+ assert.ok(script.includes('hosts == {"packages.microsoft.com"}'));
+ assert.ok(script.includes('pnpm exec playwright install --with-deps "$@"'));
+ assert.doesNotMatch(script,/allow-unauthenticated|AllowInsecureRepositories|trusted=yes/);
+ for(const job of Object.values(performance.jobs)){
+  const harness=job.steps?.find(s=>s.run?.includes("rm -rf comparison-harness"));
+  if(harness)assert.ok(harness.run.includes("cp comparison-harness/qa/readiness/install-browser.sh qa/readiness/install-browser.sh"));
+ }
 });

@@ -65,7 +65,7 @@ jobs:
           pnpm install --frozen-lockfile
       - run: pwsh -NoProfile -File qa/start-stack.ps1
       - run: node --test qa/final-parent/voice-worklet.test.mjs
-      - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      - run: bash qa/readiness/install-browser.sh ${{ matrix.browser }}
       - name: Verify guardian navigation in real isolated QA app
         env:
           QA_SCREENSHOTS_ONLY: "1"
@@ -115,7 +115,8 @@ jobs:
       - run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps ${{ matrix.browser }}
+          bash qa/readiness/install-browser.sh ${{ matrix.browser }}
+          bash qa/readiness/install-browser.sh --prepare-only
           sudo apt-get update
           sudo apt-get install -y libnss3-tools
       - run: pwsh -NoProfile -File qa/start-stack.ps1 -NativeAuthHttps
@@ -154,7 +155,8 @@ jobs:
       - run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps ${{ matrix.browser }}
+          bash qa/readiness/install-browser.sh ${{ matrix.browser }}
+          bash qa/readiness/install-browser.sh --prepare-only
           sudo apt-get update
           sudo apt-get install -y libnss3-tools
       - run: pwsh -NoProfile -File qa/start-stack.ps1
@@ -408,7 +410,7 @@ jobs:
         run: pwsh -NoProfile -File qa/start-stack.ps1
       - name: Install selected browser for populated guardian checks
         if: ${{ !startsWith(matrix.phase, 'comm-') }}
-        run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+        run: bash qa/readiness/install-browser.sh ${{ matrix.browser }}
       - name: Verify isolated and pre-populated academic regression fixtures and week return
         env:
           QA_SCREENSHOTS_ONLY: "1"
@@ -469,7 +471,7 @@ jobs:
       - run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps ${{ matrix.browser }}
+          bash qa/readiness/install-browser.sh ${{ matrix.browser }}
       - run: pwsh -NoProfile -File qa/start-stack.ps1
       - name: Verify the approved finance arithmetic on actual isolated data
         env:

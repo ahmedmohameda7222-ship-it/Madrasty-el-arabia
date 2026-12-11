@@ -29,7 +29,7 @@ jobs:
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
       - run: pwsh -NoProfile -File qa/start-stack.ps1
-      - run: pnpm exec playwright install --with-deps webkit
+      - run: bash qa/readiness/install-browser.sh webkit
       - name: Verify changed parent navigation, scoped refresh and composer
         env:
           QA_SCREENSHOTS_ONLY: "1"

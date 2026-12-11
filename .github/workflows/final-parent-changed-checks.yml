@@ -67,7 +67,7 @@ jobs:
         run: pwsh -NoProfile -File qa/start-stack.ps1
       - name: Install WebKit for focused populated guardian checks
         if: ${{ !startsWith(matrix.phase, 'comm-') }}
-        run: pnpm exec playwright install --with-deps webkit
+        run: bash qa/readiness/install-browser.sh webkit
       - name: Verify isolated and pre-populated academic regression fixtures and week return
         env:
           QA_SCREENSHOTS_ONLY: "1"

@@ -8,7 +8,7 @@ import {get} from "node:https";
 import {setTimeout as delay} from "node:timers/promises";
 import {productionBindings,productionOrigin as webOrigin} from "../performance/production-bindings.mjs";
 import {localCertificates,loopbackProxy} from "../performance/production-transport.mjs";
-import {selectedJourneys,verifyNativeXml,screenshotMinimums} from "./native-shards.mjs";
+import {selectedJourneys,verifyNativeXml,verifyNativeInstrumentation,screenshotMinimums} from "./native-shards.mjs";
 
 const authOrigin="https://127.0.0.1:55425";
 assert.equal(process.env.GITHUB_ACTIONS,"true");
@@ -41,6 +41,18 @@ const run=(file,args,env=process.env)=>new Promise((resolve,reject)=>{
   const child=spawn(file,args,{stdio:"inherit",env});
   child.once("error",()=>reject(Error("Could not run "+file)));
   child.once("exit",(code,signal)=>code===0?resolve():reject(Error(file+" exited "+(code??signal))));
+});
+const instrument=(selector)=>new Promise((resolve,reject)=>{
+  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
+  let output="",overflow=false;
+  child.stdout.setEncoding("utf8");
+  child.stdout.on("data",chunk=>{
+    if(overflow)return;
+    if(output.length+chunk.length>2_000_000){overflow=true;child.kill();return;}
+    output+=chunk;
+  });
+  child.once("error",()=>reject(Error("Could not run Android instrumentation")));
+  child.once("close",(code,signal)=>code===0&&!overflow?resolve(output):reject(Error("Android instrumentation transport failed: "+(code??signal))));
 });
 const listen=(proxy,port)=>new Promise((resolve,reject)=>proxy.once("error",reject).listen(port,"127.0.0.1",resolve));
 const read=(url,ca)=>new Promise((resolve,reject)=>{
@@ -107,8 +119,18 @@ try{
     // Use the identical trusted fixture, without unrelated emulator journeys.
     await run("pnpm",["exec","tsx","--test","qa/native/private-media.test.ts"],{...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca});
   }else{
-  // Prepare the real fixture while the emulator boots, without touching adb early.
+  // Assemble the actual isolated QA APKs while the emulator boots. Direct ADB execution
+  // avoids the redundant Gradle connected-test UTP host dependency download.
   const emulatorReady=process.env.QA_NATIVE_EMULATOR_READY_FILE;
+  const selected=selectedJourneys(process.env.QA_NATIVE_JOURNEY);
+  const direct=Boolean(emulatorReady&&process.env.QA_NATIVE_JOURNEY);
+  const gradleArgs=["apps/android/gradlew","-p","apps/android"];
+  const qaArgs=["-Pmadrasty.apiOrigin="+webOrigin,"-Pmadrasty.applicationId=de.madrasty.app.nativeqa","-Pmadrasty.nativeQaDir="+root,"--no-daemon","--build-cache","--stacktrace"];
+  if(direct){
+    console.log("Assembling credential-isolated QA APKs before emulator readiness");
+    await run("bash",[...gradleArgs,":app:assembleDebug",":app:assembleDebugAndroidTest",...qaArgs]);
+    console.log("QA APK assembly finished");
+  }
   if(emulatorReady){
     assert.equal(emulatorReady,join(process.env.RUNNER_TEMP,"native-parallel/emulator-ready"));
     for(let i=0;i<180&&!existsSync(emulatorReady);i++)await delay(1000);
@@ -122,7 +144,6 @@ try{
   assert.match(command("adb",["shell","wm","size"]),new RegExp("Override size: "+width*2+"x1688(?:\\s|$)"),"Native QA viewport width not applied");
   assert.match(command("adb",["shell","wm","density"]),/Override density: 320(?:\s|$)/,"Native QA density not applied");
   console.log("Verified native HTTPS configuration and "+width+"dp viewport; running real Android Auth and Compose tests");
-  const selected=selectedJourneys(process.env.QA_NATIVE_JOURNEY);
   const selector=selected.map(name=>"de.madrasty.app.qa.AuthenticatedJourneyTest#"+name).join(",");
   let instrumentationFailure;
   // Run the real delivery worker for publications created by instrumentation.
@@ -144,13 +165,24 @@ try{
     }catch(error){broadcastPumpError=error;}
   })();
   try {
-  await run("bash",["apps/android/gradlew","-p","apps/android",":app:connectedDebugAndroidTest",
-    "-Pmadrasty.apiOrigin="+webOrigin,"-Pmadrasty.applicationId=de.madrasty.app.nativeqa",
-    "-Pmadrasty.nativeQaDir="+root,
-    "-Pandroid.testInstrumentationRunnerArguments.class="+selector,
-    "--no-daemon","--build-cache","--stacktrace"]);
-  // A successful Gradle exit alone does not establish that the selected tests ran.
   const reports="apps/android/app/build/outputs/androidTest-results/connected/debug";
+  if(direct){
+    const apk=(directory)=>{
+      const files=readdirSync(directory).filter(name=>name.endsWith(".apk"));
+      assert.equal(files.length,1,"Exactly one assembled APK expected");
+      return join(directory,files[0]);
+    };
+    await run("adb",["install","-r","-t",apk("apps/android/app/build/outputs/apk/debug")]);
+    await run("adb",["install","-r","-t",apk("apps/android/app/build/outputs/apk/androidTest/debug")]);
+    const raw=await instrument(selector);
+    // Keep only verified method/status evidence; never upload the APK or raw fixture stream.
+    const xml=verifyNativeInstrumentation(raw,selected[0]);
+    mkdirSync(reports,{recursive:true});
+    writeFileSync(join(reports,"TEST-native-shard.xml"),xml);
+  }else{
+    await run("bash",[...gradleArgs,":app:connectedDebugAndroidTest",...qaArgs,"-Pandroid.testInstrumentationRunnerArguments.class="+selector]);
+  }
+  // An exit code alone is not sufficient. Both execution paths require exact test evidence.
   const xmlFiles=readdirSync(reports).filter(name=>name.startsWith("TEST-")&&name.endsWith(".xml"));
   assert.equal(xmlFiles.length,1,"Expected one connected emulator result");
   const xml=readFileSync(join(reports,xmlFiles[0]),"utf8");

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {readFileSync} from "node:fs";
 import {parse} from "yaml";
-import {nativeJourneys,selectedJourneys,verifyNativeXml,screenshotMinimums} from "../native/native-shards.mjs";
+import {nativeJourneys,selectedJourneys,verifyNativeXml,verifyNativeInstrumentation,screenshotMinimums} from "../native/native-shards.mjs";
 const workflow=parse(readFileSync(".github/workflows/native-reference-parity.yml","utf8"));
 const source=readFileSync("apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/AuthenticatedJourneyTest.kt","utf8");
 test("all real native methods have their own job at both original widths",()=>{
@@ -47,4 +47,20 @@ test("real provider preparation overlaps emulator boot without bypassing test st
  assert.match(shell,/start-stack\.ps1 -NativeAuthHttps/);
  const runner=readFileSync("qa/native/run-authenticated.mjs","utf8");
  assert.ok(runner.indexOf('assert.ok(existsSync(emulatorReady)')<runner.indexOf('command("adb",["reverse"'));
+});
+
+test("raw Android instrumentation evidence rejects failed, skipped, missing and wrong methods",()=>{
+ const name=nativeJourneys[0],klass="de.madrasty.app.qa.AuthenticatedJourneyTest";
+ const record=code=>`INSTRUMENTATION_STATUS: class=${klass}\nINSTRUMENTATION_STATUS: test=${name}\nINSTRUMENTATION_STATUS: numtests=1\nINSTRUMENTATION_STATUS_CODE: ${code}\n`;
+ const raw=record(1)+record(0)+"OK (1 test)\nINSTRUMENTATION_CODE: -1\n";
+ assert.deepEqual(verifyNativeXml(verifyNativeInstrumentation(raw,name),[name]),[name]);
+ for(const bad of [raw.replace("STATUS_CODE: 0","STATUS_CODE: -2"),raw.replace("STATUS_CODE: 0","STATUS_CODE: -3"),raw.replace("OK (1 test)","FAILURES!!!"),raw.replace("CODE: -1","CODE: 0"),raw.replace(name,nativeJourneys[1]),record(1)+"INSTRUMENTATION_CODE: -1",raw+record(0),raw.replace("numtests=1","numtests=2")])assert.throws(()=>verifyNativeInstrumentation(bad,name));
+});
+test("native shards assemble before emulator wait and require actual instrument output",()=>{
+ const runner=readFileSync("qa/native/run-authenticated.mjs","utf8");
+ assert.ok(runner.indexOf('":app:assembleDebugAndroidTest"')<runner.indexOf('assert.ok(existsSync(emulatorReady)'));
+ assert.match(runner,/verifyNativeInstrumentation\(raw,selected\[0\]\)/);
+ assert.match(runner,/verifyNativeXml\(xml,selected\)/);
+ assert.match(runner,/connectedDebugAndroidTest/);
+ assert.match(runner,/de\.madrasty\.app\.nativeqa\.test\/androidx\.test\.runner\.AndroidJUnitRunner/);
 });

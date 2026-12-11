@@ -32,7 +32,7 @@ jobs:
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
       - run: pwsh -NoProfile -File qa/start-stack.ps1 || (sleep 5; pwsh -NoProfile -File qa/start-stack.ps1)
-      - run: pnpm exec playwright install --with-deps webkit
+      - run: bash qa/readiness/install-browser.sh webkit
       - name: Capture all populated communication views
         shell: bash
         run: |
@@ -75,7 +75,7 @@ jobs:
       - if: matrix.phase != 'build'
         run: pwsh -NoProfile -File qa/start-stack.ps1 || (sleep 5; pwsh -NoProfile -File qa/start-stack.ps1)
       - if: endsWith(matrix.phase, '.spec.ts')
-        run: pnpm exec playwright install --with-deps webkit
+        run: bash qa/readiness/install-browser.sh webkit
       - name: Verify communication behavior has not regressed
         if: matrix.phase != 'build'
         shell: bash
