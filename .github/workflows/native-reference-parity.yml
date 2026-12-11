@@ -284,8 +284,11 @@ jobs:
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
           sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
-      - name: Provision isolated provider with exact HTTPS token issuer
-        run: pwsh -NoProfile -File qa/start-stack.ps1 -NativeAuthHttps
+      - name: Prepare isolated provider and fixtures concurrently with emulator boot
+        env:
+          QA_NATIVE_WIDTH_DP: ${{ matrix.width }}
+          QA_NATIVE_JOURNEY: ${{ matrix.journey }}
+        run: bash qa/native/parallel-auth.sh start
       - name: Enable KVM for disposable emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -302,7 +305,7 @@ jobs:
           script: |
             adb shell wm size $((${{ matrix.width }} * 2))x1688
             adb shell wm density 320
-            QA_NATIVE_WIDTH_DP=${{ matrix.width }} QA_NATIVE_JOURNEY=${{ matrix.journey }} node qa/native/run-authenticated.mjs
+            QA_NATIVE_WIDTH_DP=${{ matrix.width }} QA_NATIVE_JOURNEY=${{ matrix.journey }} bash qa/native/parallel-auth.sh await
       - name: Preserve instrumentation result summary (no APKs or fixture credentials)
         if: always()
         uses: actions/upload-artifact@v4

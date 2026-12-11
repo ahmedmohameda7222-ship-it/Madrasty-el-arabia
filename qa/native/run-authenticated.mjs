@@ -107,6 +107,13 @@ try{
     // Use the identical trusted fixture, without unrelated emulator journeys.
     await run("pnpm",["exec","tsx","--test","qa/native/private-media.test.ts"],{...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca});
   }else{
+  // Prepare the real fixture while the emulator boots, without touching adb early.
+  const emulatorReady=process.env.QA_NATIVE_EMULATOR_READY_FILE;
+  if(emulatorReady){
+    assert.equal(emulatorReady,join(process.env.RUNNER_TEMP,"native-parallel/emulator-ready"));
+    for(let i=0;i<180&&!existsSync(emulatorReady);i++)await delay(1000);
+    assert.ok(existsSync(emulatorReady),"Disposable emulator never signaled readiness");
+  }
   for(const port of [4301,55425]){
     command("adb",["reverse","tcp:"+port,"tcp:"+port]);forwarded.push(port);
   }

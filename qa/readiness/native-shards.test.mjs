@@ -32,3 +32,19 @@ test("real fixtures never enter the saved Gradle cache",()=>{
  assert.ok(shards.steps.some(s=>s.uses==="actions/cache/restore@v4"));
  assert.ok(!shards.steps.some(s=>s.uses==="actions/cache/save@v4"||s.uses==="actions/cache@v4"));
 });
+
+test("real provider preparation overlaps emulator boot without bypassing test status",()=>{
+ for(const path of [".github/workflows/native-reference-parity.yml",".github/workflows/prelaunch-checks.yml"]){
+   const job=parse(readFileSync(path,"utf8")).jobs["native-authenticated-journeys"];
+   const start=job.steps.findIndex(s=>s.run==="bash qa/native/parallel-auth.sh start");
+   const emulator=job.steps.findIndex(s=>s.uses==="reactivecircus/android-emulator-runner@v2");
+   assert.ok(start>=0&&emulator>start);
+   assert.match(job.steps[emulator].with.script,/parallel-auth\.sh await/);
+ }
+ const shell=readFileSync("qa/native/parallel-auth.sh","utf8");
+ assert.match(shell,/trap finish EXIT/);
+ assert.match(shell,/exit "\$code"/);
+ assert.match(shell,/start-stack\.ps1 -NativeAuthHttps/);
+ const runner=readFileSync("qa/native/run-authenticated.mjs","utf8");
+ assert.ok(runner.indexOf('assert.ok(existsSync(emulatorReady)')<runner.indexOf('command("adb",["reverse"'));
+});
