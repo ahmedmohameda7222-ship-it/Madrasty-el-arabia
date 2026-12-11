@@ -11,8 +11,6 @@
     <string name="suspendconfirm">تأكيد التعطيل</string>
     <string name="access_start">بداية الصلاحية (UTC)</string>
     <string name="access_end">انتهاء الصلاحية (UTC)</string>
-    <string name="mfa_enabled">التحقق بخطوتين مفعّل</string>
-    <string name="mfa_disabled">التحقق بخطوتين غير مفعّل</string>
     <string name="access_reauth">أعد تأكيد تطبيق المصادقة قبل حفظ الصلاحيات.</string>
     <string name="suspendfamily">يُبقي تعطيل صلاحيات الموظف دور ولي الأمر إن كان مفعّلًا.</string>
     <string name="accesschanged">تم حفظ التغييرات</string>

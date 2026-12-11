@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { schoolFixtures, totp } from "../fixtures/school";
+import { schoolFixtures } from "../fixtures/school";
 import { fixtureApi } from "../support/api";
 import {fixtureEmail, localOrigin, performanceProduction} from "../support/target";
 
@@ -56,30 +56,11 @@ for (const [principal, persona] of [["guardian-de", "guardian"], ["teacher", "te
         } finally {
           release();
         }
-        await expect(page).toHaveURL(/\/de\/account\/security$/, { timeout: 15_000 });
-        await expect(page.getByRole("heading", { name: "Zwei-Faktor-Verifizierung" })).toBeVisible({ timeout: 10_000 });
-        const enrollment=page.getByRole("button",{name:"Authenticator einrichten"});
-        const code=page.locator('input[name="code"]');
-        await expect(enrollment.or(code)).toBeVisible({timeout:10_000});
-        let enrolled:{id:string;secret:string}|undefined;
-        let currentCode:()=>string;
-        if(await enrollment.isVisible()){
-          const [response]=await Promise.all([page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/auth/mfa/enroll"),enrollment.click()]);
-          expect(response.status()).toBe(201);
-          const {data}=await response.json();
-          enrolled={id:data.id,secret:data.totp.secret};
-          currentCode=()=>totp(enrolled!.secret);
-        }else currentCode=(await school.localMfa(principal)).code;
-        await code.fill(currentCode());
-        const verified=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/auth/mfa/verify");
-        await page.getByRole("button",{name:"Bestätigen",exact:true}).click();
-        expect((await verified).status()).toBe(200);
         await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","admin");
-        if(enrolled)await school.rememberLocalMfa(principal,enrolled);
         const elevated=await readSession();
         expect(elevated.accountId).toBe(original.accountId);
         expect(elevated.sessionId).toBe(original.sessionId);
-        expect(elevated.assurance).toBe("aal2");
+        expect(elevated.assurance).toBe("aal1");
         expect(elevated.activePersona).toBe("admin");
         expect((await page.request.get("/api/v1/school/staff")).status()).toBe(200);
         await page.locator(".school-header").getByRole("button",{name:/Zur Ansicht für .* wechseln/}).click();

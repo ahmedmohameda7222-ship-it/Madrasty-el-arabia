@@ -64,7 +64,7 @@ test("existing accounts gain Admin without losing teacher or guardian identity; 
     if(session.activePersona!=="admin")session=(await fixtureApi(school,"/auth/persona",{token:elevated,persona:session.activePersona,method:"POST",body:{persona:"admin"}})).payload.data;
     assert.equal(session.accountId,initial.accountId);
     assert.equal(session.activePersona,"admin");
-    assert.equal(session.assurance,"aal2");
+    assert.equal(session.assurance,"aal1");
     assert.deepEqual([...(await fixtureApi(school,"/auth/capabilities",{token:elevated,persona:"admin"})).payload.data].sort(),[...adminOperationalCapabilities].sort());
     await fixtureApi(school,"/finance/invoices",{token:elevated,persona:"admin"});
     await fixtureApi(school,"/school/staff",{token:elevated,persona:"admin"});

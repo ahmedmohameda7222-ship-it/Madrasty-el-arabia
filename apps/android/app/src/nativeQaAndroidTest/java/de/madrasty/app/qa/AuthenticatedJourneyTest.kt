@@ -49,12 +49,9 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
-import java.nio.ByteBuffer
-import javax.crypto.Mac
-import javax.crypto.spec.SecretKeySpec
 
 // This source is compiled only for the isolated native QA build. These journeys
-// exercise actual production Compose components, AuthRepository, provider MFA,
+// exercise actual production Compose components, AuthRepository, password authentication,
 // encrypted SessionStore and real authorization; no response or account is mocked.
 class AuthenticatedJourneyTest {
     // v2 uses StandardTestDispatcher instead of immediate unconfined test execution.
@@ -168,7 +165,7 @@ class AuthenticatedJourneyTest {
                 }
             }
             compose.waitUntil(30_000){!model.pending}
-            // Blank real login forms only: never put credentials or MFA secrets in PNGs.
+            // Blank real login forms only: never put credentials in PNGs.
             if(selectedPrincipal==null)for(lang in listOf("de","ar"))for(mode in listOf(false,true)){
                 reset(lang,mode)
                 waitForText(if(lang=="de")"Anmelden" else "تسجيل الدخول")
@@ -180,11 +177,6 @@ class AuthenticatedJourneyTest {
                 compose.runOnIdle{model.signIn(email(principal),password)}
                 compose.waitUntil(45_000){!model.pending&&model.session!=null}
                 assertEquals(persona,model.session?.actor?.persona)
-                if(persona==Persona.Admin){
-                    val factor=fixture.getJSONObject("rootMfa")
-                    instrumentation.runOnMainSync{model.verifyFactor(factor.getString("id"),totp(factor.getString("secret")))}
-                    compose.waitUntil(45_000){!model.pending&&model.session?.assurance=="aal2"}
-                }
                 phase="$principal edit/save/cancel"
                 compose.onNodeWithContentDescription("Profil").performClick()
                 waitForText("Meine Daten")
@@ -577,7 +569,7 @@ class AuthenticatedJourneyTest {
         }
     }
 
-    @Test fun rootAndDelegatedAdminRequireRealMfaAndDifferentManagementAuthority():Unit=runBlocking{
+    @Test fun rootAndDelegatedAdminSignInWithPasswordAndHaveDifferentManagementAuthority():Unit=runBlocking{
         val drafts=AttendanceDraftStore(context)
         val repository=AuthRepository(context,drafts)
         try{
@@ -585,21 +577,6 @@ class AuthenticatedJourneyTest {
                 val first=repository.signIn(email(principal),password)
                 assertEquals(Persona.Admin,first.actor.persona)
                 assertEquals("aal1",first.assurance)
-                val before=decodeSchoolCapabilityAccess(repository.request("/auth/capabilities"))
-                assertFalse(before.mayManageStaffAccess)
-                assertTrue(before.keys.isEmpty())
-                val assured=if(principal=="admin"){
-                    // Fixture setup enrolled this synthetic root before creating
-                    // the assigned class. Prove normal returning-admin MFA.
-                    val factor=fixture.getJSONObject("rootMfa")
-                    assertEquals(factor.getString("id"),repository.verifiedFactor())
-                    repository.verifyFactor(factor.getString("id"),totp(factor.getString("secret")))
-                }else{
-                    // The separate delegated administrator still exercises fresh enrollment.
-                    val enrollment=repository.enrollFactor()
-                    repository.verifyFactor(enrollment.id,totp(enrollment.secret))
-                }
-                assertEquals("aal2",assured.assurance)
                 val access=decodeSchoolCapabilityAccess(repository.request("/auth/capabilities"))
                 assertEquals(principal=="admin",access.keys.contains("access.manage"))
                 assertEquals(principal=="admin",access.mayManageStaffAccess)
@@ -851,7 +828,7 @@ class AuthenticatedJourneyTest {
                         Surface {
                             val session=model.session
                             val receipt=receiptId.value
-                            if(session?.actor?.persona==Persona.Admin&&session.assurance=="aal2" ||
+                            if(session?.actor?.persona==Persona.Admin ||
                                 session?.actor?.persona==Persona.Guardian){
                                 if(session.actor.persona==Persona.Guardian&&showInvoice.value)SchoolWorkspace(model,session,guardianNav)
                                 else if(showInvoice.value) InvoiceDetails(model,invoiceId,null,null,{}, {},{receiptId.value=it;showInvoice.value=false},null,{})
@@ -864,12 +841,7 @@ class AuthenticatedJourneyTest {
             }
             signIn("finance",Persona.Admin)
             assertEquals("aal1",model.session?.assurance)
-            instrumentation.runOnMainSync{model.enrollFactor()}
-            compose.waitUntil(45_000){!model.pending}
-            val factor=checkNotNull(model.enrollment)
-            instrumentation.runOnMainSync{model.verifyFactor(factor.id,totp(factor.secret))}
-            compose.waitUntil(45_000){!model.pending}
-            assertNull(model.failure);assertEquals("aal2",model.session?.assurance)
+            assertNull(model.failure);assertEquals("aal1",model.session?.assurance)
             val access=decodeSchoolCapabilityAccess(runBlocking{model.schoolRequest("/auth/capabilities")})
             assertTrue(access.keys.containsAll(listOf("finance.read","finance.post")))
             assertFalse(access.mayManageStaffAccess)
@@ -1351,7 +1323,7 @@ class AuthenticatedJourneyTest {
                 InterfaceLanguageProvider("de",{}) {
                     SchoolTheme(darkMode=false) {
                         Surface {
-                            if(model.session?.assurance=="aal2"){
+                            if(model.session?.actor?.persona==Persona.Admin){
                                 if(academicMonitor.value)SchoolWorkspace(model,checkNotNull(model.session),navigation)
                                 else if(direct.value)AttendanceHistoryScreen(model,null,classroom,row,{_,_->},{},{},initialDate=date)
                                 else SupervisorAttendanceScreen(model,initialClass=classroom,initialDate=date,close={})
@@ -1364,13 +1336,8 @@ class AuthenticatedJourneyTest {
             compose.waitUntil(45_000){!model.pending}
             assertEquals(Persona.Admin,model.session?.actor?.persona)
             assertEquals("aal1",model.session?.assurance)
-            instrumentation.runOnMainSync{model.enrollFactor()}
-            compose.waitUntil(45_000){!model.pending}
-            val factor=checkNotNull(model.enrollment)
-            instrumentation.runOnMainSync{model.verifyFactor(factor.id,totp(factor.secret))}
-            compose.waitUntil(45_000){!model.pending}
             assertNull(model.failure)
-            assertEquals("aal2",model.session?.assurance)
+            assertEquals("aal1",model.session?.assurance)
             fun assertApprovedOnly(){
                 waitForText("Anwesenheitsverlauf")
                 for(i in 0 until names.length()){
@@ -1477,7 +1444,7 @@ class AuthenticatedJourneyTest {
             if(scroll)node.performScrollTo()
             node.assertIsDisplayed().assertIsEnabled().performClick()
         }catch(error:Throwable){
-            // Deliberately do not dump account fields, MFA data or arbitrary
+            // Deliberately do not dump account fields or arbitrary
             // private text. These counts distinguish absent window, wrong
             // selector, duplicate nodes and a present but disabled control.
             val labelled=if(description)hasContentDescription(label) else hasText(label,substring=true)
@@ -1578,9 +1545,6 @@ class AuthenticatedJourneyTest {
             }
             compose.waitUntil(30_000){!model.pending}
             signIn("admin",Persona.Admin)
-            val factor=fixture.getJSONObject("rootMfa")
-            instrumentation.runOnMainSync{model.verifyFactor(factor.getString("id"),totp(factor.getString("secret")))}
-            compose.waitUntil(45_000){!model.pending&&model.session?.assurance=="aal2"}
             assertNull(model.failure)
             val searchLabel="Familie, Schüler oder Erziehungsberechtigte suchen"
             waitForText("Familienrechnungen")
@@ -1750,9 +1714,6 @@ class AuthenticatedJourneyTest {
             }
             compose.waitUntil(30_000){!model.pending}
             signIn("admin",Persona.Admin)
-            val factor=fixture.getJSONObject("rootMfa")
-            instrumentation.runOnMainSync{model.verifyFactor(factor.getString("id"),totp(factor.getString("secret")))}
-            compose.waitUntil(45_000){!model.pending&&model.session?.assurance=="aal2"}
             assertNull(model.failure)
             for((kind,label) in listOf("all_guardians" to "Alle Sorgeberechtigten","all_teachers" to "Alle Lehrkräfte")){
                 compose.runOnIdle{nav.value=SchoolNavigation().apply{choose(SchoolTab.Messages)}}
@@ -1829,9 +1790,6 @@ class AuthenticatedJourneyTest {
         }
         fun root(){
             signIn("admin",Persona.Admin)
-            val factor=fixture.getJSONObject("rootMfa")
-            instrumentation.runOnMainSync{model.verifyFactor(factor.getString("id"),totp(factor.getString("secret")))}
-            compose.waitUntil(45_000){!model.pending&&model.session?.assurance=="aal2"}
             assertNull(model.failure)
         }
         fun click(label:String){
@@ -1874,13 +1832,6 @@ class AuthenticatedJourneyTest {
             compose.waitUntil(45_000){!model.pending&&model.session?.actor?.persona==Persona.Admin}
             assertEquals(teacherActor.accountId,model.session?.actor?.accountId)
             assertEquals(teacherActor.sessionId,model.session?.actor?.sessionId)
-            if(model.session?.assurance!="aal2"){
-                instrumentation.runOnMainSync{model.enrollFactor()}
-                compose.waitUntil(45_000){!model.pending&&model.enrollment!=null}
-                val factor=checkNotNull(model.enrollment)
-                instrumentation.runOnMainSync{model.verifyFactor(factor.id,totp(factor.secret))}
-                compose.waitUntil(45_000){!model.pending&&model.session?.assurance=="aal2"}
-            }
             assertNull(model.failure)
             val rights=decodeSchoolCapabilityAccess(request("/auth/capabilities"))
             assertTrue(rights.keys.containsAll(listOf("school.manage","students.manage","finance.issue","comms.publish")))
@@ -1942,17 +1893,5 @@ class AuthenticatedJourneyTest {
                 instrumentation.runOnMainSync{store.clear()}
             }
         }
-    }
-
-    private fun totp(secret:String):String{
-        val alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
-        val bytes=secret.trimEnd('=').map{letter ->
-            alphabet.indexOf(letter).also{check(it>=0)}.toString(2).padStart(5,'0')
-        }.joinToString("").chunked(8).filter{it.length==8}.map{it.toInt(2).toByte()}.toByteArray()
-        val key=SecretKeySpec(bytes,"HmacSHA1")
-        val hash=Mac.getInstance("HmacSHA1").apply{init(key)}.doFinal(ByteBuffer.allocate(8).putLong(System.currentTimeMillis()/30_000L).array())
-        val offset=hash.last().toInt() and 15
-        val code=ByteBuffer.wrap(hash,offset,4).int and 0x7fffffff
-        return (code%1_000_000).toString().padStart(6,'0')
     }
 }

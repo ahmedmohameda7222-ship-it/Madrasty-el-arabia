@@ -484,18 +484,12 @@ test("mobile chat composer keeps media actions collapsed until requested",async(
 });
 
 
-// Exercise the same sign-in and administrator verification flow as actual users.
+// Exercise the same password sign-in flow as actual users.
 async function signInForWrite(page:Page,school:FixtureSchool,principal:"admin"|"guardian-de"|"guardian-other"){
   await page.goto("/de/account/sign-in");
   await page.locator('input[name="email"]').fill(fixtureEmail(school.run,principal));
   await page.locator('input[name="password"]').fill(school.password);
   await page.getByRole("button",{name:"Anmelden",exact:true}).click();
-  if(principal==="admin"){
-    await expect(page).toHaveURL(/\/de\/account\/security$/, {timeout:20000});
-    const enrolled=await school.localMfa("admin");
-    await page.locator('input[name="code"]').fill(enrolled.code());
-    await page.getByRole("button",{name:"Bestätigen",exact:true}).click();
-  }
   await expect(page).toHaveURL(/\/de\/school\/home(?:\?.*)?$/, {timeout:20000});
 }
 

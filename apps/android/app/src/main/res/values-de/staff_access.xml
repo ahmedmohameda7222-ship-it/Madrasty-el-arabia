@@ -11,8 +11,6 @@
     <string name="suspendconfirm">Deaktivierung bestätigen</string>
     <string name="access_start">Gültig ab (UTC)</string>
     <string name="access_end">Gültig bis (UTC)</string>
-    <string name="mfa_enabled">Zweiter Faktor eingerichtet</string>
-    <string name="mfa_disabled">Zweiter Faktor fehlt</string>
     <string name="access_reauth">Bestätigen Sie den zweiten Faktor erneut, bevor Sie speichern.</string>
     <string name="suspendfamily">Beim Entzug des Mitarbeitendenzugriffs bleibt eine bestehende Elternrolle erhalten.</string>
     <string name="accesschanged">Änderungen gespeichert</string>

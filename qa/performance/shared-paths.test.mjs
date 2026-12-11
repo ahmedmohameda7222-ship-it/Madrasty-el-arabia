@@ -64,7 +64,7 @@ test("school layout and menu consume one request-scoped permission snapshot",()=
   const tabs=source("app/[locale]/school/[tab]/page.tsx");
   assert.match(service,/import \{ cache \} from "react"/);
   assert.match(service,/export const schoolMenuAccess = cache\(async \(session: SchoolSession\)/);
-  assert.match(service,/session\.activePersona !== "admin" \|\| session\.assurance !== "aal2"/);
+  assert.match(service,/session\.activePersona !== "admin"/);
   assert.match(layout,/schoolMenuAccess\(session\)/);
   assert.match(tabs,/schoolMenuAccess\(session\)/);
   assert.doesNotMatch(service.slice(service.indexOf("export const schoolMenuAccess"),service.indexOf("export const mayManageAccess")),/unstable_cache|new Map/);

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {readFile,writeFile} from "node:fs/promises";
+import {writeFile} from "node:fs/promises";
 import {resolve,relative} from "node:path";
 import {schoolFixtures} from "../fixtures/school";
 import {setUpCalendar} from "../fixtures/calendar";
@@ -9,7 +9,6 @@ import {fixtureEmail} from "../support/target";
 
 // Only synthetic credentials for the disposable test APK. Never include a
 // provider token, service key, database password or a real user's identity.
-// The only TOTP seed below belongs to this disposable, synthetic root account.
 assert.equal(process.env.GITHUB_ACTIONS,"true");
 assert.equal(process.env.RUNNER_ENVIRONMENT,"github-hosted");
 assert.equal(process.env.RUNNER_OS,"Linux");
@@ -31,10 +30,6 @@ try{
   const admin=await school.bearer("admin","admin");
   const {apple,berry,offering}=await setUpCalendar(school,admin);
   assert.match(apple.id,/^[0-9a-f-]{36}$/);
-  const factor=JSON.parse(await readFile(new URL(`../.env.totp-${school.run}-admin`,import.meta.url),"utf8"));
-  const expected=await school.localMfa("admin");
-  assert.equal(factor.id,expected.factorId);
-  assert.ok(typeof factor.secret==="string"&&/^[A-Z2-7]+$/.test(factor.secret),"Invalid synthetic TOTP seed");
   // A separate day leaves the live teacher/guardian mutation journey untouched.
   const day=schoolClock.holiday;
   const teacher=await school.bearer("teacher","teacher"),otherTeacher=await school.bearer("teacher-other","teacher");
@@ -152,7 +147,7 @@ try{
   await writeFile(output,JSON.stringify({emails,password:school.password,ids,customFinance,chat:{thread,greeting,initial},finance:{invoiceId,secondInvoiceId,amountMinor:4500,paymentMinor:2000},
     notifications:{examId:exam.id,scheduled,resultNotice},
     monitorStudent:report.student.name,
-    rootMfa:{id:factor.id,secret:factor.secret},attendance:{classId:apple.id,date:schoolClock.day},
+    attendance:{classId:apple.id,date:schoolClock.day},
     monitorAttendance:{date:day,classId:apple.id,otherClassId:berry.id,rowId:approved.rows[0].id,names:approved.rows.map((row:{displayName:string})=>row.displayName)}}),{flag:"wx",mode:0o600});
   console.log("Seeded native synthetic identities, assigned class and teaching day");
 }finally{await school.close();}

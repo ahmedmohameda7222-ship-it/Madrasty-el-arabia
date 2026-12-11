@@ -14,7 +14,8 @@ import { accountProfileSchema } from "../../packages/contracts/src/account-profi
 test("issued fees, payer privacy and checked receipts affect one child and preserve the sibling balance", async () => {
   const school = schoolFixtures();
   try {
-    let admin = await school.bearer("admin", "admin");
+    await school.seed();
+    const admin = await school.bearer("admin", "admin");
     const { apple, ids } = await setUpCalendar(school, admin);
     const [finance, payer, nonpayer] = await Promise.all([
       school.bearer("finance", "admin"), school.bearer("guardian-ar", "guardian"), school.bearer("guardian-de", "guardian"),
@@ -22,19 +23,30 @@ test("issued fees, payer privacy and checked receipts affect one child and prese
     const bank = { beneficiary: "Musterschule QA", iban: "DE89370400440532013000", revision: 0 };
     const existingBank = (await fixtureApi(school, "/finance/bank", { token: admin })).payload.data;
     if (existingBank.active === null) {
-      const factor = await school.localMfa("admin");
-      const challenge = await fixtureApi(school, "/finance/bank/step-up", {
-        method: "POST", token: admin, persona: "admin", status: 201,
-        body: { ...bank, factorId: factor.factorId },
+      const verify = { method: "POST" as const, token: admin, persona: "admin" as const };
+      await fixtureApi(school, "/finance/bank/step-up", {
+        ...verify, status: 401, body: { ...bank, currentPassword: school.password + "-wrong" },
       });
       const proof = await fixtureApi(school, "/finance/bank/step-up", {
-        method: "PATCH", token: admin, persona: "admin",
-        body: { challengeId: challenge.payload.data.challengeId, code: factor.code() },
+        ...verify, status: 201, body: { ...bank, currentPassword: school.password },
       });
-      admin = proof.payload.data.providerSession.access_token;
+      const stepUpProof = proof.payload.data.stepUpProof;
+      const change = { method: "PUT" as const, token: admin, persona: "admin" as const };
+      await fixtureApi(school, "/finance/bank/step-up", {
+        ...verify, token: payer, persona: "guardian", status: 403,
+        body: { ...bank, currentPassword: school.password },
+      });
+      const anotherSession = await school.bearer("admin", "admin");
       await fixtureApi(school, "/finance/bank", {
-        method: "PUT", token: admin, persona: "admin", key: `${school.run}.initial-bank`,
-        body: { ...bank, stepUpProof: proof.payload.data.stepUpProof },
+        ...change, token: anotherSession, key: `${school.run}.bank-other-session`, status: 403,
+        body: { ...bank, stepUpProof },
+      });
+      await fixtureApi(school, "/finance/bank", {
+        ...change, key: `${school.run}.bank-altered-proposal`, status: 403,
+        body: { ...bank, beneficiary: "Different synthetic beneficiary", stepUpProof },
+      });
+      await fixtureApi(school, "/finance/bank", {
+        ...change, key: `${school.run}.initial-bank`, body: { ...bank, stepUpProof },
       });
     } else {
       assert.equal(existingBank.active.iban, bank.iban);

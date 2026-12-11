@@ -130,8 +130,6 @@ test("role switch cancellation preserves the current session; confirmation switc
   const school=schoolFixtures();
   try{
     await school.seed();
-    // The shared school office is intentionally unavailable until an active admin has verified MFA.
-    await school.bearer("admin","admin");
     const token=await school.bearer("dual-role","guardian");
     const session=(await fixtureApi(school,"/auth/session",{token})).payload.data;
     if(session.activePersona!=="guardian")await fixtureApi(school,"/auth/persona",{token,persona:session.activePersona,method:"POST",body:{persona:"guardian"}});
@@ -189,15 +187,6 @@ test("promoted teacher uses five tabs and returns to the teaching tools",async({
       await nav.getByRole("link",{name:"Mehr",exact:true}).click();
       await expect(page).toHaveURL(/\/de\/school\/more$/);
       await expect(page.getByRole("heading",{name:"Mehr",exact:true})).toBeVisible();
-      await adminSwitch.click();
-      await expect(page).toHaveURL(/\/de\/account\/security$/,{timeout:30000});
-      // Existing isolated fixture completes provider MFA. The separate real
-      // browser enrollment test retains responsibility for QR/challenge UX.
-      const elevated=await school.bearer("teacher","admin");
-      const active=(await fixtureApi(school,"/auth/session",{token:elevated})).payload.data;
-      if(active.activePersona!=="teacher")await fixtureApi(school,"/auth/persona",{token:elevated,persona:active.activePersona,method:"POST",body:{persona:"teacher"}});
-      await context.addCookies([{name:"madrasty-session",value:elevated,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
-      await page.goto("/de/school/more");
       await adminSwitch.click();
       await expect(page).toHaveURL(/\/de\/school\/home$/,{timeout:30000});
       await expect(nav.getByRole("link",{name:"Admin",exact:true})).toBeVisible();

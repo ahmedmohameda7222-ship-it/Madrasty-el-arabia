@@ -87,22 +87,18 @@ for(const locale of ["de","ar"] as const){
    const bank=await read("/finance/bank");
    // The existing finance fixture normally provisions a collection account.
    // If absent, use the actual step-up flow, never a privileged DB write.
-   let browserToken=token;
    if(bank.active===null){
     // Reserved synthetic zero BBAN; checksum-valid for application testing,
     // never a routable collection account. Fixtures enforce loopback QA.
     const bban="0".repeat(18);
     const check=String(98n-(BigInt(bban+"131400")%97n)).padStart(2,"0");
     const input={beneficiary:"Synthetic QA school",iban:"DE"+check+bban,revision:bank.revision??0};
-    const factor=await school.localMfa("admin");
-    const challenge=await write("/finance/bank/step-up",{...input,factorId:factor.factorId});
-    const proof=(await fixtureApi(school,"/finance/bank/step-up",{...opts,method:"PATCH",body:{challengeId:challenge.challengeId,code:factor.code()}})).payload.data;
-    browserToken=proof.providerSession.access_token;
-    await fixtureApi(school,"/finance/bank",{token:browserToken,persona:"admin",method:"PUT",key:randomUUID(),body:{...input,stepUpProof:proof.stepUpProof}});
+    const proof=await write("/finance/bank/step-up",{...input,currentPassword:school.password});
+    await fixtureApi(school,"/finance/bank",{token,persona:"admin",method:"PUT",key:randomUUID(),body:{...input,stepUpProof:proof.stepUpProof}});
    }
    const prefix=performanceProduction?"__Host-madrasty-":"madrasty-";
    await context.addCookies([
-    {name:prefix+"session",value:browserToken,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},
+    {name:prefix+"session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},
     {name:prefix+"csrf",value:"a".repeat(64),url:localOrigin,secure:performanceProduction,sameSite:"Lax"}
    ]);
    await page.setViewportSize({width:393,height:844});
@@ -156,13 +152,13 @@ for(const locale of ["de","ar"] as const){
    expect(issued).toHaveLength(1);
    await expect(page.getByRole("heading",{name:ar?"تم إصدار الفواتير":"Rechnungen erstellt",exact:true})).toBeVisible();
    await capture("custom-success");
-   const invoice=(await fixtureApi(school,"/finance/invoices/"+issued[0],{token:browserToken,persona:"admin"})).payload.data;
+   const invoice=(await fixtureApi(school,"/finance/invoices/"+issued[0],{token,persona:"admin"})).payload.data;
    expect(invoice.totalMinor).toBe(4500);
    expect(invoice.pricingSource).toBe("custom_monthly");
    await fixtureApi(school,"/finance/invoices/"+issued[0],{token:payer,persona:"guardian"});
    await fixtureApi(school,"/finance/invoices/"+issued[0],{token:nonpayer,persona:"guardian",status:404});
    // The future start prevents the test enabling any current-month issuance.
-   const getSchedule=async()=>(await fixtureApi(school,"/finance/automatic-billing",{token:browserToken,persona:"admin"})).payload.data;
+   const getSchedule=async()=>(await fixtureApi(school,"/finance/automatic-billing",{token,persona:"admin"})).payload.data;
    const previous=await getSchedule();
    try{
     await page.goto(root+"/fee-settings#automatic-invoices");
@@ -185,7 +181,7 @@ for(const locale of ["de","ar"] as const){
     await capture("automatic-schedule");
    }finally{
     const actual=await getSchedule();
-    if(actual.revision!==previous.revision)await fixtureApi(school,"/finance/automatic-billing",{token:browserToken,persona:"admin",method:"PUT",key:randomUUID(),body:{enabled:previous.enabled,startMonth:previous.startMonth,issueDay:previous.issueDay,issueTime:previous.issueTime,revision:actual.revision}});
+    if(actual.revision!==previous.revision)await fixtureApi(school,"/finance/automatic-billing",{token,persona:"admin",method:"PUT",key:randomUUID(),body:{enabled:previous.enabled,startMonth:previous.startMonth,issueDay:previous.issueDay,issueTime:previous.issueTime,revision:actual.revision}});
    }
   }finally{await school.close();}
  });

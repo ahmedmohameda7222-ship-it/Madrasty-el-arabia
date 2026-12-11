@@ -16,7 +16,6 @@ export default async function SchoolLayout({ children, params }: {
   if (!parsed.success) notFound();
   const locale = parsed.data;
   if (!session) redirect(`/${locale}/account/sign-in`);
-  if (session.activePersona === "admin" && session.assurance !== "aal2") redirect(`/${locale}/account/security`);
   const actor = { accountId: session.accountId, sessionId: session.sessionId, persona: session.activePersona, expiresAt:session.expiresAt };
   const [settings, access] = await Promise.all([
     schoolPreferences(session, locale),

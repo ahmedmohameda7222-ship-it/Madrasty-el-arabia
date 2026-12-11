@@ -11,7 +11,6 @@ import { mayUse } from "@/server/access/capabilities";
 export default async function PreferencesPage({ params, searchParams }: { params: Promise<{ locale: Locale }>; searchParams: Promise<{ returnTo?: string }> }) {
   const [{ locale }, session, {returnTo}] = await Promise.all([presentationParams(params),webSchoolSession(),searchParams]);
   if (!session) redirect(`/${locale}/account/sign-in`);
-  if (session.activePersona === "admin" && session.assurance !== "aal2") redirect(`/${locale}/account/security`);
   const [settings,mayManageStudents] = await Promise.all([schoolPreferences(session,locale),mayUse(session,"students.manage")]);
   return <SchoolShell actor={{accountId:session.accountId,sessionId:session.sessionId,persona:session.activePersona,expiresAt:session.expiresAt}} locale={locale}
     personas={session.personas} theme={settings.theme} mayManageStudents={mayManageStudents}>

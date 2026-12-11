@@ -53,7 +53,7 @@ export function replaceAccess(ctx: ActorContext, id: string, edit: AccessEdit) {
 }
 
 export function mayUse(session: SchoolSession, key: Capability) {
-  if (session.activePersona !== "admin" || session.assurance !== "aal2") return Promise.resolve(false);
+  if (session.activePersona !== "admin") return Promise.resolve(false);
   return withActor({
     requestId: crypto.randomUUID(), accountId: session.accountId, sessionId: session.sessionId,
     persona: session.activePersona, assurance: session.assurance,
@@ -66,7 +66,7 @@ export function mayUse(session: SchoolSession, key: Capability) {
 /** Check independent UI capabilities in one actor transaction, preserving input order.
  * Domain operations must still enforce their own authorization. */
 export async function mayUseMany(session: SchoolSession, keys: readonly Capability[]): Promise<boolean[]> {
-  if (session.activePersona !== "admin" || session.assurance !== "aal2" || keys.length === 0) {
+  if (session.activePersona !== "admin" || keys.length === 0) {
     return keys.map(() => false);
   }
   return withActor({
@@ -87,7 +87,7 @@ export async function mayUseMany(session: SchoolSession, keys: readonly Capabili
  * Both callers use the same request-local webSchoolSession result. */
 export const schoolMenuKeys = ["access.manage","school.manage","students.manage","staff.invite","academics.supervise","attendance.supervise","bank.configure","finance.issue","finance.read","finance.post"] as const satisfies readonly Capability[];
 export const schoolMenuAccess = cache(async (session: SchoolSession) => {
-  if (session.activePersona !== "admin" || session.assurance !== "aal2") {
+  if (session.activePersona !== "admin") {
     return { capabilities: [] as Capability[], moderation: false, stopManager: false, mayManageStaffAccess: false };
   }
   const [access] = await withActor({
@@ -107,7 +107,7 @@ export const mayManageAccess = (session: import("@madrasty/contracts").SchoolSes
 
 /** Only the verified original Hauptadmin can provision or manage Administrators. */
 export async function mayProvisionAdmin(session: SchoolSession) {
-  if(session.activePersona !== "admin" || session.assurance !== "aal2") return false;
+  if(session.activePersona !== "admin") return false;
   return withActor({
     requestId:crypto.randomUUID(),accountId:session.accountId,sessionId:session.sessionId,
     persona:session.activePersona,assurance:session.assurance,

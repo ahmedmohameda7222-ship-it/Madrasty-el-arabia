@@ -78,18 +78,10 @@ test("language switch keeps selected import file and unsaved column mapping",asy
 });
 
 async function signIn(page:Page,school:FixtureSchool,principal:"admin"|"guardian-de"){
-  // Enroll the synthetic admin fixture before sign-in; localMfa reads its saved factor.
-  if(principal==="admin")await school.bearer("admin","admin");
   await page.goto("/de/account/sign-in");
   await page.locator('input[name="email"]').fill(fixtureEmail(school.run,principal));
   await page.locator('input[name="password"]').fill(school.password);
   await page.getByRole("button",{name:"Anmelden",exact:true}).click();
-  if(principal==="admin"){
-    await expect(page).toHaveURL(/\/de\/account\/security$/,{timeout:20000});
-    const enrolled=await school.localMfa("admin");
-    await page.locator('input[name="code"]').fill(enrolled.code());
-    await page.getByRole("button",{name:"Bestätigen",exact:true}).click();
-  }
   await expect(page.locator(".school-nav")).toBeVisible({timeout:20000});
 }
 async function toggle(page:Page,target:"ar"|"de"){

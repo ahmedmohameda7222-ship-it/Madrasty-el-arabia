@@ -12,7 +12,7 @@ export const nativeJourneys=[
   "germanLoginChildReportBackAndLogoutUseRealApis",
   "encryptedRestoreAndConcealedChildScope",
   "teacherAndDualPersonaUseActualScopedSessions",
-  "rootAndDelegatedAdminRequireRealMfaAndDifferentManagementAuthority",
+  "rootAndDelegatedAdminSignInWithPasswordAndHaveDifferentManagementAuthority",
   "nativeAttendanceExcuseAndApprovalPersistAcrossRoles",
   "nativeFinancePaymentPersistsAndPayerReadsReceipt",
   "nativeCalendarDraftExitAndPublicationPersistAcrossRoles",

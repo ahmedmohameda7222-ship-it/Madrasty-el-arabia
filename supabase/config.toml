@@ -20,6 +20,10 @@ enable_signup = false
 enabled = true
 uri = "pg-functions://postgres/app/block_revoked_auth_refresh"
 
+[auth.mfa.totp]
+enroll_enabled = false
+verify_enabled = false
+
 [auth.email]
 double_confirm_changes = true
 enable_confirmations = true

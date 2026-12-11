@@ -13,14 +13,11 @@ test("approved finance arithmetic uses actual issued invoices and applied receip
   const school=schoolFixtures();
   try{
     await school.seed();
-    let admin=await school.bearer("admin","admin");
+    const admin=await school.bearer("admin","admin");
     const {ids}=await setUpCalendar(school,admin);
     const payer=await school.bearer("guardian-ar","guardian"),other=await school.bearer("guardian-other","guardian");
     const bank={beneficiary:"Musterschule QA",iban:"DE89370400440532013000",revision:0};
-    const factor=await school.localMfa("admin");
-    const challenge=(await fixtureApi(school,"/finance/bank/step-up",{method:"POST",token:admin,persona:"admin",status:201,body:{...bank,factorId:factor.factorId}})).payload.data;
-    const proof=(await fixtureApi(school,"/finance/bank/step-up",{method:"PATCH",token:admin,persona:"admin",body:{challengeId:challenge.challengeId,code:factor.code()}})).payload.data;
-    admin=proof.providerSession.access_token;
+    const proof=(await fixtureApi(school,"/finance/bank/step-up",{method:"POST",token:admin,persona:"admin",status:201,body:{...bank,currentPassword:school.password}})).payload.data;
     await fixtureApi(school,"/finance/bank",{method:"PUT",token:admin,persona:"admin",key:school.run+".reference-bank",body:{...bank,stepUpProof:proof.stepUpProof}});
     const finance=await school.bearer("finance","admin");
     const command=async(path:string,name:string,body:unknown,method:"POST"|"PUT"="POST",status=201)=>(await fixtureApi(school,path,{token:finance,persona:"admin",method,key:school.run+".reference-finance."+name,body,status})).payload.data;

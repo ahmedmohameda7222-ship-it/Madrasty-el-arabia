@@ -74,10 +74,7 @@ export async function resolveSchoolSession(access: string, initialize = false): 
   const [row] = await withRuntime((tx) => tx<{
     account_id: string; active_persona: Persona; personas: Persona[];
   }[]>`
-    select account_id, active_persona, personas,
-      case when ${claims.aal === "aal2"} and active_persona = 'admin'
-        then app.confirm_admin_assurance(account_id)
-      end as assurance_confirmation
+    select account_id, active_persona, personas
     from app.resolve_session(${claims.sub}, ${claims.session_id}, ${initialize})
   `);
   if (!row) throw new ApiError("unauthenticated");
