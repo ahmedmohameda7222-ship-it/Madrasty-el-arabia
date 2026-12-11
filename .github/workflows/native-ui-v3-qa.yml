@@ -21,6 +21,7 @@ jobs:
       compatibility: ${{ steps.scope.outputs.compatibility }}
       identity: ${{ steps.scope.outputs.identity }}
       motion: ${{ steps.scope.outputs.motion }}
+      back: ${{ steps.scope.outputs.back }}
       roster: ${{ steps.scope.outputs.roster }}
       web_roles: ${{ steps.scope.outputs.web_roles }}
     steps:
@@ -55,6 +56,7 @@ jobs:
           const identityRepair=["B00-web-identity-repair-01","B00-web-identity-repair-02"].includes(request.request_id);
           const identity=request.request_id==="B00-web-identity-baseline-01"||identityRepair;
           const motion=["B00-native-motion-probe-01","B00-native-motion-probe-02"].includes(request.request_id);
+          const back=request.request_id==="B00-native-back-probe-01";
           const attendanceRoster=request.request_id==="B00-web-large-roster-01";
           if(attendanceRoster){
             assert.equal(request.fixture_manifest_revision,"B00-web-large-roster-fixture-01");
@@ -62,6 +64,9 @@ jobs:
           }else if(gradebookRoster){
             assert.equal(request.fixture_manifest_revision,"B00-web-roster-fixture-01");
             assert.ok(readFileSync("docs/execution/native-ui-v3-fixtures.md","utf8").includes("B00-web-roster-fixture-01"));
+          }else if(back){
+            assert.equal(request.fixture_manifest_revision,"B00-native-back-fixture-01");
+            assert.ok(readFileSync("docs/execution/native-ui-v3-fixtures.md","utf8").includes("B00-native-back-fixture-01"));
           }else if(motion){
             assert.equal(request.fixture_manifest_revision,"B00-native-motion-fixture-01");
             assert.ok(readFileSync("docs/execution/native-ui-v3-fixtures.md","utf8").includes("B00-native-motion-fixture-01"));
@@ -75,7 +80,7 @@ jobs:
             assert.match(request.request_id,/^B00-harness-bootstrap-[0-9]+$/);
             assert.equal(request.fixture_manifest_revision,"B00-harness-only");
           }
-          appendFileSync(process.env.GITHUB_OUTPUT,"baseline="+baseline+"\nnative="+native+"\ncompatibility="+compatibility+"\nidentity="+identity+"\nmotion="+motion+"\nroster="+attendanceRoster+"\nweb_roles="+JSON.stringify(identityRepair?["identity-admin","identity-teacher","identity-guardian"]:identity?["identity-admin","identity-teacher","identity-guardian","identity-login"]:["admin","teacher","guardian"])+"\n");
+          appendFileSync(process.env.GITHUB_OUTPUT,"baseline="+baseline+"\nnative="+native+"\ncompatibility="+compatibility+"\nidentity="+identity+"\nmotion="+motion+"\nback="+back+"\nroster="+attendanceRoster+"\nweb_roles="+JSON.stringify(identityRepair?["identity-admin","identity-teacher","identity-guardian"]:identity?["identity-admin","identity-teacher","identity-guardian","identity-login"]:["admin","teacher","guardian"])+"\n");
           console.log("B00 "+(baseline?"existing baseline capture":native?"native cache hypothesis probe":compatibility?"web compatibility probe":identity?"identity baseline capture":motion?"isolated G3 native API spike":"protocol-only bootstrap")+" on "+process.env.EXPECTED_SHA+"; no V3 acceptance or phase credit");
           JS
       - name: Run exact V3 runner protocol tests
@@ -602,5 +607,84 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: native-ui-v3-b00-native-motion-probe
+          path: qa-artifacts/native-visual/
+          if-no-files-found: warn
+
+  native-back-probe:
+    name: B00 G1 system Back API probe (${{ matrix.api }})
+    needs: runner-unit-bootstrap
+    if: needs.runner-unit-bootstrap.outputs.back == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [32, 35]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: 'false'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: |
+          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+      - name: Build unsigned-school debug and instrumentation APKs (loopback only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x apps/android/gradlew
+          ./apps/android/gradlew -p apps/android :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --build-cache --stacktrace
+          mkdir -p qa-native-apks
+          cp apps/android/app/build/outputs/apk/debug/app-debug.apk qa-native-apks/app.apk
+          cp apps/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk qa-native-apks/tests.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run exact G1 API spike on disposable emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: default
+          profile: pixel_2
+          disable-animations: false
+          script: |
+            adb shell wm size 780x1688
+            adb shell wm density 320
+            if [ "${{ matrix.api }}" = "35" ]; then
+              adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural
+            fi
+            adb logcat -c
+            mkdir -p qa-artifacts/native-visual
+            git rev-parse HEAD > qa-artifacts/native-visual/tested-sha.txt
+            adb shell getprop ro.build.version.sdk > qa-artifacts/native-visual/device-api.txt
+            adb shell getprop ro.build.fingerprint > qa-artifacts/native-visual/device-build.txt
+            adb shell settings get global animator_duration_scale > qa-artifacts/native-visual/system-animator-scale.txt
+            adb shell settings get secure navigation_mode > qa-artifacts/native-visual/navigation-mode.txt
+            adb shell cmd overlay list | grep 'navbar' > qa-artifacts/native-visual/navbar-overlays.txt || true
+            adb shell screenrecord --time-limit 90 /sdcard/native-v3-g1.mp4 &
+            recorder=$!
+            status=0
+            bash qa/native/run-visual-shard.sh 'de.madrasty.app.school.NativeV2ContractTest#b00G1SystemBackCompatibility' '' 0 || status=$?
+            adb shell pkill -INT screenrecord || true
+            wait "$recorder" || true
+            adb pull /sdcard/native-v3-g1.mp4 qa-artifacts/native-visual/system-back.mp4 || status=1
+            adb logcat -d -s NativeV3G1:I '*:S' > qa-artifacts/native-visual/back-trace.txt
+            exit "$status"
+
+      - name: Retain exact G1 probe evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-ui-v3-b00-native-back-probe-${{ matrix.api }}
           path: qa-artifacts/native-visual/
           if-no-files-found: warn

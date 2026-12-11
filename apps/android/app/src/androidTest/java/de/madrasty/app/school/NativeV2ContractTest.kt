@@ -1,6 +1,21 @@
 package de.madrasty.app.school
 
 import android.util.Log
+import android.os.Build
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.test.platform.app.InstrumentationRegistry
+import de.madrasty.app.identity.SchoolNavigation
+import de.madrasty.app.identity.WorkspacePage
+import de.madrasty.app.ui.SchoolTab
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.collect
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.CubicBezierEasing
@@ -147,6 +162,157 @@ class NativeV2ContractTest {
             }
         } finally {
             compose.mainClock.autoAdvance = true
+        }
+    }
+
+    /**
+     * Isolated G1 API spike on the existing navigation stack. No product
+     * handler replacement or V3 scenario credit. On API 34+ inject a real
+     * system edge gesture, not a directly invoked dispatcher callback.
+     */
+    @Test
+    fun b00G1SystemBackCompatibility() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val navigation = SchoolNavigation()
+        var dirty by mutableStateOf(false)
+        val progressCount = AtomicInteger()
+        val cancellations = AtomicInteger()
+        val commits = AtomicInteger()
+        val guards = AtomicInteger()
+        val roots = AtomicInteger()
+        val lastProgress = AtomicReference(0f)
+        val predictive = Build.VERSION.SDK_INT >= 34
+        compose.runOnIdle {
+            navigation.open(WorkspacePage.Account)
+            navigation.open(WorkspacePage.Profile)
+        }
+        compose.setContent {
+            val detail = navigation.page != WorkspacePage.Tabs
+            BackHandler(enabled = detail && (!predictive || dirty)) {
+                if (dirty) {
+                    guards.incrementAndGet()
+                    Log.i("NativeV3G1", "dirty-guard|${navigation.page}")
+                } else {
+                    navigation.back()
+                    commits.incrementAndGet()
+                    Log.i("NativeV3G1", "normal-back|${navigation.page}")
+                }
+            }
+            BackHandler(enabled = !detail && navigation.tab != SchoolTab.Home) {
+                navigation.choose(SchoolTab.Home)
+                roots.incrementAndGet()
+                Log.i("NativeV3G1", "root-back|${navigation.tab}")
+            }
+            if (predictive) {
+                PredictiveBackHandler(enabled = detail && !dirty) { events ->
+                    try {
+                        events.collect { event ->
+                            progressCount.incrementAndGet()
+                            lastProgress.set(event.progress)
+                            Log.i("NativeV3G1", "progress|${event.progress}|${navigation.page}|${commits.get()}")
+                        }
+                        navigation.back()
+                        commits.incrementAndGet()
+                        Log.i("NativeV3G1", "commit|${navigation.page}|${commits.get()}")
+                    } catch (cancelled: CancellationException) {
+                        cancellations.incrementAndGet()
+                        Log.i("NativeV3G1", "cancel|${navigation.page}|${commits.get()}")
+                        throw cancelled
+                    }
+                }
+            }
+            Column {
+                Text("QA G1: ${navigation.page}")
+                Text("QA tab: ${navigation.tab}")
+                Text(if (dirty) "QA dirty" else "QA clean")
+            }
+        }
+        compose.waitUntil(10_000) {
+            compose.runOnIdle {
+                android.view.inspector.WindowInspector.getGlobalWindowViews().any { it.hasWindowFocus() }
+            }
+        }
+        fun keyBack() = instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        fun edgeGesture(commit: Boolean) {
+            val metrics = instrumentation.targetContext.resources.displayMetrics
+            val downTime = SystemClock.uptimeMillis()
+            val y = metrics.heightPixels * 0.5f
+            var x = 1f
+            fun inject(action: Int) {
+                val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0)
+                event.source = InputDevice.SOURCE_TOUCHSCREEN
+                try {
+                    assertTrue("Real system touch injection accepted: $action", instrumentation.uiAutomation.injectInputEvent(event, true))
+                } finally { event.recycle() }
+            }
+            val oldProgress = progressCount.get()
+            val oldCommits = commits.get()
+            var ended = false
+            inject(MotionEvent.ACTION_DOWN)
+            try {
+                for (i in 1..14) {
+                    SystemClock.sleep(32)
+                    x = 1f + metrics.widthPixels * 0.42f * i / 14f
+                    inject(MotionEvent.ACTION_MOVE)
+                }
+                compose.waitUntil(8_000) { progressCount.get() > oldProgress && lastProgress.get() > 0f }
+                compose.runOnIdle {
+                    assertEquals("No pop while the system gesture is in progress", WorkspacePage.Profile, navigation.page)
+                    assertEquals(oldCommits, commits.get())
+                }
+                Log.i("NativeV3G1", "held-progress|${lastProgress.get()}|commit=$commit")
+                inject(if (commit) MotionEvent.ACTION_UP else MotionEvent.ACTION_CANCEL)
+                ended = true
+            } finally {
+                if (!ended) inject(MotionEvent.ACTION_CANCEL)
+            }
+        }
+        Log.i("NativeV3G1", "api|${Build.VERSION.SDK_INT}|predictive=$predictive")
+        if (predictive) {
+            edgeGesture(false)
+            compose.waitUntil(8_000) { cancellations.get() == 1 }
+            compose.runOnIdle {
+                assertEquals(WorkspacePage.Profile, navigation.page)
+                assertEquals(0, commits.get())
+            }
+            edgeGesture(true)
+            compose.waitUntil(8_000) { commits.get() == 1 }
+        } else {
+            keyBack()
+            compose.waitUntil(8_000) { commits.get() == 1 }
+            assertEquals(0, progressCount.get())
+        }
+        compose.runOnIdle {
+            assertEquals("Exactly one existing stack pop", WorkspacePage.Account, navigation.page)
+            assertEquals(1, commits.get())
+            navigation.open(WorkspacePage.Profile)
+            dirty = true
+        }
+        keyBack()
+        compose.waitUntil(8_000) { guards.get() == 1 }
+        compose.runOnIdle {
+            assertEquals("Dirty fixture remains on its detail", WorkspacePage.Profile, navigation.page)
+            assertEquals(1, commits.get())
+            dirty = false
+        }
+        keyBack()
+        compose.waitUntil(8_000) { commits.get() == 2 }
+        compose.runOnIdle { assertEquals(WorkspacePage.Account, navigation.page) }
+        keyBack()
+        compose.waitUntil(8_000) { commits.get() == 3 }
+        compose.runOnIdle {
+            assertEquals(WorkspacePage.Tabs, navigation.page)
+            navigation.choose(SchoolTab.Children)
+        }
+        keyBack()
+        compose.waitUntil(8_000) { roots.get() == 1 }
+        compose.runOnIdle {
+            assertEquals(WorkspacePage.Tabs, navigation.page)
+            assertEquals(SchoolTab.Home, navigation.tab)
+            assertEquals(3, commits.get())
+            assertEquals(1, guards.get())
+            assertEquals(1, roots.get())
+            Log.i("NativeV3G1", "complete|progress=${progressCount.get()}|cancel=${cancellations.get()}|commits=${commits.get()}|guards=${guards.get()}|roots=${roots.get()}")
         }
     }
 }
