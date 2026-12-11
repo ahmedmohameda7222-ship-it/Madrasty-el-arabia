@@ -42,6 +42,13 @@ class NativeV2ContractTest {
         var target by mutableStateOf(0f)
         var reduced by mutableStateOf(true)
         var inputs by mutableStateOf(0)
+        // These observations are confined to the Compose UI thread.
+        var retargetClickValue = Float.NaN
+        var retargetStartValue = Float.NaN
+        var retargetFirstFrame = Float.NaN
+        var retargetClickTime = -1L
+        var retargetStartTime = -1L
+        var retargetFrameTime = -1L
         fun advance(ms: Long) = compose.mainClock.advanceTimeBy(ms)
         fun sample(preset: String, phase: String): Float {
             var value = 0f
@@ -56,20 +63,42 @@ class NativeV2ContractTest {
         compose.setContent {
             LaunchedEffect(target, spec, reduced) {
                 if (reduced) animated.snapTo(target)
-                else animated.animateTo(target, animationSpec = spec)
+                else if (target == -50f) {
+                    retargetStartValue = animated.value
+                    retargetStartTime = compose.mainClock.currentTime
+                    animated.animateTo(target, animationSpec = spec) {
+                        if (retargetFirstFrame.isNaN()) {
+                            retargetFirstFrame = value
+                            retargetFrameTime = compose.mainClock.currentTime
+                        }
+                    }
+                } else animated.animateTo(target, animationSpec = spec)
             }
             Column {
                 Text("Position: ${animated.value}")
                 Text("Inputs: $inputs")
                 Button(onClick = { target = 100f; inputs++ }) { Text("Start") }
-                Button(onClick = { target = -50f; inputs++ }) { Text("Retarget") }
+                Button(onClick = {
+                    retargetClickValue = animated.value
+                    retargetClickTime = compose.mainClock.currentTime
+                    target = -50f
+                    inputs++
+                }) { Text("Retarget") }
                 Button(onClick = { reduced = true; target = 25f; inputs++ }) { Text("Reduce") }
             }
         }
         compose.mainClock.autoAdvance = false
         try {
             for ((name, preset) in presets) {
-                compose.runOnIdle { reduced = true; target = 0f; inputs = 0; spec = preset }
+                compose.runOnIdle {
+                    reduced = true; target = 0f; inputs = 0; spec = preset
+                    retargetClickValue = Float.NaN
+                    retargetStartValue = Float.NaN
+                    retargetFirstFrame = Float.NaN
+                    retargetClickTime = -1L
+                    retargetStartTime = -1L
+                    retargetFrameTime = -1L
+                }
                 advance(64)
                 assertEquals(0f, sample(name, "reset"), 0.01f)
                 compose.runOnIdle { reduced = false }
@@ -83,7 +112,20 @@ class NativeV2ContractTest {
 
                 compose.onNodeWithText("Retarget").performClick()
                 compose.runOnIdle { assertEquals(2, inputs) }
-                assertEquals("$name retarget must not reset or snap", mid, sample(name, "retarget"), 0.01f)
+                sample(name, "retarget-dispatch")
+                // performClick itself can advance the virtual clock one frame.
+                // Compare at the actual retarget boundaries, not at pre-click time.
+                repeat(4) {
+                    advance(16)
+                    sample(name, "retarget-observation-" + it)
+                }
+                compose.runOnIdle {
+                    Log.i("NativeV3G3", "$name|boundary|$retargetClickTime|$retargetClickValue|$retargetStartTime|$retargetStartValue|$retargetFrameTime|$retargetFirstFrame")
+                    assertTrue("$name click occurred during forward motion", retargetClickValue >= mid && retargetClickValue < 100f)
+                    assertTrue("$name new animation starts at the still-current forward position", retargetStartValue >= retargetClickValue && retargetStartValue < 100f)
+                    assertTrue("$name actual retarget frame observed", retargetFrameTime >= retargetStartTime && retargetStartTime >= retargetClickTime)
+                    assertEquals("$name first retarget frame must not reset or snap", retargetStartValue, retargetFirstFrame, 0.01f)
+                }
                 repeat(12) {
                     advance(16)
                     sample(name, "retarget-frame-" + it)

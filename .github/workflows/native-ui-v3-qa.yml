@@ -54,7 +54,7 @@ jobs:
           const compatibility=request.request_id==="B00-web-compatibility-01"||roster;
           const identityRepair=["B00-web-identity-repair-01","B00-web-identity-repair-02"].includes(request.request_id);
           const identity=request.request_id==="B00-web-identity-baseline-01"||identityRepair;
-          const motion=request.request_id==="B00-native-motion-probe-01";
+          const motion=["B00-native-motion-probe-01","B00-native-motion-probe-02"].includes(request.request_id);
           const roster=request.request_id==="B00-web-large-roster-01";
           if(roster){
             assert.equal(request.fixture_manifest_revision,"B00-web-roster-fixture-01");
