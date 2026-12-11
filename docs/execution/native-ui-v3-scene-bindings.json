@@ -7607,5 +7607,721 @@
       "German 200% root text breaks long labels and bottom navigation; Arabic 200% wraps child identity.",
       "No system font scaling, physical device, real IME, independent visual approval or full gate acceptance."
     ]
-  }
+  },
+  "android_workspace_source_bindings": [
+    {
+      "workspace_id": "AD-001",
+      "page": "Tabs",
+      "owner": "SchoolTabs; SchoolShell",
+      "scene_seed_ids": [
+        "A-ROOT-home",
+        "A-ROOT-students",
+        "A-ROOT-attendance",
+        "A-ROOT-children",
+        "A-ROOT-messages",
+        "A-ROOT-calendar",
+        "A-ROOT-more"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data object Tabs : WorkspacePage",
+      "entry_guard": "Root SchoolTabs; role/capability navigation",
+      "dispatch_and_arguments": "SchoolTabs/SchoolShell; existing root_source_bindings; navigation state choose, switchRoot, activeTab",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-002",
+      "page": "Account",
+      "owner": "AccountScreen",
+      "scene_seed_ids": [
+        "A-002-account-preferences"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data object Account : WorkspacePage",
+      "entry_guard": "Authenticated actor; no additional SchoolRights guard",
+      "dispatch_and_arguments": "AccountScreen openProfile, openSecurity, openNotifications, roleAction, back",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-003",
+      "page": "Profile",
+      "owner": "ProfileScreen",
+      "scene_seed_ids": [
+        "A-003-profile-facts",
+        "A-003-profile-edit"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data object Profile : WorkspacePage",
+      "entry_guard": "Authenticated actor; no additional guard",
+      "dispatch_and_arguments": "ProfileScreen back; opens Credential(action)",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-004",
+      "page": "Security",
+      "owner": "SecurityScreen",
+      "scene_seed_ids": [
+        "A-004-security"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data object Security : WorkspacePage",
+      "entry_guard": "Authenticated actor; no additional guard",
+      "dispatch_and_arguments": "SecurityScreen back",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-005",
+      "page": "Credential",
+      "owner": "SecurityScreen",
+      "scene_seed_ids": [
+        "A-005-credential"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class Credential(val action:String):WorkspacePage",
+      "entry_guard": "Authenticated actor; no additional guard",
+      "dispatch_and_arguments": "SecurityScreen(page.action) back",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-006",
+      "page": "Directory",
+      "owner": "DirectoryScreen",
+      "scene_seed_ids": [
+        "A-006-directory-list",
+        "A-006-contact-detail",
+        "A-006-first-contact"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data object Directory : WorkspacePage",
+      "entry_guard": "Authenticated actor; no additional guard",
+      "dispatch_and_arguments": "DirectoryScreen openThread/openThreadWithDraft/back",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-007",
+      "page": "Updates",
+      "owner": "CommunicationFeed",
+      "scene_seed_ids": [
+        "A-007-communication-feed"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data object Updates : WorkspacePage",
+      "entry_guard": "Authenticated actor; no additional guard",
+      "dispatch_and_arguments": "CommunicationFeed opens Broadcasts, managed News, create News; own BackHandler",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-008",
+      "page": "Thread",
+      "owner": "ThreadScreen; Conversation",
+      "scene_seed_ids": [
+        "A-008-conversation",
+        "A-008-message-context-menu",
+        "A-008-shared-media",
+        "A-008-voice-record-review"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class Thread(val id:String) : WorkspacePage",
+      "entry_guard": "Authenticated actor; no additional guard; API thread authorization",
+      "dispatch_and_arguments": "ThreadScreen id; width>=840 and Messages caller -> split inbox + ThreadScreen; otherwise single; state::openReportSource, back; draft map",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-009",
+      "page": "MessageReports",
+      "owner": "ReportQueue",
+      "scene_seed_ids": [
+        "A-009-message-reports",
+        "A-009-report-detail",
+        "A-009-moderation-decision"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data object MessageReports : WorkspacePage",
+      "entry_guard": "moderation",
+      "dispatch_and_arguments": "ReportQueue back",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-010",
+      "page": "Bank",
+      "owner": "BankSettings",
+      "scene_seed_ids": [
+        "A-010-bank-settings"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data object Bank : WorkspacePage",
+      "entry_guard": "bank.configure",
+      "dispatch_and_arguments": "BankSettings back",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-011",
+      "page": "FeeSettings",
+      "owner": "FeeSettings",
+      "scene_seed_ids": [
+        "A-011-fee-settings",
+        "A-011-tariff-payer-editor",
+        "A-011-automatic-billing"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class FeeSettings(val student: String? = null) : WorkspacePage",
+      "entry_guard": "finance.issue",
+      "dispatch_and_arguments": "FeeSettings student; bank callback iff bank.configure",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-012",
+      "page": "IssueInvoices",
+      "owner": "IssueInvoices",
+      "scene_seed_ids": [
+        "A-012-invoice-issue",
+        "A-012-inline-payer"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class IssueInvoices(val student: String? = null,val period:String?=null,val family:String?=null,val custom:Boolean=false) : WorkspacePage",
+      "entry_guard": "finance.issue",
+      "dispatch_and_arguments": "IssueInvoices student/period/family/custom; bank iff bank, FeeSettings and invoice callbacks",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-013",
+      "page": "Invoices",
+      "owner": "InvoiceDetails; FamilyFinanceScreen",
+      "scene_seed_ids": [
+        "A-013-invoice-list",
+        "A-013-invoice-document",
+        "A-013-invoice-correction",
+        "A-013-finance-filter"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class Invoices(val id: String? = null, val student: String? = null, val period: String? = null,val status:String=\"\",val family:String?=null,val all:Boolean=false) : WorkspacePage",
+      "entry_guard": "Guardian or finance.issue or receiptViewer",
+      "dispatch_and_arguments": "Admin no id/student, !all and status empty -> FamilyFinanceScreen filters and guarded billing callbacks; else InvoiceDetails id/student/period/status/family, guarded posting/billing, guardian list and report replace behavior",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-014",
+      "page": "Payment",
+      "owner": "RecordPayment",
+      "scene_seed_ids": [
+        "A-014-record-payment"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class Payment(val invoice: String? = null) : WorkspacePage",
+      "entry_guard": "finance.post",
+      "dispatch_and_arguments": "RecordPayment invoice; Receipt details/list/back",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-015",
+      "page": "Receipts",
+      "owner": "ReceiptDetails; CashbookPanel; Reconciliation",
+      "scene_seed_ids": [
+        "A-015-cashbook",
+        "A-015-reconciliation",
+        "A-015-receipt-document",
+        "A-015-cash-correction",
+        "A-015-receipt-allocation-reversal-refund"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class Receipts(val id: String? = null, val state: String? = null) : WorkspacePage",
+      "entry_guard": "receiptViewer or guardian with id",
+      "dispatch_and_arguments": "id -> ReceiptDetails; no id -> Reconciliation state, posting flag and payment/details/stop review callbacks",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-016",
+      "page": "FinanceReport",
+      "owner": "FinanceReports",
+      "scene_seed_ids": [
+        "A-016-finance-report",
+        "A-016-finance-filter"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class FinanceReport(val student: String? = null,val period:String?=null) : WorkspacePage",
+      "entry_guard": "receiptViewer or guardian",
+      "dispatch_and_arguments": "FinanceReports student/period, invoice/receipt and needs_matching links, billing and guardian replacement callbacks",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-017",
+      "page": "Stops",
+      "owner": "StopQueue; StopRequest",
+      "scene_seed_ids": [
+        "A-017-stop-queue",
+        "A-017-stop-detail",
+        "A-017-stop-request-decision"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class Stops(val id: String? = null, val student: String? = null) : WorkspacePage",
+      "entry_guard": "stopManager or guardian",
+      "dispatch_and_arguments": "StopQueue id/student/stopManager flag, detail/back",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-018",
+      "page": "StopReviews",
+      "owner": "StopReview",
+      "scene_seed_ids": [
+        "A-018-stop-review-queue",
+        "A-018-stop-review-document",
+        "A-018-stop-refund-resolution"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class StopReviews(val id: String? = null) : WorkspacePage",
+      "entry_guard": "receiptViewer",
+      "dispatch_and_arguments": "StopReview id; review/invoice/receipt/back",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-019",
+      "page": "Broadcasts",
+      "owner": "BroadcastHub",
+      "scene_seed_ids": [
+        "A-019-broadcast-history",
+        "A-019-broadcast-composer"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class Broadcasts(val announcement:String?=null) : WorkspacePage",
+      "entry_guard": "Authenticated actor; no extra guard",
+      "dispatch_and_arguments": "announcement -> BroadcastThreadLink -> replace Thread; else guardian switchRoot Messages, otherwise BroadcastHub",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-020",
+      "page": "Notifications",
+      "owner": "NotificationCenter",
+      "scene_seed_ids": [
+        "A-020-notification-list",
+        "A-020-notice-detail",
+        "A-020-notification-onboarding"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class Notifications(val notice:String?=null) : WorkspacePage",
+      "entry_guard": "Authenticated actor; no extra guard",
+      "dispatch_and_arguments": "NotificationCenter notice/openNoticeTarget/open Account/back",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-021",
+      "page": "ResourceUnavailable",
+      "owner": "SchoolWorkspaceContent existing recovery branch",
+      "scene_seed_ids": [
+        "A-021-resource-unavailable"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class ResourceUnavailable(val retry: SchoolResourceLink? = null) : WorkspacePage",
+      "entry_guard": "Authenticated actor; no extra guard",
+      "dispatch_and_arguments": "retry null -> Forbidden; retry present -> Error retry back + routeSchoolResource; pending resource denied 401/403/404 removes retry; actor/account mismatch discarded",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-022",
+      "page": "Publication",
+      "owner": "SchoolPublicationScreen",
+      "scene_seed_ids": [
+        "A-022-publication-feed",
+        "A-022-publication-detail",
+        "A-022-publication-editor"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class Publication(val section:PublicationSection,val item:String?=null,val create:Boolean=false,val managed:Boolean=false,val day:String?=null,val classId:String?=null) : WorkspacePage",
+      "entry_guard": "Authenticated actor; no extra guard",
+      "dispatch_and_arguments": "SchoolPublicationScreen section/item/create/managed/day/classId; API authorization",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-023",
+      "page": "Calendar",
+      "owner": "CalendarScreen",
+      "scene_seed_ids": [
+        "A-023-school-year-calendar",
+        "A-023-calendar-settings-editor",
+        "A-023-calendar-overlay"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data object Calendar : WorkspacePage",
+      "entry_guard": "school.manage",
+      "dispatch_and_arguments": "CalendarScreen back",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-024",
+      "page": "Enrollment",
+      "owner": "EnrollmentScreen",
+      "scene_seed_ids": [
+        "A-024-class-workspace",
+        "A-024-class-roster",
+        "A-024-class-editor",
+        "A-024-transfer-rollover"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class Enrollment(val student:String?=null) : WorkspacePage",
+      "entry_guard": "school.manage or students.manage",
+      "dispatch_and_arguments": "EnrollmentScreen school/students flags, student, back",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-025",
+      "page": "AttendanceReview",
+      "owner": "SupervisorAttendanceScreen",
+      "scene_seed_ids": [
+        "A-025-attendance-review",
+        "A-025-attendance-correction"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class AttendanceReview(val classId:String?=null,val date:String?=null) : WorkspacePage",
+      "entry_guard": "attendance.supervise",
+      "dispatch_and_arguments": "SupervisorAttendanceScreen classId/date, back",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-026",
+      "page": "AttendanceHistory",
+      "owner": "AttendanceHistoryScreen",
+      "scene_seed_ids": [
+        "A-026-attendance-history",
+        "A-026-attendance-record",
+        "A-026-history-correction"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class AttendanceHistory(val child:String?=null,val classId:String?=null,val rowId:String?=null) : WorkspacePage",
+      "entry_guard": "child present -> guardian; else teacher or attendance.supervise",
+      "dispatch_and_arguments": "AttendanceHistoryScreen child/classId/rowId; opens Excuse/thread/back",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-027",
+      "page": "OfflineAttendance",
+      "owner": "OfflineAttendanceScreen",
+      "scene_seed_ids": [
+        "A-027-offline-recovery",
+        "A-027-cached-attendance-edit"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data object OfflineAttendance : WorkspacePage",
+      "entry_guard": "Authenticated actor; no extra guard",
+      "dispatch_and_arguments": "OfflineAttendanceScreen model/session/back; actual offline permissions in consumer",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-028",
+      "page": "Excuse",
+      "owner": "FamilyExcuseScreen",
+      "scene_seed_ids": [
+        "A-028-family-excuse"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class Excuse(val child: String,val date:String?=null) : WorkspacePage",
+      "entry_guard": "guardian",
+      "dispatch_and_arguments": "FamilyExcuseScreen child/date/back",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-029",
+      "page": "AcademicMonitor",
+      "owner": "AdminClassMonitorScreen",
+      "scene_seed_ids": [
+        "A-029-class-monitor",
+        "A-029-class-monitor-detail"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data object AcademicMonitor : WorkspacePage",
+      "entry_guard": "admin AND academics.supervise AND attendance.supervise",
+      "dispatch_and_arguments": "AdminClassMonitorScreen; requested legacy academic maps exams/homework/evaluations/activities/teaching else students",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-030",
+      "page": "Curriculum",
+      "owner": "CurriculumScreen",
+      "scene_seed_ids": [
+        "A-030-curriculum-catalog",
+        "A-030-lesson-detail",
+        "A-030-subject-lesson-editor"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class Curriculum(val child:String?=null,val lesson:String?=null) : WorkspacePage",
+      "entry_guard": "non-admin: child present -> guardian; else non-admin; admin remapped to monitor",
+      "dispatch_and_arguments": "CurriculumScreen persona/child/lesson/back",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-031",
+      "page": "Homework",
+      "owner": "HomeworkScreen",
+      "scene_seed_ids": [
+        "A-031-homework-list",
+        "A-031-homework-detail",
+        "A-031-homework-editor"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class Homework(val child:String?=null,val work:String?=null) : WorkspacePage",
+      "entry_guard": "non-admin: child present -> guardian; else non-admin; admin remapped to monitor",
+      "dispatch_and_arguments": "HomeworkScreen child/work; curriculum/gradebook/thread/back",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-032",
+      "page": "Gradebook",
+      "owner": "GradebookScreen",
+      "scene_seed_ids": [
+        "A-032-grading-inbox",
+        "A-032-grade-roster",
+        "A-032-individual-grade"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class Gradebook(val work:String?=null) : WorkspacePage",
+      "entry_guard": "teacher; admin remapped to monitor",
+      "dispatch_and_arguments": "GradebookScreen work, Homework callback/back",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-033",
+      "page": "AcademicWork",
+      "owner": "TeachingActivityScreen; ActivityWork",
+      "scene_seed_ids": [
+        "A-033-teaching-activity",
+        "A-033-activity-roster",
+        "A-033-activity-editor"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class AcademicWork(val child:String?=null,val activity:String?=null) : WorkspacePage",
+      "entry_guard": "non-admin: child present -> guardian; else non-admin; admin remapped to monitor",
+      "dispatch_and_arguments": "TeachingActivityScreen persona/child/activity/back",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-034",
+      "page": "Report",
+      "owner": "AcademicReportScreen",
+      "scene_seed_ids": [
+        "A-034-academic-report"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class Report(val pupil:String?=null,val yearId:String?=null) : WorkspacePage",
+      "entry_guard": "non-admin; admin remapped to monitor",
+      "dispatch_and_arguments": "AcademicReportScreen pupil/yearId; report-source callbacks; replace Report on selection",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-035",
+      "page": "Evaluations",
+      "owner": "EvaluationScreen",
+      "scene_seed_ids": [
+        "A-035-evaluation-list",
+        "A-035-evaluation-detail",
+        "A-035-evaluation-draft-review"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class Evaluations(val child:String?=null,val entry:String?=null) : WorkspacePage",
+      "entry_guard": "non-admin: child present -> guardian; else non-admin; admin remapped to monitor",
+      "dispatch_and_arguments": "EvaluationScreen persona/child/entry/back",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-036",
+      "page": "Exams",
+      "owner": "ExamScreen; ExamMarksScreen",
+      "scene_seed_ids": [
+        "A-036-exam-list",
+        "A-036-exam-detail",
+        "A-036-exam-editor",
+        "A-036-exam-marks"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class Exams(val child:String?=null,val entry:String?=null) : WorkspacePage",
+      "entry_guard": "non-admin: child present -> guardian; else non-admin; admin remapped to monitor",
+      "dispatch_and_arguments": "ExamScreen persona/child/entry/back",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-037",
+      "page": "Timetable",
+      "owner": "TimetableScreen; TimetableEditor",
+      "scene_seed_ids": [
+        "A-037-weekly-timetable",
+        "A-037-timetable-editor",
+        "A-037-rooms-editor"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class Timetable(val child: String? = null,val date:String?=null) : WorkspacePage",
+      "entry_guard": "non-admin or school.manage or academics.supervise",
+      "dispatch_and_arguments": "TimetableScreen persona/child/date/back",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-038",
+      "page": "Invitations",
+      "owner": "GuardianInvitationsScreen",
+      "scene_seed_ids": [
+        "A-038-invitation-list",
+        "A-038-invitation-detail"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class Invitations(val batch: String? = null, val id: String? = null) : WorkspacePage",
+      "entry_guard": "students.manage",
+      "dispatch_and_arguments": "GuardianInvitationsScreen batch/id/back",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-039",
+      "page": "Import",
+      "owner": "ImportScreen",
+      "scene_seed_ids": [
+        "A-039-family-import",
+        "A-039-import-review"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class Import(val job: String? = null) : WorkspacePage",
+      "entry_guard": "students.manage",
+      "dispatch_and_arguments": "ImportScreen job; open Invitations/back",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-040",
+      "page": "Assignments",
+      "owner": "StaffAssignmentsScreen",
+      "scene_seed_ids": [
+        "A-040-staff-directory",
+        "A-040-staff-detail",
+        "A-040-staff-provision",
+        "A-040-staff-assignment-editor"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class Assignments(val classTarget: SchoolWorkTarget.ClassAssignment? = null) : WorkspacePage",
+      "entry_guard": "school.manage or academics.supervise or staff.invite",
+      "dispatch_and_arguments": "StaffAssignmentsScreen classTarget/access/manage flag; open Security/back",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-041",
+      "page": "Family",
+      "owner": "FamilyWorkspace; FamiliesScreen; FamilyGroupScreen; FamilyWizard",
+      "scene_seed_ids": [
+        "A-041-family-directory",
+        "A-041-family-detail",
+        "A-041-family-edit",
+        "A-041-family-wizard"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class Family(val student: String? = null,val guardian: String? = null,val link: String? = null,val addGuardian:Boolean = false,val group:String?=null) : WorkspacePage",
+      "entry_guard": "students.manage",
+      "dispatch_and_arguments": "FamilyWorkspace page/student/guardian/link/addGuardian/group, rights/state/back",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-042",
+      "page": "AdminTasks",
+      "owner": "AdminTasksScreen",
+      "scene_seed_ids": [
+        "A-042-admin-tasks"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data object AdminTasks : WorkspacePage",
+      "entry_guard": "admin",
+      "dispatch_and_arguments": "AdminTasksScreen opens Queue/back",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    },
+    {
+      "workspace_id": "AD-043",
+      "page": "Queue",
+      "owner": "SchoolWorkQueueScreen",
+      "scene_seed_ids": [
+        "A-043-work-queue"
+      ],
+      "source_path": "apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt",
+      "source_blob_sha": "0bd70b36a784f0f88cacc736924e45bc98606792",
+      "declaration": "data class Queue(val selection: WorkQueueSelection) : WorkspacePage",
+      "entry_guard": "admin",
+      "dispatch_and_arguments": "SchoolWorkQueueScreen selection/openWork/back",
+      "status": "WORKSPACE_SOURCE_BOUND_ONLY",
+      "remaining": "Nested consumer mode/fixture/caller/actual runtime and independent visuals pending. Rights and server API checks not altered."
+    }
+  ],
+  "android_workspace_source_binding_inspection_sha": "0eaeb8936e5a355f8b3702eb93ad76c66463eaa1",
+  "android_workspace_source_binding_scope": "43/43 frozen workspace declarations inspected; actual SchoolRights and SchoolWorkspaceContent dispatch, not full runtime census. Guardian non-credential/security non-thread pages use persistent bottom scaffold; early Thread path owns split/single content; forbidden branch returns before scaffold. Other personas body-only. Existing root ownership and navigation stack retained."
 }
