@@ -129,7 +129,7 @@ test("admin mutation browser suites have fresh independent exact-head fixture ru
  const job=performance.jobs["admin-workflow-integration"];
  assert.ok(job,"admin workflows must not share the long-lived navigation dev server");
  assert.ok(job.if.includes(branch)&&job.if.includes("head.repo.full_name == github.repository"));
- assert.equal(job["runs-on"],"ubuntu-latest");
+ assert.equal(job["runs-on"],"ubuntu-24.04");
  assert.equal(checkout(job).with.ref,'${{ github.event.pull_request.head.sha }}');
  assert.equal(job.strategy["fail-fast"],false);
  assert.deepEqual(job.strategy.matrix.browser,["chromium","webkit"]);
@@ -154,7 +154,7 @@ test("browser phases retain all original cases and isolate each test runner",()=
  assert.equal(job["timeout-minutes"],5);
  assert.equal(job.strategy["fail-fast"],false);
  const phase=job.strategy.matrix.phase;
- for(const name of ["api","perf-admin","perf-teacher","perf-guardian","ui-sign-in-errors.spec.ts","ui-navigation-probe.spec.ts","ui-navigation-pending.spec.ts","ui-work-queues-ready.spec.ts","ui-more-back.spec.ts","ui-admin-oversight.spec.ts","role-pages.spec.ts","admin-mfa.spec.ts","attendance-offline.spec.ts","ui-guardian-learning-polish.spec.ts","ui-parent-teacher-polish.spec.ts","ui-teacher-academic-polish.spec.ts","ui-teacher-attendance-polish.spec.ts","ui-guardian-children.spec.ts","ui-guardian-native-home.spec.ts","ui-academic-empty.spec.ts","ui-notification-reliability.spec.ts"])assert.ok(phase.includes('"'+name+'"'),name);
+ for(const name of ["api","perf-admin","perf-teacher","perf-guardian","ui-sign-in-errors.spec.ts","ui-navigation-probe.spec.ts","ui-navigation-pending.spec.ts","ui-work-queues-ready.spec.ts","ui-more-back.spec.ts","ui-admin-oversight.spec.ts","role-pages.spec.ts","admin-mfa.spec.ts","attendance-offline.spec.ts","ui-guardian-learning-polish.spec.ts","ui-parent-teacher-polish.spec.ts","teacher-academic-roster","teacher-academic-picker","teacher-academic-offering","teacher-academic-exam","teacher-academic-editors","ui-teacher-attendance-polish.spec.ts","ui-guardian-children.spec.ts","ui-guardian-native-home.spec.ts","ui-academic-empty.spec.ts","ui-notification-reliability.spec.ts"])assert.ok(phase.includes('"'+name+'"'),name);
  assert.deepEqual(job.strategy.matrix.exclude,[
    {browser:"webkit",phase:"admin-mfa.spec.ts"},
    {browser:"webkit",phase:"attendance-offline.spec.ts"}
@@ -188,4 +188,35 @@ test("admin compiled and development acceptance retains all nine specs in isolat
  assert.equal(job["timeout-minutes"],5);
  for(const spec of ["ui-admin-family-finance.spec.ts","ui-admin-shared-contact.spec.ts","ui-delegated-admin.spec.ts","ui-unified-roles.spec.ts","ui-contact-refresh.spec.ts","ui-guardian-children.spec.ts","ui-communication-chat.spec.ts","ui-account-profile.spec.ts","ui-parent-teacher-polish.spec.ts"])assert.ok(job.strategy.matrix.spec.includes('"'+spec+'"'),spec);
  assert.equal(job.steps.find(s=>s.name==="Verify all admin and unified roles journeys on compiled app").env.QA_ACCEPTANCE_SPEC,'${{ matrix.spec }}');
+});
+
+test("browser-only system packages are never installed for API-only or communication domain shards",()=>{
+ const job=performance.jobs["performance-integration"];
+ assert.equal(job.steps.find(s=>s.run?.includes("playwright install")).if,"matrix.phase != 'api'");
+ for(const path of [".github/workflows/native-reference-parity.yml",".github/workflows/final-parent-changed-checks.yml"]){
+  const workflow=parse(readFileSync(path,"utf8"));
+  const j=workflow.jobs["populated-acceptance"]??workflow.jobs["changed-domain-acceptance"];
+  assert.equal(j.steps.find(s=>s.run?.includes("playwright install")).if,"${{ !startsWith(matrix.phase, 'comm-') }}");
+ }
+});
+test("teacher academic cases are separate exact-title shards and preserve every scenario",()=>{
+ const j=performance.jobs["performance-integration"];
+ const script=j.steps.find(s=>s.name==="Measure protected APIs and mobile navigation").run;
+ const source=readFileSync("qa/web/ui-teacher-academic-polish.spec.ts","utf8");
+ const titles=[...source.matchAll(/^test\("([^"]+)",/gm)].map(m=>m[1]);
+ const cases=[...script.matchAll(/^\s+(teacher-academic-[\w-]+)\) title="([^"]+)" ;;/gm)].map(m=>[m[1],m[2]]);
+ assert.deepEqual(cases.map(c=>c[1]).sort(),titles.sort());
+ assert.equal(new Set(cases.map(c=>c[0])).size,titles.length);
+ for(const [phase] of cases)assert.ok(j.strategy.matrix.phase.includes('"'+phase+'"'));
+ assert.ok(!j.strategy.matrix.phase.includes('"ui-teacher-academic-polish.spec.ts"'));
+ assert.ok(script.includes('--grep "$title$"'));
+ assert.equal(j["timeout-minutes"],5);
+});
+test("all browser runners pin the supported LTS rather than a moving image",()=>{
+ for(const path of [".github/workflows/communication-playwright-audit.yml",".github/workflows/final-parent-changed-checks.yml",".github/workflows/final-parent-native-smoke.yml",".github/workflows/final-parent-release-acceptance.yml",".github/workflows/native-reference-parity.yml",".github/workflows/performance-regression.yml",".github/workflows/prelaunch-checks.yml",".github/workflows/ui-remediation-checks.yml" ]){
+  const workflow=parse(readFileSync(path,"utf8"));
+  for(const [name,j] of Object.entries(workflow.jobs)){
+   if(j.steps?.some(s=>s.run?.includes("playwright install")))assert.equal(j["runs-on"],"ubuntu-24.04",path+":"+name);
+  }
+ }
 });

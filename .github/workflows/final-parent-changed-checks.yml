@@ -41,7 +41,7 @@ jobs:
           ./apps/android/gradlew -p apps/android :app:testDebugUnitTest --tests '*GreetingTest' :app:assembleDebug --no-daemon --stacktrace
 
   changed-domain-acceptance:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     strategy:
       fail-fast: false
@@ -66,6 +66,7 @@ jobs:
       - name: Apply migrations in disposable synthetic database
         run: pwsh -NoProfile -File qa/start-stack.ps1
       - name: Install WebKit for focused populated guardian checks
+        if: ${{ !startsWith(matrix.phase, 'comm-') }}
         run: pnpm exec playwright install --with-deps webkit
       - name: Verify isolated and pre-populated academic regression fixtures and week return
         env:

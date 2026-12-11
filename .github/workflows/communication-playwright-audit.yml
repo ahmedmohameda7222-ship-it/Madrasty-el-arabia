@@ -11,7 +11,7 @@ concurrency:
 jobs:
   visual-audit:
     if: github.ref == 'refs/heads/fix/communication-playwright-visual-audit-2026-11-25' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     strategy:
       fail-fast: false
@@ -51,7 +51,7 @@ jobs:
           retention-days: 14
   regression:
     if: github.ref == 'refs/heads/fix/communication-playwright-visual-audit-2026-11-25' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     strategy:
       fail-fast: false

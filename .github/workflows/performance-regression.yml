@@ -42,13 +42,13 @@ jobs:
           path: qa-artifacts/readiness/
           if-no-files-found: error
   performance-integration:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        phase: ${{ fromJSON(format('["api","perf-admin","perf-teacher","perf-guardian","ui-sign-in-errors.spec.ts","ui-navigation-probe.spec.ts","ui-navigation-pending.spec.ts","ui-work-queues-ready.spec.ts","ui-more-back.spec.ts","ui-admin-oversight.spec.ts","role-pages.spec.ts","admin-mfa.spec.ts","attendance-offline.spec.ts"{0}{1}]', (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'ci/five-minute-test-shards')) && ',"ui-guardian-learning-polish.spec.ts","ui-parent-teacher-polish.spec.ts","ui-teacher-academic-polish.spec.ts","ui-teacher-attendance-polish.spec.ts","ui-guardian-children.spec.ts","ui-guardian-native-home.spec.ts","ui-academic-empty.spec.ts"' || '', (github.event_name == 'pull_request' && (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'ci/five-minute-test-shards')))) && ',"ui-notification-reliability.spec.ts"' || '')) }}
+        phase: ${{ fromJSON(format('["api","perf-admin","perf-teacher","perf-guardian","ui-sign-in-errors.spec.ts","ui-navigation-probe.spec.ts","ui-navigation-pending.spec.ts","ui-work-queues-ready.spec.ts","ui-more-back.spec.ts","ui-admin-oversight.spec.ts","role-pages.spec.ts","admin-mfa.spec.ts","attendance-offline.spec.ts"{0}{1}]', (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'ci/five-minute-test-shards')) && ',"ui-guardian-learning-polish.spec.ts","ui-parent-teacher-polish.spec.ts","teacher-academic-roster","teacher-academic-picker","teacher-academic-offering","teacher-academic-exam","teacher-academic-editors","ui-teacher-attendance-polish.spec.ts","ui-guardian-children.spec.ts","ui-guardian-native-home.spec.ts","ui-academic-empty.spec.ts"' || '', (github.event_name == 'pull_request' && (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'ci/five-minute-test-shards')))) && ',"ui-notification-reliability.spec.ts"' || '')) }}
         exclude:
           - browser: webkit
             phase: admin-mfa.spec.ts
@@ -73,7 +73,8 @@ jobs:
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
       - run: pwsh -NoProfile -File qa/start-stack.ps1
-      - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      - if: matrix.phase != 'api'
+        run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
       - name: Measure protected APIs and mobile navigation
         shell: bash
         env:
@@ -93,6 +94,17 @@ jobs:
               ;;
             perf-admin|perf-teacher|perf-guardian)
               pnpm qa:web --project="$QA_BROWSER_PROJECT" --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/$QA_BROWSER_PHASE" ui-performance.spec.ts --grep "record mobile navigation timings: ${QA_BROWSER_PHASE#perf-}$"
+              ;;
+            teacher-academic-*)
+              case "$QA_BROWSER_PHASE" in
+                teacher-academic-roster) title="Teacher can open a homework roster and save zero without grading the second pupil" ;;
+                teacher-academic-picker) title="Teacher iPhone homework and grading show one operable class picker" ;;
+                teacher-academic-offering) title="Teacher offering selectors show the selected context at 320px" ;;
+                teacher-academic-exam) title="Teacher exam editing and reviewed publication remain separate from Parent result visibility" ;;
+                teacher-academic-editors) title="Teacher homework and evaluation editors keep saved content and explicit publish confirmation" ;;
+                *) exit 1 ;;
+              esac
+              pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/$QA_BROWSER_PHASE" ui-teacher-academic-polish.spec.ts --grep "$title$"
               ;;
             *.spec.ts)
               pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/$QA_BROWSER_PHASE" "$QA_BROWSER_PHASE"
@@ -121,7 +133,7 @@ jobs:
     # Run the complete unified-role mutation journeys on a compiled HTTPS app.
     # Keep the independent development navigation/performance gates unchanged.
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards') }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     strategy:
       fail-fast: false
@@ -304,7 +316,7 @@ jobs:
   readiness-comparison:
     # Only the owner-authorized readiness initiative needs this extra paired run.
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management') }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     strategy:
       fail-fast: false
@@ -380,7 +392,7 @@ jobs:
 
   readiness-role-routes:
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management') }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     strategy:
       fail-fast: false
@@ -659,7 +671,7 @@ jobs:
   notification-production:
     # Private disposable hosted-runner stack only; no preview/deployment.
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows')) }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     strategy:
       fail-fast: false
@@ -707,7 +719,7 @@ jobs:
   readiness-production-comparison:
     # Private disposable hosted-runner stack only; no preview or deployment.
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'ci/five-minute-test-shards') }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     strategy:
       fail-fast: false
