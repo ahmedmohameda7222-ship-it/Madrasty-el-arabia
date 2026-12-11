@@ -8,6 +8,7 @@ import {get} from "node:https";
 import {setTimeout as delay} from "node:timers/promises";
 import {productionBindings,productionOrigin as webOrigin} from "../performance/production-bindings.mjs";
 import {localCertificates,loopbackProxy} from "../performance/production-transport.mjs";
+import {selectedJourneys,verifyNativeXml,screenshotMinimums} from "./native-shards.mjs";
 
 const authOrigin="https://127.0.0.1:55425";
 assert.equal(process.env.GITHUB_ACTIONS,"true");
@@ -114,6 +115,8 @@ try{
   assert.match(command("adb",["shell","wm","size"]),new RegExp("Override size: "+width*2+"x1688(?:\\s|$)"),"Native QA viewport width not applied");
   assert.match(command("adb",["shell","wm","density"]),/Override density: 320(?:\s|$)/,"Native QA density not applied");
   console.log("Verified native HTTPS configuration and "+width+"dp viewport; running real Android Auth and Compose tests");
+  const selected=selectedJourneys(process.env.QA_NATIVE_JOURNEY);
+  const selector=selected.map(name=>"de.madrasty.app.qa.AuthenticatedJourneyTest#"+name).join(",");
   let instrumentationFailure;
   // Run the real delivery worker for publications created by instrumentation.
   // This is the verified disposable database and the host-only worker credential;
@@ -137,23 +140,18 @@ try{
   await run("bash",["apps/android/gradlew","-p","apps/android",":app:connectedDebugAndroidTest",
     "-Pmadrasty.apiOrigin="+webOrigin,"-Pmadrasty.applicationId=de.madrasty.app.nativeqa",
     "-Pmadrasty.nativeQaDir="+root,
-    "-Pandroid.testInstrumentationRunnerArguments.class=de.madrasty.app.qa.AuthenticatedJourneyTest",
-    "--no-daemon","--stacktrace"]);
+    "-Pandroid.testInstrumentationRunnerArguments.class="+selector,
+    "--no-daemon","--build-cache","--stacktrace"]);
   // A successful Gradle exit alone does not establish that the selected tests ran.
   const reports="apps/android/app/build/outputs/androidTest-results/connected/debug";
   const xmlFiles=readdirSync(reports).filter(name=>name.startsWith("TEST-")&&name.endsWith(".xml"));
   assert.equal(xmlFiles.length,1,"Expected one connected emulator result");
   const xml=readFileSync(join(reports,xmlFiles[0]),"utf8");
-  const suite=xml.match(/<testsuites\b[^>]*>/)?.[0]??"";
-  const attr=(name)=>suite.match(new RegExp(name+'="(\\d+)"'))?.[1];
-  assert.equal(attr("tests"),"14","All fourteen native journeys must execute");
-  for(const name of ["failures","errors","skipped"])assert.equal(attr(name),"0",name);
-  const names=[...xml.matchAll(/<testcase\b[^>]*name="([^"]+)" classname="de\.madrasty\.app\.qa\.AuthenticatedJourneyTest"/g)].map(match=>match[1]).sort();
-  assert.deepEqual(names,["nativeRoleProfileVisualMatrix","encryptedRestoreAndConcealedChildScope","germanLoginChildReportBackAndLogoutUseRealApis","rootAndDelegatedAdminRequireRealMfaAndDifferentManagementAuthority","teacherAndDualPersonaUseActualScopedSessions","nativeAttendanceExcuseAndApprovalPersistAcrossRoles","nativeFinancePaymentPersistsAndPayerReadsReceipt","nativeCalendarDraftExitAndPublicationPersistAcrossRoles","supervisorAttendanceShowsOnlyApprovedRecordsAndNoPrivateActions","nativeContactVoiceDeliveryAndRecipientPlayback","nativeNoticeInboxRefreshReadAndAuthorizedChildNavigation","nativeAdminCustomFamilyInvoiceAndSchedule","nativeAdminContactBroadcastBothCohorts","nativePromotedTeacherSwitchesAdminAndReturnsToTeaching"].sort());
-  console.log("Verified 14/14 real authenticated Android journeys");
+  verifyNativeXml(xml,selected);
+  console.log("Verified "+selected.length+"/"+selected.length+" selected real authenticated Android journeys");
   } catch(error) {
     instrumentationFailure=error;
-    console.error("Native instrumentation or exact result gate failed; independent media acceptance will still execute.");
+    console.error("Native instrumentation or exact result gate failed.");
     try{console.error(command("adb",["logcat","-d","-s","MadrastyNativeQA:E","*:S"]));}catch{/* Emulator may already be gone. */}
   }
   stopBroadcastPump=true;
@@ -161,16 +159,19 @@ try{
   if(broadcastPumpError)instrumentationFailure=new AggregateError([instrumentationFailure,broadcastPumpError].filter(Boolean),"Native broadcast worker or instrumentation failed");
   // Preserve partial PNG evidence on failure; never count a failed run as passed.
   try {
-    mkdirSync("qa-artifacts/native-account",{recursive:true});
-    command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
-    assert.ok(readdirSync("qa-artifacts/native-account").filter(name=>name.endsWith(".png")).length>=85,"Expected real account screenshots across three roles, two languages and two themes");
+    const minimum=selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
+    if(minimum>0){
+      mkdirSync("qa-artifacts/native-account",{recursive:true});
+      command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
+      assert.ok(readdirSync("qa-artifacts/native-account").filter(name=>name.endsWith(".png")).length>=minimum,"Expected real screenshots for every selected visual journey");
+    }
   } catch(error) {
     if(!instrumentationFailure) instrumentationFailure=error;
     else console.error("Partial native account screenshots could not be collected: "+error.message);
   }
   // Both independent acceptance gates must execute and both must pass.
   let mediaFailure;
-  try {
+  if(!process.env.QA_NATIVE_JOURNEY)try {
     await run("pnpm",["exec","tsx","--test","qa/native/private-media.test.ts"],{...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca});
   } catch(error) {mediaFailure=error;}
   const failures=[instrumentationFailure,mediaFailure].filter(Boolean);

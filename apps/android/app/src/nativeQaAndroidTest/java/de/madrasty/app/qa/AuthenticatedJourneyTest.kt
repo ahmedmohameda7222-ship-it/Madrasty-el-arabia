@@ -99,7 +99,15 @@ class AuthenticatedJourneyTest {
         bitmap.recycle()
     }
 
-    @Test fun nativeRoleProfileVisualMatrix(){
+    @Test fun nativeRoleProfileLoginMatrix()=runRoleProfileVisualMatrix(null,null)
+    @Test fun nativeRoleProfileGuardianGerman()=runRoleProfileVisualMatrix("guardian-de","de")
+    @Test fun nativeRoleProfileGuardianArabic()=runRoleProfileVisualMatrix("guardian-de","ar")
+    @Test fun nativeRoleProfileTeacherGerman()=runRoleProfileVisualMatrix("teacher","de")
+    @Test fun nativeRoleProfileTeacherArabic()=runRoleProfileVisualMatrix("teacher","ar")
+    @Test fun nativeRoleProfileAdminGerman()=runRoleProfileVisualMatrix("admin","de")
+    @Test fun nativeRoleProfileAdminArabic()=runRoleProfileVisualMatrix("admin","ar")
+
+    private fun runRoleProfileVisualMatrix(selectedPrincipal:String?,selectedLanguage:String?){
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
         instrumentation.runOnMainSync{
@@ -132,12 +140,12 @@ class AuthenticatedJourneyTest {
             }
             compose.waitUntil(30_000){!model.pending}
             // Blank real login forms only: never put credentials or MFA secrets in PNGs.
-            for(lang in listOf("de","ar"))for(mode in listOf(false,true)){
+            if(selectedPrincipal==null)for(lang in listOf("de","ar"))for(mode in listOf(false,true)){
                 reset(lang,mode)
                 waitForText(if(lang=="de")"Anmelden" else "تسجيل الدخول")
                 captureProfile("login-"+lang+"-"+(if(mode)"dark" else "light"))
             }
-            for((principal,persona) in listOf("guardian-de" to Persona.Guardian,"teacher" to Persona.Teacher,"admin" to Persona.Admin)){
+            for((principal,persona) in listOf("guardian-de" to Persona.Guardian,"teacher" to Persona.Teacher,"admin" to Persona.Admin).filter{it.first==selectedPrincipal}){
                 phase="$principal sign-in"
                 reset("de",false)
                 compose.runOnIdle{model.signIn(email(principal),password)}
@@ -203,7 +211,7 @@ class AuthenticatedJourneyTest {
                 click("Speichern")
                 compose.waitUntil(30_000){compose.onAllNodes(hasClickAction() and hasText("Bearbeiten",substring=false)).fetchSemanticsNodes().size==1}
                 assertEquals(previous,read().getJSONObject(section).let{if(it.isNull("phone"))"" else it.getString("phone")})
-                for(lang in listOf("de","ar"))for(mode in listOf(false,true)){
+                for(lang in listOf(requireNotNull(selectedLanguage)))for(mode in listOf(false,true)){
                     reset(lang,mode,WorkspacePage.Profile)
                     val ar=lang=="ar"
                     val prefix="matrix-"+principal+"-"+lang+"-"+(if(mode)"dark" else "light")

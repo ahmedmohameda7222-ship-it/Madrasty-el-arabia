@@ -25,3 +25,10 @@ Decision: split by browser, network, persona, sample batch and journey; do not r
 - [ ] Verify all new jobs actually complete inside the budget; subdivide any slow files and shared-state dependencies revealed by CI.
 
 Decision: preserve test file order within a job (especially MFA enrollment) rather than blindly enable fullyParallel or change fixture behavior. Explicit new branch coverage exercises the expanded, notification and unified-role suites. No completed CI claim.
+
+## Phase 3 — native
+- [x] Replace the 14-method monolith with 20 exact native method selections per viewport: profile matrix split by role/language plus login; retain all 13 other journeys.
+- [x] 40 independent authenticated instrumentation jobs and two independent private media jobs; assert exact XML names, zero failures/errors/skips, and per-journey visual evidence. Aggregate gate requires every matrix job to succeed.
+- [x] Credential-free compile cache prepared in a separate runner, restored read-only by actual fixture shards. Actual dynamic certificates and synthetic credentials are never uploaded or cached remotely.
+- [x] Separate guardian navigation, production navigation, and populated finance/academic phases by browser and scenario; preserve original fixture preparation before populated cases.
+- [ ] Verify cold compile-cache preparation and all runner durations. Some single methods or full fixture seed may still require further decomposition.
