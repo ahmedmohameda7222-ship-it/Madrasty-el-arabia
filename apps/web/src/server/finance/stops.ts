@@ -18,7 +18,7 @@ const fields=(tx:Transaction)=>tx`id,student_id as "studentId",student_name as "
   can_decide as "canDecide",can_withdraw as "canWithdraw"`;
 
 export function mayManageStops(session:SchoolSession){
-  if(session.activePersona!=="admin"||session.assurance!=="aal2")return Promise.resolve(false);
+  if(session.activePersona!=="admin")return Promise.resolve(false);
   return withActor({accountId:session.accountId,sessionId:session.sessionId,persona:session.activePersona,
     assurance:session.assurance,requestId:crypto.randomUUID()},async(tx)=>{
     const [row]=await tx<{allowed:boolean}[]>`select app.enrollment_stop_staff() as allowed`;

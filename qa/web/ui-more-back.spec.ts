@@ -96,8 +96,8 @@ for (const route of ["/ar/school/more/calendar", "/ar/staff/access", "/ar/accoun
       // server-rendered anchor appears (observed HMR sync then reload).
       // Exercise the ready form in dev; production retains the early click.
       if(!performanceProduction && route==="/ar/account/security"){
-        await expect(page.locator('input[name="code"]')).toBeVisible({timeout:30_000});
-        stamp("MFA factor UI ready");
+        await expect(page.locator('input[name="email"]')).toBeVisible({timeout:30_000});
+        stamp("Account form ready");
       }
       stamp("click Back");
       await back.click();

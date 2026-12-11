@@ -12,7 +12,7 @@ import { appendAudit, appendEvent } from "@/server/db/outbox";
 import { withActor, withRuntime, type ActorContext, type Transaction } from "@/server/db/scoped";
 import { inviteHash, sealInvite } from "./inviteDelivery";
 import { authProvider, providerFailure, verifiedClaims } from "./provider";
-import { providerRequest } from "./assurance";
+import { providerRequest } from "./provider-request";
 import { providerSignOut } from "./session";
 
 type Kind = z.infer<typeof invitationKind>;

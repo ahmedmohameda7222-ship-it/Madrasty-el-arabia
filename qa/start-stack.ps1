@@ -43,8 +43,8 @@ enable_signup = false
 enabled = true
 uri = "pg-functions://postgres/app/block_revoked_auth_refresh"
 [auth.mfa.totp]
-enroll_enabled = true
-verify_enabled = true
+enroll_enabled = false
+verify_enabled = false
 [auth.email]
 double_confirm_changes = true
 enable_confirmations = true
@@ -116,9 +116,6 @@ if ($Fresh) {
   if ($LASTEXITCODE -ne 0) { throw "Local fixture reset failed. Inspect $resetLog privately." }
   $bindingsPath = Join-Path $PSScriptRoot '.env.local'
   if (Test-Path -LiteralPath $bindingsPath) { Remove-Item -LiteralPath $bindingsPath }
-  Get-ChildItem -File -LiteralPath $PSScriptRoot -Filter '.env.totp-qa-*' | Where-Object {
-    $_.Name -match '^\.env\.totp-qa-[a-f0-9]{32}-[a-z-]+$'
-  } | ForEach-Object { Remove-Item -LiteralPath $_.FullName }
 }
 if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot '.env.local'))) {
   & (Join-Path $PSScriptRoot 'local.ps1')

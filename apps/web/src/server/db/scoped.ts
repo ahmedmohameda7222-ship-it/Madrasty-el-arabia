@@ -84,13 +84,11 @@ export function withActor<T>(ctx: ActorContext, work: (tx: Transaction) => Promi
       select set_config('app.account_id', ${ctx.accountId}, true),
              set_config('app.session_id', ${ctx.sessionId}, true),
              set_config('app.persona', ${ctx.persona}, true),
-             set_config('app.request_id', ${ctx.requestId}, true),
-             set_config('app.assurance', ${ctx.assurance}, true)
+             set_config('app.request_id', ${ctx.requestId}, true)
     `;
     const [guard] = await tx<{ allowed: boolean }[]>`
       select case
         when app.guard_actor() is not true then false
-        when ${ctx.persona === "admin"} then ${ctx.assurance === "aal2"} and app.has_verified_factor(${ctx.accountId})
         else true
       end as allowed
     `;

@@ -72,12 +72,6 @@ test("native reference secondary text retains 4.5:1 contrast on all light surfac
  const lum=hex=>hex.slice(1).match(/../g).map(c=>parseInt(c,16)/255).map(c=>c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4).reduce((s,c,i)=>s+c*[.2126,.7152,.0722][i],0);
  for(const bg of [col("canvas"),col("inset"),"#ffffff"])assert.ok((lum(bg)+.05)/(lum(col("muted"))+.05)>=4.5);
 });
-test("browser MFA enrollment retains the verified synthetic factor for subsequent fixtures",()=>{
- const spec=readFileSync("qa/web/admin-mfa.spec.ts","utf8");
- assert.match(spec,/await school\.rememberLocalMfa\("admin-two",/);
- const fixture=readFileSync("qa/fixtures/school.ts","utf8");
- assert.match(fixture,/flag:"wx",mode:0o600/);
-});
 test("native receipt amount supports explicit decimal IME completion before confirmation",()=>{
  const screen=readFileSync("apps/android/app/src/main/java/de/madrasty/app/finance/RecordPayment.kt","utf8");
  const journey=readFileSync("apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/AuthenticatedJourneyTest.kt","utf8");
@@ -154,9 +148,8 @@ test("browser phases retain all original cases and isolate each test runner",()=
  assert.equal(job["timeout-minutes"],5);
  assert.equal(job.strategy["fail-fast"],false);
  const phase=job.strategy.matrix.phase;
- for(const name of ["api","perf-admin","perf-teacher","perf-guardian","ui-sign-in-errors.spec.ts","ui-navigation-probe.spec.ts","ui-navigation-pending.spec.ts","ui-work-queues-ready.spec.ts","ui-more-back.spec.ts","ui-admin-oversight.spec.ts","role-signin","role-desktop","role-first-run","role-install","role-switch","role-promoted","admin-mfa.spec.ts","attendance-offline.spec.ts","ui-guardian-learning-polish.spec.ts","ui-parent-teacher-polish.spec.ts","teacher-academic-roster","teacher-academic-picker","teacher-academic-offering","teacher-academic-exam","teacher-academic-editors","ui-teacher-attendance-polish.spec.ts","ui-guardian-children.spec.ts","ui-guardian-native-home.spec.ts","ui-academic-empty.spec.ts","ui-notification-reliability.spec.ts"])assert.ok(phase.includes('"'+name+'"'),name);
+ for(const name of ["api","perf-admin","perf-teacher","perf-guardian","ui-sign-in-errors.spec.ts","ui-navigation-probe.spec.ts","ui-navigation-pending.spec.ts","ui-work-queues-ready.spec.ts","ui-more-back.spec.ts","ui-admin-oversight.spec.ts","role-signin","role-desktop","role-first-run","role-install","role-switch","role-promoted","attendance-offline.spec.ts","ui-guardian-learning-polish.spec.ts","ui-parent-teacher-polish.spec.ts","teacher-academic-roster","teacher-academic-picker","teacher-academic-offering","teacher-academic-exam","teacher-academic-editors","ui-teacher-attendance-polish.spec.ts","ui-guardian-children.spec.ts","ui-guardian-native-home.spec.ts","ui-academic-empty.spec.ts","ui-notification-reliability.spec.ts"])assert.ok(phase.includes('"'+name+'"'),name);
  assert.deepEqual(job.strategy.matrix.exclude,[
-   {browser:"webkit",phase:"admin-mfa.spec.ts"},
    {browser:"webkit",phase:"attendance-offline.spec.ts"}
  ]);
  const script=job.steps.find(s=>s.name==="Measure protected APIs and mobile navigation").run;

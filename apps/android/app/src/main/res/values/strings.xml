@@ -417,10 +417,7 @@
     <string name="finance_bank_empty">لم يُسجَّل حساب التحصيل بعد.</string>
     <string name="finance_bank_new">حساب التحصيل الجديد</string>
     <string name="finance_bank_review">مراجعة البيانات</string>
-    <string name="finance_bank_confirm">تأكيد البيانات والمتابعة للتحقق</string>
-    <string name="finance_bank_no_factor">أضف تطبيق مصادقة من إعدادات الأمان لاعتماد حساب التحصيل.</string>
-    <string name="finance_factor_number">تطبيق المصادقة %1$d</string>
-    <string name="finance_bank_code">الرمز المكوّن من ٦ أرقام من تطبيق المصادقة</string>
+    <string name="finance_bank_wrong_password">كلمة السر غير صحيحة.</string>
     <string name="finance_bank_apply">اعتماد حساب التحصيل</string>
     <string name="finance_bank_saved">تم التحديث حساب التحصيل</string>
     <string name="finance_bank_stale">تغيّرت بيانات حساب التحصيل. أنشئ معاينة جديدة.</string>

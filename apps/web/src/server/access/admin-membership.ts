@@ -13,7 +13,7 @@ export function listAdminCandidates(actor:ActorContext,q:string|null,limit:numbe
  return withActor(actor,async tx=>{
   await requireRoot(tx);
   const rows=adminCandidate.array().parse(await tx`
-   select account_id as "accountId",display_name as "displayName",email,to_jsonb(personas) as personas,verified_mfa as "verifiedMfa",revision
+   select account_id as "accountId",display_name as "displayName",email,to_jsonb(personas) as personas,revision
    from app.admin_candidates(${q},${limit+1},${cursor}::uuid)`);
   return {rows:rows.slice(0,limit),nextCursor:rows.length>limit?rows[limit-1].accountId:undefined};
  });

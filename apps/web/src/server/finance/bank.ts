@@ -3,22 +3,17 @@ import {createHash,randomBytes} from "node:crypto";
 import {isValidIBAN} from "ibantools";
 import {z} from "zod";
 import {
-  bankChangeReceipt,bankChallenge,bankStepUpProof,schoolBank,type BankProposal,
-  type bankChallengeInput,type bankUpdate,type bankVerification,
+  bankChangeReceipt,bankStepUpProof,schoolBank,type BankProposal,
+  type bankPasswordInput,type bankUpdate,
 } from "@madrasty/contracts";
 import {requireCapability} from "@/server/access/policies";
 import {commitCommand,hashCommand} from "@/server/db/commands";
 import {appendAudit} from "@/server/db/outbox";
 import {withActor,type ActorContext,type Transaction} from "@/server/db/scoped";
 import {ApiError} from "@/server/http";
-import {factors,providerRequest,requireFreshFactor} from "@/server/identity/assurance";
-import {resolveSchoolSession} from "@/server/identity/session";
+import {withPasswordProof} from "@/server/identity/password-proof";
 
 const timestamp="YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"";
-const providerChallenge=z.object({id:z.uuid(),expires_at:z.number().positive()});
-const refreshedProvider=z.object({
-  access_token:z.string().min(1),refresh_token:z.string().min(1),expires_in:z.number().int().positive(),
-});
 const digest=(value:string)=>createHash("sha256").update(value).digest("hex");
 
 function bankFingerprint(input:BankProposal){
@@ -47,45 +42,18 @@ export async function previewBank(actor:ActorContext,input:BankProposal){
   return input;
 }
 
-export async function beginBankChallenge(actor:ActorContext,access:string,input:z.infer<typeof bankChallengeInput>){
-  const {factorId,...proposed}=input;
-  await previewBank(actor,proposed);
-  const chosen=(await factors(access)).find((item)=>item.id===factorId&&item.status==="verified");
-  if(!chosen)throw new ApiError("not_found");
-  const challenge=providerChallenge.parse(await providerRequest(`/factors/${chosen.id}/challenge`,access,{method:"POST",body:"{}"}));
-  return withActor(actor,async(tx)=>{
-    await requireCapability(tx,actor,"bank.configure");
-    const [row]=await tx<{expiresAt:string|null}[]>`select to_char(app.record_bank_change_challenge(
-      ${challenge.id},${chosen.id},${bankFingerprint(proposed)},${new Date(challenge.expires_at*1000).toISOString()}::timestamptz)
-      at time zone 'UTC',${timestamp}) as "expiresAt"`;
-    if(!row.expiresAt)throw new ApiError("unavailable");
-    return bankChallenge.parse({challengeId:challenge.id,expiresAt:row.expiresAt});
+export async function verifyBankPassword(request:Request,actor:ActorContext,access:string,input:z.infer<typeof bankPasswordInput>){
+  const {currentPassword,...proposal}=input;
+  await previewBank(actor,proposal);
+  return withPasswordProof(request,access,currentPassword,async()=>{
+    const secret=randomBytes(32).toString("base64url");
+    return withActor(actor,async(tx)=>{
+      await requireCapability(tx,actor,"bank.configure");
+      const [row]=await tx<{expiresAt:string}[]>`select to_char(app.record_bank_password_proof(
+        ${bankFingerprint(proposal)},${digest(secret)}) at time zone 'UTC',${timestamp}) as "expiresAt"`;
+      return bankStepUpProof.parse({stepUpProof:secret,expiresAt:row.expiresAt});
+    });
   });
-}
-export async function finishBankChallenge(actor:ActorContext,access:string,input:z.infer<typeof bankVerification>){
-  const factor=await withActor(actor,async(tx)=>{
-    await requireCapability(tx,actor,"bank.configure");
-    const [row]=await tx<{factor:string|null}[]>`select app.claim_bank_change_challenge(${input.challengeId}) as factor`;
-    if(!row.factor)throw new ApiError("validation",{challengeId:"error.validation"});
-    return row.factor;
-  });
-  const provider=refreshedProvider.parse(await providerRequest(`/factors/${factor}/verify`,access,{
-    method:"POST",body:JSON.stringify({challenge_id:input.challengeId,code:input.code}),
-  }));
-  const fresh=await resolveSchoolSession(provider.access_token);
-  if(fresh.accountId!==actor.accountId||fresh.sessionId!==actor.sessionId||fresh.activePersona!=="admin"||fresh.assurance!=="aal2"){
-    throw new ApiError("forbidden");
-  }
-  await requireFreshFactor(provider.access_token);
-  const secret=randomBytes(32).toString("base64url");
-  const receipt=await withActor(actor,async(tx)=>{
-    await requireCapability(tx,actor,"bank.configure");
-    const [row]=await tx<{expiresAt:string|null}[]>`select to_char(app.complete_bank_change_challenge(
-      ${input.challengeId},${digest(secret)}) at time zone 'UTC',${timestamp}) as "expiresAt"`;
-    if(!row.expiresAt)throw new ApiError("validation",{challengeId:"error.validation"});
-    return bankStepUpProof.parse({stepUpProof:secret,expiresAt:row.expiresAt});
-  });
-  return {receipt,provider};
 }
 
 export async function changeBank(actor:ActorContext,key:string|null,input:z.infer<typeof bankUpdate>){

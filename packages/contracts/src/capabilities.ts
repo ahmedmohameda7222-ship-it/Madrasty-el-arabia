@@ -35,7 +35,7 @@ export const accessEditSchema = z.object({
   }
 });
 export const accessSummarySchema = z.object({
-  accountId: z.uuid(), email: z.email().nullable(), verifiedMfa: z.boolean(),
+  accountId: z.uuid(), email: z.email().nullable(),
   revision: revisionSchema, personas: z.array(personaSchema),
   capabilities: z.array(capabilityGrantSchema), inboxAssignments: z.array(inboxGrantSchema),
 });
@@ -48,9 +48,9 @@ export const adminOperationalCapabilities = ["school.manage","students.manage","
 export const adminMembershipInput = z.object({enabled:z.boolean(),revision:revisionSchema}).strict();
 export const adminCandidate = z.object({
   accountId:z.uuid(),displayName:z.string(),email:z.email(),personas:z.array(personaSchema),
-  verifiedMfa:z.boolean(),revision:revisionSchema,
+ revision:revisionSchema,
 });
 export const adminMembershipResult = z.object({
-  accountId:z.uuid(),personas:z.array(personaSchema),revision:revisionSchema,requiresMfa:z.boolean(),
+  accountId:z.uuid(),personas:z.array(personaSchema),revision:revisionSchema,
 });
 export type AdminMembershipInput = z.infer<typeof adminMembershipInput>;

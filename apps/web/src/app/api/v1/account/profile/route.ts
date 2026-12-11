@@ -3,7 +3,7 @@ import { api,data,readJson } from "@/server/http";
 import { requireActor } from "@/server/identity/actor";
 import { readProfile,saveProfile } from "@/server/identity/profile";
 import { requestCredential } from "@/server/identity/session";
-import { providerRequest } from "@/server/identity/assurance";
+import { providerRequest } from "@/server/identity/provider-request";
 import { z } from "zod";
 
 export const GET=api(async(request,context)=>{

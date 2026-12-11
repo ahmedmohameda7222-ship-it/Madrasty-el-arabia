@@ -42,7 +42,7 @@ export async function reportMessage(actor:ActorContext,key:string|null,input:z.i
 }
 
 export async function canManageMessageReports(actor:ActorContext){
-  if(actor.persona!=="admin"||actor.assurance!=="aal2")return false;
+  if(actor.persona!=="admin")return false;
   return withActor(actor,async(tx)=>{
     const [row]=await tx<{allowed:boolean}[]>`select app.can_manage_chat_reports() as allowed`;
     return row.allowed;

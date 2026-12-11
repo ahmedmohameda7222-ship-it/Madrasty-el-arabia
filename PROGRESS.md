@@ -1,5 +1,17 @@
 # Progress and session handoff
 
+## I02 / I03 / B01 owner change · 2026-12-11
+
+Built locally on `change/remove-admin-mfa` from `d44194b2`. Web and Android build successfully. The schema replay passed 105 migrations, including `20261211174218_remove_school_authenticator.sql`. An isolated Auth/API smoke verified password-only admin, the removed factor route, wrong-password and guardian rejection, proposal/session binding, successful bank save, and idempotent retry. Three focused Edge scenarios verified Admin access and role switching.
+
+The application checks the active administrator account and persona for admin access. Bank changes use the administrator’s current password and the existing short-lived, proposal-bound, single-use proof. The migration invalidates outstanding authenticator-generated bank proofs and preserves all bank versions.
+
+Pending release acceptance includes password sign-in on both devices, root-only actions, and the complete bank review and save UI in Arabic and German. Live rollout requires explicit authorization. Before releasing, schedule the migration and updated clients together, disable TOTP enrollment and verification in hosted Auth, and use the Supabase Auth Admin API to remove the existing factors for confirmed school accounts. Hosted Auth can still require AAL2 for credential updates while verified factors remain. This cleanup is irreversible and was not performed. Verify existing administrator login, email and password changes, password recovery, and a synthetic bank change before accepting release.
+
+## Main administrator email recovery · 2026-12-11
+
+The published Vercel deployment is still on `d44194b2`. Read-only Supabase inspection confirmed that the main administrator is active, has a confirmed email, is eligible for recovery, and retains one verified factor. Supabase requires AAL2 for credential updates while that factor exists. The local password-only candidate completes the email recovery flow for a synthetic Hauptadmin and a guardian, rejects reuse, and restores the fixture credentials after the test. The next live step requires authorization for the coordinated release, removal of the existing factor, and a reset email to the confirmed mailbox.
+
 ## Q08 handoff to the planner · 2026-11-21
 
 **Work stopped at the owner's request.** The primary administrator signed in on the Windows laptop and completed authenticator enrollment. Supabase confirmed one verified TOTP factor and a recent AAL2 session. The bilingual password recovery message was observed in the school mailbox.

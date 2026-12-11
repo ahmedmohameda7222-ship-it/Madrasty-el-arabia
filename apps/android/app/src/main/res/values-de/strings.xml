@@ -417,10 +417,7 @@
     <string name="finance_bank_empty">Das Zahlungskonto ist noch nicht eingerichtet.</string>
     <string name="finance_bank_new">Neues Zahlungskonto</string>
     <string name="finance_bank_review">Daten prüfen</string>
-    <string name="finance_bank_confirm">Daten bestätigen und verifizieren</string>
-    <string name="finance_bank_no_factor">Richte eine Authentifizierungs-App in den Sicherheitseinstellungen ein, um das Zahlungskonto freizugeben.</string>
-    <string name="finance_factor_number">Authentifizierungs-App %1$d</string>
-    <string name="finance_bank_code">Sechsstelliger Code aus der Authentifizierungs-App</string>
+    <string name="finance_bank_wrong_password">Das Passwort ist falsch.</string>
     <string name="finance_bank_apply">Zahlungskonto freigeben</string>
     <string name="finance_bank_saved">Zahlungskonto aktualisiert</string>
     <string name="finance_bank_stale">Das Zahlungskonto wurde geändert. Prüfe die Daten erneut.</string>

@@ -300,29 +300,6 @@ class AuthRepository internal constructor(context: Context, private val attendan
         adopt(response)
     }
 
-    data class Enrollment(val id: String, val secret: String)
-
-    suspend fun verifiedFactor() = io {
-        val raw = authenticated("/auth/mfa/factors", null, requireNotNull(active).actor.persona)
-        decodeData(raw) { payload ->
-            val factors = payload as org.json.JSONArray
-            (0 until factors.length()).asSequence().map(factors::getJSONObject)
-                .firstOrNull { it.getString("status") == "verified" }?.getString("id")
-        }.data
-    }
-
-    suspend fun enrollFactor(): Enrollment = io {
-        val registered = authUser("/factors", JSONObject().put("factor_type", "totp").put("issuer", "Madrasty El Arabia"))
-        Enrollment(registered.getString("id"), registered.getJSONObject("totp").getString("secret"))
-    }
-
-    suspend fun verifyFactor(id: String, code: String): SchoolSession = io {
-        val factorId = java.util.UUID.fromString(id).toString()
-        val challenge = authUser("/factors/$factorId/challenge", JSONObject())
-        val next = authUser("/factors/$factorId/verify", JSONObject().put("challenge_id", challenge.getString("id")).put("code", code))
-        adopt(next)
-    }
-
     suspend fun requestEmailChange(email: String, password: String, locale:String="ar") = io {
         val current = requireNotNull(active)
         authenticated("/auth/email-change", JSONObject().put("newEmail", email.trim()).put("reauthProof", password).put("locale",locale),
@@ -336,27 +313,10 @@ class AuthRepository internal constructor(context: Context, private val attendan
         clearLocal()
     }
 
-    private fun authUser(path: String, body: JSONObject): JSONObject {
-        val config = getProviderConfig()
-        val token = access ?: throw HttpFailure(401, "unauthenticated")
-        return JSONObject(exchange("${config.origin}/auth/v1$path", body,
-            mapOf("apikey" to config.key, "Authorization" to "Bearer $token"), decodeApiError = false))
-    }
-    suspend fun verifyBankStepUp(challenge:String,code:String):Pair<SchoolSession,String> = io {
-        val expected=active?.actor?:throw HttpFailure(401,"unauthenticated")
-        val input=JSONObject().put("challengeId",challenge).put("code",code)
-        val result=decodeData(authenticated("/finance/bank/step-up",input,expected.persona,method="PATCH")){
-            it as JSONObject
-        }.data
-        val refreshed=adopt(result.getJSONObject("providerSession"),expected)
-        refreshed to result.getString("stepUpProof")
-    }
-
-    private fun adopt(response: JSONObject,expected:SchoolPartition?=null): SchoolSession {
+    private fun adopt(response: JSONObject): SchoolSession {
         val nextAccess = response.getString("access_token")
         val nextRefresh = response.getString("refresh_token")
         val session = parseSchoolSession(api("/auth/session", nextAccess))
-        if(expected!=null&&(session.actor!=expected||session.assurance!="aal2"))throw HttpFailure(403,"forbidden")
         store.write("refresh", nextRefresh)
         val ticket = decodeData(api("/auth/revocation-ticket", nextAccess, JSONObject())) {
             (it as JSONObject).getString("ticket")

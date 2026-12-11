@@ -13,8 +13,8 @@ import {Icon} from "@/ui/Icon";
 import {AccountIcon} from "@/ui/AccountIcon";
 
 const copy={
- ar:{title:"الملف الشخصي",mine:"بياناتي",children:"أبنائي",name:"الاسم",birth:"تاريخ الميلاد",phone:"رقم الهاتف",address:"العنوان (اختياري)",age:"العمر",years:"سنة",save:"حفظ",reload:"تحديث البيانات",invalid:"راجع البيانات المدخلة.",edit:"تعديل",cancel:"إلغاء",email:"البريد الإلكتروني لتسجيل الدخول",changeEmail:"تغيير البريد الإلكتروني",changePassword:"تغيير كلمة السر",security:"أمان الحساب",missing:"غير محدد",class:"الفصل",mfa:"التحقق بخطوتين",discard:"تجاهل التعديلات غير المحفوظة؟",teaching:"الفصول والمواد",noTeaching:"لا توجد تكليفات تدريس حالية."},
- de:{title:"Profil",mine:"Meine Daten",children:"Meine Kinder",name:"Name",birth:"Geburtsdatum",phone:"Handynummer",address:"Wohnadresse (optional)",age:"Alter",years:"Jahre",save:"Speichern",reload:"Daten aktualisieren",invalid:"Bitte prüfen Sie die Eingaben.",edit:"Bearbeiten",cancel:"Abbrechen",email:"E-Mail-Adresse zur Anmeldung",changeEmail:"E-Mail-Adresse ändern",changePassword:"Passwort ändern",security:"Kontosicherheit",missing:"Nicht angegeben",class:"Klasse",mfa:"Zwei-Faktor-Verifizierung",discard:"Nicht gespeicherte Änderungen verwerfen?",teaching:"Klassen und Fächer",noTeaching:"Keine aktuellen Unterrichtszuweisungen."},
+ ar:{title:"الملف الشخصي",mine:"بياناتي",children:"أبنائي",name:"الاسم",birth:"تاريخ الميلاد",phone:"رقم الهاتف",address:"العنوان (اختياري)",age:"العمر",years:"سنة",save:"حفظ",reload:"تحديث البيانات",invalid:"راجع البيانات المدخلة.",edit:"تعديل",cancel:"إلغاء",email:"البريد الإلكتروني لتسجيل الدخول",changeEmail:"تغيير البريد الإلكتروني",changePassword:"تغيير كلمة السر",security:"أمان الحساب",missing:"غير محدد",class:"الفصل",discard:"تجاهل التعديلات غير المحفوظة؟",teaching:"الفصول والمواد",noTeaching:"لا توجد تكليفات تدريس حالية."},
+ de:{title:"Profil",mine:"Meine Daten",children:"Meine Kinder",name:"Name",birth:"Geburtsdatum",phone:"Handynummer",address:"Wohnadresse (optional)",age:"Alter",years:"Jahre",save:"Speichern",reload:"Daten aktualisieren",invalid:"Bitte prüfen Sie die Eingaben.",edit:"Bearbeiten",cancel:"Abbrechen",email:"E-Mail-Adresse zur Anmeldung",changeEmail:"E-Mail-Adresse ändern",changePassword:"Passwort ändern",security:"Kontosicherheit",missing:"Nicht angegeben",class:"Klasse",discard:"Nicht gespeicherte Änderungen verwerfen?",teaching:"Klassen und Fächer",noTeaching:"Keine aktuellen Unterrichtszuweisungen."},
 } as const;
 type Child=AccountProfile["children"][number];
 const optional=(f:FormData,key:string)=>String(f.get(key)??"").trim()||null;
@@ -97,7 +97,6 @@ export function ProfileEditor({locale,initial}:{locale:Locale;initial:AccountPro
   {!editing&&<><section className="auth-card profile-card"><h2>{t.security}</h2><div className="profile-security-links">
    <Link href={`/${locale}/account/security?action=email&returnTo=${returnTo}`} className="group-row">{t.changeEmail}<Icon name="chevron"/></Link>
    <Link href={`/${locale}/account/security?action=password&returnTo=${returnTo}`} className="group-row">{t.changePassword}<Icon name="chevron"/></Link>
-   {actor.persona==="admin"&&<Link href={`/${locale}/account/security?returnTo=${returnTo}`} className="group-row">{t.mfa}<Icon name="chevron"/></Link>}
   </div></section>
 </>}
   {feedback&&<p role={feedback.error?"alert":"status"}>{feedback.message}</p>}

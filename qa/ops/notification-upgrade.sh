@@ -47,8 +47,6 @@ if [[ "$mode" == --admin-workflows ]]; then
     wait "$seed_pid" || true
   )
   guard
-  # Preserve only the generated local QA fixture files across the two worktrees.
-  find "$old/qa" -maxdepth 1 -name ".env.totp-$run_id-*" -type f -exec cp -p {} qa/ \;
 fi
 docker exec -i "$container" psql -q -v ON_ERROR_STOP=1 -v run_id="$run_id" -U supabase_admin -d postgres < qa/ops/notification-upgrade-seed.sql
 if [[ "$mode" == --admin-workflows ]]; then

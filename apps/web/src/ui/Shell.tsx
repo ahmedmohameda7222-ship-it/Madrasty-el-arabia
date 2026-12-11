@@ -149,7 +149,7 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
         });
         if (signal.aborted || switchingRef.current) return;
         if (session.accountId !== actor.accountId || session.sessionId !== actor.sessionId ||
-            session.activePersona !== actor.persona || (actor.persona === "admin" && session.assurance !== "aal2")) {
+            session.activePersona !== actor.persona) {
           window.location.replace(root + "/home");
         } else {
           setAvailablePersonas(session.personas);

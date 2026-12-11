@@ -381,11 +381,11 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
             confirmButton = { TextButton(onClick = model::dismissRoleSwitchFailure) { Text(stringResource(R.string.close)) } },
         )
     }
-    var capabilities by remember(session.actor,session.assurance) { mutableStateOf(SchoolCapabilityAccess()) }
-    var moderation by remember(session.actor,session.assurance) { mutableStateOf(false) }
-    var stopManager by remember(session.actor,session.assurance) { mutableStateOf(false) }
-    LaunchedEffect(session.actor,session.assurance) {
-        if (session.actor.persona == Persona.Admin && session.assurance == "aal2") {
+    var capabilities by remember(session.actor) { mutableStateOf(SchoolCapabilityAccess()) }
+    var moderation by remember(session.actor) { mutableStateOf(false) }
+    var stopManager by remember(session.actor) { mutableStateOf(false) }
+    LaunchedEffect(session.actor) {
+        if (session.actor.persona == Persona.Admin) {
             capabilities = try { model.workspaceAccess() }
             catch (error: CancellationException) { throw error }
             catch (_: Exception) { SchoolCapabilityAccess() }
@@ -396,12 +396,6 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
             catch(error:CancellationException){throw error}
             catch(_:Exception){false}
         }
-    }
-    if (session.actor.persona == Persona.Admin && session.assurance != "aal2") {
-        InterfaceLanguageWorkspace {
-            SecurityScreen(model, session, returnToRole = roleAction) { if (state.page == WorkspacePage.Security) state.back() }
-        }
-        return
     }
     val rights=SchoolRights(session.actor.persona,capabilities,moderation,stopManager)
     PushSessionBinding(model,session)
@@ -471,12 +465,12 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
     InterfaceLanguageWorkspace(action=null) {
     when(page){
         WorkspacePage.Tabs -> SchoolTabs(model,session,state,rights,roleAction)
-        WorkspacePage.Profile -> ProfileScreen(model,state::back){action->state.open(if(action==null)WorkspacePage.Security else WorkspacePage.Credential(action))}
+        WorkspacePage.Profile -> ProfileScreen(model,state::back){action->state.open(WorkspacePage.Credential(action))}
         WorkspacePage.Account -> AccountScreen(model,
             openProfile={state.open(WorkspacePage.Profile)},openSecurity={state.open(WorkspacePage.Security)},
             openNotifications={state.open(WorkspacePage.Notifications())},roleAction=roleAction,close=state::back)
-        WorkspacePage.Security -> SecurityScreen(model,session,close=state::back)
-        is WorkspacePage.Credential -> SecurityScreen(model,session,page.action,close=state::back)
+        WorkspacePage.Security -> SecurityScreen(model,close=state::back)
+        is WorkspacePage.Credential -> SecurityScreen(model,page.action,close=state::back)
         WorkspacePage.Directory -> DirectoryScreen(model,state::openThread,state::openThreadWithDraft,state::back)
         is WorkspacePage.Thread -> ThreadScreen(model,page.id,state.chatDrafts,state::openReportSource,state::back)
         WorkspacePage.Updates -> {

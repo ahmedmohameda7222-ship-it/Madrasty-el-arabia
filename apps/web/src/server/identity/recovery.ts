@@ -1,9 +1,9 @@
 import "server-only";
-import type { Locale, Persona } from "@madrasty/contracts";
+import type { Locale } from "@madrasty/contracts";
 import { ApiError } from "@/server/http";
 import { withRuntime } from "@/server/db/scoped";
 import { allowAuthMail } from "./authMail";
-import { providerRequest } from "./assurance";
+import { providerRequest } from "./provider-request";
 import { authProvider, providerFailure, verifiedClaims } from "./provider";
 import { providerSignOut } from "./session";
 import { withPasswordProof } from "./password-proof";
@@ -48,10 +48,10 @@ export async function completeRecovery(challenge: string, password: string) {
 }
 
 export async function requestEmailChange(
-  request: Request, access: string, persona: Persona, email: string, reauthPassword: string, locale: Locale = "ar",
+  request: Request, access: string, email: string, reauthPassword: string, locale: Locale = "ar",
 ) {
   if (!allowAuthMail(email)) throw new ApiError("forbidden");
-  await withPasswordProof(request, access, persona, reauthPassword, async ({ user }) => {
+  await withPasswordProof(request, access, reauthPassword, async ({ user }) => {
     if (email.toLowerCase() === user.email.toLowerCase()) throw new ApiError("validation");
     const redirect = encodeURIComponent(schoolUrl(`/${locale}/account/security/email`));
     await providerRequest(`/user?redirect_to=${redirect}`, access, {

@@ -28,7 +28,6 @@ import de.madrasty.app.identity.readPreferences
 import de.madrasty.app.navigation.ReleaseVersionGate
 import de.madrasty.app.navigation.schoolResourceFromUri
 import de.madrasty.app.ui.InterfaceLanguageProvider
-import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.SchoolTheme
 import kotlinx.coroutines.CancellationException
 
@@ -51,8 +50,8 @@ class MainActivity : ComponentActivity() {
             val session = model.session
             val account = session?.actor?.accountId
             val preference = model.preference?.takeIf { it.first == account }?.second
-            LaunchedEffect(account,session?.assurance,session?.actor?.persona) {
-                if (account == null || session.offlineOnly || session.actor.persona == Persona.Admin && session.assurance != "aal2") return@LaunchedEffect
+            LaunchedEffect(account,session?.actor?.persona) {
+                if (account == null || session.offlineOnly) return@LaunchedEffect
                 try {
                     val found = model.readPreferences(fallback)
                     model.applyPreferences(account,found)
@@ -80,7 +79,7 @@ class MainActivity : ComponentActivity() {
                 }
             },notificationSettings={
                 val active=model.session
-                if(active!=null&&!active.offlineOnly&&(active.actor.persona!=Persona.Admin||active.assurance=="aal2")){
+                if(active!=null&&!active.offlineOnly){
                     AppDeviceNotificationPreferences(model,LocalConfiguration.current.locales[0].language)
                 }
             }){

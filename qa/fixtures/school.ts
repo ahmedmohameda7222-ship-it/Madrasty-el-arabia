@@ -1,6 +1,4 @@
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
 import postgres from "postgres";
 import { fixtureEmail, localDatabasePort, requireFixtureTarget, performanceProduction } from "../support/target";
 
@@ -19,17 +17,6 @@ function binding(name: string) {
   return value;
 }
 
-export function totp(secret: string) {
-  assert.match(secret, /^[A-Z2-7]+$/);
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-  const bitString = [...secret].map((letter) => alphabet.indexOf(letter).toString(2).padStart(5, "0")).join("");
-  const bytes = Buffer.from((bitString.match(/.{8}/g) ?? []).map((bits) => Number.parseInt(bits, 2)));
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
-  const hash = createHmac("sha1", bytes).update(counter).digest();
-  return String((hash.readUInt32BE(hash[hash.length - 1] & 15) & 0x7fffffff) % 1_000_000).padStart(6, "0");
-}
-
 export function schoolFixtures() {
   const target = requireFixtureTarget(process.env);
   const ca=process.env.DATABASE_TLS_CA_PEM;
@@ -43,7 +30,7 @@ export function schoolFixtures() {
   const password = binding("QA_SEED_PASSWORD");
 
   async function auth<T>(path: string, method: "POST" | "GET" | "DELETE", body?: unknown, token = anon, admin = false) {
-    assert.match(path, /^\/(?:admin\/users|user|token|factors)(?:[/?]|$)/);
+    assert.match(path, /^\/(?:admin\/users|user|token)(?:[/?]|$)/);
     const response = await fetch(`${target.auth}/auth/v1${path}`, {
       method, headers: {
         apikey: admin ? service : anon, authorization: `Bearer ${token}`, "content-type": "application/json",
@@ -94,47 +81,7 @@ export function schoolFixtures() {
 
   async function bearer(principal: Principal, persona: Persona, id = run) {
     if (id !== run && id !== collisionRun) throw new Error("Session must belong to this isolated fixture.");
-    let tokens = await auth<Token>("/token?grant_type=password", "POST", { email: fixtureEmail(id, principal), password });
-    if (persona === "admin") {
-      // This enrolls only the synthetic local account; its secret stays in ignored local QA state.
-      const setupKey = new URL(`../.env.totp-${id}-${principal}`, import.meta.url);
-      type Factor = { id: string; secret: string };
-      const saved = await readFile(setupKey, "utf8").catch((error: NodeJS.ErrnoException) => {
-        if (error.code !== "ENOENT") throw error;
-        return null;
-      });
-      let factor: Factor;
-      if (saved !== null) {
-        factor = JSON.parse(saved) as Factor;
-      } else {
-        const registered = await auth<{ factors?: { id: string; status: string; friendly_name: string }[] }>(
-          "/user", "GET", undefined, tokens.access_token);
-        const unfinished = registered.factors?.find((entry) => entry.status === "unverified" && entry.friendly_name === "Local QA");
-        if (unfinished) await auth(`/factors/${unfinished.id}`, "DELETE", undefined, tokens.access_token);
-        const entry = await auth<{ id: string; totp: { secret: string } }>("/factors", "POST", {
-          factor_type: "totp", friendly_name: "Local QA", issuer: "Madrasty Local QA",
-        }, tokens.access_token);
-        factor = { id: entry.id, secret: entry.totp.secret };
-        await writeFile(setupKey, JSON.stringify(factor), { flag: "wx", mode: 0o600 });
-      }
-      async function completeMfa(){
-        const challenge=await auth<{id:string}>(`/factors/${factor.id}/challenge`,"POST",{},tokens.access_token);
-        return auth<Token>(`/factors/${factor.id}/verify`,"POST",{
-          challenge_id:challenge.id,code:totp(factor.secret),
-        },tokens.access_token);
-      }
-      try{
-        tokens=await completeMfa();
-      }catch(error){
-        // Bounded retry only for observed provider transport/session failures in
-        // disposable localhost QA. Never bypass challenge/verify or retry an
-        // invalid code, insufficient assurance, or application denial.
-        if(performanceProduction||!(error instanceof Error)||
-          !/returned (403 \(session_not_found\)|500 \(unexpected_failure\))$/.test(error.message))throw error;
-        tokens=await auth<Token>("/token?grant_type=password","POST",{email:fixtureEmail(id,principal),password});
-        tokens=await completeMfa();
-      }
-    }
+    const tokens = await auth<Token>("/token?grant_type=password", "POST", { email: fixtureEmail(id, principal), password });
     const bound = await fetch(`${target.origin}/api/v1/auth/session`, {
       headers: { authorization: `Bearer ${tokens.access_token}` }, redirect: "error", signal: AbortSignal.timeout(45_000),
     }).catch((cause:unknown)=>{
@@ -187,50 +134,6 @@ export function schoolFixtures() {
       else await auth(`/admin/users/${user.id}`, "DELETE", undefined, service, true);
       throw error;
     }
-  }
-
-  // AAL1 must be tested with a genuine, separately provisioned active admin,
-  // not a shared account undergoing simultaneous fixture MFA/sign-out work.
-  async function unassuredAdmin() {
-    assert.deepEqual(await references(collisionRun), {}, "Expected unused collision namespace");
-    const principal = "admin-two";
-    const email = fixtureEmail(collisionRun, principal);
-    const user = await auth<{id:string}>("/admin/users","POST",{email,password,email_confirm:true},service,true);
-    let seeded=false;
-    try {
-      await sql`select qa.seed_actor(${collisionRun}, ${principal}, ${user.id}::uuid)`;
-      seeded=true;
-      const {access_token:token}=await auth<Token>("/token?grant_type=password","POST",{email,password});
-      const bound=await fetch(target.origin+"/api/v1/auth/session",{headers:{authorization:"Bearer "+token},redirect:"error",signal:AbortSignal.timeout(45000)});
-      assert.equal(bound.status,200,"Synthetic AAL1 admin must have a valid application session");
-      const {data:session}=await bound.json() as {data:{assurance:string;activePersona:string}};
-      assert.equal(session.assurance,"aal1");
-      assert.equal(session.activePersona,"admin");
-      return {token,email,cleanup:()=>purgeUnused(collisionRun)};
-    } catch(error) {
-      if(seeded)await purgeUnused(collisionRun);
-      else await auth(`/admin/users/${user.id}`,"DELETE",undefined,service,true);
-      throw error;
-    }
-  }
-
-  // The actual browser enrollment journey also creates an Auth factor. Keep
-  // its confirmed secret in the same private ignored synthetic fixture file,
-  // rather than attempting a second enrollment from AAL1 later.
-  async function rememberLocalMfa(principal:Principal,factor:{id:string;secret:string}){
-    // This only persists an enrolled synthetic factor in the validated local
-    // fixture namespace; no hosted school credentials are read or written.
-    assert.ok(principals.includes(principal as typeof principals[number]));
-    assert.match(factor.id,/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
-    assert.match(factor.secret,/^[A-Z2-7]+$/);
-    const setupKey=new URL(`../.env.totp-${run}-${principal}`,import.meta.url);
-    await writeFile(setupKey,JSON.stringify(factor),{flag:"wx",mode:0o600});
-  }
-
-  async function localMfa(principal: Principal) {
-    const setupKey = new URL(`../.env.totp-${run}-${principal}`, import.meta.url);
-    const { id, secret } = JSON.parse(await readFile(setupKey, "utf8")) as { id: string; secret: string };
-    return { factorId: id, code: () => totp(secret) };
   }
 
   async function expireSession(accessToken: string) {
@@ -343,7 +246,7 @@ export function schoolFixtures() {
     const [row]=await sql<{id:string}[]>`select qa.project_historical_broadcast_fixture(${run},${publication}::uuid,${recipient}::uuid) as id`;
     return row.id;
   }
-  return { origin: target.origin, run, collisionRun, references, seed, historicalBroadcastFixture, projectHistoricalBroadcastFixture, seedFinanceGuardians, seedNotificationGuardian, purgeUnused, bearer, localMfa, rememberLocalMfa, expireSession, seedHistoricalBillingStart, unlinkedGuardian, unassuredAdmin, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout, probeConcurrentClaims, probeDeviceLifecycle,
+  return { origin: target.origin, run, collisionRun, references, seed, historicalBroadcastFixture, projectHistoricalBroadcastFixture, seedFinanceGuardians, seedNotificationGuardian, purgeUnused, bearer, expireSession, seedHistoricalBillingStart, unlinkedGuardian, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout, probeConcurrentClaims, probeDeviceLifecycle,
     close: () => sql.end() };
 }
 

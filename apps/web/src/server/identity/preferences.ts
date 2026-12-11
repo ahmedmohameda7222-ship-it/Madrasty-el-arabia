@@ -17,9 +17,6 @@ export async function readPreferences(actor: ActorContext, locale: Locale) {
 }
 
 export async function schoolPreferences(session: SchoolSession, locale: Locale): Promise<Preferences> {
-  if (session.activePersona === "admin" && session.assurance !== "aal2") {
-    return { uiLocale: locale, correspondenceLocale: locale, theme: "system", revision: 0 };
-  }
   return await readPreferences({
     requestId: randomUUID(), accountId: session.accountId, sessionId: session.sessionId,
     persona: session.activePersona, assurance: session.assurance,

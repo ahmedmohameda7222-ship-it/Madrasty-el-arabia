@@ -9,7 +9,7 @@ Run commands from the repository root with Docker Desktop, the pinned Node and p
 
 The acceptance scenario uses 2026-11-21 as the school day. Update the scenario dates together when exercising the current-day substitute or future billing rules on a later school day.
 
-The QA stack uses a restricted SQL fixture login and an independent runtime login. Test accounts have namespaced synthetic addresses under `madrasty.invalid`. The local application allows only those addresses and has no external mail or push credentials. Test bindings and fixture TOTP keys stay in git-ignored files. The fixture collision test removes only the unused tagged run. The operating site receives only read-only API, installation-page and APK checks.
+The QA stack uses a restricted SQL fixture login and an independent runtime login. Test accounts have namespaced synthetic addresses under `madrasty.invalid`. The local application allows only those addresses and has no external mail or push credentials. Test bindings stay in git-ignored files. The fixture collision test removes only the unused tagged run. The operating site receives only read-only API, installation-page and APK checks.
 
 The Android command checks the signed public download and runs Kotlin JVM wire tests with the debug build. Browser viewports run in Edge, Firefox and WebKit. The PostgreSQL drill restores a logical snapshot into a disposable database beside the local source and compares sanitized counts and totals. The evidence report records delivery, physical installation, private media recovery and other cases that need separate runs.
 

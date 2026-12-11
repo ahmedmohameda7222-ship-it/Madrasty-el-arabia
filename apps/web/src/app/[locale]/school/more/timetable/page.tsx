@@ -12,7 +12,6 @@ export default async function TimetablePage({params,searchParams}:{
   const [{locale},query,session]=await Promise.all([presentationParams(params),searchParams,webSchoolSession()]);
   if(!session)redirect(`/${locale}/account/sign-in`);
   if(session.activePersona==="admin"){
-    if(session.assurance!=="aal2")redirect(`/${locale}/account/security`);
     const [school,academic]=await mayUseMany(session,["school.manage","academics.supervise"]);
     if(!school&&!academic)notFound();
   }

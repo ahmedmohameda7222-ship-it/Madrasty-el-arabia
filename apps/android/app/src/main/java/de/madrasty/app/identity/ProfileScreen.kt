@@ -81,7 +81,7 @@ internal fun ProfileGreeting(model: IdentityViewModel, refresh: Int) {
 }
 
 @Composable
-internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecurity:(String?)->Unit) {
+internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecurity:(String)->Unit) {
     val session=model.session ?: return
     var reload by remember { mutableStateOf(0) }
     var state by remember { mutableStateOf<AsyncState<JSONObject>>(AsyncState.InitialLoading()) }
@@ -192,10 +192,6 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
                         PolishRow(title=stringResource(R.string.email_change),onClick={openSecurity("email")})
                         HorizontalDivider()
                         PolishRow(title=stringResource(R.string.password_change),onClick={openSecurity("password")})
-                        if(session.actor.persona==Persona.Admin){
-                            HorizontalDivider()
-                            PolishRow(title=stringResource(R.string.security),onClick={openSecurity(null)})
-                        }
                     }
                 }
             }

@@ -7,7 +7,7 @@ export const GET = api(async (request, ctx) => {
   const actor = await requireActor(request, ctx);
   // Additive UI metadata: the data array and every domain authorization
   // check remain unchanged for existing web and native clients.
-  if (actor.persona !== "admin" || actor.assurance !== "aal2") return data([], 200, { mayManageStaffAccess: false });
+  if (actor.persona !== "admin") return data([], 200, { mayManageStaffAccess: false });
   const [allowed] = await withActor(actor, (tx) => tx<{ capabilities: string[]; mayManageStaffAccess: boolean }[]>`
     select
       array(select key from unnest(${tx.array([...capabilityKeys])}::text[]) as item(key)

@@ -207,12 +207,6 @@ class IdentityViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    var verifiedFactor by mutableStateOf<String?>(null)
-        private set
-    var enrollment by mutableStateOf<AuthRepository.Enrollment?>(null)
-        private set
-    var factorsLoaded by mutableStateOf(false)
-        private set
     var sentEmail by mutableStateOf(false)
         private set
 
@@ -222,14 +216,6 @@ class IdentityViewModel(application: Application) : AndroidViewModel(application
         val refreshed=repository.snapshot()
         if(refreshed!=null && refreshed.actor==expected && session?.actor==expected && session?.expiresAt!=refreshed.expiresAt)session=refreshed
         return result
-    }
-
-    suspend fun verifyBankStepUp(challenge:String,code:String):String {
-        val expected=session?.actor?:throw HttpFailure(401,"unauthenticated")
-        val (renewed,proof)=repository.verifyBankStepUp(challenge,code)
-        if(session?.actor!=expected||renewed.actor!=expected)throw HttpFailure(403,"forbidden")
-        session=renewed
-        return proof
     }
 
     internal suspend fun currentAndroidRelease()=repository.currentAndroidRelease()
@@ -303,19 +289,6 @@ class IdentityViewModel(application: Application) : AndroidViewModel(application
         decodeSchoolCapabilityAccess(schoolRequest("/auth/capabilities"))
 
     suspend fun capabilities(): Set<String> = workspaceAccess().keys
-    fun loadFactors() = run(R.string.auth_unavailable) {
-        verifiedFactor = repository.verifiedFactor()
-        factorsLoaded = true
-    }
-
-    fun enrollFactor() = run(R.string.auth_unavailable) { enrollment = repository.enrollFactor() }
-
-    fun verifyFactor(id: String, code: String) = run(R.string.sign_in_failed) {
-        session = repository.verifyFactor(id, code)
-        verifiedFactor = id
-        enrollment = null
-    }
-
     fun requestEmailChange(email: String, password: String, locale:String = "ar") = run(R.string.auth_unavailable) {
         repository.requestEmailChange(email, password, locale)
         sentEmail = true
@@ -333,9 +306,6 @@ class IdentityViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun clearSecurity() {
-        verifiedFactor = null
-        enrollment = null
-        factorsLoaded = false
         sentEmail = false
     }
     fun signOut(all: Boolean) {
