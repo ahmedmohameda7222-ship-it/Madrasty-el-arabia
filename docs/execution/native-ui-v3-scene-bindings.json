@@ -2624,16 +2624,18 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319761,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
+      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
     },
     {
       "scene_instance_id": "A-003-profile-edit-guardian-A-de-light-edit",
@@ -2709,16 +2711,18 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319761,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
+      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
     },
     {
       "scene_instance_id": "A-002-account-preferences-guardian-A-de-light-settings",
@@ -2789,16 +2793,18 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319761,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
+      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
     },
     {
       "scene_instance_id": "A-003-profile-facts-guardian-A-de-dark-read",
@@ -2876,16 +2882,18 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319761,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
+      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
     },
     {
       "scene_instance_id": "A-003-profile-edit-guardian-A-de-dark-edit",
@@ -2961,16 +2969,18 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319761,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
+      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
     },
     {
       "scene_instance_id": "A-002-account-preferences-guardian-A-de-dark-settings",
@@ -3041,16 +3051,18 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319761,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
+      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
     },
     {
       "scene_instance_id": "A-003-profile-facts-teacher-A-de-light-read",
@@ -3128,16 +3140,18 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319702,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
+      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
     },
     {
       "scene_instance_id": "A-003-profile-edit-teacher-A-de-light-edit",
@@ -3213,16 +3227,18 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319702,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
+      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
     },
     {
       "scene_instance_id": "A-002-account-preferences-teacher-A-de-light-settings",
@@ -3293,16 +3309,18 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319702,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
+      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
     },
     {
       "scene_instance_id": "A-003-profile-facts-teacher-A-de-dark-read",
@@ -3380,16 +3398,18 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319702,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
+      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
     },
     {
       "scene_instance_id": "A-003-profile-edit-teacher-A-de-dark-edit",
@@ -3465,16 +3485,18 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319702,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
+      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
     },
     {
       "scene_instance_id": "A-002-account-preferences-teacher-A-de-dark-settings",
@@ -3545,16 +3567,18 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319702,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
+      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
     },
     {
       "scene_instance_id": "A-003-profile-facts-admin-A-de-light-read",
@@ -3632,16 +3656,18 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319728,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
+      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
     },
     {
       "scene_instance_id": "A-003-profile-edit-admin-A-de-light-edit",
@@ -3717,16 +3743,18 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319728,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
+      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
     },
     {
       "scene_instance_id": "A-002-account-preferences-admin-A-de-light-settings",
@@ -3797,16 +3825,18 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319728,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
+      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
     },
     {
       "scene_instance_id": "A-003-profile-facts-admin-A-de-dark-read",
@@ -3884,16 +3914,18 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319728,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
+      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
     },
     {
       "scene_instance_id": "A-003-profile-edit-admin-A-de-dark-edit",
@@ -3969,16 +4001,18 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319728,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
+      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
     },
     {
       "scene_instance_id": "A-002-account-preferences-admin-A-de-dark-settings",
@@ -4049,16 +4083,18 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "BLOCKED_INFRASTRUCTURE",
+        "artifact": null,
+        "job_id": 150370319728,
+        "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Native baseline run failed before instrumentation; not a V3 RED or acceptance result. Cache hypothesis retry pending.",
+      "status": "SOURCE_BOUND_RUNTIME_BLOCKED"
     }
   ],
   "root_source_bindings": [

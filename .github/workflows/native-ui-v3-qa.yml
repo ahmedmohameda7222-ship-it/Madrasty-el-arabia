@@ -17,6 +17,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       baseline: ${{ steps.scope.outputs.baseline }}
+      native: ${{ steps.scope.outputs.native }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,15 +44,16 @@ jobs:
           assert.equal(request.mode,"phase");
           assert.deepEqual(request.case_ids,[]);
           const baseline=request.request_id==="B00-existing-baseline-01";
-          if(baseline){
+          const native=baseline||request.request_id==="B00-native-cache-probe-01";
+          if(native){
             assert.equal(request.fixture_manifest_revision,"B00-existing-fixture-01");
             assert.ok(readFileSync("docs/execution/native-ui-v3-fixtures.md","utf8").includes("B00-existing-fixture-01"));
           }else{
             assert.match(request.request_id,/^B00-harness-bootstrap-[0-9]+$/);
             assert.equal(request.fixture_manifest_revision,"B00-harness-only");
           }
-          appendFileSync(process.env.GITHUB_OUTPUT,"baseline="+baseline+"\n");
-          console.log("B00 "+(baseline?"existing baseline capture":"protocol-only bootstrap")+" on "+process.env.EXPECTED_SHA+"; no V3 acceptance or phase credit");
+          appendFileSync(process.env.GITHUB_OUTPUT,"baseline="+baseline+"\nnative="+native+"\n");
+          console.log("B00 "+(baseline?"existing baseline capture":native?"native cache hypothesis probe":"protocol-only bootstrap")+" on "+process.env.EXPECTED_SHA+"; no V3 acceptance or phase credit");
           JS
       - name: Run exact V3 runner protocol tests
         run: node --test qa/native/native-ui-v3-runner.test.mjs
@@ -179,10 +181,62 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  native-compile-cache:
+    needs: runner-unit-bootstrap
+    if: needs.runner-unit-bootstrap.outputs.native == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Restore only the public compile cache
+        id: compile-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/build-cache-1
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: native-v3-public-compile-v1-${{ runner.os }}-${{ github.sha }}
+      - name: Compile with dummy resources (no provider or fixture credentials)
+        if: steps.compile-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+          root="$RUNNER_TEMP/native-public-compile"
+          mkdir -p "$root/res/raw" "$root/res/xml" "$root/assets"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=compile-only.invalid' -keyout "$RUNNER_TEMP/compile-only.key" -out "$root/res/raw/qa_loopback_ca.pem" 2>/dev/null
+          rm "$RUNNER_TEMP/compile-only.key"
+          printf '%s' '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:networkSecurityConfig="@xml/qa_network_security" /></manifest>' > "$root/AndroidManifest.xml"
+          printf '%s' '<network-security-config><domain-config cleartextTrafficPermitted="false"><domain includeSubdomains="false">127.0.0.1</domain><trust-anchors><certificates src="@raw/qa_loopback_ca" /></trust-anchors></domain-config></network-security-config>' > "$root/res/xml/qa_network_security.xml"
+          printf '{}' > "$root/assets/native-fixture.json"
+          chmod +x apps/android/gradlew
+          ./apps/android/gradlew -p apps/android :app:assembleDebug :app:assembleDebugAndroidTest -Pmadrasty.apiOrigin=https://127.0.0.1:4301 -Pmadrasty.applicationId=de.madrasty.app.nativeqa "-Pmadrasty.nativeQaDir=$root" --no-daemon --build-cache --stacktrace
+      - name: Save credential-free compilation cache only
+        if: steps.compile-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.gradle/caches/build-cache-1
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: native-v3-public-compile-v1-${{ runner.os }}-${{ github.sha }}
+
   native-baseline:
     name: B00 existing authenticated native baseline (${{ matrix.journey }})
-    needs: runner-unit-bootstrap
-    if: needs.runner-unit-bootstrap.outputs.baseline == 'true'
+    needs: [runner-unit-bootstrap, native-compile-cache]
+    if: needs.runner-unit-bootstrap.outputs.native == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
@@ -213,12 +267,24 @@ jobs:
         with:
           packages: platform-tools
           log-accepted-android-sdk-licenses: "false"
+      - name: Restore only credential-free compile cache
+        id: native-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/build-cache-1
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: native-v3-public-compile-v1-${{ runner.os }}-${{ github.sha }}
+          fail-on-cache-miss: true
       - name: Install pinned dependencies and SDK
         run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
           sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
       - name: Prepare real disposable provider and debug APKs
+        env:
+          QA_NATIVE_PUBLIC_CACHE_HIT: ${{ steps.native-cache.outputs.cache-hit }}
         run: bash qa/native/parallel-auth.sh start
       - name: Enable KVM
         run: |
