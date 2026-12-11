@@ -28,7 +28,8 @@ test("desktop web reconnects one safe attendance edit and surfaces the conflicti
     await page.locator('input[name="email"]').fill(fixtureEmail(school.run, "teacher"));
     await page.locator('input[name="password"]').fill(school.password);
     await page.locator("form button[type=submit],form button:not([type])").first().click();
-    await expect(page).toHaveURL(/\/de\/school\/home$/);
+    // A cold isolated dev runner compiles Home on the first successful login.
+    await expect(page).toHaveURL(/\/de\/school\/home$/, {timeout:30_000});
     await page.goto(`/de/school/attendance?class=${apple.id}&date=${date}`);
     const firstMark = page.getByRole("combobox", { name: first.displayName, exact: true });
     const secondMark = page.getByRole("combobox", { name: second.displayName, exact: true });

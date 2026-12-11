@@ -9,7 +9,10 @@ import {familyAttendanceHistory} from "../../packages/contracts/src/attendance/h
 import {evaluationEntry} from "../../packages/contracts/src/academics/evaluations";
 import {activityEntry} from "../../packages/contracts/src/academics/teaching-activity";
 
-test("populated parent academic screens preserve actual results and dated rooms",async({browser},info)=>{
+const academicSections=["homework","curriculum","exams","attendance","timetable","report"] as const;
+const selectedSection=process.env.QA_POPULATED_ACADEMIC_SECTION;
+if(selectedSection&&!academicSections.includes(selectedSection as typeof academicSections[number]))throw Error("Unknown academic section");
+for(const section of academicSections.filter(section=>!selectedSection||section===selectedSection))test("populated parent academic screens preserve actual results and dated rooms: "+section,async({browser},info)=>{
   test.setTimeout(300_000);
   const school=schoolFixtures();
   try{
@@ -31,13 +34,17 @@ test("populated parent academic screens preserve actual results and dated rooms"
         console.log("POPULATED_REFERENCE "+name+" "+(await page.screenshot({type:"jpeg",quality:42,animations:"disabled"})).toString("base64"));
       };
       // Real graded homework: a recorded zero is not an absent result.
-      let page=await open("/de/school/more/homework?child="+child);
+      let page:Page;
+      if(section==="homework"){
+      page=await open("/de/school/more/homework?child="+child);
       const homework=page.locator(".homework-subject-group").filter({hasText:"QA homework"});
       await expect(homework).toHaveCount(1,{timeout:30000});
       const work=homework.getByRole("button",{name:/QA homework/});
       await expect(work).toContainText("0/20");
       await capture(page,"homework-de-dark-320");await page.close();
 
+      }
+      if(section==="curriculum"){
       const offerings=curriculumOffering.array().parse((await fixtureApi(school,"/academics/offerings?childId="+child,{token,persona:"guardian"})).payload.data);
       const offering=offerings.find(item=>item.nextPlanned?.titleDe==="QA-Fall Fiqh");
       expect(offering,"published fixture must be the next planned lesson").toBeTruthy();
@@ -58,6 +65,8 @@ test("populated parent academic screens preserve actual results and dated rooms"
       await expect(page.locator("main")).toContainText("QA_CURRICULUM");
       await capture(page,"curriculum-detail-de-dark-320");await page.close();
 
+      }
+      if(section==="exams"){
       // Upcoming and published groups must be based on the announcement snapshot, not drafts.
       page=await open("/de/school/more/exams?child="+child);
       const result=page.getByRole("button",{name:/QA oral exam/});
@@ -68,6 +77,8 @@ test("populated parent academic screens preserve actual results and dated rooms"
       await expect(upcoming).not.toContainText("Ergebnis noch nicht veröffentlicht");
       await capture(page,"exams-de-dark-320");await page.close();
 
+      }
+      if(section==="attendance"){
       // The summary is authoritative across the entire period, including while filtering one status.
       const history=familyAttendanceHistory.parse((await fixtureApi(school,`/children/${child}/attendance?from=${clock.day}&to=${clock.day}&limit=1`,{token,persona:"guardian"})).payload.data);
       expect(history.summary?.late).toBe(1);
@@ -139,6 +150,8 @@ test("populated parent academic screens preserve actual results and dated rooms"
       await page.screenshot({path:info.outputPath("attendance-ar-dark-320.png"),animations:"disabled"});
       await page.close();
 
+      }
+      if(section==="timetable"){
       // Dated override from the curriculum fixture must also appear in the weekly timetable.
       page=await open("/de/school/more/timetable?child="+child);
       const date=page.getByRole("button",{name:"Woche mit Datum"});
@@ -174,6 +187,8 @@ test("populated parent academic screens preserve actual results and dated rooms"
       await expect(date).toContainText(new Intl.DateTimeFormat("de-DE",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"UTC"}).format(new Date(clock.weekOf+"T12:00:00Z")));
       await narrow(page);await page.close();
 
+      }
+      if(section==="report"){
       // Read the same authorized report as the UI; compare real confirmed
       // counts and actual scores, never the static preview's demo totals.
       const path=`/academics/reports/students/${child}`;
@@ -253,12 +268,14 @@ test("populated parent academic screens preserve actual results and dated rooms"
       await assertAttendance();
       await narrow(page);
       await page.close();
+      }
     }finally{await context.close();}
   }finally{await school.close();}
 });
 
-
-test("populated parent academic screens localize evaluation periods and activity groups",async({browser},info)=>{
+const selectedLocale=process.env.QA_POPULATED_ASSESSMENT_LOCALE;
+if(selectedLocale&&!["de","ar"].includes(selectedLocale))throw Error("Unknown assessment locale");
+for(const locale of (["de","ar"] as const).filter(locale=>!selectedLocale||locale===selectedLocale))test("populated parent academic screens localize evaluation periods and activity groups: "+locale,async({browser},info)=>{
   test.setTimeout(180_000);
   const school=schoolFixtures();
   try{
@@ -268,7 +285,7 @@ test("populated parent academic screens localize evaluation periods and activity
     const evaluation=evaluations.find(row=>row.title.startsWith("QA quarterly assessment "));
     const activity=activities.find(row=>row.title.startsWith("QA activity zero "));
     expect(evaluation).toBeTruthy();expect(activity?.score).toBe(0);
-    for(const locale of ["de","ar"] as const){
+    {
       const format=new Intl.DateTimeFormat(locale==="de"?"de-DE":"ar-EG",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"UTC"});
       const date=(day:string)=>format.format(new Date(day+"T12:00:00Z"));
       const context=await browser.newContext({...devices["iPhone 13"],viewport:{width:320,height:780},baseURL:localOrigin,locale:locale==="de"?"de-DE":"ar-EG",colorScheme:"dark"});

@@ -38,3 +38,8 @@ Decision: preserve test file order within a job (especially MFA enrollment) rath
 - [x] Paired development comparison separates API, normal and throttled browser measurements; copy the new sample helper to both application revisions.
 - [x] Production notification verification runs one browser per isolated job.
 - [ ] Read-only route traversal and the older branch-specific workflows still require decomposition and runtime verification.
+
+## Runtime refinement
+- Split strict and standard API measurements by persona, validating all original endpoints, sample counts, distinct iterations and acceptance budgets; strict production matrix now 130 jobs.
+- Split populated guardian academic checks into six route sections and two localized assessment checks; run only their needed setup suites. Retain all original communication domain checks in independent jobs. Cold attendance sign-in uses a bounded 30-second readiness assertion after the observed successful API response and pending Home navigation.
+- Runtime verification remains pending; do not claim five-minute completion from job limits alone.
