@@ -23,6 +23,19 @@ test("a class announcement uses Arabic and German copy and stays inside the targ
     for(let i=0;i<5;i++)recent.push((await fixtureApi(school, `/threads/${arabicThread}/messages`, {
       token:arabic,persona:"guardian",method:"POST",key:randomUUID(),status:201,body:{clientMessageId:randomUUID(),body:`Synthetic timeline ${i} ${randomUUID()}`},
     })).payload.data);
+    // Real archive API and inbox filters: a newly delivered publication must
+    // restore the recipient's archived conversation without marking it read.
+    const detailPath=`/threads/${arabicThread}`;
+    const archive=async(value:boolean)=>(await fixtureApi(school,detailPath+"/state",{
+      token:arabic,persona:"guardian",method:"PATCH",body:{archived:value},
+    })).payload.data;
+    const inInbox=async(archived:boolean)=>(await fixtureApi(school,"/threads?limit=100&archived="+archived,{
+      token:arabic,persona:"guardian",
+    })).payload.data.some((row:{id:string})=>row.id===arabicThread);
+    const archivedBefore=await archive(true);
+    assert.equal(archivedBefore.archived,true);
+    assert.equal(await inInbox(true),true);
+    assert.equal(await inInbox(false),false);
     const copy = {
       ar: { title: "إعلان الفصل", body: "محتوى تجريبي للفصل" },
       de: { title: "Mitteilung für Klasse A", body: "Synthetische Nachricht für diese Klasse" },
@@ -67,6 +80,12 @@ test("a class announcement uses Arabic and German copy and stays inside the targ
     }
     assert.ok(await hasBroadcast(arabic),"Arabic recipient must receive a notice");
     assert.ok(await hasBroadcast(german),"German recipient must receive a notice");
+    const delivered=(await fixtureApi(school,detailPath,{token:arabic,persona:"guardian"})).payload.data;
+    assert.equal(delivered.archived,false,"A new private broadcast must restore the recipient's archived thread");
+    assert.equal(delivered.readThroughSeq,archivedBefore.readThroughSeq);
+    assert.ok(delivered.unread>0);
+    assert.equal(await inInbox(false),true);
+    assert.equal(await inInbox(true),false);
     const getThread = async (token: string) => {
       const result = await fixtureApi(school, path, { token, persona: "guardian" });
       assert.ok(result.payload.data.threadId);
@@ -97,7 +116,6 @@ test("a class announcement uses Arabic and German copy and stays inside the targ
     // Real scoped messages with the same sequence/timestamp shape produced by
     // backfill. Verify chronological pages independently of live cursors.
     const actor=(await fixtureApi(school,"/auth/session",{token:arabic})).payload.data.accountId;
-    const detailPath=`/threads/${arabicThread}`;
     const reader=(await fixtureApi(school,detailPath,{token:arabic})).payload.data;
     const historicalId=await school.historicalBroadcastFixture(receipt.publicationId,actor);
     const page=async(query:string)=>(await fixtureApi(school,detailPath+"/messages?"+query,{token:arabic})).payload;
@@ -125,6 +143,30 @@ test("a class announcement uses Arabic and German copy and stays inside the targ
     assert.equal(preserved.readThroughSeq,reader.readThroughSeq);
     assert.ok(preserved.unread<=reader.unread);
     await fixtureApi(school,detailPath+"/messages?timeline=true&at="+old.sequence,{token:german,status:404});
+
+    // Exercise the real historical projector on a second disposable
+    // publication, independently of the synthetic timeline timestamp test.
+    await archive(true);
+    const historicalBefore=(await fixtureApi(school,detailPath,{token:arabic})).payload.data;
+    const historicalPreview=broadcastPreview.parse((await fixtureApi(school,"/broadcasts/preview",{
+      ...publish,body:{audience:{kind:"class_guardians",classId:apple.id},copy},
+    })).payload.data);
+    const historicalReceipt=broadcastReceipt.parse((await fixtureApi(school,"/broadcasts",{
+      ...publish,key:randomUUID(),body:{previewId:historicalPreview.previewId},
+    })).payload.data);
+    const projected=await school.projectHistoricalBroadcastFixture(historicalReceipt.publicationId,actor);
+    assert.ok(projected);
+    assert.equal(await school.projectHistoricalBroadcastFixture(historicalReceipt.publicationId,actor),projected);
+    const historicalAfter=(await fixtureApi(school,detailPath,{token:arabic})).payload.data;
+    assert.equal(historicalAfter.archived,true,"Historical projection must preserve the recipient's archive");
+    assert.equal(historicalAfter.readThroughSeq,historicalBefore.readThroughSeq);
+    assert.equal(historicalAfter.unread,historicalBefore.unread);
+    assert.equal(await inInbox(true),true);
+    assert.equal(await inInbox(false),false);
+    const projectedRows=(await page("limit=100&timeline=true")).data.filter((m:{id:string})=>m.id===projected);
+    assert.equal(projectedRows.length,1);
+    assert.equal(projectedRows[0].broadcastHistorical,true);
+    await archive(false);
   } finally {
     await school.close();
   }

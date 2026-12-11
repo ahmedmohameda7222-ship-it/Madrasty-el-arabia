@@ -586,3 +586,20 @@ end
 $$;
 revoke all on function qa.historical_broadcast_fixture(text,uuid,uuid) from public,anon,authenticated,service_role,app_runtime,app_delivery_worker;
 grant execute on function qa.historical_broadcast_fixture(text,uuid,uuid) to madrasty_qa_fixture;
+
+-- Invoke the real historical projector only for a publication and recipient
+-- belonging to the current disposable fixture namespace.
+create or replace function qa.project_historical_broadcast_fixture(run text,publication uuid,recipient uuid)
+returns uuid language plpgsql security definer set search_path=pg_catalog
+as $$
+begin
+  if run !~ '^qa-[0-9a-f]{32}$'
+    or not exists(select 1 from qa.actor where run_id=run and account_id=recipient)
+    or not exists(select 1 from app.broadcast_publication b join qa.actor a
+      on a.account_id=b.publisher_id and a.run_id=run where b.id=publication)
+  then raise exception 'Expected synthetic publication and recipient'; end if;
+  return app.project_broadcast_message(publication,recipient,true);
+end
+$$;
+revoke all on function qa.project_historical_broadcast_fixture(text,uuid,uuid) from public,anon,authenticated,service_role,app_runtime,app_delivery_worker;
+grant execute on function qa.project_historical_broadcast_fixture(text,uuid,uuid) to madrasty_qa_fixture;
