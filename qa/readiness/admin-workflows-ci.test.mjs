@@ -273,7 +273,18 @@ test("browser setup routes known slow Azure mirror through official Ubuntu archi
  const script=readFileSync("qa/readiness/install-browser.sh","utf8");
  assert.match(script,/\/etc\/apt\/apt-mirrors.txt/);
  assert.match(script,/https:\/\/archive\.ubuntu\.com\/ubuntu/);
- assert.match(script,/azure\.archive\.ubuntu\.com/);
+ // Exercise the actual Python substitution against synthetic APT mirror
+ // lines, including priority metadata, without touching host configuration.
+ const line=script.split("\n").find(line=>line.trimStart().startsWith("updated=re.sub("));
+ assert.ok(line);
+ const sample="http://azure.archive.ubuntu.com/ubuntu/\n  https://azure.archive.ubuntu.com/ubuntu priority:1\nhttps://security.ubuntu.com/ubuntu\n# http://azure.archive.ubuntu.com/ubuntu\nhttp://azure.archive.ubuntu.com/ubuntu-other\n";
+ const expected="https://archive.ubuntu.com/ubuntu\n  https://archive.ubuntu.com/ubuntu priority:1\nhttps://security.ubuntu.com/ubuntu\n# http://azure.archive.ubuntu.com/ubuntu\nhttp://azure.archive.ubuntu.com/ubuntu-other\n";
+ const result=spawnSync("python3",["-c","import re,sys\noriginal=sys.stdin.read()\n"+line.trim()+"\nsys.stdout.write(updated)"],{input:sample,encoding:"utf8"});
+ assert.equal(result.status,0,result.stderr);
+ assert.equal(result.stdout,expected);
+ const repeat=spawnSync("python3",["-c","import re,sys\noriginal=sys.stdin.read()\n"+line.trim()+"\nsys.stdout.write(updated)"],{input:expected,encoding:"utf8"});
+ assert.equal(repeat.status,0,repeat.stderr);
+ assert.equal(repeat.stdout,expected);
  assert.match(script,/pnpm exec playwright install --with-deps/);
  assert.doesNotMatch(script,/allow-unauthenticated|AllowInsecureRepositories|trusted=yes/);
 });

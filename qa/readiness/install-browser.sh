@@ -21,7 +21,7 @@ import re
 mirror=Path("/etc/apt/apt-mirrors.txt")
 if mirror.is_file() and not mirror.is_symlink():
     original=mirror.read_text()
-    updated=re.sub(r'(?m)^([ \t]*)https?://azure\.archive\.ubuntu\.com/ubuntu/?(?=[ \t]*$)',r'\1https://archive.ubuntu.com/ubuntu',original)
+    updated=re.sub(r'(?m)^([ \t]*)https?://azure\.archive\.ubuntu\.com/ubuntu/?(?=[ \t]|$)',r'\1https://archive.ubuntu.com/ubuntu',original)
     if updated != original:
         mirror.write_text(updated)
         print("Using official Ubuntu archive instead of slow Azure mirror")
