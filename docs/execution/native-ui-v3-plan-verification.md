@@ -1,0 +1,8 @@
+# Native UI V3 planning verification
+
+Planning baseline: 1821d9f47fffa7729badf8465ed875225d442163.
+Frozen packet exact Git blob SHA match: 8/8 (commit 20fb2f01394b726a79b81417cde1e5593c90570d). Seven new plan artifacts matched local blob SHAs before tree creation. Source manifest records byte hashes.
+
+Local structural checks: 48 distinct task cards (4 B00, 36 scenario-owner, 8 consumer-integration); 130 unique scenario owners with exact home Batch; 332 source rows, 228 CHANGE/REUSE + 48 conditional copy owners + 56 PRESERVE; no preserved row in task write scope; 175 numbered trace entries with valid case/task/file references, 12 additional area mappings; 250 scene seeds, 181 consumer-region seeds, 16 target IDs, six compatibility gates. Checked dependency order and required rechecks. These are structural checks on specifications, not evidence that the actual tests or UI pass. Original missing placement JSON remains unavailable; reconstruction uses verified Markdown.
+
+Observed baseline blockers and decisions: classic branch-protection API read 403, rulesets list empty; required check policy unknown. Authenticated runner hardcodes legacy class, requiring bounded B00 QA extension. GitHub new branch-only workflow requires push checkpoint trigger, not default-branch-only manual dispatch. No executable workflow activated, no application tests run, no product code changed, no visual/device evidence or independent reviewer obtained. B00 binds actual fixtures, source/selector/interface details and capability probes after plan approval. All product execution, merge, live rollout pending.

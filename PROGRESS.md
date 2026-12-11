@@ -1,5 +1,10 @@
 # Progress and session handoff
 
+## Native UI V3 — planning checkpoint · 2026-12-11
+
+Owner approved the frozen V3 design for plan publication. Baseline `1821d9f47fffa7729badf8465ed875225d442163`; documentation branch `feat/native-ui-v3-2026-12-11`. Eight frozen files preserved byte-for-byte in `20fb2f01394b726a79b81417cde1e5593c90570d`. New plan, task registry, strict rules and workflow are linked in [V3 progress ledger](docs/execution/native-ui-v2-progress.md). Product code, application tests, G1–G6, CI harness activation, visual/device acceptance and merge all pending. **Next: owner execution-plan approval, then B00-01**. No reset/restart of the original roadmap. The V3 UI-only test-first cadence is recorded in AGENTS and PLANS; older entries below remain historical. Use the dedicated ledger to resume V3.
+
+
 ## I02 / I03 / B01 owner change · 2026-12-11
 
 Built locally on `change/remove-admin-mfa` from `d44194b2`. Web and Android build successfully. The schema replay passed 105 migrations, including `20261211174218_remove_school_authenticator.sql`. An isolated Auth/API smoke verified password-only admin, the removed factor route, wrong-password and guardian rejection, proposal/session binding, successful bank save, and idempotent retry. Three focused Edge scenarios verified Admin access and role switching.
