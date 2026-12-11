@@ -93,3 +93,19 @@ test("public compile cache is restored for ordinary Android build and exact nati
  assert.ok(runner.indexOf('assemble=run("bash"')<runner.indexOf("await providerSetup"));
  assert.match(runner,/QA_NATIVE_PUBLIC_CACHE_HIT==="true"\?\["--offline"\]/);
 });
+
+test("native calendar Back and broadcast use the current focused Android window, not a stale Compose view",()=>{
+ const helper=source.split("private fun awaitFocusedImeHidden(){")[1]?.split("private fun captureProfile")[0];
+ assert.ok(helper);
+ assert.match(helper,/WindowInspector\.getGlobalWindowViews\(\)/);
+ assert.match(helper,/focused\.windowInsetsController\?\.hide/);
+ assert.match(helper,/focused\.rootWindowInsets\?\.isVisible/);
+ const calendar=source.split("@Test fun nativeCalendarDraftExitAndPublicationPersistAcrossRoles(){")[1].split("@Test fun ")[0];
+ const broadcast=source.split("@Test fun nativeAdminContactBroadcastBothCohorts(){")[1].split("@Test fun ")[0];
+ assert.match(calendar,/awaitFocusedImeHidden\(\)\n\s*click\("Zurück"\)/);
+ assert.match(calendar,/awaitFocusedImeHidden\(\)\n\s*phase="system Back draft guard"\n\s*androidx\.test\.espresso\.Espresso\.pressBack\(\)/);
+ assert.match(calendar,/waitForText\("Ungespeicherte Änderungen verwerfen\?"\)/);
+ assert.match(broadcast,/awaitFocusedImeHidden\(\)/);
+ assert.doesNotMatch(calendar,/contentView\.hasWindowFocus/);
+ assert.doesNotMatch(broadcast,/contentView\.hasWindowFocus/);
+});

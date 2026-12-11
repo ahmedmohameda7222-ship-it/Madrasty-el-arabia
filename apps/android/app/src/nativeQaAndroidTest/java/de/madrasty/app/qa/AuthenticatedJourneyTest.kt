@@ -92,6 +92,27 @@ class AuthenticatedJourneyTest {
         compose.waitUntil(30_000){compose.onAllNodesWithText(label,substring=false).fetchSemanticsNodes().isNotEmpty()}
     }
 
+    // Dialogs and localized CompositionLocals can replace the original
+    // Compose root. Resolve the real focused window on every poll instead of
+    // retaining a view captured before the dialog was opened.
+    private fun awaitFocusedImeHidden(){
+        if(android.os.Build.VERSION.SDK_INT<30){
+            androidx.test.espresso.Espresso.closeSoftKeyboard()
+            return
+        }
+        compose.waitUntil(15_000){
+            var ready=false
+            instrumentation.runOnMainSync{
+                val focused=android.view.inspector.WindowInspector.getGlobalWindowViews().firstOrNull{it.hasWindowFocus()}
+                if(focused!=null){
+                    ready=focused.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime())==false
+                    if(!ready)focused.windowInsetsController?.hide(android.view.WindowInsets.Type.ime())
+                }
+            }
+            ready
+        }
+    }
+
     private fun captureProfile(name:String){
         compose.waitForIdle()
         val bitmap=compose.onRoot().captureToImage().asAndroidBitmap()
@@ -996,8 +1017,6 @@ class AuthenticatedJourneyTest {
     @Test fun nativeCalendarDraftExitAndPublicationPersistAcrossRoles(){
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
-        lateinit var contentView:android.view.View
-        lateinit var focusManager:androidx.compose.ui.focus.FocusManager
         val classroom=fixture.getJSONObject("attendance").getString("classId")
         val title="Native QA Elternabend "+classroom.take(8)
         val discarded="Native QA unsaved "+classroom.take(8)
@@ -1030,9 +1049,6 @@ class AuthenticatedJourneyTest {
         var phase="initial composition"
         try{
             compose.setContent {
-                val view=androidx.compose.ui.platform.LocalView.current
-                val focus=androidx.compose.ui.platform.LocalFocusManager.current
-                androidx.compose.runtime.SideEffect{contentView=view;focusManager=focus}
                 InterfaceLanguageProvider("de",{}) {
                     SchoolTheme(darkMode=false) {
                         Surface {
@@ -1055,27 +1071,17 @@ class AuthenticatedJourneyTest {
             waitForText("Titel")
             compose.onAllNodes(hasText("Zurück",substring=false) and hasClickAction()).assertCountEquals(1)
             field("Titel").performScrollTo().performTextInput(discarded)
+            awaitFocusedImeHidden()
             click("Zurück")
             waitForText("Ungespeicherte Änderungen verwerfen?")
             click("Weiter bearbeiten",dialog=true)
             field("Titel").assertTextContains(discarded)
-            // The real Android Back action must use the same guard as the header.
-            // Wait for the dismissed modal's actual window focus to return. Espresso's
-            // closeSoftKeyboard root picker can select the previous dialog root.
+            // The actual Android Back must exercise the same live draft guard.
+            // Ensure the modal is gone and the currently focused window has
+            // completed IME dismissal. Do not retain the pre-dialog root.
             compose.waitUntil(30_000){compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty()}
-            // Clear text focus as a user would before testing system Back; the
-            // Gboard IME may otherwise consume Back even after hide is requested.
-            compose.runOnIdle{focusManager.clearFocus(force=true)}
-            if(android.os.Build.VERSION.SDK_INT>=30){
-                compose.runOnIdle{contentView.windowInsetsController?.hide(android.view.WindowInsets.Type.ime())}
-                compose.waitUntil(30_000){
-                    var ready=false
-                    instrumentation.runOnMainSync{
-                        ready=contentView.hasWindowFocus()&&contentView.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime())==false
-                    }
-                    ready
-                }
-            }else androidx.test.espresso.Espresso.closeSoftKeyboard()
+            phase="wait for focused window and IME"
+            awaitFocusedImeHidden()
             phase="system Back draft guard"
             androidx.test.espresso.Espresso.pressBack()
             waitForText("Ungespeicherte Änderungen verwerfen?")
@@ -1703,8 +1709,6 @@ class AuthenticatedJourneyTest {
         val language=mutableStateOf("de")
         val dark=mutableStateOf(false)
         lateinit var model:IdentityViewModel
-        lateinit var contentView:android.view.View
-        lateinit var focusManager:androidx.compose.ui.focus.FocusManager
         val nav=mutableStateOf(SchoolNavigation().apply{choose(SchoolTab.Messages)})
         instrumentation.runOnMainSync{
             model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
@@ -1730,25 +1734,12 @@ class AuthenticatedJourneyTest {
             val target=hasSetTextAction() and hasText(label,substring=false)
             compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
             compose.onNode(target).performScrollTo().performTextReplacement(value)
-            compose.runOnIdle{focusManager.clearFocus(force=true)}
-            if(android.os.Build.VERSION.SDK_INT>=30){
-                compose.runOnIdle{contentView.windowInsetsController?.hide(android.view.WindowInsets.Type.ime())}
-                compose.waitUntil(15_000){
-                    var ready=false
-                    instrumentation.runOnMainSync{
-                        ready=contentView.hasWindowFocus()&&contentView.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime())==false
-                    }
-                    ready
-                }
-            }else androidx.test.espresso.Espresso.closeSoftKeyboard()
+            awaitFocusedImeHidden()
         }
         fun rows(path:String)=runBlocking(Dispatchers.Main.immediate){array(model.schoolRequest(path))}.let{value->(0 until value.length()).map(value::getJSONObject)}
         val publications=mutableMapOf<String,String>()
         try{
             compose.setContent {
-                val view=androidx.compose.ui.platform.LocalView.current
-                val focus=androidx.compose.ui.platform.LocalFocusManager.current
-                androidx.compose.runtime.SideEffect{contentView=view;focusManager=focus}
                 InterfaceLanguageProvider(language.value,{language.value=it}){
                     SchoolTheme(darkMode=dark.value){Surface{
                         val session=model.session
