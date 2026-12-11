@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { schoolFixtures, totp } from "../fixtures/school";
 import { fixtureApi } from "../support/api";
-import { fixtureEmail, localOrigin } from "../support/target";
+import {fixtureEmail, localOrigin, performanceProduction} from "../support/target";
 
 for (const [principal, persona] of [["guardian-de", "guardian"], ["teacher", "teacher"]] as const) {
   test(`${persona} sees a newly granted Admin role without reloading`, async ({ page }) => {
@@ -104,7 +104,7 @@ test("main admin can choose an existing or new account from the staff workspace"
   try {
     await school.seed();
     const token = await school.bearer("admin", "admin");
-    await context.addCookies([{ name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" }]);
+    await context.addCookies([{ name:performanceProduction?"__Host-madrasty-session":"madrasty-session", value: token, url: localOrigin, httpOnly:true,secure:performanceProduction,sameSite: "Lax" }]);
     await page.goto("/de/school/more/assignments");
     await page.getByRole("button", { name: "Admin hinzufügen", exact: true }).click();
     await expect(page.getByRole("button", { name: "Bestehendes Konto", exact: true })).toBeVisible();
@@ -178,7 +178,7 @@ for (const label of ["Konto löschen", "Konto deaktivieren"]) {
     try {
       await school.seed();
       const token = await school.bearer("admin", "admin");
-      await context.addCookies([{ name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" }]);
+      await context.addCookies([{ name:performanceProduction?"__Host-madrasty-session":"madrasty-session", value: token, url: localOrigin, httpOnly:true,secure:performanceProduction,sameSite: "Lax" }]);
       await page.goto("/de/school/more/assignments");
       const search = page.getByRole("searchbox", { name: "Lehrkraft oder Admin suchen" });
       const selected = page.locator("main ul button[aria-pressed=true]");

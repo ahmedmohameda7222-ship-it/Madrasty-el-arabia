@@ -5,7 +5,7 @@ import { schoolFixtures, type FixtureSchool } from "../fixtures/school";
 import { setUpCalendar } from "../fixtures/calendar";
 import { schoolClock } from "../fixtures/clock";
 import { fixtureApi } from "../support/api";
-import { fixtureEmail, localOrigin } from "../support/target";
+import {fixtureEmail, localOrigin, performanceProduction} from "../support/target";
 
 test("direct chat presents sent and received bubbles and compact actions", async ({page})=>{
   test.setTimeout(120000);
@@ -150,7 +150,7 @@ test("guardian contact picker searches the complete authorized directory without
     const admin=await school.bearer("admin","admin");
     await setUpCalendar(school,admin);
     const guardian=await school.bearer("guardian-de","guardian");
-    await context.addCookies([{name:"madrasty-session",value:guardian,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:guardian,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     await page.setViewportSize({width:320,height:844});
     await page.goto("/de/school/messages");
     await page.getByRole("link",{name:"Neue Nachricht"}).click();
@@ -207,7 +207,7 @@ test("announcement draft survives changing tabs without selecting recipients aut
     await school.seed();
     const admin=await school.bearer("admin","admin");
     await setUpCalendar(school,admin);
-    await context.addCookies([{name:"madrasty-session",value:admin,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:admin,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     await page.setViewportSize({width:390,height:844});
     await page.goto("/de/school/more/broadcasts");
     await expect(page.getByLabel("Zielgruppe")).toHaveValue("");
@@ -231,7 +231,7 @@ test("calendar detail returns to the same month, day and class filter",async({pa
     const title="QA event for calendar return "+randomUUID().slice(0,8);
     const event=(await fixtureApi(school,"/events",{token:admin,persona:"admin",method:"POST",key:randomUUID(),body:{audience:{kind:"class",classId:apple.id},sourceLocale:"de",copy:{de:{title,body:"Test"}},timing:{start:{date:day,time:null},end:null,allDay:true}},status:[200,201]})).payload.data;
     await fixtureApi(school,"/events/"+event.id,{token:admin,persona:"admin",method:"PATCH",key:randomUUID(),body:{action:"publish",revision:event.revision}});
-    await context.addCookies([{name:"madrasty-session",value:guardian,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:guardian,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     await page.setViewportSize({width:390,height:844});
     const params=new URLSearchParams({month:day.slice(0,7),day,classId:apple.id});
     await page.goto("/de/school/messages?section=calendar&"+params);
@@ -284,7 +284,7 @@ test("calendar month stays interactive when summary fails and Today updates both
     const admin=await school.bearer("admin","admin");
     const {apple}=await setUpCalendar(school,admin);
     const token=await school.bearer("guardian-de","guardian");
-    await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     await page.setViewportSize({width:390,height:844});
     await page.goto("/de/school/calendar?classId="+apple.id);
     const grid=page.locator(".school-month-grid");
@@ -346,7 +346,7 @@ test("a touch long press exposes message actions and copies the actual message t
         writeText:async(value:string)=>{document.documentElement.dataset.qaCopied=value;},
       }});
     });
-    await context.addCookies([{name:"madrasty-session",value:guardian,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:guardian,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     await page.setViewportSize({width:390,height:844});
     await page.goto("/de/school/messages?thread="+thread);
     const bubble=page.locator(".comms-message[data-own=true]").filter({hasText:body});
@@ -382,7 +382,7 @@ test("mobile chat composer keeps media actions collapsed until requested",async(
     // This guardian/teacher pair is separate from the preceding chat fixtures.
     const initialMessages=await fixtureApi(school,`/threads/${thread}/messages?limit=30`,{token:guardian,persona:"guardian"});
     expect(initialMessages.payload.data,"empty-state fixture must really be empty").toEqual([]);
-    await context.addCookies([{name:"madrasty-session",value:guardian,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:guardian,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     for(const scenario of [
       {locale:"de",width:390,attach:"Anhang hinzufügen",voice:"Sprachnachricht aufnehmen",send:"Senden",permission:"Erlaube den Zugriff auf das Mikrofon",close:"Schließen",actions:["Foto auswählen","Foto aufnehmen"]},
       {locale:"ar",width:320,attach:"إضافة مرفق",voice:"تسجيل رسالة صوتية",send:"إرسال",permission:"اسمح بالميكروفون",close:"إغلاق",actions:["اختيار صورة","تصوير"]},
@@ -621,7 +621,7 @@ for(const scenario of [
       const admin=await school.bearer("admin","admin");
       await setUpCalendar(school,admin);
       const token=await school.bearer(scenario.actor,scenario.persona);
-      await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+      await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
       await page.setViewportSize({width:scenario.width,height:844});
       const ar=scenario.locale==="ar";
       for(const section of ["chat","feed","calendar"] as const){
@@ -727,7 +727,7 @@ test("unsent chat text survives leaving and returning to the thread in the same 
     const target=contacts.find((c:{displayName:string})=>c.displayName==="يوسف عبد الرحمن محمود").target;
     const thread=(await fixtureApi(school,"/threads",{token:guardian,persona:"guardian",method:"POST",key:randomUUID(),body:{target}})).payload.data.threadId;
     const id=randomUUID();await fixtureApi(school,"/threads/"+thread+"/messages",{token:guardian,persona:"guardian",method:"POST",key:id,status:201,body:{clientMessageId:id,body:"QA previous message"}});
-    await context.addCookies([{name:"madrasty-session",value:guardian,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:guardian,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     await page.setViewportSize({width:390,height:844});await page.goto("/de/school/messages?thread="+thread);
     const body="QA private unsent message";
     await page.locator(".comms-conversation textarea").fill(body);

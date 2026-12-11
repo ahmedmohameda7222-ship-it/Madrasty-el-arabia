@@ -119,7 +119,7 @@ jobs:
     # Trace evidence showed the server disappeared during POSTs and restarted.
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -144,7 +144,19 @@ jobs:
           pnpm install --frozen-lockfile
       - run: pwsh -NoProfile -File qa/start-stack.ps1
       - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      - name: Install local certificate tooling for compiled WebKit acceptance
+        if: ${{ github.head_ref == 'fix/unified-roles-contact-settings' && matrix.browser == 'webkit' }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libnss3-tools
+      - name: Verify all admin and unified roles journeys on compiled WebKit
+        if: ${{ github.head_ref == 'fix/unified-roles-contact-settings' && matrix.browser == 'webkit' }}
+        env:
+          QA_UNIFIED_ROLES_ACCEPTANCE: "1"
+          QA_ACCEPTANCE_BROWSER: ${{ matrix.browser }}
+        run: node qa/performance/run-production.mjs
       - name: Verify admin workflows on a fresh isolated fixture server
+        if: ${{ github.head_ref != 'fix/unified-roles-contact-settings' || matrix.browser != 'webkit' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -174,6 +186,8 @@ jobs:
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/admin-workflows/**/error-context.md
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/unified-roles/**/trace.zip
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/unified-roles/**/error-context.md
+            qa-artifacts/unified-profile/
+            qa-artifacts/ui-after/
           if-no-files-found: warn
   domain-regression:
     runs-on: ubuntu-latest

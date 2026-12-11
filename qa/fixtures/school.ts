@@ -147,7 +147,9 @@ export function schoolFixtures() {
   // Finance acceptance creates durable invoices and child links. Keep those
   // relationships separate from the canonical guardian child-selection fixtures.
   async function seedFinanceGuardians(){
-    if(performanceProduction)throw new Error("Finance guardian provisioning is local-only");
+    // Both the HTTP dev stack and trusted HTTPS production-build harness use
+    // requireFixtureTarget's same loopback Auth/fixture database and namespace.
+    // The latter also requires a verified database CA (above).
     for(const principal of ["guardian-finance-payer","guardian-finance-peer"] as const){
       if((await references())[principal])continue;
       const user=await auth<{id:string}>("/admin/users","POST",{email:fixtureEmail(run,principal),password,email_confirm:true},service,true);
@@ -216,7 +218,8 @@ export function schoolFixtures() {
   // its confirmed secret in the same private ignored synthetic fixture file,
   // rather than attempting a second enrollment from AAL1 later.
   async function rememberLocalMfa(principal:Principal,factor:{id:string;secret:string}){
-    if(performanceProduction)throw new Error("Browser enrollment persistence is local-only");
+    // This only persists an enrolled synthetic factor in the validated local
+    // fixture namespace; no hosted school credentials are read or written.
     assert.ok(principals.includes(principal as typeof principals[number]));
     assert.match(factor.id,/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
     assert.match(factor.secret,/^[A-Z2-7]+$/);

@@ -123,12 +123,17 @@ fun SecurityScreen(model: IdentityViewModel, session: SchoolSession, action:Stri
                 enabled=!model.pending&&current.isNotEmpty()&&next.length in 12..128&&next==repeated&&next!=current,
                 modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.password_change))}
         }
-        if(confirmPasswordChange) AlertDialog(
-            onDismissRequest={confirmPasswordChange=false},
-            text={Text(stringResource(R.string.password_change_notice))},
-            confirmButton={TextButton(onClick={confirmPasswordChange=false;model.changePassword(current,next);current="";next="";repeated=""}){Text(stringResource(R.string.confirm))}},
-            dismissButton={TextButton(onClick={confirmPasswordChange=false}){Text(stringResource(R.string.cancel))}}
-        )
+        if(confirmPasswordChange) {
+            val notice=stringResource(R.string.password_change_notice)
+            val confirmLabel=stringResource(R.string.confirm)
+            val cancelLabel=stringResource(R.string.cancel)
+            AlertDialog(
+                onDismissRequest={confirmPasswordChange=false},
+                text={Text(notice)},
+                confirmButton={TextButton(onClick={confirmPasswordChange=false;model.changePassword(current,next);current="";next="";repeated=""}){Text(confirmLabel)}},
+                dismissButton={TextButton(onClick={confirmPasswordChange=false}){Text(cancelLabel)}}
+            )
+        }
         if (unverified) TextButton(onClick = { model.signOut(false) }, enabled = !model.pending) {
             Text(stringResource(R.string.sign_out))
         }

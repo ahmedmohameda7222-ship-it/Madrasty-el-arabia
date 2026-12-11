@@ -242,8 +242,15 @@ class AuthenticatedJourneyTest {
                     waitForText(if(ar)"بياناتي" else "Meine Daten")
                     click(passLabel)
                     compose.waitUntil(30_000){compose.onAllNodesWithContentDescription(eye).fetchSemanticsNodes().size==3}
-                    compose.onAllNodesWithContentDescription(eye)[1].performScrollTo().performClick()
-                    compose.onNodeWithContentDescription(if(ar)"إخفاء كلمة السر" else "Passwort verbergen").assertIsDisplayed().performClick()
+                    val newEye=compose.onNodeWithTag("password-toggle-${R.string.password_new}")
+                    newEye.performScrollTo().assertIsDisplayed().assertIsEnabled().assertContentDescriptionEquals(eye).performClick()
+                    val hide=if(ar)"إخفاء كلمة السر" else "Passwort verbergen"
+                    compose.waitUntil(30_000){compose.onAllNodesWithContentDescription(hide).fetchSemanticsNodes().size==1}
+                    if(!newEye.isDisplayed())newEye.performScrollTo()
+                    newEye.assertIsDisplayed().assertContentDescriptionEquals(hide).performClick()
+                    newEye.assertContentDescriptionEquals(eye)
+                    compose.onNodeWithTag("password-toggle-${R.string.password_current}").assertContentDescriptionEquals(eye)
+                    compose.onNodeWithTag("password-toggle-${R.string.password_repeat}").assertContentDescriptionEquals(eye)
                     captureProfile(prefix+"-password")
                     reset(lang,mode,WorkspacePage.Account)
                     waitForText(if(ar)"لغة التطبيق" else "App-Sprache")

@@ -2,7 +2,7 @@ import {expect,test} from "@playwright/test";
 import {schoolFixtures} from "../fixtures/school";
 import {setUpCalendar} from "../fixtures/calendar";
 import {fixtureApi} from "../support/api";
-import {localOrigin} from "../support/target";
+import {localOrigin, performanceProduction} from "../support/target";
 
 // Use actual restricted fixture identities, not an intercepted capability response.
 // Inspect the visible menu, execute an authorized journey, and probe denied APIs
@@ -24,7 +24,7 @@ for(const role of roles){
       const {year,apple,ids}=await setUpCalendar(school,admin);
       const token=await school.bearer(role.principal,"admin");
       await context.addCookies([
-        {name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"},
+        {name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},
         {name:"madrasty-ui-locale",value:"de",url:localOrigin,sameSite:"Lax"},
       ]);
       await page.setViewportSize({width:390,height:844});

@@ -1,6 +1,6 @@
 import { expect,test } from "@playwright/test";
 import { schoolFixtures } from "../fixtures/school";
-import { fixtureEmail, localOrigin } from "../support/target";
+import {fixtureEmail, localOrigin, performanceProduction} from "../support/target";
 
 test.use({ hasTouch: true, serviceWorkers: "block" });
 
@@ -9,7 +9,7 @@ test("Kontakt keeps its outer header fixed and a top pull refreshes the inbox on
   try {
     await school.seed();
     const token=await school.bearer("guardian-de","guardian");
-    await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     await page.setViewportSize({width:390,height:844});
     await page.goto("/de/school/messages");
     const header=page.locator(".school-shell > .school-header");
@@ -73,7 +73,7 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
     try {
       await school.seed();
       const token=await school.bearer(principal,persona);
-      await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+      await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
       await page.goto("/de/school/home");
       const header=page.locator(".school-shell > .school-header");
       await header.getByRole("link",{name:"App-Einstellungen"}).click();
@@ -107,7 +107,7 @@ for(const allDevices of [false,true]){
       await page.locator('input[name="password"]').fill(school.password);
       await page.getByRole("button",{name:"Anmelden",exact:true}).click();
       await expect(page).toHaveURL(/\/school\/home$/,{timeout:15000});
-      const token=(await context.cookies(localOrigin)).find(cookie=>cookie.name==="madrasty-session")?.value;
+      const token=(await context.cookies(localOrigin)).find(cookie=>cookie.name===(performanceProduction?"__Host-madrasty-session":"madrasty-session"))?.value;
       expect(token).toBeTruthy();
       await page.goto("/de/account/preferences");
       page.once("dialog", dialog=>dialog.accept());
