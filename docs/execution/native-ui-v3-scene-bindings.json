@@ -99,16 +99,34 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16577914814,
+          "digest": "sha256:bcbc554ff32f10ff560608de438b7dd5b7d1d92166dd6e84b61c09bfb4de9839",
+          "archive_png_count": 16,
+          "archive_integrity": "SHA256_MATCH_ZIP_CRC_OK",
+          "files": [
+            "admin-start/de-320-light-top.png",
+            "admin-start/de-320-light-bottom.png"
+          ],
+          "viewport_verified_from_png": true
+        },
+        "job_id": 150370320180,
+        "legacy_test": {
+          "exit": 0,
+          "expected_count": 1,
+          "passed": 1,
+          "retry": 0
+        },
+        "observations": "Main dashboard populated; lower news/events still loading in captured German frames; not a complete ready-state capture."
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Legacy baseline runtime and PNG verified; exact platform adapter, capabilities, geometry/font-scale, complete state capture, V3 assertions and independent review remain pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING"
     },
     {
       "scene_instance_id": "W-ROOT-home-admin-chromium-de-320-dark",
@@ -195,16 +213,34 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16577914814,
+          "digest": "sha256:bcbc554ff32f10ff560608de438b7dd5b7d1d92166dd6e84b61c09bfb4de9839",
+          "archive_png_count": 16,
+          "archive_integrity": "SHA256_MATCH_ZIP_CRC_OK",
+          "files": [
+            "admin-start/de-320-dark-top.png",
+            "admin-start/de-320-dark-bottom.png"
+          ],
+          "viewport_verified_from_png": true
+        },
+        "job_id": 150370320180,
+        "legacy_test": {
+          "exit": 0,
+          "expected_count": 1,
+          "passed": 1,
+          "retry": 0
+        },
+        "observations": "Main dashboard populated; lower news/events still loading in captured German frames; not a complete ready-state capture."
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Legacy baseline runtime and PNG verified; exact platform adapter, capabilities, geometry/font-scale, complete state capture, V3 assertions and independent review remain pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING"
     },
     {
       "scene_instance_id": "W-ROOT-home-admin-chromium-de-390-light",
@@ -291,16 +327,34 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16577914814,
+          "digest": "sha256:bcbc554ff32f10ff560608de438b7dd5b7d1d92166dd6e84b61c09bfb4de9839",
+          "archive_png_count": 16,
+          "archive_integrity": "SHA256_MATCH_ZIP_CRC_OK",
+          "files": [
+            "admin-start/de-390-light-top.png",
+            "admin-start/de-390-light-bottom.png"
+          ],
+          "viewport_verified_from_png": true
+        },
+        "job_id": 150370320180,
+        "legacy_test": {
+          "exit": 0,
+          "expected_count": 1,
+          "passed": 1,
+          "retry": 0
+        },
+        "observations": "Main dashboard populated; lower news/events still loading in captured German frames; not a complete ready-state capture."
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Legacy baseline runtime and PNG verified; exact platform adapter, capabilities, geometry/font-scale, complete state capture, V3 assertions and independent review remain pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING"
     },
     {
       "scene_instance_id": "W-ROOT-home-admin-chromium-de-390-dark",
@@ -387,16 +441,34 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16577914814,
+          "digest": "sha256:bcbc554ff32f10ff560608de438b7dd5b7d1d92166dd6e84b61c09bfb4de9839",
+          "archive_png_count": 16,
+          "archive_integrity": "SHA256_MATCH_ZIP_CRC_OK",
+          "files": [
+            "admin-start/de-390-dark-top.png",
+            "admin-start/de-390-dark-bottom.png"
+          ],
+          "viewport_verified_from_png": true
+        },
+        "job_id": 150370320180,
+        "legacy_test": {
+          "exit": 0,
+          "expected_count": 1,
+          "passed": 1,
+          "retry": 0
+        },
+        "observations": "Main dashboard populated; lower news/events still loading in captured German frames; not a complete ready-state capture."
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Legacy baseline runtime and PNG verified; exact platform adapter, capabilities, geometry/font-scale, complete state capture, V3 assertions and independent review remain pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING"
     },
     {
       "scene_instance_id": "W-ROOT-home-admin-chromium-ar-320-light",
@@ -483,16 +555,34 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16577914814,
+          "digest": "sha256:bcbc554ff32f10ff560608de438b7dd5b7d1d92166dd6e84b61c09bfb4de9839",
+          "archive_png_count": 16,
+          "archive_integrity": "SHA256_MATCH_ZIP_CRC_OK",
+          "files": [
+            "admin-start/ar-320-light-top.png",
+            "admin-start/ar-320-light-bottom.png"
+          ],
+          "viewport_verified_from_png": true
+        },
+        "job_id": 150370320180,
+        "legacy_test": {
+          "exit": 0,
+          "expected_count": 1,
+          "passed": 1,
+          "retry": 0
+        },
+        "observations": "Populated dashboard and empty updates/events visible; no geometry/font-scale gate."
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Legacy baseline runtime and PNG verified; exact platform adapter, capabilities, geometry/font-scale, complete state capture, V3 assertions and independent review remain pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING"
     },
     {
       "scene_instance_id": "W-ROOT-home-admin-chromium-ar-320-dark",
@@ -579,16 +669,34 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16577914814,
+          "digest": "sha256:bcbc554ff32f10ff560608de438b7dd5b7d1d92166dd6e84b61c09bfb4de9839",
+          "archive_png_count": 16,
+          "archive_integrity": "SHA256_MATCH_ZIP_CRC_OK",
+          "files": [
+            "admin-start/ar-320-dark-top.png",
+            "admin-start/ar-320-dark-bottom.png"
+          ],
+          "viewport_verified_from_png": true
+        },
+        "job_id": 150370320180,
+        "legacy_test": {
+          "exit": 0,
+          "expected_count": 1,
+          "passed": 1,
+          "retry": 0
+        },
+        "observations": "Populated dashboard and empty updates/events visible; no geometry/font-scale gate."
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Legacy baseline runtime and PNG verified; exact platform adapter, capabilities, geometry/font-scale, complete state capture, V3 assertions and independent review remain pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING"
     },
     {
       "scene_instance_id": "W-ROOT-home-admin-chromium-ar-390-light",
@@ -675,16 +783,34 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16577914814,
+          "digest": "sha256:bcbc554ff32f10ff560608de438b7dd5b7d1d92166dd6e84b61c09bfb4de9839",
+          "archive_png_count": 16,
+          "archive_integrity": "SHA256_MATCH_ZIP_CRC_OK",
+          "files": [
+            "admin-start/ar-390-light-top.png",
+            "admin-start/ar-390-light-bottom.png"
+          ],
+          "viewport_verified_from_png": true
+        },
+        "job_id": 150370320180,
+        "legacy_test": {
+          "exit": 0,
+          "expected_count": 1,
+          "passed": 1,
+          "retry": 0
+        },
+        "observations": "Populated dashboard and empty updates/events visible; no geometry/font-scale gate."
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Legacy baseline runtime and PNG verified; exact platform adapter, capabilities, geometry/font-scale, complete state capture, V3 assertions and independent review remain pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING"
     },
     {
       "scene_instance_id": "W-ROOT-home-admin-chromium-ar-390-dark",
@@ -771,16 +897,34 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16577914814,
+          "digest": "sha256:bcbc554ff32f10ff560608de438b7dd5b7d1d92166dd6e84b61c09bfb4de9839",
+          "archive_png_count": 16,
+          "archive_integrity": "SHA256_MATCH_ZIP_CRC_OK",
+          "files": [
+            "admin-start/ar-390-dark-top.png",
+            "admin-start/ar-390-dark-bottom.png"
+          ],
+          "viewport_verified_from_png": true
+        },
+        "job_id": 150370320180,
+        "legacy_test": {
+          "exit": 0,
+          "expected_count": 1,
+          "passed": 1,
+          "retry": 0
+        },
+        "observations": "Populated dashboard and empty updates/events visible; no geometry/font-scale gate."
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Legacy baseline runtime and PNG verified; exact platform adapter, capabilities, geometry/font-scale, complete state capture, V3 assertions and independent review remain pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING"
     },
     {
       "scene_instance_id": "W-ROOT-home-admin-webkit-de-320-light",
@@ -867,16 +1011,34 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16579079581,
+          "digest": "sha256:e2f8d3e19820202923423e45a8e674446d2834216e220ea69c3cfa364e26aa5b",
+          "archive_png_count": 16,
+          "archive_integrity": "SHA256_MATCH_ZIP_CRC_OK",
+          "files": [
+            "admin-start/de-320-light-top.png",
+            "admin-start/de-320-light-bottom.png"
+          ],
+          "viewport_verified_from_png": true
+        },
+        "job_id": 150370320223,
+        "legacy_test": {
+          "exit": 0,
+          "expected_count": 1,
+          "passed": 1,
+          "retry": 0
+        },
+        "observations": "Main dashboard populated; lower news/events still loading in captured German frames; not a complete ready-state capture."
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Legacy baseline runtime and PNG verified; exact platform adapter, capabilities, geometry/font-scale, complete state capture, V3 assertions and independent review remain pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING"
     },
     {
       "scene_instance_id": "W-ROOT-home-admin-webkit-de-320-dark",
@@ -963,16 +1125,34 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16579079581,
+          "digest": "sha256:e2f8d3e19820202923423e45a8e674446d2834216e220ea69c3cfa364e26aa5b",
+          "archive_png_count": 16,
+          "archive_integrity": "SHA256_MATCH_ZIP_CRC_OK",
+          "files": [
+            "admin-start/de-320-dark-top.png",
+            "admin-start/de-320-dark-bottom.png"
+          ],
+          "viewport_verified_from_png": true
+        },
+        "job_id": 150370320223,
+        "legacy_test": {
+          "exit": 0,
+          "expected_count": 1,
+          "passed": 1,
+          "retry": 0
+        },
+        "observations": "Main dashboard populated; lower news/events still loading in captured German frames; not a complete ready-state capture."
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Legacy baseline runtime and PNG verified; exact platform adapter, capabilities, geometry/font-scale, complete state capture, V3 assertions and independent review remain pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING"
     },
     {
       "scene_instance_id": "W-ROOT-home-admin-webkit-de-390-light",
@@ -1059,16 +1239,34 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16579079581,
+          "digest": "sha256:e2f8d3e19820202923423e45a8e674446d2834216e220ea69c3cfa364e26aa5b",
+          "archive_png_count": 16,
+          "archive_integrity": "SHA256_MATCH_ZIP_CRC_OK",
+          "files": [
+            "admin-start/de-390-light-top.png",
+            "admin-start/de-390-light-bottom.png"
+          ],
+          "viewport_verified_from_png": true
+        },
+        "job_id": 150370320223,
+        "legacy_test": {
+          "exit": 0,
+          "expected_count": 1,
+          "passed": 1,
+          "retry": 0
+        },
+        "observations": "Main dashboard populated; lower news/events still loading in captured German frames; not a complete ready-state capture."
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Legacy baseline runtime and PNG verified; exact platform adapter, capabilities, geometry/font-scale, complete state capture, V3 assertions and independent review remain pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING"
     },
     {
       "scene_instance_id": "W-ROOT-home-admin-webkit-de-390-dark",
@@ -1155,16 +1353,34 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16579079581,
+          "digest": "sha256:e2f8d3e19820202923423e45a8e674446d2834216e220ea69c3cfa364e26aa5b",
+          "archive_png_count": 16,
+          "archive_integrity": "SHA256_MATCH_ZIP_CRC_OK",
+          "files": [
+            "admin-start/de-390-dark-top.png",
+            "admin-start/de-390-dark-bottom.png"
+          ],
+          "viewport_verified_from_png": true
+        },
+        "job_id": 150370320223,
+        "legacy_test": {
+          "exit": 0,
+          "expected_count": 1,
+          "passed": 1,
+          "retry": 0
+        },
+        "observations": "Main dashboard populated; lower news/events still loading in captured German frames; not a complete ready-state capture."
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Legacy baseline runtime and PNG verified; exact platform adapter, capabilities, geometry/font-scale, complete state capture, V3 assertions and independent review remain pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING"
     },
     {
       "scene_instance_id": "W-ROOT-home-admin-webkit-ar-320-light",
@@ -1251,16 +1467,34 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16579079581,
+          "digest": "sha256:e2f8d3e19820202923423e45a8e674446d2834216e220ea69c3cfa364e26aa5b",
+          "archive_png_count": 16,
+          "archive_integrity": "SHA256_MATCH_ZIP_CRC_OK",
+          "files": [
+            "admin-start/ar-320-light-top.png",
+            "admin-start/ar-320-light-bottom.png"
+          ],
+          "viewport_verified_from_png": true
+        },
+        "job_id": 150370320223,
+        "legacy_test": {
+          "exit": 0,
+          "expected_count": 1,
+          "passed": 1,
+          "retry": 0
+        },
+        "observations": "Populated dashboard and empty updates/events visible; no geometry/font-scale gate."
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Legacy baseline runtime and PNG verified; exact platform adapter, capabilities, geometry/font-scale, complete state capture, V3 assertions and independent review remain pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING"
     },
     {
       "scene_instance_id": "W-ROOT-home-admin-webkit-ar-320-dark",
@@ -1347,16 +1581,34 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16579079581,
+          "digest": "sha256:e2f8d3e19820202923423e45a8e674446d2834216e220ea69c3cfa364e26aa5b",
+          "archive_png_count": 16,
+          "archive_integrity": "SHA256_MATCH_ZIP_CRC_OK",
+          "files": [
+            "admin-start/ar-320-dark-top.png",
+            "admin-start/ar-320-dark-bottom.png"
+          ],
+          "viewport_verified_from_png": true
+        },
+        "job_id": 150370320223,
+        "legacy_test": {
+          "exit": 0,
+          "expected_count": 1,
+          "passed": 1,
+          "retry": 0
+        },
+        "observations": "Populated dashboard and empty updates/events visible; no geometry/font-scale gate."
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Legacy baseline runtime and PNG verified; exact platform adapter, capabilities, geometry/font-scale, complete state capture, V3 assertions and independent review remain pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING"
     },
     {
       "scene_instance_id": "W-ROOT-home-admin-webkit-ar-390-light",
@@ -1443,16 +1695,34 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16579079581,
+          "digest": "sha256:e2f8d3e19820202923423e45a8e674446d2834216e220ea69c3cfa364e26aa5b",
+          "archive_png_count": 16,
+          "archive_integrity": "SHA256_MATCH_ZIP_CRC_OK",
+          "files": [
+            "admin-start/ar-390-light-top.png",
+            "admin-start/ar-390-light-bottom.png"
+          ],
+          "viewport_verified_from_png": true
+        },
+        "job_id": 150370320223,
+        "legacy_test": {
+          "exit": 0,
+          "expected_count": 1,
+          "passed": 1,
+          "retry": 0
+        },
+        "observations": "Populated dashboard and empty updates/events visible; no geometry/font-scale gate."
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Legacy baseline runtime and PNG verified; exact platform adapter, capabilities, geometry/font-scale, complete state capture, V3 assertions and independent review remain pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING"
     },
     {
       "scene_instance_id": "W-ROOT-home-admin-webkit-ar-390-dark",
@@ -1539,16 +1809,34 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16579079581,
+          "digest": "sha256:e2f8d3e19820202923423e45a8e674446d2834216e220ea69c3cfa364e26aa5b",
+          "archive_png_count": 16,
+          "archive_integrity": "SHA256_MATCH_ZIP_CRC_OK",
+          "files": [
+            "admin-start/ar-390-dark-top.png",
+            "admin-start/ar-390-dark-bottom.png"
+          ],
+          "viewport_verified_from_png": true
+        },
+        "job_id": 150370320223,
+        "legacy_test": {
+          "exit": 0,
+          "expected_count": 1,
+          "passed": 1,
+          "retry": 0
+        },
+        "observations": "Populated dashboard and empty updates/events visible; no geometry/font-scale gate."
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Legacy baseline runtime and PNG verified; exact platform adapter, capabilities, geometry/font-scale, complete state capture, V3 assertions and independent review remain pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING"
     },
     {
       "scene_instance_id": "W-ROOT-attendance-teacher-chromium-de-ready",
@@ -1648,16 +1936,34 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16579968406,
+          "digest": "sha256:f073e9bb3fe08c3b5dd6918de181418af8d88ce17b241691db6e6d5ae5405994",
+          "archive_png_count": 2,
+          "archive_integrity": "SHA256_MATCH_ZIP_CRC_OK",
+          "files": [
+            "parent-teacher-polish/teacher/ios-chromium/de/light/attendance-ready-before.png",
+            "parent-teacher-polish/teacher/ios-chromium/de/light/attendance-open-action-before.png"
+          ],
+          "viewport_verified_from_png": true
+        },
+        "job_id": 150370320367,
+        "legacy_test": {
+          "exit": 0,
+          "expected_count": 1,
+          "passed": 1,
+          "retry": 0
+        },
+        "observations": "Selected class and unstarted sheet open action visible; existing hit-target and layout checks passed."
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Legacy baseline runtime and PNG verified; exact platform adapter, capabilities, geometry/font-scale, complete state capture, V3 assertions and independent review remain pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING"
     },
     {
       "scene_instance_id": "W-ROOT-home-guardian-chromium-de-ready",
@@ -1735,16 +2041,33 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16579024606,
+          "digest": "sha256:4340cab9db179d36433d82a5948a2f49566f733bfc29855eadff2fa7f6c3e60b",
+          "archive_png_count": 3,
+          "archive_integrity": "SHA256_MATCH_ZIP_CRC_OK",
+          "files": [
+            "parent-teacher-polish/guardian/ios-chromium/de/light/home-long-name-before.png"
+          ],
+          "viewport_verified_from_png": true
+        },
+        "job_id": 150370320157,
+        "legacy_test": {
+          "exit": 0,
+          "expected_count": 1,
+          "passed": 1,
+          "retry": 0
+        },
+        "observations": "Long-name hero and authorized child hub; final action capture available; existing route/link checks passed."
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Legacy baseline runtime and PNG verified; exact platform adapter, capabilities, geometry/font-scale, complete state capture, V3 assertions and independent review remain pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING"
     },
     {
       "scene_instance_id": "W-ROOT-children-guardian-chromium-de-selected",
@@ -1841,16 +2164,34 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16579024606,
+          "digest": "sha256:4340cab9db179d36433d82a5948a2f49566f733bfc29855eadff2fa7f6c3e60b",
+          "archive_png_count": 3,
+          "archive_integrity": "SHA256_MATCH_ZIP_CRC_OK",
+          "files": [
+            "parent-teacher-polish/guardian/ios-chromium/de/light/children-selected-before.png",
+            "parent-teacher-polish/guardian/ios-chromium/de/light/children-final-row-before.png"
+          ],
+          "viewport_verified_from_png": true
+        },
+        "job_id": 150370320157,
+        "legacy_test": {
+          "exit": 0,
+          "expected_count": 1,
+          "passed": 1,
+          "retry": 0
+        },
+        "observations": "Long-name hero and authorized child hub; final action capture available; existing route/link checks passed."
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Legacy baseline runtime and PNG verified; exact platform adapter, capabilities, geometry/font-scale, complete state capture, V3 assertions and independent review remain pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING"
     },
     {
       "scene_instance_id": "W-ROOT-attendance-teacher-webkit-de-ready",
@@ -1950,16 +2291,34 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16579882796,
+          "digest": "sha256:2f046b5bf48fc842d5e5c266bc67ac08567bc0010c9dcf510bdf210aade14cca",
+          "archive_png_count": 2,
+          "archive_integrity": "SHA256_MATCH_ZIP_CRC_OK",
+          "files": [
+            "parent-teacher-polish/teacher/ios-webkit/de/light/attendance-ready-before.png",
+            "parent-teacher-polish/teacher/ios-webkit/de/light/attendance-open-action-before.png"
+          ],
+          "viewport_verified_from_png": true
+        },
+        "job_id": 150370320177,
+        "legacy_test": {
+          "exit": 0,
+          "expected_count": 1,
+          "passed": 1,
+          "retry": 0
+        },
+        "observations": "Selected class and unstarted sheet open action visible; existing hit-target and layout checks passed."
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Legacy baseline runtime and PNG verified; exact platform adapter, capabilities, geometry/font-scale, complete state capture, V3 assertions and independent review remain pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING"
     },
     {
       "scene_instance_id": "W-ROOT-home-guardian-webkit-de-ready",
@@ -2037,16 +2396,33 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16579504555,
+          "digest": "sha256:44834ff214e51078bd8e7742721bddfb962f470e6504268c945259b5e8291b68",
+          "archive_png_count": 3,
+          "archive_integrity": "SHA256_MATCH_ZIP_CRC_OK",
+          "files": [
+            "parent-teacher-polish/guardian/ios-webkit/de/light/home-long-name-before.png"
+          ],
+          "viewport_verified_from_png": true
+        },
+        "job_id": 150370320191,
+        "legacy_test": {
+          "exit": 0,
+          "expected_count": 1,
+          "passed": 1,
+          "retry": 0
+        },
+        "observations": "Long-name hero and authorized child hub; final action capture available; existing route/link checks passed."
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Legacy baseline runtime and PNG verified; exact platform adapter, capabilities, geometry/font-scale, complete state capture, V3 assertions and independent review remain pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING"
     },
     {
       "scene_instance_id": "W-ROOT-children-guardian-webkit-de-selected",
@@ -2143,16 +2519,34 @@
       "baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
-        "status": "UNRUN",
-        "artifact": null
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16579504555,
+          "digest": "sha256:44834ff214e51078bd8e7742721bddfb962f470e6504268c945259b5e8291b68",
+          "archive_png_count": 3,
+          "archive_integrity": "SHA256_MATCH_ZIP_CRC_OK",
+          "files": [
+            "parent-teacher-polish/guardian/ios-webkit/de/light/children-selected-before.png",
+            "parent-teacher-polish/guardian/ios-webkit/de/light/children-final-row-before.png"
+          ],
+          "viewport_verified_from_png": true
+        },
+        "job_id": 150370320191,
+        "legacy_test": {
+          "exit": 0,
+          "expected_count": 1,
+          "passed": 1,
+          "retry": 0
+        },
+        "observations": "Long-name hero and authorized child hub; final action capture available; existing route/link checks passed."
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Baseline source binding only; actual runtime, profile/geometry, case-specific assertions, and independent visual review remain pending.",
-      "status": "SOURCE_BOUND_RUNTIME_PENDING"
+      "source_NA_or_blocker_reason": "Legacy baseline runtime and PNG verified; exact platform adapter, capabilities, geometry/font-scale, complete state capture, V3 assertions and independent review remain pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING"
     },
     {
       "scene_instance_id": "A-003-profile-facts-guardian-A-de-light-read",
