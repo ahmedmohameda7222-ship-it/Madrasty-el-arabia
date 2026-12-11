@@ -11,7 +11,11 @@ const scenarios = [
   { actor: "guardian-de", persona: "guardian", locale: "de" },
   { actor: "guardian-ar", persona: "guardian", locale: "ar" },
 ] as const;
-for (const scenario of scenarios) {
+const selectedScenario=process.env.QA_FINANCE_SCENARIO;
+const selectedWidth=process.env.QA_FINANCE_WIDTH;
+if(selectedScenario&&!scenarios.some(s=>s.actor+"-"+s.locale===selectedScenario))throw new Error("Unknown finance scenario: "+selectedScenario);
+if(selectedWidth&&!["320","390","430","1280"].includes(selectedWidth))throw new Error("Unknown finance width: "+selectedWidth);
+for (const scenario of scenarios.filter(s=>!selectedScenario||s.actor+"-"+s.locale===selectedScenario)) {
   test.describe("finance locale "+scenario.actor+" "+scenario.locale,()=>{
   test.use({locale:scenario.locale==="ar"?"ar-EG":"de-DE"});
   test("Finance mobile screenshot matrix " + scenario.actor + " " + scenario.locale, async ({context,browserName}) => {
@@ -22,7 +26,7 @@ for (const scenario of scenarios) {
       const token = await school.bearer(scenario.actor, scenario.persona);
       // This dedicated WebKit job starts with a new disposable school, unlike
       // the shared Chromium suite. Cashbook needs a configured school currency.
-      if(browserName==="webkit"&&scenario.persona==="admin"){
+      if((browserName==="webkit"||selectedScenario)&&scenario.persona==="admin"){
         await setUpCalendar(school,token);
         await fixtureApi(school,"/finance/cashbook",{token,persona:"admin"});
       }
@@ -32,7 +36,7 @@ for (const scenario of scenarios) {
         ? ["finance-reports","invoices","receipts","receipts?view=cashbook","record-payment?advanced=1","issue-invoices","fee-settings"]
         : ["finance-reports","invoices"];
       for (const route of routes) {
-        for (const [width,theme] of [[390,"light"],[320,"dark"],[430,"light"],[1280,"light"]] as const) {
+        for (const [width,theme] of ([[390,"light"],[320,"dark"],[430,"light"],[1280,"light"]] as const).filter(([w])=>!selectedWidth||String(w)===selectedWidth)) {
           const page=await context.newPage();
           try {
           await page.setViewportSize({width,height:844});

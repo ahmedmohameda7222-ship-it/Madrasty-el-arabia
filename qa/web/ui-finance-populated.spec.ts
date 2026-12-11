@@ -9,7 +9,7 @@ import { localOrigin } from "../support/target";
 import { invoiceDetail, invoicePreview, invoiceBatch } from "../../packages/contracts/src/finance/invoices";
 import { receiptDetail, receiptMutation } from "../../packages/contracts/src/finance/receipts";
 
-// Run only AFTER the shared UI suite; all writes are to the disposable QA school.
+// Every shard seeds its own disposable QA school; no shared fixture state is required.
 async function seedFinance(school: FixtureSchool) {
   await school.seed();
   const admin = await school.bearer("admin","admin");
@@ -88,7 +88,11 @@ test("populated finance: actual synthetic invoices, receipts, balance, PDF links
       {actor:"guardian-de",persona:"guardian",locale:"de",record:"A"},
       {actor:"guardian-ar",persona:"guardian",locale:"ar",record:"B"},
     ] as const;
-    for(const s of scenarios){
+    const selectedScenario=process.env.QA_FINANCE_SCENARIO;
+    const selectedWidth=process.env.QA_FINANCE_WIDTH;
+    if(selectedScenario&&!scenarios.some(s=>s.actor+"-"+s.locale===selectedScenario))throw new Error("Unknown finance scenario: "+selectedScenario);
+    if(selectedWidth&&!["320","390","430","1280"].includes(selectedWidth))throw new Error("Unknown finance width: "+selectedWidth);
+    for(const s of scenarios.filter(s=>!selectedScenario||s.actor+"-"+s.locale===selectedScenario)){
       const token=await school.bearer(s.actor,s.persona);
       const context=await browser.newContext({...(browser.browserType().name()==="webkit"?devices["iPhone 13"]:{}),baseURL:localOrigin,locale:s.locale==="ar"?"ar-EG":"de-DE"});
       try{
@@ -135,7 +139,7 @@ test("populated finance: actual synthetic invoices, receipts, balance, PDF links
           }
         }
         const root="/"+s.locale+"/school/more/";
-        for(const [width,theme] of [[320,"dark"],[390,"light"],[430,"light"],[1280,"light"]] as const){
+        for(const [width,theme] of ([[320,"dark"],[390,"light"],[430,"light"],[1280,"light"]] as const).filter(([w])=>!selectedWidth||String(w)===selectedWidth)){
           await page.setViewportSize({width,height:844});
           await page.emulateMedia({colorScheme:theme,reducedMotion:"reduce"});
           const prefix="finance-populated-"+s.actor+"-"+s.locale+"-"+width+"-"+theme+"-";
