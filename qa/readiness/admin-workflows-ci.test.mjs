@@ -154,7 +154,7 @@ test("browser phases retain all original cases and isolate each test runner",()=
  assert.equal(job["timeout-minutes"],5);
  assert.equal(job.strategy["fail-fast"],false);
  const phase=job.strategy.matrix.phase;
- for(const name of ["api","perf-admin","perf-teacher","perf-guardian","ui-sign-in-errors.spec.ts","ui-navigation-probe.spec.ts","ui-navigation-pending.spec.ts","ui-work-queues-ready.spec.ts","ui-more-back.spec.ts","ui-admin-oversight.spec.ts","role-pages.spec.ts","admin-mfa.spec.ts","attendance-offline.spec.ts","ui-guardian-learning-polish.spec.ts","ui-parent-teacher-polish.spec.ts","teacher-academic-roster","teacher-academic-picker","teacher-academic-offering","teacher-academic-exam","teacher-academic-editors","ui-teacher-attendance-polish.spec.ts","ui-guardian-children.spec.ts","ui-guardian-native-home.spec.ts","ui-academic-empty.spec.ts","ui-notification-reliability.spec.ts"])assert.ok(phase.includes('"'+name+'"'),name);
+ for(const name of ["api","perf-admin","perf-teacher","perf-guardian","ui-sign-in-errors.spec.ts","ui-navigation-probe.spec.ts","ui-navigation-pending.spec.ts","ui-work-queues-ready.spec.ts","ui-more-back.spec.ts","ui-admin-oversight.spec.ts","role-signin","role-desktop","role-first-run","role-install","role-switch","role-promoted","admin-mfa.spec.ts","attendance-offline.spec.ts","ui-guardian-learning-polish.spec.ts","ui-parent-teacher-polish.spec.ts","teacher-academic-roster","teacher-academic-picker","teacher-academic-offering","teacher-academic-exam","teacher-academic-editors","ui-teacher-attendance-polish.spec.ts","ui-guardian-children.spec.ts","ui-guardian-native-home.spec.ts","ui-academic-empty.spec.ts","ui-notification-reliability.spec.ts"])assert.ok(phase.includes('"'+name+'"'),name);
  assert.deepEqual(job.strategy.matrix.exclude,[
    {browser:"webkit",phase:"admin-mfa.spec.ts"},
    {browser:"webkit",phase:"attendance-offline.spec.ts"}
@@ -219,4 +219,21 @@ test("all browser runners pin the supported LTS rather than a moving image",()=>
    if(j.steps?.some(s=>s.run?.includes("playwright install")))assert.equal(j["runs-on"],"ubuntu-24.04",path+":"+name);
   }
  }
+});
+
+ test("role page shards select every original scenario exactly once",()=>{
+ const j=performance.jobs["performance-integration"];
+ const script=j.steps.find(s=>s.name==="Measure protected APIs and mobile navigation").run;
+ const source=readFileSync("qa/web/role-pages.spec.ts","utf8");
+ const titles=[...source.matchAll(/^test\("([^"]+)",/gm)].map(m=>m[1]);
+ for(const row of source.matchAll(/\{ locale: "(ar|de)", dir: "(?:rtl|ltr)", width: (\d+), principal: "([^"]+)"/g))titles.push(row[1]+" "+row[2]+"px "+row[3]+" can sign in and reach the correct school home");
+ for(const locale of ["ar","de"])titles.push(locale+" isolated install page exposes standalone metadata and does not advertise an unconfigured APK");
+ const cases=[...script.matchAll(/^\s+(role-[\w-]+)\) pattern="([^"]+)" ;;/gm)];
+ assert.equal(titles.length,9);
+ assert.equal(cases.length,6);
+ assert.equal(new Set(cases.map(m=>m[1])).size,cases.length);
+ for(const title of titles)assert.equal(cases.filter(m=>new RegExp(m[2]).test(title)).length,1,title);
+ for(const m of cases){assert.ok(titles.some(title=>new RegExp(m[2]).test(title)));assert.ok(j.strategy.matrix.phase.includes('"'+m[1]+'"'));}
+ assert.ok(!j.strategy.matrix.phase.includes('"role-pages.spec.ts"'));
+ assert.ok(script.includes('role-pages.spec.ts --grep "$pattern"'));
 });

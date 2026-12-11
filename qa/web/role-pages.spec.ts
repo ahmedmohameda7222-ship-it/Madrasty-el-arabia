@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { schoolFixtures } from "../fixtures/school";
+import { setUpCalendar } from "../fixtures/calendar";
 import { randomUUID } from "node:crypto";
 import { fixtureApi } from "../support/api";
 import { fixtureEmail, localOrigin } from "../support/target";
@@ -41,6 +42,8 @@ test("the desktop administrator can reach calendar and finances from the adminis
   try {
     await school.seed();
     const token = await school.bearer("admin", "admin");
+    // The family invoice list requires a configured billing school month.
+    await setUpCalendar(school,token);
     await context.addCookies([{ name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" }]);
     await page.setViewportSize({width:1280,height:820});
     // Keep Next scripts paused to verify that the server-rendered links are visible.

@@ -144,7 +144,7 @@ for(const section of academicSections.filter(section=>!selectedSection||section=
       await dateContext(page,"من تاريخ",dateLabel("ar-EG"),clock.day);
       await dateContext(page,"إلى تاريخ",dateLabel("ar-EG"),clock.day);
       await selectedLabelFits(page,".attendance-period-row:not(.attendance-status-row)");
-      await expect(page.locator(".attendance-ring strong")).toHaveText(new Intl.NumberFormat("ar",{style:"percent"}).format(1),{timeout:30000});
+      await expect(page.locator(".attendance-ring strong")).toHaveText(await page.evaluate(()=>new Intl.NumberFormat("ar",{style:"percent"}).format(1)),{timeout:30000});
       await expect(page.locator(".school-nav [aria-current=page]")).toHaveAttribute("href",/\/school\/children(?:\?|$)/);
       await narrow(page);
       await page.screenshot({path:info.outputPath("attendance-ar-dark-320.png"),animations:"disabled"});
@@ -313,8 +313,11 @@ for(const locale of (["de","ar"] as const).filter(locale=>!selectedLocale||local
         await expect(active.locator(".assessment-child-scope")).toHaveCount(0);
         await expect(active.locator(".reference-assessment-section").filter({has:item}).locator("h2")).toContainText(locale==="de"?activity!.subjectNameDe:activity!.subjectNameAr);
         await expect(item).toContainText(date(activity!.date));
-        const score=new Intl.NumberFormat(locale,{maximumFractionDigits:4});
-        await expect(item.locator(".reference-assessment-score")).toHaveText(score.format(0)+" / "+score.format(activity!.maxScore));
+        const expectedScore=await active.evaluate(({locale,max})=>{
+          const score=new Intl.NumberFormat(locale,{maximumFractionDigits:4});
+          return score.format(0)+" / "+score.format(max);
+        },{locale,max:activity!.maxScore});
+        await expect(item.locator(".reference-assessment-score")).toHaveText(expectedScore);
         await expect(active.locator(".school-nav [aria-current=page]")).toHaveCount(1);
         expect(await active.locator(".school-content").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
         await active.screenshot({path:info.outputPath("activities-"+locale+"-dark-320.png"),animations:"disabled"});

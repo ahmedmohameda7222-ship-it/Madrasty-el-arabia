@@ -48,7 +48,7 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        phase: ${{ fromJSON(format('["api","perf-admin","perf-teacher","perf-guardian","ui-sign-in-errors.spec.ts","ui-navigation-probe.spec.ts","ui-navigation-pending.spec.ts","ui-work-queues-ready.spec.ts","ui-more-back.spec.ts","ui-admin-oversight.spec.ts","role-pages.spec.ts","admin-mfa.spec.ts","attendance-offline.spec.ts"{0}{1}]', (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'ci/five-minute-test-shards')) && ',"ui-guardian-learning-polish.spec.ts","ui-parent-teacher-polish.spec.ts","teacher-academic-roster","teacher-academic-picker","teacher-academic-offering","teacher-academic-exam","teacher-academic-editors","ui-teacher-attendance-polish.spec.ts","ui-guardian-children.spec.ts","ui-guardian-native-home.spec.ts","ui-academic-empty.spec.ts"' || '', (github.event_name == 'pull_request' && (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'ci/five-minute-test-shards')))) && ',"ui-notification-reliability.spec.ts"' || '')) }}
+        phase: ${{ fromJSON(format('["api","perf-admin","perf-teacher","perf-guardian","ui-sign-in-errors.spec.ts","ui-navigation-probe.spec.ts","ui-navigation-pending.spec.ts","ui-work-queues-ready.spec.ts","ui-more-back.spec.ts","ui-admin-oversight.spec.ts","role-signin","role-desktop","role-first-run","role-install","role-switch","role-promoted","admin-mfa.spec.ts","attendance-offline.spec.ts"{0}{1}]', (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'ci/five-minute-test-shards')) && ',"ui-guardian-learning-polish.spec.ts","ui-parent-teacher-polish.spec.ts","teacher-academic-roster","teacher-academic-picker","teacher-academic-offering","teacher-academic-exam","teacher-academic-editors","ui-teacher-attendance-polish.spec.ts","ui-guardian-children.spec.ts","ui-guardian-native-home.spec.ts","ui-academic-empty.spec.ts"' || '', (github.event_name == 'pull_request' && (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'ci/five-minute-test-shards')))) && ',"ui-notification-reliability.spec.ts"' || '')) }}
         exclude:
           - browser: webkit
             phase: admin-mfa.spec.ts
@@ -94,6 +94,18 @@ jobs:
               ;;
             perf-admin|perf-teacher|perf-guardian)
               pnpm qa:web --project="$QA_BROWSER_PROJECT" --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/$QA_BROWSER_PHASE" ui-performance.spec.ts --grep "record mobile navigation timings: ${QA_BROWSER_PHASE#perf-}$"
+              ;;
+            role-*)
+              case "$QA_BROWSER_PHASE" in
+                role-signin) pattern="can sign in and reach the correct school home$" ;;
+                role-desktop) pattern="the desktop administrator can reach calendar and finances from the administration navigation$" ;;
+                role-first-run) pattern="first-run administration exposes school setup and keeps the route while switching language$" ;;
+                role-install) pattern="isolated install page exposes standalone metadata and does not advertise an unconfigured APK$" ;;
+                role-switch) pattern="role switch cancellation preserves the current session; confirmation switches to the authorized role$" ;;
+                role-promoted) pattern="promoted teacher uses five tabs and returns to the teaching tools$" ;;
+                *) exit 1 ;;
+              esac
+              pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/$QA_BROWSER_PHASE" role-pages.spec.ts --grep "$pattern"
               ;;
             teacher-academic-*)
               case "$QA_BROWSER_PHASE" in

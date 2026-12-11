@@ -241,8 +241,11 @@ test("Teacher exam editing and reviewed publication remain separate from Parent 
       await expect(familyPage.locator("html")).toHaveAttribute("dir","rtl");
       const result=familyPage.getByRole("heading",{name:"النتيجة المنشورة",exact:true});
       await captureAcademicState(familyPage,browserName,"guardian","ar","dark","exam-published-result",result);
-      const points=new Intl.NumberFormat("ar");
-      await expect(familyPage.locator(".guardian-academic-detail")).toContainText(`${points.format(0)} / ${points.format(25)}`);
+      const expectedPoints=await familyPage.evaluate(()=>{
+        const points=new Intl.NumberFormat("ar");
+        return `${points.format(0)} / ${points.format(25)}`;
+      });
+      await expect(familyPage.locator(".guardian-academic-detail")).toContainText(expectedPoints);
       await expect(familyPage.getByRole("heading",{name:updatedTitle,exact:true})).toBeVisible();
     }finally{await familyPage.close();}
   }finally{await school.close();}

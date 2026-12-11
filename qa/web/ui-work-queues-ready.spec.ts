@@ -40,7 +40,7 @@ test("configured administrator sees scoped queue counts and opens every authoriz
       const link=main.locator(`a.group-row[href="${url}"]`);
       if(row.count===0&&!await link.isVisible()) await main.locator(".admin-start-zero summary").click();
       await expect(link).toBeVisible();
-      await expect(link.locator("output")).toHaveText(new Intl.NumberFormat("ar").format(row.count));
+      await expect(link.locator("output")).toHaveText(await page.evaluate(count=>new Intl.NumberFormat("ar").format(count),row.count));
       const detail=await fixtureApi(school,`/school/work-queues/${row.key}?asOf=${row.filters.asOf}&limit=25`,{
         token,persona:"admin"
       });
