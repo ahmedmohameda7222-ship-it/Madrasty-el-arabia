@@ -187,6 +187,38 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
    await school.seed();
    const token=await school.bearer(principal,persona);
    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+   // B00 identity matrix navigation diagnostics: no account data or query
+   // values in logs. The direct-entry matrix is not a cold-navigation test.
+   const navigationTrace:string[]=[];
+   const stamp=(event:string)=>{if(navigationTrace.length<200)navigationTrace.push(event);};
+   page.on("framenavigated",frame=>{if(frame===page.mainFrame())stamp("frame "+new URL(frame.url()).pathname);});
+   page.on("requestfailed",request=>{if(request.isNavigationRequest())stamp("navigation failed "+new URL(request.url()).pathname+" "+(request.failure()?.errorText??"unknown"));});
+   page.on("console",message=>{if(/Fast Refresh.*full reload/i.test(message.text()))stamp("dev Fast Refresh full reload");});
+   page.on("websocket",socket=>{
+    if(!socket.url().includes("hmr"))return;
+    socket.on("framereceived",({payload})=>{try{
+     const message=JSON.parse(typeof payload==="string"?payload:payload.toString());
+     const event=message.action??message.type;
+     if(["building","built","sync","reloadPage","serverComponentChanges","serverOnlyChanges","clientChanges"].includes(event))stamp("HMR "+event);
+    }catch{}});
+   });
+   // Follow the existing guardian direct-entry pattern: compile the actual
+   // authenticated document/API routes before a live document can receive HMR.
+   // Production remains cold. Do not retry failed goto or weaken assertions.
+   if(!performanceProduction){
+    const paths=["/api/v1/account/profile",...["de","ar"].flatMap(locale=>[
+     "/"+locale+"/account/profile",
+     ...(persona==="guardian"?["/"+locale+"/account/preferences","/api/v1/account/preferences?locale="+locale]:[]),
+     "/"+locale+"/account/security?action=email",
+     "/"+locale+"/account/security?action=password"
+    ])];
+    for(const path of paths){
+     const warm=await context.request.get(localOrigin+path,{maxRedirects:0});
+     try{expect(warm.status(),"authorized dev compilation "+path).toBe(200);}
+     finally{await warm.dispose();}
+    }
+   }
+   try{
    const directory="qa-artifacts/unified-profile/"+browserName+"/"+persona;
    mkdirSync(directory,{recursive:true});
    for(const width of [320,390,1280])for(const locale of ["de","ar"] as const)for(const mode of ["light","dark"] as const){
@@ -234,6 +266,7 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
      }
     }
    }
+   }catch(error){console.error("B00 identity matrix navigation trace:",navigationTrace.join(" | "));throw error;}
   }finally{await school.close()}
  });
 }

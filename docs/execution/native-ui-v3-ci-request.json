@@ -1,7 +1,7 @@
 {
-  "request_id": "B00-native-motion-probe-01",
+  "request_id": "B00-web-identity-repair-01",
   "batch": "B00",
   "mode": "phase",
   "case_ids": [],
-  "fixture_manifest_revision": "B00-native-motion-fixture-01"
+  "fixture_manifest_revision": "B00-web-identity-fixture-01"
 }

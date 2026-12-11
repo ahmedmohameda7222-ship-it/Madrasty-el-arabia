@@ -50,7 +50,8 @@ jobs:
           const baseline=request.request_id==="B00-existing-baseline-01";
           const native=baseline||request.request_id==="B00-native-cache-probe-01"||request.request_id==="B00-native-admin-ime-01";
           const compatibility=request.request_id==="B00-web-compatibility-01";
-          const identity=request.request_id==="B00-web-identity-baseline-01";
+          const identityRepair=request.request_id==="B00-web-identity-repair-01";
+          const identity=request.request_id==="B00-web-identity-baseline-01"||identityRepair;
           const motion=request.request_id==="B00-native-motion-probe-01";
           if(motion){
             assert.equal(request.fixture_manifest_revision,"B00-native-motion-fixture-01");
@@ -65,7 +66,7 @@ jobs:
             assert.match(request.request_id,/^B00-harness-bootstrap-[0-9]+$/);
             assert.equal(request.fixture_manifest_revision,"B00-harness-only");
           }
-          appendFileSync(process.env.GITHUB_OUTPUT,"baseline="+baseline+"\nnative="+native+"\ncompatibility="+compatibility+"\nidentity="+identity+"\nmotion="+motion+"\nweb_roles="+JSON.stringify(identity?["identity-admin","identity-teacher","identity-guardian","identity-login"]:["admin","teacher","guardian"])+"\n");
+          appendFileSync(process.env.GITHUB_OUTPUT,"baseline="+baseline+"\nnative="+native+"\ncompatibility="+compatibility+"\nidentity="+identity+"\nmotion="+motion+"\nweb_roles="+JSON.stringify(identityRepair?["identity-admin","identity-teacher","identity-guardian"]:identity?["identity-admin","identity-teacher","identity-guardian","identity-login"]:["admin","teacher","guardian"])+"\n");
           console.log("B00 "+(baseline?"existing baseline capture":native?"native cache hypothesis probe":compatibility?"web compatibility probe":identity?"identity baseline capture":motion?"isolated G3 native API spike":"protocol-only bootstrap")+" on "+process.env.EXPECTED_SHA+"; no V3 acceptance or phase credit");
           JS
       - name: Run exact V3 runner protocol tests
