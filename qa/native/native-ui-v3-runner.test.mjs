@@ -168,7 +168,7 @@ test("B00 workflow binds exact requests to fixtures, job outputs and persona mat
       return;
     }
     assert.equal(result.status,0,id+" "+result.stderr);
-    const expected=["baseline","native","compatibility","identity","motion","roster"].map(k=>k+"="+flags.includes(k));
+    const expected=["baseline","native","compatibility","identity","motion","back","roster"].map(k=>k+"="+flags.includes(k));
     assert.deepEqual(readFileSync(output,"utf8").trimEnd().split(/\r?\n/).sort(),
       [...expected,"web_roles="+JSON.stringify(expectedRoles)].sort(),id);
   }
@@ -181,6 +181,9 @@ test("B00 workflow binds exact requests to fixtures, job outputs and persona mat
     check("web-identity-repair-"+suffix,identity,["identity"],repair);
     check("native-motion-probe-"+suffix,motion,["motion"]);
   }
+  check("native-back-probe-01","native-back-fixture-01",["back"]);
+  check("native-back-probe-01",motion);
+  check("native-motion-probe-02","native-back-fixture-01");
   check("harness-bootstrap-01","harness-only",[]);
   check("web-roster-probe-01",small,["compatibility"]);
   check("web-large-roster-01",large,["roster"]);
