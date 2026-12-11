@@ -191,10 +191,11 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
    // values in logs. The direct-entry matrix is not a cold-navigation test.
    const navigationTrace:string[]=[];
    const stamp=(event:string)=>{if(navigationTrace.length<200)navigationTrace.push(event);};
-   page.on("framenavigated",frame=>{if(frame===page.mainFrame())stamp("frame "+new URL(frame.url()).pathname);});
-   page.on("requestfailed",request=>{if(request.isNavigationRequest())stamp("navigation failed "+new URL(request.url()).pathname+" "+(request.failure()?.errorText??"unknown"));});
-   page.on("console",message=>{if(/Fast Refresh.*full reload/i.test(message.text()))stamp("dev Fast Refresh full reload");});
-   page.on("websocket",socket=>{
+   const attachTrace=(documentPage:typeof page)=>{
+   documentPage.on("framenavigated",frame=>{if(frame===documentPage.mainFrame())stamp("frame "+new URL(frame.url()).pathname);});
+   documentPage.on("requestfailed",request=>{if(request.isNavigationRequest())stamp("navigation failed "+new URL(request.url()).pathname+" "+(request.failure()?.errorText??"unknown"));});
+   documentPage.on("console",message=>{if(/Fast Refresh.*full reload/i.test(message.text()))stamp("dev Fast Refresh full reload");});
+   documentPage.on("websocket",socket=>{
     if(!socket.url().includes("hmr"))return;
     socket.on("framereceived",({payload})=>{try{
      const message=JSON.parse(typeof payload==="string"?payload:payload.toString());
@@ -202,6 +203,20 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
      if(["building","built","sync","reloadPage","serverComponentChanges","serverOnlyChanges","clientChanges"].includes(event))stamp("HMR "+event);
     }catch{}});
    });
+   };
+   // A previous document receiving a dev HMR reload cannot interrupt a
+   // direct-entry capture in a different page. Keep the same authenticated
+   // context and actual profile edit/cancel sequence, not a navigation retry.
+   async function openDocument(path:string,width:number,mode:"light"|"dark"){
+    await page.close();
+    page=await context.newPage();
+    attachTrace(page);
+    await page.setViewportSize({width,height:width===1280?900:844});
+    await page.emulateMedia({colorScheme:mode});
+    const response=await page.goto(path);
+    expect(response?.status()).toBe(200);
+    await expect.poll(()=>new URL(page.url()).pathname).toBe(new URL(path,localOrigin).pathname);
+   }
    // Follow the existing guardian direct-entry pattern: compile the actual
    // authenticated document/API routes before a live document can receive HMR.
    // Production remains cold. Do not retry failed goto or weaken assertions.
@@ -222,9 +237,7 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
    const directory="qa-artifacts/unified-profile/"+browserName+"/"+persona;
    mkdirSync(directory,{recursive:true});
    for(const width of [320,390,1280])for(const locale of ["de","ar"] as const)for(const mode of ["light","dark"] as const){
-    await page.emulateMedia({colorScheme:mode});
-    await page.setViewportSize({width,height:width===1280?900:844});
-    await page.goto("/"+locale+"/account/profile");
+    await openDocument("/"+locale+"/account/profile",width,mode);
     const profile=page.locator(".account-profile");
     await expect(profile.getByRole("heading",{name:locale==="de"?"Profil":"الملف الشخصي",exact:true})).toBeVisible();
     await expect(profile.getByText(/@madrasty\.invalid/)).toBeVisible();
@@ -243,13 +256,14 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
     if(persona==="guardian"){
      const child=profile.locator(".profile-child-row").first();
      if(await child.count()){await child.click();await page.screenshot({path:prefix+"-child.png",animations:"disabled"});}
-     await page.goto("/"+locale+"/account/preferences");
+     await openDocument("/"+locale+"/account/preferences",width,mode);
      await expect(page.locator(".reference-preferences")).toBeVisible();
      await page.screenshot({path:prefix+"-settings.png",animations:"disabled"});
     }
     for(const action of ["email","password"]){
 
-     await page.goto("/"+locale+"/account/security?action="+action);
+     await openDocument("/"+locale+"/account/security?action="+action,width,mode);
+     expect(new URL(page.url()).searchParams.get("action")).toBe(action);
      const fields=page.locator('input[type="password"]');
      await expect(fields).toHaveCount(action==="email"?1:3);
      await fields.first().scrollIntoViewIfNeeded();
@@ -266,7 +280,7 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
      }
     }
    }
-   }catch(error){console.error("B00 identity matrix navigation trace:",navigationTrace.join(" | "));throw error;}
+   }catch(error){console.error("B00 identity matrix navigation trace:",navigationTrace.join(" | "));throw error;}finally{await page.close();}
   }finally{await school.close()}
  });
 }

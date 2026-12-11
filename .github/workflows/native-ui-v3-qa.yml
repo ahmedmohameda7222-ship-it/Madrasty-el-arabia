@@ -50,7 +50,7 @@ jobs:
           const baseline=request.request_id==="B00-existing-baseline-01";
           const native=baseline||request.request_id==="B00-native-cache-probe-01"||request.request_id==="B00-native-admin-ime-01";
           const compatibility=request.request_id==="B00-web-compatibility-01";
-          const identityRepair=request.request_id==="B00-web-identity-repair-01";
+          const identityRepair=["B00-web-identity-repair-01","B00-web-identity-repair-02"].includes(request.request_id);
           const identity=request.request_id==="B00-web-identity-baseline-01"||identityRepair;
           const motion=request.request_id==="B00-native-motion-probe-01";
           if(motion){
