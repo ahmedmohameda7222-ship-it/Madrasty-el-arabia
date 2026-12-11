@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync,mkdirSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {productionSlices,mergeNavigation,journeys,standardProductionSlices} from './production-shards.mjs';
+import {productionSlices,mergeNavigation,journeys,standardProductionSlices,verifyApiSamples} from './production-shards.mjs';
 import {assessJourneyReport} from './acceptance-budget.mjs';
 const [root,baselineSha,candidateSha]=process.argv.slice(2);
 assert.ok(root&&/^[a-f0-9]{40}$/.test(baselineSha)&&/^[a-f0-9]{40}$/.test(candidateSha),'Expected exact baseline and candidate SHAs');
@@ -19,7 +19,13 @@ for(const revision of ['baseline','candidate']){
   const marker=read(dir,'production-slice.json');
   assert.deepEqual(marker,{slice,revision,head:revision==='baseline'?baselineSha:candidateSha,harnessSha:candidateSha},name);
   const [kind,browser,part,role,batch]=slice.split('-');
-  if(kind==='nav'){
+  if(kind==='api'){
+   const report=read(dir,'api-samples.json');
+   assert.equal(report.head,marker.head);assert.equal(report.harnessSha,marker.harnessSha);
+   const result=verifyApiSamples(report,browser,strict);
+   if(revision==='candidate')assert.ok(result.pass,name+' failed original API budgets');
+   console.log('API ACCEPTANCE',JSON.stringify({name,...result}));
+  }else if(kind==='nav'){
    const report=read(dir,'navigation-'+role+'-'+browser+'-'+part+'.json');
    assert.equal(report.head,marker.head);assert.equal(report.harnessSha,marker.harnessSha);
    assert.equal(report.network,part);assert.equal(report.scenario.persona,role);
@@ -27,14 +33,10 @@ for(const revision of ['baseline','candidate']){
    const key=revision+'/'+browser+'/'+part+'/'+role;
    const group=grouped.get(key)??[];group.push(report);grouped.set(key,group);
   }else if(kind==='standard'&&part==='nav'){
-   for(const persona of ['admin','teacher','guardian']){
-    const report=read(dir,'navigation-'+persona+'-'+browser+'-'+role+'.json');
-    assert.equal(report.head,marker.head);
-    assert.equal(report.harnessSha,marker.harnessSha);
-    assert.equal(report.network,role);
-    assert.equal(report.scenario.persona,persona);
-    assert.deepEqual(report.errors,[]);
-   }
+   const report=read(dir,'navigation-'+batch+'-'+browser+'-'+role+'.json');
+   assert.equal(report.head,marker.head);assert.equal(report.harnessSha,marker.harnessSha);
+   assert.equal(report.network,role);assert.equal(report.scenario.persona,batch);
+   assert.deepEqual(report.errors,[]);
   }else if(kind==='journey'){
    const report=read(dir,browser+'-'+journeys[part][0]+'.json');
    assert.ok(assessJourneyReport(report,5).pass,name+' requires five independent passes');

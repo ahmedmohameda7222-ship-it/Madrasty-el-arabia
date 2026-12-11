@@ -4,8 +4,25 @@ export const batches=[0,1,2,3];
 export const browsers=['chromium','webkit'];
 export const personas=['admin','teacher','guardian'];
 export const journeys={finance:['ui-more-back.spec.ts','guardian finance starts in Kinder'],students:['ui-navigation-pending.spec.ts','opening Students does not dispatch a redundant router history update'],home:['ui-guardian-native-home.spec.ts','Parent home keeps the whole identity and the child hub presents all scoped actions once']};
+export const apiPaths={"admin":["/school/work-queues","/school/families?limit=20","/finance/invoices?limit=20","/finance/reports/summary","/finance/automatic-billing","/directory?limit=20","/threads/count","/notifications/count"],"teacher":["/me/teaching","/school/timetable","/attendance/classes","/threads/count","/notifications/count"],"guardian":["/me/children?limit=20","/school/work-queues","/finance/invoices?limit=20","/threads/count","/notifications/count"]};
+export function verifyApiSamples(report,role,strict=true){
+ assert.ok(personas.includes(role),"Unknown API persona");
+ const count=strict?20:3;
+ assert.equal(report.samples.length,apiPaths[role].length*count,"Incomplete API measurements");
+ const seen=new Set();
+ for(const sample of report.samples){
+  assert.equal(sample.persona,role);assert.ok(apiPaths[role].includes(sample.path));
+  assert.ok(Number.isInteger(sample.iteration)&&sample.iteration>=0&&sample.iteration<count);
+  assert.ok(Number.isFinite(sample.wallMs)&&sample.wallMs>=0);
+  assert.match(sample.timing,/app;dur=\d+(\.\d+)?/);assert.match(sample.timing,/auth;dur=\d+(\.\d+)?/);assert.match(sample.timing,/db_calls;desc="[1-9]\d*"/);
+  const key=sample.path+":"+sample.iteration;assert.ok(!seen.has(key),"Duplicate API observation");seen.add(key);
+ }
+ const acceptance=strict?apiPaths[role].map(path=>({persona:role,path,...assessLatency(report.samples.filter(s=>s.path===path).map(s=>s.wallMs),path==="/finance/reports/summary"?1000:300)})):[];
+ assert.deepEqual(report.acceptance,acceptance,"API acceptance must match original budgets");
+ return {pass:acceptance.every(a=>a.pass),acceptance};
+}
 export function productionSlices(){
- return ['session','api',...browsers.flatMap(browser=>[
+ return ['session',...personas.map(role=>'api-'+role),...browsers.flatMap(browser=>[
   ...(browser==='chromium'?['normal','throttled']:['normal']).flatMap(network=>personas.flatMap(role=>batches.map(batch=>`nav-${browser}-${network}-${role}-${batch}`))),
   ...Object.keys(journeys).flatMap(journey=>batches.map(batch=>`journey-${browser}-${journey}-${batch}`)),
   `invariants-${browser}`])];
@@ -55,7 +72,7 @@ export const standardAcceptanceGroups={
  admin:[["ui-admin-oversight.spec.ts","ui-work-queues-ready.spec.ts"],"Admin can open the monitoring dashboard directly|configured administrator sees scoped queue counts"]
 };
 export function standardProductionSlices(profile=false,baseline=false){
- const common=["session","api","standard-chromium-nav-normal","standard-chromium-nav-throttled"];
+ const common=["session",...personas.map(role=>"api-"+role),...["normal","throttled"].flatMap(network=>personas.map(role=>"standard-chromium-nav-"+network+"-"+role))];
  if(baseline)return common;
  const groups=["pending","more","family","guardian",...(profile?["profile","admin"]:[])];
  return [...common,...browsers.flatMap(browser=>groups.map(group=>"standard-"+browser+"-"+group))];

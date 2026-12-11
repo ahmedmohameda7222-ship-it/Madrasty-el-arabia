@@ -102,13 +102,13 @@ try{
     if(kind==="session"){
       await run("pnpm",["qa:web","--project=chromium","--trace","retain-on-failure","--output","qa-artifacts/performance/traces/session","ui-production-session.spec.ts"]);
     }else if(kind==="api"){
-      await run("pnpm",["exec","tsx","--env-file-if-exists=qa/.env.local","--test","qa/performance/api-baseline.test.ts"]);
+      await run("pnpm",["exec","tsx","--env-file-if-exists=qa/.env.local","--test","qa/performance/api-baseline.test.ts"],{...env,QA_PERFORMANCE_API_PERSONA:browser});
     }else if(kind==="standard"){
       assert.equal(strict,false);
       const args=["qa:web","--project="+browser,"--trace","retain-on-failure","--output","qa-artifacts/performance/traces/"+slice];
       if(part==="nav"){
         assert.equal(browser,"chromium");
-        await run("pnpm",[...args,"ui-performance.spec.ts"],{...env,QA_PERFORMANCE_NETWORK:role});
+        await run("pnpm",[...args,"ui-performance.spec.ts","--grep","record mobile navigation timings: "+batch+"$"],{...env,QA_PERFORMANCE_NETWORK:role});
       }else{
         assert.ok(!baseline,"Candidate-only standard acceptance");
         const [specs,grep]=standardAcceptanceGroups[part];
