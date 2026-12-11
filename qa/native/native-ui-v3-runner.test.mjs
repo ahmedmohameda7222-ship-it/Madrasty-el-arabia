@@ -99,3 +99,38 @@ test("actual authenticated runner rejects unbound V3 selection before external s
     assert.deepEqual(readdirSync(scratch),[]);
   }finally{rmSync(scratch,{recursive:true,force:true});}
 });
+
+// Exercise the real parallel wrapper and the actual fail-closed runner.
+// An unbound V3 key can never start a provider or emulator.
+import {mkdirSync,readFileSync} from "node:fs";
+import {dirname} from "node:path";
+test("parallel worker forwards V3-only selection and retains the actual failure status",()=>{
+  const scratch=mkdtempSync(join(tmpdir(),"madrasty-v3-parallel-"));
+  try{
+    const state=join(scratch,"native-parallel");
+    mkdirSync(state,{mode:0o700});
+    const child=spawnSync("/bin/bash",[fileURLToPath(new URL("./parallel-auth.sh",import.meta.url)),"worker"],{
+      cwd:fileURLToPath(new URL("../../",import.meta.url)),encoding:"utf8",timeout:10000,
+      env:{GITHUB_ACTIONS:"true",RUNNER_ENVIRONMENT:"github-hosted",RUNNER_OS:"Linux",RUNNER_TEMP:scratch,LOCALAPPDATA:scratch,PATH:dirname(process.execPath)+":/usr/bin:/bin",QA_NATIVE_WIDTH_DP:"390",QA_NATIVE_V3_CASE:"UI-T03-01:runner-unbound-negative-test"}
+    });
+    assert.equal(child.error,undefined);
+    assert.equal(child.signal,null);
+    assert.notEqual(child.status,0);
+    assert.match(child.stderr,/Unbound V3 case variant/);
+    assert.equal(readFileSync(join(state,"status"),"utf8").trim(),String(child.status));
+    assert.deepEqual(readdirSync(state),["status"]);
+  }finally{rmSync(scratch,{recursive:true,force:true});}
+});
+test("parallel wrapper rejects conflicting legacy and V3 inputs before launch",()=>{
+  const scratch=mkdtempSync(join(tmpdir(),"madrasty-v3-conflict-"));
+  try{
+    const child=spawnSync("/bin/bash",[fileURLToPath(new URL("./parallel-auth.sh",import.meta.url)),"start"],{
+      cwd:fileURLToPath(new URL("../../",import.meta.url)),encoding:"utf8",timeout:10000,
+      env:{GITHUB_ACTIONS:"true",RUNNER_ENVIRONMENT:"github-hosted",RUNNER_OS:"Linux",RUNNER_TEMP:scratch,LOCALAPPDATA:scratch,PATH:scratch,QA_NATIVE_WIDTH_DP:"390",QA_NATIVE_JOURNEY:nativeJourneys[0],QA_NATIVE_V3_CASE:"UI-T03-01:runner-unbound-negative-test"}
+    });
+    assert.equal(child.error,undefined);
+    assert.notEqual(child.status,0);
+    assert.match(child.stderr,/Conflicting legacy and V3 native journey selection/);
+    assert.deepEqual(readdirSync(scratch),[]);
+  }finally{rmSync(scratch,{recursive:true,force:true});}
+});
