@@ -115,8 +115,8 @@ jobs:
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/**/error-context.md
           if-no-files-found: warn
   admin-workflow-integration:
-    # Isolate mutation journeys from the long-lived navigation dev server.
-    # Trace evidence showed the server disappeared during POSTs and restarted.
+    # Run the complete unified-role mutation journeys on a compiled HTTPS app.
+    # Keep the independent development navigation/performance gates unchanged.
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -144,19 +144,19 @@ jobs:
           pnpm install --frozen-lockfile
       - run: pwsh -NoProfile -File qa/start-stack.ps1
       - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
-      - name: Install local certificate tooling for compiled WebKit acceptance
-        if: ${{ github.head_ref == 'fix/unified-roles-contact-settings' && matrix.browser == 'webkit' }}
+      - name: Install local certificate tooling for compiled browser acceptance
+        if: ${{ github.head_ref == 'fix/unified-roles-contact-settings' }}
         run: |
           sudo apt-get update
           sudo apt-get install -y libnss3-tools
-      - name: Verify all admin and unified roles journeys on compiled WebKit
-        if: ${{ github.head_ref == 'fix/unified-roles-contact-settings' && matrix.browser == 'webkit' }}
+      - name: Verify all admin and unified roles journeys on compiled app
+        if: ${{ github.head_ref == 'fix/unified-roles-contact-settings' }}
         env:
           QA_UNIFIED_ROLES_ACCEPTANCE: "1"
           QA_ACCEPTANCE_BROWSER: ${{ matrix.browser }}
         run: node qa/performance/run-production.mjs
       - name: Verify admin workflows on a fresh isolated fixture server
-        if: ${{ github.head_ref != 'fix/unified-roles-contact-settings' || matrix.browser != 'webkit' }}
+        if: ${{ github.head_ref != 'fix/unified-roles-contact-settings' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -166,9 +166,6 @@ jobs:
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
           suite_status=0
           pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/admin-workflows" ui-admin-family-finance.spec.ts ui-admin-shared-contact.spec.ts ui-delegated-admin.spec.ts || suite_status=1
-          if [[ "${{ github.head_ref }}" == "fix/unified-roles-contact-settings" ]]; then
-            pnpm qa:web --project=${{ matrix.browser }} --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/MadrastyBuild/qa-supabase/playwright/unified-roles" ui-unified-roles.spec.ts ui-contact-refresh.spec.ts ui-guardian-children.spec.ts ui-communication-chat.spec.ts ui-account-profile.spec.ts ui-parent-teacher-polish.spec.ts || suite_status=1
-          fi
           exit "$suite_status"
       - name: Print isolated browser/server failure diagnostics
         if: failure()
