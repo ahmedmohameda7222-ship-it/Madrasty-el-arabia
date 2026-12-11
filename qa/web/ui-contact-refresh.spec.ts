@@ -25,14 +25,14 @@ test("Kontakt keeps its outer header fixed and a top pull refreshes the inbox on
 
     let reads=0;
     page.on("request",request=>{if(new URL(request.url()).pathname==="/api/v1/threads")reads++;});
-    const touch=(type:string,y:number,x=110)=>inbox.evaluate((element,{type,y,x})=>{
+    const touch=(type:string,y:number,x=110,count=type==="touchend"||type==="touchcancel"?0:1)=>inbox.evaluate((element,{type,y,x,count})=>{
       // WebKit does not expose a constructible Touch on desktop. Supply the
       // same touch-list interface consumed by the real production gesture handler.
       const point={identifier:1,target:element,clientX:x,clientY:y};
       const event=new Event(type,{bubbles:true,cancelable:true});
-      Object.defineProperties(event,{touches:{value:type==="touchend"||type==="touchcancel"?[]:[point]},changedTouches:{value:[point]}});
+      Object.defineProperties(event,{touches:{value:Array.from({length:count},(_,index)=>({...point,identifier:index+1,clientX:x+index}))},changedTouches:{value:[point]}});
       element.dispatchEvent(event);
-    },{type,y,x});
+    },{type,y,x,count});
     await touch("touchstart",240);await touch("touchmove",260,225);await touch("touchend",260,225);
     await expect(page.getByRole("status",{name:"Aktualisieren"})).toHaveCount(0);
     expect(reads).toBe(0);
@@ -41,6 +41,16 @@ test("Kontakt keeps its outer header fixed and a top pull refreshes the inbox on
     await expect(page.getByRole("status",{name:"Aktualisieren"})).toHaveCount(0);
     expect(reads).toBe(0);
     await touch("touchstart",240);await touch("touchmove",335);await touch("touchcancel",335);
+    await expect(page.getByRole("status",{name:"Aktualisieren"})).toHaveCount(0);
+    expect(reads).toBe(0);
+    // A long pull that retreats into a short diagonal must disarm.
+    await touch("touchstart",240);await touch("touchmove",335);await touch("touchmove",250,122);
+    await expect(page.getByRole("status",{name:"Aktualisieren"})).toHaveCount(0);
+    await touch("touchend",250,122);
+    expect(reads).toBe(0);
+    // Adding a second finger cancels the gesture even without another move.
+    await touch("touchstart",240);await touch("touchmove",335);await touch("touchstart",335,110,2);
+    await touch("touchend",335,110,1);await touch("touchend",335);
     await expect(page.getByRole("status",{name:"Aktualisieren"})).toHaveCount(0);
     expect(reads).toBe(0);
     await touch("touchstart",240);
@@ -141,7 +151,7 @@ test.describe("shared iPhone school chrome", () => {
     try {
       await school.seed();
       const colors = [];
-      for (const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher"],["admin","admin"]] as const) {
+      for (const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher"],["admin-two","admin"],["admin","admin"]] as const) {
         const token = await school.bearer(principal,persona);
         await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
         await page.goto("/de/school/home");
@@ -165,6 +175,7 @@ test.describe("shared iPhone school chrome", () => {
       }
       expect(colors[1]).toEqual(colors[0]);
       expect(colors[2]).toEqual(colors[0]);
+      expect(colors[3]).toEqual(colors[0]);
 
       const main = page.locator(".school-content");
       const header = page.locator(".school-shell > .school-header");

@@ -21,6 +21,7 @@ export function usePullToRefresh(area: RefObject<HTMLElement|null>, {refreshing,
     let distance=0;
     function reset(){start=undefined;distance=0;setOffset(0);}
     function begin(event:TouchEvent){
+      reset();
       if(current.current.refreshing||event.touches.length!==1||(scroller?.scrollTop??0)>1||
         (event.target instanceof Element&&event.target.closest("input, textarea, select, [contenteditable], audio, video, [role=slider]")))return;
       const touch=event.touches[0]!;
@@ -32,13 +33,13 @@ export function usePullToRefresh(area: RefObject<HTMLElement|null>, {refreshing,
       const touch=event.touches[0]!,x=Math.abs(touch.clientX-start.x),y=touch.clientY-start.y;
       if(y < -8 || x>16 && x>y){reset();return;}
       if(y<=8){distance=0;setOffset(0);return;}
-      if(x>=y)return;
+      if(x>=y){distance=0;setOffset(0);return;}
       if(event.cancelable)event.preventDefault();
       distance=y;
       setOffset(Math.min(64,y*.55));
     }
-    function finish(){
-      const shouldRefresh=distance>=refreshThreshold&&!current.current.refreshing;
+    function finish(event:TouchEvent){
+      const shouldRefresh=event.touches.length===0&&distance>=refreshThreshold&&!current.current.refreshing;
       reset();
       if(shouldRefresh)current.current.onRefresh();
     }

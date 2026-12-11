@@ -524,11 +524,11 @@
 
 /* Five labels must fit at ordinary text size on a compact iPhone. Large text may wrap. */
 @media (max-width: 360px) {
-  .school-shell:is([data-persona="guardian"], [data-persona="teacher"])[data-platform="ios"] .school-nav[data-columns="5"] > a {
+  .school-shell[data-platform="ios"] .school-nav[data-columns="5"] > a {
     font-size: .6875rem;
     padding-inline: 0;
   }
-  .school-shell:is([data-persona="guardian"], [data-persona="teacher"])[data-platform="ios"] .school-content > h1 {
+  .school-shell[data-platform="ios"] .school-content > h1 {
     font-size: 1.65rem;
     hyphens: auto;
   }

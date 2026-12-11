@@ -327,11 +327,11 @@ private data class SchoolRights(val persona: Persona,val capabilities: SchoolCap
 
 @Composable
 internal fun SchoolWorkspace(model: IdentityViewModel, session: SchoolSession, state: SchoolNavigation) {
-    if (session.actor.persona == Persona.Admin) {
-        SchoolWorkspaceContent(model, session, state)
-    } else {
-        SchoolWorkspaceTheme {
-            Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    SchoolWorkspaceTheme {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            if (session.actor.persona == Persona.Admin) {
+                SchoolWorkspaceContent(model, session, state)
+            } else {
                 CompositionLocalProvider(LocalGuardianSelection provides GuardianSelection(state.child){state.child=it}){SchoolWorkspaceContent(model, session, state)}
             }
         }

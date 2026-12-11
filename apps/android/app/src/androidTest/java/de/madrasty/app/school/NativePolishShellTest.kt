@@ -111,19 +111,18 @@ class NativePolishShellTest {
     }
 
     @Test
-    fun outlinedFieldsUseTheMediumShapeForParentAndTeacherAndKeepTheAdminDefault() {
+    fun outlinedFieldsUseTheSharedMediumShapeForEveryPersona() {
         val actual = mutableMapOf<Persona, Shape>()
         val expected = mutableMapOf<Persona, Shape>()
         compose.setContent {
             SchoolTheme(darkMode = false) {
-                val defaultShape = OutlinedTextFieldDefaults.shape
                 val mediumShape = MaterialTheme.shapes.medium
                 for (persona in listOf(Persona.Guardian, Persona.Teacher, Persona.Admin)) {
                     SchoolWorkspaceTheme {
                         val fieldShape = OutlinedTextFieldDefaults.shape
                         SideEffect {
                             actual[persona] = fieldShape
-                            expected[persona] = if (persona == Persona.Admin) defaultShape else mediumShape
+                            expected[persona] = mediumShape
                         }
                     }
                 }
