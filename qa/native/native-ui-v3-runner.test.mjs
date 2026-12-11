@@ -63,3 +63,39 @@ test("V3 selection rejects mismatched case, class, method, count, and artifact m
   assert.throws(()=>selectedJourneys(undefined,variant,allowlist,{cases:[]}));
   assert.throws(()=>selectedJourneys(undefined,variant,allowlist,{cases:[{id:caseId,test_destinations:{android:"wrong.kt"}}]}));
 });
+
+// The actual runner must use the same validated selection for launch and evidence.
+const runnerModule=await import("./native-shards.mjs");
+test("V3 runner configuration binds one class, selector, method and artifact count",()=>{
+  assert.deepEqual(runnerModule.resolveV3NativeRun?.({QA_NATIVE_V3_CASE:variant},allowlist,registry),{
+    className:v3Class,selected:[method],selector:v3Class+"#"+method,screenshotMinimum:2
+  });
+});
+test("V3 runner configuration cannot fall through to legacy voice or media-only modes",()=>{
+  assert.equal(runnerModule.resolveV3NativeRun?.({},allowlist,registry),undefined);
+  for(const env of [{QA_NATIVE_JOURNEY:nativeJourneys[0]},{QA_NATIVE_VOICE_BROWSER:"chromium"},{QA_FINAL_PARENT_MEDIA_ONLY:"1"}]){
+    assert.throws(()=>runnerModule.resolveV3NativeRun?.({QA_NATIVE_V3_CASE:variant,...env},allowlist,registry));
+  }
+});
+
+// Execute the real entry point with a synthetic environment and an empty PATH:
+// external provider/ADB/Gradle commands cannot run in this negative-control test.
+import {spawnSync} from "node:child_process";
+import {mkdtempSync,readdirSync,rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {fileURLToPath} from "node:url";
+test("actual authenticated runner rejects unbound V3 selection before external setup",()=>{
+  const scratch=mkdtempSync(join(tmpdir(),"madrasty-v3-negative-"));
+  try{
+    const child=spawnSync(process.execPath,[fileURLToPath(new URL("./run-authenticated.mjs",import.meta.url))],{
+      cwd:fileURLToPath(new URL("../../",import.meta.url)),encoding:"utf8",timeout:10000,
+      env:{GITHUB_ACTIONS:"true",RUNNER_ENVIRONMENT:"github-hosted",RUNNER_OS:"Linux",RUNNER_TEMP:scratch,LOCALAPPDATA:scratch,PATH:scratch,QA_NATIVE_V3_CASE:"UI-T03-01:runner-unbound-negative-test"}
+    });
+    assert.equal(child.error,undefined);
+    assert.equal(child.signal,null);
+    assert.notEqual(child.status,0);
+    assert.match(child.stderr,/Unbound V3 case variant/);
+    assert.deepEqual(readdirSync(scratch),[]);
+  }finally{rmSync(scratch,{recursive:true,force:true});}
+});

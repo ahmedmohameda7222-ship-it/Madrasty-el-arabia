@@ -63,6 +63,13 @@ export function selectedJourneys(value,v3Case,allowlist,registry){
 }
 const legacyClass="de.madrasty.app.qa.AuthenticatedJourneyTest";
 const v3Class="de.madrasty.app.qa.NativeV2JourneyTest";
+export function resolveV3NativeRun(env,allowlist,registry){
+  const key=env.QA_NATIVE_V3_CASE;
+  if(key===undefined)return undefined;
+  assert.ok(!env.QA_NATIVE_VOICE_BROWSER&&env.QA_FINAL_PARENT_MEDIA_ONLY!=="1","Conflicting V3 and legacy native runner mode");
+  const selected=selectedJourneys(env.QA_NATIVE_JOURNEY,key,allowlist,registry);
+  return {className:v3Class,selected,selector:v3Class+"#"+selected[0],screenshotMinimum:allowlist.cases[key].screenshot_minimum};
+}
 function assertEvidenceSelection(klass,expected){
   assert.ok(klass===legacyClass||klass===v3Class,"Unknown native journey class");
   if(klass===v3Class){
