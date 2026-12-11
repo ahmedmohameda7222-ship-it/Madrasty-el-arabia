@@ -4,6 +4,9 @@ import {schoolClock} from "../fixtures/clock";
 import {fixtureApi} from "../support/api";
 import {expect,test,type Page} from "@playwright/test";
 import {schoolFixtures} from "../fixtures/school";
+import {fixtureApi} from "../support/api";
+import {schoolClock as clock} from "../fixtures/clock";
+import {randomUUID} from "node:crypto";
 import {setUpCalendar} from "../fixtures/calendar";
 import {localOrigin,performanceProduction} from "../support/target";
 
@@ -277,5 +280,140 @@ test("B00 G5 large roster browser characterization",async({browser,browserName},
   }finally{
     writeFileSync(directory+"/measurements.json",JSON.stringify(evidence,null,2));
     await school.close();
+  }
+});
+
+/**
+ * G5 baseline only: actual authorized large rosters, not generated DOM rows.
+ * Programmatic scrolling is a controlled geometry/frame probe, not physical
+ * gesture or compositor timing. Both paired passes use the same rendered data.
+ */
+async function sampleRosterScroll(page:Page){
+  return page.evaluate(async()=>{
+    const main=document.querySelector<HTMLElement>("main.school-content");
+    if(!main)throw new Error("Missing actual school scroll owner");
+    const extent=main.scrollHeight-main.clientHeight;
+    if(extent<=0)throw new Error("Roster is not scrollable");
+    const focus=document.activeElement;
+    const frame=()=>new Promise<number>(resolve=>requestAnimationFrame(resolve));
+    const passes=[];
+    for(let pass=0;pass<2;pass++){
+      const warmups=[],samples=[];
+      for(let i=0;i<23;i++){
+        const from=main.scrollTop;
+        const to=Math.round(extent*(i%2===0?.85:.15));
+        const start=performance.now();
+        main.scrollTop=to;
+        const frames=[];
+        for(let j=0;j<4;j++)frames.push(await frame());
+        const observation={from,to,actual:main.scrollTop,firstFrameMs:frames[0]-start,gapsMs:frames.slice(1).map((value,index)=>value-frames[index]),focusRetained:document.activeElement===focus};
+        (i<3?warmups:samples).push(observation);
+      }
+      passes.push({warmups,samples});
+    }
+    return {extent,passes,scrollMethod:"programmatic actual scroll owner; requestAnimationFrame lab intervals, not paint/physical input latency"};
+  });
+}
+
+test("B00 G5 large roster baseline characterization",async({browser,browserName},info)=>{
+  test.setTimeout(360_000);
+  const school=schoolFixtures(),directory="qa-artifacts/native-ui-v3/compatibility/"+info.project.name;
+  mkdirSync(directory,{recursive:true});
+  const evidence:unknown[]=[];
+  const profile=browserName==="webkit"?{id:"WI",adapter:"ios",ua:"Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1"}:{id:"WA",adapter:"android",ua:"Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"};
+  let context:Awaited<ReturnType<typeof browser.newContext>>|undefined;
+  try{
+    await school.seed();
+    const admin=await school.bearer("admin","admin"),teacher=await school.bearer("teacher","teacher");
+    const {apple,offering,ids,command}=await setUpCalendar(school,admin);
+    const original=(await fixtureApi(school,"/school/classes/"+apple.id,{token:admin})).payload.data;
+    const resized=await command("/school/classes/"+apple.id,"g5-capacity",{nameAr:original.nameAr,nameDe:original.nameDe,capacity:64,revision:original.revision},"PATCH");
+    const students:{id:string;displayName:string;studentNumber:string}[]=[];
+    for(let group=0;group<3;group++){
+      const created=await command("/school/families","g5-family-"+group,{
+        displayName:"QA G5 Family "+group,situation:"unknown",
+        guardians:[{displayName:"QA G5 Guardian "+group,contactEmail:null,contactPhone:null,correspondenceLocale:"de"}],
+        children:Array.from({length:20},(_,index)=>({displayName:"QA G5 Pupil "+String(group*20+index+1).padStart(3,"0"),guardianLinks:[{guardianIndex:0,relationship:"legal",approved:true}]}))
+      });
+      expect(created.children).toHaveLength(20);students.push(...created.children);
+    }
+    expect(new Set(students.map(student=>student.id)).size).toBe(60);
+    await command("/school/classes/"+apple.id+"/enrollments","g5-enrollment",{studentIds:students.map(student=>student.id),from:clock.startsOn,revision:resized.revision});
+    const day=clock.nextMonth+"-23";
+    const roster=(await fixtureApi(school,"/school/classes/"+apple.id+"/roster?date="+day+"&limit=100",{token:admin})).payload.data;
+    expect(roster).toHaveLength(62);
+    expect(new Set(roster.map((row:{enrollment:{studentId:string}})=>row.enrollment.studentId))).toEqual(new Set([ids.ahmed,ids.omar,...students.map(student=>student.id)]));
+    const actor={token:teacher,persona:"teacher"} as const;
+    const attendancePath="/attendance/classes/"+apple.id+"/days/"+day;
+    const opened=(await fixtureApi(school,attendancePath+"/open",{...actor,method:"POST",key:randomUUID()})).payload.data;
+    expect(opened.rows).toHaveLength(62);
+    const work=(await fixtureApi(school,"/academics/homework",{...actor,method:"POST",key:randomUUID(),status:201,body:{offeringId:offering.offeringId,title:"QA G5 synthetic roster",instructions:"QA G5 baseline",lessonId:null,issuedOn:clock.day,dueOn:clock.homeworkDue}})).payload.data;
+    context=await browser.newContext({baseURL:localOrigin,viewport:{width:390,height:844},deviceScaleFactor:1,hasTouch:true,isMobile:true,userAgent:profile.ua,locale:"de-DE",colorScheme:"light",reducedMotion:"no-preference"});
+    await context.route(url=>url.origin!==localOrigin,route=>route.abort());
+    await context.addCookies([
+      {name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:teacher,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},
+      {name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:randomUUID().replaceAll("-","")+randomUUID().replaceAll("-",""),url:localOrigin,secure:performanceProduction,sameSite:"Lax"}
+    ]);
+    const page=await context.newPage();
+    try{
+      await page.goto("/de/school/attendance?date="+day+"&class="+apple.id);
+      await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",profile.adapter,{timeout:30_000});
+      const rows=page.locator(".attendance-roster > li");
+      await expect(rows).toHaveCount(62,{timeout:30_000});
+      const pupil=students[0],field=page.getByRole("combobox",{name:pupil.displayName,exact:true});
+      await expect(field).toBeEnabled({timeout:30_000});
+      const old=opened.rows.find((row:{studentId:string})=>row.studentId===pupil.id);
+      expect(old).toBeTruthy();
+      const next=old.status==="present"?"absent_unexcused":"present";
+      await field.selectOption(next);
+      await field.focus();
+      await expect(field).toBeFocused();
+      const scroll=await sampleRosterScroll(page);
+      await expect(field).toBeFocused();
+      await expect(field).toHaveValue(next);
+      await expect(rows).toHaveCount(62);
+      const unsaved=(await fixtureApi(school,attendancePath,actor)).payload.data;
+      expect(unsaved.rows.find((row:{studentId:string})=>row.studentId===pupil.id).status).toBe(old.status);
+      await field.scrollIntoViewIfNeeded();
+      await page.screenshot({path:directory+"/G5-attendance-draft.png",animations:"disabled"});
+      await page.getByRole("button",{name:"Entwurf speichern",exact:true}).click();
+      await expect.poll(async()=>(await fixtureApi(school,attendancePath,actor)).payload.data.rows.find((row:{studentId:string})=>row.studentId===pupil.id)?.status,{timeout:25_000}).toBe(next);
+      const after=(await fixtureApi(school,attendancePath,actor)).payload.data;
+      const beforeOthers=opened.rows.filter((row:{studentId:string})=>row.studentId!==pupil.id).map((row:{studentId:string;status:string|null})=>[row.studentId,row.status]).sort();
+      const afterOthers=after.rows.filter((row:{studentId:string})=>row.studentId!==pupil.id).map((row:{studentId:string;status:string|null})=>[row.studentId,row.status]).sort();
+      expect(afterOthers).toEqual(beforeOthers);
+      evidence.push({surface:"attendance",profile:profile.id,rows:62,scroll,focusRetained:true,editedRowPreserved:true,oneRealPersistedChange:true,image:"G5-attendance-draft.png"});
+    }finally{await page.close();}
+    const gradesPage=await context.newPage();
+    try{
+      await gradesPage.goto("/de/school/more/grading?class="+apple.id+"&work="+work.id);
+      await expect(gradesPage.locator(".school-shell")).toHaveAttribute("data-platform",profile.adapter,{timeout:30_000});
+      const scores=gradesPage.getByRole("textbox",{name:/Punkte von 20/});
+      await expect(scores).toHaveCount(35,{timeout:30_000});
+      const edited=gradesPage.locator(".teacher-gradebook-entry").first();
+      const identity=await edited.locator(".teacher-gradebook-pupil").innerText();
+      const score=edited.getByRole("textbox");
+      await score.fill("0");
+      await gradesPage.getByRole("button",{name:"Weitere anzeigen",exact:true}).click();
+      await expect(scores).toHaveCount(62,{timeout:30_000});
+      await expect(edited.locator(".teacher-gradebook-pupil")).toHaveText(identity);
+      await expect(score).toHaveValue("0");
+      await score.focus();
+      const scroll=await sampleRosterScroll(gradesPage);
+      await expect(score).toBeFocused();
+      await expect(score).toHaveValue("0");
+      await score.scrollIntoViewIfNeeded();
+      await gradesPage.screenshot({path:directory+"/G5-gradebook-draft.png",animations:"disabled"});
+      await gradesPage.getByRole("button",{name:/Ausgewählte Punkte speichern.*1/}).click();
+      await expect(gradesPage.getByText("Bewertung gespeichert.",{exact:true})).toBeVisible({timeout:30_000});
+      const saved=(await fixtureApi(school,"/academics/homework/"+work.id+"/grades?limit=100",actor)).payload.data;
+      expect(saved).toHaveLength(62);
+      expect(saved.filter((row:{score:number|null})=>row.score!==null)).toHaveLength(1);
+      expect(saved.find((row:{score:number|null})=>row.score!==null).score).toBe(0);
+      evidence.push({surface:"gradebook",profile:profile.id,initialRows:35,rows:62,scroll,focusRetained:true,editedRowPreserved:true,oneRealPersistedZero:true,image:"G5-gradebook-draft.png"});
+    }finally{await gradesPage.close();}
+  }finally{
+    writeFileSync(directory+"/G5-measurements.json",JSON.stringify({scope:"B00 G5 partial real web roster characterization; no V3 or full gate acceptance",sha:process.env.EXPECTED_SHA??null,project:info.project.name,browser:browserName,browserVersion:browser.version(),buildClass:performanceProduction?"production":"development",physicalDevice:false,records:evidence},null,2));
+    await context?.close();await school.close();
   }
 });
