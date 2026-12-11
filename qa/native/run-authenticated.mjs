@@ -23,21 +23,12 @@ const command=(file,args)=>{
   try{return execFileSync(file,args,{encoding:"utf8",stdio:["ignore","pipe","pipe"]}).trim();}
   catch{throw Error("Local native fixture command failed: "+file+" "+args[0]);}
 };
-const container="supabase_db_madrasty_final_qa";
-assert.equal(command("docker",["inspect","--format",'{{ index .Config.Labels "com.supabase.cli.project" }}|{{ index .Config.Labels "com.supabase.cli.workdir" }}',container]),"madrasty_final_qa|"+workdir);
-const local=parseEnv(readFileSync("qa/.env.local","utf8"));
-const checked=productionBindings(local);
-let status;
-try{status=JSON.parse(command("supabase",["status","--workdir",workdir,"-o","json"]));}
-catch{throw Error("Could not read the isolated CLI status");}
-assert.ok(status.API_URL==="http://127.0.0.1:55421","Unexpected local Auth address");
-assert.ok(typeof status.PUBLISHABLE_KEY==="string"&&status.PUBLISHABLE_KEY.startsWith("sb_publishable_"),"Local CLI must provide an actual publishable key");
 const root=mkdtempSync(join(process.env.RUNNER_TEMP,"madrasty-native-auth-"));
-const seedEnv={...process.env,...local};
-const appEnv={...process.env,...checked,APP_ORIGIN:process.env.QA_NATIVE_VOICE_BROWSER?"http://127.0.0.1:4300":webOrigin,SUPABASE_URL:authOrigin,SUPABASE_PUBLISHABLE_KEY:status.PUBLISHABLE_KEY};
-for(const env of [seedEnv,appEnv]){
-  for(const name of ["QA_PERFORMANCE_MODE","NODE_ENV","DATABASE_TLS_CA_PEM","BREVO_API_KEY","RESEND_API_KEY","FCM_SERVICE_ACCOUNT_B64","WEB_PUSH_PRIVATE_KEY","WEB_PUSH_PUBLIC_KEY","SCHOOL_EMAIL_PROVIDER","NODE_TLS_REJECT_UNAUTHORIZED"])delete env[name];
-}
+const emulatorReady=process.env.QA_NATIVE_EMULATOR_READY_FILE;
+const direct=Boolean(emulatorReady&&process.env.QA_NATIVE_JOURNEY&&process.env.QA_FINAL_PARENT_MEDIA_ONLY!=="1");
+const gradleArgs=["apps/android/gradlew","-p","apps/android"];
+const qaArgs=["-Pmadrasty.apiOrigin="+webOrigin,"-Pmadrasty.applicationId=de.madrasty.app.nativeqa","-Pmadrasty.nativeQaDir="+root,"--no-daemon","--build-cache","--stacktrace"];
+const fixturePath=direct?join(root,"runtime/assets/native-fixture.json"):join(root,"assets/native-fixture.json");
 const run=(file,args,env=process.env)=>new Promise((resolve,reject)=>{
   const child=spawn(file,args,{stdio:"inherit",env});
   child.once("error",()=>reject(Error("Could not run "+file)));
@@ -67,19 +58,48 @@ const read=(url,ca)=>new Promise((resolve,reject)=>{
   request.on("error",reject);
   request.on("timeout",()=>request.destroy(Error("Local request timeout")));
 });
-let next,webProxy,authProxy;
+let next,webProxy,authProxy,assemble,providerSetup;
 let privateFixtureInstalled=false;
 const forwarded=[];
 try{
   const certificates=localCertificates(root);
   const ca=readFileSync(certificates.ca,"utf8");
-  appEnv.NODE_EXTRA_CA_CERTS=certificates.ca;
   mkdirSync(join(root,"res/raw"),{recursive:true});
   mkdirSync(join(root,"res/xml"),{recursive:true});
   mkdirSync(join(root,"assets"),{recursive:true});
   copyFileSync(certificates.ca,join(root,"res/raw/qa_loopback_ca.pem"));
   writeFileSync(join(root,"AndroidManifest.xml"),'<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:networkSecurityConfig="@xml/qa_network_security" /></manifest>');
   writeFileSync(join(root,"res/xml/qa_network_security.xml"),'<network-security-config><domain-config cleartextTrafficPermitted="false"><domain includeSubdomains="false">127.0.0.1</domain><trust-anchors><certificates src="@raw/qa_loopback_ca" /></trust-anchors></domain-config></network-security-config>');
+  if(direct){
+    assert.equal(emulatorReady,join(process.env.RUNNER_TEMP,"native-parallel/emulator-ready"));
+    mkdirSync(join(root,"runtime/assets"),{recursive:true,mode:0o700});
+    writeFileSync(join(root,"assets/native-fixture.json"),"{}");
+    console.log("Building credential-free QA APKs concurrently with disposable provider startup");
+    // Attach rejection handlers immediately; neither setup may be silently lost.
+    assemble=run("bash",[...gradleArgs,":app:assembleDebug",":app:assembleDebugAndroidTest",...qaArgs,...(process.env.QA_NATIVE_PUBLIC_CACHE_HIT==="true"?["--offline"]:[])]);
+    assemble.catch(()=>{});
+    providerSetup=new Promise((resolve,reject)=>{
+      const child=spawn("pwsh",["-NoProfile","-File","qa/start-stack.ps1","-NativeAuthHttps"],{stdio:"ignore"});
+      child.once("error",()=>reject(Error("Disposable provider launch failed")));
+      child.once("close",code=>code===0?resolve():reject(Error("Disposable provider setup failed: "+code)));
+    });
+    await providerSetup;
+  }
+  const container="supabase_db_madrasty_final_qa";
+  assert.equal(command("docker",["inspect","--format",'{{ index .Config.Labels "com.supabase.cli.project" }}|{{ index .Config.Labels "com.supabase.cli.workdir" }}',container]),"madrasty_final_qa|"+workdir);
+  const local=parseEnv(readFileSync("qa/.env.local","utf8"));
+  const checked=productionBindings(local);
+  let status;
+  try{status=JSON.parse(command("supabase",["status","--workdir",workdir,"-o","json"]));}
+  catch{throw Error("Could not read the isolated CLI status");}
+  assert.ok(status.API_URL==="http://127.0.0.1:55421","Unexpected local Auth address");
+  assert.ok(typeof status.PUBLISHABLE_KEY==="string"&&status.PUBLISHABLE_KEY.startsWith("sb_publishable_"),"Local CLI must provide an actual publishable key");
+  const seedEnv={...process.env,...local};
+  const appEnv={...process.env,...checked,APP_ORIGIN:process.env.QA_NATIVE_VOICE_BROWSER?"http://127.0.0.1:4300":webOrigin,SUPABASE_URL:authOrigin,SUPABASE_PUBLISHABLE_KEY:status.PUBLISHABLE_KEY};
+  for(const env of [seedEnv,appEnv]){
+    for(const name of ["QA_PERFORMANCE_MODE","NODE_ENV","DATABASE_TLS_CA_PEM","BREVO_API_KEY","RESEND_API_KEY","FCM_SERVICE_ACCOUNT_B64","WEB_PUSH_PRIVATE_KEY","WEB_PUSH_PUBLIC_KEY","SCHOOL_EMAIL_PROVIDER","NODE_TLS_REJECT_UNAUTHORIZED"])delete env[name];
+  }
+  appEnv.NODE_EXTRA_CA_CERTS=certificates.ca;
   // Actual CLI Auth and actual Next API; TLS terminates only on runner loopback.
   // The backend verifies the provider's real issuer and signature normally.
   authProxy=loopbackProxy({...certificates.web,origin:authOrigin,upstreamPort:55421});
@@ -116,19 +136,7 @@ try{
       if(trusted){command("sudo",["rm","-f",trustFile]);command("sudo",["update-ca-certificates","--fresh"]);}
     }
   }else{
-  // Direct shards build a credential-free test APK concurrently with the
-  // real seed. The seed is injected only into the installed debug app's
-  // private files directory, never into a shared build cache or artifact.
-  const emulatorReady=process.env.QA_NATIVE_EMULATOR_READY_FILE;
-  const direct=Boolean(emulatorReady&&process.env.QA_NATIVE_JOURNEY&&process.env.QA_FINAL_PARENT_MEDIA_ONLY!=="1");
-  const gradleArgs=["apps/android/gradlew","-p","apps/android"];
-  const qaArgs=["-Pmadrasty.apiOrigin="+webOrigin,"-Pmadrasty.applicationId=de.madrasty.app.nativeqa","-Pmadrasty.nativeQaDir="+root,"--no-daemon","--build-cache","--stacktrace"];
-  const fixturePath=direct?join(root,"runtime/assets/native-fixture.json"):join(root,"assets/native-fixture.json");
   if(direct){
-    mkdirSync(join(root,"runtime/assets"),{recursive:true,mode:0o700});
-    writeFileSync(join(root,"assets/native-fixture.json"),"{}");
-    console.log("Building credential-free QA APKs concurrently with real provider fixture seed");
-    const assemble=run("bash",[...gradleArgs,":app:assembleDebug",":app:assembleDebugAndroidTest",...qaArgs]);
     const seed=run("pnpm",["exec","tsx","qa/native/seed.ts",fixturePath],seedEnv);
     const outcomes=await Promise.allSettled([assemble,seed]);
     const errors=outcomes.filter(result=>result.status==="rejected").map(result=>result.reason);
@@ -250,6 +258,8 @@ try{
   }
   }
 }finally{
+  // Keep the private resource directory alive until asynchronous assembly exits.
+  if(assemble)await Promise.allSettled([assemble]);
   if(privateFixtureInstalled){
     try{command("adb",["shell","run-as de.madrasty.app.nativeqa sh -c 'rm -f files/native-qa-fixture.json'"]);}
     catch{console.error("Private QA fixture cleanup failed; disposable emulator will be destroyed");}

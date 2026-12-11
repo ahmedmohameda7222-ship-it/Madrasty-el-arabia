@@ -44,7 +44,7 @@ test("real provider preparation overlaps emulator boot without bypassing test st
  const shell=readFileSync("qa/native/parallel-auth.sh","utf8");
  assert.match(shell,/trap finish EXIT/);
  assert.match(shell,/exit "\$code"/);
- assert.match(shell,/start-stack\.ps1 -NativeAuthHttps/);
+ assert.match(readFileSync("qa/native/run-authenticated.mjs","utf8"),/spawn\("pwsh",\["-NoProfile","-File","qa\/start-stack\.ps1","-NativeAuthHttps"\]/);
  const runner=readFileSync("qa/native/run-authenticated.mjs","utf8");
  assert.ok(runner.indexOf('assert.ok(existsSync(emulatorReady)')<runner.indexOf('command("adb",["reverse"'));
 });
@@ -78,4 +78,18 @@ test("direct authenticated APK assembly is independent of synthetic fixture seed
  assert.match(kotlin,/context\.filesDir\.resolve\("native-qa-fixture.json"\)/);
  assert.match(kotlin,/instrumentation.context.assets.open\("native-fixture.json"\)/);
  assert.match(runner,/rm -f files\/native-qa-fixture.json/);
+});
+
+test("public compile cache is restored for ordinary Android build and exact native shards",()=>{
+ for(const path of [".github/workflows/native-reference-parity.yml",".github/workflows/prelaunch-checks.yml"]){
+   const jobs=parse(readFileSync(path,"utf8")).jobs;
+   const shard=jobs["native-authenticated-journeys"];
+   assert.equal(shard.steps.find(s=>s.id==="native-cache").uses,"actions/cache/restore@v4");
+   assert.match(shard.steps.find(s=>s.run==="bash qa/native/parallel-auth.sh start").env.QA_NATIVE_PUBLIC_CACHE_HIT,/steps.native-cache.outputs.cache-hit/);
+ }
+ assert.equal(workflow.jobs.android.needs,"native-compile-cache");
+ assert.ok(workflow.jobs.android.steps.some(s=>s.uses==="actions/cache/restore@v4"));
+ const runner=readFileSync("qa/native/run-authenticated.mjs","utf8");
+ assert.ok(runner.indexOf('assemble=run("bash"')<runner.indexOf("await providerSetup"));
+ assert.match(runner,/QA_NATIVE_PUBLIC_CACHE_HIT==="true"\?\["--offline"\]/);
 });

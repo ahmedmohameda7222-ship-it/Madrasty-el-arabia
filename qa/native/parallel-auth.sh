@@ -15,9 +15,7 @@ case "${1:-}" in
     umask 077
     finish() { code=$?; printf '%s\n' "$code" >"$state/status.tmp"; mv "$state/status.tmp" "$state/status"; }
     trap finish EXIT
-    echo "Preparing disposable provider"
-    pwsh -NoProfile -File qa/start-stack.ps1 -NativeAuthHttps >"$state/provider.log" 2>&1
-    echo "Provider ready; seeding real native fixtures"
+    echo "Preparing disposable provider and credential-free APK concurrently"
     QA_NATIVE_EMULATOR_READY_FILE="$state/emulator-ready" node qa/native/run-authenticated.mjs
     ;;
   await)

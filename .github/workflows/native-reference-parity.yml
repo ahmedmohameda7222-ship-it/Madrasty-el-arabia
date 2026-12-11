@@ -13,6 +13,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   android:
+    needs: native-compile-cache
     if: github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards')))
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -28,6 +29,14 @@ jobs:
         with:
           packages: 'platform-tools'
           log-accepted-android-sdk-licenses: 'false'
+      - name: Restore public Android dependency cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/build-cache-1
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: native-public-compile-v1-${{ runner.os }}-${{ github.event.pull_request.head.sha || github.sha }}
       - run: |
           sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
       - run: |
@@ -277,6 +286,7 @@ jobs:
           packages: 'platform-tools'
           log-accepted-android-sdk-licenses: 'false'
       - name: Restore public compilation cache (never save fixture data)
+        id: native-cache
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -293,6 +303,7 @@ jobs:
         env:
           QA_NATIVE_WIDTH_DP: ${{ matrix.width }}
           QA_NATIVE_JOURNEY: ${{ matrix.journey }}
+          QA_NATIVE_PUBLIC_CACHE_HIT: ${{ steps.native-cache.outputs.cache-hit }}
         run: bash qa/native/parallel-auth.sh start
       - name: Enable KVM for disposable emulator
         run: |

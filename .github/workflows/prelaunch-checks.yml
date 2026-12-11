@@ -341,6 +341,7 @@ jobs:
           packages: 'platform-tools'
           log-accepted-android-sdk-licenses: 'false'
       - name: Restore public compilation cache (never save fixture data)
+        id: native-cache
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -357,6 +358,7 @@ jobs:
         env:
           QA_NATIVE_WIDTH_DP: ${{ matrix.width }}
           QA_NATIVE_JOURNEY: ${{ matrix.journey }}
+          QA_NATIVE_PUBLIC_CACHE_HIT: ${{ steps.native-cache.outputs.cache-hit }}
         run: bash qa/native/parallel-auth.sh start
       - name: Enable KVM for disposable emulator
         run: |
