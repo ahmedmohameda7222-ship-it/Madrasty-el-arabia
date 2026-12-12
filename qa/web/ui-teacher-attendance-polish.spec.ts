@@ -5,7 +5,7 @@ import { setUpCalendar } from "../fixtures/calendar";
 import { schoolClock } from "../fixtures/clock";
 import { schoolFixtures } from "../fixtures/school";
 import { fixtureApi } from "../support/api";
-import { localOrigin } from "../support/target";
+import { fixtureEmail, localOrigin } from "../support/target";
 
 test.use({
   userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
@@ -105,6 +105,73 @@ test("Teacher iPhone roster saves above the tab bar and keeps navigation tappabl
   } finally {
     await school.close();
   }
+});
+
+test("UI-T04-05 pending attendance open defers an available role exit without a duplicate sheet",async({page,context})=>{
+  test.setTimeout(120_000);
+  const school=schoolFixtures();
+  let release=()=>{};
+  try{
+    await school.seed();
+    const admin=await school.bearer("admin","admin");
+    const {apple}=await setUpCalendar(school,admin);
+    const teacher=await school.bearer("teacher","teacher");
+    const match=(await fixtureApi(school,"/staff/admin-candidates?q="+encodeURIComponent(fixtureEmail(school.run,"teacher")),{token:admin,persona:"admin"})).payload.data;
+    expect(match).toHaveLength(1);
+    await fixtureApi(school,`/staff/${match[0].accountId}/admin-membership`,{token:admin,persona:"admin",method:"PATCH",key:randomUUID(),
+      body:{enabled:true,revision:match[0].revision}});
+    const actor={token:teacher,persona:"teacher"} as const;
+    const day=schoolClock.nextMonth+"-23";
+    const path=`/attendance/classes/${apple.id}/days/${day}`;
+    expect((await fixtureApi(school,path,actor)).payload.data.state).toBe("unstarted");
+    await context.addCookies([
+      {name:"madrasty-session",value:teacher,url:localOrigin,httpOnly:true,sameSite:"Lax"},
+      {name:"madrasty-csrf",value:randomUUID().replaceAll("-","").repeat(2),url:localOrigin,sameSite:"Lax"},
+    ]);
+    await page.goto(`/de/school/attendance?date=${day}&class=${apple.id}`);
+    const url=page.url();
+    const account=page.getByRole("button",{name:"Profil",exact:true});
+    const menu=page.getByRole("dialog",{name:"Profil",exact:true});
+    const otherRole=menu.getByRole("button",{name:"Zur Verwaltung wechseln",exact:true});
+    await account.click();
+    await expect(otherRole).toBeEnabled();
+    await menu.getByRole("button",{name:"Schließen",exact:true}).click();
+    let opens=0,roleWrites=0,opened=false;
+    const hold=new Promise<void>(resolve=>{release=resolve;});
+    page.on("request",request=>{
+      if(request.method()==="POST"&&new URL(request.url()).pathname==="/api/v1/auth/persona")roleWrites++;
+    });
+    await context.route(localOrigin+"/api/v1"+path+"/open",async route=>{
+      if(route.request().method()==="POST"){
+        opens++;
+        await hold;
+        if(!opened){await route.abort().catch(()=>undefined);return;}
+      }
+      await route.continue();
+    });
+    const button=page.getByRole("button",{name:"Anwesenheitsliste öffnen",exact:true});
+    await button.click();
+    await expect.poll(()=>opens).toBe(1);
+    await expect(button).toBeDisabled();
+    if(await account.isVisible()&&await account.isEnabled()){
+      await account.click();
+      if(await otherRole.isEnabled())await otherRole.click();
+      if(await menu.isVisible())await menu.getByRole("button",{name:"Schließen",exact:true}).click();
+    }
+    await expect(page).toHaveURL(url);
+    await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","teacher");
+    expect(roleWrites,"no persona POST while the authoritative open is in flight").toBe(0);
+    expect((await fixtureApi(school,path,actor)).payload.data.state).toBe("unstarted");
+    const completion=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1"+path+"/open"&&response.request().method()==="POST");
+    opened=true;
+    release();
+    expect((await completion).ok()).toBe(true);
+    await expect(page.getByRole("heading",{name:"Anwesenheitsentwurf",exact:true})).toBeVisible();
+    const result=(await fixtureApi(school,path,actor)).payload.data;
+    expect(result.state).toBe("open");
+    expect(result.counts.unmarked).toBe(2);
+    expect(opens).toBe(1);
+  }finally{release();await school.close();}
 });
 
 test("Teacher attendance keeps a full-size class selector and existing open-sheet action", async ({ page, context, browserName }) => {

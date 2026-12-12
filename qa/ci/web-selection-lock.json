@@ -172,5 +172,11 @@
   ],
   "session-expiry-webkit": [
     "e3d32a2e2d073a0381f3c84ec5746f0364f74a9f6e2d44c78e6c41139376412c"
+  ],
+  "attendance-pending-chromium": [
+    "109102a8d596cf41d0be699ae0cd37ec5c5c7e792d8fbe70a96c58f7a54729de"
+  ],
+  "attendance-pending-webkit": [
+    "3b16ec918f2962c48ff49b54c9a8678700ae01de592009b368c0705b86065d69"
   ]
 }

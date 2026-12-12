@@ -275,3 +275,17 @@ test('trusted voice preserves delivery and tests explicit signed-upload discard 
   assert.match(runner,/held-upload-discard[.]png/);
   assert.match(runner,/controlled microphone PCM preview pauses, resumes, plays and discards/);
 });
+
+test('the attendance pending-exit pilot selects only the held Open/class-role condition',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {parse}=await import('yaml');
+  const selector=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(selector.env.MODE,/V3_WEB_ATTENDANCE_PENDING_PILOT/);
+  assert.match(selector.run,/attendance-pending\).*attendance-pending-chromium.*attendance-pending-webkit.*length==2/);
+  for(const engine of ['chromium','webkit']){
+    const lane=getWebLane('attendance-pending-'+engine);
+    assert.equal(lane.specs.length,1);
+    assert.match(lane.specs[0].grep,/pending attendance open/);
+    assert.equal(lane.specs[0].expected,1);
+  }
+});
