@@ -112,8 +112,25 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
       await profile.click();
       const menu=header.getByRole("dialog",{name:"Profil",exact:true});
       await expect(menu).toBeVisible();
-      await menu.getByRole("link",{name:"App-Einstellungen",exact:true}).click({timeout:10_000});
-      await expect(page).toHaveURL(/\/de\/account\/preferences/,{timeout:15000});
+      const settingsLink=menu.getByRole("link",{name:"App-Einstellungen",exact:true});
+      const routeResponses:{status:number;rsc:boolean}[]=[];
+      if(persona==="guardian"){
+        await expect(settingsLink).toHaveAttribute("href","/de/account/preferences?returnTo=%2Fde%2Fschool%2Fhome");
+        page.on("response",response=>{
+          if(new URL(response.url()).pathname==="/de/account/preferences")
+            routeResponses.push({status:response.status(),rsc:response.request().headers().rsc==="1"});
+        });
+      }
+      await settingsLink.click({timeout:10_000});
+      try{
+        if(persona==="guardian")await expect(page).toHaveURL(url=>url.pathname==="/de/account/preferences"&&url.searchParams.get("returnTo")==="/de/school/home",{timeout:15000});
+        else await expect(page).toHaveURL(/\/de\/account\/preferences/,{timeout:15000});
+      }catch(error){
+        if(persona==="guardian")console.info("Guardian preference route diagnostics",JSON.stringify({
+          path:new URL(page.url()).pathname,responses:routeResponses.slice(0,8),menuOpen:await menu.isVisible()
+        }));
+        throw error;
+      }
       const settings=page.locator(".reference-preferences");
       await expect(settings.getByLabel("Darstellung")).toBeVisible();
       await expect(page.getByRole("navigation",{name:"Hauptnavigation"}).getByRole("link",{name:"Einstellungen",exact:true})).toHaveCount(0);

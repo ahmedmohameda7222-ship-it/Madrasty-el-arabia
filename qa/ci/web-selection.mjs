@@ -41,6 +41,7 @@ const lanes=Object.freeze({
   'contact-gestures-webkit':lane('webkit',[run('ui-contact-refresh.spec.ts','Kontakt keeps its outer header fixed|uses one header and surface across the school roles',{},undefined,2)]),
   'contact-session-chromium':lane('chromium',[run('ui-contact-refresh.spec.ts','settings signs out',{},undefined,2)]),
   'contact-session-webkit':lane('webkit',[run('ui-contact-refresh.spec.ts','settings signs out',{},undefined,2)]),
+  'guardian-preferences-chromium':lane('chromium',[run('ui-contact-refresh.spec.ts','guardian uses one grouped settings screen with logout at the bottom')]),
   'core-chromium':lane('chromium',[...publicRules,
     run('ui-native-v2-public.spec.ts','D17 real offline connection',{},undefined,2),
     run('ui-finance-populated.spec.ts','UI-T04-05 pending payment rejects same-document Back'),
