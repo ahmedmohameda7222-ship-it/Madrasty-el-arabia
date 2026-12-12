@@ -3,6 +3,7 @@ import {writeFileSync} from 'node:fs';
 import {actionsEvidenceReader} from './evidence-github-read.mjs';
 import {nativeScopeMethods,verifyNativeScopeArtifact} from './evidence-native-scope.mjs';
 import {backFallbackCase,backFallbackProducers,exactBackJob,verifyBackArtifact} from './evidence-android-back-fallback.mjs';
+import {pendingContactSource,verifyPendingContactArtifact} from './evidence-pending-contact.mjs';
 
 const repository='ahmedmohameda7222-ship-it/Madrasty-el-arabia';
 const pilotBranch='feat/native-ui-v3-implementation-2026-12-12';
@@ -37,21 +38,35 @@ async function main(){
     return verifyNativeScopeArtifact({candidate,repository,branch,width,method,run,job,artifact,log,bytes});
   }));
   // Pilot transport must not satisfy the optional-feature fallback obligation.
-  const fallbackBack=full?{
+  const fallbackBackPromise=full?Promise.all(backFallbackProducers.map(async descriptor=>{
+    const matches=jobs.filter(job=>job.run_attempt===run.run_attempt&&exactBackJob(descriptor,job.name));
+    const uploads=artifacts.filter(artifact=>artifact.name===descriptor.artifact);
+    assert.equal(matches.length,1,'expected one current Android Back producer');
+    assert.equal(uploads.length,1,'expected one current Android Back archive');
+    const job=matches[0],artifact=uploads[0];
+    const [log,bytes]=await Promise.all([read.logs(job.id),read.archive(artifact.id)]);
+    return verifyBackArtifact({descriptor,candidate,repository,branch,run,job,artifact,log,bytes});
+  })):undefined;
+  const pendingContactPromise=full?Promise.all([320,390].map(async width=>{
+    const source=pendingContactSource({width,inFinal:true});
+    const matches=jobs.filter(job=>job.run_attempt===run.run_attempt&&job.name===source.job);
+    const uploads=artifacts.filter(artifact=>artifact.name===source.artifact);
+    assert.equal(matches.length,1,'expected one current Native ContactInfo producer');
+    assert.equal(uploads.length,1,'expected one current Native ContactInfo archive');
+    const job=matches[0],artifact=uploads[0];
+    const [log,bytes]=await Promise.all([read.logs(job.id),read.archive(artifact.id)]);
+    return verifyPendingContactArtifact({candidate,repository,branch,width,run,job,artifact,log,bytes});
+  })):undefined;
+  const [backProofs,pendingContact]=await Promise.all([fallbackBackPromise,pendingContactPromise]);
+  const fallbackBack=backProofs?{
     mode,candidate,protectedCase:backFallbackCase,decision:'existing-authorized-backhandler',
-    completeCase:false,featureClaim:false,bounded:await Promise.all(backFallbackProducers.map(async descriptor=>{
-      const matches=jobs.filter(job=>job.run_attempt===run.run_attempt&&exactBackJob(descriptor,job.name));
-      const uploads=artifacts.filter(artifact=>artifact.name===descriptor.artifact);
-      assert.equal(matches.length,1,'expected one current Android Back producer');
-      assert.equal(uploads.length,1,'expected one current Android Back archive');
-      const job=matches[0],artifact=uploads[0];
-      const [log,bytes]=await Promise.all([read.logs(job.id),read.archive(artifact.id)]);
-      return verifyBackArtifact({descriptor,candidate,repository,branch,run,job,artifact,log,bytes});
-    })),
+    completeCase:false,featureClaim:false,bounded:backProofs,
   }:undefined;
   const output=process.env.QA_SCOPE_NATIVE_OUTPUT;
   assert.ok(output?.endsWith('/v3-native-verified.json'));
-  writeFileSync(output,JSON.stringify({mode,candidate,protectedCase:'UI-T06-05',completeCase:false,bounded,...(fallbackBack?{fallbackBack}:{})},null,2));
+  writeFileSync(output,JSON.stringify({mode,candidate,protectedCase:'UI-T06-05',completeCase:false,bounded,
+    ...(fallbackBack?{fallbackBack}:{}),...(pendingContact?{pendingContact}:{}),
+  },null,2));
   console.log(`Verified ${bounded.length} exact Android scope producers and ${bounded.reduce((n,x)=>n+x.screenshots.length,0)} required screenshot hashes (${mode}); no complete case claim.`);
 }
 main().catch(error=>{
