@@ -287,7 +287,7 @@
     {
       "status": "known-missing-verification",
       "id": "G5",
-      "detail": "R121 exact two paired runs are generic 390px Chromium mouse only: p95 17.2ms baseline vs 17.1ms candidate and zero misses. R280 starts independent 1280×900 desktop pairs. WI/WA touch and actual native counterparts, other frozen workloads, and current Final remain separate."
+      "detail": "R121 exact two paired runs are generic 390px Chromium mouse only: p95 17.2ms baseline vs 17.1ms candidate and zero misses. R280 independent 1280×900 desktop real Gradebook pairs passed p95 17.1→17.3ms and 17.2→17.1ms, zero misses. Exact WA touch runs separately; WI and native, additional frozen workloads and Final all remain open."
     },
     {
       "status": "existing-pass-awaiting-mapping",
@@ -302,7 +302,7 @@
     {
       "id": "UI-T06-04",
       "status": "known-missing-verification",
-      "detail": "Legacy actual generic browser Inbox no-match Clear restored query/focus; real authorized matching/default results and exact adapter geometry are not equivalent. First WA populated Inbox and 320 actual Native Directory are primary probes. Staff committed query, Native Inbox visible Clear, and independently supported owners remain."
+      "detail": "Legacy generic browser no-match search, and R283/R288 real authorized Inbox matching/default/no-submit/visible Clear/dimensions/focus passed across WA/WI/WD. Native Directory, committed Staff queries, Native Inbox and other independent owners still need evidence. Do not equate exact Inbox completion with the whole case."
     }
   ]
 }
