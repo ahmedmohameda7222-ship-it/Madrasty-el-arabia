@@ -241,3 +241,19 @@ test('dirty Gradebook uses the same roster/save-zero case and never reruns exam 
   assert.match(getWebLane('teacher-assessment').specs[0].grep,/reviewed publication/);
   assert.doesNotMatch(getWebLane('teacher-assessment').specs[0].grep,/save zero/);
 });
+
+test('CI 02 preserves all seven legacy sign-in tests and separately pilots held-session expiry in both engines',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {parse}=await import('yaml');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8'));
+  const selection=workflow.jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(selection.env.MODE,/V3_WEB_SESSION_EXPIRY_PILOT/);
+  assert.match(selection.run,/session-expiry\).*session-expiry-chromium.*session-expiry-webkit.*length==2/);
+  for(const engine of ['chromium','webkit']){
+    assert.deepEqual(getWebLane('sign-in-errors-'+engine).specs.map(({file,expected})=>[file,expected]),[['ui-sign-in-errors.spec.ts',7]]);
+    const expiry=getWebLane('session-expiry-'+engine);
+    assert.deepEqual(expiry.specs.map(({file,expected})=>[file,expected]),[['ui-finance-populated.spec.ts',1]]);
+    assert.equal(expiry.trace,'off');
+    assert.equal(expiry.artifacts,false);
+  }
+});

@@ -82,6 +82,10 @@ const lanes=Object.freeze({
   'guardian-navigation':lane('chromium',[run('ui-native-reference-overlay.spec.ts')]),
   'guardian-scope-chromium':guardianScope('chromium',['390-android','1280-web']),
   'guardian-scope-webkit':guardianScope('webkit',['390-ios']),
+  ...Object.fromEntries(['chromium','webkit'].flatMap(engine=>[
+    ['sign-in-errors-'+engine,lane(engine,[run('ui-sign-in-errors.spec.ts',undefined,{},undefined,7)],{trace:'off',artifacts:false})],
+    ['session-expiry-'+engine,lane(engine,[run('ui-finance-populated.spec.ts','UI-T04-05 session expiry hides the pending receipt before its request is released')],{trace:'off',artifacts:false})],
+  ])),
   'account-recovery':lane('chromium',[run('ui-native-v3-recovery.spec.ts',undefined,{},undefined,2)],{trace:'off',artifacts:false}),
   'inbox-gestures':lane('chromium',[run('ui-native-v3-gestures.spec.ts',undefined,{},undefined,2)]),
   'inventory-teacher':inventory('teacher:teacher:de'),

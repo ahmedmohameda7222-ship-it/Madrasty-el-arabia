@@ -75,15 +75,27 @@
   "compat-webkit": [
     "404855e6664853d876878f22a3e835695e397f6e81eb5116687534fbd4d45338"
   ],
-  "contact-gestures-chromium": ["abcb5e677f5c284ec885fa16d6feeeaffa0b16adfcb354f0b691d6a98c018eb4"],
-  "contact-session-chromium": ["ffa330cecf13157306abab4b3bb91480e9e89e2ad821fa382c19c0eeb7b53195"],
+  "contact-gestures-chromium": [
+    "abcb5e677f5c284ec885fa16d6feeeaffa0b16adfcb354f0b691d6a98c018eb4"
+  ],
+  "contact-session-chromium": [
+    "ffa330cecf13157306abab4b3bb91480e9e89e2ad821fa382c19c0eeb7b53195"
+  ],
   "contact-refresh-chromium": [
     "69a7ba3c7bf2883672ae8790ab6738cdb68375f0a00632ebd544d5b14ded6871"
   ],
-  "contact-gestures-webkit": ["8f631b42d20467cee68c362f5c51a5626860b2bf4335cd04f7dcdbbd44e7a2d7"],
-  "contact-session-webkit-current": ["e180e8b8daf367da1270abc0b2709b67ea8ca330a08c4864247f6d4c2759c48c"],
-  "contact-session-webkit": ["620c4ac9f728e009c0746bcfa9473ebcafc8fbcf5b78b6de8a01d12c2e1532ca"],
-  "contact-refresh-webkit-stable": ["f7aeda7e687e1bb71fee641952cbe3c5db91e6b5b022941eab73a855fce79e7d"],
+  "contact-gestures-webkit": [
+    "8f631b42d20467cee68c362f5c51a5626860b2bf4335cd04f7dcdbbd44e7a2d7"
+  ],
+  "contact-session-webkit-current": [
+    "e180e8b8daf367da1270abc0b2709b67ea8ca330a08c4864247f6d4c2759c48c"
+  ],
+  "contact-session-webkit": [
+    "620c4ac9f728e009c0746bcfa9473ebcafc8fbcf5b78b6de8a01d12c2e1532ca"
+  ],
+  "contact-refresh-webkit-stable": [
+    "f7aeda7e687e1bb71fee641952cbe3c5db91e6b5b022941eab73a855fce79e7d"
+  ],
   "contact-refresh-webkit": [
     "dc4bdabf736702c8ff8fd19fa4883a82ee91213e1f1d167b40a3e20b201be0cd"
   ],
@@ -107,8 +119,12 @@
   "guardian-reference": [
     "67cebf1d203f2337ac3780e957e4c53d5c2b5290ba1253af133c48f4ca5a9c82"
   ],
-  "attendance-dirty-chromium": ["0042410f14348dbe2ebebc6b671e54228565bf706e5c5666ed34c19923289a72"],
-  "attendance-dirty-webkit": ["fd72b552be6a5179baa453fca450100b747a403f162496f3836c126310dff095"],
+  "attendance-dirty-chromium": [
+    "0042410f14348dbe2ebebc6b671e54228565bf706e5c5666ed34c19923289a72"
+  ],
+  "attendance-dirty-webkit": [
+    "fd72b552be6a5179baa453fca450100b747a403f162496f3836c126310dff095"
+  ],
   "teacher-attendance": [
     "b00a83cca1f036e4311e18d14d5197c996930f9a4663e2cd157887931e4c06eb"
   ],
@@ -118,12 +134,24 @@
   "teacher-scope-chromium": [
     "dcddbfcf509810f45cccb79e4030f1fa9f4bac9524b1ae2462a2dab88f1db10f"
   ],
-  "advanced-payment-chromium": ["d2ea60cb3402d2b426901ec22c7caf03d6f039493812e609bc02b5904490a38c"],
-  "advanced-payment-webkit": ["4bc3ae6f3133bda285e218398a2f71b669218f21c7e5f7732c8269d41b25378b"],
-  "payment-back-webkit": ["19c13470cdc7e81ff735b1c810b2a8145517803f7153f5febb543c0174e76801"],
-  "grade-dirty-chromium": ["3d5dbe2a701c975ff614fe74cb39fc1c4bbfd7451e2ae164cbfec9b57ada8298"],
-  "grade-dirty-webkit": ["0e9e6ca0a38018783ba51040cadb2aea748b9a69f7c63656af11c44814a29894"],
-  "teacher-assessment": ["ebc2181f7f65d9ea75afc51eaef507d67c2196ac97beb635c3bde37662cbd082"],
+  "advanced-payment-chromium": [
+    "d2ea60cb3402d2b426901ec22c7caf03d6f039493812e609bc02b5904490a38c"
+  ],
+  "advanced-payment-webkit": [
+    "4bc3ae6f3133bda285e218398a2f71b669218f21c7e5f7732c8269d41b25378b"
+  ],
+  "payment-back-webkit": [
+    "19c13470cdc7e81ff735b1c810b2a8145517803f7153f5febb543c0174e76801"
+  ],
+  "grade-dirty-chromium": [
+    "3d5dbe2a701c975ff614fe74cb39fc1c4bbfd7451e2ae164cbfec9b57ada8298"
+  ],
+  "grade-dirty-webkit": [
+    "0e9e6ca0a38018783ba51040cadb2aea748b9a69f7c63656af11c44814a29894"
+  ],
+  "teacher-assessment": [
+    "ebc2181f7f65d9ea75afc51eaef507d67c2196ac97beb635c3bde37662cbd082"
+  ],
   "finance-admin-de": [
     "ae1e3fe7654b4e79502dad6cf96b1a7810782dd168a200e51d71f236867f861b"
   ],
@@ -136,7 +164,9 @@
   "finance-guardian-ar": [
     "ae1e3fe7654b4e79502dad6cf96b1a7810782dd168a200e51d71f236867f861b"
   ],
-  "guardian-preferences-chromium": ["ac582b17f19a76d8378bbf83530e8658948c714a6f7f26be8d7c26e4387c02b4"],
+  "guardian-preferences-chromium": [
+    "ac582b17f19a76d8378bbf83530e8658948c714a6f7f26be8d7c26e4387c02b4"
+  ],
   "guardian-navigation": [
     "fff1385f901086cd51595858385d1a56afd48a9ad67a50a07d1781e0e7b7f4ac"
   ],
@@ -160,5 +190,17 @@
   ],
   "inventory-admin": [
     "9f6fb0ad7cf8ffe5fd896eb90b869fff4cdfff26aa96d98fc1f1d22f76f86bb3"
+  ],
+  "sign-in-errors-chromium": [
+    "4fd7cb1a3ab757e6f3d00f6410a28cf8775c58dfc2d6eeb1343441a6d9c4dd03"
+  ],
+  "session-expiry-chromium": [
+    "5d9034e8d1a4f6f3c327d978ed3290fcefaf4cd29fcf9ba8443f9ea80fd2ad1e"
+  ],
+  "sign-in-errors-webkit": [
+    "5f4073bd529c11717f90fadcc4e632c350bb5ebcc954a493ea613e7247388671"
+  ],
+  "session-expiry-webkit": [
+    "e3d32a2e2d073a0381f3c84ec5746f0364f74a9f6e2d44c78e6c41139376412c"
   ]
 }

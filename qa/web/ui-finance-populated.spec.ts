@@ -398,7 +398,15 @@ test("UI-T04-05 advanced receipt keeps review and one authoritative completion d
   finally { await context.close(); }
 });
 
-async function verifyPendingPaymentExit(page:Page,context:BrowserContext,exit:"history"|"explicit",variant:"simple"|"advanced"="simple") {
+test("UI-T04-05 session expiry hides the pending receipt before its request is released",async ({browser,browserName})=>{
+  test.skip(browserName!=="chromium"&&browserName!=="webkit","Use the two real browser engines with fresh isolated cookies.");
+  test.setTimeout(120_000);
+  const context=await browser.newContext({baseURL:localOrigin,viewport:{width:390,height:844},serviceWorkers:"block"});
+  try { await verifyPendingPaymentExit(await context.newPage(),context,"explicit","simple","expiry"); }
+  finally { await context.close(); }
+});
+
+async function verifyPendingPaymentExit(page:Page,context:BrowserContext,exit:"history"|"explicit",variant:"simple"|"advanced"="simple",outcome:"receipt"|"expiry"="receipt") {
   const school = schoolFixtures();
   let release = () => {};
   try {
@@ -414,7 +422,11 @@ async function verifyPendingPaymentExit(page:Page,context:BrowserContext,exit:"h
     let attempts=0;
     const router=exit==="explicit"?context:page;
     await router.route(localOrigin+"/api/v1/finance/receipts",async route=>{
-      if(route.request().method()==="POST"){attempts++;await held;}
+      if(route.request().method()==="POST"){
+        attempts++;
+        await held;
+        if(outcome==="expiry"){await route.abort().catch(()=>undefined);return;}
+      }
       await route.continue();
     });
     const from = `/de/school/more/invoices?invoice=${invoice.id}`;
@@ -433,6 +445,26 @@ async function verifyPendingPaymentExit(page:Page,context:BrowserContext,exit:"h
     const payment=page.getByRole("button",{name:variant==="advanced"?"Bestätigen":"Zahlung bestätigen",exact:true});
     await payment.click();
     await expect.poll(()=>attempts).toBe(1);
+    if(outcome==="expiry"){
+      await expect(payment).toBeDisabled();
+      // Leave the actual request held until the normal refocus handler sees a
+      // genuine session rejection. Never let a held money write reach the provider.
+      await school.expireSession(token);
+      const rejected=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/auth/session"&&[401,403].includes(response.status()));
+      await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+      await rejected;
+      await expect(page).toHaveURL(/\/account\/sign-in(?:\?.*)?$/);
+      await expect(page.locator(".school-shell")).toHaveCount(0);
+      await expect(payment).toHaveCount(0);
+      await expect(page.locator('input[name="password"]')).toBeVisible();
+      release();
+      const observer=await school.bearer("finance","admin");
+      const unchanged=(await fixtureApi(school,`/finance/invoices/${invoice.id}`,{token:observer,persona:"admin"})).payload.data;
+      expect(unchanged.balanceMinor).toBe(invoice.balanceMinor);
+      expect(unchanged.receiptIds).toEqual(invoice.receiptIds);
+      expect(attempts).toBe(1);
+      return;
+    }
     const back=page.getByRole("link",{name:"Zurück",exact:true});
     if(exit==="history")await page.goBack({timeout:2500}).catch(()=>undefined);
     else{
