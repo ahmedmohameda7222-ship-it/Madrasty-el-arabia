@@ -148,6 +148,7 @@ jobs:
             case "$PUSH_MARKER" in
               V3_WEB_MATRIX_ROUTING_RECOVERY) MODE=mapped-web-routing-recovery ;;
               V3_CASE_WITHDRAWAL_AND_CONFIRMED_SCOPE_WRITES) MODE=roster-withdrawal-dirty ;;
+              V3_CASE_IMPORT_STATUS_AND_HOMEWORK_FIXTURE) MODE=mapped-import-and-conversation-repair ;;
               V3_WEB_GRADEBOOK_NUMERIC_PROFILES_AND_NATIVE_G5_RECOVERY) MODE=mapped-gradebook-numeric-web ;;
               V3_CASE_VOICE_AND_CONVERSATION_EDGE) MODE=mapped-conversation-menu-edge ;;
               V3_CASE_SIGNED_REPORT_AND_IMPORT_RECEIPT_RETRY) MODE=mapped-final-import-receipt ;;
@@ -394,6 +395,7 @@ jobs:
             mapped-calendar-remove-shape) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^calendar-remove-dialog-(ios|android|web)$"))]} | select(.include|length==3)') ;;
             mapped-after-active-scope-missing) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="after-active-role-isolation-ios" or .lane=="after-active-role-isolation-web")]} | select(.include|length==2)') ;;
             mapped-calendar-dialog-role-order) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|test("^calendar-remove-dialog-(ios|android|web)$")) or .lane=="after-active-role-isolation-android")]} | select(.include|length==4)') ;;
+            mapped-import-and-conversation-repair) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(family-import-mapping-edit|conversation-menu-edge)-(ios|android|web)$"))]} | select(.include|length==6)') ;;
             mapped-web-routing-recovery) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="calendar-desktop-press-feedback" or (.lane|test("^(family-import-mapping-edit|conversation-menu-edge|gradebook-numeric)-(ios|android|web)$")))]} | select(.include|length==10)') ;;
             mapped-wd-calendar-press) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="calendar-desktop-press-feedback")]} | select(.include|length==1)') ;;
             mapped-conversation-menu-edge) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^conversation-menu-edge-(ios|android|web)$"))]} | select(.include|length==3)') ;;

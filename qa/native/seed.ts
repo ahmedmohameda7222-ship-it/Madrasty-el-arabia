@@ -34,17 +34,6 @@ try{
   for(const name of ["ahmed","omar","other","revoked","admin","admin-two","supervisor","teacher","dual-role","guardian-de","guardian-ar"]){
     assert.match(ids[name]??"",/^[0-9a-f-]{36}$/);
   }
-  if(process.env.QA_NATIVE_JOURNEY==="uiT0504NativeHomeworkSaveKeepsDraftAndRetriesOneConfirmedCreate"){
-    const teacher=await school.bearer("teacher","teacher");
-    const allowed=(await fixtureApi(school,"/academics/offerings",{token:teacher,persona:"teacher"})).payload.data;
-    const target=allowed.find((row:{id:string})=>row.id===offering.offeringId);
-    assert.ok(target?.canPlan===true&&target.classId===apple.id);
-    await writeFile(output,JSON.stringify({emails,password:school.password,ids,
-      homeworkCreateRetry:{offering:offering.offeringId,classId:apple.id,child:ids.ahmed,outsider:ids.other,day:schoolClock.day},
-    }),{flag:"wx",mode:0o600});
-    console.log("Prepared existing authorized Teacher Homework offering without precreating an assignment.");
-    return;
-  }
   if(process.env.QA_NATIVE_JOURNEY==="nativeDenseGradebookTrace"){
     const {work,token,pupilNames}=await createDenseRoster(school);
     assert.equal(pupilNames.length,denseRosterRecords);
@@ -81,6 +70,17 @@ try{
   // This executes after the actual local web API and Auth proxy are healthy.
   const admin=await school.bearer("admin","admin");
   const {year,apple,berry,offering,command:calendarCommand}=await setUpCalendar(school,admin);
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0504NativeHomeworkSaveKeepsDraftAndRetriesOneConfirmedCreate"){
+    const teacher=await school.bearer("teacher","teacher");
+    const allowed=(await fixtureApi(school,"/academics/offerings",{token:teacher,persona:"teacher"})).payload.data;
+    const target=allowed.find((row:{id:string})=>row.id===offering.offeringId);
+    assert.ok(target?.canPlan===true&&target.classId===apple.id);
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,
+      homeworkCreateRetry:{offering:offering.offeringId,classId:apple.id,child:ids.ahmed,outsider:ids.other,day:schoolClock.day},
+    }),{flag:"wx",mode:0o600});
+    console.log("Prepared existing authorized Teacher Homework offering without precreating an assignment.");
+    return;
+  }
   assert.match(apple.id,/^[0-9a-f-]{36}$/);
   if(process.env.QA_NATIVE_JOURNEY==="uiT1109NativeSignedVoiceKnownDurationTracksActualPlayback"){
     const knownVoicePlayback=await provisionKnownVoice(school);

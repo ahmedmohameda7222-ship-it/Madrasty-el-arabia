@@ -10,7 +10,7 @@ import {browserOptionsFor} from "../support/editor-platform";
 import {localOrigin,performanceProduction} from "../support/target";
 
 const adapter=process.env.QA_V3_CONVERSATION_MENU_EDGE_ADAPTER??"android";
-test.use({...browserOptionsFor(adapter),viewport:adapter==="web"?{width:1280,height:480}:{width:320,height:438},serviceWorkers:"block"});
+test.use({...browserOptionsFor(adapter),viewport:adapter==="web"?{width:1280,height:320}:{width:320,height:438},serviceWorkers:"block"});
 for(const lang of [
   {locale:"de",actor:"guardian-de",dir:"ltr",menu:/^Nachrichtenoptionen/,reply:"Antworten",copy:"Text kopieren",cancel:"Antwort verwerfen"},
   {locale:"ar",actor:"guardian-ar",dir:"rtl",menu:/^إجراءات الرسالة/,reply:"رد",copy:"نسخ النص",cancel:"إلغاء الرد"},
@@ -130,8 +130,9 @@ test(`UI-T07-05 Conversation existing message options fit the authorized edge an
     await expect(draft).toHaveCount(0);
     await open();
     if(adapter==="web")await reply.press("Enter");else await reply.tap();
-    await expect(menu).toHaveCount(0);
     await expect(draft.getByText(preview,{exact:true})).toBeVisible();
+    await expect(menu).toHaveCount(0);
+    await expect(opener).toHaveAttribute("aria-expanded","false");
     const cancel=draft.getByRole("button",{name:lang.cancel,exact:true});
     if(adapter==="web")await cancel.press("Enter");else await cancel.tap();
     await expect(draft).toHaveCount(0);

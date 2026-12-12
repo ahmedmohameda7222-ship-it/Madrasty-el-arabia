@@ -693,6 +693,7 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .comms-message-footer>.comms-message-actions{min-inline-size:0;max-inline-size:100%}
 .comms-message-footer>.comms-message-actions[open]{flex:1 1 100%}
 .comms-message-footer>.comms-message-actions>summary{inline-size:fit-content;max-inline-size:100%;min-inline-size:44px;min-block-size:44px;justify-content:flex-end;margin-inline-start:auto;list-style:none;padding-inline:0;touch-action:manipulation}
+.school-shell[data-platform="android"] .comms-message-footer>.comms-message-actions>summary{min-inline-size:48px;min-block-size:48px}
 .comms-message-footer>.comms-message-actions>summary::-webkit-details-marker{display:none}
 .comms-message-footer .comms-message-time{min-inline-size:0;text-align:end;overflow-wrap:anywhere;font-size:.75rem}
 .comms-message-footer>.comms-message-actions>summary:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:4px}

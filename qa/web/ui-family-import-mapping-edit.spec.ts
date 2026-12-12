@@ -150,7 +150,7 @@ test("UI-T06-06 signed Web Import edits saved mapping and resumes its exact revi
       await expect(workspace.locator(".family-import-receipt dd")).toHaveText(["1","1","1"]);
     };
     await checkReceipt();
-    const committedStatus=await fixtureApi(school,base+"/"+job,auth);
+    const committedStatus=await fixtureApi(school,base+"/"+job+"/status",auth);
     expect(committedStatus.payload.data).toMatchObject({id:job,state:"committed"});
     const readback=await fixtureApi(school,base+"/"+job+"/receipt",auth);
     expect(readback.payload.data).toEqual(receipt);
