@@ -21,6 +21,7 @@ jobs:
       compatibility: ${{ steps.scope.outputs.compatibility }}
       identity: ${{ steps.scope.outputs.identity }}
       motion: ${{ steps.scope.outputs.motion }}
+      font: ${{ steps.scope.outputs.font }}
       back: ${{ steps.scope.outputs.back }}
       back_fallback: ${{ steps.scope.outputs.back_fallback }}
       back_apis: ${{ steps.scope.outputs.back_apis }}
@@ -58,6 +59,7 @@ jobs:
           const identityRepair=["B00-web-identity-repair-01","B00-web-identity-repair-02"].includes(request.request_id);
           const identity=request.request_id==="B00-web-identity-baseline-01"||identityRepair;
           const motion=["B00-native-motion-probe-01","B00-native-motion-probe-02"].includes(request.request_id);
+          const font=request.request_id==="B00-native-font-probe-01";
           const backFallback=request.request_id==="B00-native-back-fallback-01";
           const back=backFallback||request.request_id==="B00-native-back-probe-01";
           const attendanceRoster=request.request_id==="B00-web-large-roster-01";
@@ -73,6 +75,9 @@ jobs:
           }else if(back){
             assert.equal(request.fixture_manifest_revision,"B00-native-back-fixture-01");
             assert.ok(readFileSync("docs/execution/native-ui-v3-fixtures.md","utf8").includes("B00-native-back-fixture-01"));
+          }else if(font){
+            assert.equal(request.fixture_manifest_revision,"B00-native-font-fixture-01");
+            assert.ok(readFileSync("docs/execution/native-ui-v3-fixtures.md","utf8").includes("B00-native-font-fixture-01"));
           }else if(motion){
             assert.equal(request.fixture_manifest_revision,"B00-native-motion-fixture-01");
             assert.ok(readFileSync("docs/execution/native-ui-v3-fixtures.md","utf8").includes("B00-native-motion-fixture-01"));
@@ -86,7 +91,7 @@ jobs:
             assert.match(request.request_id,/^B00-harness-bootstrap-[0-9]+$/);
             assert.equal(request.fixture_manifest_revision,"B00-harness-only");
           }
-          appendFileSync(process.env.GITHUB_OUTPUT,"baseline="+baseline+"\nnative="+native+"\ncompatibility="+compatibility+"\nidentity="+identity+"\nmotion="+motion+"\nback="+back+"\nback_fallback="+backFallback+"\nback_apis="+JSON.stringify(backFallback?[35]:[32,35])+"\nroster="+attendanceRoster+"\nweb_roles="+JSON.stringify(identityRepair?["identity-admin","identity-teacher","identity-guardian"]:identity?["identity-admin","identity-teacher","identity-guardian","identity-login"]:["admin","teacher","guardian"])+"\n");
+          appendFileSync(process.env.GITHUB_OUTPUT,"baseline="+baseline+"\nnative="+native+"\ncompatibility="+compatibility+"\nidentity="+identity+"\nmotion="+motion+"\nfont="+font+"\nback="+back+"\nback_fallback="+backFallback+"\nback_apis="+JSON.stringify(backFallback?[35]:[32,35])+"\nroster="+attendanceRoster+"\nweb_roles="+JSON.stringify(identityRepair?["identity-admin","identity-teacher","identity-guardian"]:identity?["identity-admin","identity-teacher","identity-guardian","identity-login"]:["admin","teacher","guardian"])+"\n");
           console.log("B00 "+(baseline?"existing baseline capture":native?"native cache hypothesis probe":compatibility?"web compatibility probe":identity?"identity baseline capture":motion?"isolated G3 native API spike":"protocol-only bootstrap")+" on "+process.env.EXPECTED_SHA+"; no V3 acceptance or phase credit");
           JS
       - name: Run exact V3 runner protocol tests
@@ -552,9 +557,9 @@ jobs:
           retention-days: 7
 
   native-motion-probe:
-    name: B00 G3 isolated Compose motion API probe
+    name: B00 isolated native compatibility (${{ needs.runner-unit-bootstrap.outputs.font == 'true' && 'G4 typography' || 'G3 motion' }})
     needs: runner-unit-bootstrap
-    if: needs.runner-unit-bootstrap.outputs.motion == 'true'
+    if: needs.runner-unit-bootstrap.outputs.motion == 'true' || needs.runner-unit-bootstrap.outputs.font == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -587,6 +592,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Run exact G3 API spike on disposable emulator
+        if: needs.runner-unit-bootstrap.outputs.motion == 'true'
         uses: reactivecircus/android-emulator-runner@v2
         # The emulator action launches each input line in a separate sh process.
         env:
@@ -614,11 +620,63 @@ jobs:
             bash -euo pipefail -c "$PROBE_SCRIPT"
 
       - name: Retain exact G3 probe evidence
-        if: always()
+        if: always() && needs.runner-unit-bootstrap.outputs.motion == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: native-ui-v3-b00-native-motion-probe
           path: qa-artifacts/native-visual/
+          if-no-files-found: warn
+
+      - name: Run exact G4 typography probe on disposable emulator
+        if: needs.runner-unit-bootstrap.outputs.font == 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PROBE_SCRIPT: |
+            adb shell wm size 780x1688
+            adb shell wm density 320
+            original=$(adb shell settings get system font_scale | tr -d '\r')
+            restore() {
+              if [ "$original" = "null" ]; then
+                adb shell settings delete system font_scale
+              else
+                adb shell settings put system font_scale "$original"
+              fi
+            }
+            trap restore EXIT
+            mkdir -p qa-artifacts/native-font
+            for scale in 1.0 2.0; do
+              folder=madrasty-font-normal-qa
+              if [ "$scale" = "2.0" ]; then folder=madrasty-font-large-qa; fi
+              adb shell am force-stop de.madrasty.app.prelaunch
+              adb shell settings put system font_scale "$scale"
+              adb logcat -c
+              mkdir -p qa-artifacts/native-visual
+              git rev-parse HEAD > qa-artifacts/native-visual/tested-sha.txt
+              adb shell getprop ro.build.version.sdk > qa-artifacts/native-visual/device-api.txt
+              adb shell getprop ro.build.fingerprint > qa-artifacts/native-visual/device-build.txt
+              adb shell settings get system font_scale > qa-artifacts/native-visual/system-font-scale.txt
+              status=0
+              bash qa/native/run-visual-shard.sh 'de.madrasty.app.school.NativeV2ContractTest#b00G4CurrentTypography' "$folder" 4 || status=$?
+              adb logcat -d -s NativeV3G4:I '*:S' > qa-artifacts/native-visual/font-trace.txt || status=1
+              test -s qa-artifacts/native-visual/font-trace.txt || status=1
+              mv qa-artifacts/native-visual "qa-artifacts/native-font/$scale"
+              if [ "$status" -ne 0 ]; then exit "$status"; fi
+            done
+        with:
+          api-level: 35
+          arch: x86_64
+          target: default
+          profile: pixel_2
+          disable-animations: false
+          script: |
+            bash -euo pipefail -c "$PROBE_SCRIPT"
+
+      - name: Retain exact G4 probe evidence
+        if: always() && needs.runner-unit-bootstrap.outputs.font == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-ui-v3-b00-native-font-probe
+          path: qa-artifacts/native-font/
           if-no-files-found: warn
 
   native-back-probe:

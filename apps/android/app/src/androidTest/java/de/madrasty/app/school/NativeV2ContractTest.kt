@@ -1,6 +1,40 @@
 package de.madrasty.app.school
 
 import android.util.Log
+import android.content.ContentValues
+import android.graphics.Bitmap
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.os.Environment
+import android.provider.MediaStore
+import android.text.TextDirectionHeuristics
+import android.text.TextPaint
+import android.text.TextShaper
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.key
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontSynthesis
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
+import de.madrasty.app.R
+import de.madrasty.app.ui.InterfaceLanguageProvider
+import de.madrasty.app.ui.PolishDetailHeader
+import de.madrasty.app.ui.SchoolTheme
+import java.util.Locale
 import android.os.Build
 import android.os.SystemClock
 import android.view.InputDevice
@@ -162,6 +196,115 @@ class NativeV2ContractTest {
             }
         } finally {
             compose.mainClock.autoAdvance = true
+        }
+    }
+
+    /** Observe the existing real theme and platform fallback, not V3 typography acceptance. */
+    @Test
+    fun b00G4CurrentTypography() {
+        assertEquals(35, Build.VERSION.SDK_INT)
+        var language by mutableStateOf("de")
+        var observedScale = 0f
+        var localeObserved = ""
+        val layouts = mutableSetOf<String>()
+        val shaped = mutableSetOf<String>()
+        val expected = listOf("current-title", "current-body", "fallback-title", "fallback-body")
+        compose.setContent {
+            key(language) {
+                InterfaceLanguageProvider(language, {}) {
+                    SchoolTheme(darkMode = language == "ar") {
+                        val density = LocalDensity.current
+                        val config = LocalConfiguration.current
+                        val direction = LocalLayoutDirection.current
+                        val resolver = LocalFontFamilyResolver.current
+                        val locale = config.locales[0].language
+                        val title = if (language == "de") "Regelmäßige Beurteilungen" else "التَّقْيِيمَاتُ الدَّوْرِيَّةُ"
+                        val body = if (language == "de") "Johanna Marie Sophie von Hohenlohe-Langenburg – MA-000001"
+                            else "مُحَمَّدٌ عَبْدُ الرَّحْمَنِ – QA MA-000001"
+                        val type = MaterialTheme.typography
+                        val samples = listOf(
+                            Triple("current-title", title, type.titleLarge),
+                            Triple("current-body", body, type.bodyLarge),
+                            Triple("fallback-title", title, type.titleLarge.copy(fontFamily = FontFamily.Default)),
+                            Triple("fallback-body", body, type.bodyLarge.copy(fontFamily = FontFamily.Default))
+                        )
+                        SideEffect {
+                            assertEquals(config.fontScale, density.fontScale, 0.01f)
+                            observedScale = density.fontScale
+                            localeObserved = locale
+                            Log.i("NativeV3G4", "config|$locale|$direction|fontScale=$observedScale|density=${density.density}")
+                            for ((name, sample, style) in samples) {
+                                val face = resolver.resolve(
+                                    style.fontFamily, style.fontWeight ?: FontWeight.Normal,
+                                    style.fontStyle ?: FontStyle.Normal, style.fontSynthesis ?: FontSynthesis.All
+                                ).value as Typeface
+                                val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                                    typeface = face
+                                    textSize = with(density) { style.fontSize.toPx() }
+                                    textLocale = Locale.forLanguageTag(locale)
+                                }
+                                val glyphsSeen = mutableListOf<String>()
+                                TextShaper.shapeText(sample, 0, sample.length,
+                                    if (locale == "ar") TextDirectionHeuristics.RTL else TextDirectionHeuristics.LTR,
+                                    paint) { _, _, glyphs, _ ->
+                                    for (i in 0 until glyphs.glyphCount()) {
+                                        val font = glyphs.getFont(i)
+                                        glyphsSeen += "${font.file?.name ?: "memory-font"}:${font.ttcIndex}:${glyphs.getGlyphId(i)}"
+                                    }
+                                }
+                                assertTrue(glyphsSeen.isNotEmpty())
+                                shaped += "$locale/$name"
+                                Log.i("NativeV3G4", "shape|$locale|$name|family=${style.fontFamily}|sizePx=${paint.textSize}|glyphs=${glyphsSeen.joinToString(",")}")
+                            }
+                        }
+                        Surface(color = MaterialTheme.colorScheme.background) {
+                            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
+                                PolishDetailHeader(R.string.evaluation_title) {}
+                                for ((name, sample, style) in samples) {
+                                    if (name == "current-title") Text("QA current")
+                                    if (name == "fallback-title") Text("QA fallback")
+                                    Text(sample, style = style, onTextLayout = { result ->
+                                        layouts += "$locale/$name"
+                                        Log.i("NativeV3G4", "layout|$locale|$name|fontScale=${density.fontScale}|fontSize=${result.layoutInput.style.fontSize}|lineHeight=${result.layoutInput.style.lineHeight}|lines=${result.lineCount}|size=${result.size}|overflow=${result.hasVisualOverflow}")
+                                    })
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        fun capture(name: String, folder: String) {
+            compose.waitForIdle()
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            instrumentation.waitForIdleSync()
+            val bitmap = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+            val resolver = instrumentation.targetContext.contentResolver
+            val uri = requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, "$name.png")
+                put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/$folder")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }))
+            try {
+                requireNotNull(resolver.openOutputStream(uri)).use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+                resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+            } finally { bitmap.recycle() }
+        }
+        for (locale in listOf("de", "ar")) {
+            compose.runOnIdle { language = locale }
+            compose.waitForIdle()
+            var folder = ""
+            compose.runOnIdle {
+                assertEquals(locale, localeObserved)
+                assertTrue("Actual OS font scale required", observedScale == 1f || observedScale == 2f)
+                assertTrue(expected.all { "$locale/$it" in layouts && "$locale/$it" in shaped })
+                folder = if (observedScale == 1f) "madrasty-font-normal-qa" else "madrasty-font-large-qa"
+            }
+            compose.onNodeWithText("QA current").performScrollTo().assertIsDisplayed()
+            capture("$locale-top", folder)
+            compose.onNodeWithText("QA fallback").performScrollTo().assertIsDisplayed()
+            capture("$locale-bottom", folder)
         }
     }
 
