@@ -213,7 +213,7 @@
     {
       "status": "known-missing-verification",
       "id": "G2",
-      "detail": "R104 verified no old private frames across three real Web profiles and R109 verified held explicit revocation on WI/WA. Actual Compose authority replacement, residual transient state and wider explicit revocation remain open."
+      "detail": "R104 three actual Web profiles preserved actor isolation, and R109/R171 covered actual held revoked child read on WI/WA/WD with 45 clean frames and authorized recovery. Actual Compose authority replacement, stale read handling and transient-state proof remain open."
     },
     {
       "status": "known-missing-verification",
@@ -233,7 +233,7 @@
     {
       "status": "known-missing-verification",
       "id": "UI-T09-11",
-      "detail": "Actual native and desktop matching forbidden/session response variants still need proof; WI/WA held revoke and explicit permitted recovery passed."
+      "detail": "WI/WA/WD exact held forbidden read-revocation and permitted pickers passed; Native real expiry during held media upload passed its narrower scope. Same pending-data revocation/authority path and other actual session surfaces not conflated."
     }
   ]
 }

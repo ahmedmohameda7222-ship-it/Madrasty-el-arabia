@@ -75,7 +75,7 @@ jobs:
             full) ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-full); authenticated=$(node qa/ci/android-selection.mjs matrix authenticated-full) ;;
             dirty-editors) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix dirty-editors | jq -ce 'select(.include|length==2)') ;;
             editor-ime-back) ordinary='{"include":[]}'; grade=$(node qa/ci/android-selection.mjs matrix system-grade-back | jq -ce '[.include[] | select(.width==320)]'); profile=$(node qa/ci/android-selection.mjs matrix system-profile-back | jq -ce '[.include[] | select(.width==390)]'); authenticated=$(jq -nce --argjson grade "$grade" --argjson profile "$profile" '{include:($grade+$profile)} | select(.include|length==2)') ;;
-            system-profile-back) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix system-profile-back | jq -ce 'select(.include|length==2)') ;;
+            system-profile-back) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix system-profile-back | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)') ;;
             system-grade-back) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix system-grade-back | jq -ce 'select(.include|length==2)') ;;
             individual-grade) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix individual-grade | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)') ;;
             back-fallback) ordinary=$(node qa/ci/android-selection.mjs matrix back-fallback | jq -ce 'select(.include|length==2)'); authenticated='{"include":[]}' ;;

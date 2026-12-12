@@ -308,12 +308,12 @@ test('system Gradebook Back uses exactly the two existing Compose widths without
   assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/teacher-de-light-gradebook-system-back-caller/);
 });
 
-test('system Profile Back keeps both original profile suites and runs only the missing exit at both widths',async()=>{
+test('system Profile Back keeps both Full widths and pilots only the unverified compact IME exit',async()=>{
   const {parse}=await import('yaml');
   const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
   const rows=androidMatrix('system-profile-back').include;
   assert.deepEqual(rows,[320,390].map(width=>({width,journey:'nativeRoleProfileGuardianGerman',variant:'system-profile-back'})));
-  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/system-profile-back\).*matrix system-profile-back.*length==2/);
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/system-profile-back\).*matrix system-profile-back.*width==320.*length==1/);
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_EDITOR_VARIANT,/matrix\.variant.*system-profile-back/);
   assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/guardian-de-light-profile-system-back-caller/);
 });
