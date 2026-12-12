@@ -99,6 +99,11 @@ class NativeGuardianBrowseRevocationTest {
         val admin=request("https://127.0.0.1:55425/auth/v1/token?grant_type=password",200,
             JSONObject().put("email",email("admin")).put("password",password),mapOf("apikey" to providerKey))
             .getString("access_token")
+        // The provider token must first initialize its own signed school
+        // session, just as the real repository and hosted fixture do.
+        val adminSession=request("$origin/api/v1/auth/session",200,headers=mapOf("Authorization" to "Bearer $admin"))
+            .getJSONObject("data")
+        assertEquals("admin",adminSession.getString("activePersona"))
         fun adminApi(path:String,status:Int=200,body:JSONObject?=null):JSONObject=request(
             "$origin/api/v1$path",status,body,buildMap{
                 put("Authorization","Bearer $admin");put("X-School-Persona","admin")
