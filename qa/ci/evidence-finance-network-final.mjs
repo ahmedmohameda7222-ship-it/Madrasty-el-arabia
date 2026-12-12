@@ -1,21 +1,17 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {verifyNativeXml,optionalNativeJourneys} from '../native/native-shards.mjs';
-import {actionsEvidenceReader} from './evidence-github-read.mjs';
+import {openFinalRun,finalRepository as repository,finalWorkflow as workflow} from './case-group-final-run.mjs';
 import {artifactIdFromUploadLog,verifyActionsArtifact} from './evidence-provenance.mjs';
 import {regularWebUpload,verifyWebArtifact} from './evidence-web-artifact.mjs';
 import {exactGroupArchive,groupStatus,latestGroupProducer} from './case-group-attempts.mjs';
 import {readBoundedEvidenceEntry} from './evidence-archive.mjs';
 import {verifyReferenceRaster} from './compiled-reference-image-evidence.mjs';
 
-const repository='ahmedmohameda7222-ship-it/Madrasty-el-arabia';
-const workflow='.github/workflows/ci-v3-final.yml';
-const branches=new Set(['feat/native-ui-v3-implementation-2026-12-12','qa/native-ui-v3-acceptance-closure']);
 const caseId='UI-T09-09';
 const scope='finance-network-only-cold-and-stale-recovery';
 const uploadStep='Run actions/upload-artifact@v4';
 const instrumentStep='Verify the exact authenticated emulator method';
-const positive=id=>Number.isSafeInteger(id)&&id>0;
 const assertion='Finance Summary at WI/WA/WD and Compose 320/390: genuine cold and same-scope stale failures, visible confirmed data retained only during stale, one authoritative retry from each, no Finance write';
 
 export function financeNetworkSources(){
@@ -82,32 +78,9 @@ function nativeArchive({candidate,branch,source,run,job,artifact,log,bytes}){
   return {...proof,archiveDigest:proof.digest};
 }
 
-export async function closeCurrentFinanceNetwork({candidate,branch,runId,runAttempt,token,read=actionsEvidenceReader({repository,token})}){
-  assert.ok(branches.has(branch),'invalid Finance evidence branch');
-  assert.match(candidate,/^[a-f0-9]{40}$/);
-  assert.ok(positive(runId)&&positive(runAttempt)&&runAttempt<=10,'invalid or excessive Finance run attempt');
-  function verifyRun(run,attempt){
-    assert.equal(run.id,runId);
-    assert.equal(run.run_attempt,attempt);
-    assert.equal(run.path,workflow);
-    assert.equal(run.head_sha,candidate);
-    assert.equal(run.head_branch,branch);
-    assert.equal(run.repository?.full_name,repository);
-    assert.ok(run.event==='workflow_dispatch'||(run.event==='push'&&run.head_commit?.message==='V3_FULL_ACCEPTANCE'),
-      'Finance acceptance only reads the Full run');
-  }
-  const latest=await read.run(runId);
-  verifyRun(latest,runAttempt);
-  const [attempts,artifacts]=await Promise.all([
-    Promise.all(Array.from({length:runAttempt},async(_,index)=>{
-      const attempt=index+1;
-      const [run,jobs]=await Promise.all([read.runAttempt(runId,attempt),read.jobsAttempt(runId,attempt)]);
-      verifyRun(run,attempt);
-      // A GitHub rerun of one failed subgroup needn't repeat unfailing peers.
-      // Keep the latest actual producer per exact job inside this same Full run.
-      return {run,jobs:jobs.filter(job=>job.run_attempt===attempt)};
-    })),read.artifacts(runId),
-  ]);
+export async function closeCurrentFinanceNetwork(args){
+  const {candidate,branch,runId}=args;
+  const {read,attempts,artifacts}=await openFinalRun(args);
   const sources=financeNetworkSources();
   const rows=await Promise.all(sources.map(async source=>{
     const {status,run,job}=latestGroupProducer(attempts,source.job,candidate);
