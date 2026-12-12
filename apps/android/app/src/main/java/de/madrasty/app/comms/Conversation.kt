@@ -1,5 +1,12 @@
 package de.madrasty.app.comms
 
+import de.madrasty.app.ui.SkeletonShape
+import android.icu.lang.UCharacter
+import android.icu.lang.UProperty
+import android.icu.text.BreakIterator
+import android.os.SystemClock
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import de.madrasty.app.ui.releaseSchoolDrag
 import android.net.Uri
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -11,9 +18,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.FilledIconButton
@@ -39,7 +49,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.Button
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import de.madrasty.app.ui.PolishModalSheet
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ButtonDefaults
@@ -48,6 +60,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,7 +80,10 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import de.madrasty.app.R
@@ -80,6 +97,9 @@ import de.madrasty.app.school.Field
 import de.madrasty.app.school.Submit
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
+import de.madrasty.app.ui.LocalScreenMode
+import de.madrasty.app.ui.ScreenKind
+import de.madrasty.app.ui.ScreenMode
 import de.madrasty.app.ui.isolate
 import java.util.UUID
 import java.time.Instant
@@ -99,6 +119,11 @@ internal data class NativeChatDraft(val body:String,val quote:JSONObject?=null,v
 // In-memory only; the owning SchoolNavigation is keyed by account/session/persona.
 internal class NativeChatDrafts {
     private val drafts=mutableMapOf<String,NativeChatDraft>()
+    private val activeComposer = mutableSetOf<String>()
+    fun canLeave(id: String) = id !in activeComposer
+    fun composerActive(id: String, active: Boolean) {
+        if (active) activeComposer.add(id) else activeComposer.remove(id)
+    }
     fun read(id:String)=drafts[id]
     fun write(id:String,value:NativeChatDraft){
         if(value.body.isEmpty()&&value.quote==null&&value.requestId==null&&!value.openMedia)drafts.remove(id)
@@ -124,6 +149,11 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
     var consumed by remember(id){mutableStateOf<String?>(null)}
     var preparing by remember(id){mutableStateOf(false)}
     var forbidden by remember(id){mutableStateOf(false)}
+    val protectComposer = !forbidden && (preparing || attachment != null || outgoing?.pending == true)
+    DisposableEffect(drafts, id, protectComposer) {
+        drafts.composerActive(id, protectComposer)
+        onDispose { drafts.composerActive(id, false) }
+    }
     var archived by remember(id,thread.optBoolean("archived")){mutableStateOf(thread.optBoolean("archived"))}
     var pinned by remember(id,thread.optBoolean("pinned")){mutableStateOf(thread.optBoolean("pinned"))}
     var muted by remember(id,thread.optBoolean("muted")){mutableStateOf(thread.optBoolean("muted"))}
@@ -169,7 +199,14 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
     }
     val failed=outgoing?.pending==false
     var mediaOpen by remember(id){mutableStateOf(false)}
-    if(mediaOpen)SharedChatMediaDialog(model,id,{mediaOpen=false},{mediaOpen=false;deny()})
+    if (mediaOpen) {
+        val mediaMode = remember(id) { ScreenMode(ScreenKind.Media) }
+        key(model.session?.actor,id){
+            CompositionLocalProvider(LocalScreenMode provides mediaMode) {
+                SharedChatMediaDialog(model, id, { mediaOpen = false }, { mediaOpen = false; deny() })
+            }
+        }
+    }
     Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
     if(optionsOpen){
     Column(Modifier.heightIn(max=150.dp).verticalScroll(rememberScrollState())){
@@ -262,8 +299,10 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
     Column(Modifier.fillMaxWidth().heightIn(max=200.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(4.dp)){
     val quoted=quote
     if(quoted!=null){
-        Text(stringResource(R.string.chat_reply)+" · "+chatAuthor(quoted))
-        quoted.string("body")?.let{Text(isolate(it.take(140)))}
+        Column(chatQuoteAccent()){
+            Text(stringResource(R.string.chat_reply)+" · "+chatAuthor(quoted))
+            quoted.string("body")?.let{Text(isolate(it.take(140)),maxLines=2,overflow=TextOverflow.Ellipsis)}
+        }
         TextButton(enabled=outgoing?.pending!=true,onClick={editDraft(typed,null);outgoing=null}){Text(stringResource(R.string.chat_cancel_reply))}
     }
     MediaComposer(model,id,locked=outgoing?.pending==true,consumed=consumed,initialMenuOpen=restored?.openMedia==true,onReady={
@@ -291,7 +330,7 @@ internal fun RowScope.ChatInputField(value:String,enabled:Boolean,tonal:Boolean 
         unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
     ) else OutlinedTextFieldDefaults.colors()
     OutlinedTextField(value=value,onValueChange={change(it.take(4000))},enabled=enabled,
-        modifier=Modifier.weight(1f).testTag("chat-input"),shape=RoundedCornerShape(28.dp),minLines=1,maxLines=4,
+        modifier=Modifier.weight(1f).heightIn(min=48.dp,max=140.dp).testTag("chat-input"),shape=RoundedCornerShape(28.dp),minLines=1,maxLines=4,
         colors=fieldColors,
         placeholder={Text(stringResource(R.string.comms_first_message),maxLines=1)})
 }
@@ -392,7 +431,7 @@ private fun MessageTimeline(
     }
     val rows=records
     if(rows==null){
-        if(!needsRetry)AsyncSurface<Unit>(AsyncState.InitialLoading()){}
+        if(!needsRetry)AsyncSurface<Unit>(AsyncState.InitialLoading(SkeletonShape.Timeline)){}
         return
     }
     val cursor=before
@@ -408,15 +447,22 @@ private fun MessageTimeline(
     if(rows.isEmpty())Text(stringResource(R.string.empty))
     val dateLocale=LocalConfiguration.current.locales[0]
     val zone=ZoneId.systemDefault()
-    var previousDay:java.time.LocalDate?=null
-    for(message in rows.sortedBy { it.getString("createdAt") }){
-        val day=Instant.parse(message.getString("createdAt")).atZone(zone).toLocalDate()
-        if(day!=previousDay){
-            Text(day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(dateLocale)),modifier=Modifier.fillMaxWidth().padding(vertical=8.dp),textAlign=androidx.compose.ui.text.style.TextAlign.Center,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            previousDay=day
-        }
+    val ordered=rows.sortedBy { it.getString("createdAt") }
+    val days=ordered.map{Instant.parse(it.getString("createdAt")).atZone(zone).toLocalDate()}
+    val direct=thread.optString("kind")=="direct"
+    Column(Modifier.fillMaxWidth()){
+    for((index,message) in ordered.withIndex()){
+        val day=days[index]
+        val newDay=day!=days.getOrNull(index-1)
+        val samePrevious=!newDay&&sameChatSender(ordered.getOrNull(index-1),message,direct)
+        val sameNext=day==days.getOrNull(index+1)&&sameChatSender(message,ordered.getOrNull(index+1),direct)
         val messageId=message.getString("id")
         key(messageId){
+        if(newDay){
+            if(index>0)Spacer(Modifier.height(24.dp))
+            Text(day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(dateLocale)),modifier=Modifier.fillMaxWidth(),textAlign=androidx.compose.ui.text.style.TextAlign.Center,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(24.dp))
+        }else Spacer(Modifier.height(if(samePrevious)4.dp else 12.dp))
             ChatMessageItem(model,thread,message,messageId==focus,reply,{target->
                 coroutine.launch{
                     try{
@@ -431,42 +477,104 @@ private fun MessageTimeline(
                     catch(error:HttpFailure){if(error.denied)deny() else needsRetry=true}
                     catch(_:Exception){needsRetry=true}
                 }
-            },deny){latest->
+            },deny,replaceReactions={latest->
                 records=records?.map{if(it.getString("id")==messageId)JSONObject(it.toString()).put("reactions",latest) else it}
-            }
+            },samePrevious=samePrevious,sameNext=sameNext)
         }
     }
+    }
+}
+
+private fun sameChatSender(first:JSONObject?,second:JSONObject?,direct:Boolean):Boolean {
+    if(first==null||second==null||first.optString("source")!="human"||second.optString("source")!="human")return false
+    val own=first.optBoolean("own")
+    // Shared inbox messages have no stable counterpart identifier.
+    return own==second.optBoolean("own")&&(own||direct)
+}
+
+private val chatEmojiKeycap=Regex("[#*0-9]\\uFE0F?\\u20E3")
+private fun isShortChatEmoji(body:String):Boolean {
+    val sample=body.trim()
+    val iterator=BreakIterator.getCharacterInstance().apply{setText(sample)}
+    var count=0
+    var start=iterator.first()
+    var end=iterator.next()
+    while(end!=BreakIterator.DONE){
+        val cluster=sample.substring(start,end)
+        if(cluster.isNotBlank()){
+            val first=cluster.codePointAt(0)
+            val pictographic=UCharacter.hasBinaryProperty(first,UProperty.EMOJI_PRESENTATION)||
+                (UCharacter.hasBinaryProperty(first,UProperty.EMOJI)&&cluster.contains('\uFE0F'))||
+                chatEmojiKeycap.matches(cluster)
+            if(!pictographic||++count>3)return false
+        }
+        start=end
+        end=iterator.next()
+    }
+    return count>0
+}
+
+@Composable
+private fun chatQuoteAccent():Modifier {
+    val color=MaterialTheme.colorScheme.primary
+    return Modifier.drawBehind{
+        val width=3.dp.toPx()
+        val x=if(layoutDirection==LayoutDirection.Ltr)0f else size.width-width
+        drawRect(color,topLeft=Offset(x,0f),size=androidx.compose.ui.geometry.Size(width,size.height))
+    }.padding(start=8.dp)
 }
 
 @Composable
 internal fun ChatMessageItem(
     model:IdentityViewModel,thread:JSONObject,message:JSONObject,focused:Boolean,reply:(JSONObject)->Unit,jump:(JSONObject)->Unit,
-    deny:()->Unit,replaceReactions:(JSONArray)->Unit,
+    deny:()->Unit,replaceReactions:(JSONArray)->Unit,samePrevious:Boolean=false,sameNext:Boolean=false,
 ){
     val location=remember{BringIntoViewRequester()}
     LaunchedEffect(focused){if(focused)location.bringIntoView()}
     val own=message.optBoolean("own")
     var actions by remember(message.getString("id")){mutableStateOf(false)}
+    var showReactions by remember(message.getString("id")){mutableStateOf(false)}
+    var showReport by remember(message.getString("id")){mutableStateOf(false)}
     val context=LocalContext.current
     var copyFailed by remember(message.getString("id")){mutableStateOf(false)}
-    Row(Modifier.fillMaxWidth().bringIntoViewRequester(location),horizontalArrangement=if(own)Arrangement.End else Arrangement.Start){
-    CommunicationBubble(own){
+    val media=message.getJSONArray("attachments")
+    BoxWithConstraints(Modifier.fillMaxWidth()){
+    val bubbleLimit=minOf(maxWidth*0.84f,if(media.length()>0)360.dp else 480.dp)
+    Row(Modifier.fillMaxWidth().bringIntoViewRequester(location).testTag("chat-bubble-"+message.getString("id")),
+        horizontalArrangement=if(own)Arrangement.End else Arrangement.Start){
+    CommunicationBubble(own,bubbleLimit,samePrevious,sameNext){
     if(!own&&(thread.optString("kind")!="direct"||message.optString("source")=="system"))Text(chatAuthor(message),style=MaterialTheme.typography.labelMedium)
     message.optJSONObject("reply")?.let{quote->
-        TextButton(onClick={jump(quote)}){
-            Text(stringResource(R.string.chat_quoted)+" · "+chatAuthor(quote)+
-                (quote.string("preview")?.let{" · "+isolate(it)}?:""))
+        TextButton(onClick={jump(quote)},modifier=Modifier.heightIn(min=48.dp),contentPadding=PaddingValues(0.dp)){
+            Column(chatQuoteAccent()){
+                Text(chatAuthor(quote),style=MaterialTheme.typography.labelMedium)
+                quote.string("preview")?.let{Text(isolate(it),maxLines=2,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodySmall)}
+            }
         }
     }
     message.string("broadcastTitle")?.let{Text(isolate(it),style=MaterialTheme.typography.titleSmall)}
     message.string("body")?.let{body->
-        Text(isolate(body),modifier=Modifier.then(if(message.optBoolean("replyable")&&thread.optBoolean("canReply"))Modifier.pointerInput(message.getString("id")){
+        val shortEmoji=media.length()==0&&remember(body){isShortChatEmoji(body)}
+        val style=MaterialTheme.typography.bodyMedium
+        Text(isolate(body),style=if(shortEmoji)style.copy(fontSize=28.sp,lineHeight=34.sp) else style,modifier=Modifier.then(if(message.optBoolean("replyable")&&thread.optBoolean("canReply"))Modifier.pointerInput(message.getString("id")){
             var dx=0f
-            detectHorizontalDragGestures(onDragStart={dx=0f},onDragEnd={if(kotlin.math.abs(dx)>=64.dp.toPx())reply(message)},onHorizontalDrag={change,amount->change.consume();dx+=amount})
+            var lastMotion=0L
+            val velocity=VelocityTracker()
+            detectHorizontalDragGestures(
+                onDragStart={dx=0f;lastMotion=0L;velocity.resetTracking()},
+                onDragCancel={dx=0f},
+                onDragEnd={
+                    val speed=if(SystemClock.uptimeMillis()-lastMotion in 0L..80L)velocity.calculateVelocity().x else 0f
+                    if(releaseSchoolDrag(dx,64.dp.toPx(),32.dp.toPx(),speed,800.dp.toPx()))reply(message)
+                },
+                onHorizontalDrag={change,amount->
+                    change.consume();dx+=amount;lastMotion=change.uptimeMillis
+                    velocity.addPosition(change.uptimeMillis,change.position)
+                },
+            )
         }else Modifier).combinedClickable(onClick={},onLongClick={actions=true}))
     }
     if(message.string("broadcastId")!=null)Text(stringResource(R.string.chat_broadcast_marker),style=MaterialTheme.typography.labelSmall)
-    val media=message.getJSONArray("attachments")
     val threadId=thread.getString("id")
     for(index in 0 until media.length()){
         val attachment=media.getJSONObject(index)
@@ -476,7 +584,14 @@ internal fun ChatMessageItem(
     val hasContent=message.string("body")!=null||media.length()>0
     if(!hasContent&&message.getString("source")=="human")Text(stringResource(R.string.chat_message_redacted))
     val actionLabel=stringResource(R.string.chat_reactions)
+    // Resolve these in the actual Conversation locale, outside the separate
+    // Material dropdown window, as for the timestamp action description.
+    val replyLabel=stringResource(R.string.chat_reply)
+    val copyLabel=stringResource(R.string.chat_copy_text)
+    val copyError=stringResource(R.string.generic_error)
+    val reportLabel=stringResource(R.string.chat_report_message)
     val stamp=isolate(Instant.parse(message.getString("createdAt")).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(LocalConfiguration.current.locales[0])))
+    Box{
     TextButton(onClick={actions=!actions},modifier=Modifier.heightIn(min=48.dp).testTag("chat-message-timestamp-actions").semantics{contentDescription=actionLabel},
         contentPadding=PaddingValues(horizontal=4.dp,vertical=0.dp),colors=ButtonDefaults.textButtonColors(contentColor=LocalContentColor.current)){
         Text(stamp,style=MaterialTheme.typography.labelSmall)
@@ -491,12 +606,12 @@ internal fun ChatMessageItem(
             }
         }
     }
-    if(actions){
+    DropdownMenu(expanded=actions,onDismissRequest={actions=false}){
     if(message.optBoolean("replyable")&&thread.optBoolean("canReply")){
-        TextButton(onClick={reply(message)}){Text(stringResource(R.string.chat_reply))}
+        DropdownMenuItem(modifier=Modifier.testTag("chat-action-reply"),text={Text(replyLabel)},onClick={actions=false;reply(message)})
     }
     message.string("body")?.let{body->
-        TextButton(onClick={
+        DropdownMenuItem(text={Text(copyLabel)},onClick={
             copyFailed=runCatching{
                 val clip=ClipData.newPlainText("",body)
                 if(Build.VERSION.SDK_INT>=33)clip.description.extras=PersistableBundle().apply{putBoolean("android.content.extra.IS_SENSITIVE",true)}
@@ -504,21 +619,40 @@ internal fun ChatMessageItem(
                 clipboard.setPrimaryClip(clip)
             }.isFailure
             if(!copyFailed)actions=false
-        }){Text(stringResource(R.string.chat_copy_text))}
-        if(copyFailed)Text(stringResource(R.string.generic_error))
+        })
+        if(copyFailed)Text(copyError)
     }
-    if(hasContent)ReportChatMessage(model,threadId,message.getString("id"))
+    if(hasContent||message.getString("source")=="system")DropdownMenuItem(
+        text={Text(actionLabel)},
+        onClick={actions=false;showReactions=!showReactions},
+    )
+    if(hasContent)DropdownMenuItem(
+        text={Text(reportLabel)},
+        onClick={actions=false;showReport=true},
+    )
     }
-    if(hasContent||message.getString("source")=="system")ChatReactions(model,threadId,message,deny,replaceReactions,showPicker=actions)
+    }
+    if(hasContent&&showReport)ReportChatMessage(model,threadId,message.getString("id"),initiallyOpen=true)
+    if(hasContent||message.getString("source")=="system")ChatReactions(model,threadId,message,deny,replaceReactions,showPicker=showReactions)
+    }
     }
     }
 }
 
 @Composable
-internal fun CommunicationBubble(own:Boolean,content:@Composable ()->Unit){
-    Surface(modifier=Modifier.widthIn(max=320.dp),shape=RoundedCornerShape(14.dp),
+internal fun CommunicationBubble(
+    own:Boolean,maxWidth:androidx.compose.ui.unit.Dp=480.dp,
+    samePrevious:Boolean=false,sameNext:Boolean=false,content:@Composable ()->Unit,
+){
+    val outer=16.dp
+    val inner=6.dp
+    val shape=RoundedCornerShape(
+        topStart=if(!own&&samePrevious)inner else outer,topEnd=if(own&&samePrevious)inner else outer,
+        bottomEnd=if(own&&sameNext)inner else outer,bottomStart=if(!own&&sameNext)inner else outer,
+    )
+    Surface(modifier=Modifier.widthIn(max=maxWidth),shape=shape,
         color=if(own)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant){
-        Column(Modifier.padding(horizontal=10.dp,vertical=6.dp),verticalArrangement=Arrangement.spacedBy(2.dp)){content()}
+        Column(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(2.dp)){content()}
     }
 }
 
@@ -529,7 +663,7 @@ private val availableEmojis=listOf("👍","❤️","😂","😮","😢","🙏")
 
 @Composable
 private fun ChatReactions(model:IdentityViewModel,thread:String,message:JSONObject,deny:()->Unit,received:(JSONArray)->Unit,showPicker:Boolean){
-    var expanded by remember(showPicker){mutableStateOf(false)}
+    val expanded=showPicker
     var busy by remember{mutableStateOf(false)}
     var error by remember{mutableStateOf(false)}
     val reactions=message.getJSONArray("reactions")
@@ -545,7 +679,6 @@ private fun ChatReactions(model:IdentityViewModel,thread:String,message:JSONObje
         }
     }
     val scope=rememberCoroutineScope()
-    if(showPicker)TextButton(onClick={expanded=!expanded}){Text(stringResource(R.string.chat_reactions))}
     if(error)Text(stringResource(R.string.generic_error))
     if(expanded||projected.isNotEmpty())FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)){
         val options=if(expanded)availableEmojis else availableEmojis.filter{projected.containsKey(it)}
@@ -583,6 +716,7 @@ private fun mergeChat(existing:List<JSONObject>,fresh:List<JSONObject>)=
 
 @Composable
 private fun SharedChatMediaDialog(model:IdentityViewModel,thread:String,close:()->Unit,denied:()->Unit){
+    val actor=model.session?.actor?:return
     var rows by remember(thread){mutableStateOf<List<JSONObject>?>(null)}
     var cursor by remember(thread){mutableStateOf<String?>(null)}
     var failed by remember(thread){mutableStateOf(false)}
@@ -591,19 +725,22 @@ private fun SharedChatMediaDialog(model:IdentityViewModel,thread:String,close:()
         failed=false
         try{
             val page=model.chatPage("/threads/$thread/messages?mediaOnly=true&limit=20")
-            rows=page.data;cursor=page.nextCursor
+            if(model.session?.actor==actor){rows=page.data;cursor=page.nextCursor}
         }catch(error:CancellationException){throw error}
         catch(error:HttpFailure){rows=null;if(error.denied)denied()else failed=true}
         catch(_:Exception){rows=null;failed=true}
     }
-    AlertDialog(onDismissRequest=close,title={Text(stringResource(R.string.chat_shared_media))},
-        text={
-            Column(Modifier.fillMaxWidth().heightIn(max=420.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+    PolishModalSheet(onDismiss=close) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween,Alignment.CenterVertically){
+                Text(stringResource(R.string.chat_shared_media),Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
+                TextButton(onClick=close,modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.close))}
+            }
                 val current=rows
                 if(failed){
                     Text(stringResource(R.string.generic_error))
                     TextButton(onClick={retry++}){Text(stringResource(R.string.broadcast_refresh))}
-                }else if(current==null){AsyncSurface<Unit>(AsyncState.InitialLoading()){}}
+                }else if(current==null){AsyncSurface<Unit>(AsyncState.InitialLoading(SkeletonShape.Media)){}}
                 else if(current.isEmpty()){Text(stringResource(R.string.chat_shared_media_empty))}
                 else{
                     for(message in current){
@@ -622,10 +759,10 @@ private fun SharedChatMediaDialog(model:IdentityViewModel,thread:String,close:()
                     if(before!=null)Submit(true,R.string.chat_older,success=null){
                         try{
                             val page=model.chatPage("/threads/$thread/messages?mediaOnly=true&limit=20&before=$before")
-                            rows=(rows.orEmpty()+page.data).distinctBy{it.getString("id")};cursor=page.nextCursor
+                            if(model.session?.actor==actor){rows=(rows.orEmpty()+page.data).distinctBy{it.getString("id")};cursor=page.nextCursor}
                         }catch(error:HttpFailure){if(error.denied)denied();throw error}
                     }
                 }
-            }
-        },confirmButton={TextButton(onClick=close){Text(stringResource(R.string.close))}})
+        }
+    }
 }

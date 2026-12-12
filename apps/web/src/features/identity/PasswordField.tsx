@@ -1,9 +1,12 @@
 "use client";
-import {useEffect,useRef,useState,type ComponentProps} from "react";
+import {useEffect,useId,useRef,useState,type ComponentProps} from "react";
 import type {Locale} from "@madrasty/contracts";
 import {AccountIcon} from "@/ui/AccountIcon";
+import {NativeIconButton} from "@/ui/NativeControls";
 export function PasswordField({locale,...props}:Omit<ComponentProps<"input">,"type"> & {locale:Locale}){
  const [visible,setVisible]=useState(false);
+ const generatedId=useId();
+ const inputId=props.id??generatedId;
  const wrapper=useRef<HTMLDivElement>(null);
  useEffect(()=>{
   const form=wrapper.current?.closest("form");
@@ -14,7 +17,10 @@ export function PasswordField({locale,...props}:Omit<ComponentProps<"input">,"ty
  },[]);
  const label=locale==="ar"?(visible?"إخفاء كلمة السر":"إظهار كلمة السر"):(visible?"Passwort verbergen":"Passwort anzeigen");
  return <div ref={wrapper} className="password-field">
-  <input {...props} type={visible?"text":"password"} dir="ltr" onChange={event=>{if(!event.currentTarget.value)setVisible(false);props.onChange?.(event)}}/>
-  <button type="button" className="plain-button password-eye" aria-label={label} aria-pressed={visible} onClick={()=>setVisible(v=>!v)} disabled={props.disabled}><AccountIcon name={visible?"eyeOff":"eye"}/></button>
+  <input {...props} id={inputId} type={visible?"text":"password"} dir="ltr" onChange={event=>{if(!event.currentTarget.value)setVisible(false);props.onChange?.(event)}}/>
+  <NativeIconButton className="password-eye" aria-label={label} aria-controls={inputId}
+    aria-pressed={visible} onPointerDown={event=>{
+      if(wrapper.current?.querySelector("input")===document.activeElement)event.preventDefault();
+    }} onClick={()=>setVisible(v=>!v)} disabled={props.disabled}><AccountIcon name={visible?"eyeOff":"eye"}/></NativeIconButton>
  </div>;
 }

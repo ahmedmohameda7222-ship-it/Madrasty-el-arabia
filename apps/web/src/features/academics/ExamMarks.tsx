@@ -1,5 +1,8 @@
 "use client";
 
+import { AsyncRegion } from "../../ui/AsyncSurface";
+import { NativeButton } from "../../ui/NativeControls";
+import { ActiveTask } from "../../ui/ScreenMode";
 import { useState,type FormEvent } from "react";
 import {
   examMarkInput,examMarkReceipt,examResultBatchReceipt,examResultCorrect,examResultCorrectionReceipt,
@@ -67,7 +70,7 @@ export function ExamMarks({locale,exam,version,changed}:{
       <button className="plain-button" type="button" disabled={busy} onClick={()=>setReview(undefined)}>{text.cancel}</button>
     </div>}
     {notice&&<p role="alert">{notice}</p>}
-    <AcademicPageItems locale={locale} page={page}>{(rows)=><ul className="group-list">{rows.map((row)=><li key={row.studentId} className="timetable-day">
+    <AsyncRegion shape="roster"><AcademicPageItems locale={locale} page={page}>{(rows)=><ul className="group-list">{rows.map((row)=><li key={row.studentId} className="timetable-day">
       <strong><bdi>{row.studentName}</bdi></strong> · <bdi dir="ltr">{row.studentNumber}</bdi>
       <p>{row.publishedId?text.result:text.pending} · <bdi>{examPoints(locale,row.score,row.publishedMaxScore??exam.maxScore)}</bdi></p>
       {row.score!==null&&!row.publishedId&&!row.readyToPublish&&<p>{text.rescheduleMark}</p>}
@@ -77,7 +80,7 @@ export function ExamMarks({locale,exam,version,changed}:{
       </label>}
       <ExamMark locale={locale} exam={exam} row={row} locked={busy||Boolean(review)}
         saved={(message)=>{pick(row,false);changed(message);}} refresh={refresh}/>
-    </li>)}</ul>}</AcademicPageItems>
+    </li>)}</ul>}</AcademicPageItems></AsyncRegion>
   </section>;
 }
 
@@ -121,12 +124,13 @@ function ExamMark({locale,exam,row,locked,saved,refresh}:{
       {published?text.correction:text.mark}
     </button>}
     {edit&&(row.canMark||row.canCorrect)&&<form className="auth-form" onSubmit={save}>
+    <ActiveTask/>
       {reviewed?<div className="notice">
         <strong>{text.reviewCorrection}</strong>
         <p><bdi>{examPoints(locale,scoreInput(edit.raw),exam.maxScore)}</bdi></p>
         {edit.feedback&&<p dir="auto">{edit.feedback}</p>}<p dir="auto">{edit.reason}</p>
       </div>:<>
-        <label>{text.score} · <bdi>{new Intl.NumberFormat(locale).format(exam.maxScore)}</bdi><input inputMode="decimal" maxLength={24} value={edit.raw}
+        <label>{text.score} · <bdi>{new Intl.NumberFormat(locale).format(exam.maxScore)}</bdi><input inputMode="decimal" dir="ltr" maxLength={24} value={edit.raw}
           onChange={(event)=>setEdit({...edit,raw:event.target.value})}/></label>
         <label>{text.feedback}<textarea rows={3} maxLength={3000} value={edit.feedback}
           onChange={(event)=>setEdit({...edit,feedback:event.target.value})}/></label>
@@ -134,9 +138,9 @@ function ExamMark({locale,exam,row,locked,saved,refresh}:{
           onChange={(event)=>setEdit({...edit,reason:event.target.value})}/></label>}
       </>}
       <div className="header-actions">
-        <button type="submit" className="primary-button" disabled={busy||locked||edit.revision!==row.revision||edit.examRevision!==exam.revision}>
+        <NativeButton type="submit" variant="primary" busy={busy} busyLabel={locale==="ar"?"جارٍ الحفظ":"Wird gespeichert"} disabled={locked||edit.revision!==row.revision||edit.examRevision!==exam.revision}>
           {published?(reviewed?text.confirmCorrection:text.reviewCorrection):text.save}
-        </button>
+        </NativeButton>
         {reviewed&&<button type="button" className="plain-button" disabled={busy} onClick={()=>setReviewed(false)}>{text.edit}</button>}
         <button type="button" className="plain-button" disabled={busy} onClick={()=>{setEdit(undefined);setNotice("");}}>{text.cancel}</button>
       </div>

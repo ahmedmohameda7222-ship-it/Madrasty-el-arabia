@@ -1,5 +1,7 @@
 package de.madrasty.app.finance
 
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.ui.SchoolSubmit
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Button
@@ -50,6 +52,7 @@ private fun InvoiceIssueForm(
     model: IdentityViewModel, initial: JSONObject, initialStudent: String?, configureBank: (() -> Unit)?,
     feeSettings: (String?) -> Unit, invoice: (String?, String?) -> Unit, initialCustom:Boolean,
 ) {
+    ActiveTask()
     val firstMonth = initial.getString("period")
     var month by remember(firstMonth) { mutableStateOf(firstMonth) }
     var manual by remember { mutableStateOf(false) }
@@ -83,7 +86,7 @@ private fun InvoiceIssueForm(
         InvoiceIssueReview(model, prepared, firstMonth, feeSettings, invoice) { preview = null; refresh++ }
         TextButton(onClick = { preview = null }) { Text(stringResource(R.string.fee_edit)) }
         val eligible = prepared.financeRows("rows").any { it.getString("outcome") == "ready" }
-        Submit(eligible, R.string.fee_confirm, success = null) {
+        SchoolSubmit(eligible, R.string.fee_confirm, success = null) {
             val input = JSONObject().put("previewId", prepared.getString("previewId")).put("revision", prepared.getInt("revision"))
             try {
                 val result = model.schoolCommand(attempts, "/finance/invoice-batches", "POST", input)
@@ -145,7 +148,7 @@ private fun InvoiceIssueForm(
         val manualLines = if (customAmount) feeLineInput(lines, currency) else null
         val ready = (!explicit || selected.isNotEmpty()) && (!customAmount || selected.size == 1 && manualLines != null && validFinanceDate(dueDate)) &&
             (dueDate.isEmpty() || (validFinanceDate(dueDate) && (customAmount || dueDate >= "$month-01")))
-        Submit(ready, if (explicit && !customAmount) R.string.fee_confirm else R.string.fee_preview, success = null) {
+        SchoolSubmit(ready, if (explicit && !customAmount) R.string.fee_confirm else R.string.fee_preview, success = null) {
             val input = JSONObject().put("period", month).put("kind", if (manual) "manual" else "monthly")
             if (!customAmount) classId?.let { input.put("classId", it) }
             if (dueDate.isNotEmpty()) input.put("dueDate", dueDate)
@@ -232,7 +235,7 @@ private fun InlineIssuePayer(model: IdentityViewModel, studentId: String, month:
                 val id = choice.getString("id")
                 FilterChip(payer == id, { payer = id }, label = { Text(isolate(choice.getString("displayName"))) })
             }
-            Submit(payer != null && month >= firstMonth, success = null) {
+            SchoolSubmit(payer != null && month >= firstMonth, success = null) {
                 val input = JSONObject().put("guardianId", payer).put("effectiveFromMonth", month).put("revision", profile.getInt("revision"))
                 model.schoolCommand(attempts, "/finance/children/$studentId/payer", "PUT", input)
                 repaired()

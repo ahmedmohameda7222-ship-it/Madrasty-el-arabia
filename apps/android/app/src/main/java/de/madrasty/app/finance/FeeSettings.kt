@@ -1,5 +1,7 @@
 package de.madrasty.app.finance
 
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.ui.SchoolSubmit
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -76,7 +78,7 @@ private fun TariffEditor(model: IdentityViewModel, options: JSONObject) {
     Field(R.string.fee_monthly, amount) { amount = it.take(24) }
     val due = day.toIntOrNull()
     val items = feeLineInput(listOf(DraftFeeLine("اشتراك شهري", "Monatsbeitrag", amount)), currency)
-    Submit(validBillingMonth(month) && month >= firstMonth && due != null && due in 1..31 && items != null) {
+    SchoolSubmit(validBillingMonth(month) && month >= firstMonth && due != null && due in 1..31 && items != null) {
         model.schoolCommand(attempts, "/finance/tariffs", "POST", JSONObject().put("effectiveFromMonth", month).put("dueDay", due).put("lines", items))
         refresh++
     }
@@ -93,6 +95,7 @@ private fun TariffEditor(model: IdentityViewModel, options: JSONObject) {
 
 @Composable
 private fun PayerEditor(model: IdentityViewModel, profile: JSONObject, firstMonth: String, changed: () -> Unit) {
+    ActiveTask()
     val choices = profile.financeRows("choices")
     val current = profile.financeRows("designations").filter { it.getString("effectiveFromMonth") <= firstMonth }
         .maxWithOrNull(compareBy<JSONObject> { it.getString("effectiveFromMonth") }.thenBy { it.getInt("revision") })
@@ -109,7 +112,7 @@ private fun PayerEditor(model: IdentityViewModel, profile: JSONObject, firstMont
             FilterChip(guardian == id, { guardian = id }, label = { Text(isolate(choice.getString("displayName")) + note) })
         }
         Field(R.string.fee_effective, month) { month = financeDigits(it).take(7) }
-        Submit(guardian != null && validBillingMonth(month) && month >= firstMonth) {
+        SchoolSubmit(guardian != null && validBillingMonth(month) && month >= firstMonth) {
             val input = JSONObject().put("guardianId", guardian).put("effectiveFromMonth", month).put("revision", profile.getInt("revision"))
             model.schoolCommand(attempts, "/finance/children/${profile.getString("studentId")}/payer", "PUT", input)
             changed()

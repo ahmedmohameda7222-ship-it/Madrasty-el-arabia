@@ -1,0 +1,35 @@
+{
+  "case": "UI-T03-09",
+  "mode": "selected-invoice-caller-mapping-only",
+  "direct": {
+    "WU-013": "R166/R173 invoice detail and R181 row quick on real WI/WA/WD: primary navigation visible once in Finance browse, absent in the Task, restored once.",
+    "WR-042": "Authorized academic oversight branch mounts AdminClassMonitor, not a selected-invoice caller. Existing read-only academic role evidence is separate.",
+    "WF-030": "Kasse & Bank visible authorized Finance route target preserved in actual Web report scope; its independent cashbook record/mutation proof is not payment caller proof.",
+    "WF-032": "Fee settings navigation is a separate capability-scoped browse owner. No change or new fee setting write is exercised or inferred by this task case.",
+    "WF-033": "R166/R173/R181 actual three Web adapters preserved billing period in the authorized route and selected invoice; R187 explicitly edited Dec 2026 to Jan 2027 on both Native widths and restored the actual filtered lists through both entry points.",
+    "WF-034": "R166/R173 actual report-to-invoice secondary navigation and return active row verified across the three Web adapters; absent in the Task.",
+    "WF-036": "R166/R173 real authorized Finance Reports start preserves the selected period through actual route and invoice detail.",
+    "AK-042": "R187 actual period filter and authorized Jan row are visible after ordinary return and dirty discard at 320dp and 390dp for both native payment callers.",
+    "AK-045": "R187 tests frozen one Back and pending draft confirm/cancel on both task widths, hides shell in Task, restores original invoice or exact flat rows in Browse.",
+    "AK-064": "R187 real Admin navigation, family invoices and flat list, same actor/capability, one authorized caller and unchanged authority after real Back.",
+    "AK-088": "Active Admin tab restored once on both Compose widths while absent from Task. R166/R173 and R181 cover equivalent distinct Web Shell and Finance secondary nav; no guardian posting action invented."
+  },
+  "inherited": {
+    "WU-003": "No full app settings escape is visible inside the active Web payment Task; separate relevant language-only Calendar proof is not finance caller evidence.",
+    "WR-024": "Bank setup is a separate editor/task without a selected invoice payment amount; its historical isolated held Bank action remains covered subject to its own gate.",
+    "WR-033": "Fee settings is a browse option, not an actual caller of selected-invoice RecordPayment in this fixture.",
+    "WR-034": "R166/R173 actual scoped Reports uses approved route and period; label/link continuity already verified on three true Web adapters.",
+    "WR-043": "Authorized cashbook/receipt routes are adjacent Finance navigation, not a chosen invoice caller until an actual supported entry is demonstrated.",
+    "WF-002": "Academic assessment selection is unrelated to Finance caller even if the global shell is shared; do not borrow its data evidence.",
+    "WF-029": "Bank configuration/step-up are separate authorization and task flows. No payment guard claim based on the unrelated Bank writer.",
+    "WF-035": "Report/index behavior is relevant only when the verified period/visible secondary navigation is the actual Finance caller.",
+    "WF-059": "Read-only Admin class monitor is not a Finance caller. Scope protection must remain independently verified.",
+    "WF-060": "Admin teaching overview is a different authorized domain, not a selected-invoice payment route.",
+    "AK-043": "Native Finance Reports may open invoices with existing scope, but the live starting actor/route must match before borrowing a caller snapshot.",
+    "AK-044": "R187 proves distinct real native invoice document and quick payment row independently at both widths through retained period, real Back/cancel/confirm and unchanged receipts.",
+    "AK-046": "Native IssueInvoices creates a distinct scoped issuer review; this is not the selected issued-invoice payment being staged here."
+  },
+  "genuinelyRemaining": [
+    "Exact same-candidate required artifact import for both web/natural quick and native task/detail, independent from these already verified branch observations. Physical acceptance and other frozen cases remain separate."
+  ]
+}

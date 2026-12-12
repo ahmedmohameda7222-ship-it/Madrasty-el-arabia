@@ -1,5 +1,6 @@
 "use client";
 
+import { NativeChoiceRow } from "../../ui/NativeControls";
 import Link from "next/link";
 import {useRouter,useSearchParams} from "next/navigation";
 import {profileReturn} from "@/ui/contextual-back";
@@ -13,7 +14,7 @@ import {AcademicPageItems,useAcademicPage} from "@/features/academics/shared";
 import {timetableError} from "@/features/school/timetable/shared";
 import {useAccountScope} from "@/ui/AccountScope";
 import {schoolResourceDestination} from "@/features/school/resourceDestination";
-import {AsyncSurface} from "@/ui/AsyncSurface";
+import {AsyncRegion,AsyncSurface} from "@/ui/AsyncSurface";
 import {AccountIcon} from "@/ui/AccountIcon";
 import {
   activateBrowserPush,browserPushSupported,detachBrowserPush,disableBrowserPush,prepareBrowserPush,reconcileBrowserPush,standaloneOnIPhone,dismissPushOnboarding,pushOnboardingState,
@@ -159,8 +160,8 @@ function ScopedNotificationCenter({locale,selected}:{locale:Locale;selected?:str
           <button type="button" className="plain-button" disabled={!!busy} onClick={()=>void markAll()}>{labels.markAll}</button>
         </div>
         {error&&<p role="alert">{error}</p>}
-        <AcademicPageItems locale={locale} page={rows}>{(entries)=>{
-          const visible=entries.filter((item)=>!onlyUnread||!read[item.id]);
+        <AsyncRegion shape="list"><AcademicPageItems locale={locale} page={rows}>{(entries)=>{
+          const visible=entries.filter((item)=>!onlyUnread||!item.readAt&&!read[item.id]&&!item.superseded);
           if(!visible.length)return <AsyncSurface locale={locale} state={{kind:"empty",message:locale==="ar"?"لا توجد إشعارات في هذه القائمة.":"In dieser Liste gibt es keine Benachrichtigungen."}}/>;
           return <ul className="group-list">{visible.map((entry)=>{
             const unread=!entry.readAt&&!read[entry.id]&&!entry.superseded;
@@ -175,7 +176,7 @@ function ScopedNotificationCenter({locale,selected}:{locale:Locale;selected?:str
               {unread&&<button className="plain-button" type="button" disabled={!!busy} onClick={()=>void mark(entry.id)}>{labels.mark}</button>}
             </li>;
           })}</ul>;
-        }}</AcademicPageItems>
+        }}</AcademicPageItems></AsyncRegion>
         <Link className="plain-button" href={`/${locale}/account/preferences`}>{labels.preferences}</Link>
       </>}
   </section>;
@@ -213,7 +214,7 @@ function NoticeDetail({locale,selected,returnTo}:{locale:Locale;selected:string;
   return <div className="auth-form">
     <Link className="plain-button" href={noticeURL(locale,returnTo)}>{labels.back}</Link>
     {error&&<AsyncSurface locale={locale} state={{kind:"error",message:error,retry:()=>{setError("");setRetry((n)=>n+1);}}}/>}
-    {!value&&!error&&<AsyncSurface locale={locale} state={{kind:"initialLoading"}}/>}
+    {!value&&!error&&<AsyncSurface locale={locale} state={{kind:"initialLoading",shape:"detail"}}/>}
     {value&&!links.length&&<p>{labels.unavailable}</p>}
     {links.length>0&&<ul className="group-list">{links.map(({item,href,context},index)=><li key={`${item.kind}/${item.id}/${index}`}>
       <Link className="plain-button" href={href!}>{labels[item.kind]} {context&&contextText(context,locale)?<bdi> · {contextText(context,locale)}</bdi>:links.length>1&&new Intl.NumberFormat(locale).format(index+1)}</Link>
@@ -285,8 +286,8 @@ function ScopedPushPreferences({locale}:{locale:Locale}){
     {state==="notConfigured"&&<p>{labels.notConfigured}</p>}
     {state==="denied"&&<p>{labels.denied}</p>}
     {state==="enabled"&&<p role="status">{labels.enabled}</p>}
-    {(state==="enabled"||state==="disabled")&&<button className="plain-button" type="button" disabled={busy}
-      onClick={()=>void toggle()}>{state==="enabled"?labels.disable:labels.enable}</button>}
+    {(state==="enabled"||state==="disabled")&&<NativeChoiceRow kind="switch" disabled={busy} checked={state==="enabled"}
+      onChange={()=>void toggle()}>{labels.device}</NativeChoiceRow>}
     {error&&<p role="alert">{error}</p>}
   </section>;
 }

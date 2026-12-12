@@ -1,4 +1,5 @@
 import {fixtureApi} from "../support/api";
+import {mkdirSync} from "node:fs";
 import { expect, test } from "@playwright/test";
 import { setUpCalendar } from "../fixtures/calendar";
 import { schoolFixtures } from "../fixtures/school";
@@ -10,7 +11,7 @@ test("family-first dashboard opens one guardian-and-children form with optional 
   try {
     await school.seed();
     const token = await school.bearer("admin","admin");
-    const {year,command} = await setUpCalendar(school, token);
+    const {year,berry,command} = await setUpCalendar(school, token);
     const apple = await command("/school/classes","guided-family-class",{
       yearId:year.id,code:"QA_GUIDED_FAMILY",nameAr:"عائلة اختبار الواجهة",nameDe:"UI Familienklasse",capacity:10,
     });
@@ -32,11 +33,19 @@ test("family-first dashboard opens one guardian-and-children form with optional 
     await page.getByRole("button",{name:"Weiter",exact:true}).click();
     await page.getByRole("combobox",{name:"Schuljahr für die Klassenauswahl"}).selectOption(year.id);
     await page.getByRole("textbox",{name:"Name",exact:true}).last().fill("QA Child "+seed);
-    await page.getByRole("combobox",{name:"Klasse (optional)"}).selectOption(apple.id);
+    const familyClass=page.getByRole("combobox",{name:"Klasse (optional)"});
+    await expect(familyClass.locator(`option[value="${berry.id}"]`)).toHaveCount(1);
+    await expect(familyClass.locator(`option[value="${apple.id}"]`)).toHaveCount(1);
+    await familyClass.selectOption(berry.id);
+    await expect(familyClass).toHaveValue(berry.id);
+    await familyClass.selectOption(apple.id);
+    await expect(familyClass).toHaveValue(apple.id);
+    expect((await familyClass.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await page.getByRole("button",{name:"Weiter",exact:true}).click();
     await page.getByRole("combobox",{name:"Zugang zum Kind",exact:true}).selectOption("approved");
     await page.getByRole("combobox",{name:"Beziehung zum Kind",exact:true}).selectOption("mother");
     await page.getByRole("button",{name:"Weiter",exact:true}).click();
+    await expect(page.getByText("UI Familienklasse",{exact:true})).toBeVisible();
     await page.getByRole("checkbox",{name:"Ich habe die Angaben und Berechtigungen geprüft."}).check();
     await page.getByRole("button",{name:"Familie und Kinder speichern",exact:true}).click();
     await expect(page).toHaveURL(/family=[0-9a-f-]{36}/);
@@ -83,7 +92,7 @@ test("the team workspace uses a dark compact directory and offers permanent-pass
   try{
     await school.seed();
     const token=await school.bearer("admin","admin");
-    const {year,command}=await setUpCalendar(school,token);
+    const {year,berry,command}=await setUpCalendar(school,token);
     const classroom=await command("/school/classes","staff-ux-class",{
       yearId:year.id,code:"QA_TEAM_UI",nameAr:"فصل المدرس",nameDe:"Lehrkraft UI",capacity:15,
     });
@@ -101,7 +110,12 @@ test("the team workspace uses a dark compact directory and offers permanent-pass
     const schoolYear=page.getByRole("combobox",{name:"Schuljahr"});
     const classChoice=page.getByRole("combobox",{name:"Klasse (optional)"});
     await schoolYear.selectOption(year.id);
+    await expect(classChoice.locator(`option[value="${berry.id}"]`)).toHaveCount(1);
+    await classChoice.selectOption(berry.id);
+    await expect(classChoice).toHaveValue(berry.id);
     await classChoice.selectOption(classroom.id);
+    await expect(classChoice).toHaveValue(classroom.id);
+    expect((await classChoice.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     // Re-emitting a change for the same controlled year must not clear loaded classes or assignment.
     await schoolYear.selectOption(year.id);
     await expect(schoolYear).toHaveValue(year.id);
@@ -115,9 +129,15 @@ test("the team workspace uses a dark compact directory and offers permanent-pass
     const teacherName="QA Volunteer "+Date.now();
     await page.locator('input[name="displayName"]').fill(teacherName);
     await page.locator('input[name="email"]').fill(`qa-${school.run}-volunteer@madrasty.invalid`);
-    await page.locator('input[name="password"]').fill("QA-volunteer-permanent-2026");
-    await page.getByRole("button",{name:"Konto erstellen"}).click();
-    await expect(page.getByText(teacherName)).toBeVisible();
+    const syntheticPassword="QA-volunteer-permanent-2026";
+    await page.locator('input[name="password"]').fill(syntheticPassword);
+    await page.locator('input[name="confirmPassword"]').fill(syntheticPassword);
+    const [provisioned]=await Promise.all([
+      page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/staff/provision"&&response.request().method()==="POST",{timeout:25_000}),
+      page.getByRole("button",{name:"Konto erstellen"}).click(),
+    ]);
+    expect(provisioned.status(),"actual authorized staff provisioning response").toBe(201);
+    await expect(page.getByText(teacherName)).toBeVisible({timeout:25_000});
     // Wait for the account-creation refresh before leaving the workspace.
     await expect(page.getByRole("button",{name:"Lehrkraft hinzufügen",exact:true})).toBeEnabled();
     // Use a separate tab for the persisted-state check so the source page refresh cannot interrupt navigation.
@@ -203,10 +223,21 @@ test("legacy primary and subject assignments render the volunteer only once",asy
 });
 
 
-test("student relationship Back preserves family context and guardian access changes persist across roles",async({page,context,browser})=>{
+test("student relationship Back preserves family context and guardian access changes persist across roles",async({page,context,browser,browserName})=>{
   test.setTimeout(120_000);
   const school=schoolFixtures();
-  const guardianContext=await browser.newContext({baseURL:localOrigin,viewport:{width:390,height:844}});
+  const heldRevoke=process.env.QA_V3_HELD_SCOPE_REVOKE==="1";
+  const isApple=browserName==="webkit";
+  const desktop=heldRevoke&&process.env.QA_V3_HELD_REVOKE_DESKTOP==="1";
+  if(desktop)expect(browserName).toBe("chromium");
+  const guardianContext=await browser.newContext({
+    baseURL:localOrigin,viewport:desktop?{width:1280,height:900}:{width:390,height:844},serviceWorkers:heldRevoke?"block":"allow",
+    ...(heldRevoke&&!desktop?{hasTouch:true,isMobile:true,userAgent:isApple
+      ?"Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1"
+      :"Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36"}:{}),
+  });
+  let releaseOld=()=>{};
+  let oldSnapshotHasChild=false,oldDeliveryAttempted=false;
   try{
     const ids=await school.seed();
     const admin=await school.bearer("admin","admin"),guardian=await school.bearer("guardian-de","guardian");
@@ -234,6 +265,7 @@ test("student relationship Back preserves family context and guardian access cha
     await guardianContext.addCookies([{name:"madrasty-session",value:guardian,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
     const guardianPage=await guardianContext.newPage();
     await guardianPage.goto("/de/school/children?child="+child);
+    if(heldRevoke)await expect(guardianPage.locator(".school-shell")).toHaveAttribute("data-platform",desktop?"web":isApple?"ios":"android");
     const forbidden=guardianPage.locator(".school-content [data-async-state='forbidden']");
     await expect(forbidden).toBeVisible({timeout:30_000});
     await expect(guardianPage.locator(".guardian-child-identity")).toHaveCount(0);
@@ -268,6 +300,27 @@ test("student relationship Back preserves family context and guardian access cha
     await expect(guardianPage.locator(".guardian-child-identity h2")).toHaveText(childName,{timeout:30_000});
     await expect(guardianPage.getByRole("link",{name:"Lernbericht",exact:true})).toBeVisible();
 
+    if(heldRevoke){
+      const barrier=new Promise<void>(resolve=>{releaseOld=resolve;});
+      let holdNext=true;
+      await guardianContext.route(url=>url.origin===localOrigin&&url.pathname==="/api/v1/me/children",async route=>{
+        if(!holdNext||route.request().method()!=="GET"){await route.continue();return;}
+        holdNext=false;
+        const older=await route.fetch();
+        const body=await older.json();
+        oldSnapshotHasChild=older.ok()&&Array.isArray(body.data)&&body.data.some((item:{id:string})=>item.id===child);
+        await barrier;
+        // The real scoped read may have aborted the request after a newer
+        // response. Both transport abort and ignoring late bytes are allowed.
+        try{await route.fulfill({response:older});}
+        catch(error){if(!guardianPage.isClosed()&&!/abort|intercept|handled/i.test(String(error)))throw error;}
+        finally{oldDeliveryAttempted=true;}
+      });
+      await guardianPage.evaluate(()=>window.dispatchEvent(new Event("focus")));
+      await expect.poll(()=>oldSnapshotHasChild,{timeout:15000}).toBe(true);
+      await expect(guardianPage.locator(".guardian-child-identity h2")).toHaveText(childName);
+    }
+
     await row.getByRole("button",{name:revocation,exact:true}).click();
     const revokeForm=page.locator("form").filter({has:page.getByRole("textbox",{name:"Grund",exact:true})});
     await revokeForm.getByRole("textbox",{name:"Grund",exact:true}).fill("QA cancelled revocation");
@@ -289,12 +342,51 @@ test("student relationship Back preserves family context and guardian access cha
     await expect(forbidden).toBeVisible({timeout:30_000});
     await expect(guardianPage.locator(".guardian-child-identity")).toHaveCount(0);
     await expect(guardianPage.locator(".guardian-child-action")).toHaveCount(0);
+    if(heldRevoke){
+      if(desktop){
+        mkdirSync("qa-artifacts/ui-after",{recursive:true});
+        await guardianPage.screenshot({path:"qa-artifacts/ui-after/desktop-revoke-forbidden-while-held.png",animations:"disabled"});
+      }
+      // The confirmed forbidden view is painted before the old authorized
+      // payload is released. Frame checks run on the same live document.
+      await guardianPage.evaluate(privateLabel=>{
+        let frames=0,staleFrames=0;
+        const check=()=>{
+          frames++;
+          const old=[...document.querySelectorAll(".school-content *")].some(node=>
+            node.childElementCount===0&&node.textContent?.includes(privateLabel)&&node.getClientRects().length>0
+            &&getComputedStyle(node).visibility!=="hidden");
+          if(old||document.getAnimations().some(animation=>"animationName" in animation&&String(animation.animationName).includes("view-transition")))staleFrames++;
+          if(frames<45)requestAnimationFrame(check);
+        };
+        requestAnimationFrame(check);
+        Object.defineProperty(window,"__qaRevokedFrames",{value:()=>({frames,staleFrames}),configurable:true});
+      },childName);
+      releaseOld();
+      await expect.poll(()=>oldDeliveryAttempted,{timeout:15000}).toBe(true);
+      await expect.poll(()=>guardianPage.evaluate(()=>Reflect.get(window,"__qaRevokedFrames")())).toEqual({frames:45,staleFrames:0});
+      await expect(forbidden).toBeVisible();
+      await expect(guardianPage.locator(".guardian-child-identity")).toHaveCount(0);
+      if(desktop)await guardianPage.screenshot({path:"qa-artifacts/ui-after/desktop-revoke-forbidden-after-release.png",animations:"disabled"});
+    }
+
     // The owner removed the redundant family overview. Neither the old family
     // shortcuts nor revoked-child actions should be rendered after revalidation.
     await expect(guardianPage.locator(".guardian-family-actions, .guardian-family-action")).toHaveCount(0);
     await guardianPage.reload();
     await expect(forbidden).toBeVisible({timeout:30_000});
-    await expect(guardianPage.locator(".guardian-child-directory .guardian-child-choice")).toHaveCount(1);
+    await guardianPage.getByRole("button",{name:"Kind auswählen",exact:true}).click();
+    const recovery=guardianPage.getByRole("group",{name:"Kind auswählen",exact:true}).getByRole("button");
+    await expect(recovery).toHaveCount(1);
+    await expect(recovery.first()).not.toContainText(childName);
+    if(heldRevoke){
+      await expect(guardianPage).toHaveURL(url=>url.searchParams.get("child")===child);
+      await recovery.first().click();
+      await expect(guardianPage).toHaveURL(url=>url.searchParams.get("child")===ids.ahmed);
+      await expect(forbidden).toHaveCount(0);
+      await expect(guardianPage.locator(".guardian-child-identity")).toBeVisible();
+      await expect(guardianPage.getByText(childName,{exact:true})).toHaveCount(0);
+    }
 
     await page.reload();
     await expect(row).toContainText("Widerrufen");
@@ -305,5 +397,5 @@ test("student relationship Back preserves family context and guardian access cha
     await page.locator(".family-workspace > .family-back").click();
     await expect(page).toHaveURL(url=>url.searchParams.get("family")===family&&!url.searchParams.has("student"));
     await expect(page.getByRole("heading",{name:familyName,exact:true})).toBeVisible();
-  }finally{await guardianContext.close();await school.close();}
+  }finally{releaseOld();await guardianContext.close();await school.close();}
 });

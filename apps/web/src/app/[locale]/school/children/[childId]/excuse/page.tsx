@@ -1,3 +1,4 @@
+import { ActiveTask } from "@/ui/ScreenMode";
 import { presentationParams } from "@/server/identity/ui-locale";
 import { notFound, redirect } from "next/navigation";
 import { schoolDateSchema, type Locale } from "@madrasty/contracts";
@@ -11,5 +12,5 @@ export default async function ChildExcusePage({params,searchParams}:{
   const [{locale,childId},query,session]=await Promise.all([presentationParams(params),searchParams,webSchoolSession()]);
   if(!session)redirect(`/${locale}/account/sign-in`);
   if(session.activePersona!=="guardian"||!z.uuid().safeParse(childId).success)notFound();
-  return <FamilyExcuse locale={locale} child={childId} initialDate={schoolDateSchema.safeParse(query.date).data}/>;
+  return <><ActiveTask/><FamilyExcuse locale={locale} child={childId} initialDate={schoolDateSchema.safeParse(query.date).data}/></>;
 }

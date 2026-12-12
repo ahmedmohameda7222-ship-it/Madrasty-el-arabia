@@ -8,6 +8,7 @@ const locale=offlineLocale(document.cookie,location.pathname);
 const text=copy[locale];
 document.documentElement.lang=locale;
 document.documentElement.dir=locale==="ar"?"rtl":"ltr";
+document.title=text.title+" · "+text.school;
 document.getElementById("school-name").textContent=text.school;
 document.getElementById("connection-title").textContent=text.title;
 document.getElementById("connection-detail").textContent=text.detail;

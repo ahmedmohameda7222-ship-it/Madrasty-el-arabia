@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.VerticalDivider
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Scaffold
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -36,6 +38,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -113,6 +117,9 @@ import de.madrasty.app.ui.SchoolWorkspaceTheme
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.PolishRow
+import de.madrasty.app.ui.LocalScreenMode
+import de.madrasty.app.ui.ScreenMode
+import de.madrasty.app.ui.ScreenKind
 import de.madrasty.app.ui.SchoolShell
 import de.madrasty.app.ui.SchoolTab
 import de.madrasty.app.ui.InterfaceLanguageWorkspace
@@ -165,6 +172,20 @@ internal sealed interface WorkspacePage {
     data class Queue(val selection: WorkQueueSelection) : WorkspacePage
 }
 
+// Presentation only: callers, routes and rights remain owned by SchoolNavigation.
+private fun workspaceScreenKind(page: WorkspacePage, notificationHasTabCaller: Boolean = false): ScreenKind = when (page) {
+    WorkspacePage.Tabs -> ScreenKind.Root
+    WorkspacePage.Account, WorkspacePage.Profile, WorkspacePage.Security, is WorkspacePage.Credential -> ScreenKind.Account
+    is WorkspacePage.Thread -> ScreenKind.Thread
+    WorkspacePage.OfflineAttendance, is WorkspacePage.ResourceUnavailable -> ScreenKind.Offline
+    WorkspacePage.Bank, is WorkspacePage.IssueInvoices, is WorkspacePage.Payment, is WorkspacePage.Excuse, is WorkspacePage.Import -> ScreenKind.Task
+    is WorkspacePage.Notifications -> if (notificationHasTabCaller) ScreenKind.Browse else ScreenKind.Account
+    is WorkspacePage.Publication -> if (page.create) ScreenKind.Task else ScreenKind.Browse
+    is WorkspacePage.Gradebook -> if (page.work != null) ScreenKind.Task else ScreenKind.Browse
+    is WorkspacePage.Family -> if (page.addGuardian) ScreenKind.Task else ScreenKind.Browse
+    else -> ScreenKind.Browse
+}
+
 private fun WorkspacePage.isLegacyAcademicPage()=when(this){
     is WorkspacePage.Gradebook,is WorkspacePage.Homework,is WorkspacePage.Report,
     is WorkspacePage.Exams,is WorkspacePage.Evaluations,is WorkspacePage.AcademicWork,is WorkspacePage.Curriculum->true
@@ -192,6 +213,7 @@ internal class SchoolNavigation {
     var page by mutableStateOf<WorkspacePage>(WorkspacePage.Tabs)
         private set
     private val previous = mutableListOf<WorkspacePage>()
+    private val tabBrowse = mutableMapOf<SchoolTab,WorkspacePage>()
     var tab by mutableStateOf(SchoolTab.Home)
     var child by mutableStateOf<String?>(null)
     var attendanceClass by mutableStateOf<String?>(null)
@@ -212,11 +234,45 @@ internal class SchoolNavigation {
         attendanceClass = null
         attendanceDate = null
     }
+    fun hasTabCaller() = previous.lastOrNull()?.let {
+        val kind = workspaceScreenKind(it)
+        kind == ScreenKind.Root || kind == ScreenKind.Browse
+    } == true
     fun activeTab(persona: Persona): SchoolTab = (previous + page).fold(tab) { caller, next -> workspaceTabOwner(next, persona, caller) }
     fun switchRoot(next: SchoolTab) {
         previous.clear()
         page = WorkspacePage.Tabs
         choose(next)
+    }
+
+    /** Restore only direct, clean browse details. Task/overlay/deep-link stacks are never saved here. */
+    fun selectBrowseTab(next: SchoolTab, persona: Persona, allows: (WorkspacePage) -> Boolean) {
+        val currentTab = activeTab(persona)
+        if (next == currentTab) {
+            if (page != WorkspacePage.Tabs) {
+                tabBrowse.remove(next)
+                previous.clear()
+                tab = next
+                page = WorkspacePage.Tabs
+            }
+            return
+        }
+        val cleanDetail = when (val current = page) {
+            is WorkspacePage.AttendanceHistory, is WorkspacePage.FinanceReport,
+            is WorkspacePage.Invoices, is WorkspacePage.Timetable -> current
+            else -> null
+        }
+        if (cleanDetail != null && previous.size == 1 && previous[0] == WorkspacePage.Tabs && allows(cleanDetail)) {
+            tabBrowse[currentTab] = cleanDetail
+        } else {
+            tabBrowse.remove(currentTab)
+        }
+        val remembered = tabBrowse[next]?.takeIf(allows)
+        if (remembered == null) tabBrowse.remove(next)
+        previous.clear()
+        tab = next
+        if (remembered != null) previous.add(WorkspacePage.Tabs)
+        page = remembered ?: WorkspacePage.Tabs
     }
     fun openWork(target: SchoolWorkTarget) {
         open(when(target){
@@ -328,11 +384,16 @@ private data class SchoolRights(val persona: Persona,val capabilities: SchoolCap
 @Composable
 internal fun SchoolWorkspace(model: IdentityViewModel, session: SchoolSession, state: SchoolNavigation) {
     SchoolWorkspaceTheme {
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            if (session.actor.persona == Persona.Admin) {
-                SchoolWorkspaceContent(model, session, state)
-            } else {
-                CompositionLocalProvider(LocalGuardianSelection provides GuardianSelection(state.child){state.child=it}){SchoolWorkspaceContent(model, session, state)}
+        val switching = model.switchingPersona != null
+        val contentModifier = if (switching) Modifier.fillMaxSize().alpha(0f).clearAndSetSemantics { }
+            else Modifier.fillMaxSize()
+        Surface(modifier = contentModifier, color = MaterialTheme.colorScheme.background) {
+            key(session.actor) {
+                if (session.actor.persona == Persona.Admin) {
+                    SchoolWorkspaceContent(model, session, state)
+                } else {
+                    CompositionLocalProvider(LocalGuardianSelection provides GuardianSelection(state.child){state.child=it}){SchoolWorkspaceContent(model, session, state)}
+                }
             }
         }
     }
@@ -446,18 +507,32 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         }
         return
     }
-    if(page==WorkspacePage.Tabs){SchoolTabs(model,session,state,rights,roleAction);return}
+    val kind = workspaceScreenKind(page, state.hasTabCaller())
+    val mode = remember(session.actor, page, kind) { ScreenMode(kind) }
+    if (page == WorkspacePage.Tabs) {
+        CompositionLocalProvider(LocalScreenMode provides mode) { SchoolTabs(model,session,state,rights,roleAction) }
+        return
+    }
     if(page is WorkspacePage.Thread){
-        if(LocalConfiguration.current.screenWidthDp>=840&&state.tab==SchoolTab.Messages){
-            Row(Modifier.fillMaxSize().safeDrawingPadding()){
-                Column(Modifier.weight(.35f).fillMaxSize().padding(12.dp)){
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(stringResource(R.string.comms_chats),style=MaterialTheme.typography.titleLarge);TextButton(onClick={state.open(WorkspacePage.Directory)}){Text("+")}}
-                    ThreadInbox(model,state.inbox,state::selectSplitThread,ChatThreadCounts(model,state.inbox.countRevision).archivedThreads)
+        val closeThread = { if (state.chatDrafts.canLeave(page.id)) state.back() }
+        val openThreadReference: (ReportTarget) -> Unit = { if (state.chatDrafts.canLeave(page.id)) state.openReportSource(it) }
+        CompositionLocalProvider(LocalScreenMode provides mode) {
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()){
+            val split=state.tab==SchoolTab.Messages&&maxWidth>=704.dp
+            val listWidth=if(split)maxOf(320.dp,minOf(maxWidth*.35f,maxWidth-384.dp)) else 0.dp
+            Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(24.dp)){
+                if(split)Column(Modifier.width(listWidth).fillMaxHeight()){
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+                        Text(stringResource(R.string.comms_chats),style=MaterialTheme.typography.titleLarge)
+                        TextButton(onClick={if (state.chatDrafts.canLeave(page.id)) state.open(WorkspacePage.Directory)}){Text("+")}
+                    }
+                    ThreadInbox(model,state.inbox,{if (state.chatDrafts.canLeave(page.id)) state.selectSplitThread(it)},ChatThreadCounts(model,state.inbox.countRevision).archivedThreads)
                 }
-                VerticalDivider()
-                Box(Modifier.weight(.65f).fillMaxSize()){key(page.id){ThreadScreen(model,page.id,state.chatDrafts,state::openReportSource,state::back)}}
+                // A single call site preserves the current thread's state when the list pane appears or disappears.
+                Box(Modifier.weight(1f).fillMaxHeight()){key(page.id){ThreadScreen(model,page.id,state.chatDrafts,openThreadReference,closeThread)}}
             }
-        }else key(page.id){ThreadScreen(model,page.id,state.chatDrafts,state::openReportSource,state::back)}
+        }
+        }
         return
     }
     val body: @Composable () -> Unit = {
@@ -498,7 +573,12 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
             {state.open(WorkspacePage.Invoices(id=it))},state::openThread,
             {state.open(WorkspacePage.Receipts(id=it))},
             if(rights.posting) ({id->state.open(WorkspacePage.Payment(id))}) else null,state::back,if(rights.billing)({state.open(WorkspacePage.IssueInvoices(page.student))})else null,if(rights.persona==Persona.Guardian)({student,period->state.replace(WorkspacePage.FinanceReport(student,period))})else null,
-            initialState=page.status,family=page.family,automaticBilling=if(rights.billing)({state.open(WorkspacePage.FeeSettings())})else null,openFromList=if(rights.persona==Persona.Guardian)({id,student,period,status->state.replace(WorkspacePage.Invoices(student=student,period=period,status=status));state.open(WorkspacePage.Invoices(id=id))})else null)
+            initialState=page.status,family=page.family,automaticBilling=if(rights.billing)({state.open(WorkspacePage.FeeSettings())})else null,openFromList=if(rights.persona==Persona.Guardian)({id,student,period,status->state.replace(WorkspacePage.Invoices(student=student,period=period,status=status));state.open(WorkspacePage.Invoices(id=id))})else null,
+            // Capture the active valid list context before opening the child.
+            // Back then restores the same branch rather than its initial month.
+            retainListContext=if(page.id==null&&rights.persona==Persona.Admin)({student,period,status->
+                state.replace(page.copy(student=student,period=period,status=status))
+            })else null)
         is WorkspacePage.Payment -> RecordPayment(model,page.invoice,{state.open(WorkspacePage.Receipts(id=it))},
             {state.open(WorkspacePage.Receipts())},state::back)
         is WorkspacePage.Receipts -> if(page.id!=null)ReceiptDetails(model,page.id,
@@ -570,12 +650,22 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
     }
     }
     }
-    if (session.actor.persona == Persona.Guardian && page !is WorkspacePage.Credential && page != WorkspacePage.Security) {
-        val counts = ChatThreadCounts(model,state.inbox.countRevision)
-        Scaffold(contentWindowInsets = WindowInsets(0,0,0,0),
-            bottomBar = { SchoolNavigationBar(session.actor.persona,state.activeTab(session.actor.persona),state::switchRoot,counts.unread) }
-        ) { insets -> Box(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)) { body() } }
-    } else body()
+    CompositionLocalProvider(LocalScreenMode provides mode) {
+        // Keep the frame mounted while an inline editor registers or disposes.
+        if (kind == ScreenKind.Browse) {
+            val counts = ChatThreadCounts(model,state.inbox.countRevision)
+            Scaffold(contentWindowInsets = WindowInsets(0,0,0,0),
+                bottomBar = {
+                    if (mode.showsNavigation) SchoolNavigationBar(
+                        session.actor.persona, state.activeTab(session.actor.persona), { next ->
+                            if (mode.showsNavigation) state.selectBrowseTab(next, session.actor.persona, rights::allows)
+                        },
+                        counts.unread, mayManageStudents = rights.students,
+                    )
+                },
+            ) { insets -> Box(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)) { body() } }
+        } else body()
+    }
 }
 
 private val Persona.workspaceLabel: Int
@@ -592,7 +682,18 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
     var composeMenu by remember{mutableStateOf(false)}
     var homeRefresh by remember(session.actor) { mutableStateOf(0) }
     var homeRefreshing by remember(session.actor) { mutableStateOf(false) }
-    SchoolShell(session.actor,state.tab,state::choose,roleAction=roleAction,mayManageStudents=rights.students,scrollContent=!inboxActive && state.tab != SchoolTab.Attendance,unreadMessages=counts.unread,profileAction={state.open(WorkspacePage.Profile)},settingsAction={state.open(WorkspacePage.Account)},
+    var attendanceReselection by remember(session.actor) { mutableStateOf(0) }
+    SchoolShell(session.actor,state.tab,{state.selectBrowseTab(it,session.actor.persona,rights::allows)},roleAction=roleAction,mayManageStudents=rights.students,scrollContent=!inboxActive && state.tab != SchoolTab.Attendance,unreadMessages=counts.unread,profileAction={state.open(WorkspacePage.Profile)},settingsAction={state.open(WorkspacePage.Account)},
+        reselectChildScroll={ tab ->
+            when (tab) {
+                SchoolTab.Messages -> {
+                    val list = state.inbox.list
+                    if (list.firstVisibleItemIndex != 0 || list.firstVisibleItemScrollOffset != 0) list.requestScrollToItem(0)
+                }
+                SchoolTab.Attendance -> attendanceReselection++
+                else -> Unit
+            }
+        },
         homeRefreshing=homeRefreshing,refreshHome={
             if (!homeRefreshing) {
                 homeRefreshing = true
@@ -601,7 +702,7 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
         },notificationAction={
         NotificationAction(model){state.open(WorkspacePage.Notifications())}
     }){tab->
-        if(tab!=SchoolTab.Home&&tab!=SchoolTab.Messages&&tab!=SchoolTab.Calendar)Text(stringResource(tab.label),Modifier.semantics{heading()},style=MaterialTheme.typography.headlineMedium)
+        if(tab==SchoolTab.Attendance||tab==SchoolTab.Children)Text(stringResource(tab.label),Modifier.semantics{heading()},style=MaterialTheme.typography.headlineMedium)
         when(tab){
             SchoolTab.Home -> SchoolHomeScreen(
                 model,session.actor.persona,state.workDate,{state.workDate=it},
@@ -629,7 +730,7 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                  pullRefreshVersion=homeRefresh,
                  onRefreshSettled={homeRefreshing=false},
             )
-            SchoolTab.Attendance -> DailySheetScreen(model,initialClass=state.attendanceClass,initialDate=state.attendanceDate,
+            SchoolTab.Attendance -> DailySheetScreen(model,initialClass=state.attendanceClass,initialDate=state.attendanceDate,reselection=attendanceReselection,
                 openOffline={state.open(WorkspacePage.OfflineAttendance)},openHistory={classId,rowId->
                     state.open(WorkspacePage.AttendanceHistory(classId=classId,rowId=rowId))})
             SchoolTab.Children -> ChildrenScreen(model,

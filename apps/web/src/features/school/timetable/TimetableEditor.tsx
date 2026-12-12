@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { ActiveTask } from "../../../ui/ScreenMode";
+import { NativeActionGroup, NativeButton } from "../../../ui/NativeControls";
+import {useRef,useState,type FormEvent} from "react";
 import {
   assignmentWithSubstitutesSchema, roomSchema, schoolClassSchema, subjectSchema,
   timetableDraftSlot, timetablePreviewSchema, timetableSavedSchema,
@@ -16,7 +18,7 @@ import css from "./Timetable.module.css";
 
 const years=yearSchema.array(), classes=schoolClassSchema.array(),
   assignments=assignmentWithSubstitutesSchema.array(), rooms=roomSchema.array(), subjects=subjectSchema.array();
-type Queued={draft:DraftSlot;description:string};
+type Queued={id:string;draft:DraftSlot;description:string};
 type EditScope="single"|"future";
 function parseTime(value:string) {
   if(value==="24:00")return 1440;
@@ -51,6 +53,8 @@ export function TimetableEditor({locale,initial,occurrenceDate,initialClass,init
   const [roomVersion,setRoomVersion]=useState(0);
   const [confirmCancel,setConfirmCancel]=useState(false);
   const [busy,setBusy]=useState(false);
+  const [busyKind,setBusyKind]=useState<"save"|"preview"|"cancel">();
+  const operationLock=useRef(false);
   const [notice,setNotice]=useState<{error:boolean;text:string}>();
   const yearCatalog=useTimetableRead("/school/years",years);
   const yearChoices=yearCatalog.value?.data?.filter(y=>y.state!=="closed")??[];
@@ -71,9 +75,12 @@ export function TimetableEditor({locale,initial,occurrenceDate,initialClass,init
 
   function invalidate(next:Queued[]) {setQueued(next);setReviewed(undefined);setNotice(undefined);}
   async function operation(action:()=>Promise<void>) {
+    if(operationLock.current)return;
+    operationLock.current=true;
+    setBusyKind(action===save?"save":action===preview?"preview":"cancel");
     setBusy(true);setNotice(undefined);
     try {await action();} catch(error) {setNotice({error:true,text:timetableError(locale,error)});}
-    finally {setBusy(false);}
+    finally {operationLock.current=false;setBusyKind(undefined);setBusy(false);}
   }
   function draftSlot(day:number):DraftSlot {
     return {assignmentId,subjectId,roomId,weekday:day,start:parseTime(start),end:parseTime(end),
@@ -89,8 +96,8 @@ export function TimetableEditor({locale,initial,occurrenceDate,initialClass,init
     const subject=subjectCatalog.value?.data?.find(item=>item.id===subjectId);
     const name=locale==="ar"?subject?.nameAr:subject?.nameDe;
     const teacher=selected.staffName;
-    invalidate(initial?list.map(draft=>({draft,description:`${name??""} · ${teacher}`}))
-      :[...queued,...list.map(draft=>({draft,description:`${name??""} · ${teacher}`}))]);
+    invalidate(initial?list.map(draft=>({id:crypto.randomUUID(),draft,description:`${name??""} · ${teacher}`}))
+      :[...queued,...list.map(draft=>({id:crypto.randomUUID(),draft,description:`${name??""} · ${teacher}`}))]);
   }
   function editDraft(entry:Queued,index:number){
     const row=entry.draft;
@@ -137,6 +144,7 @@ export function TimetableEditor({locale,initial,occurrenceDate,initialClass,init
   const noSubjects=subjectCatalog.value?.data?.length===0;
   const inEdit=Boolean(initial&&occurrenceDate);
   return <section className={css.editor} aria-label={initial?text.edit:text.build}>
+    <ActiveTask/>
     <div className={css.editorHead}>
       <div><p className={css.eyebrow}>{locale==="ar"?"إدارة الجدول":"STUNDENPLAN"}</p>
         <h2>{initial?text.edit:text.build}</h2></div>
@@ -210,7 +218,7 @@ export function TimetableEditor({locale,initial,occurrenceDate,initialClass,init
     </form>
     {queued.length>0&&<section className={css.review}>
       <h3>{text.pending} <span>{queued.length}</span></h3>
-      <ul className={css.pending}>{queued.map((entry,index)=><li key={index}>
+      <ul className={css.pending}>{queued.map((entry,index)=><li key={entry.id}>
         <strong>{entry.description}</strong>
         <span>{weekdayLabel(entry.draft.weekday,locale)} · <bdi dir="ltr">{minutes(entry.draft.start)}–{minutes(entry.draft.end)}</bdi></span>
         {reviewed?.entries[index]?.issues.map(issue=><p role="alert" key={issue.field+issue.kind}>
@@ -220,10 +228,10 @@ export function TimetableEditor({locale,initial,occurrenceDate,initialClass,init
           <button type="button" className="plain-button" disabled={busy} onClick={()=>invalidate(queued.filter((_,i)=>i!==index))}>{text.remove}</button>
         </div>}
       </li>)}</ul>
-      <div className={css.editorActions}>
-        <button type="button" className="plain-button" disabled={busy} onClick={()=>void operation(preview)}>{text.preview}</button>
-        {reviewed?.canSave&&<button type="button" className="primary-button" disabled={busy} onClick={()=>void operation(save)}>{text.save}</button>}
-      </div>
+      <NativeActionGroup className={css.editorActions}>
+        <NativeButton disabled={busy} busy={busyKind==="preview"} busyLabel={common.pending} onClick={()=>void operation(preview)}>{text.preview}</NativeButton>
+        {reviewed?.canSave&&<NativeButton variant="primary" disabled={busy} busy={busyKind==="save"} busyLabel={common.pending} onClick={()=>void operation(save)}>{text.save}</NativeButton>}
+      </NativeActionGroup>
       {reviewed?.canSave&&<p role="status" className={css.success}>{text.available}</p>}
       {reviewed&&!reviewed.canSave&&<p role="alert">{text.adjust}</p>}
     </section>}
@@ -234,7 +242,7 @@ export function TimetableEditor({locale,initial,occurrenceDate,initialClass,init
       {confirmCancel&&<div className={css.confirmRow}>
         <p>{scope==="single"?(locale==="ar"?"إلغاء هذه الحصة بس؟":"Nur diesen Termin absagen?")
           :(locale==="ar"?"إلغاء الحصص الجاية لنفس اليوم؟":"Alle künftigen Termine dieses Wochentags absagen?")}</p>
-        <button type="button" className="primary-button" disabled={busy} onClick={()=>void operation(cancelLesson)}>{text.confirmCancel}</button>
+        <NativeButton variant="primary" disabled={busy} busy={busyKind==="cancel"} busyLabel={common.pending} onClick={()=>void operation(cancelLesson)}>{text.confirmCancel}</NativeButton>
       </div>}
     </div>}
     {notice&&<p role={notice.error?"alert":"status"}>{notice.text}</p>}
@@ -272,7 +280,7 @@ function RoomForm({locale,room,saved}:{locale:Locale;room?:TimetableRoom;saved:(
     <label>{text.roomCode}<input required maxLength={24} defaultValue={room?.code} dir="ltr" name="code"/></label>
     <label>{text.nameAr}<input required maxLength={120} defaultValue={room?.nameAr} dir="rtl" name="ar"/></label>
     <label>{text.nameDe}<input required maxLength={120} defaultValue={room?.nameDe} dir="ltr" name="de"/></label>
-    <button type="submit" className="primary-button" disabled={pending}>{text.saveRoom}</button>
+    <NativeButton type="submit" variant="primary" busy={pending} busyLabel={dictionary(locale).pending}>{text.saveRoom}</NativeButton>
     {error&&<p role="alert">{error}</p>}
   </form>;
 }

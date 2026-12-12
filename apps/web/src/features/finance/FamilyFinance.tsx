@@ -1,4 +1,6 @@
 "use client";
+import { AsyncRegion } from "@/ui/AsyncSurface";
+import { NativeSearchField } from "@/ui/NativeControls";
 import Link from "next/link";
 import {useEffect,useState} from "react";
 import {useSearchParams} from "next/navigation";
@@ -10,6 +12,9 @@ import {financeAmount,InvoiceSummaryRow} from "./invoice-ui";
 import css from "./FinanceWorkspace.module.css";
 
 type Summary=ReturnType<typeof financeFamilySummary.parse>;
+// Keep draft edits out of the committed family read: its schema identity
+// participates in useAcademicPage’s fetch dependencies.
+const familyRows=financeFamilySummary.array();
 const title=(locale:Locale,name:string|null)=>name??(locale==="ar"?"طلاب بدون مجموعة عائلية":"Nicht zugeordnete Schüler");
 const amount=(n:number,currency:string,locale:Locale)=>financeAmount(n,currency,locale);
 function Balances({family,locale,full=false}:{family:Summary;locale:Locale;full?:boolean}){
@@ -23,13 +28,14 @@ function Balances({family,locale,full=false}:{family:Summary;locale:Locale;full?
 }
 export function FamilyFinance({locale,family,period,schoolMonth,canIssue,canPost,initialQuery="",initialState}:{locale:Locale;family?:string;period?:string;schoolMonth:string;canIssue:boolean;canPost:boolean;initialQuery?:string;initialState?:string}){
  const ar=locale==="ar",root=`/${locale}/school/more`,route=useSearchParams();
+ const searchLabel=ar?"بحث باسم العائلة أو الطالب أو ولي الأمر":"Familie, Schüler oder Erziehungsberechtigte suchen";
  const [month,setMonth]=useState(period??schoolMonth),[search,setSearch]=useState(initialQuery),[q,setQ]=useState(initialQuery);
  const [childCursor,setChildCursor]=useState<string>();
  const valid=billingMonth.safeParse(month);
  const params=new URLSearchParams({period:valid.data??schoolMonth,...(q?{q}:{}),...(initialState?{state:initialState}:{})});
  const suffix=params.toString();
  const familyParams=new URLSearchParams({period:valid.data??schoolMonth});
- const list=useAcademicPage(family||!valid.success?null:`/finance/families?limit=25&${new URLSearchParams({period:month,q})}`,financeFamilySummary.array(),0);
+ const list=useAcademicPage(family||!valid.success?null:`/finance/families?limit=25&${new URLSearchParams({period:month,q})}`,familyRows,0);
  const invoices=useAcademicPage(family&&valid.success?`/finance/invoices?limit=25&familyId=${family}&period=${month}${initialState?"&state="+encodeURIComponent(initialState):""}`:null,invoiceSummary.array(),0);
  const detail=useTimetableRead(family&&valid.success?`/finance/families/${family}?period=${month}${childCursor?"&childCursor="+childCursor:""}`:null,financeFamilyDetail);
  useEffect(()=>{
@@ -48,7 +54,7 @@ export function FamilyFinance({locale,family,period,schoolMonth,canIssue,canPost
   </div>
   <FinanceDateField locale={locale} label={ar?"الشهر":"Monat"} type="month" value={month} onChange={e=>updatePeriod(e.target.value)}/>
   {family?<><Link className="plain-button" href={`${root}/invoices?${suffix}`}>{ar?"العودة إلى العائلات":"Zurück zu Familien"}</Link>
-   <TimetableRead locale={locale} result={detail}>{item=><>
+   <AsyncRegion shape="records"><TimetableRead locale={locale} result={detail}>{item=><>
     <div className={css.panel}>
      <h2>{title(locale,item.displayName)}</h2>
      <p>{item.childCount} {ar?"طلاب":"Schüler"} · <bdi>{financeDate(item.period,locale,"month")}</bdi></p>
@@ -76,10 +82,11 @@ export function FamilyFinance({locale,family,period,schoolMonth,canIssue,canPost
     <h2>{ar?"الفواتير":"Rechnungen"}</h2>
     <AcademicPageItems locale={locale} page={invoices}>{rows=><ul className={css.recordList}>{rows.map(row=><li key={row.id}><InvoiceSummaryRow locale={locale} item={row} staff href={`${root}/invoices?invoice=${row.id}&family=${family}&${suffix}`}/></li>)}</ul>}</AcademicPageItems>
 
-   </>}</TimetableRead>
+   </>}</TimetableRead></AsyncRegion>
   </>:<>
    <form className={css.search} onSubmit={e=>{e.preventDefault();setQ(search.trim());}}>
-    <label>{ar?"بحث باسم العائلة أو الطالب أو ولي الأمر":"Familie, Schüler oder Erziehungsberechtigte suchen"}<input type="search" maxLength={100} value={search} onChange={e=>setSearch(e.target.value)}/></label>
+    <div><span>{searchLabel}</span><NativeSearchField locale={locale} label={searchLabel} maxLength={100}
+     value={search} onValueChange={setSearch} clear={()=>{setSearch("");setQ("");}}/></div>
     <button className="plain-button" type="submit">{ar?"بحث":"Suchen"}</button>
    </form>
    <AcademicPageItems locale={locale} page={list}>{families=><ul className={css.recordList}>{families.map(item=><li className={css.panel} key={item.id}>

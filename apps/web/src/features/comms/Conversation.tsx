@@ -1,5 +1,8 @@
 "use client";
 
+import {gestureAxis,recentGestureSamples,releaseHorizontal,type GestureSample} from "../../ui/NativeMotion";
+import {guardHistoryExit} from "@/ui/history-exit";
+import {NativeAnchoredMenu,NativeOverlay} from "../../ui/NativeOverlays";
 import { Fragment,useEffect,useRef,useState,type FormEvent,type PointerEvent,type ReactNode } from "react";
 import {
   chatMessage,deliveryAckReceipt,messageReaction,postMessageInput,reactionEmoji,threadReaderState,
@@ -49,19 +52,20 @@ export function Conversation({locale,thread,changed,toolbar,context}:{locale:Loc
   const consumedMediaTransfer=useRef(false);
   useEffect(()=>{if(!consumedMediaTransfer.current&&restored?.openMedia){consumedMediaTransfer.current=true;const current=chatDrafts.read(actor,thread.id);if(current?.openMedia)chatDrafts.write(actor,thread.id,{...current,openMedia:false});}},[restored,actor,thread.id]);
   const [term,setTerm]=useState(""),[query,setQuery]=useState("");
-  const optionsSheet=useRef<HTMLDialogElement>(null);
+  const [optionsOpen,setOptionsOpen]=useState(false);
   const optionsTrigger=useRef<HTMLButtonElement>(null);
   const optionsLabel=locale==="ar"?"خيارات المحادثة":"Chat-Optionen";
   const messageArea=useRef<HTMLDivElement>(null);
   const followTail=useRef(true);
   const [away,setAway]=useState(false);
+  const [activeMenu,setActiveMenu]=useState<string>();
   function jumpToLatest(){const area=messageArea.current;if(!area)return;followTail.current=true;area.scrollTop=area.scrollHeight;setAway(false);}
   useEffect(()=>{
     const area=messageArea.current;if(!area)return;
     const track=()=>{followTail.current=area.scrollHeight-area.scrollTop-area.clientHeight<80;setAway(!followTail.current);};
     const update=()=>{if(followTail.current&&!area.querySelector(".comms-message-actions[open]"))area.scrollTop=area.scrollHeight;setAway(area.scrollHeight-area.scrollTop-area.clientHeight>=80);};
     area.addEventListener("scroll",track,{passive:true});
-    const observer=new ResizeObserver(update);
+    const observer=new ResizeObserver(update);observer.observe(area);
     const timeline=area.querySelector(".comms-timeline");if(timeline)observer.observe(timeline);
     const mutations=new MutationObserver(()=>{const target=area.querySelector(".comms-timeline");if(target)observer.observe(target);update();});
     mutations.observe(area,{childList:true,subtree:true});
@@ -74,6 +78,24 @@ export function Conversation({locale,thread,changed,toolbar,context}:{locale:Loc
   const [attempt,setAttempt]=useState<{payload:Proposed;pending:boolean;failed:boolean}|undefined>(restored?.retry?{payload:restored.retry,pending:false,failed:true}:undefined);
   const [ack,setAck]=useState<ChatMessage>(),[lost,setLost]=useState(false);
   const [attachment,setAttachment]=useState<string>(),[consumed,setConsumed]=useState<string>(),[preparing,setPreparing]=useState(false);
+  const protectComposer=!lost&&(preparing||!!attachment||attempt?.pending===true);
+  const [exitWarning,setExitWarning]=useState(false);
+  useEffect(()=>{
+    if(!protectComposer){setExitWarning(false);return;}
+    const beforeUnload=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};
+    const showGuard=()=>setExitWarning(true);
+    const detachHistory=guardHistoryExit((window as Window&{navigation?:EventTarget}).navigation,showGuard);
+    const blockLink=(event:MouseEvent)=>{
+      if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||!(event.target instanceof Element))return;
+      const link=event.target.closest<HTMLAnchorElement>("a[href]");
+      if(!link||link.hasAttribute("download")||link.target==="_blank"||link.getAttribute("href")?.startsWith("#"))return;
+      event.preventDefault();event.stopPropagation();
+      showGuard();
+    };
+    window.addEventListener("beforeunload",beforeUnload);
+    document.addEventListener("click",blockLink,true);
+    return ()=>{detachHistory();window.removeEventListener("beforeunload",beforeUnload);document.removeEventListener("click",blockLink,true);};
+  },[protectComposer]);
   const [archived,setArchived]=useState(thread.archived),[notice,setNotice]=useState("");
   const archiveBusy=useRef(false);
   const [pinned,setPinned]=useState(thread.pinned),[muted,setMuted]=useState(thread.muted),[preferenceBusy,setPreferenceBusy]=useState(false);
@@ -97,7 +119,7 @@ export function Conversation({locale,thread,changed,toolbar,context}:{locale:Loc
   async function send(payload:Proposed){
     if(sending.current||lost||!thread.canReply)return;
     sending.current=true;
-    messageArea.current?.querySelectorAll<HTMLDetailsElement>(".comms-message-actions[open]").forEach((details)=>{details.open=false;});
+    setActiveMenu(undefined);
     followTail.current=true;
     setAttempt({payload,pending:true,failed:false});
     chatDrafts.write(actor,thread.id,{body,quote,requestId:payload.clientMessageId,retry:payload.attachmentIds?.length?undefined:payload});
@@ -156,40 +178,41 @@ export function Conversation({locale,thread,changed,toolbar,context}:{locale:Loc
   }
   const header=<header className="comms-thread-toolbar">{toolbar}
     {!lost&&<button ref={optionsTrigger} type="button" className="comms-icon-button comms-thread-options-trigger" aria-label={optionsLabel} aria-haspopup="dialog"
-      onClick={()=>optionsSheet.current?.showModal()}><Icon name="more"/></button>}
+      aria-expanded={optionsOpen} onClick={()=>setOptionsOpen(true)}><Icon name="more"/></button>}
   </header>;
   if(lost)return <>{header}<AsyncSurface locale={locale} state={{kind:"forbidden"}}/></>;
   return <>{header}{context}<section className="comms-conversation auth-form" aria-label={text.search}>
-    <dialog ref={optionsSheet} className="scope-sheet comms-chat-options" aria-label={optionsLabel} onClose={()=>optionsTrigger.current?.focus()}>
-    <div className="sheet-header"><h2>{optionsLabel}</h2><form method="dialog"><button className="plain-button">{locale==="ar"?"إغلاق":"Schließen"}</button></form></div>
+    <NativeOverlay open={optionsOpen} trigger={optionsTrigger} className="scope-sheet comms-chat-options" aria-label={optionsLabel} onDismiss={()=>setOptionsOpen(false)}>
+    <div className="sheet-header"><h2>{optionsLabel}</h2><button type="button" className="plain-button" onClick={()=>setOptionsOpen(false)}>{locale==="ar"?"إغلاق":"Schließen"}</button></div>
     <div className="header-actions">
       <button type="button" className="plain-button" onClick={changed}><Icon name="retry"/>{locale==="ar"?"تحديث":"Aktualisieren"}</button>
       <button type="button" className="plain-button" disabled={preferenceBusy} aria-pressed={pinned} onClick={()=>void changePreference("pinned",!pinned)}><Icon name="pin"/>{pinned?(locale==="ar"?"إلغاء التثبيت":"Nicht mehr anheften"):(locale==="ar"?"تثبيت المحادثة":"Chat anheften")}</button>
       <button type="button" className="plain-button" disabled={preferenceBusy} aria-pressed={muted} onClick={()=>void changePreference("muted",!muted)}><Icon name="mute"/>{muted?(locale==="ar"?"إلغاء الكتم":"Stummschaltung aufheben"):(locale==="ar"?"كتم المحادثة":"Chat stummschalten")}</button>
       <button type="button" className="plain-button" disabled={preferenceBusy} onClick={()=>void archive()}>{archived?text.restore:text.archive}</button>
       <SharedChatMedia locale={locale} thread={thread.id} denied={deny}/>
-      <SchoolLink className="plain-button comms-profile-menu-action" href={`/${locale}/account/profile?returnTo=${encodeURIComponent(returnTo)}`} onClick={()=>optionsSheet.current?.close()}>{locale==="ar"?"الملف الشخصي":"Profil"}</SchoolLink>
+      <SchoolLink className="plain-button comms-profile-menu-action" href={`/${locale}/account/profile?returnTo=${encodeURIComponent(returnTo)}`} onClick={()=>setOptionsOpen(false)}>{locale==="ar"?"الملف الشخصي":"Profil"}</SchoolLink>
       {archived&&<p>{text.archived}</p>}{notice&&<p role="alert">{notice}</p>}
     </div>
-    <form className="auth-form" onSubmit={(event)=>{event.preventDefault();setTerm(query.trim());optionsSheet.current?.close();}}>
+    <form className="auth-form" onSubmit={(event)=>{event.preventDefault();setTerm(query.trim());setOptionsOpen(false);}}>
       <label>{text.search}<input type="search" maxLength={120} value={query} onChange={(event)=>setQuery(event.target.value)}/></label>
       <div className="header-actions">
         <button type="submit" className="plain-button">{text.find}</button>
-        {term&&<button type="button" className="plain-button" onClick={()=>{setTerm("");setQuery("");optionsSheet.current?.close();}}>{text.clear}</button>}
+        {term&&<button type="button" className="plain-button" onClick={()=>{setTerm("");setQuery("");setOptionsOpen(false);}}>{text.clear}</button>}
       </div>
     </form>
-    </dialog>
+    </NativeOverlay>
     <div className="comms-message-area" ref={messageArea}>
     <Timeline key={actor.accountId+":"+actor.sessionId+":"+persona+":"+thread.id+":"+term} locale={locale} thread={thread} term={term} ack={ack} reply={(message)=>{if(!sending.current){editDraft(body,message);setAttempt(undefined);inputRef.current?.focus();}}} deny={deny}
-      recognize={recognize} updateArchive={setArchived} pauseFollow={()=>{followTail.current=false;}}/>
+      recognize={recognize} updateArchive={setArchived} activeMenu={activeMenu} setActiveMenu={setActiveMenu} pauseFollow={()=>{followTail.current=false;}}/>
     {attempt&&<div className="comms-message comms-pending" data-own="true" role={attempt.failed?"alert":"status"}>
       <p dir="auto">{attempt.payload.body}</p>
       <small>{attempt.pending?text.sending:text.failed}</small>
     </div>}
     </div>
     {away&&!term&&<button type="button" className="comms-tail-action" onClick={jumpToLatest}>{locale==="ar"?"أحدث الرسائل ↓":"Neueste Nachrichten ↓"}</button>}
-    {thread.canReply?<form className="comms-composer auth-form" onSubmit={compose}>
-      {quote&&<div className="notice">
+    {thread.canReply?<form className="comms-composer auth-form" data-action-motion={process.env.NEXT_PUBLIC_MADRASTY_G3_MOTION==="verified"} onSubmit={compose}>
+      {protectComposer&&exitWarning&&<p className="notice" role="alert">{locale==="ar"?"أكمل إرسال المرفق أو ألغِه قبل المغادرة.":"Schließe den Versand ab oder entferne den Anhang, bevor du den Chat verlässt."}</p>}
+      {quote&&<div className="notice comms-reply-draft">
         <span>{text.reply} · <bdi>{quote.authorName??text.school}</bdi></span>
         {quote.body&&<p dir="auto">{quote.body.slice(0,140)}</p>}
         <button className="plain-button" type="button" disabled={attempt?.pending} onClick={()=>{setQuote(undefined);chatDrafts.write(actor,thread.id,{body});setAttempt(undefined);}}>{text.cancelReply}</button>
@@ -201,15 +224,30 @@ export function Conversation({locale,thread,changed,toolbar,context}:{locale:Loc
           inputField={<label className="comms-input-field"><textarea ref={inputRef} aria-label={text.body} placeholder={locale==="ar"?"اكتب رسالة…":"Nachricht schreiben…"} dir="auto" value={body} maxLength={4000} rows={1} disabled={attempt?.pending}
             onChange={(event)=>{editDraft(event.target.value);setAttempt(undefined);}}/></label>}
           primaryAction={<button className="comms-icon-button comms-send-button" type="submit" aria-label={attempt?.failed?text.retry:text.send} disabled={(!body.trim()&&!attachment)||preparing||attempt?.pending}>
-            <Icon name={attempt?.failed?"retry":"sendUp"}/>
+            <span className="comms-primary-icon" key={attempt?.failed?"retry":"send"}><Icon name={attempt?.failed?"retry":"sendUp"}/></span>
           </button>}/>
       </div>
     </form>:<p>{text.closed}</p>}
   </section></>;
 }
 
-function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pauseFollow}:{locale:Locale;thread:ThreadSummary;term:string;ack?:ChatMessage;
-  reply:(value:ChatMessage)=>void;deny:()=>void;recognize:(rows:ChatMessage[])=>void;updateArchive:(archived:boolean)=>void;pauseFollow:()=>void}){
+function sameMessageGroup(first:ChatMessage|undefined,second:ChatMessage|undefined,direct:boolean) {
+  // A shared inbox does not expose a stable sender identifier for inbound messages.
+  return Boolean(first&&second&&first.source==="human"&&second.source==="human"&&
+    first.own===second.own&&(first.own||direct)&&
+    new Date(first.createdAt).toDateString()===new Date(second.createdAt).toDateString());
+}
+
+function isShortEmojiMessage(body:string) {
+  if(typeof Intl.Segmenter!=="function")return false;
+  const clusters=Array.from(new Intl.Segmenter(undefined,{granularity:"grapheme"}).segment(body.trim()),part=>part.segment).filter(part=>part.trim());
+  return clusters.length>0&&clusters.length<=3&&clusters.every(part=>
+    /^(?:\p{Emoji_Presentation}|\p{Regional_Indicator})/u.test(part)||
+    /^\p{Extended_Pictographic}\uFE0F/u.test(part)||/^[#*0-9]\uFE0F?\u20E3$/u.test(part));
+}
+
+function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pauseFollow,activeMenu,setActiveMenu}:{locale:Locale;thread:ThreadSummary;term:string;ack?:ChatMessage;
+  reply:(value:ChatMessage)=>void;deny:()=>void;recognize:(rows:ChatMessage[])=>void;updateArchive:(archived:boolean)=>void;pauseFollow:()=>void;activeMenu?:string;setActiveMenu:(id?:string)=>void}){
   const text=copy[locale],{persona}=useAccountScope(),headers={"X-School-Persona":persona};
   const [rows,setRows]=useState<ChatMessage[]>(),[cursor,setCursor]=useState<string>();
   const [failure,setFailure]=useState(""),[initialAttempt,setInitialAttempt]=useState(0),[highlight,setHighlight]=useState<string>();
@@ -236,25 +274,49 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
   const [paging,setPaging]=useState(false);
   const [optimistic,setOptimistic]=useState<Record<string,typeof reactionEmoji.options[number]|null>>({});
   const reactionBusy=useRef(new Set<string>());
-  const swipe=useRef<{pointerId:number;x:number;y:number}|null>(null);
+  const swipe=useRef<{pointerId:number;x:number;y:number;axis?:ReturnType<typeof gestureAxis>;samples:GestureSample[];node:HTMLElement}|null>(null);
   const press=useRef<{pointerId:number;x:number;y:number;timer:number}|null>(null);
   const [clipboardNotice,setClipboardNotice]=useState<{id:string;ok:boolean}>();
   function cancelPress(){
     if(press.current){window.clearTimeout(press.current.timer);press.current=null;}
   }
-  useEffect(()=>()=>cancelPress(),[]);
-  function beginPress(event:PointerEvent<HTMLParagraphElement>){
-    if(!event.isPrimary||event.button!==0||(event.pointerType!=="touch"&&event.pointerType!=="pen"))return;
-    cancelPress();
-    swipe.current={pointerId:event.pointerId,x:event.clientX,y:event.clientY};
-    const actions=event.currentTarget.closest(".comms-message")?.querySelector<HTMLDetailsElement>(".comms-message-actions");
-    if(!actions)return;
-    const timer=window.setTimeout(()=>{swipe.current=null;if(actions.isConnected){pauseFollow();actions.open=true;}},500);
+  function cancelGesture(){
+    swipe.current?.node.removeAttribute("data-reply-drag");
+    swipe.current=null;cancelPress();
+  }
+  useEffect(()=>{
+    window.addEventListener("blur",cancelGesture);
+    return()=>{window.removeEventListener("blur",cancelGesture);cancelGesture();};
+  },[]);
+  function beginPress(event:PointerEvent<HTMLParagraphElement>,id:string){
+    cancelGesture();
+    if(!event.isPrimary||event.button!==0||(event.pointerType!=="touch"&&event.pointerType!=="pen")||
+      event.clientX<20||event.clientX>innerWidth-20)return;
+    const node=event.currentTarget;
+    swipe.current={pointerId:event.pointerId,x:event.clientX,y:event.clientY,node,samples:[{x:event.clientX,time:event.timeStamp}]};
+    const timer=window.setTimeout(()=>{cancelGesture();if(node.isConnected){pauseFollow();setActiveMenu(id);}},450);
     press.current={pointerId:event.pointerId,x:event.clientX,y:event.clientY,timer};
   }
-  function movePress(event:PointerEvent<HTMLParagraphElement>){
-    const active=press.current;
-    if(active&&active.pointerId===event.pointerId&&Math.hypot(event.clientX-active.x,event.clientY-active.y)>10)cancelPress();
+  function movePress(event:PointerEvent<HTMLParagraphElement>,eligible:boolean){
+    const from=swipe.current;
+    if(!from||from.pointerId!==event.pointerId)return;
+    const dx=event.clientX-from.x,dy=event.clientY-from.y;
+    if(Math.hypot(dx,dy)>=10)cancelPress();
+    from.axis??=gestureAxis(dx,dy);
+    if(from.axis==="vertical"){cancelGesture();return;}
+    if(from.axis!=="horizontal"||!eligible)return;
+    from.samples=recentGestureSamples(from.samples,{x:event.clientX,time:event.timeStamp});
+    from.node.setAttribute("data-reply-drag",dx<0?"left":"right");
+    if(!event.currentTarget.hasPointerCapture(event.pointerId)) {
+      try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* No capture for synthetic events. */ }
+    }
+  }
+  function finishPress(event:PointerEvent<HTMLParagraphElement>,message:ChatMessage){
+    const from=swipe.current;cancelGesture();
+    if(from?.pointerId!==event.pointerId||from.axis!=="horizontal"||!thread.canReply||!message.replyable)return;
+    const dx=event.clientX-from.x;
+    const samples=recentGestureSamples(from.samples,{x:event.clientX,time:event.timeStamp});
+    if(releaseHorizontal(dx,samples,64,32))reply(message);
   }
   async function copyBody(message:ChatMessage){
     if(!message.body)return;
@@ -378,24 +440,31 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
     }
   }
 
-  if(!rows)return <AsyncSurface locale={locale} state={failure?{kind:"error",message:failure,retry:()=>setInitialAttempt((n)=>n+1)}:{kind:"initialLoading"}}/>;
+  if(!rows)return <AsyncSurface locale={locale} state={failure?{kind:"error",message:failure,retry:()=>setInitialAttempt((n)=>n+1)}:{kind:"initialLoading",shape:"timeline"}}/>;
   const timeline = [...rows].sort((a,b)=>a.createdAt.localeCompare(b.createdAt));
   return <>
     {cursor&&<button type="button" className="plain-button" onClick={()=>void older()} disabled={paging}>{text.older}</button>}
     {failure&&<p role="alert">{failure}</p>}
     {!rows.length&&<p className="comms-empty-thread" role="status">{term?(locale==="ar"?"لا توجد رسائل مطابقة":"Keine passenden Nachrichten"):(locale==="ar"?"لا توجد رسائل بعد":"Noch keine Nachrichten")}</p> }
-    <ol className="comms-timeline">{timeline.map((original,index)=>{const pending=Object.prototype.hasOwnProperty.call(optimistic,original.id);const message=pending?{...original,reactions:projectReaction(original.reactions,optimistic[original.id]??null)}:original;const date=new Date(message.createdAt);const stamp=date.toLocaleTimeString(locale==="ar"?"ar":"de-DE",{hour:"2-digit",minute:"2-digit"});const delivered=message.counterpartDelivered===true||message.counterpartRead===true;const status=message.own?(delivered?text.delivered:text.sent):"";const newDay=index===0||new Date(timeline[index-1]!.createdAt).toDateString()!==date.toDateString();return <Fragment key={message.id}>{newDay&&<li className="comms-day-divider">{date.toLocaleDateString(locale==="ar"?"ar":"de-DE",{day:"numeric",month:"long",year:"numeric"})}</li>}<li id={`message-${message.id}`} tabIndex={-1} data-own={message.own} data-highlight={highlight===message.id} className="comms-message">
+    <ol className="comms-timeline">{timeline.map((original,index)=>{const pending=Object.prototype.hasOwnProperty.call(optimistic,original.id);const message=pending?{...original,reactions:projectReaction(original.reactions,optimistic[original.id]??null)}:original;const date=new Date(message.createdAt);const stamp=date.toLocaleTimeString(locale==="ar"?"ar":"de-DE",{hour:"2-digit",minute:"2-digit"});const delivered=message.counterpartDelivered===true||message.counterpartRead===true;const status=message.own?(delivered?text.delivered:text.sent):"";const newDay=index===0||new Date(timeline[index-1]!.createdAt).toDateString()!==date.toDateString();return <Fragment key={message.id}>{newDay&&<li className="comms-day-divider">{date.toLocaleDateString(locale==="ar"?"ar":"de-DE",{day:"numeric",month:"long",year:"numeric"})}</li>}<li id={`message-${message.id}`} tabIndex={-1} data-own={message.own}
+      data-previous-same={sameMessageGroup(timeline[index-1],message,thread.kind==="direct")}
+      data-next-same={sameMessageGroup(message,timeline[index+1],thread.kind==="direct")}
+      data-media={message.attachments.length>0} data-highlight={highlight===message.id} className="comms-message">
       {!message.own&&(thread.kind!=="direct"||message.source==="system")&&<strong className="comms-message-author"><bdi>{message.authorName??text.school}</bdi></strong>}
-      {message.reply&&<button type="button" className="plain-button" aria-label={text.target} onClick={()=>{
+      {message.reply&&<button type="button" className="plain-button comms-message-quote" aria-label={text.target} onClick={()=>{
         if(message.reply)void jump(message.reply);
-      }}><bdi>{message.reply.authorName??text.school}</bdi>{message.reply.preview&&<> · <bdi>{message.reply.preview}</bdi></>}</button>}
+      }}><bdi>{message.reply.authorName??text.school}</bdi>{message.reply.preview&&<bdi className="comms-quote-preview">{message.reply.preview}</bdi>}</button>}
       {message.broadcastTitle&&<strong dir="auto">{message.broadcastTitle}</strong>}
       {message.body&&<p dir="auto" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}
-        onPointerDown={beginPress} onPointerMove={movePress} onPointerUp={event=>{const origin=swipe.current;swipe.current=null;cancelPress();if(origin?.pointerId===event.pointerId&&thread.canReply&&message.replyable){const dx=event.clientX-origin.x,dy=event.clientY-origin.y;if(Math.abs(dx)>=64&&Math.abs(dx)>Math.abs(dy)*1.5)reply(message);}}} onPointerCancel={()=>{swipe.current=null;cancelPress();}} onPointerLeave={()=>{swipe.current=null;cancelPress();}}
+        className="comms-gesture-message" data-short-emoji={!message.attachments.length&&isShortEmojiMessage(message.body)}
+        onPointerDown={event=>beginPress(event,message.id)}
+        onPointerMove={event=>movePress(event,thread.canReply&&message.replyable)}
+        onPointerUp={event=>finishPress(event,message)}
+        onPointerCancel={cancelGesture} onLostPointerCapture={event=>{if(event.target===event.currentTarget)cancelGesture();}}
+        onPointerLeave={event=>{if(!event.currentTarget.hasPointerCapture(event.pointerId))cancelGesture();}}
         onContextMenu={(event)=>{
-          event.preventDefault();cancelPress();swipe.current=null;
-          const actions=event.currentTarget.closest(".comms-message")?.querySelector<HTMLDetailsElement>(".comms-message-actions");
-          if(actions){pauseFollow();actions.open=true;}
+          event.preventDefault();cancelGesture();
+          pauseFollow();setActiveMenu(message.id);
         }}>{message.body}</p>}
       {message.broadcastId&&<small className="comms-broadcast-marker">{locale==="ar"?"رسالة جماعية":"Broadcast"}</small>}
       {message.attachments.map((file)=><PrivateChatMedia key={file.id} locale={locale} kind={file.kind} durationMs={file.durationMs}
@@ -406,8 +475,11 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
           onClick={()=>void react(message,entry.emoji)}>{entry.emoji} {entry.count}</button>)}
       </div>}
       <div className="comms-message-footer">
-      <details className="comms-message-actions" onToggle={(event)=>{const details=event.currentTarget;if(event.target!==details||!details.open)return;pauseFollow();requestAnimationFrame(()=>{if(details.isConnected&&details.open)details.scrollIntoView({block:"nearest",inline:"nearest"});});}}><summary onClick={pauseFollow} aria-label={[locale==="ar"?"إجراءات الرسالة":"Nachrichtenoptionen",stamp,status].filter(Boolean).join(" · ")}><small className="comms-message-time"><bdi>{stamp}</bdi>{status&&<svg aria-label={status} role="img" width="18" height="14" viewBox="0 0 18 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{verticalAlign:"middle",marginInlineStart:4}}><path d="M1 7l4 4 8-8"/>{delivered&&<path d="M7 9l2 2 8-8"/>}</svg>}</small></summary>
-      <div className="header-actions">
+      <MessageMenu open={activeMenu===message.id}
+        show={visible=>{if(visible)pauseFollow();setActiveMenu(visible?message.id:undefined);}}
+        label={[locale==="ar"?"إجراءات الرسالة":"Nachrichtenoptionen",stamp,status].filter(Boolean).join(" · ")}
+        caption={<small className="comms-message-time"><bdi>{stamp}</bdi>{status&&<svg aria-label={status} role="img" width="18" height="14" viewBox="0 0 18 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{verticalAlign:"middle",marginInlineStart:4}}><path d="M1 7l4 4 8-8"/>{delivered&&<path d="M7 9l2 2 8-8"/>}</svg>}</small>}>
+      <div className="native-menu-actions">
         {thread.canReply&&message.replyable&&<button type="button" className="plain-button" onClick={()=>reply(message)}>{text.reply}</button>}
         {message.body&&<button type="button" className="plain-button" onClick={()=>void copyBody(message)}>{locale==="ar"?"نسخ النص":"Text kopieren"}</button>}
         {clipboardNotice?.id===message.id&&<small role="status">{clipboardNotice.ok?(locale==="ar"?"تم النسخ":"Kopiert"):(locale==="ar"?"تعذّر نسخ النص":"Text konnte nicht kopiert werden")}</small>}
@@ -419,7 +491,18 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
           disabled={pending} aria-label={`${text.reactions} ${emoji}`} aria-pressed={message.reactions.some((entry)=>entry.emoji===emoji&&entry.mine)}
           onClick={()=>void react(message,emoji)}>{emoji}</button>)}</div>
       </details>}
-      </details></div>
+      </MessageMenu></div>
     </li></Fragment>})}</ol>
   </>;
+}
+
+function MessageMenu({ open, show, label, caption, children }: {
+  open: boolean; show: (value:boolean) => void; label: string; caption: ReactNode; children:ReactNode;
+}) {
+  const anchor=useRef<HTMLElement>(null);
+  return <details className="comms-message-actions" data-anchored-actions open={open}>
+    <summary ref={anchor} className="comms-message-menu-trigger" aria-label={label}
+      aria-expanded={open} onClick={event=>{event.preventDefault();show(!open);}}>{caption}</summary>
+    <NativeAnchoredMenu opener={anchor} open={open} onDismiss={()=>show(false)} label={label}>{children}</NativeAnchoredMenu>
+  </details>;
 }

@@ -1,5 +1,13 @@
 package de.madrasty.app.comms
 
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.ui.PolishGroup
+import de.madrasty.app.ui.PolishRow
+import androidx.compose.ui.platform.LocalConfiguration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -44,9 +52,9 @@ import org.json.JSONObject
 import java.util.UUID
 
 @Composable
-internal fun ReportChatMessage(model:IdentityViewModel,thread:String,message:String){
+internal fun ReportChatMessage(model:IdentityViewModel,thread:String,message:String,initiallyOpen:Boolean=false){
     val coroutine=rememberCoroutineScope()
-    var open by remember{mutableStateOf(false)}
+    var open by remember{mutableStateOf(initiallyOpen)}
     var reason by remember{mutableStateOf("")}
     var requestId by remember{mutableStateOf<String?>(null)}
     var busy by remember{mutableStateOf(false)}
@@ -97,6 +105,8 @@ internal fun ReportQueue(model:IdentityViewModel,close:()->Unit){
     var denied by remember{mutableStateOf(false)}
     var busy by remember{mutableStateOf(false)}
     var reload by remember{mutableIntStateOf(0)}
+    val stamp=DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)
+        .withLocale(LocalConfiguration.current.locales[0]).withZone(ZoneId.systemDefault())
     fun back(){
         if(selected==null)close()
         else{selected=null;report=null;failure=null}
@@ -139,12 +149,13 @@ internal fun ReportQueue(model:IdentityViewModel,close:()->Unit){
             if(failure==null)AsyncSurface<Unit>(AsyncState.InitialLoading()){}
         }else{
             if(page.isEmpty())Text(stringResource(R.string.chat_report_empty))
-            page.forEach{item->
-                HorizontalDivider()
-                Text(stringResource(reportStatus(item.getString("state")))+" · "+isolate(item.getString("createdAt")))
-                TextButton(enabled=!busy,onClick={selected=item.getString("id");report=null;failure=null}){
-                    Text(stringResource(R.string.chat_report_open))
-                }
+            PolishGroup{
+                page.forEach{item->key(item.getString("id")){
+                    val label=stringResource(reportStatus(item.getString("state")))
+                    val date=runCatching{stamp.format(Instant.parse(item.getString("createdAt")))}.getOrDefault(item.getString("createdAt"))
+                    if(busy)Text(label+" · "+isolate(date))
+                    else PolishRow(title=label,subtitle=isolate(date),onClick={selected=item.getString("id");report=null;failure=null})
+                }}
             }
             val next=cursor
             if(next!=null)TextButton(enabled=!busy,onClick={
@@ -198,6 +209,7 @@ private fun MessageReportDetail(
             finally{busy=false;updating(false)}
         }
     }
+    if(confirmation||busy)ActiveTask()
     Text(stringResource(reportStatus(state)))
     Text(stringResource(R.string.chat_report_reason),style=MaterialTheme.typography.titleMedium)
     Text(isolate(report.getString("reason")))

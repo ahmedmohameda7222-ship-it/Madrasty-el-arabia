@@ -1,5 +1,10 @@
 # Requirements → implementation → release evidence
 
+## Native UI V3 scoped traceability · 2026-12-11
+
+For the owner-directed V3 UI project, [the task registry](native-ui-v3-task-registry.json) binds all 130 scenario owners, 175 numbered audit/review/reference records and 12 extra areas to B00–B10; [consumer bindings](native-ui-v3-consumer-bindings.md) account for all 276 CHANGE/REUSE and CONDITIONAL COPY rows; 56 PRESERVE rows are read-only. See [frozen placement](../../design/native-ui-placement-v2.md), [acceptance registry](../../design/native-ui-acceptance-registry-v3.json) and [scene catalog](../../design/native-ui-screen-catalog-v3.json). All runtime statuses UNRUN; static seeds require actual source/fixture binding. The scoped owner decision in AGENTS/PLANS supersedes the older R18 post-D05 test schedule **only for V3**, after plan approval; test-first, cumulative phase gates and mandatory final checks. Existing product R01–R18 behavior and historical roadmap remain authoritative.
+
+
 The Arabic [product specification](../specs/product.md) owns product behavior. The [integration contract](../specs/contracts.md) owns shared engineering constraints. The [platform specification](../specs/ui.md) owns appearance, interaction and asynchronous states. The table identifies the cards where each requirement is built and the final phase where it is demonstrated with deployed integrations. Each linked module defines exact per-card acceptance cases. Q08 reconciles the full set on the frozen revision.
 
 | ID and approved requirement | Implementation owners | Required final evidence |

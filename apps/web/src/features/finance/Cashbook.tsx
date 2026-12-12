@@ -1,4 +1,6 @@
 "use client";
+import { ActiveTask } from "../../ui/ScreenMode";
+import { NativeActionGroup, NativeButton } from "../../ui/NativeControls";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {z} from "zod";
 import {ApiResponseError} from "@/api/client";
@@ -70,6 +72,7 @@ function CashMovement({locale,data,refresh}:{locale:Locale;data:CashbookMonth;re
   return <div className={css.panel}>
     {message&&<p role="status">{message}</p>}
     {!open?<button className="primary-button" type="button" onClick={()=>{setOpen(true);setMessage("");}}>{t.new}</button>:<form className="auth-form" onSubmit={save} noValidate>
+      <ActiveTask/>
       <label>{t.type}<select value={kind} disabled={busy} onChange={e=>setKind(cashMovementKind.parse(e.target.value))}>{cashMovementKind.options.map(k=><option key={k} value={k}>{t[k]}</option>)}</select></label>
       {outgoing&&<p>{ar?"المتاح في الخزنة":"Verfügbar in der Kasse"} · <bdi>{financeAmount(Math.max(0,data.balanceMinor),data.currency,locale)}</bdi></p>}
       <label>{t.amount}<input inputMode="decimal" dir="ltr" value={amount} disabled={busy} aria-invalid={attempted&&!!amountError} onChange={e=>setAmount(e.target.value)}/></label>
@@ -80,7 +83,8 @@ function CashMovement({locale,data,refresh}:{locale:Locale;data:CashbookMonth;re
       {attempted&&dateError&&<p role="alert">{dateError}</p>}
       {kind==="bank_deposit"&&<p>{ar?"نقل نقدي للبنك، وليس إيرادًا جديدًا.":"Umbuchung zur Bank, keine neue Einnahme."}</p>}
       {error&&<p role="alert">{error}</p>}
-      <div className="header-actions"><button className="primary-button" disabled={busy}>{busy?(ar?"جارٍ الحفظ…":"Wird gespeichert…"):t.save}</button><button type="button" className="plain-button" disabled={busy} onClick={()=>{setOpen(false);setAttempted(false);setError("");}}>{ar?"إلغاء":"Abbrechen"}</button></div>
+      <NativeActionGroup><NativeButton type="submit" variant="primary" busy={busy} busyLabel={ar?"جارٍ الحفظ":"Wird gespeichert"}>{t.save}</NativeButton>
+        <NativeButton disabled={busy} onClick={()=>{setOpen(false);setAttempted(false);setError("");}}>{ar?"إلغاء":"Abbrechen"}</NativeButton></NativeActionGroup>
     </form>}
   </div>;
 }
@@ -97,10 +101,11 @@ function CashCorrection({locale,entry,currency,refresh}:{locale:Locale;entry:Cas
   }
   return <div className="auth-form">
     {!open?<button type="button" className="plain-button" onClick={()=>setOpen(true)}>{ar?"تصحيح الحركة":"Buchung korrigieren"}</button>:<form className="auth-form" onSubmit={submit}>
+      <ActiveTask/>
       <p className={css.secondary}>{ar?"سيتم تسجيل حركة عكسية بتاريخ اليوم مع الاحتفاظ بالحركة الأصلية.":"Eine Gegenbuchung mit heutigem Datum wird erfasst. Die ursprüngliche Buchung bleibt erhalten."} · <bdi>{entry.signedMinor>0?"−":"+"}{financeAmount(Math.abs(entry.signedMinor),currency,locale)}</bdi></p>
       <label>{ar?"سبب التصحيح":"Grund der Korrektur"}<textarea value={reason} maxLength={500} required onChange={e=>setReason(e.target.value)}/></label>
       {error&&<p role="alert">{error}</p>}
-      <button type="submit" className="plain-button" disabled={!input.success||busy}>{ar?"تأكيد التصحيح":"Korrektur bestätigen"}</button>
+      <NativeButton type="submit" variant="primary" disabled={!input.success} busy={busy} busyLabel={ar?"جارٍ الحفظ":"Wird gespeichert"}>{ar?"تأكيد التصحيح":"Korrektur bestätigen"}</NativeButton>
       <button type="button" className="plain-button" disabled={busy} onClick={()=>{setOpen(false);setReason("");setError("");}}>{ar?"إلغاء":"Abbrechen"}</button>
     </form>}
   </div>;

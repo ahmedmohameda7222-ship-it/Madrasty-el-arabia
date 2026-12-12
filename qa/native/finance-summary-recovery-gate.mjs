@@ -1,0 +1,38 @@
+import assert from "node:assert/strict";
+
+const summary="/api/v1/finance/reports/summary";
+const matches=({method,url})=>method==="GET"&&(url===summary||url===summary+"?");
+
+export function createFinanceSummaryRecoveryGate({mode,isArmed,hold}){
+  assert.ok(mode==="cold"||mode==="stale","Expected one isolated summary recovery scope");
+  const rejectAt=mode==="cold"?1:2;
+  const expected=rejectAt+1;
+  let requests=0,armed=false,rejected=false,extra=false;
+  const statuses=[];
+  return {
+    async beforeForward(event){
+      if(!matches(event))return;
+      if(!armed&&!(await isArmed()))return;
+      armed=true;
+      requests++;
+      if(requests===rejectAt){
+        await hold();
+        rejected=true;
+        throw Error("Isolated Finance Summary rejected before forwarding");
+      }
+      if(requests>expected||requests>rejectAt&&!rejected){
+        extra=true;
+        throw Error("Unexpected repeated Finance Summary request");
+      }
+    },
+    observeStatus(event){
+      if(armed&&matches(event))statuses.push(event.status);
+    },
+    verifyCompleted(){
+      assert.equal(extra,false,"Unexpected repeated Finance Summary request");
+      assert.ok(rejected,"No controlled Finance Summary failure");
+      assert.equal(requests,expected,"Expected exactly one explicit UI retry");
+      assert.deepEqual(statuses,Array(rejectAt).fill(200),"Expected actual authorized Finance Summary responses");
+    },
+  };
+}

@@ -13,10 +13,15 @@ export function primarySelector(persona,tab){
 // Browser-monotonic DOM readiness proxy. Keep the existing host-clock
 // Playwright assertions and timings; this measures their observation lag.
 // Functions must be self-contained for Playwright's browser serialization.
-export function installNavigationProbe(target, primarySelector) {
+export function installNavigationProbe(target, options) {
   const win = window;
   win.qaNavProbe?.dispose();
   const href = target.getAttribute("href");
+  const expectedPath = new URL(href, location.href).pathname;
+  const primarySelector = typeof options === "string" ? options : options?.primarySelector;
+  const standalonePreferences = options?.standalonePreferences === true;
+  if(standalonePreferences && (!/^\/(ar|de)\/account\/preferences$/.test(expectedPath) ||
+    !target.closest(".school-header dialog.account-actions[open]")))throw Error("Expected the actual Guardian account-menu Preferences link");
   const root = document.querySelector(".school-shell") ?? document.body;
   const tasks = typeof PerformanceObserver !== "undefined" && PerformanceObserver.supportedEntryTypes.includes("longtask") ? [] : null;
   const taskObserver = tasks ? new PerformanceObserver(list => tasks.push(...list.getEntries())) : null;
@@ -39,12 +44,18 @@ export function installNavigationProbe(target, primarySelector) {
     probe.lastFrame=now;
     const currentRoot=document.querySelector(".school-shell")??document.body;
     const anchor=[...currentRoot.querySelectorAll(".school-nav a,.school-header a.account-settings-action")].find(a=>a.getAttribute("href")===href);
-    const active=anchor?.getAttribute("aria-current")==="page"&&location.pathname===new URL(href,location.href).pathname;
+    const main=currentRoot.querySelector(".school-content");
+    // The standalone Guardian settings route intentionally has no tab anchor.
+    // A real destination marker is required, not the URL or primary selector alone.
+    const active=location.pathname===expectedPath&&(standalonePreferences
+      ?currentRoot.matches('.school-shell[data-persona="guardian"][data-tabs-visible="false"]')&&
+        !currentRoot.querySelector(".school-nav")&&!!main?.querySelector(".reference-preferences")
+      :anchor?.getAttribute("aria-current")==="page");
     if(active)probe.visitedExpected=true;
     else if(probe.visitedExpected&&probe.state!=="inactive")probe.rollbacks++;
-    if(probe.feedback===null&&(active||anchor?.querySelector(".school-link-pending")))probe.feedback=now;
+    const feedbackAnchor=standalonePreferences?(target.isConnected?target:null):anchor;
+    if(probe.feedback===null&&(active||feedbackAnchor?.querySelector(".school-link-pending")))probe.feedback=now;
     if(active&&probe.routeCommit===null)probe.routeCommit=now;
-    const main=currentRoot.querySelector(".school-content");
     const primary=!primarySelector||[...(main?.querySelectorAll(primarySelector)??[])].some(el=>el.getClientRects().length>0&&getComputedStyle(el).visibility!=="hidden");
     const ready=active&&primary&&main&&main.getClientRects().length>0&&!main.querySelector('.school-route-loading,[data-async-state="loading"],[data-async-state="error"],[data-async-state="forbidden"]');
     probe.readyFrames=ready?probe.readyFrames+1:0;

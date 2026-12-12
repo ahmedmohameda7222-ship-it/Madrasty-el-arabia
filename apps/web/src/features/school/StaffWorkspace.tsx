@@ -1,4 +1,7 @@
 "use client";
+import { AsyncSurface } from "@/ui/AsyncSurface";
+import { NativeAvatar,NativeSearchField } from "@/ui/NativeControls";
+import { ActiveTask } from "@/ui/ScreenMode";
 import {useEffect,useState,type FormEvent} from "react";
 import Link from "next/link";
 import {adminMembershipResult,staffMembershipSchema,staffSchema,type StaffProfile,type Locale} from "@madrasty/contracts";
@@ -45,11 +48,19 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
  const [cursor,setCursor]=useState<string|undefined>(),[reload,setReload]=useState(0);
  const [newRole,setNewRole]=useState<"teacher"|"admin"|"choose"|"existing"|null>(null),[editing,setEditing]=useState(false);
  const [busy,setBusy]=useState(false),[problem,setProblem]=useState(""),[feedback,setFeedback]=useState("");
+ const [readStatus,setReadStatus]=useState<"reading"|"ready"|"error"|"forbidden">("reading");
+ const [hasConfirmed,setHasConfirmed]=useState(false),[readError,setReadError]=useState("");
  useEffect(()=>{
   const ctrl=new AbortController();
+  setReadStatus("reading");setReadError("");
   requestApi(`/school/staff?${new URLSearchParams({limit:"50",query:query.trim()})}`,list,{signal:ctrl.signal})
-   .then(({data,meta})=>{if(ctrl.signal.aborted)return;setPeople(data);setCursor(meta?.nextCursor);setSelected(current=>data.some(person=>person.id===current)?current:data[0]?.id??null);})
-   .catch(e=>{if(!ctrl.signal.aborted)setProblem(err(locale,e));});
+   .then(({data,meta})=>{if(ctrl.signal.aborted)return;setPeople(data);setCursor(meta?.nextCursor);setHasConfirmed(true);setReadStatus("ready");setSelected(current=>data.some(person=>person.id===current)?current:data[0]?.id??null);})
+   .catch(e=>{
+    if(ctrl.signal.aborted)return;
+    if(e instanceof ApiResponseError&&[401,403,404].includes(e.status)){
+      setPeople([]);setSelected(null);setCursor(undefined);setHasConfirmed(false);setReadStatus("forbidden");
+    } else {setReadError(err(locale,e));setReadStatus("error");}
+   });
   return()=>ctrl.abort();
  },[query,reload,locale]);
  const chosen=people.find(person=>person.id===selected);
@@ -97,7 +108,9 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
     setEditing(false);setFeedback(t.saved);
   }).catch(e=>setProblem(err(locale,e))).finally(()=>setBusy(false));
  };
+ if(readStatus==="forbidden")return <AsyncSurface locale={locale} state={{kind:"forbidden"}}/>;
  return <main className={css.root}>
+  {(newRole!==null || editing) && <ActiveTask/>}
   <div className={css.heading}>
     <h1 className={css.title}>{t.heading}</h1>
     <div className={css.actions}>
@@ -106,11 +119,11 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
     </div>
   </div>
   <div className={css.toolbar}>
-    <div className={css.counts}>
+    {hasConfirmed&&<div className={css.counts}>
       <span className={css.counter}><strong>{people.filter(x=>x.membership?x.membership.personas.includes("teacher"):x.role==="teacher").length}</strong>{t.teachers}</span>
       <span className={css.counter}><strong>{people.filter(x=>x.membership?.personas.includes("admin")).length}</strong>{t.admins}</span>
       <span className={css.counter}><strong>{people.length}</strong>{t.all}</span>
-    </div>
+    </div>}
   </div>
   {newRole==="choose"&&<div className={css.actions}>
     <button type="button" className={css.secondary} onClick={()=>setNewRole("existing")}>{locale==="ar"?"حساب موجود":"Bestehendes Konto"}</button>
@@ -125,13 +138,14 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
   <div className={css.grid}>
     <section className={css.card}>
       <div className={css.cardHeader}><h2 className={css.cardTitle}>{t.list}</h2></div>
-      <label className={css.field}>{t.search}
-        <input className={css.input} value={query} onChange={e=>{setAction(undefined);setEditing(false);setQuery(e.target.value.slice(0,120));}} type="search" aria-label={t.search}/>
-      </label>
+      <NativeSearchField locale={locale} label={t.search} value={query} maxLength={120}
+        onValueChange={value=>{setAction(undefined);setEditing(false);setQuery(value.slice(0,120));}}/>
+      {readStatus==="reading"&&!hasConfirmed&&<AsyncSurface locale={locale} state={{kind:"initialLoading",shape:"directory"}}/>}
+      {readStatus==="error"&&<AsyncSurface locale={locale} state={{kind:"error",message:readError,retry:()=>setReload(n=>n+1)}}/>}
       <ul className={css.list}>{people.map(person=><li key={person.id}>
         <button type="button" className={css.person} aria-pressed={selected===person.id}
           onClick={()=>{setSelected(person.id);setEditing(false);setAction(undefined);setFeedback("");setProblem("");setSafeLink(false);}}>
-          <span className={css.avatar} aria-hidden="true">{initials(person.displayName)}</span>
+          <NativeAvatar name={person.displayName} locale={locale}/>
           <span className={css.personInfo}>
             <bdi className={css.personName}>{person.displayName}</bdi>
             <span className={css.personMeta}>{person.workEmail??person.membership?.email??(person.accountId?"":t.notLinked)}</span>
@@ -139,8 +153,8 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
           <span className={css.role}>{roles(person)}</span>
         </button>
       </li>)}</ul>
-      {people.length===0&&<p className={css.empty}>{t.noResults}</p>}
-      {cursor&&<button type="button" className={css.secondary} onClick={()=>{
+      {readStatus==="ready"&&hasConfirmed&&people.length===0&&<p className={css.empty}>{t.noResults}</p>}
+      {cursor&&<button type="button" className={css.secondary} disabled={readStatus!=="ready"} onClick={()=>{
         void requestApi(`/school/staff?${new URLSearchParams({limit:"50",query:query.trim(),cursor})}`,list).then(({data,meta})=>{
           setPeople(current=>[...current,...data]);setCursor(meta?.nextCursor);
         }).catch(e=>setProblem(err(locale,e)));

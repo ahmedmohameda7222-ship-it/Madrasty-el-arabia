@@ -1,5 +1,6 @@
 "use client";
 
+import { NativeScopeSelect } from "../../ui/NativeControls";
 import { attendanceStatus, type AttendanceStatus, type Locale } from "@madrasty/contracts";
 import type { CachedSheet, CachedAttendanceRow } from "./draft-store";
 
@@ -15,25 +16,27 @@ const copy={
 export function CachedAttendance({locale,entry,edit,error}:{locale:Locale;entry:CachedSheet;
   edit:(row:CachedAttendanceRow,status:AttendanceStatus|null)=>void;error:boolean}){
   const text=copy[locale];
-  return <section className="auth-card auth-form">
+  return <section className="auth-card auth-form" data-async-state="offline-draft">
     <h2><bdi>{locale==="ar"?entry.classroom.nameAr:entry.classroom.nameDe}</bdi></h2>
     <bdi dir="ltr">{entry.schoolDate}</bdi>
-    <p role="status">{text.saved}</p>
-    <p>{text.last} · <bdi>{new Date(entry.confirmedAt).toLocaleString(locale==="ar"?"ar":"de-DE")}</bdi></p>
-    <p>{text.pending} · {new Intl.NumberFormat(locale).format(Object.keys(entry.drafts).length)}</p>
+    <div className="notice" role="status">
+      <strong>{text.saved}</strong>
+      <p>{text.last} · <time dateTime={entry.confirmedAt}><bdi>{new Date(entry.confirmedAt).toLocaleString(locale==="ar"?"ar":"de-DE")}</bdi></time></p>
+      <p>{text.pending} · <bdi>{new Intl.NumberFormat(locale).format(Object.keys(entry.drafts).length)}</bdi></p>
+    </div>
     {error&&<p role="alert">{text.error}</p>}
     {entry.readonly&&<p>{text.readonly}</p>}
-    <ul className="group-list">{entry.rows.map((row)=>{
+    <ul className="group-list attendance-roster">{entry.rows.map((row)=>{
       const pending=entry.drafts[row.id];
       const value=pending?pending.status:row.status;
       return <li key={row.id} className="timetable-day">
         <strong><bdi>{row.displayName}</bdi></strong> <bdi dir="ltr">{row.studentNumber}</bdi>
         {entry.readonly||row.locked||row.arrival?<p>{text[row.status??"unmarked"]}</p>:<label>
           <span className="screen-reader-only">{row.displayName}</span>
-          <select value={value??""} onChange={(event)=>edit(row,event.target.value?attendanceStatus.parse(event.target.value):null)}>
+          <NativeScopeSelect value={value??""} onChange={(event)=>edit(row,event.target.value?attendanceStatus.parse(event.target.value):null)}>
             <option value="">{text.unmarked}</option>
             {attendanceStatus.options.map((status)=><option key={status} value={status}>{text[status]}</option>)}
-          </select>
+          </NativeScopeSelect>
         </label>}
         {row.locked&&<p>{text.locked}</p>}{row.arrival&&<p>{text.arrival}</p>}
       </li>;

@@ -1,13 +1,22 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { dictionary } from "@/i18n";
 import type { Locale } from "@madrasty/contracts";
+import { NativeButton } from "./NativeControls";
 import { Icon } from "./Icon";
 import { ConfirmedAt } from "./RecordValues";
 
+export type AsyncShape = "generic" | "list" | "card" | "detail" | "home" | "queue" | "directory" |
+  "homework" | "finance" | "records" | "roster" | "calendar" | "month" | "timeline" | "inbox" | "media" | "settings";
+const Region = createContext<AsyncShape>("generic");
+
+export function AsyncRegion({ shape, children }: { shape: AsyncShape; children: ReactNode }) {
+  return <Region.Provider value={shape}>{children}</Region.Provider>;
+}
+
 export type AsyncState =
-  | { kind: "initialLoading"; shape?: "list" | "card" | "detail" }
+  | { kind: "initialLoading"; shape?: AsyncShape }
   | { kind: "ready"; content: ReactNode }
   | { kind: "refreshing"; content: ReactNode; lastConfirmed?: string }
   | { kind: "stale"; content: ReactNode; lastConfirmed: string; retry: () => void }
@@ -19,7 +28,8 @@ export type AsyncState =
 
 export function AsyncSurface({ locale, state }: { locale: Locale; state: AsyncState }) {
   const text = dictionary(locale);
-  if (state.kind === "initialLoading") return <ColdLoad locale={locale} shape={state.shape} />;
+  const region = useContext(Region);
+  if (state.kind === "initialLoading") return <ColdLoad locale={locale} shape={state.shape ?? region} />;
   if (state.kind === "forbidden") return <Forbidden locale={locale} action={state.action} />;
   if (state.kind === "empty") return (
     <div className="notice" role="status" data-async-state={state.filtered ? "filtered-empty" : "empty"}>{state.message ?? (state.filtered ? text.filteredEmpty : text.empty)}{state.action}</div>
@@ -33,7 +43,7 @@ export function AsyncSurface({ locale, state }: { locale: Locale; state: AsyncSt
 
   return (
     <>
-      {state.kind === "refreshing" && <DelayedStatus label={text.refreshing} />}
+      {state.kind === "refreshing" && <DelayedStatus label={text.refreshing} slowLabel={text.stillLoading} />}
       {state.kind === "stale" && (
         <div className="notice">
           <p role="status"><Icon name="warning" />{text.error}</p>
@@ -43,42 +53,56 @@ export function AsyncSurface({ locale, state }: { locale: Locale; state: AsyncSt
       {state.kind === "offlineDraft" && <p className="notice" role="status"><Icon name="clock" />{text.offlineDraft}</p>}
       {state.kind === "conflict" && <p className="notice" role="alert">{state.message ?? text.conflict}</p>}
       {state.kind === "readOnly" && <p className="notice"><Icon name="lock" />{state.message ?? text.readOnly}</p>}
-      {"lastConfirmed" in state && state.lastConfirmed && <ConfirmedAt locale={locale} value={state.lastConfirmed} />}
+      {"lastConfirmed" in state && state.lastConfirmed && (state.kind==="refreshing"
+        ? <div className="screen-reader-only"><ConfirmedAt locale={locale} value={state.lastConfirmed}/></div>
+        : <ConfirmedAt locale={locale} value={state.lastConfirmed}/>)}
       {"content" in state && state.content}
     </>
   );
 }
 
-function ColdLoad({ locale, shape = "list" }: { locale: Locale; shape?: "list" | "card" | "detail" }) {
-  const text = dictionary(locale);
-  const [showSkeleton, setShowSkeleton] = useState(false);
-  const [slow, setSlow] = useState(false);
-  useEffect(() => {
-    const skeleton = setTimeout(() => setShowSkeleton(true), 180);
-    const stillLoading = setTimeout(() => setSlow(true), 8_000);
-    return () => { clearTimeout(skeleton); clearTimeout(stillLoading); };
-  }, []);
-  return (
-    <>
-      <p role="status" data-async-state="loading" className={slow ? "status" : "screen-reader-only"}>{slow ? text.stillLoading : text.loading}</p>
-      {showSkeleton && (
-        <div className={`skeleton skeleton-${shape}`} aria-hidden="true">
-          {Array.from({ length: shape === "card" ? 2 : 4 }, (_, index) => (
-            <div className="skeleton-row" key={index}><span /><span /></div>
-          ))}
-        </div>
-      )}
-    </>
-  );
+const skeletonDelay = 180, slowDelay = 2500;
+
+function usePendingTiming() {
+  const [delayed,setDelayed]=useState(false),[slow,setSlow]=useState(false);
+  useEffect(()=>{
+    const reveal=setTimeout(()=>setDelayed(true),skeletonDelay);
+    const announce=setTimeout(()=>setSlow(true),slowDelay);
+    return()=>{clearTimeout(reveal);clearTimeout(announce);};
+  },[]);
+  return {delayed,slow};
 }
 
-function DelayedStatus({ label }: { label: string }) {
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const id = setTimeout(() => setVisible(true), 180);
-    return () => clearTimeout(id);
-  }, []);
-  return <span className="status" role="status">{visible ? label : ""}</span>;
+function ColdLoad({ locale, shape }: { locale: Locale; shape: AsyncShape }) {
+  const text = dictionary(locale);
+  const {delayed,slow}=usePendingTiming();
+  return <>
+    <p role="status" data-async-state="loading" className={slow ? "status" : "screen-reader-only"}>{slow ? text.stillLoading : text.loading}</p>
+    {delayed&&<SkeletonLayout shape={shape}/>}
+  </>;
+}
+
+function SkeletonLayout({shape}:{shape:AsyncShape}) {
+  const tiles=shape==="media"?6:shape==="month"?35:shape==="calendar"?7:0;
+  const rows=shape==="card"?2:shape==="generic"||shape==="month"?3:shape==="home"||shape==="finance"?3:5;
+  const avatar=shape==="directory"||shape==="roster"||shape==="inbox";
+  const trailing=shape==="queue"||shape==="records"||shape==="roster"||shape==="inbox"||shape==="homework";
+  return <div className={`skeleton skeleton-${shape}`} aria-hidden="true">
+    {(shape==="home"||shape==="finance"||shape==="detail")&&<div className="skeleton-summary"><span/><span/></div>}
+    {shape==="finance"&&<div className="skeleton-bars">{[48,68,58,82,66,74].map((height)=><span key={height} style={{blockSize:height}}/>)}</div>}
+    {tiles>0&&<div className="skeleton-grid">{Array.from({length:tiles},(_,index)=><span key={index}/>)}</div>}
+    {shape!=="media"&&Array.from({length:rows},(_,index)=><div className="skeleton-row" key={index}
+      data-avatar={avatar||undefined} data-trailing={trailing||undefined} data-side={shape==="timeline"?(index%3===0?"end":"start"):undefined}>
+      {avatar&&<i className="skeleton-avatar"/>}
+      <div className="skeleton-copy"><span/><span/></div>
+      {trailing&&<i className="skeleton-value"/>}
+    </div>)}
+  </div>;
+}
+
+function DelayedStatus({ label, slowLabel }: { label: string; slowLabel: string }) {
+  const {delayed,slow}=usePendingTiming();
+  return <span className="async-refresh-feedback" role="status">{slow ? slowLabel : delayed ? label : ""}</span>;
 }
 
 function Forbidden({ locale, action }: { locale: Locale; action?: ReactNode }) {
@@ -92,5 +116,5 @@ function Forbidden({ locale, action }: { locale: Locale; action?: ReactNode }) {
 }
 
 function Retry({ locale, retry }: { locale: Locale; retry: () => void }) {
-  return <button className="plain-button" type="button" onClick={retry}>{dictionary(locale).retry}</button>;
+  return <NativeButton onClick={retry}>{dictionary(locale).retry}</NativeButton>;
 }

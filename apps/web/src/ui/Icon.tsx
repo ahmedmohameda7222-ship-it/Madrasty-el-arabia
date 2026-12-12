@@ -10,6 +10,7 @@ const paths = {
   settings: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM10 3h4l.6 2.5 2 .9 2.2-1.3 2 3.5-1.8 1.8v2.2l1.8 1.8-2 3.5-2.2-1.3-2 .9L14 21h-4l-.6-2.5-2-.9-2.2 1.3-2-3.5L5 13.6v-2.2L3.2 9.6l2-3.5 2.2 1.3 2-.9L10 3Z",
   chevron: "m9 5 7 7-7 7",
   chevronDown: "m5 9 7 7 7-7",
+  archive: "M3 4H21V8H3ZM5 8V20H19V8M10 12H14",
   pin: "M16 3 21 8l-4 1-3 6-5-5 6-3zM11 13l-8 8",
   mute: "M4 4l16 16M10 19a2 2 0 0 0 4 0M18 10V7a6 6 0 0 0-9-5M6 8v5l-2 4h12",
   plus: "M12 5v14M5 12h14",
@@ -41,9 +42,10 @@ const paths = {
   lock: "M6 10V7a6 6 0 0 1 12 0v3M4 10h16v12H4z",
 } as const;
 
-export function Icon({ name }: { name: keyof typeof paths }) {
+export function Icon({ name, density = "standard" }: { name: keyof typeof paths; density?: "standard" | "dense" }) {
+  const size = name === "chevron" || name === "chevronDown" ? 16 : density==="dense"?20:24;
   return (
-    <svg className={name === "back" || name === "chevron" ? "mirrored" : undefined} aria-hidden="true" viewBox="0 0 24 24" width="24" height="24"
+    <svg className={name === "back" || name === "chevron" ? "mirrored" : undefined} aria-hidden="true" viewBox="0 0 24 24" width={size} height={size} focusable="false"
       fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <path d={paths[name]} />
     </svg>

@@ -1,5 +1,7 @@
 package de.madrasty.app.academics
 
+import de.madrasty.app.ui.SchoolInputShape
+import de.madrasty.app.ui.SkeletonShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,7 +27,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -39,6 +44,9 @@ import de.madrasty.app.school.tableRows
 import de.madrasty.app.school.timetableObject
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
+import de.madrasty.app.ui.SchoolIconButton
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import de.madrasty.app.ui.isolate
 import org.json.JSONObject
 import java.text.NumberFormat
@@ -63,6 +71,22 @@ private fun <T> monitorRead(model:IdentityViewModel,path:String?,refresh:Int,rea
         if(path!=null)state=loadAccountSurface({retry++}){read(path)}
     }
     return state
+}
+
+internal fun monitorVisibleClasses(rooms:List<JSONObject>,language:String,query:String)=
+    rooms.filter{classLabel(it,language).contains(query.trim(),ignoreCase=true)}
+
+@Composable
+internal fun MonitorClassSearch(query:String,onChange:(String)->Unit){
+    val focus=remember{FocusRequester()}
+    val clear=stringResource(R.string.clear_filter)
+    OutlinedTextField(query,onChange,Modifier.fillMaxWidth().heightIn(min=56.dp).focusRequester(focus),
+        singleLine=true,label={Text(stringResource(R.string.monitor_search))},shape=SchoolInputShape(),
+        trailingIcon=if(query.isEmpty())null else ({
+            SchoolIconButton(onClick={onChange("");focus.requestFocus()},modifier=Modifier.semantics{contentDescription=clear}){
+                Text("×",Modifier.clearAndSetSemantics{})
+            }
+        }))
 }
 
 /** Read-only, class-first administrative view using the same official endpoints as web. */
@@ -104,14 +128,14 @@ fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:String="stude
         Text(stringResource(R.string.monitor_read_only),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
         TextButton(onClick={refresh++}){Text(stringResource(R.string.monitor_refresh))}
         when{
-            student!=null->AsyncSurface(profile){report->
+            student!=null->AsyncSurface(profile,SkeletonShape.Detail){report->
                 val pupil=report.getJSONObject("student")
                 Text(isolate(pupil.getString("name")),style=MaterialTheme.typography.titleLarge)
                 Text(isolate(pupil.getString("number")))
                 MonitorSections(MonitorSection.entries.filter{it!=MonitorSection.Students&&it!=MonitorSection.Teaching},pupilSection){pupilSection=it}
                 MonitorRows(report,pupilSection,language,true,{})
             }
-            classroom!=null->AsyncSurface(dashboard){report->
+            classroom!=null->AsyncSurface(dashboard,SkeletonShape.Roster){report->
                 val room=report.getJSONObject("classroom")
                 Text(classLabel(room,language),style=MaterialTheme.typography.titleLarge)
                 Text(stringResource(R.string.monitor_teacher)+": "+(room.text("teacherName")?:stringResource(R.string.monitor_no_teacher)))
@@ -138,9 +162,9 @@ fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:String="stude
                                 label={Text(isolate(item.getString("startsOn")+" – "+item.getString("endsExclusive")))})
                         }
                     }
-                    OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),singleLine=true,label={Text(stringResource(R.string.monitor_search))})
+                    MonitorClassSearch(query){query=it}
                     if(year!=null)AsyncSurface(classes){rooms->
-                        val visible=rooms.filter{classLabel(it,language).contains(query.trim(),ignoreCase=true)}
+                        val visible=monitorVisibleClasses(rooms,language,query)
                         if(visible.isEmpty())Text(stringResource(if(rooms.isEmpty())R.string.empty else R.string.filtered_empty))
                         visible.forEach{room->
                             TextButton(onClick={classroom=room.getString("classId");student=null},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
@@ -163,7 +187,8 @@ fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:String="stude
 private fun MonitorSections(sections:List<MonitorSection>,selected:MonitorSection,choose:(MonitorSection)->Unit){
     FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
         sections.forEach{section->
-            FilterChip(selected=selected==section,onClick={choose(section)},label={Text(stringResource(section.label))})
+            FilterChip(selected=selected==section,onClick={choose(section)},
+                modifier=Modifier.testTag("monitor-section-${section.field}"),label={Text(stringResource(section.label))})
         }
     }
 }

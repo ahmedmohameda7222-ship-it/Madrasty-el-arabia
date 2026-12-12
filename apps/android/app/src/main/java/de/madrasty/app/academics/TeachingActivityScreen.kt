@@ -1,5 +1,7 @@
 package de.madrasty.app.academics
 
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.ui.SchoolSubmit
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -146,6 +148,7 @@ private fun plannedTitle(value:JSONObject,language:String):String?{
 
 @Composable
 private fun TeachingForm(model:IdentityViewModel,offering:String,value:JSONObject?,language:String,close:()->Unit,saved:()->Unit){
+    ActiveTask()
     var date by remember{mutableStateOf(value?.string("actualDate").orEmpty())}
     var notes by remember{mutableStateOf(value?.string("deliveredNotes").orEmpty())}
     var assignment by remember{mutableStateOf(value?.string("assignmentId"))}
@@ -171,7 +174,7 @@ private fun TeachingForm(model:IdentityViewModel,offering:String,value:JSONObjec
     }
     TeachingPlanOptions(model,offering,language,value,lesson,publication,{lesson=it;publication=null},{publication=it})
     AcademicLongField(R.string.academic_delivery_notes,notes,12000){notes=it}
-    Submit(teacher!=null&&notes.isNotBlank()&&timetableDate(date)){
+    SchoolSubmit(teacher!=null&&notes.isNotBlank()&&timetableDate(date)){
         val body=JSONObject().put("actualDate",date).put("deliveredNotes",notes.trim()).put("assignmentId",teacher)
             .put("lessonId",lesson?:JSONObject.NULL).put("lessonVersionId",publication?:JSONObject.NULL)
         if(value==null)model.schoolCommand(attempts,"/academics/teaching-log","POST",body.put("offeringId",offering))

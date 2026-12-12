@@ -1,5 +1,6 @@
 "use client";
 
+import { NativeButton } from "@/ui/NativeControls";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
@@ -95,16 +96,16 @@ export function InvitationLanding({ locale }: { locale: Locale }) {
     {completed ? <div className="auth-form"><p role="status">{existing ? text.success : dictionary(locale)["password.created"]}</p><Link className="primary-button" href={`/${locale}/account/sign-in`}>{dictionary(locale)["password.continue"]}</Link></div>
       : !initialized ? <p role="status">{dictionary(locale).loading}</p>
       : !secret ? <div className="auth-form"><p>{text.expired}</p>{signin}</div>
-      : !open ? <button className="primary-button" onClick={() => { setOpen(true); setExisting(!secret.proof); }}>{text.continue}</button>
+      : !open ? <NativeButton variant="primary" onClick={() => { setOpen(true); setExisting(!secret.proof); }}>{text.continue}</NativeButton>
       : <div className="auth-form">
         <form className="auth-form" method="post" onSubmit={submit} aria-busy={pending} key={String(existing)}>
-          {existing && <label>{text.email}<input name="email" type="email" dir="ltr" required autoComplete="username" /></label>}
+          {existing && <label>{text.email}<input name="email" type="email" dir="ltr" inputMode="email" required autoComplete="username" aria-describedby={error?"invite-error":undefined} /></label>}
           <div className="account-preference-field"><label htmlFor="invite-password">{existing ? text.password : text.newPassword}</label><PasswordField locale={locale} id="invite-password" name="password" required disabled={pending}
-            aria-describedby={existing ? undefined : "invite-password-hint"} minLength={existing ? 1 : newPasswordMinimum} maxLength={existing ? 1024 : newPasswordMaximum} autoComplete={existing ? "current-password" : "new-password"} /></div>
+            aria-describedby={[existing?undefined:"invite-password-hint",error?"invite-error":undefined].filter(Boolean).join(" ")||undefined} minLength={existing ? 1 : newPasswordMinimum} maxLength={existing ? 1024 : newPasswordMaximum} autoComplete={existing ? "current-password" : "new-password"} /></div>
           {!existing && <p id="invite-password-hint">{dictionary(locale)["password.requirements"]}</p>}
           {!existing && <div className="account-preference-field"><label htmlFor="invite-repeat">{text.repeat}</label><PasswordField locale={locale} id="invite-repeat" name="repeat" required disabled={pending} minLength={newPasswordMinimum} maxLength={newPasswordMaximum} autoComplete="new-password" /></div>}
-          {error && <p role="alert">{error}</p>}
-          <button className="primary-button" disabled={pending}>{existing ? text.verify : text.activate}</button>
+          {error && <p id="invite-error" role="alert">{error}</p>}
+          <NativeButton type="submit" variant="primary" busy={pending} busyLabel={dictionary(locale).loading}>{existing ? text.verify : text.activate}</NativeButton>
         </form>
         {!existing && <button className="plain-button" disabled={pending} onClick={() => { setExisting(true); setError(""); }}>{text.current}</button>}
       </div>}

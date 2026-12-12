@@ -1,3 +1,4 @@
+import {execFileSync} from "node:child_process";
 import {installCriticalJourneyDiagnostics} from "../performance/navigation-probe.mjs";
 import { expect, test } from "@playwright/test";
 import { schoolFixtures } from "../fixtures/school";
@@ -222,12 +223,17 @@ test("guardian finance starts in Kinder and retains canonical tab through direct
     await page.goto("/de/school/more");
     await expect(page.getByRole("heading",{name:"App-Einstellungen",exact:true})).toBeVisible();
     await expect(page.getByRole("link",{name:"Finanzen",exact:true})).toHaveCount(0);
-    await expect(page.locator(".school-nav").getByRole("link",{name:"Einstellungen",exact:true})).toHaveCount(0);
-    const kinder=page.locator(".school-nav").getByRole("link",{name:"Kinder",exact:true});
-    await expect(kinder).toHaveAttribute("href","/de/school/children");
+    const declaredBaseline=performanceProduction&&process.env.QA_PERFORMANCE_BASELINE==="1";
+    if(declaredBaseline){
+      // The pinned baseline still renders its old nav at Preferences.
+      // Keep every candidate assertion and measure the same real next journey.
+      const revision=execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim();
+      expect(revision).toBe("1821d9f47fffa7729badf8465ed875225d442163");
+      await expect(page.locator(".school-nav")).toHaveCount(1);
+    }else await expect(page.locator(".school-nav")).toHaveCount(0);
+    await page.goto("/de/school/children");
     if(!performanceProduction)await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/);
-    await kinder.click();
-    await expect(page).toHaveURL(/\/de\/school\/children(?:\?|$)/);
+    await expect(selected).toHaveText("Kinder");
     const entry=page.getByRole("link",{name:"Finanzen",exact:true});
     await expect(entry).toHaveCount(1,{timeout:30_000});
     await expect(entry).toHaveAttribute("href",/\/more\/finance-reports\?returnChild=[^&]+$/);

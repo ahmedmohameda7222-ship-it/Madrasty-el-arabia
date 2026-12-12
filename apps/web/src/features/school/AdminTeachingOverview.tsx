@@ -1,4 +1,5 @@
 "use client";
+import { AsyncSurface } from "@/ui/AsyncSurface";
 import {useEffect,useMemo,useState,type FormEvent} from "react";
 import Link from "next/link";
 import {adminClassOversight,type AdminClassOversight,type Locale} from "@madrasty/contracts";
@@ -84,7 +85,7 @@ export function AdminTeachingOverview({locale}:{locale:Locale}){
   {error&&<div className={css.error} role="alert">{error}
     <button className={css.button} type="button" onClick={()=>setReload(v=>v+1)}>{t.retry}</button>
   </div>}
-  {!report&&!error&&<p role="status" className={css.muted}>{t.loading}</p>}
+  {!report&&!error&&<AsyncSurface locale={locale} state={{kind:"initialLoading",shape:"roster"}}/>}
   {report&&<div className={css.columns}>
     <section className={css.card}>
       <h2 className={css.cardTitle}>{t.classList}</h2>

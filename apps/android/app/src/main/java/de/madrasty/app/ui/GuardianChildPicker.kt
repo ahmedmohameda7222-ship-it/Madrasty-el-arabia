@@ -4,11 +4,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,26 +27,20 @@ import androidx.compose.ui.unit.dp
 internal fun GuardianChildPicker(choices: List<ScopeOption>, selectedId: String?, fallbackTitle: String, choose: (String) -> Unit) {
     val selected = choices.firstOrNull { it.id == selectedId }
     val title = selected?.label ?: fallbackTitle
-    if (choices.size <= 1 && selected != null) {
+    if (choices.isEmpty() || choices.size == 1 && selected != null) {
         Text(isolate(title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         return
     }
     var expanded by remember { mutableStateOf(false) }
     Box {
         TextButton(onClick = { expanded = true }, colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
-            contentPadding = PaddingValues(0.dp), modifier = Modifier.semantics { heading() }) {
+            contentPadding = PaddingValues(0.dp), modifier = Modifier.heightIn(min = 48.dp).semantics { heading() }) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(isolate(title), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleLarge)
                 Text("⌄")
             }
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.widthIn(max = 300.dp)) {
-            choices.forEach { child ->
-                DropdownMenuItem(text = { Text(isolate(child.label)) },
-                    trailingIcon = { if (child.id == selectedId) Text("✓", color = MaterialTheme.colorScheme.primary) },
-                    onClick = { expanded = false; choose(child.id) })
-            }
-        }
+        if (expanded) PolishScopeSheet(choices, selectedId, onDismiss = { expanded = false }, onSelect = choose)
     }
 }
 

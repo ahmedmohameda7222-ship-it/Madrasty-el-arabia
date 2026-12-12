@@ -1,5 +1,10 @@
 # Progress and session handoff
 
+## Native UI V3 — planning checkpoint · 2026-12-11
+
+Owner approved the frozen V3 design for plan publication. Baseline `1821d9f47fffa7729badf8465ed875225d442163`; documentation branch `feat/native-ui-v3-2026-12-11`. Eight frozen files preserved byte-for-byte in `20fb2f01394b726a79b81417cde1e5593c90570d`. New plan, task registry, strict rules and workflow are linked in [V3 progress ledger](docs/execution/native-ui-v2-progress.md). Product code, application tests, G1–G6, CI harness activation, visual/device acceptance and merge all pending. **Next: owner execution-plan approval, then B00-01**. No reset/restart of the original roadmap. The V3 UI-only test-first cadence is recorded in AGENTS and PLANS; older entries below remain historical. Use the dedicated ledger to resume V3.
+
+
 ## I02 / I03 / B01 owner change · 2026-12-11
 
 Built locally on `change/remove-admin-mfa` from `d44194b2`. Web and Android build successfully. The schema replay passed 105 migrations, including `20261211174218_remove_school_authenticator.sql`. An isolated Auth/API smoke verified password-only admin, the removed factor route, wrong-password and guardian rejection, proposal/session binding, successful bank save, and idempotent retry. Three focused Edge scenarios verified Admin access and role switching.
@@ -137,3 +142,24 @@ Record time, task/step reached, source revision or pending local files, evidence
 2026-11-21 Q01 checkpoint. Production alias resolves to READY deployment dpl_BLi45nxkcMU3KZXTZegihv1RBP7G (f99dfa1). A dedicated local Docker/Supabase database applied all 39 migrations. The initial contract run reported 11 passes, including two namespaced fixture runs, tagged cleanup, guardian pagination/concealment and read-only published API checks. The owner deferred mailbox, owner QR and physical-device verification. Continue Q01 replay and Kotlin wire checks, then the independent Q02–Q07 suites.
 
 2026-11-21 Q08 automated checkpoint. The Q05 private chat test reproduced a 500 when the outbox event rejected a decimal string message sequence. Fixed in a45f18e, deployed as dpl_7UYnxMtSN6v3pe6jkCrsyiezkFQc, and regressed real local send, receipt, reaction and nonparticipant concealment. The clean pnpm qa:all run exited 0 with 57 passes, zero failures and zero skips. The local logical database restore matched in 4.53 seconds. The live ledger still matches 39 migrations. See docs/execution/qa-evidence.md for evidence and outstanding acceptance. Resume Q08 from controlled provider evidence, administrator QR, physical devices and fuller recovery.
+
+
+## Native UI V3 — current owner execution checkpoint (2026-12-12)
+PR #50, B01-01 IN_PROGRESS. B00 superseded, not passed; old PR #49 closed unmerged. All original frozen design and acceptance requirements retained. See [current progress and ruling](docs/execution/native-ui-v2-progress.md). First focused browser test committed; results pending. No product edits or merge/deploy at this checkpoint.
+
+
+2026-12-12 latest owner directive (PR #50): implementation-first, B00 permanently superseded; no new tests or runtime verification during Classic ChatGPT implementation. B01-01 IN_PROGRESS: shared web/Android semantic palette and New Chat on-primary mapping committed with this entry. Remaining B01-01 consumers not complete; next CS-009 Calendar palette, staff/finance and shared state/boundary/theme consumers. See dedicated ledger for exact checkpoint. QA_PENDING_CODEX; no merge/deployment or acceptance claim.
+
+2026-12-12 B01-01 IN_PROGRESS: Calendar, staff, finance semantic palettes/outlines and shared web field boundaries migrated in this checkpoint; remaining shared/native and theme continuity work open. QA_PENDING_CODEX. See dedicated ledger.
+
+B01-01 IN_PROGRESS — theme continuity and native selected text slice; parent d58fdb0e8b66bd0731eed856e917fe27475b2951. First-render shell preference wired, duplicate native workspace palette copy removed on static equality, selected native text mapped. No acceptance passed; QA_PENDING_CODEX. Resume remaining control/theme consumers and B01-01 case bindings. See detailed execution ledger.
+
+B01-01 IN_PROGRESS — conversation/hero semantic color slice; parent 0dc95364ae1845c2367ec81a3a03b44a2bfb9431. Shared D01 chat tokens, side-specific timestamps, recording and unread colors, guardian hero palette. Remaining state/outline/theme consumers and native bindings open. QA_PENDING_CODEX. See dedicated ledger.
+
+B01-01 IN_PROGRESS — shared control state palette slice; parent b2b0b49e054f5c58bd955058b06565514cb7b76e. Secondary/pressed/disabled/selected/error and focus mappings updated. Remaining native/feature consumers and case reconciliation open; QA_PENDING_CODEX. See detailed ledger.
+
+B01-01 IMPLEMENTED_UNVERIFIED — owned semantic color and theme foundations; parent da2b1c46914b0d91d3e2bd619e21c5dae5631e8d. Native slots/selected rows and remaining web control consumers migrated. Downstream feature-specific integration retained; QA_PENDING_CODEX. Next B01-02 typography and icon semantics.
+
+B01-02 IMPLEMENTED_UNVERIFIED - Map shared typography and decorative icon sizing. Parent d47791f81e8781a2a5ee6fc9e6b1004d437ae643. QA_PENDING_CODEX. See V3 ledger.
+
+B01-03 IMPLEMENTED_UNVERIFIED - Unify shared hero presentation and selection indicators. Parent 005f921351fba27b245ccbd8ade318acdf4bc662. QA_PENDING_CODEX. See V3 ledger.

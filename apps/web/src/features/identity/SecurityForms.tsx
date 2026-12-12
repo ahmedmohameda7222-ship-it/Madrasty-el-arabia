@@ -1,6 +1,9 @@
 "use client";
 
+import {NativeActionGroup,NativeButton} from "@/ui/NativeControls";
 import Link from "next/link";
+import Image from "next/image";
+import {Icon} from "@/ui/Icon";
 import { useState, type FormEvent } from "react";
 import { z } from "zod";
 import { newPasswordMinimum, newPasswordMaximum, newPasswordSchema, type Persona, type Locale } from "@madrasty/contracts";
@@ -103,19 +106,19 @@ export function EmailAction({ locale, action, token }: {
         </div>
       ) : (token || requesting) ? (
         <form className="auth-form" method="post" onSubmit={submit} aria-busy={pending}>
-          {requesting && <label>{text.email}<input name="email" type="email" autoComplete="email" required /></label>}
+          {requesting && <label>{text.email}<input name="email" type="email" dir="ltr" autoCapitalize="none" spellCheck={false} autoComplete="email" required /></label>}
           {token && action !== "email" && <><div className="account-preference-field"><label htmlFor="recovery-new-password">{text.newPassword}</label><PasswordField locale={locale} id="recovery-new-password" name="password" aria-describedby="recovery-password-hint" autoComplete="new-password" minLength={newPasswordMinimum} maxLength={newPasswordMaximum} disabled={pending} required /></div>
           <p id="recovery-password-hint">{dictionary(locale)["password.requirements"]}</p>
           <div className="account-preference-field"><label htmlFor="recovery-confirm-password">{text.repeat}</label><PasswordField locale={locale} id="recovery-confirm-password" name="confirmPassword" autoComplete="new-password" minLength={newPasswordMinimum} maxLength={newPasswordMaximum} disabled={pending} required /></div></>}
           {failure && <p role="alert">{failure}</p>}
-          <button className="primary-button" disabled={pending}>{requesting ? text.send : text.confirm}</button>
+          <NativeActionGroup><NativeButton type="submit" variant="primary" busy={pending} busyLabel={dictionary(locale).loading}>{requesting ? text.send : text.confirm}</NativeButton></NativeActionGroup>
         </form>
       ) : <p role="alert">{text.expired}</p>}
     </section>
   );
 }
 
-export function AccountSecurity({ locale, persona, action }: { locale: Locale; persona: Persona; action?: "email" | "password" }) {
+export function AccountSecurity({ locale, persona, action, backHref }: { locale: Locale; persona: Persona; action?: "email" | "password"; backHref?:string }) {
   const text = labels[locale];
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState("");
@@ -166,37 +169,44 @@ export function AccountSecurity({ locale, persona, action }: { locale: Locale; p
     });
   }
 
+  const title=passwordChanged||action==="password"?text.passwordChange:action==="email"?text.address:text.security;
+  const heading=backHref?<header className="security-task-header">
+    <Link className="plain-button more-back-link" href={backHref}><Icon name="back"/>{dictionary(locale).back}</Link>
+    <h1>{title}</h1>
+    <Link className="brand security-brand" href={`/${locale}`} aria-label={dictionary(locale).school}><Image src="/school-192.png" width={32} height={32} alt=""/></Link>
+  </header>:null;
+
   if (passwordChanged) return (
-    <section className="auth-card">
-      <h1>{text.passwordChange}</h1>
+    <>{heading}<section className="auth-card">
+      {!heading&&<h1>{text.passwordChange}</h1>}
       <div className="auth-form">
         <p role="status">{dictionary(locale)["password.changed"]}</p>
         <Link className="primary-button" href={`/${locale}/account/sign-in`}>{dictionary(locale)["password.continue"]}</Link>
       </div>
-    </section>
+    </section></>
   );
 
   return (
-    <section className="auth-card">
-      <h1>{action==="email"?text.address:action==="password"?text.passwordChange:text.security}</h1>
+    <>{heading}<section className="auth-card">
+      {!heading&&<h1>{title}</h1>}
       {action!=="password" && <form className="auth-form" method="post" onSubmit={changeEmail}>
-        <h2>{text.address}</h2>
-        <label>{text.newEmail}<input name="email" type="email" dir="ltr" autoComplete="email" required /></label>
+        {action!=="email"&&<h2>{text.address}</h2>}
+        <label>{text.newEmail}<input name="email" type="email" dir="ltr" autoCapitalize="none" spellCheck={false} autoComplete="email" required /></label>
         <div className="account-preference-field"><label htmlFor="email-current-password">{text.currentPassword}</label><PasswordField locale={locale} id="email-current-password" name="password" autoComplete="current-password" disabled={pending} required maxLength={1024}/></div>
         <p>{text.emailNotice}</p>
-        <button className="primary-button" disabled={pending || sent}>{text.send}</button>
+        <NativeActionGroup><NativeButton type="submit" variant="primary" disabled={sent} busy={pending} busyLabel={dictionary(locale).loading}>{text.send}</NativeButton></NativeActionGroup>
         {sent && <p role="status">{text.emailPending}</p>}
       </form>}
       {action!=="email" && <form className="auth-form" method="post" onSubmit={changePassword}>
-        <h2>{text.passwordChange}</h2>
+        {action!=="password"&&<h2>{text.passwordChange}</h2>}
         <div className="account-preference-field"><label htmlFor="change-currentPassword">{text.currentPassword}</label><PasswordField locale={locale} id="change-currentPassword" name="currentPassword" autoComplete="current-password" maxLength={1024} disabled={pending} required/></div>
         <div className="account-preference-field"><label htmlFor="change-newPassword">{text.newPassword}</label><PasswordField locale={locale} id="change-newPassword" name="newPassword" aria-describedby="change-password-hint" autoComplete="new-password" minLength={newPasswordMinimum} maxLength={newPasswordMaximum} disabled={pending} required/></div>
         <p id="change-password-hint">{dictionary(locale)["password.requirements"]}</p>
         <div className="account-preference-field"><label htmlFor="change-confirmPassword">{text.repeat}</label><PasswordField locale={locale} id="change-confirmPassword" name="confirmPassword" autoComplete="new-password" minLength={newPasswordMinimum} maxLength={newPasswordMaximum} disabled={pending} required/></div>
         <p>{text.passwordNotice}</p>
-        <button className="primary-button" disabled={pending}>{text.passwordChange}</button>
+        <NativeActionGroup><NativeButton type="submit" variant="primary" busy={pending} busyLabel={dictionary(locale).loading}>{text.passwordChange}</NativeButton></NativeActionGroup>
       </form>}
       {failure && <p role="alert">{failure}</p>}
-    </section>
+    </section></>
   );
 }

@@ -37,7 +37,11 @@ const title=node("h1"),description=node("p"),retryControl=button("",reconnect);
 let renderedLocale=offlineLocale(document.cookie,location.pathname);
 const homeControl=button("",()=>leave(()=>location.replace(offlineHome(renderedLocale))));
 const content=node("div");
-container.replaceChildren(title,description,retryControl,homeControl,content);
+content.className="offline-action-content";
+const actions=node("div");
+actions.className="offline-actions";
+actions.append(retryControl,homeControl);
+container.replaceChildren(title,description,actions,content);
 function leave(navigate){
   // A queued reconnect must not overwrite an explicit Home navigation.
   if(leaving)return;
@@ -126,15 +130,23 @@ async function render(){
     armExpiration(scope,record);
     const panel=node("section");
     panel.append(button(text.back,()=>{selected=null;void render();}),node("h2",recordTitle(record,locale)),node("bdi",record.schoolDate));
-    panel.append(node("p",text.last+" · "+new Date(record.confirmedAt).toLocaleString(locale)));
+    const last=node("p",text.last+" · ");
+    const confirmed=node("time",new Date(record.confirmedAt).toLocaleString(locale));
+    confirmed.dateTime=record.confirmedAt;
+    last.className="offline-record-status";
+    last.append(confirmed);
+    panel.append(last);
     const status=node("p");
     status.setAttribute("role","status");
     if(record.kind==="sheet"){
       if(record.readonly)panel.append(node("p",text.readonly));
-      const pending=node("p",text.unsent+" · "+Object.keys(record.drafts).length);
+      const pending=node("p",text.unsent+" · "+new Intl.NumberFormat(locale).format(Object.keys(record.drafts).length));
+      pending.className="offline-pending-count";
+      pending.setAttribute("role","status");
       panel.append(pending);
       for(const row of record.rows){
         const item=node("article");
+        item.className="offline-row";
         item.append(node("strong",row.displayName),node("bdi",row.studentNumber));
         if(record.readonly||row.locked||row.arrival){
           item.append(node("p",text.marks[row.status??""]));
@@ -151,7 +163,7 @@ async function render(){
             if(value===row.status)delete record.drafts[row.id];
             else record.drafts[row.id]={revision:row.revision,status:value};
             record.sync=true;
-            pending.textContent=text.unsent+" · "+Object.keys(record.drafts).length;
+            pending.textContent=text.unsent+" · "+new Intl.NumberFormat(locale).format(Object.keys(record.drafts).length);
             save(scope,slot,record,status,text);
           });
           label.append(input);item.append(label);
@@ -168,6 +180,7 @@ async function render(){
     }
     const reconnect=node("a",text.reconnect);
     reconnect.href=pathFor(scope,slot);
+    reconnect.className="offline-reconnect";
     panel.append(status,reconnect);
     content.append(panel);
     return;
@@ -178,7 +191,11 @@ async function render(){
   if(version!==generation)return;
   if(!records.some(({record})=>record))content.append(node("p",text.empty));
   for(const {key,record} of records){
-    if(record)content.append(button(recordTitle(record,locale)+" · "+record.schoolDate,()=>{selected=key;void render();}));
+    if(record){
+      const shape=button(recordTitle(record,locale)+" · "+record.schoolDate,()=>{selected=key;void render();});
+      shape.className="offline-list-action";
+      content.append(shape);
+    }
   }
   content.append(button(text.lock,async()=>{
     if(!window.confirm(text.warning))return;

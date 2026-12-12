@@ -1,5 +1,7 @@
 "use client";
 
+import { NativeButton } from "../../ui/NativeControls";
+import { ActiveTask } from "../../ui/ScreenMode";
 import { useEffect,useState,type FormEvent } from "react";
 import {
   activityCreate,activityEntry,activityHistoryRow,activityMarkInput,activityMarkReceipt,activityRosterRow,
@@ -31,6 +33,12 @@ const copy={
     pending:"Noch keine Punktzahl erfasst",correction:"Begründung zur Korrektur der veröffentlichten Punktzahl",history:"Bisherige Korrekturen",
     more:"Weitere anzeigen",saved:"Änderungen gespeichert.",token:"Lehrauftrag auswählen",refresh:"Aktualisieren",classRoster:"Punkteliste der Klasse"},
 } as const;
+// Only offer the legitimate compound boundary. The localized visible
+// spelling and accessible names remain the approved string.
+function TeachingLabel({locale}:{locale:Locale}) {
+  return locale==="de" ? <>Unterrichts<wbr/>dokumentation</> : copy[locale].teaching;
+}
+
 const children=childSummarySchema.array(),offeringOptions=curriculumOffering.array(),subjectOptions=curriculumSubject.array();
 const logs=teachingEntry.array(),activities=activityEntry.array(),roster=activityRosterRow.array();
 const assignments=teachingAssignmentChoice.array(),lessonOptions=curriculumLesson.array(),corrections=activityHistoryRow.array();
@@ -68,7 +76,7 @@ function StaffWork({locale,refresh,initialActivity,polished}:{locale:Locale;refr
   };
   return <>
     <div className={polished ? "header-actions teacher-academic-switch" : "header-actions"}>
-      <button className="plain-button" aria-pressed={type==="teaching"} onClick={()=>setType("teaching")}>{text.teaching}</button>
+      <button className="plain-button" aria-label={polished?text.teaching:undefined} aria-pressed={type==="teaching"} onClick={()=>setType("teaching")}>{polished?<span className="teacher-teaching-label"><TeachingLabel locale={locale}/></span>:text.teaching}</button>
       <button className="plain-button" aria-pressed={type==="activity"} onClick={()=>setType("activity")}>{text.activity}</button>
     </div>
     <TimetableRead result={options} locale={locale}>{()=>usable.length?<label className={polished ? "auth-card academic-course-scope" : "auth-card"}>{text.context}
@@ -89,7 +97,7 @@ function TeachingPanel({locale,offering,refresh}:{locale:Locale;offering:string;
   const [editing,setEditing]=useState<TeachingEntry|"new">();
   const list=useAcademicPage(`/academics/teaching-log?offeringId=${offering}&limit=25`,logs,refresh+changed);
   return <section className={teacher ? "auth-card auth-form teacher-academic-panel teacher-academic-work" : "auth-card auth-form"}>
-    <h2>{text.teaching}</h2>
+    <h2 aria-label={teacher?text.teaching:undefined}>{teacher?<span className="teacher-teaching-label"><TeachingLabel locale={locale}/></span>:text.teaching}</h2>
     {(!teacher || !editing) && <button className={teacher ? "primary-button teacher-academic-create" : "plain-button"} onClick={()=>setEditing("new")}>{text.newLog}</button>}
     {editing&&<TeachingForm key={editing==="new"?"new":editing.id} locale={locale} offering={offering}
       item={editing==="new"?undefined:editing} cancel={()=>setEditing(undefined)} saved={()=>{setEditing(undefined);setChanged((n)=>n+1);}}/>}
@@ -131,6 +139,7 @@ function TeachingForm({locale,offering,item,cancel,saved}:{locale:Locale;offerin
     finally{setBusy(false);}
   }
   return <form className="auth-form" onSubmit={submit}>
+    <ActiveTask/>
     <label>{text.date}<input type="date" required value={date} onChange={(event)=>{setDate(event.target.value);setTeacher("");}}/></label>
     {validDate&&<TimetableRead locale={locale} result={choices}>{(items)=><label>{text.teacher}
       <select value={items.some((option)=>option.id===teacher)?teacher:(items.length===1?items[0].id:"")} required
@@ -151,7 +160,7 @@ function TeachingForm({locale,offering,item,cancel,saved}:{locale:Locale;offerin
     </select></label>}
     <label>{text.notes}<textarea required maxLength={12000} rows={5} dir="auto" value={notes} onChange={(event)=>setNotes(event.target.value)}/></label>
     {error&&<p role="alert">{error}</p>}
-    <button type="submit" className="primary-button" disabled={busy||!validDate}>{text.save}</button>
+    <NativeButton type="submit" variant="primary" busy={busy} busyLabel={locale==="ar"?"جارٍ الحفظ":"Wird gespeichert"} disabled={!validDate}>{text.save}</NativeButton>
     <button type="button" className="plain-button" disabled={busy} onClick={cancel}>{text.cancel}</button>
   </form>;
 }
@@ -205,11 +214,12 @@ function NewActivity({locale,offering,cancel,saved}:{locale:Locale;offering:stri
     finally{setBusy(false);}
   }
   return <form className="auth-form" onSubmit={submit}>
+    <ActiveTask/>
     <label>{text.name}<input required maxLength={200} value={title} onChange={(event)=>setTitle(event.target.value)}/></label>
     <label>{text.date}<input type="date" required value={date} onChange={(event)=>setDate(event.target.value)}/></label>
     <label>{text.maximum}<input inputMode="decimal" required value={max} onChange={(event)=>setMax(event.target.value)}/></label>
     {error&&<p role="alert">{error}</p>}
-    <button className="primary-button" type="submit" disabled={busy}>{text.save}</button>
+    <NativeButton type="submit" variant="primary" busy={busy} busyLabel={locale==="ar"?"جارٍ الحفظ":"Wird gespeichert"}>{text.save}</NativeButton>
     <button className="plain-button" type="button" disabled={busy} onClick={cancel}>{text.cancel}</button>
   </form>;
 }
@@ -255,10 +265,11 @@ function ActivityMark({locale,activity,row,changed}:{locale:Locale;activity:Acti
       score:row.score===null?"":String(row.score),original:row.score,revision:row.revision,visible:row.visible,reason:"",
     })}>{text.edit}</button>}
     {activity.canEdit&&draft&&<form className="auth-form" onSubmit={submit}>
+    <ActiveTask/>
       <label>{text.score}<input inputMode="decimal" value={draft.score} onChange={(event)=>setDraft({...draft,score:event.target.value})}/></label>
       {draft.visible&&proposed!==draft.original&&<label>{text.correction}<textarea required maxLength={500} value={draft.reason}
         onChange={(event)=>setDraft({...draft,reason:event.target.value})}/></label>}
-      <button className="primary-button" type="submit" disabled={busy}>{text.save}</button>
+      <NativeButton type="submit" variant="primary" busy={busy} busyLabel={locale==="ar"?"جارٍ الحفظ":"Wird gespeichert"}>{text.save}</NativeButton>
       <button className="plain-button" type="button" disabled={busy} onClick={()=>setDraft(undefined)}>{text.cancel}</button>
     </form>}
     {notice&&<p role={notice.error?"alert":"status"}>{notice.copy}</p>}

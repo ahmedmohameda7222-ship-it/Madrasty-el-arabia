@@ -1,5 +1,9 @@
 package de.madrasty.app.identity
 
+import de.madrasty.app.ui.SkeletonShape
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.key
+import de.madrasty.app.ui.SchoolSearchField
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -12,7 +16,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.IconButton
@@ -67,6 +70,7 @@ import kotlinx.coroutines.launch
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.isolate
+import de.madrasty.app.ui.SchoolAvatar
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -88,6 +92,7 @@ fun DirectoryScreen(model: IdentityViewModel, openThread: (String) -> Unit, open
     LaunchedEffect(search) { delay(250); query = search.trim() }
     val listScroll=rememberScrollState()
     val current=draft
+    if (current != null) de.madrasty.app.ui.ActiveTask()
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().imePadding().then(if(current==null)Modifier.verticalScroll(listScroll) else Modifier).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -97,7 +102,7 @@ fun DirectoryScreen(model: IdentityViewModel, openThread: (String) -> Unit, open
         } else {
         TextButton(onClick=close){Text(stringResource(R.string.back))}
         Text(stringResource(R.string.comms_new_message), style = MaterialTheme.typography.headlineMedium)
-        Field(R.string.directory_query, search) { search = it.take(120) }
+        SchoolSearchField(R.string.directory_query, search, { search = it.take(120) })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(view == "mine", onClick = { view = "mine" }, label = { Text(stringResource(R.string.comms_my_contacts)) })
             FilterChip(view == "all", onClick = { view = "all" }, label = { Text(stringResource(R.string.comms_all_people)) })
@@ -122,7 +127,7 @@ private fun DirectoryResults(model: IdentityViewModel, query: String, view: Stri
     val offices=academicRead("/directory?role=office&limit=10&query=${Uri.encode(query)}",refresh){path->
         decodeData(model.schoolRequest(path)){value->val rows=value as JSONArray;List(rows.length(),rows::getJSONObject)}.data
     }
-    AsyncSurface(state) { page ->
+    AsyncSurface(state,SkeletonShape.Directory) { page ->
         val people = page.data.filter { it.getJSONObject("target").getString("kind") == "person" }
         if (people.isEmpty()) Text(stringResource(R.string.directory_empty))
         val groups = listOf("teacher" to R.string.comms_teachers, "admin" to R.string.comms_administration, "guardian" to R.string.comms_parents)
@@ -133,8 +138,8 @@ private fun DirectoryResults(model: IdentityViewModel, query: String, view: Stri
             }
             if (members.isEmpty()) continue
             Text(stringResource(label),style = MaterialTheme.typography.labelLarge)
-            for (row in members) {
-                ListItem(modifier = Modifier.fillMaxWidth().clickable(enabled=!opening) {
+            for (row in members) key(row.getString("id")) {
+                ListItem(modifier = Modifier.fillMaxWidth().heightIn(min=72.dp).clickable(enabled=!opening) {
                     if (!opening) {
                         opening = true
                         failed = false
@@ -247,10 +252,7 @@ internal fun ColumnScope.FirstContactMessage(model:IdentityViewModel,row:JSONObj
 }
 @Composable
 private fun ContactAvatar(row:JSONObject,language:String){
-    val name=(row.optional("displayName")?:title(row,language)).trim()
-    Surface(Modifier.size(44.dp),shape=CircleShape,color=MaterialTheme.colorScheme.secondaryContainer){
-        Box(contentAlignment=Alignment.Center){Text(name.firstOrNull()?.uppercase()?:"•",style=MaterialTheme.typography.titleMedium)}
-    }
+    SchoolAvatar(row.optional("displayName") ?: title(row,language))
 }
 private suspend fun directoryPage(model: IdentityViewModel, query: String, view: String, cursor: String?) =
     decodeData(model.schoolRequest("/directory?limit=30&view=$view&query=${Uri.encode(query)}" +
@@ -277,7 +279,7 @@ private fun DirectoryDetail(model: IdentityViewModel, id: String, refresh: Int, 
             decodeData(model.schoolRequest("/directory/$id")) { it as JSONObject }.data
         }
     }
-    AsyncSurface(state) { row ->
+    AsyncSurface(state,SkeletonShape.Detail) { row ->
         val title = title(row,language)
         Text(isolate(row.optional("displayName") ?: title),style = MaterialTheme.typography.titleLarge)
         if (row.optional("displayName") != null) Text(isolate(title))

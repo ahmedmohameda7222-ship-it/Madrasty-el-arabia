@@ -3,6 +3,9 @@ package de.madrasty.app.comms
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import de.madrasty.app.ui.PolishGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -14,7 +17,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -81,11 +83,14 @@ internal fun CommunicationFeed(model:IdentityViewModel,persona:Persona,broadcast
             var expanded by remember{mutableStateOf(false)}
             val body=item.getString("body")
             val date=Instant.parse(item.getString("publishedAt")).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(LocalConfiguration.current.locales[0]))
-            HorizontalDivider()
+            PolishGroup {
+            Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
             Text(stringResource(if(item.getString("kind")=="news")R.string.school_news else R.string.broadcast_title)+" · "+isolate(date),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
             Text(isolate(item.getString("title")),style=MaterialTheme.typography.titleMedium)
             Text(isolate(body),maxLines=if(expanded||body.length<=280)Int.MAX_VALUE else 4,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodyMedium)
             if(body.length>280)TextButton(onClick={expanded=!expanded}){Text(stringResource(if(expanded)R.string.comms_read_less else R.string.comms_read_more))}
+            }
+            }
         }
     }
 }

@@ -1,6 +1,8 @@
 package de.madrasty.app.comms
 
 import androidx.compose.material3.Text
+import de.madrasty.app.ui.PolishGroup
+import androidx.compose.runtime.key
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,9 +43,11 @@ fun HomeworkConversation(model:IdentityViewModel,id:String,open:(String)->Unit){
     val available=academicRead("/academics/homework/$id/thread-targets",0){model.records(it)}
     AsyncSurface(available){people->
         if(people.isEmpty())Text(stringResource(R.string.conversation_no_teacher))
-        for(person in people){
-            Text(isolate(person.getString("displayName")))
-            StartConversation(model,"person",person.getString("id"),"homework",id,open=open)
+        if(people.isNotEmpty())PolishGroup {
+            for(person in people)key(person.getString("id")){
+                Text(isolate(person.getString("displayName")))
+                StartConversation(model,"person",person.getString("id"),"homework",id,open=open)
+            }
         }
     }
 }

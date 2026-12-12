@@ -1,5 +1,7 @@
 "use client";
 
+import { NativeButton } from "../../ui/NativeControls";
+import { ActiveTask } from "../../ui/ScreenMode";
 import { useState,type FormEvent } from "react";
 import {
   assessmentPupil,evaluationChange,evaluationCorrect,evaluationCreate,evaluationEntry,evaluationPublication,
@@ -113,6 +115,7 @@ function DraftForm({locale,offering,item,cancel,saved}:{locale:Locale;offering:s
     finally{setBusy(false);}
   }
   return <form className="auth-form" onSubmit={save}>
+    <ActiveTask/>
     <label>{text.periodStart}<input type="date" required readOnly={Boolean(item?.publishedId)} value={from}
       onChange={(event)=>setFrom(event.target.value)}/></label>
     <label>{text.periodEnd}<input type="date" min={from||undefined} required readOnly={Boolean(item?.publishedId)} value={to}
@@ -126,7 +129,7 @@ function DraftForm({locale,offering,item,cancel,saved}:{locale:Locale;offering:s
     <FieldsEditor locale={locale} value={value} change={setValue}/>
     {error&&<p role="alert">{error}</p>}
     <div className="header-actions">
-      <button className="primary-button" type="submit" disabled={busy||!item&&!validPupils.some((row)=>row.studentId===pupil)}>{text.save}</button>
+      <NativeButton type="submit" variant="primary" busy={busy} busyLabel={locale==="ar"?"جارٍ الحفظ":"Wird gespeichert"} disabled={!item&&!validPupils.some((row)=>row.studentId===pupil)}>{text.save}</NativeButton>
       <button className="plain-button" type="button" disabled={busy} onClick={cancel}>{text.cancel}</button>
     </div>
   </form>;
@@ -199,6 +202,7 @@ function PublishReview({locale,value,correction,cancel,saved,refresh}:{
     }finally{setBusy(false);}
   }
   return <form className="auth-form notice" onSubmit={submit}>
+    <ActiveTask/>
     <h3>{text.review}</h3>
     {review?<>
       <p><bdi>{fields.title}</bdi></p><Values locale={locale} value={fields}/>
@@ -209,9 +213,9 @@ function PublishReview({locale,value,correction,cancel,saved,refresh}:{
     </>}
     {error&&<p role="alert">{error}</p>}
     <div className="header-actions">
-      <button type="submit" className="primary-button" disabled={busy||base!==value.revision}>
+      <NativeButton type="submit" variant="primary" busy={busy} busyLabel={locale==="ar"?"جارٍ الحفظ":"Wird gespeichert"} disabled={base!==value.revision}>
         {review?(correction?text.confirm:text.publish):text.review}
-      </button>
+      </NativeButton>
       {review&&correction&&<button type="button" className="plain-button" disabled={busy} onClick={()=>setReview(false)}>{text.edit}</button>}
       <button type="button" className="plain-button" disabled={busy} onClick={cancel}>{text.cancel}</button>
     </div>

@@ -1,5 +1,7 @@
 package de.madrasty.app.academics
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import de.madrasty.app.ui.SkeletonShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -33,7 +35,7 @@ import de.madrasty.app.R
 import de.madrasty.app.comms.HomeworkConversation
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.school.Field
-import de.madrasty.app.school.Submit
+import de.madrasty.app.ui.SchoolSubmit
 import de.madrasty.app.school.records
 import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.school.timetableDate
@@ -137,7 +139,7 @@ private fun HomeworkList(
         BackHandler{work=null;saved=false}
         TextButton(onClick={work=null;saved=false}){Text(stringResource(R.string.homework_back))}
         val read=academicRead("/academics/homework/$id"+(child?.let{"?childId=$it"}?:""),refresh+version){model.timetableObject(it)}
-        AsyncSurface(read){value->
+        AsyncSurface(read,SkeletonShape.Detail){value->
             key(id){HomeworkDetails(model,value,language,child,openLesson,openGrades,openThread){version++;saved=true}}
         }
         return
@@ -168,17 +170,13 @@ private fun HomeworkList(
                     }
                 }
             }
-        }else if(model.session?.actor?.persona != Persona.Admin && items.isNotEmpty()) PolishGroup {
+        }else if(items.isNotEmpty()) PolishGroup {
             items.forEachIndexed { index, item ->
                 if(index>0) HorizontalDivider(Modifier.padding(horizontal=16.dp))
                 PolishRow(title=isolate(item.getString("title")),
                     subtitle=isolate(item.getString(if(language=="ar")"subjectNameAr" else "subjectNameDe"))+" · "+isolate(item.getString("dueOn")),
                     onClick={work=item.getString("id");saved=false})
             }
-        } else items.forEach{item->
-            HorizontalDivider()
-            TextButton(onClick={work=item.getString("id");saved=false}){Text(isolate(item.getString("title")))}
-            Text(isolate(item.getString(if(language=="ar")"subjectNameAr" else "subjectNameDe"))+" · "+isolate(item.getString("dueOn")))
         }
     }
 }
@@ -188,15 +186,19 @@ private fun HomeworkDetails(
     model:IdentityViewModel,item:JSONObject,language:String,child:String?,openLesson:(String?,String)->Unit,openGrades:(String)->Unit,openThread:(String)->Unit,changed:()->Unit,
 ){
     var editing by remember{mutableStateOf(false)}
-    Text(isolate(item.getString("title")),style=MaterialTheme.typography.titleLarge)
-    val schoolClass=item.getString(if(language=="ar")"classNameAr" else "classNameDe")
-    val subject=item.getString(if(language=="ar")"subjectNameAr" else "subjectNameDe")
-    Text(listOf(subject,item.getString("classCode"),schoolClass,item.getString("yearStart")+" – "+item.getString("yearEnd"))
-        .joinToString(" · ",transform=::isolate))
-    Text(stringResource(R.string.homework_issued)+" · "+isolate(item.getString("issuedOn")))
-    Text(stringResource(R.string.homework_due)+" · "+isolate(item.getString("dueOn")))
-    Text(stringResource(R.string.homework_instructions),style=MaterialTheme.typography.titleMedium)
-    Text(isolate(item.getString("instructions")))
+    PolishGroup {
+        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Text(isolate(item.getString("title")),style=MaterialTheme.typography.titleLarge)
+            val schoolClass=item.getString(if(language=="ar")"classNameAr" else "classNameDe")
+            val subject=item.getString(if(language=="ar")"subjectNameAr" else "subjectNameDe")
+            Text(listOf(subject,item.getString("classCode"),schoolClass,item.getString("yearStart")+" – "+item.getString("yearEnd"))
+                .joinToString(" · ",transform=::isolate))
+            Text(stringResource(R.string.homework_issued)+" · "+isolate(item.getString("issuedOn")))
+            Text(stringResource(R.string.homework_due)+" · "+isolate(item.getString("dueOn")))
+            Text(stringResource(R.string.homework_instructions),style=MaterialTheme.typography.titleMedium)
+            Text(isolate(item.getString("instructions")))
+        }
+    }
     item.string("lessonId")?.let{lesson->
         TextButton(onClick={openLesson(child,lesson)}){Text(stringResource(R.string.homework_open_lesson))}
     }
@@ -261,7 +263,7 @@ private fun HomeworkForm(model:IdentityViewModel,offering:String,language:String
         }
     }
     if(lesson!=null&&plans?.none{it.getString("id")==lesson}==true)Text(stringResource(R.string.homework_lesson))
-    Submit(title.isNotBlank()&&instructions.isNotBlank()&&timetableDate(issue)&&timetableDate(due)&&issue<=due,R.string.homework_save){
+    SchoolSubmit(title.isNotBlank()&&instructions.isNotBlank()&&timetableDate(issue)&&timetableDate(due)&&issue<=due,R.string.homework_save){
         val body=JSONObject().put("title",title.trim()).put("instructions",instructions.trim())
             .put("issuedOn",issue).put("dueOn",due).put("lessonId",lesson?:JSONObject.NULL)
         val output=if(item==null)model.schoolCommand(attempts,"/academics/homework","POST",body.put("offeringId",offering))

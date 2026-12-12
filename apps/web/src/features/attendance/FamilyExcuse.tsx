@@ -1,5 +1,7 @@
 "use client";
 
+import { ActiveTask } from "../../ui/ScreenMode";
+import { NativeActionGroup, NativeButton, NativeMultiline } from "../../ui/NativeControls";
 import { useEffect, useRef, useState } from "react";
 import { familyExcuseDay, familyExcuseCommandReceipt, type FamilyExcuseReceipt, type Locale } from "@madrasty/contracts";
 import { ApiResponseError, requestApi } from "@/api/client";
@@ -113,10 +115,13 @@ export function FamilyExcuse({locale,child,initialDate}:{locale:Locale;child:str
             setFeedback({text:text.confirmed,problem:false});
           });
         }}>
-          <label>{text.reason}<textarea required disabled={busy} value={reason} maxLength={500}
+          <ActiveTask/>
+          <label>{text.reason}<NativeMultiline required disabled={busy} value={reason} maxLength={500}
             onChange={(event)=>{const before=records.current.get(date);if(before)void save({...before,reason:event.target.value});}}/></label>
           {reason&&<p role="status">{text.draft}</p>}
-          <button type="submit" className="primary-button" disabled={busy||!reason.trim()}>{text.submit}</button>
+          <NativeActionGroup>
+            <NativeButton type="submit" variant="primary" busy={busy} busyLabel={common.pending} disabled={!reason.trim()}>{text.submit}</NativeButton>
+          </NativeActionGroup>
         </form>}
         {storageUnavailable&&<p role="alert">{text.storage}</p>}
         {!record.teachingDay&&<p>{text.closed}</p>}

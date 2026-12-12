@@ -1,5 +1,7 @@
 package de.madrasty.app.academics
 
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.ui.SchoolSubmit
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -51,7 +53,7 @@ internal fun ExamMarksScreen(model:IdentityViewModel,exam:JSONObject,language:St
         HorizontalDivider()
         Text(stringResource(R.string.exam_batch_review),style=MaterialTheme.typography.titleMedium)
         review.entries.forEach{row->Text(isolate(row.name)+" · "+examPoints(language,row.score,maximum))}
-        Submit(review.revision==exam.getInt("revision")&&review.entries.size<=1000,R.string.exam_publish_results,success=null){
+        SchoolSubmit(review.revision==exam.getInt("revision")&&review.entries.size<=1000,R.string.exam_publish_results,success=null){
             val reviewed=JSONArray()
             for(entry in review.entries)reviewed.put(JSONObject().put("studentId",entry.student).put("revision",entry.revision))
             try{
@@ -128,6 +130,7 @@ private fun ExamMarkForm(
     model:IdentityViewModel,path:String,student:String,exam:JSONObject,draft:ExamMarkDraft,rowRevision:Int,
     language:String,live:Boolean,locked:Boolean,refresh:()->Unit,edit:(ExamMarkDraft)->Unit,close:()->Unit,saved:(ExamMarkDraft)->Unit,
 ){
+    ActiveTask()
     var reviewed by remember{mutableStateOf(false)}
     val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
     val proposed=parseActivityScore(draft.points)?.toDouble()
@@ -151,7 +154,7 @@ private fun ExamMarkForm(
     }else{
         val valid=within||!live&&draft.points.isBlank()
         val action=if(live)R.string.evaluation_confirm else R.string.school_save
-        Submit(!locked&&current&&valid,action,success=null){
+        SchoolSubmit(!locked&&current&&valid,action,success=null){
             val body=JSONObject().put("revision",draft.revision).put("score",proposed?:JSONObject.NULL)
                 .put("feedback",draft.feedback.trim().takeIf(String::isNotEmpty)?:JSONObject.NULL)
             try{

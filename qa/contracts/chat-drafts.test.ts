@@ -30,11 +30,13 @@ test("chat drafts are isolated by account session and role; old requests cannot 
 test("role switch asks before it can discard partitioned drafts",()=>{
   const source=readFileSync(new URL("../../apps/web/src/features/identity/SessionControls.tsx",import.meta.url),"utf8");
   const block=source.slice(source.indexOf("async function switchPersona"),source.indexOf("async function completeSignOut"));
-  const confirm=block.indexOf("window.confirm(text.switchNotice)");
-  assert.ok(confirm>=0);
-  assert.ok(confirm<block.indexOf('requestApi("/auth/persona"'));
-  assert.ok(confirm<block.indexOf("chatDrafts.clear()"));
-  assert.ok(confirm<block.indexOf("discardAttendanceDrafts()"));
+  assert.match(source,/setConfirmation\(\{kind:"role",persona\}\)/);
+  assert.match(source,/<NativeOverlay open=\{!!confirmation\}[^>]*onDismiss=\{\(\)=>setConfirmation\(undefined\)\}/);
+  const calls=[...source.matchAll(/void switchPersona\(([^)]*)\)/g)].map(match=>match[1]);
+  assert.deepEqual(calls,["confirmation.persona"]);
+  assert.match(block,/requestApi\("\/auth\/persona"/);
+  assert.ok(block.indexOf('requestApi("/auth/persona"')<block.indexOf("chatDrafts.clear()"));
+  assert.ok(block.indexOf('requestApi("/auth/persona"')<block.indexOf("discardAttendanceDrafts()"));
 });
 
 test("pending draft check stays private to the active partition",()=>{

@@ -1,5 +1,7 @@
 "use client";
 
+import { ActiveTask } from "../../ui/ScreenMode";
+import { NativeActionGroup, NativeButton } from "../../ui/NativeControls";
 import css from "./FinanceWorkspace.module.css";
 
 import Link from "next/link";
@@ -23,7 +25,7 @@ export function StopQueue({locale,id,student,staff}:{locale:Locale;id?:string;st
     <h1>{staff?text.staffTitle:text.title}</h1>
     {notice&&<p role="status">{notice}</p>}
     {id?<><Link className="plain-button" href={root}>{text.back}</Link>
-      <TimetableRead locale={locale} result={detail}>{(item)=><>
+      <TimetableRead locale={locale} result={detail} shape="detail">{(item)=><>
         <StopFacts locale={locale} item={item} grouped={!staff}/>
         {(item.canDecide||item.canWithdraw)&&<Decision key={item.revision} locale={locale} item={item}
           updated={(message)=>{setNotice(message);setRefresh((n)=>n+1);}}/>}
@@ -63,12 +65,13 @@ function Decision({locale,item,updated}:{locale:Locale;item:EnrollmentStop;updat
   return <div className="auth-form guardian-stop-decision">
     {error&&<p role="alert">{error}</p>}
     {choice?<>
+      <ActiveTask/>
       <h3>{text[choice]}</h3>
       {choice!=="withdraw"&&<label>{text.note}<textarea value={note} onChange={(event)=>setNote(event.target.value)} maxLength={800}/></label>}
-      <div className="header-actions">
-        <button type="button" className="primary-button" disabled={busy} onClick={()=>void confirm()}>{text.confirm}</button>
-        <button type="button" className="plain-button" disabled={busy} onClick={()=>setChoice(undefined)}>{text.edit}</button>
-      </div>
+      <NativeActionGroup>
+        <NativeButton variant="primary" busy={busy} busyLabel={locale==="ar"?"جارٍ الحفظ":"Wird gespeichert"} onClick={()=>void confirm()}>{text.confirm}</NativeButton>
+        <NativeButton disabled={busy} onClick={()=>setChoice(undefined)}>{text.edit}</NativeButton>
+      </NativeActionGroup>
     </>:<div className="header-actions">
       {item.canWithdraw&&<button type="button" className="plain-button" onClick={()=>setChoice("withdraw")}>{text.withdraw}</button>}
       {item.canDecide&&<><button type="button" className="primary-button" onClick={()=>setChoice("approve")}>{text.approve}</button>

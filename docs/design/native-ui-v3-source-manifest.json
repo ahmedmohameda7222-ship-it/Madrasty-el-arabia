@@ -1,0 +1,64 @@
+{
+  "version": "3.0",
+  "baseline": "1821d9f47fffa7729badf8465ed875225d442163",
+  "original_zip_sha256": "2be3ba00cbc62878245b0f8bc5da7eed805e3add71c9eb82c461d1d51dc14378",
+  "source_files": [
+    {
+      "source": "Madrasty_Final_Design_Freeze_V3.md",
+      "path": "docs/design/native-ui-freeze-v3.md",
+      "size_bytes": 35436,
+      "sha256": "001dc25111adff4fda35056014707c4612519b74a33dae97a732d7bfcb09966b",
+      "git_blob_sha1": "b1b3bf73abddbb749cd01b5b56163445d4dc903f"
+    },
+    {
+      "source": "Madrasty_Master_Design_Specification_V3.md",
+      "path": "docs/design/native-ui-v2.md",
+      "size_bytes": 92923,
+      "sha256": "74a02783b145d892173af670d94ab81df021a36e14a7b359886677f9389c6a13",
+      "git_blob_sha1": "b36fa6c0aab3430694bbef59ea2ca40d9d220355"
+    },
+    {
+      "source": "Madrasty_Component_Placement_Matrix_V3.md",
+      "path": "docs/design/native-ui-placement-v2.md",
+      "size_bytes": 181515,
+      "sha256": "acb1079b1f8ee5cd9520c08e2e4b2eedb6d5ae1c755ab6fbe81514f98ab01f29",
+      "git_blob_sha1": "f9b60efcdc814ce43d1408898364d06eb0792d84"
+    },
+    {
+      "source": "Madrasty_Master_Acceptance_Test_Specification_V3.md",
+      "path": "docs/design/native-ui-acceptance-v3.md",
+      "size_bytes": 283880,
+      "sha256": "b4c6211ffc472635f7dff3569510cdb0dfddc0fdd1577dbc3a922ef4556de07d",
+      "git_blob_sha1": "bcca835905116a8502a4f03e89dc389ebb8ea49d"
+    },
+    {
+      "source": "Madrasty_Acceptance_Test_Registry_V3.json",
+      "path": "docs/design/native-ui-acceptance-registry-v3.json",
+      "size_bytes": 869136,
+      "sha256": "243b162ca5c5de307e6ae8bc98c73adf4d04a54a75c62145be4676c01c8f62e4",
+      "git_blob_sha1": "b8d04883e6f29fc6308fc35bc1633eac49ffb053"
+    },
+    {
+      "source": "Madrasty_Freeze_Screen_Catalog_V3.json",
+      "path": "docs/design/native-ui-screen-catalog-v3.json",
+      "size_bytes": 937347,
+      "sha256": "53b272ee68a470d2c336bbead7ce378779d3f5c1349e19c05250d65e2d14fba1",
+      "git_blob_sha1": "2eac89f153eb7ba06273dd554fae12536d24124a"
+    },
+    {
+      "source": "Madrasty_Design_Tokens_V3.json",
+      "path": "docs/design/madrasty-tokens.json",
+      "size_bytes": 14876,
+      "sha256": "ae8a5c5550745e8e1b8c0b43c81760cdcff41c4ffe6e24053138eecea66530c4",
+      "git_blob_sha1": "c3f508106ad4d2263db698a1aa539f37c7958a20"
+    },
+    {
+      "source": "Madrasty_Freeze_Verification_V3.md",
+      "path": "docs/design/native-ui-freeze-verification-v3.md",
+      "size_bytes": 2512,
+      "sha256": "745bb91bfd655a8ebccd9eb1f3e876038575f174cae61ee75a7243a41af62743",
+      "git_blob_sha1": "8b6796dd4c32b492dfbe691fd95fd70800ee103d"
+    }
+  ],
+  "status": "EXACT_FROZEN_BYTES; verify remote blob SHAs and retain original status wording"
+}

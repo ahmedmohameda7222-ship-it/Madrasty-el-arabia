@@ -1,0 +1,34 @@
+{
+  "case": "UI-T04-04",
+  "mode": "associate-nonroute-owners-without-qualification",
+  "groups": {
+    "shared-presentation-or-scope": {
+      "ids": ["WU-003","WF-002","WF-034","WF-047","WF-048","AK-045"],
+      "note": "Language-only settings, assessment selection, finance browse links, shared invoice/receipt scaffolds. Actual applicability depends on the mounted editor/caller. The R159 approved locale-only Calendar overlay and R187 native Finance shell are separately observed outcomes, not blanket dirty-exit evidence."
+    },
+    "exact-existing-selected-slice": {
+      "ids": ["AK-049","AK-062"],
+      "note": "R143/R158 and R187 native payment stage cancel/discard and no receipt; R168/R174 native Profile owns the actual IME-first system Back and retained focused edit at both compact widths. Retain the matching cases without re-running due only to inherited registry IDs."
+    },
+    "attendance-calendar-policy-separate": {
+      "ids": ["WF-011","WF-014","WF-015","WF-061","AK-017","AK-020","AK-021","AK-071"],
+      "note": "History and row/Excuse have distinct browse and editor branches; offline Attendance draft is intentionally preserved rather than discarded. R147/R151 real authorized history preservation and R153/R159 real guarded Calendar writes are relevant existing evidence, but do not imply every owner uses the same dirty-dialog convention."
+    },
+    "other-academic-owner": {
+      "ids": ["WF-003","WF-004","WF-005","WF-006","WF-008","WF-009","AK-003","AK-006","AK-007","AK-008","AK-009","AK-011","AK-013"],
+      "note": "Curriculum, assessment, exam, assignments, activity and homework editors or their read-only interpretations. Match the exact router/task owner and preconditions before treating an academic save test as equivalent to Gradebook stage/Back. Unchanged API test coverage remains independent."
+    },
+    "separate-publication-or-moderation": {
+      "ids": ["WF-016","WF-022","WF-023","AK-023","AK-031","AK-033"],
+      "note": "Broadcast/publishing and reports are authored or reviewed in separate scoped gesture contexts. Existing guarded browser unload/local draft/frozen mode applies according to these actual routes. Do not copy Gradebook or Profile cancel outcomes into a moderator or new publication edit."
+    },
+    "other-finance-owner": {
+      "ids": ["WF-028","WF-029","WF-030","WF-032","WF-037","WF-038","WF-040","WF-043","WF-044","WF-045","AK-037","AK-040","AK-041","AK-044","AK-046","AK-047","AK-050","AK-051","AK-052"],
+      "note": "Issued-invoice caller and Back are explicitly covered for T03-09; billing/security, fee settings, receipts/reversals, stops and separate issuance editors retain their own read-only or mutation authority. Match the editor present on the actual route before ordering any independent dirty-control retest."
+    },
+    "other-management-owner": {
+      "ids": ["WF-062","WF-063","WF-064","WF-065","WF-066","WF-068","WF-072","WF-074","WF-075","WF-079","AK-057","AK-072","AK-073","AK-074","AK-075","AK-076","AK-078","AK-079"],
+      "note": "Authorized class/staff, enrollment, account invite, family, import and timetable variants. R49 guided onboarding and class-choice behavior and R62 populated migration successes do not establish unsaved draft semantics. Preserve exact existing owner-specific checks rather than inventing a uniform confirmation."
+    }
+  }
+}

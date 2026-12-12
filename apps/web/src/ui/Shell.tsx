@@ -1,13 +1,16 @@
 "use client";
 
+import {compactPillStep,nativeMotionVars,titleCollapseProgress} from "./NativeMotion";
+import {NativeOverlay} from "./NativeOverlays";
+import {ScreenModeProvider, useScreenMode} from "./ScreenMode";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { z } from "zod";
 import { dictionary } from "@/i18n";
 import { displayPath } from "@/i18n/presentation";
-import { PullRefreshIndicator, SchoolRefreshRevision, usePullToRefresh } from "./PullToRefresh";
+import { PullRefreshIndicator, SchoolRefreshRevision, StartSchoolRefreshRead, usePullToRefresh } from "./PullToRefresh";
 import { AppSettingsSheet } from "./AppSettingsSheet";
 import { sessionSchema } from "@madrasty/contracts";
 import { ApiResponseError, requestApi } from "@/api/client";
@@ -29,21 +32,45 @@ import { NotificationLink } from "@/features/comms/NotificationCenter";
 const roleTab: Record<Persona, Destination> = { admin: "students", teacher: "attendance", guardian: "children" };
 const childScope = z.uuid();
 
-export function SchoolHeader({ locale, children, brandHref, notificationSettings, contextualBack, profileHref, settingsHref }: { locale: Locale; children?: ReactNode; alternateHref?: string; brandHref?: string; notificationSettings?: ReactNode; contextualBack?: ReactNode; profileHref?:string; settingsHref?:string }) {
+export function SchoolHeader({ locale, children, brandHref, notificationSettings, contextualBack, profileHref, settingsHref, roleAction, compactTitle, taskMode = false, partitionHidden = false }: { partitionHidden?:boolean; taskMode?:boolean; compactTitle?:string; roleAction?:ReactNode; locale: Locale; children?: ReactNode; alternateHref?: string; brandHref?: string; notificationSettings?: ReactNode; contextualBack?: ReactNode; profileHref?:string; settingsHref?:string }) {
   const text = dictionary(locale);
-  const settingsCurrent=displayPath(usePathname(),locale)===`/${locale}/account/preferences`;
+  const account = useRef<HTMLDialogElement>(null);
+  const [accountMenuReady,setAccountMenuReady]=useState(false);
+  useLayoutEffect(()=>{setAccountMenuReady(true);},[]);
+  const profileLabel = locale==="ar"?"الملف الشخصي":"Profil";
+  const settingsLabel = locale==="ar"?"إعدادات التطبيق":"App-Einstellungen";
+  const pathname=usePathname();
+  const settingsCurrent=displayPath(pathname,locale)===`/${locale}/account/preferences`;
+  const accountMenu=Boolean(profileHref && (settingsHref || roleAction));
+  useLayoutEffect(()=>{account.current?.close();},[pathname]);
   return (
-    <header className="school-header">
-      <Link className="brand" href={brandHref ?? `/${locale}`} aria-label={text.school} title={text.school}>
-        <Image src="/school-192.png" alt="" width={44} height={44} />
-        <span>{text.school}</span>
-      </Link>
-      {contextualBack && <div className="school-header-context">{contextualBack}</div>}
+    <header className="school-header" inert={partitionHidden} aria-hidden={partitionHidden||undefined}
+      style={partitionHidden?{visibility:"hidden"}:undefined}>
+      {taskMode ? <span className="brand"><Image src="/school-192.png" alt="" width={44} height={44} /><span>{text.school}</span></span>
+        : <Link className="brand" href={brandHref ?? `/${locale}`} aria-label={text.school} title={text.school}>
+          <Image src="/school-192.png" alt="" width={44} height={44} />
+          {compactTitle?<span className="shell-brand-labels"><span className="shell-brand-name">{text.school}</span><span className="shell-compact-title" aria-hidden="true" dir="auto">{compactTitle}</span></span>:<span>{text.school}</span>}
+        </Link>}
+      {contextualBack && <div className="school-header-context">{contextualBack}{compactTitle&&<span className="shell-context-title" aria-hidden="true" dir="auto">{compactTitle}</span>}</div>}
       <div className="header-actions">
         {children}
-        {settingsHref&&<SchoolLink href={settingsHref} className="plain-button app-settings-trigger account-settings-action" aria-current={settingsCurrent?"page":undefined} aria-label={locale==="ar"?"إعدادات التطبيق":"App-Einstellungen"}><AccountIcon name="settings"/></SchoolLink>}
-        {profileHref?<SchoolLink href={profileHref} className="plain-button account-profile-action" aria-label={locale==="ar"?"الملف الشخصي":"Profil"}><AccountIcon name="user"/></SchoolLink>:<AppSettingsSheet locale={locale}>{notificationSettings}</AppSettingsSheet>}
+        {!taskMode && (profileHref ? accountMenu ? <button type="button" className="plain-button account-profile-action" aria-label={profileLabel}
+          aria-haspopup="dialog" disabled={!accountMenuReady} onClick={()=>account.current?.showModal()}><AccountIcon name="user"/></button>
+          : <SchoolLink href={profileHref} className="plain-button account-profile-action" aria-label={profileLabel}><AccountIcon name="user"/></SchoolLink>
+          : settingsHref ? <SchoolLink href={settingsHref} className="plain-button app-settings-trigger account-settings-action" aria-current={settingsCurrent?"page":undefined} aria-label={settingsLabel}><AccountIcon name="settings"/></SchoolLink>
+          : <AppSettingsSheet locale={locale}>{notificationSettings}</AppSettingsSheet>)}
       </div>
+      {!taskMode && accountMenu && profileHref && <dialog ref={account} className="scope-sheet account-actions" aria-label={profileLabel}>
+        <div className="sheet-header">
+          <button type="button" className="plain-button" onClick={()=>account.current?.close()}>{text.close}</button>
+        </div>
+        <SchoolLink href={profileHref} className="group-row" onNavigate={()=>account.current?.close()}>
+          <AccountIcon name="user"/>{profileLabel}
+        </SchoolLink>
+        {settingsHref && <SchoolLink href={settingsHref} className="group-row" aria-current={settingsCurrent?"page":undefined}
+          onNavigate={()=>account.current?.close()}><AccountIcon name="settings"/>{settingsLabel}</SchoolLink>}
+        {roleAction}
+      </dialog>}
     </header>
   );
 }
@@ -51,6 +78,8 @@ export function SchoolHeader({ locale, children, brandHref, notificationSettings
 // Keep navigation positions across protected page-shell remounts in this document.
 // Never share them between account/session/persona partitions or across reloads.
 let navigationMemory: { partition:string; positions:Map<string,{top:number;focus:string|null}>; tabs:Map<Destination,string> } | undefined;
+// A presentation-language change does not create another history/scroll partition.
+const navigationPositionKey = (href:string) => href.replace(/^\/(ar|de)(?=\/|$)/, "");
 
 export function SchoolShell(props: {
   actor: AccountPartition & {expiresAt: string};
@@ -72,7 +101,47 @@ export function SchoolShell(props: {
 
 const NO_PERSONAS: Persona[] = [];
 
-function ScopedShell({ actor, locale, children, theme = "system", selectedScope, scopePicker, secondary, mayManageStudents, personas = NO_PERSONAS }: Parameters<typeof SchoolShell>[0]) {
+// A return URL is navigation context only, never a capability grant.
+// Do not turn profileReturn's fallback into evidence of a tab caller.
+function notificationTabCaller(locale:Locale,raw:string|null,persona:Persona,mayManageStudents?:boolean) {
+  if(!raw)return null;
+  try{
+    const original=new URL(raw,"https://school.invalid");
+    const safe=new URL(profileReturn(locale,raw),"https://school.invalid");
+    const root=`/${locale}/school`;
+    if(original.origin!=="https://school.invalid"||original.pathname.replace(/^\/(ar|de)\//,`/${locale}/`)!==safe.pathname)return null;
+    const route=safe.pathname.slice(root.length);
+    if(safe.pathname===`${root}/more/notifications`||safe.pathname===`${root}/messages`&&safe.searchParams.has("thread"))return null;
+    if(["/more/record-payment","/more/issue-invoices","/more/bank","/students/import"].includes(route)||safe.searchParams.get("add")||safe.searchParams.get("section")==="broadcast-compose"||/\/excuse$/.test(route))return null;
+    if(safe.pathname.startsWith(root+"/")){
+      const first=route.split("/")[1];
+      if(!["home","students","attendance","children","messages","calendar","more"].includes(first??""))return null;
+      if(first==="students"&&(persona!=="admin"||!mayManageStudents)||first==="attendance"&&persona!=="teacher"||first==="children"&&persona!=="guardian")return null;
+      if(persona==="guardian"&&route==="/more")return null;
+    }else if(safe.pathname!==`/${locale}/directory`&&!safe.pathname.startsWith(`/${locale}/staff/`))return null;
+    return safe;
+  }catch{return null;}
+}
+
+function ScopedShell(props:Parameters<typeof SchoolShell>[0]) {
+  const path = displayPath(usePathname(),props.locale);
+  const query = useSearchParams();
+  const root = `/${props.locale}/school`;
+  const route = path.slice(root.length);
+  const task = ["/more/record-payment","/more/issue-invoices","/more/bank","/students/import"].includes(route)
+    || (route==="/students" && ["family","guardian","student"].includes(query.get("add")??""))
+    || (route==="/calendar" && query.get("add")==="1")
+    || (route==="/more/grading" && childScope.safeParse(query.get("work")).success)
+    || /^\/children\/[^/]+\/excuse$/.test(route);
+  const mode = path.startsWith(`/${props.locale}/account/`) ? "account"
+    : route==="/messages" && childScope.safeParse(query.get("thread")).success ? "thread"
+    : task ? "task"
+    : route==="/more/notifications"&&!notificationTabCaller(props.locale,query.get("returnTo"),props.actor.persona,props.mayManageStudents) ? "account"
+    : /^\/(home|students|attendance|children|messages|calendar|more)$/.test(route) ? "root" : "browse";
+  return <ScreenModeProvider mode={mode}><WorkspaceShell {...props}/></ScreenModeProvider>;
+}
+
+function WorkspaceShell({ actor, locale, children, theme = "system", selectedScope, scopePicker, secondary, mayManageStudents, personas = NO_PERSONAS }: Parameters<typeof SchoolShell>[0]) {
   const text = dictionary(locale);
   const threadCounts=useChatThreadCounts();
   const unreadMessages=threadCounts.unread;
@@ -101,9 +170,21 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
   },[actor.accountId,actor.sessionId,actor.persona]);
   const root = `/${locale}/school`;
   const router = useRouter();
-  const [refreshing, startRefresh] = useTransition();
+  const [routeRefreshing, startRefresh] = useTransition();
   const [refreshRevision, setRefreshRevision] = useState(0);
-  const canPullRefresh = pathname === `${root}/home` || pathname === `${root}/more`;
+  const [rootRefreshReads, setRootRefreshReads] = useState(0);
+  const startRootRefreshRead = useCallback(() => {
+    setRootRefreshReads(count => count + 1);
+    let active = true;
+    return () => {
+      if (!active) return;
+      active = false;
+      setRootRefreshReads(count => count - 1);
+    };
+  }, []);
+  const screenMode = useScreenMode();
+  const canPullRefresh = screenMode==="root" && (pathname === `${root}/home` || pathname === `${root}/more`);
+  const refreshing=routeRefreshing||rootRefreshReads>0;
   const refreshOffset = usePullToRefresh(main, {
     disabled: !canPullRefresh,
     refreshing,
@@ -123,10 +204,53 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
   },[chatViewport]);
   const showMoreBack = pathname.startsWith(`${root}/more/`) ||
     pathname === `/${locale}/directory` || pathname === `/${locale}/account/preferences`;
+  const showTabs = screenMode==="root" || screenMode==="browse";
+  // Mirror the visible heading only for supported list roots, never an editor.
+  // The actual heading remains accessible and the mirror is never persisted.
+  const [collapsedHeading,setCollapsedHeading]=useState<{path:string;title:string}>();
+  const collapseKind=screenMode==="root"
+    ? pathname===root+"/home" ? "home"
+    : pathname===root+"/students" ? "students"
+    : pathname===root+"/messages" ? "messages"
+    : pathname===root+"/more" ? "more" : undefined
+    : (screenMode==="browse"||screenMode==="account")&&pathname===root+"/more/notifications"&&!routeParams.has("notice") ? "notifications"
+    : screenMode==="browse"&&pathname===root+"/more/finance-reports" ? "finance"
+    : undefined;
+  const collapseSelector=collapseKind?{
+    home:":scope > h1.home-timed-greeting",students:".family-workspace-heading h1",messages:".comms-hub-heading h1",more:":scope > h1",
+    notifications:".comms-notifications h1",finance:"[data-finance-audience] h1, section.auth-form > h1",
+  }[collapseKind]:undefined;
+  useLayoutEffect(()=>{
+    const area=main.current,node=shell.current;
+    if(!area||!node||!collapseSelector||node.dataset.platform!=="ios"){setCollapsedHeading(undefined);return;}
+    const media=window.matchMedia("(prefers-reduced-motion: reduce)");
+    let heading:HTMLElement|null=null;
+    const update=()=>{
+      if(!heading)return;
+      const value=titleCollapseProgress(area.scrollTop,media.matches);
+      node.style.setProperty("--shell-title-progress",String(value));
+    };
+    const identify=()=>{
+      // Streamed children may not have hydrated yet. Read their text, but
+      // apply styling only through the React-owned main marker.
+      heading=area.querySelector<HTMLElement>(collapseSelector);
+      const title=heading?.textContent?.trim()??"";
+      setCollapsedHeading(previous=>title?(previous?.path===pathname&&previous.title===title?previous:{path:pathname,title}):undefined);
+      if(!heading)node.style.removeProperty("--shell-title-progress");else update();
+    };
+    identify();
+    const observer=new MutationObserver(identify);
+    observer.observe(area,{childList:true,subtree:true,characterData:true});
+    area.addEventListener("scroll",update,{passive:true});
+    media.addEventListener("change",update);
+    return ()=>{observer.disconnect();area.removeEventListener("scroll",update);media.removeEventListener("change",update);node.style.removeProperty("--shell-title-progress");};
+  },[collapseSelector,pathname,search,actor.accountId,actor.sessionId,actor.persona]);
   const onProfile=pathname===`/${locale}/account/profile`;
   const onPreferences=pathname===`/${locale}/account/preferences`;
   const onNotifications=pathname===`${root}/more/notifications`;
   const returnTo=profileReturn(locale,routeParams.get("returnTo"));
+  const noticeCaller=onNotifications?notificationTabCaller(locale,routeParams.get("returnTo"),actor.persona,mayManageStudents):null;
+  const noticeBack=onNotifications&&(actor.persona==="guardian"||!!noticeCaller);
   const settingsHref=`/${locale}/account/preferences?returnTo=${encodeURIComponent(onProfile||onNotifications||onPreferences?returnTo:profileReturn(locale,pathname+(search?"?"+search:"")))}`;
   const profileHref=`/${locale}/account/profile`+((onProfile||onNotifications||onPreferences)?`?returnTo=${encodeURIComponent(returnTo)}`:`?returnTo=${encodeURIComponent(profileReturn(locale,pathname+(search?"?"+search:"")))}`);
   const guardian=actor.persona==="guardian";
@@ -134,13 +258,18 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
   const parentInvoiceDetail=parentFinance&&pathname===root+"/more/invoices"&&childScope.safeParse(routeParams.get("invoice")).success;
   const invoiceBack=parentInvoiceDetail?<SchoolLink className="plain-button more-back-link" href={invoiceListReturn(locale,routeParams)} replace><Icon name="back"/>{routeParams.get("returnFinanceOverview")==="1"?(locale==="ar"?"نظرة عامة":"Übersicht"):(locale==="ar"?"الفواتير":"Rechnungen")}</SchoolLink>:null;
   const preserveDraftLanguage=pathname===`${root}/students`||pathname===`${root}/students/import`||pathname===`${root}/more/calendar`;
+  const taskLanguage=preserveDraftLanguage&&screenMode==="task";
+  const draftLanguageAction=preserveDraftLanguage&&<div className="draft-language-action"><AppSettingsSheet locale={locale} languageOnly/></div>;
   const moreLabel=actor.persona==="admin"?(locale==="ar"?"الإدارة":"Admin"):text.more;
   const [availablePersonas, setAvailablePersonas] = useState(personas);
   const [changingTo, setChangingTo] = useState<Persona>();
   const roleDialog = useRef<HTMLDialogElement>(null);
-  const roleTrigger = useRef<HTMLButtonElement>(null);
   const [switchError, setSwitchError] = useState(false);
   const switchingRef = useRef(false);
+  const switchRequest = useRef<AbortController|null>(null);
+  const [leavingPartition,setLeavingPartition] = useState(false);
+  const hidePrivate = !!changingTo || leavingPartition;
+  useLayoutEffect(()=>()=>switchRequest.current?.abort(),[]);
   useEffect(() => setAvailablePersonas(personas), [personas]);
   useEffect(() => {
     const controller = new AbortController();
@@ -163,12 +292,14 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
         if (signal.aborted || switchingRef.current) return;
         if (session.accountId !== actor.accountId || session.sessionId !== actor.sessionId ||
             session.activePersona !== actor.persona) {
+          setLeavingPartition(true);
           window.location.replace(root + "/home");
         } else {
           setAvailablePersonas(session.personas);
         }
       } catch (error) {
         if (!signal.aborted && !switchingRef.current && error instanceof ApiResponseError && [401, 403].includes(error.status)) {
+          setLeavingPartition(true);
           chatDrafts.clear();
           window.location.replace(`/${locale}/account/sign-in`);
         }
@@ -207,19 +338,24 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
       : directRole === "admin" ? "Zur Verwaltung wechseln" : `Zur Ansicht für ${roleName(directRole)} wechseln`
     : locale === "ar" ? "تغيير الواجهة" : "Ansicht wechseln";
   async function switchWorkspace(persona: Persona) {
-    if (!workspaceReady || switchingRef.current || !roleTargets.includes(persona)) return;
+    if (!workspaceReady || leavingPartition || switchingRef.current || !roleTargets.includes(persona)) return;
     switchingRef.current = true;
-    const hasDrafts = chatDrafts.hasPending(actor) || await countPrivateDrafts(actor) > 0;
-    if (hasDrafts && !window.confirm(locale === "ar" ? "قد تُحذف المسودات غير المرسلة. هل تريد المتابعة؟" : "Ungesendete Entwürfe können verloren gehen. Möchten Sie fortfahren?")) {
-      switchingRef.current = false;
-      return;
-    }
-    setChangingTo(persona);
-    setSwitchError(false);
-    const navigationKey = (role: Persona) => `workspace-navigation:${actor.accountId}:${actor.sessionId}:${role}`;
-    let destination = root + "/home";
+    const controller = new AbortController();
+    switchRequest.current = controller;
+    const {signal}=controller;
     try {
-      await requestApi("/auth/persona", sessionSchema, { method: "POST", headers: webHeaders(actor.persona), body: JSON.stringify({ persona }) });
+      const hasDrafts = chatDrafts.hasPending(actor) || await countPrivateDrafts(actor) > 0;
+      if(signal.aborted)return;
+      if (hasDrafts && !window.confirm(locale === "ar" ? "قد تُحذف المسودات غير المرسلة. هل تريد المتابعة؟" : "Ungesendete Entwürfe können verloren gehen. Möchten Sie fortfahren?")) {
+        switchingRef.current = false;
+        return;
+      }
+      setChangingTo(persona);
+      setSwitchError(false);
+      const navigationKey = (role: Persona) => `workspace-navigation:${actor.accountId}:${actor.sessionId}:${role}`;
+      let destination = root + "/home";
+      await requestApi("/auth/persona", sessionSchema, { method: "POST", headers: webHeaders(actor.persona), body: JSON.stringify({ persona }), signal });
+      if(signal.aborted)return;
       try {
         sessionStorage.setItem(navigationKey(actor.persona), profileReturn(locale, pathname + (search ? "?" + search : "")));
         destination = profileReturn(locale, sessionStorage.getItem(navigationKey(persona)));
@@ -228,11 +364,14 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
       }
       chatDrafts.clear();
       await Promise.allSettled([discardAttendanceDrafts(), detachBrowserPush(false)]);
-      window.location.replace(destination);
+      if(!signal.aborted)window.location.replace(destination);
     } catch {
+      if(signal.aborted)return;
       switchingRef.current = false;
       setSwitchError(true);
       setChangingTo(undefined);
+    } finally {
+      if(switchRequest.current===controller)switchRequest.current=null;
     }
   }
   const profileBack=<SchoolLink className="plain-button more-back-link" href={returnTo} replace><Icon name="back"/>{text.back}</SchoolLink>;
@@ -246,9 +385,75 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
   if (actor.persona !== "admin" || mayManageStudents) destinations.splice(1,0,roleTab[actor.persona]);
   const visibleDestinations = guardian ? destinations.filter(tab => tab !== "more") : destinations;
   const commSection=pathname===`/${locale}/directory`?"chat":pathname===`${root}/more/updates`?"home":[`${root}/more/news`,`${root}/more/broadcasts`].includes(pathname)?"feed":undefined;
-  const showBack = onProfile || showMoreBack || Boolean(returnChild && (pathname.startsWith(`${root}/children/`) || pathname===`${root}/calendar`));
+  const showBack = pathname!==root+"/more/record-payment" && !(pathname===root+"/more/grading" && screenMode==="task") && (onProfile || showMoreBack || Boolean(returnChild && (pathname.startsWith(`${root}/children/`) || pathname===`${root}/calendar`)));
   const compactBack = pathname !== `/${locale}/directory` && showBack;
-  const active = resolveSchoolTab({persona:actor.persona,pathname,root,destinations,commSection,returnChild,overlayCaller:guardian&&(onProfile||onNotifications||onPreferences)?returnTo:undefined});
+  const callerSection=noticeCaller?.pathname===`/${locale}/directory`?"chat":noticeCaller?.pathname===root+"/more/updates"?"home":noticeCaller&&[root+"/more/news",root+"/more/broadcasts"].includes(noticeCaller.pathname)?"feed":undefined;
+  const active = resolveSchoolTab({persona:actor.persona,pathname:noticeCaller?.pathname??pathname,root,destinations,commSection:noticeCaller?callerSection:commSection,returnChild:noticeCaller?childScope.safeParse(noticeCaller.searchParams.get("returnChild")).data:returnChild,overlayCaller:guardian&&(onProfile||onPreferences)?returnTo:undefined});
+  // G6 is a release capability, not inferred from a browser name or user agent.
+  const compactCapability=process.env.NEXT_PUBLIC_MADRASTY_G6_COMPACT_NAV === "verified";
+  const listRoute=[`${root}/students`,`${root}/more/staff`,`${root}/more/invoices`,
+    `${root}/more/homework`,`${root}/more/notifications`,`${root}/more/publications`].includes(pathname)
+    && !["work","invoice","notice","staff","student","compose","edit"].some(key=>routeParams.has(key));
+  const [compactNav,setCompactNav]=useState(false);
+  const pillProgress=useRef({top:0,down:0,up:0,compact:false});
+  const compactOpener=useRef<HTMLButtonElement>(null);
+  useEffect(()=>{
+    const area=main.current,node=shell.current;
+    const nav=node?.querySelector<HTMLElement>(".school-nav");
+    const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
+    const viewport=window.visualViewport;
+    function expand(){
+      pillProgress.current={top:area?.scrollTop??0,down:0,up:0,compact:false};
+      setCompactNav(false);
+    }
+    expand();
+    if(!compactCapability||!listRoute||!showTabs||!area||!node||!nav||
+        node.dataset.platform!=="ios"||!viewport||typeof ResizeObserver!=="function"||
+        !window.matchMedia("(display-mode: standalone)").matches)return;
+    const fits=()=>[...nav.querySelectorAll<HTMLElement>(":scope > a")].every(link=>
+      link.offsetWidth>=44 && link.scrollWidth<=link.clientWidth && link.scrollHeight<=link.clientHeight);
+    let linksFit=fits();
+    let pointerDown=false;
+    const excluded=()=>{
+      const focused=document.activeElement;
+      return reduced.matches||pointerDown||viewport.scale!==1||viewport.width>959||innerHeight-viewport.height>90||
+        area.scrollHeight-area.clientHeight<144||!linksFit||
+        !!document.querySelector("dialog[open]")||
+        (CSS.supports("selector(:popover-open)")&&!!document.querySelector("[popover]:popover-open"))||
+        (focused!==compactOpener.current&&!!focused?.closest("input,textarea,select,[contenteditable=true],.school-nav"));
+    };
+    const scroll=()=>{
+      if(excluded()){expand();return;}
+      const next=compactPillStep(pillProgress.current,area.scrollTop);
+      const changed=next.compact!==pillProgress.current.compact;
+      pillProgress.current=next;
+      if(changed)setCompactNav(next.compact);
+    };
+    const beforeTouch=()=>{pointerDown=true;};
+    const endTouch=()=>{pointerDown=false;};
+    const focusCheck=()=>{if(excluded())expand();};
+    const geometry=()=>{if(nav.querySelector(":scope > a"))linksFit=fits();focusCheck();};
+    const resize=new ResizeObserver(geometry);
+    resize.observe(node);
+    const overlayObserver=new MutationObserver(focusCheck);
+    overlayObserver.observe(node,{subtree:true,attributes:true,attributeFilter:["open"]});
+    area.addEventListener("scroll",scroll,{passive:true});
+    node.addEventListener("pointerdown",beforeTouch,{passive:true});
+    window.addEventListener("pointerup",endTouch);
+    window.addEventListener("pointercancel",endTouch);
+    node.addEventListener("focusin",focusCheck);
+    node.addEventListener("toggle",focusCheck,true);
+    viewport.addEventListener("resize",geometry);
+    reduced.addEventListener("change",focusCheck);
+    return ()=>{
+      resize.disconnect();overlayObserver.disconnect();area.removeEventListener("scroll",scroll);
+      node.removeEventListener("pointerdown",beforeTouch);window.removeEventListener("pointerup",endTouch);
+      window.removeEventListener("pointercancel",endTouch);node.removeEventListener("focusin",focusCheck);
+      node.removeEventListener("toggle",focusCheck,true);viewport.removeEventListener("resize",geometry);
+      reduced.removeEventListener("change",focusCheck);
+    };
+  },[compactCapability,listRoute,pathname,search,showTabs,actor.accountId,actor.sessionId,actor.persona,visibleDestinations.length]);
+
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -275,16 +480,21 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
   }, [theme]);
 
   useLayoutEffect(() => {
+    const ownedBrowseRoute = showTabs && !onNotifications && (pathname === root + "/" + active || pathname.startsWith(root + "/" + active + "/"));
+    if (ownedBrowseRoute && !commSection) tabs.current.set(active, search ? routePathname + "?" + search : routePathname);
+  }, [routePathname, search, active, commSection, actor.accountId, actor.sessionId, actor.persona, showTabs, onNotifications, pathname, root]);
+
+  useLayoutEffect(() => {
     const area = main.current;
     if (!area) return;
-    const route = search ? routePathname + "?" + search : routePathname;
-    if(active !== "more" && !commSection && !onProfile && !onNotifications && !onPreferences && !(guardian && active==="children" && pathname!==`${root}/children`))tabs.current.set(active, route);
+    const route = navigationPositionKey(search ? routePathname + "?" + search : routePathname);
     const previous = positions.current.get(route);
     area.scrollTop = previous?.top ?? 0;
     const restoreFocus = () => {
       if (!previous?.focus) return true;
       const target = document.getElementById(previous.focus);
-      if (!target || !area.contains(target)) return false;
+      if (!target || !area.contains(target) || !target.getClientRects().length ||
+          target.closest("[inert], [hidden], [aria-hidden=true]") || target.matches(":disabled")) return false;
       target.focus({ preventScroll: true });
       return true;
     };
@@ -316,28 +526,34 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
       area.removeEventListener("scroll", save);
       area.removeEventListener("focusin", save);
     };
-  }, [routePathname, search, active, commSection, actor.persona,onProfile,onNotifications,onPreferences,guardian,pathname,root]);
+  }, [routePathname, search, actor.accountId, actor.sessionId, actor.persona]);
 
-  const roleAction = roleTargets.length > 0 && <>
-    <button ref={roleTrigger} type="button" className="plain-button app-settings-trigger account-role-action"
+  const roleAction = roleTargets.length > 0 && (
+    <button type="button" className="group-row account-role-action"
       aria-label={switchLabel} title={switchLabel} aria-haspopup={directRole ? undefined : "dialog"}
-      disabled={!workspaceReady || !!changingTo} onClick={() => {
+      disabled={!workspaceReady || !!changingTo} onClick={event => {
+        event.currentTarget.closest("dialog")?.close();
         if (directRole) void switchWorkspace(directRole);
         else roleDialog.current?.showModal();
-      }}><Icon name="switchRole"/></button>
-    {!directRole && <dialog ref={roleDialog} className="scope-sheet" aria-label={switchLabel}
-      onClose={() => roleTrigger.current?.focus({ preventScroll: true })}>
+      }}><Icon name="switchRole"/>{switchLabel}</button>
+  );
+  const rolePicker = roleTargets.length > 0 && !directRole && (
+    <dialog ref={roleDialog} className="scope-sheet" aria-label={switchLabel}
+      onClose={()=>shell.current?.querySelector<HTMLButtonElement>(".account-profile-action")?.focus({preventScroll:true})}>
       <div className="sheet-header"><h2>{switchLabel}</h2><button className="plain-button" type="button" onClick={() => roleDialog.current?.close()}>{text.close}</button></div>
       {roleTargets.map(role => <button key={role} type="button" className="plain-button" onClick={() => {
         roleDialog.current?.close();
         void switchWorkspace(role);
       }}>{roleName(role)}</button>)}
-    </dialog>}
-  </>;
-  const header = <SchoolHeader locale={locale} brandHref={`${root}/home`} profileHref={profileHref} settingsHref={settingsHref} contextualBack={compactBack ? (onProfile||onPreferences||guardian&&onNotifications)?profileBack:invoiceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} compact/> : undefined}>{scopePicker}<NotificationLink locale={locale} returnTo={guardian?(onProfile||onNotifications||onPreferences?returnTo:profileReturn(locale,pathname+(search?"?"+search:""))):undefined}/>{roleAction}</SchoolHeader>;
+    </dialog>
+  );
+  const header = <SchoolHeader partitionHidden={hidePrivate} taskMode={screenMode==="task"||screenMode==="thread"||screenMode==="media"} compactTitle={collapsedHeading?.path===pathname&&collapseSelector?collapsedHeading.title:undefined} roleAction={roleAction} locale={locale} brandHref={`${root}/home`} profileHref={profileHref} settingsHref={settingsHref} contextualBack={compactBack ? (onProfile||onPreferences||noticeBack)?profileBack:invoiceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} compact/> : undefined}>
+    {showTabs&&!onNotifications&&<NotificationLink locale={locale} returnTo={profileReturn(locale,pathname+(search?"?"+search:""))}/>}
+    {taskLanguage&&draftLanguageAction}
+  </SchoolHeader>;
   return (
-    <div ref={shell} className="school-shell" data-persona={actor.persona} data-reference-kinder={guardian&&pathname===`${root}/children`?"true":undefined} data-reference-root={guardian&&([`${root}/home`,`${root}/children`,`${root}/calendar`,`${root}/more`,`${root}/more/reports`,`${root}/more/finance-reports`,`${root}/more/invoices`].includes(pathname)||(active==="children"&&!chatViewport)||onProfile||onNotifications||onPreferences||(pathname===`${root}/messages`&&!threadScreen))?"true":undefined} data-reference-start={guardian&&pathname===`${root}/home`?"true":undefined} data-reference-inbox={guardian&&pathname===`${root}/messages`&&!threadScreen?"true":undefined} data-contextual-back={compactBack ? "true" : undefined} data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>
-      <a className="skip-link" href="#school-content">{text.skip}</a>
+    <div ref={shell} className="school-shell" style={nativeMotionVars} data-g6-chrome={compactCapability?"verified":"static"} data-screen-mode={screenMode} data-tabs-visible={showTabs} data-theme={theme} data-persona={actor.persona} data-reference-kinder={guardian&&pathname===`${root}/children`?"true":undefined} data-reference-root={guardian&&([`${root}/home`,`${root}/children`,`${root}/calendar`,`${root}/more`,`${root}/more/reports`,`${root}/more/finance-reports`,`${root}/more/invoices`].includes(pathname)||(active==="children"&&!chatViewport)||onProfile||onNotifications||onPreferences||(pathname===`${root}/messages`&&!threadScreen))?"true":undefined} data-reference-start={guardian&&pathname===`${root}/home`?"true":undefined} data-reference-inbox={guardian&&pathname===`${root}/messages`&&!threadScreen?"true":undefined} data-contextual-back={compactBack ? "true" : undefined} data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>
+      {!hidePrivate&&<a className="skip-link" href="#school-content">{text.skip}</a>}
       {changingTo && <div className="workspace-switch-overlay" role="status">
         <p>{locale === "ar" ? `جارٍ الانتقال من واجهة ${roleName(actor.persona)} إلى واجهة ${roleName(changingTo)}…` : `Wechsel von ${roleName(actor.persona)} zu ${roleName(changingTo)} …`}</p>
         <div className="skeleton" aria-hidden="true">
@@ -345,11 +561,36 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
         </div>
       </div>}
       {header}
-      <div className="school-body">
-        <nav className="school-nav" aria-label={text.navigation} data-columns={visibleDestinations.length} inert={!!changingTo}>
-          {visibleDestinations.map((tab) => (
-            <SchoolLink key={tab} href={tabs.current.get(tab) ?? `${root}/${tab}`} scroll={false}
-              aria-current={(!onProfile||guardian)&&active === tab ? "page" : undefined}
+      {!hidePrivate&&rolePicker}
+      <div className="school-body" inert={hidePrivate} aria-hidden={hidePrivate||undefined}
+        style={hidePrivate?{visibility:"hidden"}:undefined}>
+        {showTabs && <nav className="school-nav" aria-label={text.navigation} data-columns={visibleDestinations.length} data-compact={compactNav||undefined} inert={!!changingTo}>
+          {compactNav?<button ref={compactOpener} type="button" className="plain-button native-compact-pill"
+            aria-label={locale==="ar"?"إظهار كل التبويبات":"Alle Bereiche anzeigen"}
+            onClick={()=>{pillProgress.current={top:main.current?.scrollTop??0,down:0,up:0,compact:false};setCompactNav(false);
+              requestAnimationFrame(()=>shell.current?.querySelector<HTMLElement>(".school-nav a[aria-current]")?.focus({preventScroll:true}));}}>
+            <Icon name={active}/><span>{active==="more"?moreLabel:active==="messages"?(locale==="ar"?"التواصل":"Kontakt"):active==="calendar"?(locale==="ar"?"التقويم":"Kalender"):text[active]}</span>
+          </button>:<>
+          {visibleDestinations.map((tab) => {
+            const tabRoot = `${root}/${tab}`;
+            const selected = active === tab;
+            const reselectRoot = selected && pathname === tabRoot;
+            const currentHref = search ? routePathname + "?" + search : routePathname;
+            const storedHref = tabs.current.get(tab);
+            return (
+            <SchoolLink key={tab} href={reselectRoot ? currentHref : selected ? tabRoot : storedHref ? displayPath(storedHref, locale) : tabRoot}
+              scroll={false} replace={selected && !reselectRoot} onNavigate={event => {
+                if (!selected) return;
+                if (reselectRoot) {
+                  event.preventDefault();
+                  if (main.current) main.current.scrollTop = 0;
+                  positions.current.set(navigationPositionKey(currentHref), { top: 0, focus: null });
+                } else {
+                  // Reselect a detail's owning tab at its authorized root, not its stored detail.
+                  positions.current.delete(navigationPositionKey(tabRoot));
+                }
+              }}
+              aria-current={(!onProfile||guardian)&&selected ? "page" : undefined}
               aria-describedby={tab==="messages"&&unreadMessages>0?"chat-nav-unread":undefined}
               aria-label={tab==="more"?moreLabel:tab==="messages"?(locale==="ar"?"التواصل":"Kontakt"):tab==="calendar"?(locale==="ar"?"التقويم":"Kalender"):locale==="de"&&tab==="attendance"?text[tab]:undefined}>
               {tab==="messages"?<span className="chat-nav-icon"><Icon name={tab}/>{unreadMessages>0&&<span className="chat-nav-count" aria-hidden="true">{unreadMessages>99?"99+":unreadMessages}</span>}</span> :<Icon name={tab}/>}
@@ -358,21 +599,26 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
                 <span className="nav-label-desktop" aria-hidden="true">{tab==="messages"?"Kontakt":text[tab]}</span>
               </> : <span>{tab==="more"?moreLabel:tab==="messages"?(locale==="ar"?"التواصل":"Kontakt"):tab==="calendar"?(locale==="ar"?"التقويم":"Kalender"):text[tab]}</span>}
             </SchoolLink>
-          ))}
+            );
+          })}
           {secondary && (
             <div className="school-secondary">
               {secondary.map(({ href, label }) => <SchoolLink key={href} href={href} scroll={false}>{label}</SchoolLink>)}
             </div>
           )}
-        </nav>
+          </>}
+        </nav>}
         <span id="chat-nav-unread" className="chat-nav-screenreader">{unreadMessages>0?(locale==="ar"?`${unreadMessages} رسائل غير مقروءة`:`${unreadMessages} ungelesene Nachrichten`):""}</span>
-        <main id="school-content" ref={main} className="school-content" tabIndex={-1} inert={!!changingTo}>
+        <main id="school-content" ref={main} className="school-content" data-pull-refresh={canPullRefresh||undefined} data-shell-title-kind={collapseKind} tabIndex={-1} inert={!!changingTo}>
           {canPullRefresh && <PullRefreshIndicator locale={locale} offset={refreshOffset} refreshing={refreshing}/>}
           {switchError && <p role="alert">{locale === "ar" ? "تعذر تغيير الواجهة. حاول مرة أخرى." : "Die Ansicht konnte nicht gewechselt werden. Bitte erneut versuchen."}</p>}
-          {showBack && (onProfile||onPreferences||guardian&&onNotifications||invoiceBack?<div className={compactBack?"shell-context-back":undefined}>{(onProfile||onPreferences||guardian&&onNotifications)?profileBack:invoiceBack}</div>:<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} className={compactBack ? "shell-context-back" : undefined} />)}
+          {showBack && (onProfile||onPreferences||noticeBack||invoiceBack?<div className={compactBack?"shell-context-back":undefined}>{(onProfile||onPreferences||noticeBack)?profileBack:invoiceBack}</div>:<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} className={compactBack ? "shell-context-back" : undefined} />)}
+          {scopePicker && <div className="shell-scope-row">{scopePicker}</div>}
           {selectedScope && <p className="scope-label"><bdi>{selectedScope.label}</bdi>{selectedScope.detail && <> · <bdi>{selectedScope.detail}</bdi></>}</p>}
-          {preserveDraftLanguage&&<div className="draft-language-action"><AppSettingsSheet locale={locale} languageOnly/></div>}
-          <ChatThreadCountsContext.Provider value={threadCounts}><SchoolRefreshRevision.Provider value={refreshRevision}>{children}</SchoolRefreshRevision.Provider></ChatThreadCountsContext.Provider>
+          {!taskLanguage&&draftLanguageAction}
+          <ChatThreadCountsContext.Provider value={threadCounts}><SchoolRefreshRevision.Provider value={refreshRevision}>
+            <StartSchoolRefreshRead.Provider value={canPullRefresh&&pathname===`${root}/home`?startRootRefreshRead:null}>{children}</StartSchoolRefreshRead.Provider>
+          </SchoolRefreshRevision.Provider></ChatThreadCountsContext.Provider>
         </main>
       </div>
     </div>
@@ -386,38 +632,31 @@ export function ScopeSheet({ locale, choices, selectedId, select }: {
   select: (id: string) => void;
 }) {
   const text = dictionary(locale);
-  const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    const element = dialog.current;
-    if (!element) return;
-    const restore = () => trigger.current?.focus();
-    element.addEventListener("close", restore);
-    return () => element.removeEventListener("close", restore);
-  }, []);
+  const [open,setOpen]=useState(false);
 
   return (
     <>
-      <button ref={trigger} type="button" className="plain-button" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
+      <button ref={trigger} type="button" className="plain-button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
         {text.chooseScope}
       </button>
-      <dialog className="scope-sheet" ref={dialog} aria-label={text.choose}>
+      <NativeOverlay open={open} trigger={trigger} focusSelected onDismiss={()=>setOpen(false)} className="scope-sheet" aria-label={text.choose}>
         <div className="sheet-header">
           <h2>{text.choose}</h2>
-          <form method="dialog"><button className="plain-button">{text.close}</button></form>
+          <button type="button" className="plain-button" onClick={()=>setOpen(false)}>{text.close}</button>
         </div>
         <ul className="group-list">
           {choices.map(({ id, label, detail }) => (
             <li key={id}>
               <button type="button" className="group-row" aria-pressed={id === selectedId}
-                onClick={() => { select(id); dialog.current?.close(); }}>
+                onClick={() => { select(id); setOpen(false); }}>
                 <bdi>{label}</bdi>
                 {detail && <small><bdi>{detail}</bdi></small>}
               </button>
             </li>
           ))}
         </ul>
-      </dialog>
+      </NativeOverlay>
     </>
   );
 }

@@ -22,8 +22,41 @@ export const nativeJourneys=[
   "nativeAdminContactBroadcastBothCohorts",
   "nativePromotedTeacherSwitchesAdminAndReturnsToTeaching"
 ];
+export const optionalNativeJourneys=Object.freeze({
+  bankDirty:"nativeAdminBankBeneficiaryDraftGuardsBackToFeeSettings",
+  directorySearch:"nativeGuardianDirectorySearchClearRetainsFocus",
+  staffSearch:"nativeAdminStaffSearchClearResetsCommittedQuery",
+  staffCreationCancel:"nativeAdminStaffCreationCancelPreservesStaff",
+  guardianCleanBrowse:"nativeGuardianCleanBrowseFiltersSurviveDifferentTabRoundTrip",
+  guardianReportRevocation:"nativeGuardianReportRevocationDiscardsHeldAuthorizedRead",
+  canonicalExam:"nativeGuardianCanonicalExamLinkReturnsToRealCaller",
+  inboxRootReselect:"uiT0403_nativeCleanInboxReselectionScrollsItsOwnLiveList",
+  calendarInlineFocus:"uiT0701_nativeCalendarWeekdaysUseInlineFocusAndReturnToAuthorizedCaller",
+  contactTextRetry:"nativeContactTextRetryAndReactionUsesOneClientId",
+  gradeSaveRetry:"uiT0503_nativeIndividualGradeSaveRejectsThenRetriesOnce",
+  financeSummaryCold:"uiT0909_nativeFinanceSummaryColdFailureOffersOneRetry",
+  financeSummaryStale:"uiT0909_nativeFinanceSummaryStaleFailureRetainsConfirmedData",
+  releaseVersionOptional:"uiT1205NativeOptionalUpdateKeepsActualLocalizedSignIn",
+  releaseVersionMandatory:"uiT1205NativeMandatoryUpdateGatesActualLocalizedSignIn",
+});
+const acceptedNativeJourney=name=>nativeJourneys.includes(name)||Object.values(optionalNativeJourneys).includes(name);
 export const screenshotMinimums={
   "nativeRoleProfileLoginMatrix": 4,
+  [optionalNativeJourneys.bankDirty]: 3,
+  [optionalNativeJourneys.directorySearch]: 2,
+  [optionalNativeJourneys.staffSearch]: 2,
+  [optionalNativeJourneys.staffCreationCancel]: 2,
+  [optionalNativeJourneys.guardianCleanBrowse]: 6,
+  [optionalNativeJourneys.guardianReportRevocation]: 3,
+  [optionalNativeJourneys.canonicalExam]: 2,
+  [optionalNativeJourneys.inboxRootReselect]: 2,
+  [optionalNativeJourneys.calendarInlineFocus]: 2,
+  [optionalNativeJourneys.contactTextRetry]: 3,
+  [optionalNativeJourneys.gradeSaveRetry]: 3,
+  [optionalNativeJourneys.financeSummaryCold]: 2,
+  [optionalNativeJourneys.financeSummaryStale]: 3,
+  [optionalNativeJourneys.releaseVersionOptional]: 2,
+  [optionalNativeJourneys.releaseVersionMandatory]: 2,
   "nativeRoleProfileGuardianGerman": 16,
   "nativeRoleProfileGuardianArabic": 16,
   "nativeRoleProfileTeacherGerman": 14,
@@ -32,6 +65,8 @@ export const screenshotMinimums={
   "nativeRoleProfileAdminArabic": 14,
   "nativeNoticeInboxRefreshReadAndAuthorizedChildNavigation": 7,
   "germanLoginChildReportBackAndLogoutUseRealApis": 6,
+  "encryptedRestoreAndConcealedChildScope": 2,
+  "teacherAndDualPersonaUseActualScopedSessions": 2,
   "nativeAttendanceExcuseAndApprovalPersistAcrossRoles": 3,
   "nativeFinancePaymentPersistsAndPayerReadsReceipt": 5,
   "nativeContactVoiceDeliveryAndRecipientPlayback": 7,
@@ -39,9 +74,20 @@ export const screenshotMinimums={
   "nativeAdminContactBroadcastBothCohorts": 8,
   "nativePromotedTeacherSwitchesAdminAndReturnsToTeaching": 8
 };
+export function nativeTestClass(name){
+  assert.ok(acceptedNativeJourney(name),"Unknown native journey");
+  if(name===optionalNativeJourneys.inboxRootReselect)return "de.madrasty.app.qa.NativeInboxReselectionTest";
+  if(name===optionalNativeJourneys.calendarInlineFocus)return "de.madrasty.app.qa.NativeCalendarInlineFocusTest";
+  if(name===optionalNativeJourneys.gradeSaveRetry)return "de.madrasty.app.qa.NativeGradeSaveRetryTest";
+  if([optionalNativeJourneys.financeSummaryCold,optionalNativeJourneys.financeSummaryStale].includes(name))
+    return "de.madrasty.app.qa.NativeFinanceSummaryRecoveryTest";
+  if([optionalNativeJourneys.releaseVersionOptional,optionalNativeJourneys.releaseVersionMandatory].includes(name))
+    return "de.madrasty.app.qa.NativeReleaseVersionGateTest";
+  return "de.madrasty.app.qa.AuthenticatedJourneyTest";
+}
 export function selectedJourneys(value){
   if(value===undefined||value==="")return nativeJourneys;
-  assert.ok(nativeJourneys.includes(value),"Unknown native journey");
+  assert.ok(acceptedNativeJourney(value),"Unknown native journey");
   return [value];
 }
 export function verifyNativeXml(xml,expected){
@@ -49,21 +95,24 @@ export function verifyNativeXml(xml,expected){
   const attr=name=>suite.match(new RegExp(name+'="(\\d+)"'))?.[1];
   assert.equal(Number(attr("tests")),expected.length,"Exact selected native journeys must execute");
   for(const name of ["failures","errors","skipped"])assert.equal(attr(name),"0",name);
-  const names=[...xml.matchAll(/<testcase\b[^>]*name="([^"]+)" classname="de\.madrasty\.app\.qa\.AuthenticatedJourneyTest"/g)].map(match=>match[1]).sort();
+  const cases=[...xml.matchAll(/<testcase\b[^>]*name="([^"]+)" classname="([^"]+)"/g)];
+  assert.equal((xml.match(/<testcase\b/g)??[]).length,expected.length,"unexpected native XML case count");
+  const names=cases.map(match=>match[1]).sort();
   assert.deepEqual(names,[...expected].sort());
+  for(const [,name,actualClass] of cases)assert.equal(actualClass,nativeTestClass(name),"wrong class for native method");
   return names;
 }
 
 /** Accept only the real AndroidJUnitRunner's complete, successful single-method stream. */
 export function verifyNativeInstrumentation(raw,expected){
-  assert.ok(nativeJourneys.includes(expected),"Unknown native journey");
+  assert.ok(acceptedNativeJourney(expected),"Unknown native journey");
   const lines=raw.replace(/\r/g,"").split("\n");
   const matches=(re)=>lines.map(line=>line.match(re)).filter(Boolean).map(match=>match[1]);
   assert.deepEqual(matches(/^INSTRUMENTATION_STATUS_CODE: (-?\d+)\s*$/),["1","0"],"Expected one started and one passed method");
   assert.deepEqual(matches(/^INSTRUMENTATION_CODE: (-?\d+)\s*$/),["-1"],"Android instrumentation must finish successfully");
   assert.equal(lines.filter(line=>/^OK \(1 test\)\s*$/.test(line)).length,1,"JUnit must report exactly one passing test");
   assert.ok(!lines.some(line=>/^(?:FAILURES!!!|INSTRUMENTATION_FAILED:|INSTRUMENTATION_ABORTED:|INSTRUMENTATION_STATUS: stack=)/.test(line)),"Android instrumentation reports failure");
-  const klass="de.madrasty.app.qa.AuthenticatedJourneyTest";
+  const klass=nativeTestClass(expected);
   assert.deepEqual(matches(/^INSTRUMENTATION_STATUS: class=(.+?)\s*$/),[klass,klass]);
   assert.deepEqual(matches(/^INSTRUMENTATION_STATUS: test=(.+?)\s*$/),[expected,expected]);
   assert.deepEqual(matches(/^INSTRUMENTATION_STATUS: numtests=(\d+)\s*$/),["1","1"]);

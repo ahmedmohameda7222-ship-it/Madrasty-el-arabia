@@ -5,19 +5,22 @@ import { setUpCalendar } from "../fixtures/calendar";
 import { schoolClock } from "../fixtures/clock";
 import { schoolFixtures } from "../fixtures/school";
 import { fixtureApi } from "../support/api";
-import { localOrigin } from "../support/target";
+import { localOrigin, performanceProduction } from "../support/target";
+import {browserOptionsFor,editorBrowserOptions,editorPlatform} from "../support/editor-platform";
 
-test.use({
+const attendanceIos={
   userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
   viewport: { width: 390, height: 844 },
   hasTouch: true,
   reducedMotion: "reduce",
   colorScheme: "light",
-});
+} as const;
+test.use({...editorBrowserOptions,...(process.env.QA_V3_ATTENDANCE_HISTORY_COMPILED==="1"?{serviceWorkers:"block" as const}:{})});
 
 test("Teacher iPhone roster saves above the tab bar and keeps navigation tappable", async ({ page, context, browserName }) => {
   test.setTimeout(120_000);
   const school = schoolFixtures();
+  const actualHistory=process.env.QA_V3_ATTENDANCE_REAL_HISTORY==="1";
   try {
     await school.seed();
     const { apple, ids } = await setUpCalendar(school, await school.bearer("admin", "admin"));
@@ -29,15 +32,82 @@ test("Teacher iPhone roster saves above the tab bar and keeps navigation tappabl
     const pupil = sheet.payload.data.rows.find((row: { studentId: string }) => row.studentId === ids.omar);
     expect(pupil).toBeTruthy();
     await context.addCookies([
-      { name: "madrasty-session", value: teacher, url: localOrigin, httpOnly: true, sameSite: "Lax" },
-      { name: "madrasty-csrf", value: randomUUID().replaceAll("-", "") + randomUUID().replaceAll("-", ""), url: localOrigin, sameSite: "Lax" },
+      { name: performanceProduction?"__Host-madrasty-session":"madrasty-session", value: teacher, url: localOrigin, httpOnly: true, secure:performanceProduction, sameSite: "Lax" },
+      { name: performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf", value: randomUUID().replaceAll("-", "") + randomUUID().replaceAll("-", ""), url: localOrigin, secure:performanceProduction, sameSite: "Lax" },
     ]);
+    if(actualHistory){
+      await page.goto("/de/school/home");
+      await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","teacher");
+    }
     await page.goto(`/de/school/attendance?date=${day}&class=${apple.id}`);
     const row = page.getByRole("combobox", { name: pupil.displayName, exact: true });
     await expect(row).toBeEnabled({ timeout: 25_000 });
-    const nextMark = await row.inputValue() === "present" ? "absent_unexcused" : "present";
+    if(editorPlatform)await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",editorPlatform);
+    const previousMark=await row.inputValue();
+    const nextMark = previousMark === "present" ? "absent_unexcused" : "present";
+    let historyWrites=0;
+    if(actualHistory)page.on("request",request=>{
+      if(request.method()==="PATCH"&&new URL(request.url()).pathname===`/api/v1/attendance/sheets/${sheet.payload.data.id}/rows`)historyWrites++;
+    });
     await row.selectOption(nextMark);
     await row.blur();
+    if(actualHistory){
+      await expect(page.locator(".school-shell")).toHaveAttribute("data-screen-mode","task");
+      await expect(page.locator(".school-nav")).toBeHidden();
+      await expect(row).toHaveValue(nextMark);
+      // The existing offline draft is scoped to account/class/day.
+      const savedUrl=page.url();
+      await page.goBack();
+      await expect(page).toHaveURL("/de/school/home");
+      await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","teacher");
+      const forward=await page.goForward();
+      try{
+        await expect(page).toHaveURL(savedUrl);
+      }catch(error){
+        console.error("ATTENDANCE_BROWSER_HISTORY",{
+          forwardProducedDocument:forward!==null,
+          stayedAtTeacherHome:new URL(page.url()).pathname==="/de/school/home",
+          stagedWrites:historyWrites,
+        });
+        throw error;
+      }
+      await expect(page.locator(".school-shell")).toHaveAttribute("data-screen-mode","task");
+      await expect(row).toHaveValue(nextMark,{timeout:25_000});
+      await expect(page.getByRole("button",{name:"Entwurf speichern",exact:true})).toBeEnabled();
+      const authoritative=(await fixtureApi(school,path,actor)).payload.data;
+      expect(authoritative.rows.find((item:{studentId:string})=>item.studentId===ids.omar)?.status).toBe(previousMark||null);
+      expect(historyWrites).toBe(0);
+      mkdirSync("qa-artifacts/ui-after",{recursive:true});
+      await row.scrollIntoViewIfNeeded();
+      await page.screenshot({path:`qa-artifacts/ui-after/attendance-browser-history-${editorPlatform}.png`,animations:"disabled"});
+      return;
+    }
+    if(process.env.QA_V3_ATTENDANCE_DIRTY_BACK==="1"){
+      const attendanceUrl=new URL(page.url());
+      await expect(page.locator(".school-shell")).toHaveAttribute("data-screen-mode","task");
+      await expect(page.locator(".school-nav")).toBeHidden();
+      const attendanceDay=page.locator('.teacher-attendance-controls input[type="date"]');
+      await expect(attendanceDay).toHaveAttribute("aria-describedby","date-format-attendance-day");
+      const showDay=page.getByRole("button",{name:"Tag anzeigen",exact:true});
+      const otherDay=schoolClock.nextMonth+"-24";
+      let writes=0;
+      page.on("request",request=>{
+        if(request.method()==="PATCH"&&new URL(request.url()).pathname===`/api/v1/attendance/sheets/${sheet.payload.data.id}/rows`)writes++;
+      });
+      await attendanceDay.fill(otherDay);
+      await showDay.click();
+      await expect(page).toHaveURL(url=>url.pathname==="/de/school/attendance"&&url.searchParams.get("date")===otherDay);
+      await attendanceDay.fill(day);
+      await showDay.click();
+      await expect(page).toHaveURL(url=>url.pathname===attendanceUrl.pathname&&url.searchParams.get("date")===day&&url.searchParams.get("class")===apple.id);
+      await expect(row).toHaveValue(nextMark);
+      const authoritative=(await fixtureApi(school,path,actor)).payload.data;
+      expect(authoritative.rows.find((item:{studentId:string})=>item.studentId===ids.omar)?.status).toBe(previousMark||null);
+      expect(writes).toBe(0);
+      mkdirSync("qa-artifacts/ui-after",{recursive:true});
+      await row.scrollIntoViewIfNeeded();
+      await page.screenshot({path:`qa-artifacts/ui-after/attendance-dirty-${browserName}-restored.png`});
+    }
     await page.getByRole("main").evaluate(main => {
       main.scrollTop += 48;
     });
@@ -45,12 +115,27 @@ test("Teacher iPhone roster saves above the tab bar and keeps navigation tappabl
     await expect(save).toBeEnabled();
     const nav = page.locator(".school-nav");
     const scrollClearance = await page.getByRole("main").evaluate(main => getComputedStyle(main).scrollPaddingBlockEnd);
-    await expect(page.locator(".attendance-save-actions")).toHaveCSS("bottom", scrollClearance);
-    await expect.poll(async () => {
-      const [action, bar] = await Promise.all([save.boundingBox(), nav.boundingBox()]);
-      return !!action && !!bar && action.y + action.height <= bar.y;
-    }).toBe(true);
-    await nav.getByRole("link", { name: "Kalender" }).click({ trial: true });
+    const actions=page.locator(".attendance-save-actions");
+    // Match the declared adapter position; every profile must still keep the
+    // real save action visible, unobstructed, and able to persist the draft.
+    if(editorPlatform==="web")await expect(actions).toHaveCSS("position","static");
+    else if(editorPlatform==="android")await expect(actions).toHaveCSS("bottom","0px");
+    else await expect(actions).toHaveCSS("bottom",scrollClearance);
+    if(process.env.QA_V3_ATTENDANCE_DIRTY_BACK==="1"){
+      await expect(nav).toBeHidden();
+      await save.scrollIntoViewIfNeeded();
+      await expect.poll(async () => {
+        const [action,main]=await Promise.all([save.boundingBox(),page.getByRole("main").boundingBox()]);
+        return !!action&&!!main&&action.y+action.height<=main.y+main.height+1;
+      }).toBe(true);
+      await save.click({trial:true});
+    }else{
+      await expect.poll(async () => {
+        const [action, bar] = await Promise.all([save.boundingBox(), nav.boundingBox()]);
+        return !!action && !!bar && action.y + action.height <= bar.y;
+      }).toBe(true);
+      await nav.getByRole("link", { name: "Kalender" }).click({ trial: true });
+    }
     const stage = process.env.POLISH_CAPTURE_STAGE;
     const directory = `qa-artifacts/parent-teacher-polish/teacher/ios-${browserName}/de/light`;
     if (stage === "before" || stage === "after") {
@@ -68,6 +153,94 @@ test("Teacher iPhone roster saves above the tab bar and keeps navigation tappabl
   } finally {
     await school.close();
   }
+});
+
+test("UI-T04-05 pending attendance open defers an available role exit without a duplicate sheet",async({browser,browserName})=>{
+  test.setTimeout(120_000);
+  const adapter=process.env.QA_V3_ATTENDANCE_PENDING_ROLE_ADAPTER;
+  const context=await browser.newContext({...(!adapter?attendanceIos:browserOptionsFor(adapter)),baseURL:localOrigin,serviceWorkers:"block"});
+  const school=schoolFixtures();
+  let release=()=>{};
+  try{
+    await school.seed();
+    const admin=await school.bearer("admin","admin");
+    const {year,ids,command}=await setUpCalendar(school,admin);
+    // Administrative membership deliberately removes teaching scope; use the
+    // real supported Teacher/Guardian combination and an assigned class.
+    const staff=(await fixtureApi(school,"/school/staff",{token:admin,persona:"admin"})).payload.data;
+    const dual=staff.find((member:{accountId:string})=>member.accountId===ids["dual-role"]);
+    expect(dual).toBeTruthy();
+    const classroom=await command("/school/classes","pending-role-class",{
+      yearId:year.id,code:"QA_ROLE",nameAr:"فصل اختبار الأدوار",nameDe:"QA Rollenklasse",capacity:6,
+    });
+    await command(`/school/classes/${classroom.id}/assignments`,"pending-role-teacher",{
+      staffId:dual.id,kind:"primary",subjectId:null,from:schoolClock.startsOn,untilExclusive:schoolClock.endsExclusive,
+      capabilities:["attendance.read","attendance.mark","attendance.approve"],
+    });
+    await command(`/school/classes/${classroom.id}/enrollments`,"pending-role-roster",{
+      studentIds:[ids.revoked],from:schoolClock.startsOn,revision:classroom.revision,
+    });
+    const teacher=await school.bearer("dual-role","teacher");
+    const session=(await fixtureApi(school,"/auth/session",{token:teacher})).payload.data;
+    expect(session.personas.sort()).toEqual(["guardian","teacher"]);
+    if(session.activePersona!=="teacher")await fixtureApi(school,"/auth/persona",{
+      token:teacher,persona:session.activePersona,method:"POST",body:{persona:"teacher"},
+    });
+    const actor={token:teacher,persona:"teacher"} as const;
+    const day=schoolClock.nextMonth+"-23";
+    const path=`/attendance/classes/${classroom.id}/days/${day}`;
+    expect((await fixtureApi(school,path,actor)).payload.data.state).toBe("unstarted");
+    await context.addCookies([
+      {name:"madrasty-session",value:teacher,url:localOrigin,httpOnly:true,sameSite:"Lax"},
+      {name:"madrasty-csrf",value:randomUUID().replaceAll("-","").repeat(2),url:localOrigin,sameSite:"Lax"},
+    ]);
+    let opens=0,roleWrites=0,opened=false;
+    const hold=new Promise<void>(resolve=>{release=resolve;});
+    context.on("request",request=>{
+      if(request.method()==="POST"&&new URL(request.url()).pathname==="/api/v1/auth/persona")roleWrites++;
+    });
+    await context.route(localOrigin+"/api/v1"+path+"/open",async route=>{
+      if(route.request().method()==="POST"){
+        opens++;
+        await hold;
+        if(!opened){await route.abort().catch(()=>undefined);return;}
+      }
+      await route.continue();
+    });
+    const page=await context.newPage();
+    await page.goto(`/de/school/attendance?date=${day}&class=${classroom.id}`);
+    if(adapter)await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
+    const url=page.url();
+    const account=page.getByRole("button",{name:"Profil",exact:true});
+    const menu=page.getByRole("dialog",{name:"Profil",exact:true});
+    const otherRole=menu.getByRole("button",{name:"Zur Ansicht für Elternteil wechseln",exact:true});
+    await account.click();
+    await expect(otherRole).toBeEnabled();
+    await menu.getByRole("button",{name:"Schließen",exact:true}).click();
+    const button=page.getByRole("button",{name:"Anwesenheitsliste öffnen",exact:true});
+    await button.click();
+    await expect.poll(()=>opens,{timeout:15000}).toBe(1);
+    await expect(button).toBeDisabled();
+    await expect(page.locator(".school-shell")).toHaveAttribute("data-screen-mode","task");
+    await expect(account).toHaveCount(0);
+    await expect(page.locator(".school-nav")).toBeHidden();
+    mkdirSync("qa-artifacts/ui-after",{recursive:true});
+    await page.screenshot({path:`qa-artifacts/ui-after/attendance-pending-${adapter??browserName}-guarded.png`});
+    await expect(page).toHaveURL(url);
+    await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","teacher");
+    expect(roleWrites,"no persona POST while the authoritative open is in flight").toBe(0);
+    expect((await fixtureApi(school,"/auth/session",{token:teacher})).payload.data.activePersona).toBe("teacher");
+    expect((await fixtureApi(school,path,actor)).payload.data.state).toBe("unstarted");
+    const completion=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1"+path+"/open"&&response.request().method()==="POST");
+    opened=true;
+    release();
+    expect((await completion).ok()).toBe(true);
+    await expect(page.getByRole("heading",{name:"Anwesenheitsentwurf",exact:true})).toBeVisible();
+    const result=(await fixtureApi(school,path,actor)).payload.data;
+    expect(result.state).toBe("open");
+    expect(result.counts.unmarked).toBe(1);
+    expect(opens).toBe(1);
+  }finally{release();await context.close();await school.close();}
 });
 
 test("Teacher attendance keeps a full-size class selector and existing open-sheet action", async ({ page, context, browserName }) => {

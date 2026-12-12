@@ -1,3 +1,4 @@
+import { ActiveTask } from "@/ui/ScreenMode";
 import {FinanceNavigation} from "@/features/finance/FinanceNavigation";
 import { presentationParams } from "@/server/identity/ui-locale";
 import {notFound,redirect} from "next/navigation";
@@ -11,5 +12,5 @@ export default async function SchoolBankPage({params}:{params:Promise<{locale:Lo
   if(!session)redirect(`/${locale}/account/sign-in`);
   const [bank,read,post,issue]=await mayUseMany(session,["bank.configure","finance.read","finance.post","finance.issue"]);
   if(!bank)notFound();
-  return <><FinanceNavigation locale={locale} section="settings" read={read} post={post} issue={issue} bank={bank}/><BankSettings locale={locale}/></>;
+  return <><ActiveTask/><FinanceNavigation locale={locale} section="settings" read={read} post={post} issue={issue} bank={bank}/><BankSettings locale={locale}/></>;
 }

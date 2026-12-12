@@ -1,5 +1,6 @@
 package de.madrasty.app.academics
 
+import de.madrasty.app.ui.SkeletonShape
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -117,7 +118,7 @@ private fun GuardianYearReport(model:IdentityViewModel,language:String,child:Str
                 Text((if(language=="de")"Schuljahr " else "السنة الدراسية ")+title(selection),style=MaterialTheme.typography.titleLarge)
                 TextButton(onClick=refresh){Text(stringResource(R.string.report_refresh))}
                 val report=academicRead("/academics/reports/students/$child?yearId=$chosen",version){model.timetableObject(it)}
-                AsyncSurface(report){value->ReportBody(value,language,child){target->rememberReport(child,chosen);open(target)}}
+                AsyncSurface(report,SkeletonShape.Detail){value->ReportBody(value,language,child){target->rememberReport(child,chosen);open(target)}}
             }
         }
     }

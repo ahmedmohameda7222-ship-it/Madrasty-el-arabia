@@ -24,15 +24,17 @@ export default async function SignIn({ params, searchParams }: {
   const destination = safe && candidate ? candidate : safeSchoolResourceReturn(locale,candidate)??home;
   const refreshable = jar.has("__Host-madrasty-refresh") || jar.has("madrasty-refresh");
   return (
-    <main className="public-page">
+    <main className="public-page public-sign-in">
       <SchoolHeader locale={locale} />
       {android === "1" && <p className="notice">{locale === "ar"
         ? "افتح رابط المتابعة في التطبيق على الجهاز الذي بدأت منه، أو سجّل الدخول هنا."
         : "Öffnen Sie den Link in der App auf dem ursprünglichen Gerät oder melden Sie sich hier an."}</p>}
       {passwordChanged === "1" && <p className="notice" role="status">{locale === "ar" ? "سجّل الدخول بكلمة السر الجديدة." : "Bitte melden Sie sich mit Ihrem neuen Passwort an."}</p>}
       <SignInForm locale={locale} destination={destination} refreshable={refreshable} />
-      <RecoveryLink locale={locale} />
-      <OptionalInstallLink locale={locale} />
+      <div className="public-sign-in-actions">
+        <RecoveryLink locale={locale} />
+        <OptionalInstallLink locale={locale} />
+      </div>
     </main>
   );
 }

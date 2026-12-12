@@ -1,5 +1,6 @@
 "use client";
 
+import { AsyncRegion } from "@/ui/AsyncSurface";
 import Link from "next/link";
 import { useContext, useEffect, useState } from "react";
 import {
@@ -31,8 +32,11 @@ const myTeaching=teachingViewSchema.array(), myChildren=childSummarySchema.array
 
 export function SchoolHome({locale,asOf}:{locale:Locale;asOf?:string}){
   const {persona}=useAccountScope();
-  return <><NotificationOnboarding locale={locale}/>{persona==="admin"?<AdminWork locale={locale} initialDay={asOf}/>:
-    persona==="teacher"?<TeacherHome locale={locale}/>:<GuardianHome locale={locale}/>}</>;
+  return <div style={{display:"grid",gap:24,minInlineSize:0}}>
+    <NotificationOnboarding locale={locale}/>
+    {persona==="admin"?<AdminWork locale={locale} initialDay={asOf}/>:
+      persona==="teacher"?<TeacherHome locale={locale}/>:<GuardianHome locale={locale}/>}
+  </div>;
 }
 
 function useHomeRefresh(){
@@ -48,12 +52,12 @@ function useHomeRefresh(){
 
 function TeacherHome({locale}:{locale:Locale}){
   const text=copy[locale], refresh=useHomeRefresh(), base=`/${locale}/school`;
-  const assignments=useTimetableRead("/me/teaching",myTeaching,refresh);
+  const assignments=useTimetableRead("/me/teaching",myTeaching,refresh,undefined,true);
 
   return <>
     <TodayLessons locale={locale} refresh={refresh} attendanceClasses={assignments.value?.data
       ?.filter(item=>item.kind==="primary").map(item=>item.classId) ?? []} />
-    <TimetableRead locale={locale} result={assignments}>{(rows)=><section className="auth-card teacher-home-section">
+    <AsyncRegion shape="directory"><TimetableRead locale={locale} result={assignments}>{(rows)=><section className="auth-card teacher-home-section">
       <h2>{text.assignments}</h2>
       {rows.length===0&&<p>{text.noAssignment}</p>}
       <ul className="group-list">{rows.map((row)=><li key={row.id}>
@@ -64,7 +68,7 @@ function TeacherHome({locale}:{locale:Locale}){
           <Icon name="chevron" />
         </Link>
       </li>)}</ul>
-    </section>}</TimetableRead>
+    </section>}</TimetableRead></AsyncRegion>
     <HomeUpdates locale={locale} refresh={refresh}/>
   </>;
 }
@@ -72,14 +76,14 @@ function TeacherHome({locale}:{locale:Locale}){
 function GuardianHome({locale}:{locale:Locale}){
   const text=copy[locale],refresh=useHomeRefresh(),base=`/${locale}/school`;
   const { ready, childId, rememberChild } = useGuardianSelection();
-  const children=useTimetableRead("/me/children?limit=100",myChildren,refresh,collectChildPages);
+  const children=useTimetableRead("/me/children?limit=100",myChildren,refresh,collectChildPages,true);
   const authorized = children.value?.error ? undefined : children.value?.data;
   const selected = authorized?.find(row => row.id === childId) ?? authorized?.[0];
   useEffect(() => {
     if (ready && authorized && childId !== selected?.id) rememberChild(selected?.id);
   }, [ready, authorized, childId, selected?.id, rememberChild]);
-  if (!ready) return <AsyncSurface locale={locale} state={{kind:"initialLoading"}}/>;
-  return <TimetableRead locale={locale} result={children}>{(rows)=>{
+  if (!ready) return <AsyncSurface locale={locale} state={{kind:"initialLoading",shape:"home"}}/>;
+  return <AsyncRegion shape="home"><TimetableRead locale={locale} result={children}>{(rows)=>{
     const child=rows.find(row=>row.id===childId)??rows[0];
     if(!child)return <AsyncSurface locale={locale} state={{kind:"empty"}}/>;
     const classroom=child.currentClass&&(locale==="ar"?child.currentClass.nameAr:child.currentClass.nameDe);
@@ -92,13 +96,13 @@ function GuardianHome({locale}:{locale:Locale}){
         <TodayLessons key={child.id} locale={locale} refresh={refresh} child={child.id}/>
       </section>
     </>;
-  }}</TimetableRead>;
+  }}</TimetableRead></AsyncRegion>;
 }
 
 function TodayLessons({locale,refresh,child,attendanceClasses}:{locale:Locale;refresh:number;child?:string;attendanceClasses?:string[]}){
   const text=copy[locale], suffix=child?`?child=${child}`:"";
-  const result=useTimetableRead(`/school/timetable?view=today${child?`&childId=${child}`:""}`,timetableTodaySchema,refresh);
-  return <TimetableRead locale={locale} result={result}>{(week)=>{
+  const result=useTimetableRead(`/school/timetable?view=today${child?`&childId=${child}`:""}`,timetableTodaySchema,refresh,undefined,true);
+  return <AsyncRegion shape="calendar"><TimetableRead locale={locale} result={result}>{(week)=>{
     const day=week.date;
     if(!day||!week.timezone)return <p>{locale==="ar"?"هيظهر الجدول بعد ما إدارة المدرسة تكمّل الإعدادات.":"Der Stundenplan erscheint nach der Schuleinrichtung."}</p>;
     const lessons=week.slots.filter((row)=>row.date===day&&row.teaching).sort((a,b)=>a.start-b.start);
@@ -121,5 +125,5 @@ function TodayLessons({locale,refresh,child,attendanceClasses}:{locale:Locale;re
       </li>)}</ul> : <p>{text.noLessons}</p>}
       <Link className="plain-button" href={`/${locale}/school/more/timetable${suffix}`}>{text.schedule}</Link>
     </section></>;
-  }}</TimetableRead>;
+  }}</TimetableRead></AsyncRegion>;
 }

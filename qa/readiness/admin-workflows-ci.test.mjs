@@ -89,9 +89,10 @@ test("written guardian report constrains intrinsic grid and native year control 
 test("dual-role workspace switch stays in the header",()=>{
  const shell=readFileSync("apps/web/src/ui/Shell.tsx","utf8");
  const native=readFileSync("apps/android/app/src/main/java/de/madrasty/app/ui/SchoolShell.kt","utf8");
- assert.match(shell,/<SchoolHeader[^\n]*\{roleAction\}<\/SchoolHeader>/);
+ assert.match(shell,/<SchoolHeader[^\n]*roleAction=\{roleAction\}/);
+ assert.match(shell,/<dialog[^>]+account-actions[\s\S]*?\{roleAction\}[\s\S]*?<\/dialog>/);
  assert.doesNotMatch(shell,/<nav[\s\S]*?className="account-role-action"/);
- assert.match(native,/actions = \{[\s\S]*?workspace-role-switch/);
+ assert.match(native,/val headerActions:[\s\S]*?workspace-role-switch[\s\S]*?actions = headerActions/);
  assert.doesNotMatch(native,/NavigationBarItem[^\n]*workspace-role-switch/);
 });
 

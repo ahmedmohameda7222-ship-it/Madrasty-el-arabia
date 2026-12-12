@@ -1,9 +1,11 @@
 "use client";
 
+import { AsyncRegion } from "@/ui/AsyncSurface";
+import { NativeActionGroup, NativeButton } from "../../ui/NativeControls";
 import Link from "next/link";
 import {useSearchParams} from "next/navigation";
 import {z} from "zod";
-import { useEffect,useState,type FormEvent } from "react";
+import { useEffect,useLayoutEffect,useRef,useState,type FormEvent } from "react";
 import {
   curriculumOffering,homeworkEntry,homeworkGradeBulkInput,homeworkGradeBulkReceipt,homeworkGradeCorrection,homeworkGradeInput,
   homeworkGradeReceipt,homeworkGradeRow,homeworkGradingItem,homeworkScore,
@@ -14,6 +16,7 @@ import { useSchoolCommand } from "@/api/commands";
 import { dictionary,localizedError } from "@/i18n";
 import { TimetableRead,timetableError,useTimetableRead } from "@/features/school/timetable/shared";
 import { useAccountScope } from "@/ui/AccountScope";
+import { ActiveTask } from "@/ui/ScreenMode";
 import { AcademicPageItems, AcademicScopeValue,offeringText,useAcademicPage } from "./shared";
 import {readGradebookContext,writeGradebookContext,type GradebookContext} from "./gradebook-context";
 
@@ -30,17 +33,44 @@ const copy={
     rebase:"Aktuelle Punktzahl prüfen und Änderung übernehmen",before:"Vorheriger Wert",after:"Aktueller Wert",emptyFeedback:"Ohne Rückmeldung"},
 } as const;
 const offerings=curriculumOffering.array(),homework=homeworkGradingItem.array(),roster=homeworkGradeRow.array(),history=homeworkGradeCorrection.array();
+type GradeExit = Map<string,{dirty:boolean;pending:boolean}>;
+function useGradeExitState(exit:GradeExit,key:string,dirty:boolean,pending:boolean){
+  useLayoutEffect(()=>{
+    if(!dirty&&!pending)return;
+    const unload=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};
+    exit.set(key,{dirty,pending});
+    window.addEventListener("beforeunload",unload);
+    return ()=>{exit.delete(key);window.removeEventListener("beforeunload",unload);};
+  },[exit,key,dirty,pending]);
+}
+
 
 export function Gradebook({locale,initial}:{locale:Locale;initial?:string}){
   const text=copy[locale];
   const routeParams=useSearchParams();
   const [id,setId]=useState(initial);
   const [classId,setClassId]=useState(()=>readGradebookContext(routeParams).classId);
+  const exit=useRef<GradeExit>(new Map()).current;
+  const lastRosterUrl=useRef<string>(undefined);
+  const approvedExit=useRef(false);
+  const allowExit=()=>{
+    const active=[...exit.values()];
+    return !active.some(state=>state.pending)&&(!active.some(state=>state.dirty)||window.confirm(
+      locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?"
+    ));
+  };
   useEffect(()=>{
     const restored=readGradebookContext(routeParams);
+    const nextId=z.uuid().safeParse(restored.workId).data;
+    if(id&&nextId!==id&&lastRosterUrl.current&&!approvedExit.current&&!allowExit()){
+      window.history.replaceState(null,"",lastRosterUrl.current);
+      return;
+    }
+    approvedExit.current=false;
     setClassId(restored.classId);
-    setId(z.uuid().safeParse(restored.workId).data);
-  },[routeParams]);
+    setId(nextId);
+    lastRosterUrl.current=nextId?window.location.href:undefined;
+  },[routeParams]); // Only an actual URL change may replace the active selection.
   function navigate(patch:Partial<GradebookContext>,push=false){
     const next=writeGradebookContext(new URLSearchParams(routeParams.toString()),patch);
     const url=window.location.pathname+(next.size?`?${next}`:"")+window.location.hash;
@@ -57,9 +87,10 @@ export function Gradebook({locale,initial}:{locale:Locale;initial?:string}){
   const page=useAcademicPage(id?null:`/academics/grading?limit=25${classId?`&classId=${classId}`:""}`,homework,version);
   const item=useTimetableRead(id?`/academics/homework/${id}`:null,homeworkEntry,version);
   if(id)return <>
+    <ActiveTask/>
     <h1>{text.roster}</h1>
-    <button type="button" className="plain-button" onClick={()=>{setId(undefined);navigate({workId:""});setVersion((n)=>n+1);}}>{text.back}</button>
-    <TimetableRead locale={locale} result={item}>{(value)=><GradeSheet key={id} locale={locale} item={value} version={version}/>}</TimetableRead>
+    <button type="button" className="plain-button" onClick={()=>{if(!allowExit())return;approvedExit.current=true;setId(undefined);navigate({workId:""});setVersion((n)=>n+1);}}>{text.back}</button>
+    <AsyncRegion shape="roster"><TimetableRead locale={locale} result={item}>{(value)=><GradeSheet key={id} locale={locale} item={value} version={version} exit={exit} allowExit={allowExit}/>}</TimetableRead></AsyncRegion>
   </>;
   return <>
     <h1>{text.title}</h1>
@@ -73,12 +104,12 @@ export function Gradebook({locale,initial}:{locale:Locale;initial?:string}){
       </label>;
     }}</TimetableRead>
     <section className="auth-card">
-      <AcademicPageItems locale={locale} page={page}>{(rows)=><ul className="group-list">{rows.map((value)=><li key={value.homeworkId}>
+      <AsyncRegion shape="queue"><AcademicPageItems locale={locale} page={page}>{(rows)=><ul className="group-list">{rows.map((value)=><li key={value.homeworkId}>
         <button type="button" className="group-row" onClick={()=>{setId(value.homeworkId);navigate({workId:value.homeworkId},true);}}>
           <bdi>{value.title}</bdi><bdi>{value.classCode} · {locale==="ar"?value.subjectNameAr:value.subjectNameDe}</bdi>
           <span>{text.graded} · <bdi>{new Intl.NumberFormat(locale).format(value.graded)} / {new Intl.NumberFormat(locale).format(value.total)}</bdi></span>
         </button>
-      </li>)}</ul>}</AcademicPageItems>
+      </li>)}</ul>}</AcademicPageItems></AsyncRegion>
     </section>
   </>;
 }
@@ -104,7 +135,7 @@ function scoreText(locale:Locale,score:number|null){
   return `${fmt.format(score)} / ${fmt.format(20)}`;
 }
 
-function GradeSheet({locale,item,version}:{locale:Locale;item:HomeworkEntry;version:number}){
+function GradeSheet({locale,item,version,exit,allowExit}:{locale:Locale;item:HomeworkEntry;version:number;exit:GradeExit;allowExit:()=>boolean}){
   const text=copy[locale],{persona}=useAccountScope(),command=useSchoolCommand(persona);
   const [updated,setUpdated]=useState(0);
   const [drafts,setDrafts]=useState<Record<string,ScoreDraft>>({});
@@ -115,6 +146,7 @@ function GradeSheet({locale,item,version}:{locale:Locale;item:HomeworkEntry;vers
   const path=`/academics/homework/${item.id}/grades` as const;
   const page=useAcademicPage(`${path}?limit=35`,roster,version+updated);
   const changed=Object.keys(drafts).length;
+  useGradeExitState(exit,"bulk",changed>0,busy);
 
   function setDraft(row:HomeworkGradeRow,draft?:ScoreDraft){
     setDrafts((old)=>{
@@ -164,14 +196,14 @@ function GradeSheet({locale,item,version}:{locale:Locale;item:HomeworkEntry;vers
     <h2 dir="auto">{item.title}</h2>
     <p><bdi>{item.classCode} · {locale==="ar"?item.subjectNameAr:item.subjectNameDe}</bdi></p>
     <div className="header-actions">
-      <Link className="plain-button" href={`/${locale}/school/more/homework?work=${item.id}`}>{text.details}</Link>
+      <Link className="plain-button" href={`/${locale}/school/more/homework?work=${item.id}`} onNavigate={event=>{if(!allowExit())event.preventDefault();}}>{text.details}</Link>
       <button type="button" className="plain-button" disabled={busy} onClick={refresh}>{text.refresh}</button>
     </div>
-    {item.canGrade&&changed>0&&<button type="button" className="primary-button teacher-gradebook-save" disabled={busy||!page.visible?.items||!!page.visible.error}
-      onClick={()=>void commit()}>{text.bulk} · {new Intl.NumberFormat(locale).format(changed)}</button>}
+    {item.canGrade&&changed>0&&<NativeButton variant="primary" className="teacher-gradebook-save" busy={busy} busyLabel={dictionary(locale).pending}
+      disabled={!page.visible?.items||!!page.visible.error} onClick={()=>void commit()}>{text.bulk} · {new Intl.NumberFormat(locale).format(changed)}</NativeButton>}
     {banner&&<p role={banner.error?"alert":"status"}>{banner.message}</p>}
     {report&&<p>{text.graded} · <bdi>{new Intl.NumberFormat(locale).format(report.graded)} / {new Intl.NumberFormat(locale).format(report.total)}</bdi></p>}
-    <AcademicPageItems locale={locale} page={page}>{(rows)=><ul className="group-list">{rows.map((row)=>{
+    <AsyncRegion shape="roster"><AcademicPageItems locale={locale} page={page}>{(rows)=><ul className="group-list">{rows.map((row)=>{
       const draft=drafts[row.studentId];
       return <li key={row.studentId} className="timetable-day">
         <div className="teacher-gradebook-entry">
@@ -179,7 +211,7 @@ function GradeSheet({locale,item,version}:{locale:Locale;item:HomeworkEntry;vers
             <strong><bdi>{row.studentName}</bdi></strong>
             <p><bdi dir="ltr">{row.studentNumber}</bdi> · <bdi>{scoreText(locale,row.score)}</bdi></p>
           </div>
-          {row.canEdit&&<label>{text.score}<input aria-label={`${row.studentName} · ${text.score}`} inputMode="decimal" maxLength={24}
+          {row.canEdit&&<label>{text.score}<input aria-label={`${row.studentName} · ${text.score}`} dir="ltr" inputMode="decimal" maxLength={24}
             value={draft?.raw??(row.score===null?"":String(row.score))} disabled={busy}
             onChange={(event)=>setDraft(row,{...(draft??draftOf(row)),raw:event.target.value})}/></label>}
         </div>
@@ -188,21 +220,23 @@ function GradeSheet({locale,item,version}:{locale:Locale;item:HomeworkEntry;vers
         {draft&&draft.revision!==row.revision&&<button type="button" className="plain-button" disabled={busy}
           onClick={()=>setDraft(row,{...draftOf(row),raw:draft.raw,reason:draft.reason})}>{text.rebase}</button>}
         {errors[row.studentId]&&<p role="alert">{errors[row.studentId]}</p>}
-        <IndividualGrade locale={locale} item={item} row={row} disabled={busy} refresh={refresh}
+        <IndividualGrade locale={locale} item={item} row={row} disabled={busy} refresh={refresh} exit={exit}
           saved={()=>{setDraft(row);refresh();}}/>
       </li>;
-    })}</ul>}</AcademicPageItems>
+    })}</ul>}</AcademicPageItems></AsyncRegion>
   </section>;
 }
 
-function IndividualGrade({locale,item,row,disabled,saved,refresh}:{
-  locale:Locale;item:HomeworkEntry;row:HomeworkGradeRow;disabled:boolean;saved:()=>void;refresh:()=>void;
+function IndividualGrade({locale,item,row,disabled,saved,refresh,exit}:{
+  locale:Locale;item:HomeworkEntry;row:HomeworkGradeRow;disabled:boolean;saved:()=>void;refresh:()=>void;exit:GradeExit;
 }){
   const text=copy[locale],{persona}=useAccountScope(),command=useSchoolCommand(persona);
   const [editor,setEditor]=useState<ScoreDraft&{feedback:string;beforeFeedback:string|null}>();
   const [displayHistory,setDisplayHistory]=useState(false),[saving,setSaving]=useState(false),[notice,setNotice]=useState<string>();
   const path=`/academics/homework/${item.id}/grades/${row.studentId}` as const;
   const entries=useTimetableRead(displayHistory?path:null,history,row.revision);
+  useGradeExitState(exit,path,Boolean(editor&&(decimal(editor.raw)!==editor.previous||
+    (editor.feedback.trim()||null)!==editor.beforeFeedback||editor.reason.trim())),saving);
   async function save(event:FormEvent){
     event.preventDefault();
     if(!editor)return;
@@ -232,6 +266,7 @@ function IndividualGrade({locale,item,row,disabled,saved,refresh}:{
       setEditor({...draftOf(row),feedback:row.feedback??"",beforeFeedback:row.feedback});setNotice(undefined);
     }}>{text.individual}</button>}
     {row.canEdit&&editor&&<form className="auth-form" onSubmit={save}>
+      <ActiveTask/>
       <label>{text.score}<input inputMode="decimal" maxLength={24} value={editor.raw} disabled={saving||disabled}
         onChange={(event)=>setEditor({...editor,raw:event.target.value})}/></label>
       <label>{text.feedback}<textarea maxLength={3000} value={editor.feedback} disabled={saving||disabled}
@@ -240,8 +275,10 @@ function IndividualGrade({locale,item,row,disabled,saved,refresh}:{
         onChange={(event)=>setEditor({...editor,reason:event.target.value})}/></label>}
       {editor.revision!==row.revision&&<button type="button" className="plain-button" disabled={saving||disabled}
         onClick={()=>setEditor({...draftOf(row),raw:editor.raw,reason:editor.reason,feedback:editor.feedback,beforeFeedback:row.feedback})}>{text.rebase}</button>}
-      <button type="submit" className="primary-button" disabled={saving||disabled}>{text.save}</button>
-      <button type="button" className="plain-button" disabled={saving||disabled} onClick={()=>setEditor(undefined)}>{text.cancel}</button>
+      <NativeActionGroup>
+        <NativeButton type="submit" variant="primary" busy={saving} busyLabel={dictionary(locale).pending} disabled={disabled}>{text.save}</NativeButton>
+        <NativeButton disabled={saving||disabled} onClick={()=>setEditor(undefined)}>{text.cancel}</NativeButton>
+      </NativeActionGroup>
     </form>}
     {notice&&<p aria-live="polite">{notice}</p>}
     {row.corrected&&<button type="button" className="plain-button" aria-expanded={displayHistory}

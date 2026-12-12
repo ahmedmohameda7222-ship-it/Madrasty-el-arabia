@@ -2,16 +2,27 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {readFileSync} from "node:fs";
 import {parse} from "yaml";
-import {nativeJourneys,selectedJourneys,verifyNativeXml,verifyNativeInstrumentation,screenshotMinimums} from "../native/native-shards.mjs";
+import {nativeJourneys,optionalNativeJourneys,selectedJourneys,verifyNativeXml,verifyNativeInstrumentation,screenshotMinimums,nativeTestClass} from "../native/native-shards.mjs";
 const workflow=parse(readFileSync(".github/workflows/native-reference-parity.yml","utf8"));
 const source=readFileSync("apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/AuthenticatedJourneyTest.kt","utf8");
-test("all real native methods have their own job at both original widths",()=>{
+test("all real native methods are catalogued and historic jobs keep both original widths",()=>{
  const job=workflow.jobs["native-authenticated-journeys"];
  assert.equal(job["timeout-minutes"],5);
  assert.equal(job.strategy["fail-fast"],false);
  assert.deepEqual(job.strategy.matrix.width,[320,390]);
  assert.deepEqual(job.strategy.matrix.journey,nativeJourneys);
- assert.deepEqual([...source.matchAll(/@Test fun (\w+)\(/g)].map(m=>m[1]).sort(),[...nativeJourneys].sort());
+ const optional=Object.values(optionalNativeJourneys);
+ assert.ok(optional.every(name=>!nativeJourneys.includes(name)));
+ const inboxSource=readFileSync("apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/NativeInboxReselectionTest.kt","utf8");
+ const catalogued=[...nativeJourneys,...optional];
+ const list=file=>[...file.matchAll(/@Test fun (\w+)\(/g)].map(m=>m[1]).sort();
+ assert.deepEqual(list(source),catalogued.filter(name=>nativeTestClass(name).endsWith(".AuthenticatedJourneyTest")).sort());
+ assert.deepEqual(list(inboxSource),catalogued.filter(name=>nativeTestClass(name).endsWith(".NativeInboxReselectionTest")).sort());
+ const calendarSource=readFileSync("apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/NativeCalendarInlineFocusTest.kt","utf8");
+ assert.deepEqual(list(calendarSource),catalogued.filter(name=>nativeTestClass(name).endsWith(".NativeCalendarInlineFocusTest")).sort());
+ const gradeSaveSource=readFileSync("apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/NativeGradeSaveRetryTest.kt","utf8");
+ assert.deepEqual(list(gradeSaveSource),catalogued.filter(name=>nativeTestClass(name).endsWith(".NativeGradeSaveRetryTest")).sort());
+ for(const name of optional)assert.deepEqual(selectedJourneys(name),[name]);
  assert.equal(new Set(nativeJourneys).size,20);
  assert.ok(Object.values(screenshotMinimums).reduce((a,b)=>a+b,0)>=85);
  assert.throws(()=>selectedJourneys("unknown"));
@@ -98,14 +109,37 @@ test("native calendar Back and broadcast use the current focused Android window,
  const helper=source.split("private fun awaitFocusedImeHidden(){")[1]?.split("private fun captureProfile")[0];
  assert.ok(helper);
  assert.match(helper,/WindowInspector\.getGlobalWindowViews\(\)/);
- assert.match(helper,/focused\.windowInsetsController\?\.hide/);
- assert.match(helper,/focused\.rootWindowInsets\?\.isVisible/);
+ assert.match(helper,/getGlobalWindowViews\(\)\.filter\{it\.hasWindowFocus\(\)\}/);
+ assert.match(helper,/focused\.filter\{it\.rootWindowInsets!=null\}/);
+ assert.match(helper,/owners\.isNotEmpty\(\)&&owners\.none\{it\.rootWindowInsets\?\.isVisible\(ime\)==true\}/);
+ assert.match(helper,/focused\.forEach\{it\.windowInsetsController\?\.hide\(ime\)\}/);
  const calendar=source.split("@Test fun nativeCalendarDraftExitAndPublicationPersistAcrossRoles(){")[1].split("@Test fun ")[0];
  const broadcast=source.split("@Test fun nativeAdminContactBroadcastBothCohorts(){")[1].split("@Test fun ")[0];
  assert.match(calendar,/awaitFocusedImeHidden\(\)\n\s*click\("Zurück"\)/);
- assert.match(calendar,/awaitFocusedImeHidden\(\)\n\s*phase="system Back draft guard"\n\s*androidx\.test\.espresso\.Espresso\.pressBack\(\)/);
+ assert.match(calendar,/awaitFocusedImeHidden\(\)\n\s*phase="system Back draft guard"\n\s*assertFalse\(focusedImeVisible\(\)\)\n\s*instrumentation\.sendKeyDownUpSync\(android\.view\.KeyEvent\.KEYCODE_BACK\)/);
  assert.match(calendar,/waitForText\("Ungespeicherte Änderungen verwerfen\?"\)/);
  assert.match(broadcast,/awaitFocusedImeHidden\(\)/);
  assert.doesNotMatch(calendar,/contentView\.hasWindowFocus/);
  assert.doesNotMatch(broadcast,/contentView\.hasWindowFocus/);
+});
+
+test("the native custom-invoice journey reads retained periods through the rendered picker",()=>{
+ const journey=source.split("@Test fun nativeAdminCustomFamilyInvoiceAndSchedule(){")[1]?.split("@Test fun ")[0];
+ assert.ok(journey);
+ assert.match(journey,/onNodeWithTag\("finance-month-open"\)\.assertTextContains\(label\)/);
+ assert.match(journey,/clickWorkflowControl\("finance-month-choice-"\+desired\.monthValue,short,scroll=true\)/);
+ assert.match(journey,/assertBillingMonth\(nextMonth\)/);
+ assert.match(journey,/assertBillingMonth\(month\)/);
+ assert.doesNotMatch(journey,/\bmonthLabel\b/);
+});
+
+test('only the exact Inbox method may use the separate authenticated class',()=>{
+ const method=optionalNativeJourneys.inboxRootReselect;
+ const klass='de.madrasty.app.qa.NativeInboxReselectionTest';
+ assert.equal(nativeTestClass(method),klass);
+ assert.throws(()=>nativeTestClass('invented'));
+ const xml='<testsuites tests="1" failures="0" errors="0" skipped="0"><testsuite><testcase name="'+method+'" classname="'+klass+'"/></testsuite></testsuites>';
+ assert.deepEqual(verifyNativeXml(xml,[method]),[method]);
+ assert.throws(()=>verifyNativeXml(xml.replace(klass,'de.madrasty.app.qa.AuthenticatedJourneyTest'),[method]),/wrong class/);
+ assert.throws(()=>verifyNativeXml(xml.replace('</testsuite>','<testcase name="irrelevant" classname="example.Fake"/></testsuite>'),[method]),/case count/);
 });

@@ -24,11 +24,13 @@ for (const scenario of scenarios.filter(s=>!selectedScenario||s.actor+"-"+s.loca
     try {
       await school.seed();
       const token = await school.bearer(scenario.actor, scenario.persona);
-      // This dedicated WebKit job starts with a new disposable school, unlike
-      // the shared Chromium suite. Cashbook needs a configured school currency.
-      if((browserName==="webkit"||selectedScenario)&&scenario.persona==="admin"){
-        await setUpCalendar(school,token);
-        await fixtureApi(school,"/finance/cashbook",{token,persona:"admin"});
+      // For each independently seeded screenshot lane, configure the school's
+      // timezone and currency before a real guardian or staff report read.
+      // Do not seed an invoice: the expected guardian overview remains empty.
+      if(browserName==="webkit"||selectedScenario){
+        const admin=scenario.persona==="admin"?token:await school.bearer("admin","admin");
+        await setUpCalendar(school,admin);
+        if(scenario.persona==="admin")await fixtureApi(school,"/finance/cashbook",{token:admin,persona:"admin"});
       }
       await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
       mkdirSync("qa-artifacts/ui-after", {recursive:true});
@@ -41,8 +43,34 @@ for (const scenario of scenarios.filter(s=>!selectedScenario||s.actor+"-"+s.loca
           try {
           await page.setViewportSize({width,height:844});
           await page.emulateMedia({colorScheme:theme,reducedMotion:"reduce"});
-          const response=await page.goto("/"+scenario.locale+"/school/more/"+route);
-          expect(response?.status()).toBe(200);
+          const isGuardianFinanceOverview=route==="finance-reports"&&scenario.persona==="guardian"&&(browserName==="webkit"||Boolean(selectedScenario));
+          const path="/"+scenario.locale+"/school/more/"+route;
+          if(isGuardianFinanceOverview){
+            const [summary,response]=await Promise.all([
+              page.waitForResponse(result=>new URL(result.url()).pathname==="/api/v1/finance/reports/summary"&&result.request().method()==="GET",{timeout:35_000}),
+              page.goto(path),
+            ]);
+            expect(response?.status()).toBe(200);
+            expect(summary.status(),"real configured guardian report response").toBe(200);
+            const emptyCopy=scenario.locale==="ar"?"لا توجد فواتير مستحقة في الفترة المختارة.":"Keine offenen Rechnungen im gewählten Zeitraum.";
+            await expect(page.locator("[data-parent-open-invoices]").getByText(emptyCopy,{exact:true})).toBeVisible();
+            await expect(page.locator('.school-content :is([data-async-state="error"],[data-async-state="forbidden"]):visible')).toHaveCount(0);
+            if(browserName==="webkit"&&scenario.locale==="de"&&width===320){
+              const back=page.getByRole("link",{name:"Zurück zu den Kindern",exact:true});
+              await expect(back).toBeVisible();
+              await expect.poll(()=>back.evaluate(link=>{
+                const label=[...link.childNodes].find(node=>node.nodeType===3&&node.textContent?.trim()==="Kinder");
+                if(!label)return 0;
+                const range=document.createRange();
+                range.selectNodeContents(label);
+                return new Set([...range.getClientRects()].filter(rect=>rect.width>0&&rect.height>0).map(rect=>Math.round(rect.top))).size;
+              }),{message:"German compact family back label stays on one line at 320px"}).toBe(1);
+              expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+            }
+          }else{
+            const response=await page.goto(path);
+            expect(response?.status()).toBe(200);
+          }
           await expect(page.locator(".school-content h1").first()).toBeVisible();
           await expect(page.locator('.school-content [data-async-state="loading"]')).toHaveCount(0);
           expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);

@@ -1,0 +1,90 @@
+import {mkdirSync} from "node:fs";
+import {expect,test} from "@playwright/test";
+import {schoolFixtures} from "../fixtures/school";
+import {setUpCalendar} from "../fixtures/calendar";
+import {fixtureApi} from "../support/api";
+import {browserOptionsFor} from "../support/editor-platform";
+import {localOrigin,performanceProduction} from "../support/target";
+
+const adapter=process.env.QA_V3_FEE_SETTINGS_DIRTY_ADAPTER??"android";
+test.use({...browserOptionsFor(adapter),serviceWorkers:"block"});
+
+test("UI-T04-04 monthly fee draft guards the real Bank link without writing tariffs",async({page,context,browserName})=>{
+  test.setTimeout(90_000);
+  expect(browserName).toBe(adapter==="ios"?"webkit":"chromium");
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    const token=await school.bearer("admin","admin");
+    await setUpCalendar(school,token);
+    await context.addCookies([{
+      name:performanceProduction?"__Host-madrasty-session":"madrasty-session",
+      value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax",
+    }]);
+    const read=async()=>(await fixtureApi(school,"/finance/tariffs?limit=25",{token,persona:"admin"})).payload.data;
+    const before=await read();
+    const mutations:string[]=[];
+    await context.route(url=>url.origin===localOrigin&&url.pathname.startsWith("/api/v1/finance/"),async route=>{
+      const request=route.request(),method=request.method();
+      if(method!=="GET"&&method!=="HEAD"){
+        mutations.push(method+" "+new URL(request.url()).pathname);
+        await route.abort();
+      }else await route.continue();
+    });
+
+    const response=await page.goto("/de/school/more/fee-settings");
+    expect(response?.status()).toBe(200);
+    await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
+    const caller=page.url();
+    const settings=page.getByRole("heading",{name:"Buchhaltung – Einstellungen",exact:true});
+    const bank=page.getByRole("link",{name:"Zahlungskonto",exact:true});
+    const amount=page.getByRole("textbox",{name:/^Monatsbeitrag pro Schüler/});
+    const tariff=page.locator("form").filter({has:amount});
+    const bankUrl=new URL("/de/school/more/bank",localOrigin).href;
+    const dialog=page.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true});
+    const staged="12,34";
+    await expect(settings).toBeVisible();
+    await expect(bank).toHaveAttribute("href","/de/school/more/bank");
+    await expect(amount).toHaveValue("");
+    await bank.click();
+    await expect(page).toHaveURL(bankUrl);
+    await expect(page.getByRole("heading",{name:"Zahlungskonto",level:1,exact:true})).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+    await page.goBack();
+    await expect(page).toHaveURL(caller);
+    await expect(settings).toBeVisible();
+    await expect(amount).toHaveValue("");
+    await amount.fill(staged);
+    await expect(amount).toBeFocused();
+    mkdirSync("qa-artifacts/ui-after",{recursive:true});
+    const capture=(state:string)=>tariff.screenshot({
+      path:"qa-artifacts/ui-after/fee-settings-dirty-"+adapter+"-"+state+".png",
+      animations:"disabled",
+    });
+    await capture("staged");
+    try{
+      // Enter is an actual accessible activation, and makes the precise
+      // focus restoration target explicit for touch and desktop profiles.
+      await bank.focus();
+      await bank.press("Enter");
+      await expect(dialog).toBeVisible();
+      await expect(page).toHaveURL(caller);
+      await dialog.getByRole("button",{name:"Abbrechen",exact:true}).click();
+      await expect(bank).toBeFocused();
+      await expect(amount).toHaveValue(staged);
+      await capture("kept");
+      await bank.press("Enter");
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole("button",{name:"Änderungen verwerfen",exact:true}).click();
+      await expect(page).toHaveURL(bankUrl);
+      await expect(page.getByRole("heading",{name:"Zahlungskonto",level:1,exact:true})).toBeVisible();
+      await page.goBack();
+      await expect(page).toHaveURL(caller);
+      await expect(settings).toBeVisible();
+      await expect(amount).toHaveValue("");
+    }finally{
+      expect(mutations).toEqual([]);
+      expect(await read()).toEqual(before);
+    }
+  }finally{await school.close();}
+});

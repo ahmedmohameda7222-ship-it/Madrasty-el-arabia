@@ -1,5 +1,13 @@
 package de.madrasty.app.finance
 
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.ui.PolishGroup
+import de.madrasty.app.ui.PolishRow
+import de.madrasty.app.ui.SchoolButton
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
+import de.madrasty.app.ui.SchoolToggleRow
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -57,8 +65,10 @@ internal fun FinancePdfButton(model:IdentityViewModel,kind:String,id:String,numb
         }
     }
     val download={message=null;busy=true;save.launch(number.replace(Regex("[^A-Za-z0-9_.-]"),"_")+".pdf")}
-    if(grouped)TextButton(enabled=!busy,onClick=download,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.parent_invoice_pdf))}
-    else Button(enabled=!busy,onClick=download){Text(stringResource(R.string.finance_pdf))}
+    SchoolButton(
+        label=stringResource(if(grouped) R.string.parent_invoice_pdf else R.string.finance_pdf),
+        onClick=download,modifier=if(grouped) Modifier.fillMaxWidth() else Modifier,busy=busy,
+    )
     message?.let{Text(stringResource(it))}
 }
 
@@ -103,7 +113,7 @@ internal fun AutomaticBillingPanel(model:IdentityViewModel){
             val validDay=issueDay.toIntOrNull()?.let{it in 1..31}==true
             val validTime=Regex("^(?:[01][0-9]|2[0-3]):[0-5][0-9]$").matches(issueTime)
             val zone=data.getString("timezone")
-            FilterChip(enabled,{enabled=!enabled},label={Text(stringResource(R.string.finance_auto_enabled))})
+            SchoolToggleRow(stringResource(R.string.finance_auto_enabled),enabled,asSwitch=true){enabled=it}
             Field(R.string.finance_auto_start,start){start=financeDigits(it).take(7)}
             Field(R.string.finance_auto_issue_day,issueDay){issueDay=financeDigits(it).take(2)}
             AutomaticIssueTimePicker(issueTime){issueTime=it}
@@ -151,8 +161,14 @@ internal fun CashbookPanel(model:IdentityViewModel){
     AsyncSurface(read){data->
         val currency=data.getString("currency")
         FinanceBalanceCard(stringResource(R.string.cashbook_balance),financeMoney(data.getLong("balanceMinor"),currency))
-        Text(isolate(data.getString("month")))
-        for((field,label) in listOf("incomeMinor" to R.string.cashbook_income,"expenseMinor" to R.string.cashbook_expense,"depositsMinor" to R.string.cashbook_deposit))Text(stringResource(label)+" · "+financeMoney(data.getLong(field),currency))
+        PolishGroup {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                Text(isolate(data.getString("month")))
+                for((field,label) in listOf("incomeMinor" to R.string.cashbook_income,"expenseMinor" to R.string.cashbook_expense,"depositsMinor" to R.string.cashbook_deposit)) {
+                    Text(stringResource(label)+" · "+financeMoney(data.getLong(field),currency))
+                }
+            }
+        }
         if(data.getBoolean("canPost")){
             val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
             val kinds=mapOf("income" to R.string.cashbook_income,"donation" to R.string.cashbook_donation,"expense" to R.string.cashbook_expense,"bank_deposit" to R.string.cashbook_deposit)
@@ -163,7 +179,10 @@ internal fun CashbookPanel(model:IdentityViewModel){
             var addMovement by remember{mutableStateOf(false)}
             Button(onClick={addMovement=!addMovement}){Text(stringResource(if(addMovement) R.string.fee_edit else R.string.finance_new_movement))}
             if (addMovement) {
-            FlowRow { for((wire,label) in kinds)FilterChip(kind==wire,{kind=wire},label={Text(stringResource(label))}) }
+            ActiveTask()
+            PolishGroup {
+                for((wire,label) in kinds) PolishRow(title=stringResource(label),selected=kind==wire,onClick={kind=wire})
+            }
             Field(R.string.receipt_date,day){day=financeDigits(it).take(10)}
             Field(R.string.finance_amount,amount){amount=it.take(24)}
             Field(R.string.cashbook_description,reason){reason=it.take(500)}
@@ -202,6 +221,7 @@ private fun CashMovementCorrection(model:IdentityViewModel,entry:JSONObject,curr
     val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
     if(!open)TextButton(onClick={open=true}){Text(stringResource(R.string.cashbook_correct))}
     else{
+        ActiveTask()
         Text(stringResource(R.string.cashbook_correction_hint))
         Text(financeMoney(-entry.getLong("signedMinor"),currency))
         Field(R.string.cashbook_correction_reason,reason){reason=it.take(500)}

@@ -1,5 +1,6 @@
 package de.madrasty.app.school
 
+import de.madrasty.app.ui.SkeletonShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -122,13 +123,15 @@ fun SchoolHomeScreen(
     val locales = LocalConfiguration.current.locales
     val language = locales[0].language
     val refresh = foregroundVersion() + pullRefreshVersion
-    ProfileGreeting(model,refresh,onRefreshSettled)
-    de.madrasty.app.comms.NotificationOnboarding(model,openNotificationPreferences)
-    when (persona) {
-        Persona.Admin -> AdminHome(model,workDate,changeWorkDate,openQueue,openDirectory,openSetup,
-            openMore,addGuardian,openEvents,openUpdates,openIssue,openAnnouncement,language,refresh,openTasks,openFinance,openAttendanceReview,openOwnProfile,{openSchedule(null)},openNewsItem,openEventItem,createEvent)
-        Persona.Teacher -> { TeacherHome(model,openAttendance,openSchedule,language,refresh); HomeUpdates(model,language,refresh,openUpdates) }
-        Persona.Guardian -> GuardianHome(model,child,pickChild,openProfile,openSchedule,language,refresh,openUpdates)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        ProfileGreeting(model,refresh,onRefreshSettled)
+        de.madrasty.app.comms.NotificationOnboarding(model,openNotificationPreferences)
+        when (persona) {
+            Persona.Admin -> AdminHome(model,workDate,changeWorkDate,openQueue,openDirectory,openSetup,
+                openMore,addGuardian,openEvents,openUpdates,openIssue,openAnnouncement,language,refresh,openTasks,openFinance,openAttendanceReview,openOwnProfile,{openSchedule(null)},openNewsItem,openEventItem,createEvent)
+            Persona.Teacher -> { TeacherHome(model,openAttendance,openSchedule,language,refresh); HomeUpdates(model,language,refresh,openUpdates) }
+            Persona.Guardian -> GuardianHome(model,child,pickChild,openProfile,openSchedule,language,refresh,openUpdates)
+        }
     }
 }
 
@@ -141,7 +144,7 @@ private fun AdminHome(
     profile:()->Unit, schedule:()->Unit, openNewsItem:(String)->Unit, openEventItem:(String)->Unit, createEvent:()->Unit,
 ) {
     val work = scheduleRead("/school/work-queues",refresh,model::timetableObject)
-    AsyncSurface(work) { summary ->
+    AsyncSurface(work,SkeletonShape.Home) { summary ->
         if (summary.optBoolean("setupRequired")) {
             val mayConfigure=summary.optBoolean("mayConfigure")
             RoleHero(Persona.Admin,stringResource(R.string.queue_title),stringResource(R.string.school_setup_required),
@@ -181,8 +184,8 @@ private fun AdminHome(
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     metrics.forEach{(key,label,icon)->
                         Card(Modifier.weight(1f),shape=RoundedCornerShape(16.dp)){
-                            Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                                Icon(painterResource(icon),null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(22.dp))
+                            Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                                Icon(painterResource(icon),null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(24.dp))
                                 Text(numbers.format(overview.getInt(key)),style=MaterialTheme.typography.headlineSmall)
                                 Text(stringResource(label),style=MaterialTheme.typography.bodySmall)
                             }
@@ -259,7 +262,7 @@ private fun AdminHome(
         HomeUpdates(model,language,refresh,news)
         val upcoming=scheduleRead("/events?month="+today.take(7)+"&limit=60",refresh,model::records)
         DashboardPanel{
-            AsyncSurface(upcoming){rows->
+            AsyncSurface(upcoming,SkeletonShape.Card){rows->
                 rows.filter{item->
                     val timing=item.optJSONObject("timing")
                     val end=timing?.optJSONObject("end")?:timing?.optJSONObject("start")
@@ -293,7 +296,7 @@ private fun DashboardPanel(content:@Composable androidx.compose.foundation.layou
 private fun DashboardValue(label:Int,value:String){
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
         Text(stringResource(label),style=MaterialTheme.typography.bodyMedium)
-        Text(value,style=MaterialTheme.typography.titleSmall)
+        Text(value,style=MaterialTheme.typography.titleMedium.copy(fontFeatureSettings="tnum"))
     }
 }
 
@@ -308,7 +311,7 @@ fun AdminTasksScreen(model:IdentityViewModel,open:(WorkQueueSelection)->Unit,clo
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         TextButton(onClick=close){Text(stringResource(R.string.back))}
         Text(stringResource(R.string.queue_title),style=MaterialTheme.typography.headlineMedium)
-        AsyncSurface(work){summary->
+        AsyncSurface(work,SkeletonShape.Queue){summary->
             if(summary.optBoolean("setupRequired")){Text(stringResource(R.string.school_setup_required));return@AsyncSurface}
             val asOf=summary.getString("asOf")
             Text(isolate(asOf))
@@ -339,7 +342,7 @@ fun AdminTasksScreen(model:IdentityViewModel,open:(WorkQueueSelection)->Unit,clo
 private fun TeacherHome(model: IdentityViewModel, attendance: (String,String?)->Unit, schedule:(String?)->Unit, language:String, refresh:Int) {
     val assignments = scheduleRead("/me/teaching",refresh,model::records)
     val suffix = if (language == "de") "De" else "Ar"
-    AsyncSurface(assignments) { rows ->
+    AsyncSurface(assignments,SkeletonShape.Records) { rows ->
         val primaryClasses = rows.filter { it.getString("kind") == "primary" }.map { it.getString("classId") }.toSet()
         HomeSchedule(model,null,schedule,language,refresh) { lesson,date ->
             if (lesson.getString("classId") in primaryClasses) attendance(lesson.getString("classId"),date)
@@ -373,7 +376,7 @@ private fun GuardianHome(
     schedule:(String?)->Unit, language:String, refresh:Int, openUpdates:()->Unit,
 ) {
     val children = scheduleRead("/me/children?limit=100",refresh,model::records)
-    AsyncSurface(children) { rows ->
+    AsyncSurface(children,SkeletonShape.Home) { rows ->
         val child = rows.find { it.getString("id") == chosen } ?: rows.firstOrNull()
         if (child == null) Text(stringResource(R.string.empty))
         else {
@@ -400,7 +403,7 @@ private fun HomeSchedule(model: IdentityViewModel, child:String?, open:(String?)
         }
         val today = date.getString("today")
         val week = scheduleRead("/school/timetable?weekOf=$today" + (child?.let { "&childId=$it" } ?: ""),refresh,model::timetableObject)
-        AsyncSurface(week) { value ->
+        AsyncSurface(week,SkeletonShape.Calendar) { value ->
             val suffix = if (language == "de") "De" else "Ar"
             val lessons = value.getJSONArray("slots").tableRows().filter { it.getString("date") == today && it.getBoolean("teaching") }
                 .sortedBy { it.getInt("start") }
@@ -458,7 +461,7 @@ fun SchoolWorkQueueScreen(model: IdentityViewModel, selection: WorkQueueSelectio
         TextButton(onClick=close) { Text(stringResource(R.string.back)) }
         Text(stringResource(queueLabels.getValue(selection.key)),style=MaterialTheme.typography.headlineMedium)
         Text(isolate(selection.asOf))
-        AsyncSurface(state) { page ->
+        AsyncSurface(state,SkeletonShape.Queue) { page ->
             val items = page.data.getJSONArray("items").tableRows()
             if (items.isEmpty()) Text(stringResource(R.string.queue_empty))
             items.forEach { row ->
@@ -516,7 +519,7 @@ private fun HomeUpdates(model:IdentityViewModel,language:String,refresh:Int,open
         Text(stringResource(R.string.comms_feed),style=MaterialTheme.typography.titleMedium)
         TextButton(onClick=open){Text(if(language=="de")"Alle ansehen" else "عرض الكل")}
     }
-    AsyncSurface(records){rows->
+    AsyncSurface(records,SkeletonShape.Card){rows->
         if(rows.isEmpty())Text(if(language=="de")"Keine aktuellen Einträge." else "لا توجد مستجدات حاليًا.",style=MaterialTheme.typography.bodySmall)
         else DashboardPanel{
             rows.take(2).forEachIndexed{index,item->

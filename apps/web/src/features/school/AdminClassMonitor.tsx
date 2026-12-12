@@ -1,5 +1,6 @@
 "use client";
 
+import { NativeSearchField } from "@/ui/NativeControls";
 import {useEffect,useMemo,useState,type ReactNode} from "react";
 import {useSearchParams} from "next/navigation";
 import {monitorNavigation,monitorAttendanceRows,monitorDefaultYear} from "./monitor-context";
@@ -34,6 +35,7 @@ const copy={
   strengths:"نقاط القوة",improvements:"نقاط للتحسين",
   instructions:"تفاصيل الواجب",recordedBy:"سجله",refresh:"بيانات المدرسة الرسمية فقط",
   noContent:"لا توجد معلومات منشورة",name:"اسم الطالب",studentNumber:"رقم الطالب",
+  pupilSearch:"البحث باسم الطالب أو رقمه",noPupilSearch:"لا يوجد طلاب مطابقون",
  },
  de:{
   classes:"Klassen",search:"Klasse suchen",year:"Schuljahr",classView:"Klasse ansehen",
@@ -56,6 +58,7 @@ const copy={
   improvements:"Was besser werden kann",instructions:"Aufgabe",recordedBy:"Eingetragen von",
   refresh:"Nur offizielle Schulangaben",noContent:"Noch nichts veröffentlicht",
   name:"Name",studentNumber:"Schülernummer",
+  pupilSearch:"Name oder Schülernummer suchen",noPupilSearch:"Keine passenden Schüler",
  }
 } as const;
 
@@ -142,9 +145,9 @@ function ClassDetails({locale,report,section,setSection,openStudent,goBack,atten
   <section className={styles.sectionBody} aria-live="polite">
    <h2>{t[section]}</h2>
    {section==="students"&&<>
-    <label className={styles.field}>{t.search}<input value={filter} onChange={e=>setFilter(e.target.value)} type="search"
-      placeholder={t.name}/></label>
-    {!shownStudents.length?<Empty message={report.students.length?t.noSearch:t.noData}/>:<div className={styles.list}>
+    <div className={styles.field}><span>{t.pupilSearch}</span><NativeSearchField locale={locale} label={t.pupilSearch}
+      value={filter} onValueChange={setFilter} placeholder={t.name}/></div>
+    {!shownStudents.length?<Empty message={report.students.length?t.noPupilSearch:t.noData}/>:<div className={styles.list}>
      {shownStudents.map(p=><div key={p.studentId} className={styles.pupilRow}>
       <div className={styles.pupilName}><strong><bdi>{p.name}</bdi></strong><small>{t.studentNumber}: <bdi>{p.number}</bdi></small></div>
       <button type="button" className={styles.action} onClick={()=>openStudent(p.studentId)}>{t.viewProfile}</button>
@@ -300,8 +303,7 @@ export function AdminClassMonitor({locale}:{locale:Locale}){
     {t.year}<select value={yearId} onChange={e=>navigate(e.target.value)}>
      {items.map(y=><option key={y.id} value={y.id}>{y.startsOn} – {y.endsExclusive}</option>)}
     </select></label>}</TimetableRead>
-   <label className={styles.field}>{t.search}<input type="search" placeholder={t.search}
-    value={query} onChange={e=>setQuery(e.target.value)}/></label>
+   <NativeSearchField locale={locale} label={t.search} placeholder={t.search} value={query} onValueChange={setQuery}/>
    {yearId&&<TimetableRead locale={locale} result={classList}>{()=>{
     if(!visible?.length)return <Empty message={query?t.noSearch:t.noClasses}/>;
     return <div className={styles.classList}>{visible.map(row=><button type="button" key={row.classId}

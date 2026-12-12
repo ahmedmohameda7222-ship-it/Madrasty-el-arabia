@@ -1,3 +1,4 @@
+import { NativeSurface } from "./NativeControls";
 import type { ReactNode } from "react";
 
 export function MoreGroup({ group, title, children }: { group: string; title: ReactNode; children: ReactNode }) {
@@ -5,7 +6,7 @@ export function MoreGroup({ group, title, children }: { group: string; title: Re
   return (
     <section className="more-group" data-menu-section={group} aria-labelledby={titleId}>
       <h2 className="more-group-title" id={titleId}>{title}</h2>
-      {children}
+      <NativeSurface>{children}</NativeSurface>
     </section>
   );
 }

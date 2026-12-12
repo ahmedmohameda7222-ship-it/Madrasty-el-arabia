@@ -1,5 +1,8 @@
 package de.madrasty.app.finance
 
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.ui.SchoolSubmit
+import de.madrasty.app.ui.SkeletonShape
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -39,7 +42,7 @@ internal fun StopQueue(model: IdentityViewModel, id: String?, student: String?, 
             StopRows(model, student, staff, refresh, open)
         } else {
             val detail = academicRead("/enrollment-stops/$id", refresh + model.attendanceNetworkRevision) { model.financeObject(it) }
-            AsyncSurface(detail) { item ->
+            AsyncSurface(detail,SkeletonShape.Detail) { item ->
                 StopDetail(item)
                 key(item.getInt("revision"), refresh) {
                     StopDecision(model, item) { message -> notice = message; refresh++ }
@@ -91,6 +94,7 @@ private fun StopDecision(model: IdentityViewModel, item: JSONObject, updated: (I
         }
         return
     }
+    ActiveTask()
     Text(stringResource(when (choice) {
         "withdraw" -> R.string.stop_withdraw
         "approve" -> R.string.stop_approve
@@ -99,7 +103,7 @@ private fun StopDecision(model: IdentityViewModel, item: JSONObject, updated: (I
     val withdraw = choice == "withdraw"
     if (!withdraw) Field(R.string.stop_note, note) { note = it.take(800) }
     TextButton(onClick = { operation = null }) { Text(stringResource(R.string.fee_edit)) }
-    Submit(true, R.string.receipt_confirm, success = null) {
+    SchoolSubmit(true, R.string.receipt_confirm, success = null) {
         val path = "/enrollment-stops/${item.getString("id")}"
         val payload = JSONObject().put("revision", item.getInt("revision"))
         if (withdraw) payload.put("action", "withdraw")

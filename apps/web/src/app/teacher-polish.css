@@ -1,3 +1,12 @@
+@media (min-width: 960px) {
+  .teacher-attendance-controls > label { display:grid; gap:5px; }
+  .teacher-attendance-controls > label select {
+    inline-size:100%; min-block-size:48px; min-inline-size:0; padding:8px 12px;
+    border:1px solid var(--control-outline); border-radius:12px; background:var(--inset); color:var(--ink);
+  }
+  .teacher-attendance-links { display:flex; flex-wrap:wrap; gap:12px; }
+}
+
 @media (max-width: 959px) {
   .teacher-home-section {
     display: grid;
@@ -33,7 +42,7 @@
   .teacher-attendance-controls {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
+    gap: 8px;
     padding: 16px;
   }
 
@@ -58,7 +67,7 @@
   .teacher-attendance-links {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
+    gap: 12px;
   }
 
   .teacher-attendance-links > a {
@@ -86,11 +95,6 @@
   .teacher-attendance-sheet .attendance-roster > li {
     padding: 12px;
     overflow-wrap: anywhere;
-  }
-
-  .teacher-attendance-sheet .primary-button,
-  .teacher-attendance-controls .primary-button {
-    border-radius: 24px;
   }
 
   .teacher-attendance-sheet .attendance-save-actions {
@@ -121,11 +125,18 @@
     inset-block-end: var(--ios-tab-clearance,0px);
     display: grid;
     grid-template-columns: minmax(0,1fr);
-    gap: 6px;
+    gap: 12px;
     background: var(--card);
     padding-block: 8px;
     border-block-start: 1px solid var(--rule);
   }
-  .school-shell[data-persona="teacher"] .teacher-attendance-sheet[data-approval-ready="true"] .attendance-approval-actions > button { border-radius: 24px; white-space: normal; overflow-wrap: anywhere; }
+  .school-shell[data-persona="teacher"] .teacher-attendance-sheet[data-approval-ready="true"] .attendance-approval-actions > button { white-space: normal; overflow-wrap: anywhere; }
   .school-shell[data-persona="teacher"] .teacher-attendance-sheet .attendance-roster > li > .notice { border-radius: 18px; padding: 12px; }
 }
+
+.attendance-save-actions,.attendance-approval-actions {gap:12px;}
+
+.teacher-attendance-links>.plain-button,.attendance-approval-actions>.plain-button{min-block-size:48px;white-space:normal;overflow-wrap:anywhere}
+.attendance-approval-actions{column-gap:12px;row-gap:8px}
+@media (max-width:359px){.teacher-attendance-links{grid-template-columns:minmax(0,1fr)}}
+@media (max-height:430px){.teacher-attendance-sheet .attendance-save-actions{position:static}}

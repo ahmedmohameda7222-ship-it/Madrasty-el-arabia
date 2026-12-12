@@ -4,36 +4,81 @@ import css from "./FinanceWorkspace.module.css";
 import {FinanceDateField} from "./FinanceDateField";
 
 import Link from "next/link";
-import {useRef,useState,type FormEvent} from "react";
+import {useRouter} from "next/navigation";
+import {useEffect,useRef,useState,type FormEvent} from "react";
 import {invoiceDetail,receiptMutation,receiptOptions,recordReceiptInput,schoolDateSchema,type Locale} from "@madrasty/contracts";
 import {useSchoolCommand} from "@/api/commands";
 import {ApiResponseError} from "@/api/client";
 import {TimetableRead,timetableError,useTimetableRead} from "@/features/school/timetable/shared";
 import {useAccountScope} from "@/ui/AccountScope";
+import {guardHistoryExit} from "@/ui/history-exit";
+import {NativeActionGroup,NativeButton} from "@/ui/NativeControls";
+import {NativeOverlay} from "@/ui/NativeOverlays";
 import {billingCopy,financeAmount,inputAmountMinor} from "./invoice-ui";
 import {InvoicePicker,receiptCopy,type InvoiceCandidate} from "./receipt-ui";
 
 type Options=ReturnType<typeof receiptOptions.parse>;
 export function RecordPayment({locale,invoice,advanced=false,listQuery="",fromList=false}:{locale:Locale;invoice?:string;advanced?:boolean;listQuery?:string;fromList?:boolean}){
-  const text=receiptCopy[locale],options=useTimetableRead("/finance/receipt-options",receiptOptions);
+  const ar=locale==="ar",text=receiptCopy[locale],options=useTimetableRead("/finance/receipt-options",receiptOptions);
+  const router=useRouter();
   const root=`/${locale}/school/more`,listHref=root+"/invoices"+(listQuery?"?"+listQuery:""),invoiceHref=invoice?root+"/invoices?invoice="+invoice+(listQuery?"&"+listQuery:""):listHref;
+  const exitHref=invoice?(fromList?listHref:invoiceHref):advanced?root+"/receipts":listHref;
+  const discardLabel=ar?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
+  const paymentPending=useRef(false),back=useRef<HTMLAnchorElement>(null),discardOrigin=useRef<HTMLElement|null>(null);
+  const [blockingExit,setBlockingExit]=useState(false),[exitNotice,setExitNotice]=useState(false);
+  const [dirty,setDirty]=useState(false),[discardDestination,setDiscardDestination]=useState<string>();
+  function setPaymentPending(value:boolean){paymentPending.current=value;setBlockingExit(value);if(!value)setExitNotice(false);}
+  function exitBlocked(destination:string,origin?:HTMLElement|null){
+    if(paymentPending.current){setExitNotice(true);return true;}
+    if(!dirty)return false;
+    discardOrigin.current=origin??back.current;
+    setDiscardDestination(destination);
+    return true;
+  }
+  useEffect(()=>{
+    if(!blockingExit&&!dirty)return;
+    const guard=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};
+    const detachHistory=guardHistoryExit((window as Window&{navigation?:EventTarget}).navigation,()=>{
+      if(paymentPending.current){setExitNotice(true);return;}
+      discardOrigin.current=document.activeElement instanceof HTMLElement?document.activeElement:back.current;
+      setDiscardDestination(exitHref);
+    });
+    window.addEventListener("beforeunload",guard);
+    return ()=>{detachHistory();window.removeEventListener("beforeunload",guard);};
+  },[blockingExit,dirty,exitHref]);
   const selected=useTimetableRead(invoice?`/finance/invoices/${invoice}`:null,invoiceDetail);
   return <section className={`${css.workspace} ${css.narrowForm} auth-form`}>
     <h1>{text.record}</h1>
-    <Link className="plain-button" href={invoice?(fromList?listHref:invoiceHref):advanced?root+"/receipts":listHref}>{locale==="ar"?"عودة":"Zurück"}</Link>
+    <Link ref={back} className="plain-button" href={exitHref} aria-disabled={blockingExit||undefined}
+      onNavigate={event=>{if(exitBlocked(exitHref,back.current))event.preventDefault();}}>{ar?"عودة":"Zurück"}</Link>
+    {exitNotice&&<p role="status">{ar?"انتظر انتهاء تسجيل الدفعة قبل المغادرة.":"Warte auf den Abschluss der Zahlungserfassung, bevor du die Seite verlässt."}</p>}
     <TimetableRead locale={locale} result={options}>{(value)=>invoice?
-      <TimetableRead locale={locale} result={selected}>{(target)=>advanced?<PaymentForm key={target.id} locale={locale} options={value} initial={target}/>:<SimpleInvoicePayment key={target.id+":"+target.revision} locale={locale} options={value} initial={target} listHref={listHref} invoiceHref={invoiceHref} listQuery={listQuery} fromList={fromList} reload={selected.retry}/>}</TimetableRead>:
-      <PaymentForm locale={locale} options={value}/>}</TimetableRead>
+      <TimetableRead locale={locale} result={selected}>{(target)=>advanced?<PaymentForm key={target.id} locale={locale} options={value} initial={target} onPending={setPaymentPending} onDirty={setDirty}/>:<SimpleInvoicePayment key={target.id+":"+target.revision} locale={locale} options={value} initial={target} listHref={listHref} invoiceHref={invoiceHref} listQuery={listQuery} fromList={fromList} reload={selected.retry} onPending={setPaymentPending} onDirty={setDirty} onExit={exitBlocked}/>}</TimetableRead>:
+      <PaymentForm locale={locale} options={value} onPending={setPaymentPending} onDirty={setDirty}/>}</TimetableRead>
+    <NativeOverlay open={!!discardDestination} onDismiss={()=>setDiscardDestination(undefined)} trigger={discardOrigin}
+      className="scope-sheet" aria-label={discardLabel}>
+      <h2>{discardLabel}</h2>
+      <NativeActionGroup>
+        <NativeButton autoFocus onClick={()=>setDiscardDestination(undefined)}>{ar?"إلغاء":"Abbrechen"}</NativeButton>
+        <NativeButton variant="destructive" onClick={()=>{
+          if(!discardDestination||paymentPending.current)return;
+          setDirty(false);setDiscardDestination(undefined);router.push(discardDestination);
+        }}>{ar?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton>
+      </NativeActionGroup>
+    </NativeOverlay>
   </section>;
 }
 
 
-function SimpleInvoicePayment({locale,options,initial,listHref,invoiceHref,listQuery,fromList,reload}:{locale:Locale;options:Options;initial:InvoiceCandidate;listHref:string;invoiceHref:string;listQuery:string;fromList:boolean;reload:()=>void}){
+function SimpleInvoicePayment({locale,options,initial,listHref,invoiceHref,listQuery,fromList,reload,onPending,onDirty,onExit}:{locale:Locale;options:Options;initial:InvoiceCandidate;listHref:string;invoiceHref:string;listQuery:string;fromList:boolean;reload:()=>void;onPending:(value:boolean)=>void;onDirty:(value:boolean)=>void;onExit:(href:string,origin:HTMLElement|null)=>boolean}){
   const ar=locale==="ar",text=receiptCopy[locale],{persona}=useAccountScope(),command=useSchoolCommand(persona);
   const currency=initial.currency,root=`/${locale}/school/more`;
-  const [method,setMethod]=useState<"cash"|"bank">(options.cashEnabled?"cash":"bank");
+  const initialMethod=options.cashEnabled?"cash":"bank",initialAmount=financeAmount(initial.balanceMinor,currency).split(" ")[0];
+  const advancedHref=root+"/record-payment?advanced=1&invoice="+initial.id+(listQuery?"&"+listQuery:"")+(fromList?"&from=list":"");
+  const alternate=useRef<HTMLAnchorElement>(null);
+  const [method,setMethod]=useState<"cash"|"bank">(initialMethod);
   const [date,setDate]=useState(options.schoolDate),[reference,setReference]=useState(""),[showDate,setShowDate]=useState(false),[reloadNeeded,setReloadNeeded]=useState(false);
-  const [amount,setAmount]=useState(financeAmount(initial.balanceMinor,currency).split(" ")[0]);
+  const [amount,setAmount]=useState(initialAmount);
   const [busy,setBusy]=useState(false),[error,setError]=useState(""),[attempted,setAttempted]=useState(false);
   const [receipt,setReceipt]=useState<ReturnType<typeof receiptMutation.parse>>();
   const submitting=useRef(false),cashReference=useRef<string|null>(null);
@@ -42,6 +87,8 @@ function SimpleInvoicePayment({locale,options,initial,listHref,invoiceHref,listQ
   const dateError=!schoolDateSchema.safeParse(date).success||date>options.schoolDate?(ar?"اختر تاريخ استلام صحيحًا، لا يتجاوز اليوم.":"Wähle ein gültiges Eingangsdatum bis heute."):"";
   const referenceError=method==="bank"&&(!reference.trim()||/[\p{Cc}\p{Cf}]/u.test(reference))?(ar?"اكتب مرجع العملية من كشف البنك.":"Gib die Buchungsreferenz vom Kontoauszug ein."):"";
   const unavailable=initial.balanceMinor<=0||initial.state==="cancelled"||currency!==options.currency;
+  const dirty=!receipt&&!unavailable&&(amount!==initialAmount||date!==options.schoolDate||method!==initialMethod||reference!=="");
+  useEffect(()=>{onDirty(dirty);return ()=>onDirty(false);},[dirty,onDirty]);
   async function submit(event:FormEvent){
     event.preventDefault();
     if(submitting.current||receipt||unavailable)return;
@@ -50,14 +97,14 @@ function SimpleInvoicePayment({locale,options,initial,listHref,invoiceHref,listQ
     cashReference.current??="CASH-"+crypto.randomUUID();
     const input=recordReceiptInput.safeParse({externalReceiptRef:method==="cash"?cashReference.current:reference,method,receivedDate:date,currency,amountMinor:received,allocations:[{invoiceId:initial.id,invoiceRevision:initial.revision,amountMinor:received}],verified:true});
     if(!input.success){setError(ar?"راجع بيانات الدفع الظاهرة وحاول مرة أخرى.":"Bitte prüfe die sichtbaren Zahlungsdaten und versuche es erneut.");return;}
-    submitting.current=true;setBusy(true);
+    submitting.current=true;onPending(true);setBusy(true);
     try{setReceipt(await command("/finance/receipts","POST",input.data,receiptMutation));}
     catch(problem){
       if(problem instanceof ApiResponseError&&problem.status===409){setReloadNeeded(true);setError(ar?"تغيّرت الفاتورة أو تغيّر مرجع التحويل أو سُجّل بالفعل. حدّث الفاتورة وراجع السداد قبل المحاولة.":"Rechnung oder Buchungsreferenz wurde bereits geändert oder erfasst. Aktualisiere die Rechnung und prüfe die Zahlung.");}
       else if(problem instanceof ApiResponseError&&problem.status===422)setError(ar?"تعذر تسجيل السداد لهذه الفاتورة. راجع حالتها ومبلغ السداد، أو حدّث الفاتورة.":"Die Zahlung ist für diese Rechnung nicht möglich. Prüfe Status und Betrag oder aktualisiere die Rechnung.");
       else setError(timetableError(locale,problem));
     }
-    finally{submitting.current=false;setBusy(false);}
+    finally{submitting.current=false;onPending(false);setBusy(false);}
   }
   if(receipt){
     const balance=receipt.items.find(item=>item.invoiceId===initial.id)?.balanceMinor;
@@ -84,16 +131,17 @@ function SimpleInvoicePayment({locale,options,initial,listHref,invoiceHref,listQ
     {attempted&&dateError&&<p role="alert">{dateError}</p>}
     {error&&<p role="alert">{error}</p>}
     {reloadNeeded&&<button type="button" className="plain-button" onClick={()=>{setReloadNeeded(false);setError("");reload();}}>{ar?"تحديث الفاتورة":"Rechnung aktualisieren"}</button>}
-    <div className={css.formAction}><button type="submit" className="primary-button" disabled={busy||reloadNeeded}>{busy?(ar?"جاري التسجيل…":"Wird gespeichert…"):(ar?"تأكيد السداد":"Zahlung bestätigen")}</button></div>
-    <details className={css.disclosure}><summary>{ar?"خيارات أخرى":"Weitere Optionen"}</summary><Link className="plain-button" href={root+"/record-payment?advanced=1&invoice="+initial.id+(listQuery?"&"+listQuery:"")+(fromList?"&from=list":"")}>{ar?"سداد عدة فواتير أو مبلغ زائد":"Mehrere Rechnungen oder Überzahlung"}</Link></details>
+    <NativeActionGroup className={css.formAction} aria-busy={busy}><NativeButton type="submit" variant="primary" busy={busy} busyLabel={ar?"جاري التسجيل…":"Wird gespeichert…"} disabled={reloadNeeded}>{ar?"تأكيد السداد":"Zahlung bestätigen"}</NativeButton></NativeActionGroup>
+    <details className={css.disclosure}><summary>{ar?"خيارات أخرى":"Weitere Optionen"}</summary><Link ref={alternate} className="plain-button" href={advancedHref} aria-disabled={busy||undefined} onNavigate={event=>{if(onExit(advancedHref,alternate.current))event.preventDefault();}}>{ar?"سداد عدة فواتير أو مبلغ زائد":"Mehrere Rechnungen oder Überzahlung"}</Link></details>
   </form>;
 }
 
-function PaymentForm({locale,options,initial}:{locale:Locale;options:Options;initial?:InvoiceCandidate}){
+function PaymentForm({locale,options,initial,onPending,onDirty}:{locale:Locale;options:Options;initial?:InvoiceCandidate;onPending:(value:boolean)=>void;onDirty:(value:boolean)=>void}){
   const text=receiptCopy[locale],ar=locale==="ar",{persona}=useAccountScope(),command=useSchoolCommand(persona);
   const {currency}=options,amountText=(n:number)=>financeAmount(n,currency).split(" ")[0];
-  const [method,setMethod]=useState<"bank"|"cash">(options.cashEnabled?"cash":"bank"),[date,setDate]=useState(options.schoolDate);
-  const [reference,setReference]=useState(""),[amount,setAmount]=useState(initial&&initial.balanceMinor>0?amountText(initial.balanceMinor):""),[verified,setVerified]=useState(false);
+  const initialMethod=options.cashEnabled?"cash":"bank",initialAmount=initial&&initial.balanceMinor>0?amountText(initial.balanceMinor):"";
+  const [method,setMethod]=useState<"bank"|"cash">(initialMethod),[date,setDate]=useState(options.schoolDate);
+  const [reference,setReference]=useState(""),[amount,setAmount]=useState(initialAmount),[verified,setVerified]=useState(false);
   const [cashReference,setCashReference]=useState("");
   // Suggested amounts may follow the selected invoices until the operator enters actual cash received.
   const [amountEdited,setAmountEdited]=useState(false);
@@ -101,6 +149,9 @@ function PaymentForm({locale,options,initial}:{locale:Locale;options:Options;ini
   const [payerAnchor,setPayerAnchor]=useState<string>();
   const [picker,setPicker]=useState(false),[preview,setPreview]=useState<ReturnType<typeof recordReceiptInput.parse>>();
   const [receipt,setReceipt]=useState<ReturnType<typeof receiptMutation.parse>>(),[busy,setBusy]=useState(false),[error,setError]=useState("");
+  const initialAllocation=initialAmount?rows.length===1&&rows[0].invoice.id===initial?.id&&rows[0].amount===initialAmount:rows.length===0;
+  const dirty=!receipt&&(Boolean(preview)||amount!==initialAmount||date!==options.schoolDate||method!==initialMethod||reference!==""||verified||!initialAllocation);
+  useEffect(()=>{onDirty(dirty);return ()=>onDirty(false);},[dirty,onDirty]);
   const allocations=rows.map(r=>({invoiceId:r.invoice.id,invoiceRevision:r.invoice.revision,amountMinor:inputAmountMinor(r.amount,currency,r.invoice.balanceMinor)}));
   const assigned=allocations.reduce((sum,line)=>sum+(line.amountMinor??0),0);
   const received=inputAmountMinor(amount,currency,100000000000000);
@@ -109,14 +160,15 @@ function PaymentForm({locale,options,initial}:{locale:Locale;options:Options;ini
     event.preventDefault();
     if(input.success){const ref=method==="cash"?(cashReference||"CASH-"+crypto.randomUUID()):reference;setCashReference(method==="cash"?ref:cashReference);setPreview({...input.data,externalReceiptRef:ref});setPicker(false);setError("");setReceipt(undefined);}
   }
+  const confirming=useRef(false);
   async function confirm(){
-    if(!preview||busy)return;
-    setBusy(true);setError("");
+    if(!preview||confirming.current)return;
+    confirming.current=true;onPending(true);setBusy(true);setError("");
     try{
       setReceipt(await command("/finance/receipts","POST",preview,receiptMutation));
       setPreview(undefined);setReference("");setCashReference("");setPayerAnchor(undefined);setAmount("");setAmountEdited(false);setVerified(false);setRows([]);
     }catch(problem){setError(timetableError(locale,problem));}
-    finally{setBusy(false);}
+    finally{confirming.current=false;onPending(false);setBusy(false);}
   }
   function updateRows(next:typeof rows){
     setRows(next);
@@ -138,7 +190,7 @@ function PaymentForm({locale,options,initial}:{locale:Locale;options:Options;ini
       <div className={css.balance}><small>{ar?"المبلغ المستلم":"Erhaltener Betrag"}</small><strong><bdi dir="ltr">{financeAmount(preview.amountMinor,currency,locale)}</bdi></strong></div>
       {rows.map(r=><p key={r.invoice.id}><bdi>{r.invoice.studentName}</bdi> · <bdi>{r.invoice.invoiceNumber}</bdi> · <bdi>{financeAmount(inputAmountMinor(r.amount,currency,r.invoice.balanceMinor)??0,currency,locale)}</bdi></p>)}
       <p>{text.remainder} · <bdi>{financeAmount(preview.amountMinor-assigned,currency,locale)}</bdi></p>
-      <div className={css.formAction}><button type="button" className="primary-button" disabled={busy} onClick={()=>void confirm()}>{text.confirm}</button><button type="button" className="plain-button" disabled={busy} onClick={()=>setPreview(undefined)}>{text.edit}</button></div>
+      <NativeActionGroup className={css.formAction} aria-busy={busy}><NativeButton variant="primary" busy={busy} busyLabel={ar?"جاري التسجيل…":"Wird gespeichert…"} onClick={()=>void confirm()}>{text.confirm}</NativeButton><NativeButton disabled={busy} onClick={()=>setPreview(undefined)}>{text.edit}</NativeButton></NativeActionGroup>
     </div>:<>
       <form className="auth-form" onSubmit={prepare}>
         <label className={css.amountInput}><span className={css.amountLabel}>{ar?"المبلغ المستلم":"Erhaltener Betrag"} <bdi>{currency}</bdi></span><input value={amount} dir="ltr" inputMode="decimal" maxLength={22} onChange={event=>{setAmountEdited(true);setAmount(event.target.value);}} required/></label>
@@ -161,7 +213,7 @@ function PaymentForm({locale,options,initial}:{locale:Locale;options:Options;ini
         {received!==null&&assigned>received&&<p role="alert">{ar?"المبلغ المخصص للفواتير أكبر من المبلغ المستلم. عدّل مبالغ الفواتير أو صحّح المبلغ المستلم.":"Die Rechnungsbeträge übersteigen den erhaltenen Betrag. Bitte die Zuordnung oder den erhaltenen Betrag korrigieren."}</p>}
         {received!==null&&received>assigned&&<p className={css.secondary}>{text.remainder} · <bdi>{financeAmount(received-assigned,currency,locale)}</bdi></p>}
         <label className={css.checkRow}><input type="checkbox" checked={verified} onChange={event=>setVerified(event.target.checked)}/>{text.verification}</label>
-        <div className={css.formAction}><button type="submit" className="primary-button" disabled={!input.success||date>options.schoolDate}>{text.preview}</button></div>
+        <NativeActionGroup className={css.formAction}><NativeButton type="submit" variant="primary" disabled={!input.success||date>options.schoolDate}>{text.preview}</NativeButton></NativeActionGroup>
       </form>
       {picker&&<InvoicePicker key={payerAnchor??"all"} locale={locale} currency={currency} payerInvoice={payerAnchor} exclude={rows.map(r=>r.invoice.id)} onPick={pick}/>}
     </>}

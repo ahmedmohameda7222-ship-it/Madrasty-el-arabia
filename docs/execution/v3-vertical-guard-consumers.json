@@ -1,0 +1,36 @@
+{
+  "mode": "direct-branch-observations-only",
+  "cases": {
+    "UI-T04-04": {
+      "observed": {
+        "WF-007": "R80/R108 explicit dirty grade bulk and individual across Web adapters; R155 Chromium WA/WD and compiled WI exact browser Back cancel held roster URL and focused score, no root/role or write, and one confirmed return.",
+        "WF-013": "R86/R113 per-date/class draft preservation and authoritative Save on three Web adapters. R147 actual Back/Forward WA/WD and R151 exact WI compiled passed: authorized Home, browser Forward returns exact selected class/date/draft, zero early writes. R154 requires the proven WI compiled path once in Full.",
+        "WF-056": "R117 and R120/R124 compiled edit plus internal and shell Back across all three adapters. Chromium actual unload, WebKit existing cancelable listener observation only.",
+        "AK-010": "R99 bulk and R114/R122 individual exact 320/390, focused draft after cancel and no writes on discard.",
+        "AK-019": "R99 320/390 unsaved row and exact Back restoration under existing offline draft policy.",
+        "WF-042": "R130/R136 verified all WA/WD/WI simple/review drafts, explicit cancel/discard, correct invoice return, no receipt. Native T03-09 R135 RED, R143 exact 320/390 dirty basic GREEN and same-head pending basic/advanced green (separate product architecture). R158 exact reviewed advanced native 390 also retained allocation/authority through actual toolbar and system Back before permitted discard.",
+        "AK-064": "Real native Workspace Gradebook system Back R162 at 390/R168 at 320, Profile R168 at 390/R174 at 320, native Attendance R99 and native actual payment R143/R158. Confirmed no writes on discard in those scoped owners; other inherited editor and role/tab applicability not inferred.",
+        "WU-013": "R196 actual dual-role Profile passed WA/WI/WD: role exit exists while clean, is removed while dirty, actor/value persisted under cancel; after explicit discard, ordinary authorized role resumes exactly once with no Profile write. N14 actual mounted clean-root scroll reset is now exact on WA/WI/WD (R200) and Android 320/390 (R202/R207). N14 exact selected-tab tap from the same authorized Browse detail is verified on all three real Web adapters (R216) and Native 320/390 (R217/R211 XML and PNGs independently verified). Actual alternate-role dirty Profile on Native 320/390 also proves real root action before and after the protected editor, Keep retains focus, and one supported same-account transition after discard (R226/R221). Only separate applicable inherited editor owners remain."
+      },
+      "open": {}
+    },
+    "UI-T04-05": {
+      "observed": {
+        "WF-013": "R102 actual WI and R149 exact WA/WD dual-role Teacher sheet Open preserve the current role while pending, no persona write/early authoritative sheet, then one real Open.",
+        "WF-018": "R63/R71/R74/R118 real protected recording, signed upload, Back/directory/sibling as available, and one authorized recipient playback. R160 and R163 actual WI/WA/WD: internal Profile route blocked while recording or PUT held; read-only gallery allowed within the same mounted authorized thread, then one real delivery.",
+        "WF-020": "R90/R94 real supported discard, R98 actual WI session expiry and R227 actual WA/WD expiry during held signed PUT: sign-in before release and unchanged authorized media history.",
+        "WF-042": "R111/R115 exact simple/advanced held payment on all three adapters, and R88 real Web expired pending receipt.",
+        "AK-025": "R97 actual wide sibling and Back protected while recording/upload, then one authoritative send.",
+        "AK-027": "R100 explicit discard and R125/R235 real expired authority during held signed PUT at 390/320, sign-in capture before release and unchanged authorized media history.",
+        "AK-049": "R64/R68 real basic and advanced pending payment both emulator widths with one authoritative completion.",
+        "WU-003": "R159 actual WD/WA/WI language-only sheet stays in same Calendar day/draft while exact held PUT awaits, then one real Arabic-labeled result and authorized Back. Not an account, persona or route-changing settings exit.",
+        "WF-007": "R134 actual desktop held authorized bulk Save passed, both available exits blocked, untouched authority until one zero saved and second pupil ungraded. R139 actual WA and R144 compiled WI also pass bulk pending. R145 WD and R148 actual WA/compiled WI verified separate individual-feedback PATCH protects both supported exits and writes only the intended pupil once; unchanged other pupil and score.",
+        "WF-061": "R131/R137 real weekday modal Escape/Close/Cancel/Save protected 3 Web adapters. R153/R159 actual nonmodal date-exception PUT on WA/WD/WI blocked Back and exactly one authority change, retained locale and Arabic completion. All other authored modal mutations use the same execute(dialog=true), pending and modal-dismiss guards. No repeat merely to prove this shared guard; their own API/confirmation outcomes stay distinct.",
+        "WF-056": "R132 WD, R137 WA and R141 compiled trusted WI held live Profile PATCH all kept the stage and shell after Back; one authorized exact write and allowed exit after release. Real native own-Profile held PATCH also verified at both 320/390 (R208/R203), same editor and authenticated authority with one legal terminal save. The same mounted own-Profile presentation owns the pending guard; alternate-account actions and authority interruption remain independently assessed, not inferred from guardian data.",
+        "AK-064": "R247 actual contact modal opens and closes in the same authenticated native thread during live recording and genuinely held signed PUT at both 320/390; same staged audio and authority with no early attachment, one normal delivery. R254 compact correction also passes exact 320dp localized title line count; native expiry, held payment, Profile and Calendar are separately mapped.",
+        "WU-013": "R102 WI / R149 WA+WD actual dual-role Teacher held Open verifies real role action rejected and permitted context retained. R111/R115 held payment, R132/R137/R141 held Profile, and R160/R163 actual voice internal Profile/gallery apply their actual same-scope shell actions. Unsupported role control inside a Task is not force-invoked."
+      },
+      "open": {}
+    }
+  }
+}

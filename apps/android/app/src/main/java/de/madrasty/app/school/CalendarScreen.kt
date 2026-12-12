@@ -1,11 +1,18 @@
 package de.madrasty.app.school
 
+import de.madrasty.app.ui.SchoolInputShape
+import de.madrasty.app.ui.SchoolButton
+import de.madrasty.app.ui.SchoolButtonVariant
+import de.madrasty.app.ui.SkeletonShape
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.ui.PolishDetailHeader
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -111,13 +118,13 @@ fun CalendarScreen(model: IdentityViewModel, close: () -> Unit) {
         Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        TextButton(onClick = close) { Text(stringResource(R.string.back)) }
-        Text(stringResource(R.string.school_calendar), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-        AsyncSurface(state) { calendar ->
+        PolishDetailHeader(R.string.school_calendar,close)
+        AsyncSurface(state,SkeletonShape.Calendar) { calendar ->
+            ActiveTask()
             SettingsForm(calendar.settings, command = { model.schoolCommand(requests, "/school/settings", "PATCH", it) })
             HorizontalDivider()
             Text(stringResource(R.string.school_years), style = MaterialTheme.typography.titleLarge)
-            TextButton(onClick = { selected = null }) { Text(stringResource(R.string.school_new_year)) }
+            TextButton(onClick = { selected = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.school_new_year)) }
             calendar.years.forEach { year ->
                 TextButton(onClick = { selected = year.id }) {
                     Text("${formatSchoolDate(year.start, locale)} – ${formatSchoolDate(year.end, locale)}")
@@ -154,7 +161,7 @@ private fun SettingsForm(initial: JSONObject?, command: suspend (JSONObject) -> 
     Field(R.string.school_timezone, timezone) { timezone = it }
     Field(R.string.school_currency, currency) { currency = it.uppercase(Locale.ROOT).take(3) }
     OutlinedTextField(due, { due = it.filter(Char::isDigit).take(2) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
-        label = { Text(stringResource(R.string.school_due)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+        label = { Text(stringResource(R.string.school_due)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = SchoolInputShape())
     Submit(enabled = arabic.isNotBlank() && german.isNotBlank() && timezone.isNotBlank() &&
         currency.length == 3 && (due.toIntOrNull() ?: 0) in 1..31) {
         val input = JSONObject().put("nameAr", arabic.trim()).put("nameDe", german.trim()).put("timezone", timezone.trim())
@@ -268,7 +275,7 @@ private fun validDate(value: String) = value.length == 10 && runCatching { Local
 
 @Composable
 internal fun Field(label: Int, value: String, editable: Boolean = true, edit: (String) -> Unit) {
-    OutlinedTextField(value, edit, Modifier.fillMaxWidth(), label = { Text(stringResource(label)) },
+    OutlinedTextField(value, edit, Modifier.fillMaxWidth(), label = { Text(stringResource(label)) }, shape = SchoolInputShape(),
         singleLine = true, enabled = editable)
 }
 
@@ -277,7 +284,9 @@ internal fun Submit(enabled: Boolean, label: Int = R.string.school_save, success
     val scope = rememberCoroutineScope()
     var pending by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<Int?>(null) }
-    Button(enabled = enabled && !pending, modifier=modifier, onClick = { scope.launch {
+    SchoolButton(label=stringResource(label),enabled=enabled,modifier=modifier,variant=SchoolButtonVariant.Primary,
+        busy=pending,reserveBusy=true,onClick={ scope.launch {
+        if(pending)return@launch
         pending = true
         status = null
         try { action(); status = success }
@@ -285,8 +294,6 @@ internal fun Submit(enabled: Boolean, label: Int = R.string.school_save, success
         catch (error: HttpFailure) { status = if (error.status == 409) R.string.conflict else R.string.generic_error }
         catch (_: Exception) { status = R.string.generic_error }
         finally { pending = false }
-    } }) {
-        Text(stringResource(if (pending) R.string.pending else label))
-    }
+    } })
     status?.let { Text(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
 }

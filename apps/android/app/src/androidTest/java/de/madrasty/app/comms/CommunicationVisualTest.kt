@@ -115,6 +115,56 @@ class CommunicationVisualTest {
         compose.runOnIdle{assertTrue(selected=="qa-1")}
         compose.onNodeWithText(de.madrasty.app.ui.isolate("QA Person 100"),substring=false).assertDoesNotExist()
     }
+    @Test fun nativeArchivedInboxRowKeepsLocalizedStatusAndExplicitRestore(){
+        val locale=mutableStateOf("de")
+        val archived=JSONObject().put("id","qa-archived").put("contactName","QA Archived")
+            .put("latestPreview","QA synthetic archived message").put("pinned",true).put("muted",true)
+            .put("archived",true).put("unread",2)
+        val active=JSONObject().put("id","qa-active").put("contactName","QA Active").put("archived",false)
+        val writes=mutableListOf<Triple<String,String,Boolean>>()
+        val opens=mutableListOf<String>()
+        compose.setContent {
+            InterfaceLanguageProvider(locale.value,{}) {
+                SchoolTheme(darkMode=false){
+                    ThreadRows(listOf(archived,active),rememberLazyListState(),Modifier.fillMaxSize(),
+                        actions={row,field,next->writes.add(Triple(row.getString("id"),field,next))}){opens.add(it)}
+                }
+            }
+        }
+        val directions=listOf(
+            listOf("de","Angeheftet","Stumm","Für dich archiviert","Chat-Aktionen","Nicht mehr anheften",
+                "Stummschaltung aufheben","In Unterhaltungen zurückholen"),
+            listOf("ar","مثبتة","مكتومة","مؤرشفة عندك","خيارات المحادثة","إلغاء التثبيت","إلغاء الكتم","إرجاع للمحادثات"),
+        )
+        for(labels in directions){
+            compose.runOnIdle{locale.value=labels[0]}
+            val title=de.madrasty.app.ui.isolate("QA Archived")
+            compose.onNode(hasClickAction() and hasText(title,substring=false))
+                .assertIsDisplayed().assertHeightIsAtLeast(80.dp)
+            val bounds=labels.subList(1,4).map{label->
+                compose.onNodeWithContentDescription(label,useUnmergedTree=true)
+                    .assertIsDisplayed().assertWidthIsEqualTo(16.dp).assertHeightIsEqualTo(16.dp)
+                    .getUnclippedBoundsInRoot()
+            }.sortedBy{it.left.value}
+            for((a,b) in bounds.zipWithNext()){
+                assertTrue(kotlin.math.abs((b.left-a.right).value-4f)<1f)
+            }
+            assertTrue((bounds.last().right-bounds.first().left).value<=60f)
+            val menuButtons=compose.onAllNodes(hasContentDescription(labels[4]) and hasClickAction())
+            menuButtons.assertCountEquals(2)
+            menuButtons.onFirst().assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
+            for(action in labels.subList(5,8))compose.onNodeWithText(action,substring=false).assertIsDisplayed()
+            compose.runOnIdle{assertTrue(writes.isEmpty()&&opens.isEmpty())}
+            if(labels[0]=="de"){
+                // Close via the normal platform action, not selection.
+                androidx.test.espresso.Espresso.pressBack()
+                compose.onNodeWithText(labels[7],substring=false).assertDoesNotExist()
+            }else{
+                compose.onNodeWithText(labels[7],substring=false).performClick()
+                compose.runOnIdle{assertTrue(writes==listOf(Triple("qa-archived","archived",false))&&opens.isEmpty())}
+            }
+        }
+    }
     @Test fun nativeInboxSwipeRevealsActionsWithoutMutatingUntilChosen(){
         val row=JSONObject().put("id","qa-swipe").put("contactName","QA Swipe").put("latestPreview","QA Preview")
         var selected=""
@@ -212,13 +262,18 @@ class CommunicationVisualTest {
             }
             compose.onNodeWithText("👍 1").assertIsDisplayed()
             compose.onNodeWithText("Antworten").assertDoesNotExist()
-            compose.onNodeWithText(body,substring=true).performTouchInput{longClick()}
-            compose.onNodeWithText("Antworten").assertIsDisplayed()
             val clipboard=app.getSystemService(ClipboardManager::class.java)
             withWindowDiagnostics("clipboard before copy") {
+                // Material's menu has its own focusable popup window. Prove a
+                // clean clipboard on the Activity before opening that window.
                 compose.waitUntil(timeoutMillis=10_000){compose.runOnIdle{hostView.hasWindowFocus()}}
-                compose.runOnIdle { clipboard.clearPrimaryClip() }
+                compose.runOnIdle {
+                    clipboard.clearPrimaryClip()
+                    assertTrue("Clipboard must be empty before opening message actions", !clipboard.hasPrimaryClip())
+                }
             }
+            compose.onNodeWithText(body,substring=true).performTouchInput{longClick()}
+            compose.onNodeWithText("Antworten").assertIsDisplayed()
             compose.onNodeWithText("Text kopieren").performClick()
             // Android restricts clipboard reads to the focused application.
             // Verify the UI action completed and read on the main thread only
@@ -235,6 +290,122 @@ class CommunicationVisualTest {
             }
         }finally{instrumentation.runOnMainSync{store.clear()}}
     }
+    @Test fun nativeInboxAndMessageHoldCancelOnInterruptedIntent() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val app = instrumentation.targetContext.applicationContext as Application
+        val store = ViewModelStore()
+        lateinit var model: IdentityViewModel
+        instrumentation.runOnMainSync {
+            model = ViewModelProvider(store, ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        val title = "QA Inbox Interaction"
+        val body = "QA message with actions and sufficient width"
+        val row = JSONObject().put("id", "qa-thread").put("contactName", title).put("latestPreview", body.take(12))
+        val thread = JSONObject().put("id", "qa-thread").put("canReply", true)
+        val message = JSONObject().put("id", "qa-msg").put("own", true).put("body", body)
+            .put("source", "human").put("createdAt", "2026-01-01T10:00:00Z").put("replyable", true)
+            .put("attachments", JSONArray()).put("reactions", JSONArray())
+        val locale = mutableStateOf("de")
+        var changes = 0
+        var holdMillis = 0L
+        var density = 0f
+        var inboxOpener = ""
+        var inboxActions = emptyList<String>()
+        var messageActions = emptyList<String>()
+        try {
+            compose.setContent {
+                InterfaceLanguageProvider(locale.value, {}) {
+                    SchoolTheme(darkMode = false) {
+                        val timeout = androidx.compose.ui.platform.LocalViewConfiguration.current.longPressTimeoutMillis
+                        val scale = androidx.compose.ui.platform.LocalDensity.current.density
+                        val opener = stringResource(R.string.chat_actions)
+                        val inbox = listOf(stringResource(R.string.chat_pin), stringResource(R.string.chat_mute), stringResource(R.string.chat_archive))
+                        val bubble = listOf(stringResource(R.string.chat_reply), stringResource(R.string.chat_copy_text),
+                            stringResource(R.string.chat_reactions), stringResource(R.string.chat_report_message))
+                        SideEffect {
+                            holdMillis = timeout
+                            density = scale
+                            inboxOpener = opener
+                            inboxActions = inbox
+                            messageActions = bubble
+                        }
+                        Surface {
+                            Column(Modifier.fillMaxSize().padding(12.dp)) {
+                                ThreadRows(listOf(row), rememberLazyListState(), Modifier.height(180.dp),
+                                    actions = { _, _, _ -> changes++ }) { changes++ }
+                                ChatMessageItem(model, thread, message, false, { changes++ }, {}, {}, {})
+                                Spacer(Modifier.weight(1f).fillMaxWidth().testTag("qa-hold-outside"))
+                            }
+                        }
+                    }
+                }
+            }
+
+            val appPopup = hasAnyAncestor(isPopup()) and hasClickAction()
+            fun actions(labels: List<String>, visible: Boolean) {
+                for (label in labels) {
+                    val matches = compose.onAllNodes(appPopup and hasText(label, substring = false))
+                    matches.assertCountEquals(if (visible) 1 else 0)
+                    if (visible) matches.onFirst().assertIsDisplayed().assertIsEnabled()
+                }
+                compose.onAllNodes(isPopup()).assertCountEquals(if (visible) 1 else 0)
+                compose.runOnIdle { assertTrue("No action is selected during gesture or dismissal", changes == 0) }
+            }
+            fun dismiss(labels: List<String>) {
+                compose.onNodeWithTag("qa-hold-outside").assertIsDisplayed().performTouchInput { click() }
+                actions(labels, false)
+            }
+            fun checkOwner(owner: SemanticsNodeInteraction, explicit: SemanticsNodeInteraction, labels: List<String>) {
+                owner.assertIsDisplayed()
+                explicit.assertIsDisplayed().assert(hasClickAction())
+                actions(labels, false)
+                val movement = androidx.compose.ui.geometry.Offset(12f * density, 0f)
+                for (kind in listOf("move", "second", "cancel")) {
+                    owner.performTouchInput {
+                        down(0, center)
+                        advanceEventTime(30)
+                        when (kind) {
+                            "move" -> moveTo(0, center + movement)
+                            "second" -> down(1, center - movement)
+                            "cancel" -> cancel()
+                        }
+                    }
+                    android.os.SystemClock.sleep(holdMillis + 80)
+                    actions(labels, false)
+                    if (kind != "cancel") owner.performTouchInput {
+                        if (kind == "second") up(1)
+                        up(0)
+                    }
+                    actions(labels, false)
+                }
+                owner.performTouchInput { longClick(durationMillis = holdMillis + 80) }
+                actions(labels, true)
+                dismiss(labels)
+                explicit.performTouchInput { click() }
+                actions(labels, true)
+                dismiss(labels)
+            }
+            for (tag in listOf("de", "ar")) {
+                compose.runOnIdle { locale.value = tag }
+                compose.waitForIdle()
+                assertTrue("Actual platform hold configuration expected", holdMillis in 200L..2000L && density > 0f)
+                val rowTitle = de.madrasty.app.ui.isolate(title)
+                checkOwner(
+                    compose.onNode(hasText(rowTitle, substring = false) and hasClickAction()),
+                    compose.onNode(hasContentDescription(inboxOpener) and hasClickAction() and !hasText(rowTitle, substring = false)),
+                    inboxActions,
+                )
+                checkOwner(
+                    compose.onNodeWithText(body, substring = true),
+                    compose.onNodeWithTag("chat-message-timestamp-actions"),
+                    messageActions,
+                )
+            }
+        } finally {
+            instrumentation.runOnMainSync { store.clear() }
+        }
+    }
+
     @Test fun nativeAttachmentActionsUseCompactMaterialMenu(){
         val instrumentation=InstrumentationRegistry.getInstrumentation()
         val app=instrumentation.targetContext.applicationContext as Application

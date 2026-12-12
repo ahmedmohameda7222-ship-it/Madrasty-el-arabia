@@ -7,17 +7,16 @@ import { schoolFixtures } from "../fixtures/school";
 import { fixtureApi } from "../support/api";
 import { localOrigin, performanceProduction } from "../support/target";
 
-test.use({
-  userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
-  viewport: { width: 390, height: 844 },
-  hasTouch: true,
-  reducedMotion: "reduce",
-  colorScheme: "light",
-});
+import {editorBrowserOptions,editorPlatform} from "../support/editor-platform";
+
+test.use({...editorBrowserOptions,...(process.env.QA_V3_GRADE_BUSY_COMPILED==="1"?{serviceWorkers:"block" as const}:{})});
 
 test("Teacher can open a homework roster and save zero without grading the second pupil", async ({ page, context, browserName }) => {
   test.setTimeout(120_000);
   const school = schoolFixtures();
+  const holdGrade=process.env.QA_V3_GRADE_PENDING_BACK==="1";
+  let releaseGrade=()=>{};
+  let gradeWrites=0;
   try {
     await school.seed();
     const { offering, ids } = await setUpCalendar(school, await school.bearer("admin", "admin"));
@@ -28,18 +27,21 @@ test("Teacher can open a homework roster and save zero without grading the secon
       body: { offeringId: offering.offeringId, title, instructions: "QA mobile grading", lessonId: null, issuedOn: clock.day, dueOn: clock.homeworkDue },
     })).payload.data;
     await context.addCookies([
-      { name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" },
-      { name: "madrasty-csrf", value: randomUUID().replaceAll("-", "") + randomUUID().replaceAll("-", ""), url: localOrigin, sameSite: "Lax" },
+      { name: performanceProduction?"__Host-madrasty-session":"madrasty-session", value: token, url: localOrigin, httpOnly: true, secure:performanceProduction, sameSite: "Lax" },
+      { name: performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf", value: randomUUID().replaceAll("-", "") + randomUUID().replaceAll("-", ""), url: localOrigin, secure:performanceProduction, sameSite: "Lax" },
     ]);
     await page.goto("/de/school/more/grading");
     await expect(page.getByRole("button", { name: new RegExp(title) })).toBeVisible({ timeout: 25_000 });
     await page.getByRole("button", { name: new RegExp(title) }).click();
     const scores = page.getByRole("textbox", { name: /Punkte von 20/ });
     await expect(scores).toHaveCount(2, { timeout: 25_000 });
+    if(editorPlatform)await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",editorPlatform);
     const pupilRow=page.locator(".teacher-gradebook-entry").filter({hasText:"MA-000001"});
     const name=await pupilRow.locator(".teacher-gradebook-pupil").boundingBox();
     const rowBounds=await pupilRow.boundingBox();
-    expect(name!.width,"long pupil name has the full row").toBeGreaterThanOrEqual(rowBounds!.width-1);
+    // Mobile's full-width pupil identity is not the desktop split row contract.
+    if(editorPlatform!=="web")expect(name!.width,"long pupil name has the full row").toBeGreaterThanOrEqual(rowBounds!.width-1);
+    else expect(name!.width,"desktop pupil identity remains visible in its row").toBeGreaterThan(0);
     const scoreEnds=await scores.evaluateAll(nodes=>nodes.map(node=>Math.round(node.getBoundingClientRect().right)));
     expect(new Set(scoreEnds).size,"score fields share a trailing rail").toBe(1);
     const stage = process.env.POLISH_CAPTURE_STAGE;
@@ -50,6 +52,155 @@ test("Teacher can open a homework roster and save zero without grading the secon
     }
     const first = page.locator("li").filter({ hasText: "MA-000001" }).getByRole("textbox", { name: /Punkte von 20/ });
     expect((await first.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    if(process.env.QA_V3_GRADE_DIRTY_HISTORY==="1"){
+      const rosterPath=`/academics/homework/${work.id}/grades`;
+      const read=async()=> (await fixtureApi(school,rosterPath,{token,persona:"teacher"})).payload.data;
+      const before=await read();
+      const entryUrl=page.url();
+      expect(new URL(entryUrl).searchParams.get("work")).toBe(work.id);
+      let writes=0;
+      page.on("request",request=>{
+        if(request.method()!=="GET"&&new URL(request.url()).pathname.startsWith("/api/v1"+rosterPath))writes++;
+      });
+      await first.fill("7");
+      await expect(page.locator(".school-shell")).toHaveAttribute("data-screen-mode","task");
+      await expect(page.locator(".school-nav")).toBeHidden();
+      await expect(page.getByRole("button",{name:"Profil",exact:true})).toHaveCount(0);
+      const prompt=page.waitForEvent("dialog",{timeout:10_000}).then(async dialog=>{
+        const details={type:dialog.type(),message:dialog.message()};
+        await dialog.dismiss();
+        return details;
+      });
+      await page.evaluate(()=>window.setTimeout(()=>window.history.back(),0));
+      expect(await prompt).toEqual({type:"confirm",message:"Nicht gespeicherte Änderungen verwerfen?"});
+      await expect(page).toHaveURL(entryUrl);
+      await expect(first).toHaveValue("7");
+      await expect(first).toBeFocused();
+      expect(await read()).toEqual(before);
+      mkdirSync("qa-artifacts/ui-after",{recursive:true});
+      await page.screenshot({path:`qa-artifacts/ui-after/grade-dirty-history-${editorPlatform}.png`,animations:"disabled"});
+      const discard=page.waitForEvent("dialog",{timeout:10_000}).then(async dialog=>{
+        const type=dialog.type();await dialog.accept();return type;
+      });
+      await page.getByRole("button",{name:"Zurück zur Übersicht",exact:true}).click();
+      expect(await discard).toBe("confirm");
+      await expect(page.getByRole("button",{name:new RegExp(title)})).toBeVisible();
+      await expect(page).toHaveURL(url=>!url.searchParams.has("work"));
+      expect(await read()).toEqual(before);
+      expect(writes).toBe(0);
+      return;
+    }
+    if(process.env.QA_V3_GRADE_PENDING_INDIVIDUAL==="1"){
+      const rosterPath=`/academics/homework/${work.id}/grades`;
+      const read=async()=> (await fixtureApi(school,rosterPath,{token,persona:"teacher"})).payload.data;
+      const before=await read();
+      const requestPath="/api/v1"+rosterPath+"/"+ids.ahmed;
+      const hold=new Promise<void>(resolve=>{releaseGrade=resolve;});
+      let observeIndividual=()=>{};
+      const intercepted=new Promise<void>(resolve=>{observeIndividual=resolve;});
+      await context.route(localOrigin+requestPath,async route=>{
+        if(route.request().method()==="PATCH"){gradeWrites++;observeIndividual();await hold;}
+        await route.continue();
+      });
+      const opened=page.url();
+      const staged="Synthetic feedback while the authorized write waits";
+      // The title rail is only the row's heading, not the action/form owner.
+      const individual=page.locator(".teacher-gradebook ul.group-list > li").filter({hasText:"MA-000001"});
+      const back=page.getByRole("button",{name:"Zurück zur Übersicht",exact:true});
+      await individual.getByRole("button",{name:"Einzelbewertung",exact:true}).click({timeout:25_000});
+      const feedback=individual.getByRole("textbox",{name:"Rückmeldung",exact:true});
+      await feedback.fill(staged);
+      const started=page.waitForRequest(request=>new URL(request.url()).pathname===requestPath&&request.method()==="PATCH");
+      await individual.getByRole("button",{name:"Speichern",exact:true}).click();
+      await started;
+      await intercepted;
+      expect(gradeWrites).toBe(1);
+      await expect(individual.getByRole("button",{name:"Abbrechen",exact:true})).toBeDisabled();
+      await back.click();
+      await expect(page).toHaveURL(opened);
+      await page.getByRole("link",{name:"Aufgabe ansehen",exact:true}).click();
+      await expect(page).toHaveURL(opened);
+      await expect(feedback).toHaveValue(staged);
+      expect(await read()).toEqual(before);
+      expect(gradeWrites).toBe(1);
+      mkdirSync("qa-artifacts/ui-after",{recursive:true});
+      await page.screenshot({path:`qa-artifacts/ui-after/grade-individual-save-held-${editorPlatform==="web"?"desktop":editorPlatform}.png`,animations:"disabled"});
+      const completed=page.waitForResponse(response=>new URL(response.url()).pathname===requestPath&&response.request().method()==="PATCH");
+      releaseGrade();
+      expect((await completed).ok()).toBe(true);
+      await expect(feedback).toHaveCount(0);
+      await expect(individual.getByText(staged,{exact:true})).toBeVisible();
+      const after=await read();
+      expect(after.find((row:{studentId:string})=>row.studentId===ids.ahmed)).toMatchObject({feedback:staged,score:null});
+      expect(after.find((row:{studentId:string})=>row.studentId===ids.omar)).toEqual(before.find((row:{studentId:string})=>row.studentId===ids.omar));
+      await back.click();
+      await expect(page.getByRole("button",{name:new RegExp(title)})).toBeVisible();
+      expect(gradeWrites).toBe(1);
+      return;
+    }
+    if(process.env.QA_V3_GRADE_DIRTY_BACK==="1"){
+      const rosterUrl=page.url();
+      const back=page.getByRole("button",{name:"Zurück zur Übersicht",exact:true});
+      const gradePath=`/api/v1/academics/homework/${work.id}/grades`;
+      let writes=0;
+      page.on("request",request=>{
+        const path=new URL(request.url()).pathname;
+        if(request.method()!=="GET"&&path.startsWith(gradePath))writes++;
+      });
+      await first.fill("7");
+      for(const keep of [true,false]){
+        await back.focus();
+        const pending=page.waitForEvent("dialog",{timeout:10_000});
+        const press=back.click();
+        const dialog=await pending;
+        expect(dialog.type()).toBe("confirm");
+        expect(dialog.message()).toBe("Nicht gespeicherte Änderungen verwerfen?");
+        if(keep)await dialog.dismiss();else await dialog.accept();
+        await press;
+        if(keep){
+          await expect(page).toHaveURL(rosterUrl);
+          await expect(first).toHaveValue("7");
+          await expect(back).toBeFocused();
+          mkdirSync("qa-artifacts/ui-after",{recursive:true});
+          await page.screenshot({path:`qa-artifacts/ui-after/grade-dirty-${browserName}-kept.png`});
+        }
+      }
+      const reopen=page.getByRole("button",{name:new RegExp(title)});
+      await expect(reopen).toBeVisible();
+      expect(writes).toBe(0);
+      const unchanged=(await fixtureApi(school,`/academics/homework/${work.id}/grades`,{token})).payload.data;
+      expect(unchanged.find((row:{studentId:string})=>row.studentId===ids.ahmed)?.score).toBeNull();
+      expect(unchanged.find((row:{studentId:string})=>row.studentId===ids.omar)?.score).toBeNull();
+      await reopen.click();
+      await expect(first).toHaveValue("");
+      if(process.env.QA_V3_INDIVIDUAL_DIRTY==="1"){
+        const roster=page.locator(".teacher-gradebook ul.group-list > li").filter({hasText:"MA-000001"});
+        const feedback="Keep this synthetic individual feedback";
+        await roster.getByRole("button",{name:"Einzelbewertung",exact:true}).click();
+        const editable=roster.getByRole("textbox",{name:"Rückmeldung",exact:true});
+        await editable.fill(feedback);
+        for(const keep of [true,false]){
+          const pending=page.waitForEvent("dialog");
+          const press=back.click();
+          const confirm=await pending;
+          expect(confirm.message()).toBe("Nicht gespeicherte Änderungen verwerfen?");
+          if(keep)await confirm.dismiss();else await confirm.accept();
+          await press;
+          if(keep){
+            await expect(page).toHaveURL(rosterUrl);
+            await expect(editable).toHaveValue(feedback);
+            await expect(back).toBeFocused();
+          }
+        }
+        await expect(reopen).toBeVisible();
+        const result=(await fixtureApi(school,`/academics/homework/${work.id}/grades`,{token})).payload.data;
+        expect(result.find((row:{studentId:string})=>row.studentId===ids.ahmed)?.feedback).toBeNull();
+        expect(writes).toBe(0);
+        await reopen.click();
+        await expect(first).toHaveValue("");
+        await expect(editable).toHaveCount(0);
+      }
+    }
     await first.fill("0");
     const save = page.getByRole("button", { name: /Ausgewählte Punkte speichern.*1/ });
     await expect(save).toBeEnabled();
@@ -60,9 +211,52 @@ test("Teacher can open a homework roster and save zero without grading the secon
       await save.scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${directory}/grading-save-ready-${stage}.png`, animations: "disabled" });
     }
-    await save.click();
+    const rosterPath=`/academics/homework/${work.id}/grades`;
+    if(holdGrade){
+      const read=async()=> (await fixtureApi(school,rosterPath,{token,persona:"teacher"})).payload.data;
+      const before=await read();
+      const requestPath="/api/v1"+rosterPath+"/bulk";
+      const hold=new Promise<void>(resolve=>{releaseGrade=resolve;});
+      let observeRealGrade=()=>{};
+      const intercepted=new Promise<void>(resolve=>{observeRealGrade=resolve;});
+      await context.route(localOrigin+requestPath,async route=>{
+        if(route.request().method()==="POST"){gradeWrites++;observeRealGrade();await hold;}
+        await route.continue();
+      });
+      const opened=page.url();
+      const started=page.waitForRequest(request=>new URL(request.url()).pathname===requestPath&&request.method()==="POST");
+      await save.click();
+      await started;
+      await intercepted;
+      expect(gradeWrites).toBe(1);
+      const pendingAtFirstClick=await save.isDisabled();
+      await page.evaluate(()=>Reflect.set(window,"__qaExpectedGradeDocument",true));
+      await page.getByRole("button",{name:"Zurück zur Übersicht",exact:true}).click();
+      try{
+        await expect(page).toHaveURL(opened);
+        await page.getByRole("link",{name:"Aufgabe ansehen",exact:true}).click();
+        await expect(page).toHaveURL(opened);
+        await expect(first).toHaveValue("0");
+        expect(await page.evaluate(()=>Reflect.get(window,"__qaExpectedGradeDocument"))).toBe(true);
+      }catch(error){
+        console.error("GRADE_BUSY_EXIT",{
+          initialSaveAlreadyDisabled:pendingAtFirstClick,
+          stayedOnOriginalRoute:page.url()===opened,
+          sameDocument:await page.evaluate(()=>Reflect.get(window,"__qaExpectedGradeDocument")===true).catch(()=>false),
+          interceptedWrites:gradeWrites,
+        });
+        throw error;
+      }
+      expect(await read()).toEqual(before);
+      expect(gradeWrites).toBe(1);
+      mkdirSync("qa-artifacts/ui-after",{recursive:true});
+      await page.screenshot({path:`qa-artifacts/ui-after/grade-save-held-${editorPlatform==="web"?"desktop":editorPlatform}.png`,animations:"disabled"});
+      const completed=page.waitForResponse(response=>new URL(response.url()).pathname===requestPath&&response.request().method()==="POST");
+      releaseGrade();
+      expect((await completed).ok()).toBe(true);
+    }else await save.click();
     await expect(page.getByRole("status").filter({ hasText: "Bewertung gespeichert." })).toBeVisible({ timeout: 20_000 });
-    const roster = (await fixtureApi(school, `/academics/homework/${work.id}/grades`, { token })).payload.data;
+    const roster = (await fixtureApi(school,rosterPath,{token})).payload.data;
     expect(roster.find((row: { studentId: string }) => row.studentId === ids.ahmed)?.score).toBe(0);
     expect(roster.find((row: { studentId: string }) => row.studentId === ids.omar)?.score).toBeNull();
     if (stage === "before" || stage === "after") {
@@ -71,7 +265,9 @@ test("Teacher can open a homework roster and save zero without grading the secon
     }
     await page.getByRole("button", { name: "Zurück zur Übersicht" }).click();
     await expect(page.getByRole("button", { name: new RegExp(title) })).toBeVisible();
+    if(holdGrade)expect(gradeWrites).toBe(1);
   } finally {
+    releaseGrade();
     await school.close();
   }
 });
@@ -114,37 +310,119 @@ test("Teacher iPhone homework and grading show one operable class picker", async
   }
 });
 
-test("Teacher offering selectors show the selected context at 320px", async ({ context }) => {
+test("Teacher offering selectors show the selected context at 320px", async ({ browser,context }) => {
   test.setTimeout(120_000);
   const school = schoolFixtures();
   try {
     await school.seed();
-    await setUpCalendar(school, await school.bearer("admin", "admin"));
+    const admin=await school.bearer("admin","admin");
+    const {apple,berry,offering,ids,command}=await setUpCalendar(school,admin);
+    const staff=(await fixtureApi(school,"/school/staff",{token:admin,persona:"admin"})).payload.data as {id:string;accountId:string}[];
+    const teacher=staff.find(member=>member.accountId===ids.teacher);
+    const foreignTeacher=staff.find(member=>member.accountId===ids["teacher-other"]);
+    expect(teacher).toBeDefined();
+    expect(foreignTeacher).toBeDefined();
+    const subjects=(await fixtureApi(school,"/school/subjects",{token:admin,persona:"admin"})).payload.data as {id:string;code:string;archived?:boolean}[];
+    const alternateSubject=subjects.find(subject=>subject.code!=="FIQH"&&!subject.archived);
+    expect(alternateSubject).toBeDefined();
+    const capabilities=["academics.plan","academics.log","academics.grade","academics.publish"];
+    const assign=(classId:string,staffId:string,key:string)=>command(`/school/classes/${classId}/assignments`,key,{
+      staffId,kind:"subject",subjectId:alternateSubject!.id,from:clock.startsOn,untilExclusive:clock.endsExclusive,capabilities,
+    });
+    const allowed=await assign(apple.id,teacher!.id,"scope-allowed");
+    const denied=await assign(berry.id,foreignTeacher!.id,"scope-denied");
+    expect(typeof offering.offeringId).toBe("string");
+    expect(typeof allowed.offeringId).toBe("string");
+    expect(typeof denied.offeringId).toBe("string");
     const token = await school.bearer("teacher", "teacher");
-    await context.addCookies([
-      { name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" },
-    ]);
-
-    for (const [route, label] of [["academics", "Fach, Klasse und Schuljahr"], ["curriculum", "Klasse und Schuljahr"]]) {
-      const page = await context.newPage();
-      await page.setViewportSize({ width: 320, height: 700 });
-      try {
-        await page.goto(`/de/school/more/${route}`);
-        const select = page.getByRole("combobox", { name: label, exact: true });
-        await expect(select).toBeVisible({ timeout: 25_000 });
-        const selected = await select.evaluate(element => (element as HTMLSelectElement).selectedOptions[0].textContent);
-        const fullValue = select.locator("xpath=following-sibling::*").filter({ hasText: selected ?? "" });
-        await expect(fullValue).toBeVisible();
-        expect((await select.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-        expect(await fullValue.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
-        const layout = await page.getByRole("main").evaluate(element => {
-          const box = element.getBoundingClientRect();
-          return { overflow: element.scrollWidth - element.clientWidth, offenders: Array.from(element.querySelectorAll("*")).filter(node => { const r = node.getBoundingClientRect(); return r.width > 0 && (r.right > box.right + 1 || r.left < box.left - 1); }).slice(0, 12).map(node => ({ tag: node.tagName, className: node.getAttribute("class"), text: node.textContent?.slice(0, 80) })) };
-        });
-        expect(layout.overflow, `${route} overflows at 320px: ${JSON.stringify(layout.offenders)}`).toBeLessThanOrEqual(1);
-      } finally {
-        await page.close();
-      }
+    const foreignToken=await school.bearer("teacher-other","teacher");
+    const authorized=(await fixtureApi(school,"/academics/offerings",{token,persona:"teacher"})).payload.data as {id:string;canLog:boolean}[];
+    const foreign=(await fixtureApi(school,"/academics/offerings",{token:foreignToken,persona:"teacher"})).payload.data as {id:string;canLog:boolean}[];
+    expect(authorized.filter(option=>option.canLog).map(option=>option.id).sort()).toEqual([offering.offeringId,allowed.offeringId].sort());
+    expect(foreign.some(option=>option.id===denied.offeringId&&option.canLog)).toBe(true);
+    const variants=process.env.QA_V3_TEACHER_SCOPE_PROFILES==="1"?[
+      {adapter:"android",width:320,height:700,userAgent:"Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36"},
+      {adapter:"web",width:1280,height:900,userAgent:undefined},
+    ]:[{adapter:"ios",width:320,height:700,userAgent:undefined}];
+    for(const device of variants){
+      const ctx=device.adapter==="ios"?context:await browser.newContext({
+        baseURL:localOrigin,viewport:{width:device.width,height:device.height},userAgent:device.userAgent,
+        isMobile:device.adapter==="android",hasTouch:device.adapter==="android",locale:"de-DE",colorScheme:"light",
+      });
+      try{
+        await ctx.addCookies([{ name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax" }]);
+        for (const [route, label] of [["academics", "Fach, Klasse und Schuljahr"], ["curriculum", "Klasse und Schuljahr"]]) {
+          const page = await ctx.newPage();
+          await page.setViewportSize({width:device.width,height:device.height});
+          try {
+            await page.goto(`/de/school/more/${route}`);
+            await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",device.adapter);
+            const select = page.getByRole("combobox", { name: label, exact: true });
+            await expect(select).toBeVisible({ timeout: 25_000 });
+            async function expectRenderedSelection(){
+              const selected=await select.locator("option:checked").textContent();
+              expect(selected?.trim(),"selected scope label is not empty").toBeTruthy();
+              const fullValue=select.locator("xpath=following-sibling::*").filter({hasText:selected??""});
+              if(device.adapter==="web"){
+                // At desktop the product deliberately exposes the browser-native
+                // select and hides the compact mobile mirror. Keep this fallback.
+                await expect(select).toHaveCSS("opacity","1");
+                await expect(fullValue).toBeHidden();
+                const fits=await select.evaluate(element=>{
+                  const field=element as HTMLSelectElement, style=getComputedStyle(field);
+                  const text=field.selectedOptions[0].textContent??"";
+                  const context=document.createElement("canvas").getContext("2d")!;
+                  context.font=style.fontWeight+" "+style.fontSize+" "+style.fontFamily;
+                  return context.measureText(text).width<=field.clientWidth-parseFloat(style.paddingInlineStart)-parseFloat(style.paddingInlineEnd)-18;
+                });
+                expect(fits,"native desktop scope label stays visible inside its control").toBe(true);
+              }else{
+                await expect(fullValue).toBeVisible();
+                expect(await fullValue.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+              }
+              expect((await select.boundingBox())!.height).toBeGreaterThanOrEqual(device.adapter==="web"?52:44);
+            }
+            await expectRenderedSelection();
+            if(route==="academics"){
+              const optionIds=await select.locator("option").evaluateAll(options=>options.map(option=>(option as HTMLOptionElement).value));
+              expect([...optionIds].sort()).toEqual([offering.offeringId,allowed.offeringId].sort());
+              expect(optionIds).not.toContain(denied.offeringId);
+              const initial=await select.inputValue();
+              const replacement=optionIds.find(id=>id!==initial)!;
+              expect(replacement).toBeTruthy();
+              const existing=await select.locator("option:checked").textContent();
+              if(device.adapter!=="ios"){
+                mkdirSync("qa-artifacts/ui-after",{recursive:true});
+                await page.screenshot({path:`qa-artifacts/ui-after/teacher-scope-${device.adapter}-initial.png`,animations:"disabled"});
+              }
+              await select.evaluate(field=>{
+                field.setAttribute("data-qa-scope-changes","0");
+                field.addEventListener("change",()=>field.setAttribute("data-qa-scope-changes",String(Number(field.getAttribute("data-qa-scope-changes"))+1)));
+              });
+              const nextResponse=page.waitForResponse(response=>{
+                const url=new URL(response.url());
+                return url.origin===localOrigin&&url.pathname==="/api/v1/academics/teaching-log"&&url.searchParams.get("offeringId")===replacement&&response.request().method()==="GET";
+              });
+              await select.selectOption(replacement);
+              const response=await nextResponse;
+              expect(response.status()).toBe(200);
+              await expect(select).toHaveValue(replacement);
+              await expect(select).toHaveAttribute("data-qa-scope-changes","1");
+              const changed=await select.locator("option:checked").textContent();
+              expect(changed).not.toBe(existing);
+              await expectRenderedSelection();
+              if(device.adapter!=="ios")await page.screenshot({path:`qa-artifacts/ui-after/teacher-scope-${device.adapter}-switched.png`,animations:"disabled"});
+            }
+            const layout = await page.getByRole("main").evaluate(element => {
+              const box = element.getBoundingClientRect();
+              return { overflow: element.scrollWidth - element.clientWidth, offenders: Array.from(element.querySelectorAll("*")).filter(node => { const r = node.getBoundingClientRect(); return r.width > 0 && (r.right > box.right + 1 || r.left < box.left - 1); }).slice(0, 12).map(node => ({ tag: node.tagName, className: node.getAttribute("class"), text: node.textContent?.slice(0, 80) })) };
+            });
+            expect(layout.overflow, `${route} overflows at ${device.width}px: ${JSON.stringify(layout.offenders)}`).toBeLessThanOrEqual(1);
+          } finally {
+            await page.close();
+          }
+        }
+      }finally{if(device.adapter!=="ios")await ctx.close();}
     }
   } finally {
     await school.close();
