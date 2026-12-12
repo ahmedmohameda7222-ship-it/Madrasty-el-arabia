@@ -1,5 +1,7 @@
 "use client";
 
+import {nativeMotionVars,titleCollapseProgress} from "./NativeMotion";
+import {NativeOverlay} from "./NativeOverlays";
 import {ScreenModeProvider, useScreenMode} from "./ScreenMode";
 import Image from "next/image";
 import Link from "next/link";
@@ -209,8 +211,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
     let heading:HTMLElement|null=null;
     const update=()=>{
       if(!heading)return;
-      const progress=Math.max(0,Math.min(1,area.scrollTop/52));
-      const value=media.matches?(progress>=1?1:0):progress;
+      const value=titleCollapseProgress(area.scrollTop,media.matches);
       node.style.setProperty("--shell-title-progress",String(value));
     };
     const identify=()=>{
@@ -464,7 +465,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   );
   const header = <SchoolHeader partitionHidden={hidePrivate} taskMode={screenMode==="task"||screenMode==="thread"||screenMode==="media"} compactTitle={collapsedHeading?.path===pathname&&collapseSelector?collapsedHeading.title:undefined} roleAction={roleAction} locale={locale} brandHref={`${root}/home`} profileHref={profileHref} settingsHref={settingsHref} contextualBack={compactBack ? (onProfile||onPreferences||noticeBack)?profileBack:invoiceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} compact/> : undefined}>{showTabs&&!onNotifications&&<NotificationLink locale={locale} returnTo={profileReturn(locale,pathname+(search?"?"+search:""))}/>}</SchoolHeader>;
   return (
-    <div ref={shell} className="school-shell" data-screen-mode={screenMode} data-tabs-visible={showTabs} data-theme={theme} data-persona={actor.persona} data-reference-kinder={guardian&&pathname===`${root}/children`?"true":undefined} data-reference-root={guardian&&([`${root}/home`,`${root}/children`,`${root}/calendar`,`${root}/more`,`${root}/more/reports`,`${root}/more/finance-reports`,`${root}/more/invoices`].includes(pathname)||(active==="children"&&!chatViewport)||onProfile||onNotifications||onPreferences||(pathname===`${root}/messages`&&!threadScreen))?"true":undefined} data-reference-start={guardian&&pathname===`${root}/home`?"true":undefined} data-reference-inbox={guardian&&pathname===`${root}/messages`&&!threadScreen?"true":undefined} data-contextual-back={compactBack ? "true" : undefined} data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>
+    <div ref={shell} className="school-shell" style={nativeMotionVars} data-screen-mode={screenMode} data-tabs-visible={showTabs} data-theme={theme} data-persona={actor.persona} data-reference-kinder={guardian&&pathname===`${root}/children`?"true":undefined} data-reference-root={guardian&&([`${root}/home`,`${root}/children`,`${root}/calendar`,`${root}/more`,`${root}/more/reports`,`${root}/more/finance-reports`,`${root}/more/invoices`].includes(pathname)||(active==="children"&&!chatViewport)||onProfile||onNotifications||onPreferences||(pathname===`${root}/messages`&&!threadScreen))?"true":undefined} data-reference-start={guardian&&pathname===`${root}/home`?"true":undefined} data-reference-inbox={guardian&&pathname===`${root}/messages`&&!threadScreen?"true":undefined} data-contextual-back={compactBack ? "true" : undefined} data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>
       {!hidePrivate&&<a className="skip-link" href="#school-content">{text.skip}</a>}
       {changingTo && <div className="workspace-switch-overlay" role="status">
         <p>{locale === "ar" ? `جارٍ الانتقال من واجهة ${roleName(actor.persona)} إلى واجهة ${roleName(changingTo)}…` : `Wechsel von ${roleName(actor.persona)} zu ${roleName(changingTo)} …`}</p>
@@ -535,38 +536,31 @@ export function ScopeSheet({ locale, choices, selectedId, select }: {
   select: (id: string) => void;
 }) {
   const text = dictionary(locale);
-  const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    const element = dialog.current;
-    if (!element) return;
-    const restore = () => trigger.current?.focus();
-    element.addEventListener("close", restore);
-    return () => element.removeEventListener("close", restore);
-  }, []);
+  const [open,setOpen]=useState(false);
 
   return (
     <>
-      <button ref={trigger} type="button" className="plain-button" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
+      <button ref={trigger} type="button" className="plain-button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
         {text.chooseScope}
       </button>
-      <dialog className="scope-sheet" ref={dialog} aria-label={text.choose}>
+      <NativeOverlay open={open} trigger={trigger} focusSelected onDismiss={()=>setOpen(false)} className="scope-sheet" aria-label={text.choose}>
         <div className="sheet-header">
           <h2>{text.choose}</h2>
-          <form method="dialog"><button className="plain-button">{text.close}</button></form>
+          <button type="button" className="plain-button" onClick={()=>setOpen(false)}>{text.close}</button>
         </div>
         <ul className="group-list">
           {choices.map(({ id, label, detail }) => (
             <li key={id}>
               <button type="button" className="group-row" aria-pressed={id === selectedId}
-                onClick={() => { select(id); dialog.current?.close(); }}>
+                onClick={() => { select(id); setOpen(false); }}>
                 <bdi>{label}</bdi>
                 {detail && <small><bdi>{detail}</bdi></small>}
               </button>
             </li>
           ))}
         </ul>
-      </dialog>
+      </NativeOverlay>
     </>
   );
 }
