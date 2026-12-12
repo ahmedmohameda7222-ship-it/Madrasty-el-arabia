@@ -77,7 +77,7 @@ test("UI-T04-04 class rollover mapping guards the local School Year Rollover tog
     const toggle=page.getByRole("button",{name:"Schuljahreswechsel",exact:true});
     const panel=page.locator("section.auth-card").filter({has:page.getByRole("heading",{name:"Schuljahreswechsel",level:2,exact:true})});
     const targetChoice=panel.getByRole("combobox",{name:"Zielschuljahr",exact:true});
-    const mapping=panel.getByRole("combobox",{name:sourceName,exact:true});
+    const mapping=panel.getByRole("combobox",{name:from.code+" · "+sourceName,exact:true});
     const preview=panel.getByRole("button",{name:"Übernahme prüfen",exact:true});
     const dialog=page.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true});
     async function assertCaller(){
@@ -101,7 +101,8 @@ test("UI-T04-04 class rollover mapping guards the local School Year Rollover tog
     await assertCaller();
     await openPristine();
     await targetChoice.selectOption(target.id);
-    await expect(mapping.locator("option").filter({hasText:targetName})).toHaveAttribute("value",to.id);
+    await expect(targetChoice).toHaveValue(target.id);
+    await expect(mapping.locator('option[value="'+to.id+'"]')).toHaveText(to.code+" · "+targetName);
     await mapping.selectOption(to.id);
     await expect(mapping).toHaveValue(to.id);
     await expect(preview).toBeEnabled();
