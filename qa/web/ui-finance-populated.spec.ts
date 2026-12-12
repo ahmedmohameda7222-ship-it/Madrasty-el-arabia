@@ -382,11 +382,12 @@ test("UI-T04-05 pending payment rejects same-document Back without a duplicate r
   await verifyPendingPaymentExit(page,context,"history");
 });
 
-test("UI-T04-05 pending payment guards the explicit Back fallback in WebKit", async ({ page, context, browserName }) => {
+test("UI-T04-05 pending payment guards the explicit Back fallback in WebKit", async ({ browser, browserName }) => {
   test.skip(browserName !== "webkit", "This covers the explicit Back fallback, not Navigation API support.");
   test.setTimeout(120_000);
-  await page.setViewportSize({width:390,height:844});
-  await verifyPendingPaymentExit(page,context,"explicit");
+  const context=await browser.newContext({baseURL:localOrigin,viewport:{width:390,height:844},serviceWorkers:"block"});
+  try { await verifyPendingPaymentExit(await context.newPage(),context,"explicit"); }
+  finally { await context.close(); }
 });
 
 async function verifyPendingPaymentExit(page:Page,context:BrowserContext,exit:"history"|"explicit") {
@@ -401,17 +402,18 @@ async function verifyPendingPaymentExit(page:Page,context:BrowserContext,exit:"h
       { name:"madrasty-csrf",value:"a".repeat(64),url:localOrigin,sameSite:"Lax" },
       { name:"madrasty-ui-locale",value:"de",url:localOrigin },
     ]);
+    const held=new Promise<void>(resolve=>{release=resolve;});
+    let attempts=0;
+    const router=exit==="explicit"?context:page;
+    await router.route(localOrigin+"/api/v1/finance/receipts",async route=>{
+      if(route.request().method()==="POST"){attempts++;await held;}
+      await route.continue();
+    });
     const from = `/de/school/more/invoices?invoice=${invoice.id}`;
     await page.goto(from);
     await page.locator(`a[href*="record-payment?invoice=${invoice.id}"]`).click();
     await expect(page).toHaveURL(/\/record-payment\?/);
     const paymentUrl=page.url();
-    const held=new Promise<void>(resolve=>{release=resolve;});
-    let attempts=0;
-    await page.route(url=>url.origin===localOrigin&&url.pathname==="/api/v1/finance/receipts",async route=>{
-      if(route.request().method()==="POST"){attempts++;await held;}
-      await route.continue();
-    });
     const payment=page.getByRole("button",{name:"Zahlung bestätigen",exact:true});
     await payment.click();
     await expect.poll(()=>attempts).toBe(1);
