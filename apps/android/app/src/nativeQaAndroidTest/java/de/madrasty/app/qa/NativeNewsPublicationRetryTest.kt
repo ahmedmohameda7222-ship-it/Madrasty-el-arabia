@@ -1,0 +1,176 @@
+package de.madrasty.app.qa
+
+import android.app.Application
+import android.content.ContentValues
+import android.graphics.Bitmap
+import android.os.Environment
+import android.provider.MediaStore
+import androidx.compose.material3.Surface
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.test.platform.app.InstrumentationRegistry
+import de.madrasty.app.BuildConfig
+import de.madrasty.app.comms.PublicationSection
+import de.madrasty.app.identity.IdentityViewModel
+import de.madrasty.app.identity.SchoolNavigation
+import de.madrasty.app.identity.SchoolWorkspace
+import de.madrasty.app.identity.WorkspacePage
+import de.madrasty.app.ui.InterfaceLanguageProvider
+import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.SchoolTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+
+class NativeNewsPublicationRetryTest {
+    @get:Rule val compose=createComposeRule()
+    private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
+    private val context get()=instrumentation.targetContext
+
+    private fun capture(stage:String){
+        compose.waitForIdle()
+        instrumentation.waitForIdleSync()
+        val bitmap=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+        val resolver=context.contentResolver
+        val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
+            put(MediaStore.MediaColumns.DISPLAY_NAME,"teacher-de-news-publish-$stage.png")
+            put(MediaStore.MediaColumns.MIME_TYPE,"image/png")
+            put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/madrasty-account-qa")
+            put(MediaStore.MediaColumns.IS_PENDING,1)
+        }))
+        try{
+            requireNotNull(resolver.openOutputStream(uri)).use{assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}
+            resolver.update(uri,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)
+        }finally{bitmap.recycle()}
+    }
+
+    @Test fun uiT0504_nativeTeacherClassNewsPublishRejectsAndRetriesOnce(){
+        val args=InstrumentationRegistry.getArguments()
+        check(BuildConfig.API_ORIGIN=="https://127.0.0.1:4301"&&context.packageName=="de.madrasty.app.nativeqa")
+        check(args.getString("fixtureMode")=="private-file"&&args.getString("newsRetryGate")=="class-news-retry")
+        val fixture=JSONObject(context.filesDir.resolve("native-qa-fixture.json").readText())
+        val email=fixture.getJSONObject("emails").getString("teacher")
+        check(email.matches(Regex("qa-[a-f0-9]{32}\\.teacher@madrasty\\.invalid")))
+        val classId=fixture.getJSONObject("attendance").getString("classId")
+        val title="Synthetische Klassenmitteilung zur Wiederholung"
+        val body="Ein isolierter Android-Test für die Veröffentlichung eines Entwurfs."
+        val nav=SchoolNavigation()
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        fun marker(stage:String)=context.filesDir.resolve("native-qa-news-retry-$stage")
+        fun mark(stage:String){check(marker(stage).createNewFile())}
+        fun ready(stage:String){compose.waitUntil(20_000){marker(stage).isFile}}
+        fun data(path:String)=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest(path)).get("data")}
+        fun named(text:String)=hasText(text,substring=false)
+        fun control(text:String)=named(text) and hasClickAction()
+        fun exact(match:SemanticsMatcher):SemanticsNodeInteraction{
+            compose.waitUntil(25_000){compose.onAllNodes(match).fetchSemanticsNodes().size==1}
+            return compose.onNode(match)
+        }
+        fun visible(match:SemanticsMatcher):SemanticsNodeInteraction{
+            val node=exact(match)
+            if(!node.isDisplayed())node.performScrollTo()
+            return node.assertIsDisplayed()
+        }
+        fun tap(match:SemanticsMatcher)=visible(match).assertIsEnabled().performTouchInput{click()}
+        fun fill(label:String,value:String){
+            visible(named(label) and hasSetTextAction()).performTextReplacement(value)
+        }
+        val releaseAction=control("Veröffentlichen")
+        val success=named("Veröffentlicht.")
+        val error=named("Daten konnten nicht geladen werden")
+        val draft=named("Entwurf")
+        try{
+            compose.setContent{
+                InterfaceLanguageProvider("de",{}){
+                    SchoolTheme(darkMode=false){Surface{model.session?.let{session->SchoolWorkspace(model,session,nav)}}}
+                }
+            }
+            instrumentation.runOnMainSync{model.signIn(email,fixture.getString("password"))}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure)
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Teacher,actor.persona)
+            val classes=(data("/school/publishing-options") as JSONObject).getJSONArray("classes")
+            val target=(0 until classes.length()).map(classes::getJSONObject).single{it.getString("id")==classId}
+            assertTrue(target.getBoolean("canWrite"))
+            val option=hasClickAction() and hasText(target.getString("code"),substring=true) and hasText(target.getString("nameDe"),substring=true)
+            tap(control("Alle ansehen"))
+            compose.waitUntil(20_000){nav.page==WorkspacePage.Updates}
+            tap(hasClickAction() and hasContentDescription("Veröffentlichen und verwalten",substring=false))
+            tap(control("Neuer Beitrag"))
+            compose.waitUntil(20_000){nav.page==WorkspacePage.Publication(PublicationSection.News,create=true)}
+            tap(option)
+            exact(option).assertIsSelected()
+            fill("Titel",title)
+            fill("Text der Mitteilung",body)
+            tap(control("Vorschau"))
+            visible(hasText(title,substring=true))
+            tap(control("Speichern"))
+            visible(releaseAction).assertIsEnabled()
+            val list="/news?limit=60&view=managed&classId=$classId"
+            val records=data(list) as org.json.JSONArray
+            val seeded=(0 until records.length()).map(records::getJSONObject).single{
+                it.optJSONObject("copy")?.optJSONObject("de")?.optString("title")==title
+            }
+            val id=seeded.getString("id")
+            val revision=seeded.getInt("revision")
+            assertEquals("draft",seeded.getString("state"))
+            assertEquals(classId,seeded.getJSONObject("audience").getString("classId"))
+            marker("armed").writeText(id)
+            fun stateHeld(){
+                visible(named("Veröffentlichen")).assertIsNotEnabled()
+                compose.onAllNodes(success).assertCountEquals(0)
+                compose.onAllNodes(named("Veröffentlicht")).assertCountEquals(0)
+                exact(draft)
+                compose.runOnIdle{assertEquals(actor,model.session?.actor)}
+            }
+            tap(releaseAction)
+            ready("held")
+            stateHeld()
+            exact(named("Veröffentlichen")).performTouchInput{click()}
+            stateHeld()
+            capture("held")
+            mark("reject")
+            visible(error)
+            exact(draft)
+            visible(hasText(title,substring=true))
+            visible(hasText(body,substring=true))
+            compose.onAllNodes(success).assertCountEquals(0)
+            val persisted=data("/news/$id") as JSONObject
+            assertEquals("draft",persisted.getString("state"))
+            assertEquals(revision,persisted.getInt("revision"))
+            visible(error)
+            capture("rejected")
+            tap(releaseAction)
+            ready("retry-held")
+            stateHeld()
+            mark("submit")
+            visible(success)
+            visible(named("Veröffentlicht"))
+            compose.onAllNodes(error).assertCountEquals(0)
+            val published=data("/news/$id") as JSONObject
+            assertEquals("published",published.getString("state"))
+            assertEquals(revision+1,published.getInt("revision"))
+            assertEquals(id,published.getString("id"))
+            visible(success)
+            capture("confirmed")
+            mark("finished")
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(45_000){!model.pending}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+}

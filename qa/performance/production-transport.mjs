@@ -32,6 +32,10 @@ const stripHopHeaders=headers=>{
 // JSON command. Its observer sees digests, never body, credentials or headers.
 export async function inspectIsolatedReceiptCommand(req,observe){
   if(!observe||req.method!=="POST"||req.url!=="/api/v1/finance/receipts")return;
+  return inspectIsolatedJson(req,observe,"receipt");
+}
+
+async function inspectIsolatedJson(req,observe,kind){
   const key=req.headers["idempotency-key"];
   if(typeof key!=="string"||!/^[A-Za-z0-9._~-]{1,128}$/.test(key)||
     !/^application\/json(?:\s*;|$)/i.test(String(req.headers["content-type"]??""))){
@@ -47,6 +51,10 @@ export async function inspectIsolatedReceiptCommand(req,observe){
   }
   if(!length)throw Error("Empty isolated receipt command");
   const body=Buffer.concat(chunks,length);
+  if(kind==="news"){
+    const parsed=JSON.parse(body.toString("utf8"));
+    if(!parsed||Object.keys(parsed).sort().join(",")!=="action,revision"||parsed.action!=="publish"||!Number.isSafeInteger(parsed.revision))throw Error("Invalid isolated News publish command");
+  }
   const sha=value=>createHash("sha256").update(value).digest("hex");
   observe({keySha256:sha(key),bodySha256:sha(body)});
   return body;
@@ -54,7 +62,7 @@ export async function inspectIsolatedReceiptCommand(req,observe){
 
 // The TLS terminator is only for the disposable runner. No public listen
 // address, arbitrary upstream, trust bypass, or remote request forwarding.
-export function loopbackProxy({key,cert,origin,upstreamPort,beforeForward,observeStatus,beforeDelivery,observeDelivery,observeCompletedDelivery,observeReceiptIdentity}){
+export function loopbackProxy({key,cert,origin,upstreamPort,beforeForward,observeStatus,beforeDelivery,observeDelivery,observeCompletedDelivery,observeReceiptIdentity,isolatedNewsIdentity}){
   const target=new URL(origin);
   if(target.protocol!=="https:"||target.hostname!=="127.0.0.1"||target.username||target.password||
     target.pathname!=="/"||target.search||target.hash||!Number.isInteger(upstreamPort)||upstreamPort<1024||upstreamPort>65535){
@@ -68,6 +76,11 @@ export function loopbackProxy({key,cert,origin,upstreamPort,beforeForward,observ
     if(observeReceiptIdentity){
       try{receiptBody=await inspectIsolatedReceiptCommand(req,observeReceiptIdentity);}
       catch{if(!res.destroyed){res.writeHead(400);res.end();}return;}
+    }
+    if(isolatedNewsIdentity&&req.method==="PATCH"&&/^[/]api[/]v1[/]news[/][a-f0-9-]{36}$/.test(req.url)){
+      try{
+        if(await isolatedNewsIdentity.selectIdentity(req.url))receiptBody=await inspectIsolatedJson(req,isolatedNewsIdentity.observeIdentity,"news");
+      }catch{if(!res.destroyed){res.writeHead(400);res.end();}return;}
     }
     if(beforeForward){
       try{await beforeForward({method:req.method,url:req.url});}

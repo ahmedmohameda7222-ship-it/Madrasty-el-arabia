@@ -40,6 +40,7 @@ export const optionalNativeJourneys=Object.freeze({
   calendarInlineFocus:"uiT0701_nativeCalendarWeekdaysUseInlineFocusAndReturnToAuthorizedCaller",
   conversationVerticalHold:"nativeConversationVerticalHoldNeverOpensActions",
   contactTextRetry:"nativeContactTextRetryAndReactionUsesOneClientId",
+  nativeClassNewsRetry:"uiT0504_nativeTeacherClassNewsPublishRejectsAndRetriesOnce",
   gradeSaveRetry:"uiT0503_nativeIndividualGradeSaveRejectsThenRetriesOnce",
   financeSummaryCold:"uiT0909_nativeFinanceSummaryColdFailureOffersOneRetry",
   financeSummaryStale:"uiT0909_nativeFinanceSummaryStaleFailureRetainsConfirmedData",
@@ -73,6 +74,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.calendarInlineFocus]: 2,
   [optionalNativeJourneys.contactTextRetry]: 3,
   [optionalNativeJourneys.conversationVerticalHold]: 2,
+  [optionalNativeJourneys.nativeClassNewsRetry]: 3,
   [optionalNativeJourneys.gradeSaveRetry]: 3,
   [optionalNativeJourneys.financeSummaryCold]: 2,
   [optionalNativeJourneys.financeSummaryStale]: 3,
@@ -111,6 +113,7 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.teacherAttendanceReselect)return "de.madrasty.app.qa.NativeTeacherAttendanceReselectionTest";
   if(name===optionalNativeJourneys.inboxRootReselect)return "de.madrasty.app.qa.NativeInboxReselectionTest";
   if(name===optionalNativeJourneys.calendarInlineFocus)return "de.madrasty.app.qa.NativeCalendarInlineFocusTest";
+  if(name===optionalNativeJourneys.nativeClassNewsRetry)return "de.madrasty.app.qa.NativeNewsPublicationRetryTest";
   if(name===optionalNativeJourneys.gradeSaveRetry)return "de.madrasty.app.qa.NativeGradeSaveRetryTest";
   if(name===optionalNativeJourneys.financeNumeric)return "de.madrasty.app.qa.NativeFinanceNumericPresentationTest";
   if([optionalNativeJourneys.financeSummaryCold,optionalNativeJourneys.financeSummaryStale].includes(name))

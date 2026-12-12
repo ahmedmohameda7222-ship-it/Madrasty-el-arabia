@@ -135,7 +135,9 @@ test("UI-T11-03 WebKit ordinary scroll leaves Inbox and message actions closed a
     expect(destination.origin).toBe(localOrigin);
     expect(destination.pathname).toBe("/de/school/messages");
     expect(destination.searchParams.get("thread")).toBe(id);
-    await page.goto(destination.href);
+    // Exercise the real Inbox link so the live shell owns the route transition.
+    await target.click();
+    await expect.poll(()=>new URL(page.url()).searchParams.get("thread")).toBe(id);
     const bubbles=page.locator(".comms-gesture-message").filter({hasText:"QA synthetic scroll message number"});
     await expect(bubbles.last()).toBeVisible();
     const area=page.locator(".comms-message-area");
