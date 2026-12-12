@@ -1,5 +1,5 @@
 import {randomUUID} from "node:crypto";
-import {mkdir} from "node:fs/promises";
+import {mkdir,writeFile} from "node:fs/promises";
 import {expect,test,type Request} from "@playwright/test";
 import {schoolClock} from "../fixtures/clock";
 import {setUpCalendar} from "../fixtures/calendar";
@@ -166,6 +166,14 @@ test("UI-T09-09 actual Finance summary retains confirmed scope after refresh fai
     expect(after.id).toBe(before.id);
     expect(after.revision).toBe(before.revision);
     expect(after.balanceMinor).toBe(before.balanceMinor);
+    expect(after.receiptIds).toEqual(before.receiptIds);
+    await mkdir("qa-artifacts/ui-manifests",{recursive:true});
+    await writeFile("qa-artifacts/ui-manifests/finance-summary-retry-"+adapter+".json",JSON.stringify({
+      caseId:"UI-T09-09",fixture:"isolated-finance-summary-staff",profile:adapter,
+      requestCount:summaries.length,sameQuery:new Set(summaries).size===1,writeCount:financeWrites.length,
+      invoiceUnchanged:after.id===before.id&&after.revision===before.revision&&after.balanceMinor===before.balanceMinor,
+      coldThenStale:true,
+    }));
   }finally{
     cold.release();
     warm.release();

@@ -666,6 +666,7 @@ try{
         assert.ok(await financeSummaryMark(3),"Exact Native Finance Summary recovery did not finish in the UI");
         financeSummaryGate.verifyCompleted();
         console.log("Verified exact isolated Native Finance Summary "+financeSummaryMode+" failure and one authoritative retry.");
+        console.log("Verified exact isolated Native Finance Summary "+financeSummaryMode+" dispatched no Finance write.");
       }
       if(gradeSaveGate){
         assert.ok(await hasGradeMark("finished"),"Exact Native Gradebook retry did not finish in the UI");

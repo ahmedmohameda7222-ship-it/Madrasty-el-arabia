@@ -11,7 +11,7 @@ for(const mode of ["cold","stale"]){
     gate.observeStatus({...call,status:200});
     armed=true;
     await gate.beforeForward({...call,url:call.url+"period=2026-03"});
-    await gate.beforeForward({...call,method:"POST"});
+    await gate.beforeForward({...call,url:"/api/v1/auth/session",method:"POST"});
     if(mode==="stale"){
       await gate.beforeForward(call);
       gate.observeStatus({...call,status:200});
@@ -25,3 +25,14 @@ for(const mode of ["cold","stale"]){
     assert.throws(()=>gate.verifyCompleted(),/repeated/);
   });
 }
+
+
+test("Finance Summary write attempted after arming cannot qualify the read-only journey",async()=>{
+  let armed=false;
+  const gate=createFinanceSummaryRecoveryGate({mode:"cold",isArmed:async()=>armed,hold:async()=>{}});
+  const write={method:"PATCH",url:"/api/v1/finance/invoices/disposable"};
+  await gate.beforeForward(write);
+  armed=true;
+  await assert.rejects(gate.beforeForward(write),/dispatched a write/);
+  assert.throws(()=>gate.verifyCompleted(),/must not dispatch Finance writes/);
+});
