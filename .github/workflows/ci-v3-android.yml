@@ -31,13 +31,14 @@ jobs:
           node-version: '24'
       - id: select
         env:
-          MODE: ${{ inputs.mode || 'shadow' }}
+          MODE: ${{ inputs.mode || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_ANDROID_SCOPE_PILOT') && 'scope' || 'shadow') }}
         shell: bash
         run: |
           set -euo pipefail
           case "$MODE" in
             full) ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-full); authenticated=$(node qa/ci/android-selection.mjs matrix authenticated) ;;
-            shadow) ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-pilot); authenticated=$(node qa/ci/android-selection.mjs matrix authenticated | jq -ce '{include:[.include[] | select(.width==320 and (.journey=="nativeRoleProfileGuardianArabic" or .journey=="nativeCalendarDraftExitAndPublicationPersistAcrossRoles" or .journey=="encryptedRestoreAndConcealedChildScope"))]} | select(.include|length==3)') ;;
+            scope) ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-full | jq -ce '{include:[.include[] | select(.width==320 and (.journey|endswith("#guardianChildMenuShowsOnlySelectedChildAndChangesContext")))]} | select(.include|length==1)'); authenticated=$(node qa/ci/android-selection.mjs matrix authenticated | jq -ce '{include:[.include[] | select(.journey=="encryptedRestoreAndConcealedChildScope" or .journey=="teacherAndDualPersonaUseActualScopedSessions")]} | select(.include|length==4)') ;;
+            shadow) ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-pilot); authenticated=$(node qa/ci/android-selection.mjs matrix authenticated | jq -ce '{include:[.include[] | select(.width==320 and (.journey=="nativeRoleProfileGuardianArabic" or .journey=="nativeCalendarDraftExitAndPublicationPersistAcrossRoles" or .journey=="encryptedRestoreAndConcealedChildScope" or .journey=="teacherAndDualPersonaUseActualScopedSessions"))]} | select(.include|length==4)') ;;
             *) exit 2 ;;
           esac
           echo "ordinary=$ordinary" >> "$GITHUB_OUTPUT"

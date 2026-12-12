@@ -635,27 +635,94 @@ class AuthenticatedJourneyTest {
         }
     }
 
-    @Test fun teacherAndDualPersonaUseActualScopedSessions():Unit=runBlocking{
-        val drafts=AttendanceDraftStore(context)
-        val repository=AuthRepository(context,drafts)
+    @Test fun teacherAndDualPersonaUseActualScopedSessions(){
+        runBlocking{
+            val drafts=AttendanceDraftStore(context)
+            val repository=AuthRepository(context,drafts)
+            try{
+                val teacher=repository.signIn(email("teacher"),password)
+                assertEquals(Persona.Teacher,teacher.actor.persona)
+                array(repository.request("/me/teaching"))
+                denied(403){repository.request("/me/children/"+id("ahmed"))}
+                repository.signOut(false)
+                val dual=repository.signIn(email("dual-role"),password)
+                assertEquals(setOf(Persona.Teacher,Persona.Guardian),dual.personas.toSet())
+                val guardian=repository.switchPersona(Persona.Guardian)
+                assertEquals(Persona.Guardian,guardian.actor.persona)
+                assertEquals(dual.actor.accountId,guardian.actor.accountId)
+                assertEquals(dual.actor.sessionId,guardian.actor.sessionId)
+                assertEquals(setOf(id("ahmed")),childIds(repository.request("/me/children?limit=100")))
+                val switched=repository.switchPersona(Persona.Teacher)
+                assertEquals(Persona.Teacher,switched.actor.persona)
+                array(repository.request("/me/teaching"))
+            }finally{
+                try{repository.signOut(false)}finally{drafts.close()}
+            }
+        }
+        nativeTeacherOfferingScopeUsesActualExamList()
+    }
+
+    private fun nativeTeacherOfferingScopeUsesActualExamList(){
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        val expected=fixture.getJSONObject("academicScope")
+        val allowed=expected.getJSONArray("allowed").let{values->(0 until values.length()).map(values::getString).toSet()}
+        val nav=SchoolNavigation().apply{open(WorkspacePage.Exams())}
+        instrumentation.runOnMainSync{
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
+        }
         try{
-            val teacher=repository.signIn(email("teacher"),password)
-            assertEquals(Persona.Teacher,teacher.actor.persona)
-            array(repository.request("/me/teaching"))
-            denied(403){repository.request("/me/children/"+id("ahmed"))}
-            repository.signOut(false)
-            val dual=repository.signIn(email("dual-role"),password)
-            assertEquals(setOf(Persona.Teacher,Persona.Guardian),dual.personas.toSet())
-            val guardian=repository.switchPersona(Persona.Guardian)
-            assertEquals(Persona.Guardian,guardian.actor.persona)
-            assertEquals(dual.actor.accountId,guardian.actor.accountId)
-            assertEquals(dual.actor.sessionId,guardian.actor.sessionId)
-            assertEquals(setOf(id("ahmed")),childIds(repository.request("/me/children?limit=100")))
-            val switched=repository.switchPersona(Persona.Teacher)
-            assertEquals(Persona.Teacher,switched.actor.persona)
-            array(repository.request("/me/teaching"))
+            compose.runOnIdle{model.signIn(email("teacher"),password)}
+            compose.waitUntil(30_000){!model.pending&&model.session!=null}
+            assertEquals(Persona.Teacher,model.session?.actor?.persona)
+            val actual=runBlocking(Dispatchers.Main.immediate){array(model.schoolRequest("/academics/offerings"))}
+            val available=(0 until actual.length()).map(actual::getJSONObject).filter{
+                it.optBoolean("canPlan")||it.optBoolean("canGrade")||it.optBoolean("canPublish")
+            }
+            assertEquals(allowed,available.map{it.getString("id")}.toSet())
+            assertFalse(available.any{it.getString("id")==expected.getString("foreign")})
+            compose.setContent{
+                InterfaceLanguageProvider("de",{}){
+                    SchoolTheme(darkMode=false){
+                        model.session?.let{session->SchoolWorkspace(model,session,nav)}
+                    }
+                }
+            }
+            val radio=SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.RadioButton)
+            val first=compose.onNode(radio and hasText(expected.getString("firstLabel"),substring=true))
+            val second=compose.onNode(radio and hasText(expected.getString("alternateLabel"),substring=true))
+            fun open(){
+                val trigger=hasClickAction() and hasText("Auswahl ändern",substring=false)
+                compose.waitUntil(30_000){compose.onAllNodes(trigger).fetchSemanticsNodes().size==1}
+                compose.onNode(trigger).performClick()
+                compose.waitUntil(30_000){compose.onAllNodes(radio).fetchSemanticsNodes().size==2}
+                compose.onAllNodes(radio).assertCountEquals(2)
+                compose.onNode(radio and hasText("QA_B",substring=true)).assertDoesNotExist()
+            }
+            open()
+            first.assertHeightIsAtLeast(56.dp).performClick()
+            val original=compose.onNodeWithText("Native official exam",substring=true)
+            compose.waitUntil(30_000){compose.onAllNodesWithText("Native official exam",substring=true).fetchSemanticsNodes().isNotEmpty()}
+            original.assertIsDisplayed()
+            open()
+            first.assertIsSelected()
+            second.assertHeightIsAtLeast(56.dp).assertIsNotSelected()
+            captureProfile("teacher-real-scope-before",fullWindow=true)
+            second.performClick()
+            val title=expected.getString("alternateTitle")
+            compose.waitUntil(30_000){compose.onAllNodesWithText(title,substring=true).fetchSemanticsNodes().isNotEmpty()}
+            compose.onNodeWithText(title,substring=true).assertIsDisplayed()
+            original.assertDoesNotExist()
+            open()
+            first.assertIsNotSelected()
+            second.assertIsSelected()
+            captureProfile("teacher-real-scope-reopened",fullWindow=true)
         }finally{
-            try{repository.signOut(false)}finally{drafts.close()}
+            if(model.session!=null){
+                compose.runOnIdle{model.signOut(false)}
+                compose.waitUntil(30_000){!model.pending}
+            }
+            instrumentation.runOnMainSync{store.clear()}
         }
     }
 

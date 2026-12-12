@@ -102,3 +102,12 @@ test('ordinary emulator script lines parse under the action runner POSIX shell',
   }
   assert.match(emulator.with.script,/case "\$WIDTH" in 320\|390\|430\)/);
 });
+
+test('the branch scope pilot runs both provider-backed scope methods at both required widths without weakening full mode',async()=>{
+  const {parse}=await import('yaml');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8'));
+  const step=workflow.jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(step.env.MODE,/github[.]event_name == 'push'.*V3_ANDROID_SCOPE_PILOT/);
+  assert.match(step.run,/full\).*matrix ordinary-full.*matrix authenticated/);
+  assert.match(step.run,/scope\).*guardianChildMenuShowsOnlySelectedChildAndChangesContext.*length==1.*encryptedRestoreAndConcealedChildScope.*teacherAndDualPersonaUseActualScopedSessions.*length==4/);
+});

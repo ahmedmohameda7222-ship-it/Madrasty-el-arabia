@@ -28,7 +28,7 @@ try{
   // Configure the calendar using the normal authorized application commands.
   // This executes after the actual local web API and Auth proxy are healthy.
   const admin=await school.bearer("admin","admin");
-  const {apple,berry,offering}=await setUpCalendar(school,admin);
+  const {apple,berry,offering,command:calendarCommand}=await setUpCalendar(school,admin);
   assert.match(apple.id,/^[0-9a-f-]{36}$/);
   // A separate day leaves the live teacher/guardian mutation journey untouched.
   const day=schoolClock.holiday;
@@ -47,6 +47,29 @@ try{
   // Real teacher-created and published academic evidence, alongside a draft
   // whose title must not be visible to administrative monitoring.
   const examBody={offeringId:offering.offeringId,date:schoolClock.day,time:"11:00",kind:"oral",maxScore:20};
+  // The added offering is needed only for the exact provider-backed picker
+  // method (or the existing all-method invocation), not other browser or APK jobs.
+  let academicScope:undefined|{allowed:string[];foreign:string;firstLabel:string;alternateLabel:string;alternateTitle:string};
+  if((!process.env.QA_NATIVE_JOURNEY||process.env.QA_NATIVE_JOURNEY==="teacherAndDualPersonaUseActualScopedSessions")
+      &&process.env.QA_FINAL_PARENT_MEDIA_ONLY!=="1"){
+    const staff=(await fixtureApi(school,"/school/staff",{token:admin,persona:"admin"})).payload.data as {id:string;accountId:string}[];
+    const owner=staff.find(member=>member.accountId===ids.teacher);
+    const outsider=staff.find(member=>member.accountId===ids["teacher-other"]);
+    const subjects=(await fixtureApi(school,"/school/subjects",{token:admin,persona:"admin"})).payload.data as {id:string;code:string;nameDe:string;archived?:boolean}[];
+    const main=subjects.find(subject=>subject.code==="FIQH");
+    const alternate=subjects.find(subject=>subject.code!=="FIQH"&&!subject.archived&&subject.nameDe!==main?.nameDe);
+    assert.ok(owner&&outsider&&main&&alternate);
+    const assign=(classId:string,staffId:string,key:string)=>calendarCommand(`/school/classes/${classId}/assignments`,key,{
+      staffId,kind:"subject",subjectId:alternate.id,from:schoolClock.startsOn,untilExclusive:schoolClock.endsExclusive,
+      capabilities:["academics.plan","academics.log","academics.grade","academics.publish"],
+    });
+    const extra=await assign(apple.id,owner.id,"native-scope-second");
+    const foreign=await assign(berry.id,outsider.id,"native-scope-foreign");
+    assert.ok(extra.offeringId&&foreign.offeringId&&extra.offeringId!==foreign.offeringId);
+    const alternateTitle="Native scope second offered exam";
+    await fixtureApi(school,"/academics/exams",{...command("scope-alt-exam"),status:201,body:{...examBody,time:"13:00",offeringId:extra.offeringId,title:alternateTitle}});
+    academicScope={allowed:[offering.offeringId,extra.offeringId],foreign:foreign.offeringId,firstLabel:main.nameDe,alternateLabel:alternate.nameDe,alternateTitle};
+  }
   const exam=(await fixtureApi(school,"/academics/exams",{...command("exam"),body:{...examBody,title:"Native official exam"},status:201})).payload.data;
   await fixtureApi(school,"/academics/exams",{...command("draft-exam"),body:{...examBody,time:"12:00",title:"Native private draft exam"},status:201});
   const announced=(await fixtureApi(school,`/academics/exams/${exam.id}/announce`,{...command("announce-exam"),body:{revision:exam.revision,date:schoolClock.day,time:"11:00"},status:200})).payload.data;
@@ -144,7 +167,7 @@ try{
   assert.equal(familyDetail.children.length,2);
   assert.equal(familyDetail.children.find((c:{id:string})=>c.id===child)?.enrolled,false);
   const customFinance={family:family.familyId,familyName,child,childName,siblingName,month:schoolClock.month,nextMonth:schoolClock.nextMonth};
-  await writeFile(output,JSON.stringify({emails,password:school.password,ids,customFinance,chat:{thread,greeting,initial},finance:{invoiceId,secondInvoiceId,amountMinor:4500,paymentMinor:2000},
+  await writeFile(output,JSON.stringify({emails,password:school.password,ids,academicScope,customFinance,chat:{thread,greeting,initial},finance:{invoiceId,secondInvoiceId,amountMinor:4500,paymentMinor:2000},
     notifications:{examId:exam.id,scheduled,resultNotice},
     monitorStudent:report.student.name,
     attendance:{classId:apple.id,date:schoolClock.day},
