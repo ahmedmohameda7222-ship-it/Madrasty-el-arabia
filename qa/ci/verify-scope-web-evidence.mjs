@@ -5,7 +5,7 @@ import {verifyWebArtifact} from './evidence-web-artifact.mjs';
 
 const repository='ahmedmohameda7222-ship-it/Madrasty-el-arabia';
 const pilotBranch='feat/native-ui-v3-implementation-2026-12-12';
-const lanes=['guardian-scope-chromium','guardian-scope-webkit','teacher-scope-webkit'];
+const pilotLanes=['guardian-scope-chromium','guardian-scope-webkit','teacher-scope-webkit'];
 const knownPilot={runId:'48948590073',candidate:'ba656fdcb7f61dad81dbfca6d329b3cad468dc14'};
 
 async function main(){
@@ -17,6 +17,7 @@ async function main(){
   const full=mode==='current-full';
   assert.ok(full||mode==='transport-pilot','unknown Scope evidence mode');
   const {runId,candidate}=full?{runId:process.env.GITHUB_RUN_ID,candidate:process.env.GITHUB_SHA}:knownPilot;
+  const lanes=full?[...pilotLanes,'teacher-scope-chromium']:pilotLanes;
   const branch=full?process.env.GITHUB_REF_NAME:pilotBranch;
   assert.match(branch,/^[a-zA-Z0-9][a-zA-Z0-9_./-]{0,159}$/);
   const read=actionsEvidenceReader({repository,token:process.env.GITHUB_TOKEN});

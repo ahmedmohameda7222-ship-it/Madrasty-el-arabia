@@ -114,7 +114,7 @@ test("Teacher iPhone homework and grading show one operable class picker", async
   }
 });
 
-test("Teacher offering selectors show the selected context at 320px", async ({ context }) => {
+test("Teacher offering selectors show the selected context at 320px", async ({ browser,context }) => {
   test.setTimeout(120_000);
   const school = schoolFixtures();
   try {
@@ -144,56 +144,70 @@ test("Teacher offering selectors show the selected context at 320px", async ({ c
     const foreign=(await fixtureApi(school,"/academics/offerings",{token:foreignToken,persona:"teacher"})).payload.data as {id:string;canLog:boolean}[];
     expect(authorized.filter(option=>option.canLog).map(option=>option.id).sort()).toEqual([offering.offeringId,allowed.offeringId].sort());
     expect(foreign.some(option=>option.id===denied.offeringId&&option.canLog)).toBe(true);
-    await context.addCookies([
-      { name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" },
-    ]);
-
-    for (const [route, label] of [["academics", "Fach, Klasse und Schuljahr"], ["curriculum", "Klasse und Schuljahr"]]) {
-      const page = await context.newPage();
-      await page.setViewportSize({ width: 320, height: 700 });
-      try {
-        await page.goto(`/de/school/more/${route}`);
-        await expect(page.locator(".school-shell")).toHaveAttribute("data-platform","ios");
-        const select = page.getByRole("combobox", { name: label, exact: true });
-        await expect(select).toBeVisible({ timeout: 25_000 });
-        const selected = await select.evaluate(element => (element as HTMLSelectElement).selectedOptions[0].textContent);
-        const fullValue = select.locator("xpath=following-sibling::*").filter({ hasText: selected ?? "" });
-        await expect(fullValue).toBeVisible();
-        expect((await select.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-        expect(await fullValue.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
-        if(route==="academics"){
-          const optionIds=await select.locator("option").evaluateAll(options=>options.map(option=>(option as HTMLOptionElement).value));
-          expect([...optionIds].sort()).toEqual([offering.offeringId,allowed.offeringId].sort());
-          expect(optionIds).not.toContain(denied.offeringId);
-          const initial=await select.inputValue();
-          const replacement=optionIds.find(id=>id!==initial)!;
-          expect(replacement).toBeTruthy();
-          const existing=await select.locator("option:checked").textContent();
-          await select.evaluate(field=>{
-            field.setAttribute("data-qa-scope-changes","0");
-            field.addEventListener("change",()=>field.setAttribute("data-qa-scope-changes",String(Number(field.getAttribute("data-qa-scope-changes"))+1)));
-          });
-          const nextResponse=page.waitForResponse(response=>{
-            const url=new URL(response.url());
-            return url.origin===localOrigin&&url.pathname==="/api/v1/academics/teaching-log"&&url.searchParams.get("offeringId")===replacement&&response.request().method()==="GET";
-          });
-          await select.selectOption(replacement);
-          const response=await nextResponse;
-          expect(response.status()).toBe(200);
-          await expect(select).toHaveValue(replacement);
-          await expect(select).toHaveAttribute("data-qa-scope-changes","1");
-          const changed=await select.locator("option:checked").textContent();
-          expect(changed).not.toBe(existing);
-          await expect(select.locator("xpath=following-sibling::*").filter({hasText:changed??""})).toBeVisible();
+    const variants=process.env.QA_V3_TEACHER_SCOPE_PROFILES==="1"?[
+      {adapter:"android",width:320,height:700,userAgent:"Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36"},
+      {adapter:"web",width:1280,height:900,userAgent:undefined},
+    ]:[{adapter:"ios",width:320,height:700,userAgent:undefined}];
+    for(const device of variants){
+      const ctx=device.adapter==="ios"?context:await browser.newContext({
+        baseURL:localOrigin,viewport:{width:device.width,height:device.height},userAgent:device.userAgent,
+        isMobile:device.adapter==="android",hasTouch:device.adapter==="android",locale:"de-DE",colorScheme:"light",
+      });
+      try{
+        await ctx.addCookies([{ name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax" }]);
+        for (const [route, label] of [["academics", "Fach, Klasse und Schuljahr"], ["curriculum", "Klasse und Schuljahr"]]) {
+          const page = await ctx.newPage();
+          await page.setViewportSize({width:device.width,height:device.height});
+          try {
+            await page.goto(`/de/school/more/${route}`);
+            await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",device.adapter);
+            const select = page.getByRole("combobox", { name: label, exact: true });
+            await expect(select).toBeVisible({ timeout: 25_000 });
+            const selected = await select.evaluate(element => (element as HTMLSelectElement).selectedOptions[0].textContent);
+            const fullValue = select.locator("xpath=following-sibling::*").filter({ hasText: selected ?? "" });
+            await expect(fullValue).toBeVisible();
+            expect((await select.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+            expect(await fullValue.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+            if(route==="academics"){
+              const optionIds=await select.locator("option").evaluateAll(options=>options.map(option=>(option as HTMLOptionElement).value));
+              expect([...optionIds].sort()).toEqual([offering.offeringId,allowed.offeringId].sort());
+              expect(optionIds).not.toContain(denied.offeringId);
+              const initial=await select.inputValue();
+              const replacement=optionIds.find(id=>id!==initial)!;
+              expect(replacement).toBeTruthy();
+              const existing=await select.locator("option:checked").textContent();
+              if(device.adapter!=="ios"){
+                mkdirSync("qa-artifacts/ui-after",{recursive:true});
+                await page.screenshot({path:`qa-artifacts/ui-after/teacher-scope-${device.adapter}-initial.png`,animations:"disabled"});
+              }
+              await select.evaluate(field=>{
+                field.setAttribute("data-qa-scope-changes","0");
+                field.addEventListener("change",()=>field.setAttribute("data-qa-scope-changes",String(Number(field.getAttribute("data-qa-scope-changes"))+1)));
+              });
+              const nextResponse=page.waitForResponse(response=>{
+                const url=new URL(response.url());
+                return url.origin===localOrigin&&url.pathname==="/api/v1/academics/teaching-log"&&url.searchParams.get("offeringId")===replacement&&response.request().method()==="GET";
+              });
+              await select.selectOption(replacement);
+              const response=await nextResponse;
+              expect(response.status()).toBe(200);
+              await expect(select).toHaveValue(replacement);
+              await expect(select).toHaveAttribute("data-qa-scope-changes","1");
+              const changed=await select.locator("option:checked").textContent();
+              expect(changed).not.toBe(existing);
+              await expect(select.locator("xpath=following-sibling::*").filter({hasText:changed??""})).toBeVisible();
+              if(device.adapter!=="ios")await page.screenshot({path:`qa-artifacts/ui-after/teacher-scope-${device.adapter}-switched.png`,animations:"disabled"});
+            }
+            const layout = await page.getByRole("main").evaluate(element => {
+              const box = element.getBoundingClientRect();
+              return { overflow: element.scrollWidth - element.clientWidth, offenders: Array.from(element.querySelectorAll("*")).filter(node => { const r = node.getBoundingClientRect(); return r.width > 0 && (r.right > box.right + 1 || r.left < box.left - 1); }).slice(0, 12).map(node => ({ tag: node.tagName, className: node.getAttribute("class"), text: node.textContent?.slice(0, 80) })) };
+            });
+            expect(layout.overflow, `${route} overflows at ${device.width}px: ${JSON.stringify(layout.offenders)}`).toBeLessThanOrEqual(1);
+          } finally {
+            await page.close();
+          }
         }
-        const layout = await page.getByRole("main").evaluate(element => {
-          const box = element.getBoundingClientRect();
-          return { overflow: element.scrollWidth - element.clientWidth, offenders: Array.from(element.querySelectorAll("*")).filter(node => { const r = node.getBoundingClientRect(); return r.width > 0 && (r.right > box.right + 1 || r.left < box.left - 1); }).slice(0, 12).map(node => ({ tag: node.tagName, className: node.getAttribute("class"), text: node.textContent?.slice(0, 80) })) };
-        });
-        expect(layout.overflow, `${route} overflows at 320px: ${JSON.stringify(layout.offenders)}`).toBeLessThanOrEqual(1);
-      } finally {
-        await page.close();
-      }
+      }finally{if(device.adapter!=="ios")await ctx.close();}
     }
   } finally {
     await school.close();

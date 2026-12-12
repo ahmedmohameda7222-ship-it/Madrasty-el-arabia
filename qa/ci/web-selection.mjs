@@ -40,6 +40,10 @@ const lanes=Object.freeze({
   'guardian-reference':lane('webkit',[run('ui-native-reference-capture.spec.ts','capture authenticated Kinder reference evidence')]),
   'teacher-attendance':lane('chromium',[run('ui-attendance-ready.spec.ts')]),
   'teacher-scope-webkit':lane('webkit',[run('ui-teacher-academic-polish.spec.ts','Teacher offering selectors show the selected context at 320px')]),
+  'teacher-scope-chromium':lane('chromium',[{
+    ...run('ui-teacher-academic-polish.spec.ts','Teacher offering selectors show the selected context at 320px',{QA_V3_TEACHER_SCOPE_PROFILES:'1'}),
+    requiredPngs:['android','web'].flatMap(adapter=>['initial','switched'].map(state=>`qa-artifacts/ui-after/teacher-scope-${adapter}-${state}.png`)),
+  }]),
   'teacher-assessment':lane('webkit',[run('ui-teacher-academic-polish.spec.ts','Teacher can open a homework roster and save zero without grading the second pupil|Teacher exam editing and reviewed publication remain separate from Parent result visibility',{},undefined,2)]),
   'finance-admin-de':finance('admin-de'),
   'finance-admin-ar':finance('admin-ar'),
