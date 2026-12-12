@@ -34,3 +34,17 @@ test('WebKit current-session stays mandatory once, against compiled Next rather 
   assert.match(runner,/settings signs out only the current session\$/);
   assert.match(runner,/checkWebResult\(proof,1,lock\["contact-session-webkit-current"\]\[0\]\)/);
 });
+
+test('all three original own-Profile tests run in both compiled engines, with a pinned baseline adapter',()=>{
+  const workflow=parse(read('.github/workflows/ci-v3-final.yml','utf8'));
+  const job=workflow.jobs['reference-production'];
+  assert.match(job.strategy.matrix.include,/"browser":"chromium","phase":"profile-own"/);
+  assert.match(job.strategy.matrix.include,/"browser":"webkit","phase":"profile-own"/);
+  assert.match(job.strategy.matrix.phase,/V3_COMPILED_PROFILE_OWN_PILOT/);
+  const lock=JSON.parse(read('qa/ci/compiled-own-profile-lock.json','utf8'));
+  assert.deepEqual(Object.keys(lock).sort(),['chromium','webkit']);
+  for(const digest of Object.values(lock))assert.match(digest,/^[a-f0-9]{64}$/);
+  const runner=read('qa/performance/run-production.mjs','utf8');
+  assert.match(runner,/checkWebResult\(proof,3,lock\[selectedBrowser\]\)/);
+  assert.match(read('qa/web/ui-account-profile.spec.ts','utf8'),/QA_PERFORMANCE_BASELINE==="1"/);
+});

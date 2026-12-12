@@ -181,8 +181,20 @@ try{
     const {checkWebResult}=checkIdentity?await import("../ci/web-result.mjs"):{};
     const verified=[];
     assert.ok(!selectedBrowser||["chromium","webkit"].includes(selectedBrowser),"Unknown browser");
-    assert.ok(batch===undefined||/^[0-4]$/.test(batch)||batch==="session-current","Unknown native reference phase");
-    if(batch==="session-current"){
+    assert.ok(batch===undefined||/^[0-4]$/.test(batch)||batch==="session-current"||batch==="profile-own","Unknown native reference phase");
+    if(batch==="profile-own"){
+      assert.ok(selectedBrowser&&checkIdentity,"Exact compiled profile identity required");
+      const result=join(dir,"compiled-own-profile-"+selectedBrowser+".json");
+      await run("pnpm",["qa:web","--project="+selectedBrowser,"--trace=off","--retries=0",
+        "--reporter=line,./qa/ci/web-evidence-reporter.mjs","ui-account-profile.spec.ts",
+        "--grep","header opens read-only own profile and saves/cancels changes$"],{...env,QA_WEB_RESULT_FILE:result});
+      const proof=JSON.parse(readFileSync(result,"utf8"));
+      const lock=JSON.parse(readFileSync(new URL("../ci/compiled-own-profile-lock.json",import.meta.url),"utf8"));
+      assert.match(lock[selectedBrowser],/^[a-f0-9]{64}$/);
+      checkWebResult(proof,3,lock[selectedBrowser]);
+      verified.push({browser:selectedBrowser,batch,selected:proof.selected,digest:proof.selectionDigest});
+      verifyApplicationTls();
+    }else if(batch==="session-current"){
       assert.equal(selectedBrowser,"webkit");
       assert.ok(checkIdentity,"Exact compiled identity required");
       const result=join(dir,"compiled-webkit-current-session.json");

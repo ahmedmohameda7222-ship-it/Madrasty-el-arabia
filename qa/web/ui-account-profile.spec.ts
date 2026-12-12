@@ -33,9 +33,20 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
    await context.addCookies([{name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:randomBytes(32).toString("hex"),url:localOrigin,httpOnly:false,secure:performanceProduction,sameSite:"Lax"}]);
    await page.goto("/de/school/home");
    const header=page.locator(".school-header");
-   const profile=header.getByRole("link",{name:"Profil",exact:true});
+   // The pinned comparison revision has a direct link/browser confirm.
+   // The current design owns the same destinations through its Profile menu.
+   const baseline=process.env.QA_PERFORMANCE_BASELINE==="1";
+   let account=header;
+   if(!baseline){
+    const opener=header.getByRole("button",{name:"Profil",exact:true});
+    await expect(opener).toBeEnabled();
+    await opener.click();
+    account=header.getByRole("dialog",{name:"Profil",exact:true});
+    await expect(account).toBeVisible();
+   }
+   const profile=account.getByRole("link",{name:"Profil",exact:true});
    await expect(profile).toHaveCount(1);
-   await expect(header.getByRole("link",{name:"App-Einstellungen",exact:true})).toHaveAttribute("href", /\/account\/preferences\?returnTo=/);
+   await expect(account.getByRole("link",{name:"App-Einstellungen",exact:true})).toHaveAttribute("href", /\/account\/preferences\?returnTo=/);
    const target=new URL((await profile.getAttribute("href"))!,localOrigin);
    expect(target.pathname).toBe("/de/account/profile");
    expect(target.searchParams.get("returnTo")).toBe("/de/school/home");
@@ -58,11 +69,23 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
    const original=await phone.inputValue();
    const changed="+491700000042";
    await phone.fill(changed);
-   page.once("dialog",dialog=>dialog.dismiss());
-   await main.getByRole("button",{name:"Abbrechen",exact:true}).click();
-   await expect(phone).toHaveValue(changed);
-   page.once("dialog",dialog=>dialog.accept());
-   await main.getByRole("button",{name:"Abbrechen",exact:true}).click();
+   if(baseline){
+    page.once("dialog",dialog=>dialog.dismiss());
+    await main.getByRole("button",{name:"Abbrechen",exact:true}).click();
+    await expect(phone).toHaveValue(changed);
+    page.once("dialog",dialog=>dialog.accept());
+    await main.getByRole("button",{name:"Abbrechen",exact:true}).click();
+   }else{
+    const cancel=main.getByRole("button",{name:"Abbrechen",exact:true});
+    const discard=main.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true});
+    await cancel.click();
+    await expect(discard).toBeVisible();
+    await discard.getByRole("button",{name:"Abbrechen",exact:true}).click();
+    await expect(cancel).toBeFocused();
+    await expect(phone).toHaveValue(changed);
+    await cancel.click();
+    await discard.getByRole("button",{name:"Änderungen verwerfen",exact:true}).click();
+   }
    await expect(main.locator('input:not([type="hidden"])')).toHaveCount(0);
    await main.getByRole("button",{name:"Bearbeiten",exact:true}).first().click();
    await phone.fill(changed);
