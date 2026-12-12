@@ -1,5 +1,8 @@
 package de.madrasty.app.school
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import de.madrasty.app.ui.SkeletonShape
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -193,7 +196,10 @@ internal fun WeekRows(week: JSONObject, language: String, edit: ((String,String)
             days.forEach{day->
                 val date=day.getString("date");val local=LocalDate.parse(date)
                 val width=if(scroll)Modifier.width(48.dp) else Modifier.weight(1f)
-                TextButton(onClick={picked=if(picked==date)null else date},modifier=width.heightIn(min=56.dp),contentPadding=androidx.compose.foundation.layout.PaddingValues(0.dp)){
+                TextButton(onClick={picked=if(picked==date)null else date},modifier=width.heightIn(min=56.dp).semantics {
+                    contentDescription=local.format(formatter)
+                    selected=picked==date
+                },contentPadding=androidx.compose.foundation.layout.PaddingValues(0.dp)){
                     Column(horizontalAlignment=Alignment.CenterHorizontally){
                         Text(local.dayOfWeek.getDisplayName(TextStyle.SHORT,Locale.forLanguageTag(language)),style=MaterialTheme.typography.labelSmall)
                         Text(local.dayOfMonth.toString(),color=if(picked==date)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)

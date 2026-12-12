@@ -1,5 +1,7 @@
 package de.madrasty.app.comms
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import de.madrasty.app.ui.PolishDateField
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.net.Uri
@@ -236,29 +238,41 @@ internal fun MonthGrid(locale:Locale,month:YearMonth,day:LocalDate?,today:LocalD
     val offset=month.atDay(1).dayOfWeek.value-1
     val weeks=(offset+month.lengthOfMonth()+6)/7
     val byDate=remember(days){ (0 until (days?.length()?:0)).mapNotNull{days?.optJSONObject(it)}.associateBy{it.getString("date")} }
-    Row(Modifier.fillMaxWidth()){
-        for(weekday in DayOfWeek.entries)Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally){
-            Text(weekday.getDisplayName(DayNameStyle.NARROW,locale),style=MaterialTheme.typography.labelSmall)
-        }
-    }
-    repeat(weeks){week->
-        Row(Modifier.fillMaxWidth()){
-            for(column in 0..6){
-                val index=week*7+column-offset+1
-                if(index !in 1..month.lengthOfMonth())Spacer(Modifier.weight(1f))
-                else {
-                    val date=month.atDay(index)
-                    val info=byDate[date.toString()]
-                    val amount=info?.optInt("events")?:0
-                    val teaching=info?.let{if(it.isNull("teaching"))null else it.getBoolean("teaching")}
-                    val description=date.format(calendar)+(if(date==today)" · "+stringResource(R.string.publish_today) else "")+(if(teaching==null)"" else " · "+stringResource(if(teaching)R.string.comms_teaching_day else R.string.comms_free_day))+(if(amount>0)" · "+numbers.format(amount) else "")
-                    TextButton(modifier=Modifier.weight(1f).semantics{
-                        contentDescription=description
-                        selected=day==date
-                    }.heightIn(min=48.dp),onClick={pick(date)},contentPadding=PaddingValues(0.dp),colors=ButtonDefaults.textButtonColors(containerColor=if(day==date)MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)){
-                        Column(horizontalAlignment=Alignment.CenterHorizontally){
-                            Text(numbers.format(index),color=if(day==date)MaterialTheme.colorScheme.onPrimaryContainer else if(teaching==true||date==today)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,fontWeight=if(day==date||date==today)androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal)
-                            if(amount>0)Text("●",style=MaterialTheme.typography.labelSmall)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val width=maxWidth
+        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)){
+            if(width<360.dp) {
+                val selectInMonth=remember(month){ { value:LocalDate -> YearMonth.from(value)==month } }
+                PolishDateField(R.string.attendance_date,day?.toString().orEmpty(),initialMonth=month.atDay(1),
+                    clearable=false,allowedDate=selectInMonth){ value -> pick(LocalDate.parse(value)) }
+            }
+            if(width>=248.dp) {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                    for(weekday in DayOfWeek.entries)Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally){
+                        Text(weekday.getDisplayName(DayNameStyle.NARROW,locale),style=MaterialTheme.typography.labelSmall)
+                    }
+                }
+                repeat(weeks){week->
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                        for(column in 0..6){
+                            val index=week*7+column-offset+1
+                            if(index !in 1..month.lengthOfMonth())Spacer(Modifier.weight(1f))
+                            else {
+                                val date=month.atDay(index)
+                                val info=byDate[date.toString()]
+                                val amount=info?.optInt("events")?:0
+                                val teaching=info?.let{if(it.isNull("teaching"))null else it.getBoolean("teaching")}
+                                val description=date.format(calendar)+(if(date==today)" · "+stringResource(R.string.publish_today) else "")+(if(teaching==null)"" else " · "+stringResource(if(teaching)R.string.comms_teaching_day else R.string.comms_free_day))+(if(amount>0)" · "+numbers.format(amount) else "")
+                                TextButton(modifier=Modifier.weight(1f).semantics{
+                                    contentDescription=description
+                                    selected=day==date
+                                }.heightIn(min=48.dp),onClick={pick(date)},contentPadding=PaddingValues(0.dp),colors=ButtonDefaults.textButtonColors(containerColor=if(day==date)MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)){
+                                    Column(horizontalAlignment=Alignment.CenterHorizontally){
+                                        Text(numbers.format(index),color=if(day==date)MaterialTheme.colorScheme.onPrimaryContainer else if(teaching==true||date==today)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,fontWeight=if(day==date||date==today)androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal)
+                                        if(amount>0)Text("●",style=MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
                         }
                     }
                 }

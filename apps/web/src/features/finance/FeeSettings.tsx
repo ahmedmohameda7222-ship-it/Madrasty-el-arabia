@@ -1,5 +1,7 @@
 "use client";
 
+import { NativeActionGroup, NativeButton, NativeScopeSelect } from "../../ui/NativeControls";
+import { ActiveTask } from "../../ui/ScreenMode";
 import css from "./FinanceWorkspace.module.css";
 import {FinanceDateField,financeDate} from "./FinanceDateField";
 import {AutomaticBilling} from "./AutomaticBilling";
@@ -104,16 +106,17 @@ function PayerForm({locale,profile,month,refresh}:{locale:Locale;profile:ReturnT
   return <div className="auth-form">
     <h2><bdi>{profile.studentName}</bdi> · <bdi>{profile.studentNumber}</bdi></h2>
     {!profile.choices.length?<p>{text.emptyPayer}</p>:<form className="auth-form" onSubmit={(event)=>void save(event)} noValidate>
+      <ActiveTask/>
       <>
-        <label>{text.guardian}<select value={guardian} disabled={pending} onChange={(event)=>setGuardian(event.target.value)}>
+        <label>{text.guardian}<NativeScopeSelect value={guardian} disabled={pending} onChange={(event)=>setGuardian(event.target.value)}>
           <option value="" disabled>{locale==="ar"?"اختر مسؤول السداد":"Zahler auswählen"}</option>
           {profile.choices.map((item)=><option key={item.id} value={item.id}>{item.displayName}{!item.activeAccount?" · "+text.activeLater:""}</option>)}
-        </select></label>
+        </NativeScopeSelect></label>
         <FinanceDateField locale={locale} label={text.effective} type="month" min={month} value={effective} disabled={pending} onChange={(event)=>setEffective(event.target.value)} required/>
       </>
-      <div className="header-actions">
-        <button className="primary-button" type="submit" disabled={pending}>{pending?text.busy:text.save}</button>
-      </div>
+      <NativeActionGroup>
+        <NativeButton type="submit" variant="primary" busy={pending} busyLabel={text.busy}>{text.save}</NativeButton>
+      </NativeActionGroup>
     </form>}
     {error&&<p role="alert">{error}</p>}
     <ul className="group-list">{profile.designations.map((item)=><li key={item.revision}>

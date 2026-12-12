@@ -412,13 +412,13 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
                     setView({ y: Number(day.slice(0, 4)), m: Number(day.slice(5, 7)) }); pickDay(day);
                   }}>{t.today}</button>
                   <NativeIconButton className={styles.arrowButton} aria-label={locale === "de" ? "Vorheriger Monat" : "الشهر السابق"}
-                    onClick={() => setView(v => shiftMonth(v.y, v.m, -1))}>‹</NativeIconButton>
+                    onClick={() => setView(v => shiftMonth(v.y, v.m, -1))}>{locale==="ar"?"›":"‹"}</NativeIconButton>
                   <NativeIconButton className={styles.arrowButton} aria-label={locale === "de" ? "Nächster Monat" : "الشهر التالي"}
-                    onClick={() => setView(v => shiftMonth(v.y, v.m, 1))}>›</NativeIconButton>
+                    onClick={() => setView(v => shiftMonth(v.y, v.m, 1))}>{locale==="ar"?"‹":"›"}</NativeIconButton>
                 </div>
               </div>
               <label className={styles.calendarDateFallback}>{t.selectedDay}
-                <input className={styles.field} type="date" dir="ltr" min={chosen.startsOn} max={chosen.endsOn} value={selectedDate}
+                <input className={styles.field} type="date" dir="ltr" min={chosen.startsOn} max={asInclusiveEnd(chosen.endsExclusive)} value={selectedDate}
                   onChange={event => {
                     const value = event.target.value;
                     if (!value || !withinCalendarYear(value, chosen)) return;
@@ -435,12 +435,13 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
                   const selected = date === selectedDate, currentDay = date === today;
                   const stateClass = !day.valid ? styles.outOfYear : day.exception && !day.teaching ? styles.dayHoliday
                     : day.exception && day.teaching ? styles.dayExtra : day.teaching ? styles.dayRegular : styles.dayOff;
+                  const label=[formatDate(date,locale), day.valid?(day.exception?(day.teaching?t.additional:t.closedDay):(day.teaching?t.teaching:t.free)):undefined,hasClass?t.scoped:undefined].filter(Boolean).join(" · ");
                   return <button type="button" key={date} className={[styles.day, stateClass, selected ? styles.daySelected : ""].join(" ")}
                     aria-current={currentDay ? "date" : undefined} aria-pressed={selected}
                     disabled={!day.valid} onClick={() => pickDay(date)}
-                    aria-label={formatDate(date, locale) + " · " + (day.teaching ? t.teaching : t.free)}>
+                    aria-label={label}>
                     <span className={currentDay ? styles.todayNumber : styles.number}>{Number(date.slice(8))}</span>
-                    <span className={styles.dayBottom}>
+                    <span className={styles.dayBottom} aria-hidden="true">
                       {day.valid && <span className={[styles.dot,
                         day.exception ? (day.teaching ? styles.dotExtra : styles.dotHoliday) : (day.teaching ? styles.dotRegular : styles.dotOff)].join(" ")}/>}
                       {hasClass && <span className={styles.dotClass}/>}

@@ -1,5 +1,7 @@
 package de.madrasty.app.ui
 
+import androidx.compose.material3.SelectableDates
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,7 +36,10 @@ import java.time.format.FormatStyle
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-internal fun PolishDateField(label: Int, value: String, onChange: (String) -> Unit) {
+internal fun PolishDateField(
+    label: Int, value: String, initialMonth: LocalDate? = null, clearable: Boolean = true,
+    allowedDate: ((LocalDate) -> Boolean)? = null, onChange: (String) -> Unit,
+) {
     val locale = LocalConfiguration.current.locales[0]
     val selected = runCatching { LocalDate.parse(value) }.getOrNull()
     val display = selected?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
@@ -48,12 +53,20 @@ internal fun PolishDateField(label: Int, value: String, onChange: (String) -> Un
             Text(display ?: stringResource(R.string.profile_choose_date), style = MaterialTheme.typography.bodyMedium)
         }
     }
-    if (value.isNotEmpty()) TextButton(onClick = { onChange("") }, modifier = Modifier.heightIn(min=48.dp)) {
+    if (clearable && value.isNotEmpty()) TextButton(onClick = { onChange("") }, modifier = Modifier.heightIn(min=48.dp)) {
         Text(stringResource(R.string.profile_clear))
     }
     if (pickerOpen) {
+        val rules=remember(allowedDate) {
+            object: SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                    allowedDate?.invoke(Instant.ofEpochMilli(utcTimeMillis).atOffset(ZoneOffset.UTC).toLocalDate()) ?: true
+            }
+        }
         val picker = rememberDatePickerState(
             initialSelectedDateMillis = selected?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),
+            initialDisplayedMonthMillis = (selected ?: initialMonth)?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),
+            selectableDates = rules,
         )
         val confirmLabel = stringResource(R.string.choose)
         val dismissLabel = stringResource(R.string.close)
@@ -62,15 +75,16 @@ internal fun PolishDateField(label: Int, value: String, onChange: (String) -> Un
             colors = colors,
             onDismissRequest = { pickerOpen = false },
             confirmButton = {
-                TextButton(enabled = picker.selectedDateMillis != null, onClick = {
-                    picker.selectedDateMillis?.let {
-                        onChange(Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate().toString())
-                    }
-                    pickerOpen = false
-                }) { Text(confirmLabel) }
+                TextButton(enabled = picker.selectedDateMillis?.let(rules::isSelectableDate)==true,
+                    modifier=Modifier.heightIn(min=48.dp),onClick = {
+                        picker.selectedDateMillis?.takeIf(rules::isSelectableDate)?.let {
+                            onChange(Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate().toString())
+                        }
+                        pickerOpen = false
+                    }) { Text(confirmLabel) }
             },
             dismissButton = {
-                TextButton(onClick = { pickerOpen = false }) { Text(dismissLabel) }
+                TextButton(onClick = { pickerOpen = false },modifier=Modifier.heightIn(min=48.dp)) { Text(dismissLabel) }
             },
         ) {
             InterfaceLanguageProvider(locale.language, {}) {

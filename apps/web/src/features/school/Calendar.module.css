@@ -233,3 +233,20 @@
     .weekHead,.calendarGrid,.legend,.hint { display:none; }
   }
 }
+
+.publicationMonth {container-type:inline-size;container-name:publication-month;}
+.publicationMonth > .publicationDateFallback {display:none;}
+@container publication-month (inline-size < 332px) {
+  .publicationMonth > .publicationDateFallback {display:grid;gap:8px;}
+  .publicationDateFallback > input {min-block-size:48px;}
+}
+@container publication-month (inline-size < 360px) {
+  :global(.school-shell[data-platform="android"]) .publicationMonth > .publicationDateFallback {display:grid;gap:8px;}
+}
+@container publication-month (inline-size < 242px) {
+  .publicationMonth > .publicationGrid {display:none;}
+}
+@supports not (container-type:inline-size) {
+  @media (max-width:390px) { .publicationMonth > .publicationDateFallback {display:grid;gap:8px;} }
+  @media (max-width:300px) { .publicationMonth > .publicationGrid {display:none;} }
+}

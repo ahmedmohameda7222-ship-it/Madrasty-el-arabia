@@ -1,5 +1,6 @@
 "use client";
 
+import { NativeIconButton } from "../../../ui/NativeControls";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
@@ -125,9 +126,9 @@ export function Timetable({locale,child,initialClass,initialYear}:{
     {canRead&&<section className={css.weekHeader}>
       {admin&&classroom&&<strong>{locale==="ar"?classroom.nameAr:classroom.nameDe}</strong>}
       <div className={css.weekControls}>
-        <button type="button" className="plain-button" aria-label={text.previous} disabled={!weekOf} onClick={()=>weekOf&&setDate(offsetDay(weekOf,-7))}><span aria-hidden="true" className={css.previousArrow}>‹</span></button>
+        <NativeIconButton aria-label={text.previous} disabled={!weekOf} onClick={()=>weekOf&&setDate(offsetDay(weekOf,-7))}><span aria-hidden="true" className={css.previousArrow}>‹</span></NativeIconButton>
         <span className={css.weekInterval}>{weekOf?dayLabel(weekOf,locale,guardian)+" – "+dayLabel(offsetDay(weekOf,6),locale,guardian):"…"}</span>
-        <button type="button" className="plain-button" aria-label={text.next} disabled={!weekOf} onClick={()=>weekOf&&setDate(offsetDay(weekOf,7))}><span aria-hidden="true" className={css.nextArrow}>›</span></button>
+        <NativeIconButton aria-label={text.next} disabled={!weekOf} onClick={()=>weekOf&&setDate(offsetDay(weekOf,7))}><span aria-hidden="true" className={css.nextArrow}>›</span></NativeIconButton>
       </div>
       <div className={css.weekDates}>
         <button type="button" className="plain-button" disabled={!date} onClick={()=>setDate("")}>{text.today}</button>

@@ -1,5 +1,6 @@
 package de.madrasty.app.school
 
+import de.madrasty.app.ui.SkeletonShape
 import de.madrasty.app.ui.ActiveTask
 import de.madrasty.app.ui.PolishDetailHeader
 import androidx.activity.compose.BackHandler
@@ -115,7 +116,7 @@ fun CalendarScreen(model: IdentityViewModel, close: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         PolishDetailHeader(R.string.school_calendar,close)
-        AsyncSurface(state) { calendar ->
+        AsyncSurface(state,SkeletonShape.Calendar) { calendar ->
             ActiveTask()
             SettingsForm(calendar.settings, command = { model.schoolCommand(requests, "/school/settings", "PATCH", it) })
             HorizontalDivider()

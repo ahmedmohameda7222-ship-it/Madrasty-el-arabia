@@ -1,8 +1,9 @@
 "use client";
 
+import calendarStyles from "../school/Calendar.module.css";
 import { AsyncRegion } from "@/ui/AsyncSurface";
 import { ActiveTask } from "../../ui/ScreenMode";
-import { NativeActionGroup, NativeButton } from "../../ui/NativeControls";
+import { NativeActionGroup, NativeButton, NativeIconButton } from "../../ui/NativeControls";
 import Link from "next/link";
 import {z} from "zod";
 import {useSearchParams} from "next/navigation";
@@ -211,13 +212,20 @@ function MonthPicker({locale,month,go,day,choose,today,selectToday,loading,summa
   const weekday=new Intl.DateTimeFormat(intl(locale),{weekday:"long",timeZone:"UTC"});
   const compactWeekdays=locale==="ar"?["اثنين","ثلاثاء","أربعاء","خميس","جمعة","سبت","أحد"]:["Mo","Di","Mi","Do","Fr","Sa","So"];
   const number=new Intl.NumberFormat(locale);
-  return <div className="auth-form comms-month-picker">
+  return <div className={`auth-form comms-month-picker ${calendarStyles.publicationMonth}`}>
     <div className="comms-month-heading">
-      <button className="plain-button" type="button" disabled={month==="0001-01"} aria-label={text.previous} onClick={()=>go(shiftMonth(month,-1))}><span aria-hidden="true">{locale==="ar"?"›":"‹"}</span></button>
+      <NativeIconButton disabled={month==="0001-01"} aria-label={text.previous} onClick={()=>go(shiftMonth(month,-1))}><span aria-hidden="true">{locale==="ar"?"›":"‹"}</span></NativeIconButton>
       <h2>{new Intl.DateTimeFormat(intl(locale),{month:"long",year:"numeric",timeZone:"UTC",calendar:"gregory"}).format(first)}</h2>
-      <button className="plain-button" type="button" disabled={month==="9999-12"} aria-label={text.next} onClick={()=>go(shiftMonth(month,1))}><span aria-hidden="true">{locale==="ar"?"‹":"›"}</span></button>
+      <NativeIconButton disabled={month==="9999-12"} aria-label={text.next} onClick={()=>go(shiftMonth(month,1))}><span aria-hidden="true">{locale==="ar"?"‹":"›"}</span></NativeIconButton>
     </div>
-    <div className="school-month-grid" data-calendar-ready={summary!==undefined} aria-busy={loading} data-month={month} role="group" aria-label={text.event}>
+    <label className={calendarStyles.publicationDateFallback}>{locale==="ar"?"اختيار اليوم":"Tag auswählen"}
+      <input type="date" dir="ltr" value={day??""} min={month+"-01"} max={cells.filter(Boolean).at(-1)??undefined}
+        onChange={event=>{
+          const date=schoolDateSchema.safeParse(event.target.value).data;
+          if(date?.startsWith(month+"-"))choose(date);
+        }}/>
+    </label>
+    <div className={`school-month-grid ${calendarStyles.publicationGrid}`} data-calendar-ready={summary!==undefined} aria-busy={loading} data-month={month} role="group" aria-label={text.event}>
       {compactWeekdays.map((name,index)=><small key={index} className="comms-weekday" aria-label={weekday.format(new Date(Date.UTC(2024,0,index+1,12)))}>{name}</small>)}
       {cells.map((dayId,index)=>{
         if(!dayId)return <span key={`blank-${index}`} aria-hidden="true"/>;
