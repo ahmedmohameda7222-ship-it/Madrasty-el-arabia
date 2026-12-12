@@ -27,6 +27,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
@@ -43,6 +44,7 @@ import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.PolishRow
+import de.madrasty.app.ui.SchoolAvatar
 import de.madrasty.app.ui.PolishDetailHeader
 import de.madrasty.app.ui.ActiveTask
 import de.madrasty.app.ui.isolate
@@ -151,7 +153,10 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
                     TextButton(onClick={editing=true}){Text(stringResource(R.string.profile_edit))}
                 }
             }else{
-                Text(isolate(profile.profileString("displayName").ifBlank{stringResource(R.string.profile_missing)}),style=MaterialTheme.typography.headlineSmall)
+                Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                    SchoolAvatar(profile.profileString("displayName"), size=80.dp)
+                    Text(isolate(profile.profileString("displayName").ifBlank{stringResource(R.string.profile_missing)}),modifier=Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall)
+                }
                 Text(stringResource(when(session.actor.persona){Persona.Admin->R.string.persona_admin;Persona.Teacher->R.string.persona_teacher;Persona.Guardian->R.string.persona_guardian}))
                 Text(stringResource(R.string.profile_mine),style=MaterialTheme.typography.titleMedium)
                 if(editing&&personal!=null){

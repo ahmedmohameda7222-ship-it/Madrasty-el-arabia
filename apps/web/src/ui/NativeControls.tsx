@@ -1,6 +1,7 @@
 "use client";
 
 import type { ButtonHTMLAttributes, HTMLAttributes } from "react";
+import { AccountIcon } from "./AccountIcon";
 
 type NativeButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "secondary" | "destructive";
@@ -32,4 +33,15 @@ export function NativeActionGroup({ className, related = false, ...props }: HTML
 
 export function NativeSurface({ className, variant = "group", ...props }: HTMLAttributes<HTMLDivElement> & { variant?: "group" | "content" | "metric" }) {
   return <div {...props} className={`native-surface${className ? " " + className : ""}`} data-surface={variant} />;
+}
+
+export function NativeAvatar({ name, locale, size = 40 }: { name?:string | null; locale:"ar"|"de"; size?:40|48|80 }) {
+  const value=name?.trim()??"";
+  const graphemes=typeof Intl.Segmenter==="function"
+    ? Array.from(new Intl.Segmenter(locale,{granularity:"grapheme"}).segment(value),part=>part.segment)
+    : Array.from(value);
+  const initial=graphemes.find(part=>/^[\p{L}\p{N}]/u.test(part));
+  return <span className="native-avatar" data-size={size} aria-hidden="true">
+    {initial?<bdi>{initial}</bdi>:<AccountIcon name="user"/>}
+  </span>;
 }

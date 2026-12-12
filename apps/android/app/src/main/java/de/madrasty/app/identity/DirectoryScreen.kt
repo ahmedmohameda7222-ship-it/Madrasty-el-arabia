@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.IconButton
@@ -67,6 +66,7 @@ import kotlinx.coroutines.launch
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.isolate
+import de.madrasty.app.ui.SchoolAvatar
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -247,10 +247,7 @@ internal fun ColumnScope.FirstContactMessage(model:IdentityViewModel,row:JSONObj
 }
 @Composable
 private fun ContactAvatar(row:JSONObject,language:String){
-    val name=(row.optional("displayName")?:title(row,language)).trim()
-    Surface(Modifier.size(44.dp),shape=CircleShape,color=MaterialTheme.colorScheme.secondaryContainer){
-        Box(contentAlignment=Alignment.Center){Text(name.firstOrNull()?.uppercase()?:"•",style=MaterialTheme.typography.titleMedium)}
-    }
+    SchoolAvatar(row.optional("displayName") ?: title(row,language))
 }
 private suspend fun directoryPage(model: IdentityViewModel, query: String, view: String, cursor: String?) =
     decodeData(model.schoolRequest("/directory?limit=30&view=$view&query=${Uri.encode(query)}" +

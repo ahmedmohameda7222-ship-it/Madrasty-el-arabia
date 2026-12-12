@@ -12,7 +12,7 @@ import {useSchoolCommand} from "@/api/commands";
 import {requestApi,ApiResponseError} from "@/api/client";
 import {dictionary,localizedError} from "@/i18n";
 import {Icon} from "@/ui/Icon";
-import {AccountIcon} from "@/ui/AccountIcon";
+import {NativeAvatar} from "@/ui/NativeControls";
 
 const copy={
  ar:{title:"الملف الشخصي",mine:"بياناتي",children:"أبنائي",name:"الاسم",birth:"تاريخ الميلاد",phone:"رقم الهاتف",address:"العنوان (اختياري)",age:"العمر",years:"سنة",save:"حفظ",reload:"تحديث البيانات",invalid:"راجع البيانات المدخلة.",edit:"تعديل",cancel:"إلغاء",email:"البريد الإلكتروني لتسجيل الدخول",changeEmail:"تغيير البريد الإلكتروني",changePassword:"تغيير كلمة السر",security:"أمان الحساب",missing:"غير محدد",class:"الفصل",discard:"تجاهل التعديلات غير المحفوظة؟",teaching:"الفصول والمواد",noTeaching:"لا توجد تكليفات تدريس حالية."},
@@ -83,7 +83,7 @@ export function ProfileEditor({locale,initial}:{locale:Locale;initial:AccountPro
  return <div className="account-profile">
   {editing&&<ActiveTask/>}
   <h1>{t.title}</h1>
-  <section className="profile-identity"><AccountIcon name="profile"/><div><h2><bdi>{profile.displayName||t.missing}</bdi></h2><p>{dictionary(locale)[actor.persona]}</p></div></section>
+  <section className="profile-identity"><NativeAvatar name={profile.displayName} locale={locale} size={80}/><div><h2><bdi>{profile.displayName||t.missing}</bdi></h2><p>{dictionary(locale)[actor.persona]}</p></div></section>
   <section className="auth-card profile-card"><div className="profile-section-title"><h2>{t.mine}</h2>{personal&&!editing&&<button type="button" className="plain-button" disabled={!hydrated} onClick={()=>{setEdit({target:"self",revision:personal.revision});setSelected(null)}}>{t.edit}</button>}</div>
   {editing==="self"&&personal?<form className="auth-form" onChange={()=>setDirty(true)} onSubmit={e=>void save(e,f=>{
    const common={revision:edit!.revision,displayName:String(f.get("name")??""),birthDate:optional(f,"birth"),phone:optional(f,"phone")};

@@ -1,5 +1,6 @@
 "use client";
 
+import { NativeAvatar } from "@/ui/NativeControls";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { directoryEntrySchema, threadReceipt, type DirectoryEntry, type Locale } from "@madrasty/contracts";
@@ -37,9 +38,6 @@ function filter(term:string,mode:Mode) {
   const query=new URLSearchParams({limit:"30",view:mode});
   if(term)query.set("query",term);
   return query;
-}
-function initials(entry:DirectoryEntry,locale:Locale) {
-  return (entry.displayName??label(entry,locale)).trim().split(/\s+/u).slice(0,2).map(part=>Array.from(part)[0]??"").join("");
 }
 
 export function ContactDirectory({ locale, contact }: { locale: Locale; contact?: string }) {
@@ -154,7 +152,7 @@ export function ContactDirectory({ locale, contact }: { locale: Locale; contact?
         <h2>{key==="teacher"&&mode==="mine"&&actor.persona==="guardian"?text.ownTeachers:text[key]}</h2>
         <ul className="group-list">{people.map(row=><li key={row.id}>
           <button className="comms-person-row" type="button" disabled={!!opening} onClick={()=>void openPerson(row)}>
-            <span className="comms-avatar" aria-hidden="true">{initials(row,locale)}</span>
+            <NativeAvatar name={row.displayName??label(row,locale)} locale={locale}/>
             <span className="comms-person-label"><span className="comms-person-name"><bdi>{row.displayName??label(row,locale)}</bdi></span><small>{label(row,locale)}</small>
               {row.contexts.length>0&&<small>{row.contexts.map(c=>locale==="ar"?c.nameAr:c.nameDe).join(" · ")}</small>}
             </span>
@@ -179,7 +177,7 @@ export function ContactDirectory({ locale, contact }: { locale: Locale; contact?
   if(draft)return <section className="comms-directory" data-compose="true">
     <header className="comms-first-contact-toolbar">
       <button className="comms-icon-button" type="button" aria-label={text.back} disabled={!!opening} onClick={()=>{setDraft(undefined);setOpenError("");}}><Icon name="back"/></button>
-      <div className="comms-first-contact"><span className="comms-avatar" aria-hidden="true">{initials(draft,locale)}</span><div><h1><bdi>{draft.displayName??label(draft,locale)}</bdi></h1><p>{label(draft,locale)}</p></div></div>
+      <div className="comms-first-contact"><NativeAvatar name={draft.displayName??label(draft,locale)} locale={locale}/><div><h1><bdi>{draft.displayName??label(draft,locale)}</bdi></h1><p>{label(draft,locale)}</p></div></div>
     </header>
     {adminCompose&&<div className="auth-form">
       <label>{locale==="ar"?"إرسال باسم":"Senden als"}<select value={sendAs} disabled={!!opening} onChange={event=>{setSendAs(event.target.value as typeof sendAs);setFirstId(crypto.randomUUID());}}>

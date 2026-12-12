@@ -1,5 +1,6 @@
 "use client";
 
+import { NativeAvatar } from "@/ui/NativeControls";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useContext,useEffect,useRef,useState,type ReactNode,type TouchEvent } from "react";
@@ -79,7 +80,7 @@ export function ThreadInbox({locale,thread,compose}:{locale:Locale;thread?:strin
     <TimetableRead locale={locale} result={detail}>{(value)=><section className="auth-card auth-form comms-thread-screen">
       <Conversation key={value.id} locale={locale} thread={value} changed={reload} toolbar={<>
         <Link className="comms-icon-button" href={backHref} aria-label={text.back}><Icon name="back"/></Link>
-        <span className="comms-avatar" aria-hidden="true">{title(locale,value).trim().slice(0,1).toUpperCase()}</span>
+        <NativeAvatar name={title(locale,value)} locale={locale} size={48}/>
         <ContactProfile key={value.id} locale={locale} name={title(locale,value)} contact={value.contact} threadId={value.id} staff={actor.persona==="admin"}/>
       </>} context={<>
       {actor.persona==="admin"&&<p>{value.kind==="office"?(locale==="ar"?"إرسال باسم إدارة المدرسة":"Senden als Schulverwaltung"):(locale==="ar"?"محادثة خاصة باسمك":"Privat unter deinem Namen")}</p>}
@@ -125,9 +126,9 @@ function ThreadRow({locale,item,current,href,changed}:{locale:Locale;item:Thread
   async function change(field:"pinned"|"archived"|"muted",next:boolean){if(busy)return;setBusy(true);setError("");try{await requestApi(`/threads/${item.id}/state`,threadReaderState,{method:"PATCH",headers:webHeaders(actor.persona),body:JSON.stringify({[field]:next})});setOpen(false);changed();window.dispatchEvent(new Event("madrasty-notices-changed"));}catch(problem){setError(timetableError(locale,problem));if(problem instanceof ApiResponseError&&[401,403,404].includes(problem.status))changed();}finally{setBusy(false);}}
   return <li className="comms-swipe-row" data-current={current} onTouchStart={start} onTouchMove={move} onTouchEnd={end} onTouchCancel={()=>{clearHold();origin.current=null;}} onContextMenu={event=>{event.preventDefault();clearHold();setOpen(true);}}>
     <div className="comms-row-main"><Link className="comms-person-row comms-thread-row" href={href} aria-current={current?"page":undefined} onClick={event=>{if(Date.now()-swiped.current<650){event.preventDefault();swiped.current=0;}}}>
-        <span className="comms-avatar" aria-hidden="true">{title(locale,item).trim().slice(0,1).toUpperCase()}</span>
+        <NativeAvatar name={title(locale,item)} locale={locale} size={48}/>
         <span className="comms-thread-info"><span className="comms-thread-copy"><strong><bdi>{title(locale,item)}</bdi></strong><small dir="auto">{item.latestPreview??(locale==="ar"?"محادثة":"Unterhaltung")}</small></span>
-        <span className="comms-thread-meta">{(item.pinned||item.muted)&&<span className="comms-thread-indicators">{item.pinned&&<span role="img" aria-label={locale==="ar"?"مثبتة":"Angeheftet"}><Icon name="pin"/></span>}{item.muted&&<span role="img" aria-label={locale==="ar"?"مكتومة":"Stumm"}><Icon name="mute"/></span>}</span>}<small>{new Date(item.activityAt).toDateString()===new Date().toDateString()?new Date(item.activityAt).toLocaleTimeString(locale==="ar"?"ar":"de-DE",{hour:"2-digit",minute:"2-digit"}):new Date(item.activityAt).toLocaleDateString(locale==="ar"?"ar":"de-DE",{day:"numeric",month:"short"})}</small>{item.unread>0&&<span className="notice-count" aria-label={text.unread}>{new Intl.NumberFormat(locale).format(item.unread)}</span>}</span></span>
+        <span className="comms-thread-meta">{(item.pinned||item.muted)&&<span className="comms-thread-indicators">{item.pinned&&<span role="img" aria-label={locale==="ar"?"مثبتة":"Angeheftet"}><Icon name="pin"/></span>}{item.muted&&<span role="img" aria-label={locale==="ar"?"مكتومة":"Stumm"}><Icon name="mute"/></span>}</span>}<small>{new Date(item.activityAt).toDateString()===new Date().toDateString()?new Date(item.activityAt).toLocaleTimeString(locale==="ar"?"ar":"de-DE",{hour:"2-digit",minute:"2-digit"}):new Date(item.activityAt).toLocaleDateString(locale==="ar"?"ar":"de-DE",{day:"numeric",month:"short"})}</small>{item.unread>0&&<span className="notice-count" role="img" aria-label={`${text.unread}: ${new Intl.NumberFormat(locale).format(item.unread)}`}>{item.unread>99?"99+":new Intl.NumberFormat(locale).format(item.unread)}</span>}</span></span>
 
     </Link><button type="button" className="comms-icon-button comms-row-menu" aria-label={ar?"خيارات المحادثة":"Chat-Aktionen"} aria-expanded={open} onClick={()=>setOpen(value=>!value)}><Icon name="more"/></button></div>
     {open&&<div className="comms-row-actions" role="group" aria-label={ar?"خيارات المحادثة":"Chat-Aktionen"}>
@@ -145,7 +146,7 @@ function ContactProfile({locale,name,contact,threadId,staff}:{locale:Locale;name
     <h2><button ref={trigger} type="button" className="comms-contact-trigger" aria-label={label} aria-haspopup="dialog" onClick={()=>dialog.current?.showModal()}><bdi>{name}</bdi><span>{contact?(ar?contact.titleAr:contact.titleDe):(ar?"عرض البيانات":"Kontakt ansehen")}</span></button></h2>
     <dialog ref={dialog} className="scope-sheet comms-contact-sheet" aria-label={label} onClose={()=>trigger.current?.focus({preventScroll:true})}>
       <div className="sheet-header"><h2>{label}</h2><button type="button" className="plain-button" onClick={()=>dialog.current?.close()}>{ar?"إغلاق":"Schließen"}</button></div>
-      <div className="comms-contact-identity"><span className="comms-avatar" aria-hidden="true">{name.trim().slice(0,1).toUpperCase()}</span><strong><bdi>{name}</bdi></strong>{contact&&<small>{ar?contact.titleAr:contact.titleDe}</small>}</div>
+      <div className="comms-contact-identity"><NativeAvatar name={name} locale={locale} size={48}/><strong><bdi>{name}</bdi></strong>{contact&&<small>{ar?contact.titleAr:contact.titleDe}</small>}</div>
       {contact?.contexts.length? <section><h3>{ar?"الفصول المرتبطة":"Zugehörige Klassen"}</h3><ul>{contact.contexts.map(context=><li key={context.id}>{ar?context.nameAr:context.nameDe}</li>)}</ul></section>:null}
       {contact?.workEmail&&<p><strong>{ar?"البريد المهني":"Dienstliche E-Mail"}</strong><br/><bdi>{contact.workEmail}</bdi></p>}
       {contact?.workPhone&&<p><strong>{ar?"هاتف العمل":"Dienstliche Telefonnummer"}</strong><br/><bdi>{contact.workPhone}</bdi></p>}

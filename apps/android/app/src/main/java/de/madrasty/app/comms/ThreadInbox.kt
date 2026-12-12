@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.Surface
@@ -82,8 +81,10 @@ import de.madrasty.app.school.timetableObject
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.AsyncState
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import de.madrasty.app.ui.isolate
+import de.madrasty.app.ui.SchoolAvatar
 import org.json.JSONObject
 
 private val officeTitles=mapOf("student_affairs" to R.string.conversation_student_affairs,"accounts" to R.string.conversation_accounts)
@@ -190,7 +191,11 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
                             if(thread.optBoolean("pinned"))Icon(painterResource(R.drawable.ic_comms_pin),contentDescription=stringResource(R.string.chat_pinned),modifier=Modifier.size(16.dp))
                             if(thread.optBoolean("muted"))Icon(painterResource(R.drawable.ic_comms_mute),contentDescription=stringResource(R.string.chat_muted),modifier=Modifier.size(16.dp))
                         }
-                        if(thread.optInt("unread")>0){val label=stringResource(R.string.chat_unread)+" "+thread.optInt("unread");Badge(Modifier.semantics{contentDescription=label}){Text(thread.optInt("unread").toString())}}
+                        val unread=thread.optInt("unread")
+                        if(unread>0){
+                            val label=stringResource(R.string.chat_unread)+" "+unread
+                            Badge(Modifier.clearAndSetSemantics{contentDescription=label}){Text(if(unread>99)"99+" else unread.toString())}
+                        }
                         if(actions!=null)Box{
                             DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
                                 for((field,label) in listOf("pinned" to (if(thread.optBoolean("pinned"))R.string.chat_unpin else R.string.chat_pin),"muted" to (if(thread.optBoolean("muted"))R.string.chat_unmute else R.string.chat_mute),"archived" to (if(thread.optBoolean("archived"))R.string.chat_restore else R.string.chat_archive))){
@@ -283,10 +288,7 @@ private fun threadTitle(thread:JSONObject):String{
 
 @Composable
 private fun ThreadAvatar(thread:JSONObject){
-    val name=thread.string("contactName")?.trim().orEmpty()
-    Surface(Modifier.size(44.dp),shape=CircleShape,color=MaterialTheme.colorScheme.secondaryContainer){
-        Box(contentAlignment=Alignment.Center){Text(name.firstOrNull()?.uppercase()?: "•",style=MaterialTheme.typography.titleMedium)}
-    }
+    SchoolAvatar(thread.string("contactName") ?: threadTitle(thread), size=48.dp)
 }
 
 @Composable

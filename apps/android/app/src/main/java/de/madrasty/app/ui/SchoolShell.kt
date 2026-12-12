@@ -252,7 +252,7 @@ internal fun SchoolNavigationBar(persona: Persona, active: SchoolTab, changeTab:
                 icon = {
                     if(tab==SchoolTab.Messages&&unreadMessages>0){
                         val unreadLabel=stringResource(R.string.comms_unread_badge,unreadMessages)
-                        BadgedBox(badge={Badge(Modifier.semantics{contentDescription=unreadLabel}){Text(if(unreadMessages>99)"99+" else unreadMessages.toString())}}){SchoolIcon(tab.icon)}
+                        BadgedBox(badge={Badge(Modifier.clearAndSetSemantics{contentDescription=unreadLabel}){Text(if(unreadMessages>99)"99+" else unreadMessages.toString())}}){SchoolIcon(tab.icon)}
                     }else SchoolIcon(tab.icon)
                 },
                 label = {
