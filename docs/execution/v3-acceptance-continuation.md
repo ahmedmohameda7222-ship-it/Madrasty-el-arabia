@@ -26,3 +26,6 @@ Trigger only the immutable 1821d9f WebKit Finance reference shard 0 and the cand
 
 ## Staff Cancel evidence intake
 The final run can now verify five fresh Staff Cancel producers directly from Actions: three Web profiles and two Android widths, each locked by run/attempt, candidate SHA, exact selected test, recorded no-write check, upload step, and digest. The targeted Android retest can be independently inspected with the same verifier. Historical three-Web evidence remains useful for narrowing what needs to run; it never becomes a new-candidate Final proof automatically.
+
+## T11-01 native archived-row menu
+Both ordinary Archive widths compiled successfully before failing R `4194b8a` at the exact first German menu action after the existing size/icon/gap checks. Separate Material popup windows have required hoisting application-localized labels elsewhere. Resolve these three labels in the owning row and target the actual archived row's explicit button, not first-of-two semantics order. Keep genuine Cancel/Restore, no-write checks, Arabic/German, and exact geometry. This is a scoped retest, not yet a passed outcome.

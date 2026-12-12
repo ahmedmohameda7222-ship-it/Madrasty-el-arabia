@@ -152,15 +152,19 @@ class CommunicationVisualTest {
             assertTrue((bounds.last().right-bounds.first().left).value<=60f)
             val menuButtons=compose.onAllNodes(hasContentDescription(labels[4]) and hasClickAction())
             menuButtons.assertCountEquals(2)
-            menuButtons.onFirst().assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
-            for(action in labels.subList(5,8))compose.onNodeWithText(action,substring=false).assertIsDisplayed()
+            val archivedTrigger=hasTestTag("thread-row-actions-qa-archived") and
+                hasContentDescription(labels[4]) and hasClickAction()
+            compose.onNode(archivedTrigger).assertIsDisplayed().assertHeightIsAtLeast(48.dp).performTouchInput{click()}
+            val popupAction=hasAnyAncestor(isPopup()) and hasClickAction()
+            fun localizedAction(label:String)=compose.onNode(popupAction and hasText(label,substring=false))
+            for(action in labels.subList(5,8))localizedAction(action).assertIsDisplayed().assertIsEnabled()
             compose.runOnIdle{assertTrue(writes.isEmpty()&&opens.isEmpty())}
             if(labels[0]=="de"){
                 // Close via the normal platform action, not selection.
                 InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-                compose.onNodeWithText(labels[7],substring=false).assertDoesNotExist()
+                localizedAction(labels[7]).assertDoesNotExist()
             }else{
-                compose.onNodeWithText(labels[7],substring=false).performClick()
+                localizedAction(labels[7]).performTouchInput{click()}
                 compose.runOnIdle{assertTrue(writes==listOf(Triple("qa-archived","archived",false))&&opens.isEmpty())}
             }
         }

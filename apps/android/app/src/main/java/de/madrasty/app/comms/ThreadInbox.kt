@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.LayoutDirection
 import de.madrasty.app.ui.releaseSchoolDrag
 import de.madrasty.app.ui.schoolInboxReveal
@@ -252,12 +253,20 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
                             Badge(Modifier.clearAndSetSemantics{contentDescription=label}){Text(if(unread>99)"99+" else unread.toString())}
                         }
                         if(actions!=null)Box{
-                            SchoolIconButton(onClick={swipedThread=null;actionThread=if(menu)null else threadId}){
+                            // Material's popup uses a separate window. Resolve
+                            // the app's chosen locale in the owning scope.
+                            val menuActions=listOf(
+                                Triple("pinned",thread.optBoolean("pinned"),stringResource(if(thread.optBoolean("pinned"))R.string.chat_unpin else R.string.chat_pin)),
+                                Triple("muted",thread.optBoolean("muted"),stringResource(if(thread.optBoolean("muted"))R.string.chat_unmute else R.string.chat_mute)),
+                                Triple("archived",thread.optBoolean("archived"),stringResource(if(thread.optBoolean("archived"))R.string.chat_restore else R.string.chat_archive)),
+                            )
+                            SchoolIconButton(modifier=Modifier.testTag("thread-row-actions-$threadId"),
+                                onClick={swipedThread=null;actionThread=if(menu)null else threadId}){
                                 Text("⋯",Modifier.semantics{contentDescription=actionLabel},style=MaterialTheme.typography.titleLarge)
                             }
                             DropdownMenu(expanded=menu,onDismissRequest={swipedThread=null;actionThread=null},modifier=Modifier.widthIn(min=180.dp,max=320.dp)){
-                                for((field,label) in listOf("pinned" to (if(thread.optBoolean("pinned"))R.string.chat_unpin else R.string.chat_pin),"muted" to (if(thread.optBoolean("muted"))R.string.chat_unmute else R.string.chat_mute),"archived" to (if(thread.optBoolean("archived"))R.string.chat_restore else R.string.chat_archive))){
-                                    DropdownMenuItem(modifier=Modifier.heightIn(min=48.dp),text={Text(stringResource(label))},onClick={swipedThread=null;actionThread=null;actions(thread,field,!thread.optBoolean(field))})
+                                for((field,selected,label) in menuActions){
+                                    DropdownMenuItem(modifier=Modifier.heightIn(min=48.dp),text={Text(label)},onClick={swipedThread=null;actionThread=null;actions(thread,field,!selected)})
                                 }
                             }
                         }
