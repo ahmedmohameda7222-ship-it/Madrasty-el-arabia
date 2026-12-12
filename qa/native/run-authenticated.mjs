@@ -59,7 +59,8 @@ const pendingGate=guardedOperation?createPendingExitGate(guardedOperation,async(
   }while(Date.now()<deadline);
   throw Error("Isolated Android pending-exit acknowledgement timed out");
 },{discard:voiceDiscard}):undefined;
-const browserDiscard=Boolean(process.env.QA_NATIVE_VOICE_BROWSER&&process.env.QA_NATIVE_V3_UPLOAD_DISCARD==="1");
+const browserDiscard=Boolean(process.env.QA_NATIVE_VOICE_BROWSER&&
+  (process.env.QA_NATIVE_V3_UPLOAD_DISCARD==="1"||process.env.QA_NATIVE_V3_UPLOAD_EXPIRY==="1"));
 const browserHoldDir=join(root,"browser-voice-discard");
 const browserVoiceGate=browserDiscard?createPendingExitGate("voice",async()=>{
   mkdirSync(browserHoldDir,{recursive:true,mode:0o700});
@@ -175,7 +176,9 @@ try{
     assert.ok(["chromium","webkit"].includes(browser),"Supported browser only");
     const profile=process.env.QA_NATIVE_VOICE_PROFILE??"";
     const discard=process.env.QA_NATIVE_V3_UPLOAD_DISCARD==="1";
-    assert.ok(!discard||process.env.QA_V3_CI_VOICE_EVIDENCE==="1","Explicit upload cancellation requires its own CI evidence");
+    const expiry=process.env.QA_NATIVE_V3_UPLOAD_EXPIRY==="1";
+    assert.ok(!(discard&&expiry),"Distinct outcomes require independent voice invocations");
+    assert.ok(!(discard||expiry)||process.env.QA_V3_CI_VOICE_EVIDENCE==="1","Interrupted upload requires its own CI evidence");
     assert.ok(!profile||(browser==="chromium"&&["android-web","desktop-web"].includes(profile)),"Supported authenticated voice profile only");
     const trustFile="/usr/local/share/ca-certificates/madrasty-voice-qa.crt",nss=join(homedir(),".pki/nssdb");
     let trusted=false,nssTrusted=false;
@@ -187,21 +190,21 @@ try{
       command("certutil",["-A","-d","sql:"+nss,"-n","Madrasty voice QA CA","-t","C,,","-i",certificates.ca]);nssTrusted=true;
       const output=join(process.env.RUNNER_TEMP,"native-reference-voice-https");
       const voiceArgs=["qa:web","--project="+browser,"--output",output,"ui-native-reference-voice.spec.ts"];
-      const voiceEnv={...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca,...(discard?{QA_V3_VOICE_DISCARD_DIR:browserHoldDir}:{})};
+      const voiceEnv={...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca,...((discard||expiry)?{QA_V3_VOICE_DISCARD_DIR:browserHoldDir}:{})};
       if(process.env.QA_V3_CI_VOICE_EVIDENCE==="1"){
         const resultFile=join(root,"isolated-voice-result.json");
         voiceArgs.push("--trace=off","--reporter=line,./qa/ci/web-evidence-reporter.mjs","--retries=0",
-          "--grep",discard?"explicitly discards an active signed voice upload without sending$":"controlled microphone PCM preview pauses, resumes, plays and discards$");
+          "--grep",expiry?"expired session hides active voice upload before release$":discard?"explicitly discards an active signed voice upload without sending$":"controlled microphone PCM preview pauses, resumes, plays and discards$");
         await run("pnpm",voiceArgs,{...voiceEnv,QA_WEB_RESULT_FILE:resultFile});
         const voice=JSON.parse(readFileSync(resultFile,"utf8"));
-        const identity=discard
-          ?JSON.parse(readFileSync(new URL("../ci/trusted-voice-discard-lock.json",import.meta.url),"utf8"))[browser]:undefined;
-        if(discard){
+        const identity=discard||expiry
+          ?JSON.parse(readFileSync(new URL(expiry?"../ci/trusted-voice-expiry-lock.json":"../ci/trusted-voice-discard-lock.json",import.meta.url),"utf8"))[browser]:undefined;
+        if(discard||expiry){
           assert.match(identity,/^[a-f0-9]{64}$/);
           checkWebResult(voice,1,identity);
           browserVoiceGate.verifyCompleted();
         }else checkWebResult(voice,1);
-        const required=discard
+        const required=expiry?["expired-voice-sign-in.png"]:discard
           ?["held-upload-discard.png","upload-discarded.png"]
           :["populated-inbox.png","populated-conversation.png","recording.png","paused-preview.png","recipient-playback-dark.png"];
         const paths=readdirSync(output,{recursive:true}).map(String);
@@ -212,7 +215,7 @@ try{
           assert.ok(bytes.length>=33&&bytes.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected authentic voice PNG");
           return {path:matching[0],sha256:createHash("sha256").update(bytes).digest("hex")};
         });
-        writeFileSync(join(output,"evidence.json"),JSON.stringify({candidate:process.env.GITHUB_SHA,engine:browser,profile:profile||"ios-reference",...(discard?{variant:"discard"}:{}),selected:1,passed:1,selectionDigest:voice.selectionDigest,screenshots}));
+        writeFileSync(join(output,"evidence.json"),JSON.stringify({candidate:process.env.GITHUB_SHA,engine:browser,profile:profile||"ios-reference",...(expiry?{variant:"expiry"}:discard?{variant:"discard"}:{}),selected:1,passed:1,selectionDigest:voice.selectionDigest,screenshots}));
       }else await run("pnpm",voiceArgs,voiceEnv);
     }finally{
       if(nssTrusted)command("certutil",["-D","-d","sql:"+nss,"-n","Madrasty voice QA CA"]);

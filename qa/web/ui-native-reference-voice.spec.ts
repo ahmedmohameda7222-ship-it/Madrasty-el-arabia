@@ -17,12 +17,14 @@ async function signInForVoice(page:Page,school:ReturnType<typeof schoolFixtures>
 }
 
 const explicitUploadDiscard=process.env.QA_NATIVE_V3_UPLOAD_DISCARD==="1";
-test(explicitUploadDiscard?"explicitly discards an active signed voice upload without sending":"controlled microphone PCM preview pauses, resumes, plays and discards",async({browser},info)=>{
+const heldUploadExpiry=process.env.QA_NATIVE_V3_UPLOAD_EXPIRY==="1";
+const interruptedUpload=explicitUploadDiscard||heldUploadExpiry;
+test(heldUploadExpiry?"expired session hides active voice upload before release":explicitUploadDiscard?"explicitly discards an active signed voice upload without sending":"controlled microphone PCM preview pauses, resumes, plays and discards",async({browser},info)=>{
   test.setTimeout(180000);
   const httpsDelivery=!!process.env.QA_NATIVE_VOICE_BROWSER;
   const historyGuard=process.env.QA_NATIVE_V3_RECORDING_BACK==="1";
-  const heldUploadGuard=process.env.QA_NATIVE_V3_UPLOAD_BACK==="1"&&!explicitUploadDiscard;
-  if(explicitUploadDiscard)expect(httpsDelivery).toBe(true);
+  const heldUploadGuard=process.env.QA_NATIVE_V3_UPLOAD_BACK==="1"&&!interruptedUpload;
+  if(interruptedUpload)expect(httpsDelivery).toBe(true);
   const profile=process.env.QA_NATIVE_VOICE_PROFILE||"";
   expect(["","android-web","desktop-web"]).toContain(profile);
   const platform=profile==="android-web"?"android":profile==="desktop-web"?"web":"ios";
@@ -65,7 +67,7 @@ test(explicitUploadDiscard?"explicitly discards an active signed voice upload wi
         await page.goto("/de/school/messages");
         const row=page.locator(".comms-thread-row").filter({hasText:"Guten Tag"});
         await expect(row).toBeVisible({timeout:30000});
-        await page.screenshot({path:info.outputPath("populated-inbox.png"),animations:"disabled"});
+        if(!heldUploadExpiry)await page.screenshot({path:info.outputPath("populated-inbox.png"),animations:"disabled"});
         const readState=page.waitForResponse(response=>response.url().endsWith(`/api/v1${root}/state`)&&response.request().method()==="PATCH"&&response.ok(),{timeout:30000});
         await row.click();
         await expect(page).toHaveURL(url=>url.searchParams.get("thread")===id);
@@ -74,7 +76,7 @@ test(explicitUploadDiscard?"explicitly discards an active signed voice upload wi
         await expect(page.locator(".comms-message[data-own=false]").filter({hasText:"Guten Tag"})).toBeVisible();
         await expect(page.locator(".school-nav")).toBeHidden();
         await readState;
-        await page.screenshot({path:info.outputPath("populated-conversation.png"),animations:"disabled"});
+        if(!heldUploadExpiry)await page.screenshot({path:info.outputPath("populated-conversation.png"),animations:"disabled"});
         if(profile==="desktop-web"){
           // Frozen mobile wallpaper and bottom anchoring are explicitly under
           // max-width:1023. Check the real desktop split and retained order.
@@ -172,7 +174,7 @@ test(explicitUploadDiscard?"explicitly discards an active signed voice upload wi
       try{await expect(recorder).toHaveAttribute("data-recording-state","recording",{timeout:30000});}catch(problem){console.error("VOICE_START_DIAGNOSTICS",await page.evaluate(()=>({trace:Reflect.get(window,"__qaVoiceTrace"),state:Reflect.get(window,"__qaControlledMic"),alert:document.querySelector(".comms-composer [role=alert]")?.textContent})));throw problem;}
       await expect(composer.locator("textarea")).toHaveCount(0);
       await expect.poll(()=>recorder.locator(".chat-voice-wave span").count()).toBeGreaterThan(0);
-      if(explicitUploadDiscard){
+      if(interruptedUpload){
         const before=chatMessage.array().parse((await fixtureApi(apiSchool,root+"/messages?mediaOnly=true&limit=100",{token,persona:"guardian"})).payload.data);
         const gate=process.env.QA_V3_VOICE_DISCARD_DIR;
         expect(gate,"trusted loopback fixture host owns the signed PUT hold").toBeTruthy();
@@ -189,6 +191,23 @@ test(explicitUploadDiscard?"explicitly discards an active signed voice upload wi
           await page.waitForTimeout(1200); // capture a nonzero voice sample
           await recorder.getByRole("button",{name:"Aufnahme senden",exact:true}).click();
           await expect.poll(()=>existsSync(ready),{timeout:30000}).toBe(true);
+          if(heldUploadExpiry){
+            const auth=(await context.cookies(origin)).find(cookie=>cookie.name==="madrasty-session");
+            expect(Boolean(auth),"own synthetic browser session must exist").toBe(true);
+            await school.expireSession(auth!.value);
+            const rejected=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/auth/session"&&[401,403].includes(response.status()));
+            await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+            await rejected;
+            await expect(page).toHaveURL(/\/account\/sign-in(?:\?.*)?$/);
+            await expect(page.locator(".school-shell")).toHaveCount(0);
+            await expect(composer).toHaveCount(0);
+            await expect(page.locator('input[name="password"]')).toBeVisible();
+            const after=chatMessage.array().parse((await fixtureApi(apiSchool,root+"/messages?mediaOnly=true&limit=100",{token,persona:"guardian"})).payload.data);
+            expect(after.map(row=>row.id).sort()).toEqual(before.map(row=>row.id).sort());
+            await page.screenshot({path:info.outputPath("expired-voice-sign-in.png")});
+            return;
+          }
+
           const discard=composer.getByRole("button",{name:"Anhang aus Entwurf entfernen",exact:true});
           await expect(discard).toBeEnabled();
           await page.screenshot({path:info.outputPath("held-upload-discard.png")});
