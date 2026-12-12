@@ -18,7 +18,8 @@ export function GuardianChildMenu({ locale, choices, selected, onSelect }: {
   const label = locale === "ar" ? "اختر الطفل" : "Kind auswählen";
   useEffect(() => {
     if (!open) return;
-    menu.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"], button')?.focus();
+    const selectedOption = menu.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
+    (selectedOption ?? menu.current?.querySelector<HTMLButtonElement>("button"))?.focus();
     const outside = (event: PointerEvent) => {
       if (!wrapper.current?.contains(event.target as Node)) setOpen(false);
     };

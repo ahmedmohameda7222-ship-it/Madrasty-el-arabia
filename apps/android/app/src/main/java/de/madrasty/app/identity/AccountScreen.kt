@@ -14,7 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -221,7 +220,7 @@ private fun PreferenceMenu(label:String,selected:String,choices:Map<String,Strin
     Box {
         PolishRow(title=label,trailing={Text(choices[selected].orEmpty())},onClick={open=true})
         DropdownMenu(expanded=open,onDismissRequest={open=false}){
-            choices.forEach{(key,value)->DropdownMenuItem(text={Text(value)},onClick={open=false;choose(key)})}
+            choices.forEach{(key,value)->PolishRow(title=value,selected=key==selected,onClick={open=false;choose(key)})}
         }
     }
 }

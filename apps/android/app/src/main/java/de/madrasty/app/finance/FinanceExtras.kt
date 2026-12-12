@@ -1,5 +1,6 @@
 package de.madrasty.app.finance
 
+import de.madrasty.app.ui.SchoolToggleRow
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -103,7 +104,7 @@ internal fun AutomaticBillingPanel(model:IdentityViewModel){
             val validDay=issueDay.toIntOrNull()?.let{it in 1..31}==true
             val validTime=Regex("^(?:[01][0-9]|2[0-3]):[0-5][0-9]$").matches(issueTime)
             val zone=data.getString("timezone")
-            FilterChip(enabled,{enabled=!enabled},label={Text(stringResource(R.string.finance_auto_enabled))})
+            SchoolToggleRow(stringResource(R.string.finance_auto_enabled),enabled,asSwitch=true){enabled=it}
             Field(R.string.finance_auto_start,start){start=financeDigits(it).take(7)}
             Field(R.string.finance_auto_issue_day,issueDay){issueDay=financeDigits(it).take(2)}
             AutomaticIssueTimePicker(issueTime){issueTime=it}

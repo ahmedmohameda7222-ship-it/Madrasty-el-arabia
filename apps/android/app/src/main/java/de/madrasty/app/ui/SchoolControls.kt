@@ -1,5 +1,12 @@
 package de.madrasty.app.ui
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -123,5 +130,29 @@ private fun TextButtonLikeClear(onClick: () -> Unit) {
     val label=stringResource(R.string.profile_clear)
     SchoolIconButton(onClick, modifier=Modifier.semantics { contentDescription=label }) {
         Text("×", modifier=Modifier.clearAndSetSemantics { })
+    }
+}
+
+/** Only the row toggles; the native indicator has no second action. */
+@Composable
+internal fun SchoolToggleRow(
+    label: String,
+    checked: Boolean,
+    asSwitch: Boolean = false,
+    enabled: Boolean = true,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = if (asSwitch) 56.dp else 48.dp)
+            .toggleable(value = checked, enabled = enabled, role = if (asSwitch) Role.Switch else Role.Checkbox,
+                onValueChange = onCheckedChange)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (!asSwitch) Checkbox(checked, onCheckedChange = null, enabled = enabled)
+        Text(label, Modifier.weight(1f), color = if (enabled) MaterialTheme.colorScheme.onSurface
+            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f))
+        if (asSwitch) Switch(checked, onCheckedChange = null, enabled = enabled)
     }
 }

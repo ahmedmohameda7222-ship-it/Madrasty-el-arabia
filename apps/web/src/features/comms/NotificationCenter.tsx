@@ -1,5 +1,6 @@
 "use client";
 
+import { NativeChoiceRow } from "../../ui/NativeControls";
 import Link from "next/link";
 import {useRouter,useSearchParams} from "next/navigation";
 import {profileReturn} from "@/ui/contextual-back";
@@ -285,8 +286,8 @@ function ScopedPushPreferences({locale}:{locale:Locale}){
     {state==="notConfigured"&&<p>{labels.notConfigured}</p>}
     {state==="denied"&&<p>{labels.denied}</p>}
     {state==="enabled"&&<p role="status">{labels.enabled}</p>}
-    {(state==="enabled"||state==="disabled")&&<button className="plain-button" type="button" disabled={busy}
-      onClick={()=>void toggle()}>{state==="enabled"?labels.disable:labels.enable}</button>}
+    {(state==="enabled"||state==="disabled")&&<NativeChoiceRow kind="switch" disabled={busy} checked={state==="enabled"}
+      onChange={()=>void toggle()}>{labels.device}</NativeChoiceRow>}
     {error&&<p role="alert">{error}</p>}
   </section>;
 }

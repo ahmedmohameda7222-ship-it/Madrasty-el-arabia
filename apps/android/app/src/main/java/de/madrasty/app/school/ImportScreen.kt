@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Checkbox
+import de.madrasty.app.ui.SchoolToggleRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -221,7 +221,7 @@ fun ImportScreen(model: IdentityViewModel, invitations: (String) -> Unit, initia
                 }
             }
             if (records.size > maxRows) TextButton(onClick = { maxRows += 30 }) { Text(stringResource(R.string.import_more)) }
-            Row{Checkbox(checked=confirmed,onCheckedChange={confirmed=it});Text(fm("Ich habe die Verknüpfungen geprüft.","راجعت الروابط والصلاحيات."))}
+            SchoolToggleRow(fm("Ich habe die Verknüpfungen geprüft.","راجعت الروابط والصلاحيات."),confirmed){confirmed=it}
             TextButton(onClick={stage=2;confirmed=false}){Text(stringResource(R.string.import_columns))}
             Submit(confirmed && counts.getInt("conflict") + counts.getInt("revoked") == 0 &&
                 counts.getInt("new") + counts.getInt("existing") > 0, R.string.import_commit) {

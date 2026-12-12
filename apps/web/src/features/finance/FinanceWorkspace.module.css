@@ -150,15 +150,6 @@
 .transferRows :global(.copy-value)>bdi{font-size:.95rem;font-weight:600}
 .transferRows :global(.copy-value)>button{inline-size:44px;min-inline-size:44px;min-block-size:44px;padding:0;background:transparent;color:var(--primary)}
 .transferRows :global(.copy-value)>:global(.status):empty{position:absolute;inline-size:1px;block-size:1px;overflow:hidden}
-.switchRow,.panel .switchRow{display:flex;align-items:center;justify-content:space-between;gap:.75rem;min-block-size:44px}
-.switchRow>span{min-inline-size:0}
-.panel .switchRow>input[role=switch]{appearance:none;-webkit-appearance:none;position:relative;flex:none;inline-size:50px;width:50px;max-inline-size:50px;block-size:30px;min-block-size:30px;margin:0;padding:0;border:0;border-radius:999px;background:var(--inset);box-shadow:inset 0 0 0 1px var(--control-outline);cursor:pointer}
-.panel .switchRow>input[role=switch]:checked{background:var(--primary);box-shadow:none}
-.panel .switchRow>input[role=switch]::after{content:"";position:absolute;inset-block-start:3px;inset-inline-start:3px;inline-size:24px;block-size:24px;border-radius:50%;background:var(--control-outline)}
-.panel .switchRow>input[role=switch]:checked::after{inset-inline-start:23px;background:var(--on-primary)}
-.panel .switchRow>input[role=switch]:disabled{background:var(--disabled-container);box-shadow:none;cursor:default}
-.panel .switchRow>input[role=switch]:disabled::after{background:var(--on-disabled)}
-.panel .switchRow>input[role=switch]:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .feeTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.25rem}
 .feeTabs>button{font-size:.9rem;padding:.35rem;overflow-wrap:anywhere}
 @media(max-width:430px){

@@ -1,4 +1,5 @@
 "use client";
+import { NativeChoiceRow } from "../../ui/NativeControls";
 import {FinanceDateField,financeDate} from "./FinanceDateField";
 
 import css from "./FinanceWorkspace.module.css";
@@ -100,7 +101,7 @@ function RefundForm({locale,item,receiptId,available,updated}:{
       <label>{text.refundRef}<input value={reference} maxLength={160} onChange={(event)=>setReference(event.target.value)} required/></label>
       <FinanceDateField locale={locale} label={text.refundDate} type="date" value={date} onChange={(event)=>setDate(event.target.value)} required/>
       <label>{text.refundAmount}<input dir="ltr" inputMode="decimal" value={amount} maxLength={24} onChange={(event)=>setAmount(event.target.value)} required/></label>
-      <label><input type="checkbox" checked={verified} onChange={(event)=>setVerified(event.target.checked)}/>{text.verifyRefund}</label>
+      <NativeChoiceRow checked={verified} onChange={(event)=>setVerified(event.target.checked)}>{text.verifyRefund}</NativeChoiceRow>
     </>}
     <div className="header-actions">
       <button type="submit" className="primary-button" disabled={busy||!input.success}>{preview?text.confirm:text.preview}</button>
@@ -139,11 +140,10 @@ function ResolutionForm({locale,item,updated}:{locale:Locale;item:StopReviewDeta
         {item.kind==="manual"&&<option value="retain_manual">{text.keep}</option>}
       </select></label>
       {resolution==="waive"&&item.evidence.length>0&&<fieldset className="auth-form"><legend>{text.evidence}</legend>
-        {item.evidence.map((one)=><label key={one.id}>
-          <input type="checkbox" disabled={one.kind==="refund"} checked={selected.includes(one.id)}
-            onChange={(event)=>setSelected((previous)=>event.target.checked?[...previous,one.id]:previous.filter((id)=>id!==one.id))}/>
+        {item.evidence.map((one)=><NativeChoiceRow key={one.id} disabled={one.kind==="refund"} checked={selected.includes(one.id)}
+          onChange={(event)=>setSelected((previous)=>event.target.checked?[...previous,one.id]:previous.filter((id)=>id!==one.id))}>
           {one.kind==="refund"?text.refundProof:text.reallocation} · <bdi>{one.reference}</bdi> · <bdi dir="ltr">{financeAmount(one.amountMinor,item.currency,locale)}</bdi>
-        </label>)}
+        </NativeChoiceRow>)}
       </fieldset>}
       {resolution==="waive"&&!eligible&&<p>{text.missingEvidence}</p>}
       <label>{text.reasonFinance}<textarea minLength={3} maxLength={800} value={reason}

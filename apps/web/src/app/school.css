@@ -1023,3 +1023,40 @@ input.native-field { padding-inline:14px; }
 .native-search-field > input::-webkit-search-cancel-button { display:none; }
 .native-search-field:focus-within { outline:2px solid var(--focus); outline-offset:2px; }
 .school-shell[data-platform="android"] .native-search-field > input { min-block-size:56px; }
+
+/* One large label target; native controls retain keyboard and disabled semantics. */
+label.native-choice-row, .auth-form label.native-choice-row {
+  display:flex; align-items:center; gap:10px; min-block-size:48px; inline-size:100%; cursor:pointer;
+}
+label.native-choice-row[data-choice="switch"], .auth-form label.native-choice-row[data-choice="switch"] {
+  flex-direction:row-reverse; justify-content:space-between; min-block-size:52px;
+}
+.school-shell[data-platform="android"] label.native-choice-row[data-choice="switch"] {min-block-size:56px}
+label.native-choice-row:has(:disabled) {cursor:default}
+label.native-choice-row > input {flex:none; accent-color:var(--primary)}
+label.native-choice-row > span {min-inline-size:0; overflow-wrap:anywhere}
+.native-choice-row > input:not([role="switch"]) {
+  appearance:auto; inline-size:22px; block-size:22px; min-block-size:22px; padding:0; margin:0;
+}
+.native-choice-row > input[role="switch"] {
+  appearance:none; -webkit-appearance:none; position:relative; inline-size:50px; block-size:30px;
+  min-block-size:30px; padding:0; margin:0; border:0; border-radius:999px;
+  background:var(--inset); box-shadow:inset 0 0 0 1px var(--control-outline);
+}
+.native-choice-row > input[role="switch"]::after {
+  content:""; position:absolute; inset-block-start:3px; inset-inline-start:3px;
+  inline-size:24px; block-size:24px; border-radius:50%; background:var(--control-outline);
+}
+.native-choice-row > input[role="switch"]:checked {background:var(--primary); box-shadow:none}
+.native-choice-row > input[role="switch"]:checked::after {inset-inline-start:23px; background:var(--on-primary)}
+.native-choice-row > input[role="switch"]:disabled {background:var(--disabled-container);box-shadow:none}
+.native-choice-row > input[role="switch"]:disabled::after {background:var(--on-disabled)}
+.native-choice-row > input:focus-visible {outline:2px solid var(--focus);outline-offset:2px}
+select.native-scope-select,
+.school-shell:is([data-persona="guardian"],[data-persona="teacher"]) .academic-course-scope > select.native-scope-select {
+  min-block-size:52px; inline-size:100%;
+}
+.school-shell[data-platform="android"] select.native-scope-select,
+.school-shell[data-platform="android"]:is([data-persona="guardian"],[data-persona="teacher"]) .academic-course-scope > select.native-scope-select {min-block-size:56px}
+.guardian-child-options .guardian-child-choice {min-block-size:52px;inline-size:100%}
+.school-shell[data-platform="android"] .guardian-child-options .guardian-child-choice {min-block-size:56px}

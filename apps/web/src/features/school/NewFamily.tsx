@@ -1,4 +1,5 @@
 "use client";
+import { NativeChoiceRow, NativeScopeSelect } from "../../ui/NativeControls";
 import { useEffect, useState, type FormEvent } from "react";
 import { z } from "zod";
 import {
@@ -69,16 +70,16 @@ const message=(locale:Locale,error:unknown)=>error instanceof ApiResponseError ?
 
 export function YearPicker({locale,value,options,onChange}:{locale:Locale;value:string;options:z.infer<typeof yearList>;onChange:(v:string)=>void}) {
   const t=copy[locale];
-  return <label>{t.year}<select value={value} onChange={e=>onChange(e.target.value)}>
+  return <label>{t.year}<NativeScopeSelect value={value} onChange={e=>onChange(e.target.value)}>
     <option value="">{t.choose}</option>{options.filter(y=>y.state!=="closed").map(y=><option key={y.id} value={y.id}>{y.startsOn} – {y.endsExclusive}</option>)}
-  </select></label>;
+  </NativeScopeSelect></label>;
 }
 export function ClassPicker({locale,classes,value,onChange,disabled}:{locale:Locale;classes:Classroom[];value:string;onChange:(v:string)=>void;disabled:boolean}) {
   const t=copy[locale];
-  return <label>{t.classroom}<select value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}>
+  return <label>{t.classroom}<NativeScopeSelect value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}>
     <option value="">{t.noClass}</option>
     {classes.map(item=><option value={item.id} key={item.id}>{item.code} · {locale==="ar"?item.nameAr:item.nameDe}</option>)}
-  </select></label>;
+  </NativeScopeSelect></label>;
 }
 
 export const situationNames={de:{unknown:"Keine Angabe",together:"Zusammenlebend",separated:"Getrennt lebend",divorced:"Geschieden",single:"Alleinerziehend",other:"Andere Situation"},ar:{unknown:"بدون تحديد",together:"يعيشان معًا",separated:"منفصلان",divorced:"مطلقان",single:"ولي أمر واحد",other:"وضع آخر"}} as const;
@@ -178,7 +179,7 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false}:{locale:L
     <h2><bdi>{familyName}</bdi></h2><p className="family-hint">{w.review}</p>
     {children.map(child=><div key={child.key} className="family-review-card"><strong><bdi>{child.name}</bdi></strong><small>{child.existingId?w.selected:(school.classes.find(c=>c.id===child.classId)?.[locale==="ar"?"nameAr":"nameDe"]??t.noClass)}</small>
       {adults.map(adult=>{const l=linkOf(child,adult);return <div key={adult.key} className="family-review-line"><bdi>{adult.name}</bdi><span>{l.state==="none"?w.none:(relationNames[locale][l.relationship]+" · "+w[l.state])}{child.payer===adult.key?" · "+w.payer:""}</span></div>;})}</div>)}
-    <p className="family-hint">{w.noInvite}</p><label className="access-check"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>{w.confirm}</label>
+    <p className="family-hint">{w.noInvite}</p><NativeChoiceRow checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}>{w.confirm}</NativeChoiceRow>
   </>}
   {school.problem&&step===2&&<p role="alert">{school.problem}</p>}{error&&<p role="alert">{error}</p>}
   <div className="family-wizard-actions"><button className="plain-button" type="button" disabled={busy} onClick={()=>{setPicker(undefined);setError("");if(step===0)cancel();else setStep(s=>s-1);}}>{step===0?t.cancel:w.back}</button>

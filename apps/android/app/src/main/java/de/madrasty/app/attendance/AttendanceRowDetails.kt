@@ -1,7 +1,7 @@
 package de.madrasty.app.attendance
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.FilterChip
+import de.madrasty.app.ui.PolishRow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,7 +55,7 @@ internal fun AttendanceRowDetails(model:IdentityViewModel,id:String,markable:Boo
             if(markable&&row.isNull("confirmedArrivalAt")){
                 Text(stringResource(R.string.attendance_actual),style=MaterialTheme.typography.titleMedium)
                 listOf("present" to R.string.attendance_actual_present,"late" to R.string.attendance_actual_late).forEach{(option,label)->
-                    FilterChip(option==picked,onClick={picked=option;review=null},label={Text(stringResource(label))})
+                    PolishRow(title=stringResource(label),selected=option==picked,onClick={picked=option;review=null})
                 }
                 val option=picked
                 if(option!=null){

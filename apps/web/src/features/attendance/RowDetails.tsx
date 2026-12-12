@@ -1,5 +1,6 @@
 "use client";
 
+import { NativeChoiceRow } from "../../ui/NativeControls";
 import { useEffect, useState } from "react";
 import { attendanceRowDetail, type AttendanceRow, type Locale } from "@madrasty/contracts";
 import { ApiResponseError } from "@/api/client";
@@ -61,10 +62,8 @@ export function RowDetails({locale,id,markable,changed,revision}:{
       {markable&&!row.confirmedArrivalAt&&<>
         <fieldset disabled={pending}>
           <legend>{text.arrival}</legend>
-          {(["present","late"] as const).map((status)=><label key={status} className="access-check">
-            <input type="radio" name={`arrival-${id}`} checked={picked===status}
-              onChange={()=>{setPicked(status);setReview(undefined);}}/>{text[status]}
-          </label>)}
+          {(["present","late"] as const).map((status)=><NativeChoiceRow key={status} kind="radio" name={`arrival-${id}`} checked={picked===status}
+            onChange={()=>{setPicked(status);setReview(undefined);}}>{text[status]}</NativeChoiceRow>)}
         </fieldset>
         {picked&&review!==row.revision&&<button type="button" className="plain-button" disabled={pending}
           onClick={()=>setReview(row.revision)}>{text.arrival}</button>}

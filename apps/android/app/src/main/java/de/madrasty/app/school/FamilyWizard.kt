@@ -1,5 +1,7 @@
 package de.madrasty.app.school
 
+import de.madrasty.app.ui.SchoolToggleRow
+import de.madrasty.app.ui.PolishRow
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,7 +25,7 @@ internal fun FamilyChoice(label:String,value:String,options:List<Pair<String,Str
             Text(label+" · "+(options.firstOrNull{it.first==value}?.second?:"—"))
         }
         DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){
-            options.forEach{(id,name)->DropdownMenuItem(text={Text(name)},onClick={select(id);expanded=false})}
+            options.forEach{(id,name)->PolishRow(title=name,selected=id==value,onClick={select(id);expanded=false})}
         }
     }
 }
@@ -111,7 +113,7 @@ internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:Mutab
         4->{
             Text(name,style=MaterialTheme.typography.titleMedium)
             children.forEach{c->Text(c.name,style=MaterialTheme.typography.titleMedium);adults.forEachIndexed{j,a->Text(a.name+" · "+familyLinkLabel(c.links[j]?.first?:"none"))};c.payer?.let{Text(fm("Zahlung: ","السداد: ")+adults[it].name)}}
-            Row(Modifier.fillMaxWidth()){Checkbox(checked=confirmed,onCheckedChange={confirmed=it});Text(fm("Ich habe die Angaben und Berechtigungen geprüft.","راجعت البيانات والصلاحيات."),modifier=Modifier.weight(1f).padding(top=12.dp))}
+            SchoolToggleRow(fm("Ich habe die Angaben und Berechtigungen geprüft.","راجعت البيانات والصلاحيات."),confirmed){confirmed=it}
             Text(fm("Einladungen werden nicht automatisch gesendet.","لا تُرسل الدعوات تلقائيًا."))
             Submit(confirmed,label=R.string.school_save,success=null){
                 val body=JSONObject().put("displayName",name.trim()).put("situation",situation)

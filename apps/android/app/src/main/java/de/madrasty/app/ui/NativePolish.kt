@@ -2,6 +2,7 @@ package de.madrasty.app.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -115,7 +116,7 @@ internal fun PolishRow(
 internal fun PolishScopeSelector(choices: List<ScopeOption>, selectedId: String?, onSelect: (String) -> Unit) {
     var visible by rememberSaveable { mutableStateOf(false) }
     val selected = choices.firstOrNull { it.id == selectedId }
-    FilledTonalButton(onClick = { visible = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+    FilledTonalButton(onClick = { visible = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
         Text(stringResource(R.string.choose_scope))
     }
     if (visible) PolishScopeSheet(choices, selected?.id, onDismiss = { visible = false }, onSelect = onSelect)
@@ -145,14 +146,16 @@ internal fun PolishScopeSheet(
                 TextButton(onClick = onDismiss) { Text(close) }
             }
             PolishGroup {
-                choices.forEachIndexed { index, option ->
-                    if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                    PolishRow(
-                        title = isolate(option.label),
-                        subtitle = option.detail?.let(::isolate),
-                        selected = option.id == selectedId,
-                        onClick = { onSelect(option.id); onDismiss() },
-                    )
+                Column(Modifier.fillMaxWidth().selectableGroup()) {
+                    choices.forEachIndexed { index, option ->
+                        if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        PolishRow(
+                            title = isolate(option.label),
+                            subtitle = option.detail?.let(::isolate),
+                            selected = option.id == selectedId,
+                            onClick = { onSelect(option.id); onDismiss() },
+                        )
+                    }
                 }
             }
         }

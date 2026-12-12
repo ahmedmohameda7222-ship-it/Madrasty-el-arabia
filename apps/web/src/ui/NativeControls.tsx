@@ -1,6 +1,6 @@
 "use client";
 
-import type { ButtonHTMLAttributes, HTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 import { AccountIcon } from "./AccountIcon";
 import { Icon } from "./Icon";
 
@@ -59,4 +59,19 @@ export function NativeSearchField({ locale, label, value, onValueChange, clear, 
     {value&&<NativeIconButton aria-label={locale==="ar"?"مسح البحث":"Suche leeren"} disabled={disabled}
       onClick={()=>{if(clear)clear();else onValueChange("");}}><Icon name="close"/></NativeIconButton>}
   </div>;
+}
+
+/** One native input handles clicks from the control and the entire wrapping label. */
+export function NativeChoiceRow({ children, className, kind = "checkbox", ...props }:
+  Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "role" | "children"> & {
+    children: ReactNode; className?: string; kind?: "checkbox" | "radio" | "switch";
+  }) {
+  return <label className={`native-choice-row${className ? " " + className : ""}`} data-choice={kind}>
+    <input {...props} type={kind === "radio" ? "radio" : "checkbox"} role={kind === "switch" ? "switch" : undefined}/>
+    <span>{children}</span>
+  </label>;
+}
+
+export function NativeScopeSelect({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return <select {...props} className={`native-scope-select${className ? " " + className : ""}`}/>;
 }
