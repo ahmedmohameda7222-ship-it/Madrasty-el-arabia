@@ -1404,11 +1404,16 @@ class AuthenticatedJourneyTest {
             clickText(greeting,true)
             compose.waitUntil(30_000){navigation.value.page==WorkspacePage.Thread(thread)}
             assertFullscreen()
-            compose.waitUntil(30_000){compose.onAllNodesWithText(initial,substring=true).fetchSemanticsNodes().isNotEmpty()}
-            compose.onNodeWithText(greeting,substring=true).assertIsDisplayed()
+            val timeline=hasAnyAncestor(hasTestTag("chat-timeline-viewport"))
+            val timelineGreeting=timeline and hasText(greeting,substring=true)
+            // The wide inbox legitimately shows the same greeting as the row
+            // preview. Assertions and long-press must use the actual bubble.
+            compose.waitUntil(30_000){compose.onAllNodes(timeline and hasText(initial,substring=true)).fetchSemanticsNodes().isNotEmpty()}
+            if(wideVoice)captureProfile("guardian-de-dark-voice-wide-thread-boundary")
+            compose.onNode(timelineGreeting).assertIsDisplayed()
             waitVoice()
             val viewport=compose.onNodeWithTag("chat-timeline-viewport").fetchSemanticsNode().boundsInRoot
-            val lastMessage=compose.onNodeWithText(greeting,substring=true).fetchSemanticsNode().boundsInRoot
+            val lastMessage=compose.onNode(timelineGreeting).fetchSemanticsNode().boundsInRoot
             assertTrue("Short chat must anchor to the composer",viewport.bottom-lastMessage.bottom in 0f..(viewport.height*.35f))
             captureProfile("guardian-de-dark-conversation-populated")
             val timestamps=compose.onAllNodesWithTag("chat-message-timestamp-actions")
@@ -1434,7 +1439,7 @@ class AuthenticatedJourneyTest {
             compose.onNode(greetingTimestamp).assertIsDisplayed().assertIsEnabled().performClick()
             assertReplyMenu()
             dismissReplyMenu()
-            compose.onNodeWithText(greeting,substring=true).performTouchInput { longClick() }
+            compose.onNode(timelineGreeting).performTouchInput { longClick() }
             assertReplyMenu()
             dismissReplyMenu()
             val reply="Native QA actual Android reply"
