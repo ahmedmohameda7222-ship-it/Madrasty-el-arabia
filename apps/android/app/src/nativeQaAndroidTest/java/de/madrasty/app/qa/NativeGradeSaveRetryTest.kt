@@ -190,7 +190,8 @@ class NativeGradeSaveRetryTest {
             editedScore.assertTextContains("7")
             tap(feedback,scroll=true)
             feedback.performTextInput(staged)
-            feedback.assertTextContains(staged).assertIsFocused()
+            feedback.assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText,
+                androidx.compose.ui.text.AnnotatedString(staged))).assertIsFocused()
             val save=clickable("Speichern")
             val focusedEditable=hasSetTextAction() and isFocused()
             fun focusWitness(stage:String,ime:ImeWitness){
@@ -200,32 +201,29 @@ class NativeGradeSaveRetryTest {
                     "focused=${ime.focusedRoots} insetOwners=${ime.insetOwners} ime=${ime.visible} "+
                     "editableFocus=$editable saveFocus=$saveFocused")
             }
-            fun ensureImeHidden(stage:String,clearEditFocus:Boolean){
+            fun exactDraft(){
+                editedScore.assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText,
+                    androidx.compose.ui.text.AnnotatedString("7")))
+                feedback.assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText,
+                    androidx.compose.ui.text.AnnotatedString(staged)))
+            }
+            fun ensureImeHidden(stage:String,prepareTouch:Boolean){
                 try{
-                    if(clearEditFocus){
-                        // Android Back can dismiss the keyboard while leaving the
-                        // text input focused. Use real keyboard traversal to the
-                        // real Save action, without activating Save or editing.
+                    if(prepareTouch){
+                        // Mobile keyboard Back is not a request to move edit focus.
+                        // A focused multiline editor can consume hardware Tab and
+                        // reopen the IME or insert a tab into the signed draft.
                         compose.waitUntil(10_000){imeWitness().visible!=null}
+                        exact(save).performScrollTo()
+                        compose.waitUntil(5_000){imeWitness().visible!=null}
                         if(imeWitness().visible==true){
                             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
                             compose.waitUntil(10_000){imeWitness().visible==false}
                         }
-                        exact(save).performScrollTo().assertIsDisplayed()
-                        var steps=0
-                        while(compose.onAllNodes(focusedEditable).fetchSemanticsNodes().isNotEmpty()
-                            &&steps<4){
-                            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
-                            compose.waitForIdle()
-                            steps++
-                        }
-                        compose.onAllNodes(focusedEditable).assertCountEquals(0)
-                        if(steps>0)exact(save).assertIsFocused()
-                        compose.waitUntil(5_000){imeWitness().visible==false}
+                        exact(save).assertIsDisplayed().assertIsEnabled()
                         compose.onAllNodes(isDialog()).assertCountEquals(0)
                         compose.runOnIdle{assertEquals(WorkspacePage.Gradebook(),navigation.page);assertEquals(actor,model.session?.actor)}
-                        editedScore.assertTextContains("7")
-                        feedback.assertTextContains(staged)
+                        exactDraft()
                     }
                     val witness=imeWitness()
                     assertEquals("The focused Gradebook window IME must be hidden at $stage ($witness)",false,witness.visible)
@@ -240,7 +238,7 @@ class NativeGradeSaveRetryTest {
             val cancel=clickable("Abbrechen")
             marker("armed").writeText("$work/$pupil")
             fun pending(stage:String){
-                ensureImeHidden(stage,clearEditFocus=false)
+                ensureImeHidden(stage,prepareTouch=false)
                 val action=exact(hasText("Speichern",substring=false))
                 action.assertIsDisplayed().assertIsNotEnabled()
                 exact(hasText("Abbrechen",substring=false)).assertIsNotEnabled()
@@ -248,9 +246,11 @@ class NativeGradeSaveRetryTest {
                 compose.onAllNodes(saved).assertCountEquals(0)
                 compose.runOnIdle{assertEquals(actor,model.session?.actor)}
             }
-            ensureImeHidden("before-first-touch",clearEditFocus=true)
+            ensureImeHidden("before-first-touch",prepareTouch=true)
             tap(exact(save))
+            focusWitness("immediately-after-first-touch",imeWitness())
             waitMark("held")
+            assertFalse(marker("reject").exists())
             pending("first-held")
             exact(hasText("Speichern",substring=false)).performTouchInput{click()}
             // The outside signed Teacher already verified provider rows before the held marker.
@@ -263,17 +263,19 @@ class NativeGradeSaveRetryTest {
             // mounted error into view before requiring its rendered state.
             exact(rejected).performScrollTo().assertIsDisplayed()
             compose.onAllNodes(saved).assertCountEquals(0)
-            feedback.performScrollTo().assertTextContains(staged)
-            editedScore.performScrollTo().assertTextContains("7")
+            feedback.performScrollTo().assertIsDisplayed()
+            editedScore.performScrollTo().assertIsDisplayed()
+            exactDraft()
             unchanged()
-            ensureImeHidden("rejected",clearEditFocus=false)
+            ensureImeHidden("rejected",prepareTouch=false)
             exact(rejected).performScrollTo().assertIsDisplayed()
             capture("rejected")
             exact(rejected).assertIsDisplayed()
             compose.onAllNodes(saved).assertCountEquals(0)
             mark("rejected-frame")
-            ensureImeHidden("before-retry-touch",clearEditFocus=true)
+            ensureImeHidden("before-retry-touch",prepareTouch=true)
             tap(exact(save))
+            focusWitness("immediately-after-retry-touch",imeWitness())
             waitMark("retry-held")
             pending("retry-held")
             // The second held marker follows a fresh independent provider read.

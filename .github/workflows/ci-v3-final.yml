@@ -45,6 +45,12 @@ jobs:
     uses: ./.github/workflows/ci-v3-web.yml
     with:
       mode: full
+  web-matrix-split-checkpoint:
+    name: web
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure' && github.event.head_commit.message == 'V3_ANDROID_WEB_MATRIX_SPLIT_AND_GRADE'
+    uses: ./.github/workflows/ci-v3-web.yml
+    with:
+      mode: matrix-split-smoke
   android:
     if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
     uses: ./.github/workflows/ci-v3-android.yml

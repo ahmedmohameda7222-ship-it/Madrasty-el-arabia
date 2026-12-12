@@ -2,6 +2,7 @@ package de.madrasty.app.qa
 
 import android.app.Application
 import android.content.ContentValues
+import android.graphics.Bitmap
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.compose.foundation.layout.Box

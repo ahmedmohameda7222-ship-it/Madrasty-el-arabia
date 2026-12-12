@@ -7,6 +7,8 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.view.KeyEvent
 import androidx.compose.material3.Surface
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -94,6 +96,7 @@ class NativeInvoiceHistoryDisclosureTest {
         val closed=button and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,collapsed)
         val openedButton=button and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,expanded)
         fun normalize(text:String)=text.replace(Regex("[\\u061c\\u200e\\u200f\\u2066-\\u2069]"),"")
+        fun contained(rect:Rect,point:Offset)=point.x>rect.left&&point.x<rect.right&&point.y>rect.top&&point.y<rect.bottom
         var stage="mount"
         var widthPx=0
         var heightPx=0
@@ -131,23 +134,45 @@ class NativeInvoiceHistoryDisclosureTest {
                 expandedObserved=false
                 touchX=-1
                 touchY=-1
-                val row=unique(closed).performScrollTo().assertIsDisplayed().assertIsEnabled()
+                val row=unique(closed).performScrollTo()
+                // At 320dp the scroll can still be settling when the node is
+                // already composed. A zero clipped rect is not a tap target.
+                val labelNode=unique(hasText(label,substring=false),unmerged=true)
+                stage="$action-visible-geometry"
+                var previous:Pair<Rect,Rect>?=null
+                compose.waitUntil(8000){
+                    val candidate=row.fetchSemanticsNode()
+                    val b=candidate.boundsInRoot
+                    val text=labelNode.fetchSemanticsNode().boundsInRoot
+                    val full=b.width>=candidate.size.width-1&&b.height>=candidate.size.height-1
+                    val valid=b.width>0&&b.height>0&&text.width>0&&text.height>0&&full&&contained(b,text.center)
+                    val current=if(valid&&appOwnsActiveWindow())b to text else null
+                    val stable=current!=null&&previous==current
+                    previous=current
+                    stable
+                }
+                row.assertIsDisplayed().assertIsEnabled()
                 val base=row.fetchSemanticsNode()
-                val bounds=base.boundsInWindow
+                val (bounds,textBounds)=checkNotNull(previous)
+                assertEquals(bounds,base.boundsInRoot)
+                assertEquals(textBounds,labelNode.fetchSemanticsNode().boundsInRoot)
                 widthPx=bounds.width.toInt()
                 heightPx=bounds.height.toInt()
+                assertTrue("The focused app window owns the actual disclosure",appOwnsActiveWindow())
                 row.assertHeightIsAtLeast(56.dp).assertWidthIsAtLeast(56.dp)
                 compose.onAllNodes(line).assertCountEquals(0)
                 if(action=="keyboard")capture("collapsed")
                 stage="$action-activation"
                 when(action){
                     "label"->{
-                        val text=unique(hasText(label,substring=false),unmerged=true).fetchSemanticsNode().boundsInWindow
-                        val local=text.center-bounds.topLeft
-                        assertTrue(local.x in 0f..bounds.width&&local.y in 0f..bounds.height)
+                        val local=textBounds.center-bounds.topLeft
                         touchX=local.x.toInt()
                         touchY=local.y.toInt()
-                        row.performTouchInput{click(local)}
+                        row.performTouchInput{
+                            assertTrue("Localized label center must lie strictly inside the measured row",
+                                local.x>0f&&local.x<width.toFloat()&&local.y>0f&&local.y<height.toFloat())
+                            click(local)
+                        }
                     }
                     "center"->row.performTouchInput{
                         touchX=center.x.toInt()

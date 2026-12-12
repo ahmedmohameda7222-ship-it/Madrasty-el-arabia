@@ -114,11 +114,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   matrix:
-    if: ${{ !(github.event_name == 'push' && (github.event.head_commit.message == 'V3_WEB_TRUSTED_VOICE_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_PROFILES_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DESKTOP_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_OPTIONS_COMPACT_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_ADAPTERS_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_DESKTOP_RETEST' || github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_DESKTOP_RETEST' || startsWith(github.event.head_commit.message, 'V3_ANDROID_') || startsWith(github.event.head_commit.message, 'V3_COMPILED_') || github.event.head_commit.message == 'V3_WEB_PILOT_ROUTING_CHECKPOINT' || github.event.head_commit.message == 'V3_WEB_EVIDENCE_CHECKPOINT')) }}
+    if: ${{ inputs.mode == 'matrix-split-smoke' || !(github.event_name == 'push' && (github.event.head_commit.message == 'V3_WEB_TRUSTED_VOICE_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_PROFILES_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DESKTOP_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_OPTIONS_COMPACT_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_ADAPTERS_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_DESKTOP_RETEST' || github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_DESKTOP_RETEST' || startsWith(github.event.head_commit.message, 'V3_ANDROID_') || startsWith(github.event.head_commit.message, 'V3_COMPILED_') || github.event.head_commit.message == 'V3_WEB_PILOT_ROUTING_CHECKPOINT' || github.event.head_commit.message == 'V3_WEB_EVIDENCE_CHECKPOINT')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       lanes: ${{ steps.select.outputs.lanes }}
+      lanes_tail: ${{ steps.select.outputs.lanes_tail }}
+      has_tail: ${{ steps.select.outputs.has_tail }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -133,7 +135,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "$MODE" == shadow && "$PUSH_MARKER" == V3_WEB_MATRIX_SPLIT_SMOKE ]]; then
+            MODE=matrix-split-smoke
+          fi
           case "$MODE" in
+            matrix-split-smoke) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="sign-in-errors-chromium" or .lane=="sign-in-errors-webkit")]} | select(.include|length==2)') ;;
             full) lanes=$(node qa/ci/web-selection.mjs matrix); lanes=$(jq -ce '{include:[.include[] | select(.lane!="contact-gestures-chromium" and .lane!="contact-gestures-webkit" and .lane!="contact-session-chromium" and .lane!="contact-session-webkit" and .lane!="guardian-preferences-chromium" and .lane!="contact-session-webkit-current" and .lane!="contact-refresh-webkit" and .lane!="profile-busy-ios" and .lane!="grade-busy-ios" and .lane!="grade-individual-busy-ios" and .lane!="attendance-browser-history-ios" and .lane!="grade-dirty-history-ios" and .lane!="payment-task-shell-android" and .lane!="payment-task-shell-web" and (.lane|startswith("attendance-editor-replay-")|not) and (.lane|startswith("sign-in-motion-pilot-")|not) and (.lane|startswith("legacy-communication-pilot-")|not))]}' <<< "$lanes") ;;
             profile-dirty-exit-mobile) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="profile-dirty-exit-ios" or .lane=="profile-dirty-exit-android")]} | select(.include|length==2)') ;;
             clean-root-reselect) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("clean-root-reselect-"))]} | select(.include|length==3)') ;;
@@ -312,7 +318,22 @@ jobs:
             shadow) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="core-chromium" or .lane=="core-webkit" or .lane=="account-recovery" or .lane=="compat-firefox" or .lane=="ios-finance-guardian-de-de-320" or .lane=="guardian-scope-chromium" or .lane=="guardian-scope-webkit" or .lane=="teacher-scope-webkit")]} | select(.include|length==8)') ;;
             *) exit 2 ;;
           esac
-          echo "lanes=$lanes" >> "$GITHUB_OUTPUT"
+          # Preserve the selected lane order/values and never send a job matrix
+          # above GitHub's 256 entries. No scoped pilot may quietly become Full.
+          partition=$(jq -ce --arg mode "$MODE" '
+            .include as $rows | ($rows|length) as $count
+            | select($count>0 and $count<=512)
+            | select(($rows|map(.lane)|unique|length)==$count)
+            | select($mode=="full" or $count<=256)
+            | (if $mode=="matrix-split-smoke" then 1
+               elif $count>256 then (($count+1)/2|floor) else $count end) as $split
+            | {first:{include:$rows[0:$split]},tail:{include:$rows[$split:]}}
+            | select((.first.include|length)>0 and (.first.include|length)<=256 and (.tail.include|length)<=256)
+            | select((.first.include + .tail.include)==$rows)
+          ' <<< "$lanes")
+          echo "lanes=$(jq -c '.first' <<< "$partition")" >> "$GITHUB_OUTPUT"
+          echo "lanes_tail=$(jq -c '.tail' <<< "$partition")" >> "$GITHUB_OUTPUT"
+          echo "has_tail=$(jq -c '.tail.include|length>0' <<< "$partition")" >> "$GITHUB_OUTPUT"
   browser:
     needs: matrix
     runs-on: ubuntu-24.04
@@ -320,7 +341,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.matrix.outputs.lanes) }}
-    steps:
+    steps: &v3_browser_steps
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -375,6 +396,18 @@ jobs:
           retention-days: 7
           path: ${{ runner.temp }}/v3-web-cohort/${{ matrix.lane }}/
           if-no-files-found: error
+
+  browser-tail:
+    # Preserve the leaf display name used by Final's authenticated job verifier.
+    name: browser (${{ matrix.lane }}, ${{ matrix.project }}, ${{ matrix.engine }}, ${{ matrix.artifacts }})
+    needs: matrix
+    if: needs.matrix.outputs.has_tail == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.lanes_tail) }}
+    steps: *v3_browser_steps
 
   trusted-voice:
     name: Trusted authenticated voice (${{ matrix.browser }}${{ matrix.profile != '' && format(', {0}', matrix.profile) || '' }}${{ matrix.variant == 'discard' && ', discard' || matrix.variant == 'expiry' && ', expiry' || '' }})
