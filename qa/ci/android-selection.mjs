@@ -19,9 +19,11 @@ export function androidMatrix(kind){
   if(kind==='ordinary-full'||kind==='ordinary-pilot'){
     const legacy=legacyOrdinary.map(({sources,...row},index)=>({id:`legacy-${row.width}-${String(index+1).padStart(3,'0')}`,...row}));
     const pilot=legacy.filter(row=>
-      (row.width===320 && row.journey.endsWith('#nativeAttachmentActionsUseCompactMaterialMenu')) ||
+      (row.width===320 && (
+        row.journey.endsWith('#nativeAttachmentActionsUseCompactMaterialMenu') ||
+        row.journey.endsWith('#guardianChildMenuShowsOnlySelectedChildAndChangesContext'))) ||
       (row.width===430 && row.journey.endsWith('.FamilyVisualTest#arabicDark')));
-    if(pilot.length!==2)throw new Error('Exactly two pilot profiles must be preserved');
+    if(pilot.length!==3)throw new Error('Exactly three pilot profiles must be preserved');
     return {include:[...shadow(),...(kind==='ordinary-full'?legacy:pilot)]};
   }
   if(kind==='authenticated')return {include:[320,390].flatMap(width=>nativeJourneys.map(journey=>({width,journey})))};

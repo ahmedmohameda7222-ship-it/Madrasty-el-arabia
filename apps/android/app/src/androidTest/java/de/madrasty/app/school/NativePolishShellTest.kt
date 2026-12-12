@@ -42,6 +42,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -216,6 +221,7 @@ class NativePolishShellTest {
 
     @Test
     fun guardianChildMenuShowsOnlySelectedChildAndChangesContext() {
+        var selectionCount = 0
         compose.setContent {
             var selected by remember { mutableStateOf("one") }
             SchoolTheme(darkMode = false) {
@@ -223,18 +229,30 @@ class NativePolishShellTest {
                     GuardianChildDirectory(listOf(
                         ScopeOption("one", "QA Child One"),
                         ScopeOption("two", "QA Child Two"),
-                    ), selected) { selected = it }
+                    ), selected) {
+                        selectionCount++
+                        selected = it
+                    }
                     Text("Selected: " + selected)
                 }
             }
         }
+        val radio = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+        val firstChoice = compose.onNode(radio and hasText("QA Child One", substring = true))
+        val secondChoice = compose.onNode(radio and hasText("QA Child Two", substring = true))
         compose.onNodeWithText("QA Child One", substring = true).assertIsDisplayed()
         compose.onNodeWithText("QA Child Two", substring = true).assertDoesNotExist()
         compose.onNodeWithText("QA Child One", substring = true).performClick()
-        compose.onNodeWithText("QA Child Two", substring = true).assertIsDisplayed().performClick()
+        firstChoice.assertIsDisplayed().assertHeightIsAtLeast(56.dp).assertIsSelected()
+        secondChoice.assertIsDisplayed().assertHeightIsAtLeast(56.dp).assertIsNotSelected().performClick()
         compose.onNodeWithText("QA Child Two", substring = true).assertIsDisplayed()
         compose.onNodeWithText("QA Child One", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Selected: two").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(1, selectionCount) }
+        compose.onNodeWithText("QA Child Two", substring = true).performClick()
+        firstChoice.assertIsDisplayed().assertIsNotSelected()
+        secondChoice.assertIsDisplayed().assertIsSelected()
+        compose.runOnIdle { assertEquals(1, selectionCount) }
     }
 
     @Test

@@ -81,10 +81,11 @@ test('full ordinary matrix maps every legacy method, image target, viewport and 
   assert.equal(rows.length,new Set(expected.map(key)).size+4);
 });
 
-test('shadow pilots lock an exact 320dp method and five 430dp Arabic dark family captures',()=>{
+test('shadow pilots lock two exact 320dp methods and five 430dp Arabic dark family captures',()=>{
   const {include}=androidMatrix('ordinary-pilot');
-  assert.equal(include.length,6);
+  assert.equal(include.length,7);
   assert.deepEqual(include.slice(4).map(({width,target,count})=>({width,target,count})),[
+    {width:320,target:'default',count:0},
     {width:320,target:'default',count:0},
     {width:430,target:'google_apis',count:5},
   ]);
