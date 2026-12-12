@@ -134,7 +134,7 @@ internal fun SchoolAvatar(name: String?, size: Dp = 40.dp) {
 }
 
 @Composable
-internal fun SchoolSearchField(label: Int, value: String, onChange: (String) -> Unit, onSearch: (() -> Unit)? = null) {
+internal fun SchoolSearchField(label: Int, value: String, onChange: (String) -> Unit, onClear: (() -> Unit)? = null, onSearch: (() -> Unit)? = null) {
     OutlinedTextField(
         value=value, onValueChange=onChange, singleLine=true,
         modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),
@@ -143,7 +143,7 @@ internal fun SchoolSearchField(label: Int, value: String, onChange: (String) -> 
         keyboardActions=if(onSearch==null)KeyboardActions.Default else KeyboardActions(onSearch={onSearch()}),
         leadingIcon={Icon(painterResource(R.drawable.ic_comms_search), contentDescription=null)},
         trailingIcon=if(value.isEmpty())null else ({
-            TextButtonLikeClear(onClick={onChange("")})
+            TextButtonLikeClear(onClick={if(onClear!=null)onClear() else onChange("")})
         }),
     )
 }

@@ -94,7 +94,8 @@ fun StaffAssignmentsScreen(model: IdentityViewModel, initial: SchoolWorkTarget.C
         Text(stringResource(R.string.staff_assignments), style = MaterialTheme.typography.headlineMedium)
         Choice(!assigning, R.string.staff_profiles) { assigning = false }
         Choice(assigning, R.string.class_assignments) { assigning = true }
-        SchoolSearchField(R.string.staff_find, search, { search = it.take(120) }) { query = search.trim() }
+        SchoolSearchField(R.string.staff_find, search, { search = it.take(120) },
+            onClear = { search = ""; query = "" }) { query = search.trim() }
         TextButton(onClick = { query = search.trim() }) { Text(stringResource(R.string.staff_search)) }
         AsyncSurface(people) { rows ->
             if (assigning) ClassAssignments(model, commands, rows.filterNot { it.isNull("accountId") || it.getBoolean("disabled") }, initial)
