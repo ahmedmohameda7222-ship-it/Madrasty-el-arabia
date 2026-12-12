@@ -1396,6 +1396,12 @@ try{
     catch(error){
       const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeImportMappingCommitTest|NativeMicrophonePermissionDenialTest|NativeKnownVoicePlaybackTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeInboxSearchClearTest|NativeMonitorClassSearchTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeHomeworkDisclosureTest|NativeNewsPublicationRetryTest|NativeHomeworkCreateRetryTest|NativeOwnedDetailReselectionTest|NativeAttendanceNumericPresentationTest|NativeGradebookNumericPresentationTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
       if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
+      if(customInvoiceReviewEdit){
+        console.error("Native revised invoice transport: "+JSON.stringify({
+          previewAttempts:customInvoicePreviews,previewStatuses:customInvoiceStatuses.slice(0,3),
+          batchAttempts:customInvoiceBatchAttempts,batchStatuses:customInvoiceBatchStatuses.slice(0,2),
+        }));
+      }
       if(invoiceHistoryDisclosure){
         // Bounded numeric/status evidence only: no URL, statement row, pupil or invoice.
         console.error("Native invoice history observation: "+JSON.stringify({

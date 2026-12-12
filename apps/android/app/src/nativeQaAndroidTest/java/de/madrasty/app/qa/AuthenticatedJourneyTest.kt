@@ -4874,8 +4874,44 @@ class AuthenticatedJourneyTest {
             fill("Position auf Arabisch",lineAr)
             fill("Position auf Deutsch",lineDe)
             fill("Betrag","45.00")
-            click("Vorschau")
-            waitForText("Bereit zur Ausstellung")
+            if(reviewEditOnly){
+                var previewBoundary="fields"
+                try{
+                    field(dueLabel).assertTextContains("$month-25")
+                    field("Position auf Arabisch").assertTextContains(lineAr)
+                    field("Position auf Deutsch").assertTextContains(lineDe)
+                    field("Betrag").assertTextContains("45.00")
+                    compose.onNodeWithText("Ausgewählt: 1",substring=false).assertExists()
+                    assertEquals(issueRoute,nav.value.page)
+                    awaitFocusedImeHidden()
+                    previewBoundary="visible"
+                    val preview=hasClickAction() and hasText("Vorschau",substring=false) and isEnabled()
+                    val button=compose.onNode(preview)
+                    if(!button.isDisplayed())button.performScrollTo()
+                    var previous:Pair<Int,androidx.compose.ui.geometry.Rect>?=null
+                    var stable=0
+                    compose.waitUntil(5_000){
+                        val node=compose.onAllNodes(preview).fetchSemanticsNodes().singleOrNull()
+                        val bounds=node?.boundsInWindow
+                        val now=if(node!=null&&bounds!=null&&bounds.width>0f&&bounds.height>0f&&
+                            button.isDisplayed()&&!focusedImeVisible())node.id to bounds else null
+                        stable=if(now!=null&&now==previous)stable+1 else 0
+                        previous=now
+                        stable>=2
+                    }
+                    previewBoundary="touch"
+                    button.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+                    previewBoundary="ready"
+                    waitForText("Bereit zur Ausstellung")
+                }catch(problem:Throwable){
+                    Log.e("MadrastyNativeQA","Native revised invoice first preview boundary: $previewBoundary")
+                    runCatching{captureProfile("finance-custom-review-edit-first-preview-diagnostic",fullWindow=true)}
+                    throw problem
+                }
+            }else{
+                click("Vorschau")
+                waitForText("Bereit zur Ausstellung")
+            }
             if(reviewEditOnly){
                 fun visible(match:SemanticsMatcher):SemanticsNodeInteraction{
                     compose.waitUntil(30_000){compose.onAllNodes(match).fetchSemanticsNodes().size==1}

@@ -172,6 +172,72 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
       }));
       console.error("WI signed voice transport comparison "+locale+": "+JSON.stringify(results));
     }
+    // First-party player stays untouched. This comparator runs only after a
+    // real failure; it cannot provide acceptance evidence or replace the player.
+    async function compareWebKitInApp(page:import("@playwright/test").Page,selector:string){
+      const samples=await page.evaluate(async ({path,selector})=>{
+        const actual=document.querySelector(selector)?.querySelector("audio");
+        if(!actual||new URL(actual.src).pathname!==path)return {stage:"original-missing"};
+        const trace=Reflect.get(window,"__qaWiAppAudioTrace");
+        const parent=actual.parentElement!;
+        const root= document.createElement("section");
+        root.dataset.qaWiAudioComparator="true";
+        root.style.cssText="position:fixed;inset:10px auto auto 10px;z-index:2147483647;background:white;color:black;padding:8px";
+        document.body.appendChild(root);
+        const events:{mode:string;event:string;t:number;duration:number;position:number;error:number|null;bytes?:number}[]=[];
+        const active:HTMLAudioElement[]=[];
+        const descriptors=[
+          ["bare","body",false,false],
+          ["hidden","body",true,false],
+          ["hidden-wave","body",true,true],
+          ["same-player-parent","same",true,true],
+        ] as const;
+        for(const [mode,location,hidden,wave] of descriptors){
+          const audio=document.createElement("audio"), button=document.createElement("button");
+          audio.preload=actual.preload;audio.hidden=hidden;audio.src=path;button.textContent="WI comparator "+mode;
+          // Visible controls do not deliberately expose the hidden probe.
+          // All comparisons use the existing protected address and ambient sign-in.
+          (location==="same"?parent:root).appendChild(audio);
+          root.appendChild(button);active.push(audio);
+          const sample=(event:string,bytes?:number)=>{
+            if(events.filter(row=>row.mode===mode).length<20)events.push({mode,event,t:performance.now(),
+              duration:audio.duration,position:audio.currentTime,error:audio.error?.code??null,bytes});
+          };
+          for(const event of ["loadstart","loadedmetadata","durationchange","playing","timeupdate","ended","stalled","error"])
+            audio.addEventListener(event,()=>sample(event));
+          button.addEventListener("click",event=>{
+            event.stopPropagation();
+            for(const other of active)if(other!==audio)other.pause();
+            void audio.play().then(async()=>{
+              sample("play-resolved");
+              if(wave){
+                const response=await fetch(path,{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(5_000)});
+                const buffer=await response.arrayBuffer();
+                sample("wave-finished",buffer.byteLength);
+              }
+            }).catch(()=>sample("play-or-wave-rejected"));
+          });
+        }
+        Reflect.set(window,"__qaWiAudioComparators",{events,active,root});
+        return {stage:"ready",originalTrace:trace?.entries??[],originalNodeStillMounted:trace?.original===actual,
+          originalHidden:actual.hidden,originalPreload:actual.preload,
+          originalVisibility:document.visibilityState,originalAttached:actual.isConnected};
+      },{path:mediaPath,selector});
+      try{
+        if(samples.stage==="ready")for(const mode of ["bare","hidden","hidden-wave","same-player-parent"]){
+          await page.getByRole("button",{name:"WI comparator "+mode,exact:true}).tap({timeout:2000});
+          await page.waitForTimeout(500);
+        }
+      }finally{
+        const result=await page.evaluate(()=>{
+          const probe=Reflect.get(window,"__qaWiAudioComparators");if(!probe)return [];
+          for(const audio of probe.active){audio.pause();audio.remove();}
+          probe.root.remove();
+          return probe.events;
+        }).catch(()=>[]);
+        console.error("WI same-document native comparison: "+JSON.stringify({samples,result}));
+      }
+    }
     const observations=[];
     for(const locale of ["de","ar"] as const){
       const ctx=await browser.newContext({...browserOptionsFor(adapter),baseURL:localOrigin,serviceWorkers:"block"});
@@ -237,6 +303,7 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
         await expect(shell).toHaveAttribute("data-view","thread");
         const bubble=page.locator(".comms-message-area .comms-message[data-own=false][id="+JSON.stringify("message-"+sent.id)+"]");
         await expect(bubble.getByText(title,{exact:true})).toBeVisible();
+        const playerSelector=".comms-message-area .comms-message[data-own=false][id="+JSON.stringify("message-"+sent.id)+"] .chat-voice-preview";
         const player=bubble.locator(".chat-voice-preview");
         const controls=copy[locale];
         const play=player.getByRole("button",{name:controls.play,exact:true});
@@ -247,7 +314,34 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
         expect(await audio.evaluate((el,expectedPath)=>new URL((el as HTMLAudioElement).src).pathname===expectedPath,mediaPath)).toBe(true);
         const readEvents=async()=>await page.evaluate(()=>
           Reflect.get(window,"__qaSignedVoiceSeekEvents") as {inputs:number;trusted:number;last:number|null;seeking:number;seeked:number});
-        await player.evaluate(panel=>{
+        await player.evaluate((panel,wi)=>{
+          if(wi){
+            const original=panel.querySelector("audio")!;
+            const entries:unknown[]=[];
+            const log=(event:string)=>{
+              if(entries.length>=60)return;
+              const audio=panel.querySelector("audio");
+              const track=panel.querySelector(".chat-voice-track");
+              entries.push({event,t:performance.now(),original:audio===original,connected:original.isConnected,
+                visibility:document.visibilityState,duration:original.duration,position:original.currentTime,
+                wave:track?.getAttribute("data-wave")==="true",network:original.networkState,ready:original.readyState});
+            };
+            for(const event of ["loadstart","loadedmetadata","loadeddata","canplay","play","playing","timeupdate","pause",
+              "durationchange","ended","seeking","seeked","stalled","suspend","error","abort","emptied"])
+                original.addEventListener(event,()=>log(event));
+            panel.addEventListener("click",event=>log(event.isTrusted?"trusted-click":"other-click"),true);
+            new MutationObserver(records=>{
+              for(const record of records){
+                const element=record.target as HTMLElement;
+                if(record.type==="attributes")log("changed:"+record.attributeName);
+                else if([...record.addedNodes,...record.removedNodes].some(node=>
+                  node===original||(node instanceof Element&&node.matches("audio,.chat-voice-wave"))))
+                  log(element.tagName==="DIV"?"player-child-change":"audio-child-change");
+              }
+            }).observe(panel,{childList:true,subtree:true,attributes:true,attributeFilter:["src","hidden","preload","data-wave"]});
+            Reflect.set(window,"__qaWiAppAudioTrace",{original,entries});log("attached");
+          }
+
           const input=panel.querySelector<HTMLInputElement>("input[type=range]")!;
           const audio=panel.querySelector("audio")!;
           const events={inputs:0,trusted:0,last:null as number|null,seeking:0,seeked:0};
@@ -258,7 +352,7 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
           audio.addEventListener("seeking",()=>{events.seeking++;});
           audio.addEventListener("seeked",()=>{events.seeked++;});
           Reflect.set(window,"__qaSignedVoiceSeekEvents",events);
-        });
+        },adapter==="ios");
         type Sample={t:number;actual:number;duration:number;position:number;max:number;said:string;label:string;
           paused:boolean;seeking:boolean;seekableEnd:number;bufferedEnd:number;networkState:number;readyState:number;ended:boolean;mediaError:number|null;bars:number;lit:number;muted:number;low:number;high:number;playedStyle:boolean};
         const sample=():Promise<Sample>=>player.evaluate(panel=>{
@@ -292,7 +386,10 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
             console.error("Signed voice phase "+locale+"/"+phase+": "+JSON.stringify({
               state:result,events:await readEvents(),mediaResponses,mediaRequestsFailed,unexpectedWrites:unexpectedWrites.slice(0,5),allowedAckRequests,successfulAcks,ackFailures,
             }));
-            if(adapter==="ios"&&phase==="playing")await diagnoseWebKitMedia(locale,page).catch(()=>{});
+            if(adapter==="ios"&&phase==="playing"){
+              await compareWebKitInApp(page,playerSelector).catch(()=>{});
+              await diagnoseWebKitMedia(locale,page).catch(()=>{});
+            }
             throw error;
           }
           return result!;
