@@ -700,9 +700,15 @@ test("first-contact attachment preserves typed text and opens the actual compose
     await expect(account).toHaveCount(0);
     await expect(header.getByRole("link",{name:"App-Einstellungen",exact:true})).toHaveCount(0);
     await expect(page.getByRole("button",{name:"Zurück zu Personen",exact:true})).toBeVisible();
+    mkdirSync("qa-artifacts/ui-after",{recursive:true});
     for(const height of [844,480]){
       await page.setViewportSize({width:390,height});
-      await expect.poll(async()=>{const c=await firstComposer.boundingBox();return !!c&&c.y+c.height>=height-16&&c.y+c.height<=height+1;}).toBe(true);
+      try{
+        await expect.poll(async()=>{const c=await firstComposer.boundingBox();return c?Math.round(height-c.y-c.height):999;}).toBeGreaterThanOrEqual(-1);
+        await expect.poll(async()=>{const c=await firstComposer.boundingBox();return c?Math.round(height-c.y-c.height):999;}).toBeLessThanOrEqual(16);
+      }finally{
+        await page.screenshot({path:`qa-artifacts/ui-after/communication-first-contact-390x${height}.png`,animations:"disabled"});
+      }
       expect(await page.locator(".school-content").evaluate(el=>el.scrollHeight-el.clientHeight)).toBeLessThanOrEqual(1);
     }
     await page.setViewportSize({width:390,height:844});

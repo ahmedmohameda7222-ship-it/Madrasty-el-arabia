@@ -262,7 +262,7 @@ button, a, [role="button"] { touch-action: manipulation; }
 }
 
 /* Without the main bar, the scroll pane owns bottom safe-area clearance. The chat composer owns its own inset. */
-.school-shell[data-tabs-visible="false"]:not([data-view="thread"]) .school-content {
+.school-shell[data-tabs-visible="false"]:not([data-view="thread"]) .school-content:not(:has(> .comms-directory[data-compose="true"])) {
   padding-block-end: max(24px, calc(12px + env(safe-area-inset-bottom)));
   scroll-padding-block-end: max(24px, calc(12px + env(safe-area-inset-bottom)));
 }
