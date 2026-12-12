@@ -88,7 +88,9 @@ export function androidMatrix(kind){
   if(kind==='held-teacher-read')return {include:heldTeacherRead};
   const dirtyRoleProfile=[320,390].map(width=>({...heldTeacherRead[0],width,variant:'dirty-role-profile'}));
   if(kind==='dirty-role-profile')return {include:dirtyRoleProfile};
-  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...individualGrade,...dirtyPayment,...dirtyReview,...systemGradeBack,...systemProfileBack,...financeTaskShell,...financeQuickShell,...heldTeacherRead,...nativeInboxPull,...nativeInboxIme,...profilePending,...rootReselect,...detailReselect,...profileEdge,...publicationPending,...authHomePull,...dirtyRoleProfile]};
+  const dirtyTaskPull=systemProfileBack.map(row=>({...row,variant:'profile-pull-dirty'}));
+  if(kind==='profile-pull-dirty')return {include:dirtyTaskPull};
+  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...individualGrade,...dirtyPayment,...dirtyReview,...systemGradeBack,...systemProfileBack,...financeTaskShell,...financeQuickShell,...heldTeacherRead,...nativeInboxPull,...nativeInboxIme,...profilePending,...rootReselect,...detailReselect,...profileEdge,...publicationPending,...authHomePull,...dirtyRoleProfile,...dirtyTaskPull]};
   throw new Error(`Unknown Android V3 matrix: ${JSON.stringify(kind)}`);
 }
 if(import.meta.url===pathToFileURL(process.argv[1]??'').href){

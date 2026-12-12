@@ -188,7 +188,8 @@ class AuthenticatedJourneyTest {
         val detailReselect=editorVariant=="detail-reselect"
         val profileEdge=editorVariant=="profile-edge"
         val authenticatedHomePull=editorVariant=="home-pull-authenticated"
-        assertTrue(editorVariant==null||((systemProfileBack||profilePending||rootReselect||detailReselect||profileEdge||authenticatedHomePull)&&selectedPrincipal=="guardian-de"&&selectedLanguage=="de"))
+        val dirtyTaskPull=editorVariant=="profile-pull-dirty"
+        assertTrue(editorVariant==null||((systemProfileBack||profilePending||rootReselect||detailReselect||profileEdge||authenticatedHomePull||dirtyTaskPull)&&selectedPrincipal=="guardian-de"&&selectedLanguage=="de"))
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
         instrumentation.runOnMainSync{
@@ -370,6 +371,49 @@ class AuthenticatedJourneyTest {
                 val before=read()
                 val section=if(persona==Persona.Guardian)"guardian" else "staff"
                 val previous=before.getJSONObject(section).let{if(it.isNull("phone"))"" else it.getString("phone")}
+                if(dirtyTaskPull){
+                    phase="$principal dirty Profile task excludes native Home pull"
+                    val actor=requireNotNull(model.session).actor
+                    val original=nav.value
+                    val old=before.getJSONObject(section)
+                    val staged="+491700009967"
+                    val phone=compose.onNode(hasSetTextAction() and hasText("Handynummer",substring=false))
+                    click("Bearbeiten")
+                    phone.performScrollTo().performTouchInput{click()}
+                    phone.performTextReplacement(staged)
+                    dismissVisibleImeUsingSystemBack{phone.assertTextContains(staged).assertIsFocused()}
+                    val scroll=compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+                    scroll.performSemanticsAction(SemanticsActions.ScrollBy){it(0f,-1_000_000f)}
+                    compose.waitUntil(7_500){scroll.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()<=1f}
+                    assertTrue(context.filesDir.resolve("native-qa-home-armed").createNewFile())
+                    val density=context.resources.displayMetrics.density
+                    scroll.performTouchInput{
+                        val start=Offset(width*.62f,22f*density)
+                        assertTrue(start.y+210f*density<height)
+                        down(start)
+                        repeat(12){i->
+                            advanceEventTime(32L)
+                            moveTo(start+Offset(0f,(i+1)*210f*density/12f))
+                        }
+                    }
+                    val indicator=SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+                    compose.onNode(indicator).assertDoesNotExist()
+                    scroll.performTouchInput{up()}
+                    compose.onNode(indicator).assertDoesNotExist()
+                    phone.assertTextContains(staged)
+                    awaitFocusedImeHidden()
+                    compose.runOnIdle{
+                        assertTrue(nav.value===original)
+                        assertEquals(WorkspacePage.Profile,original.page)
+                        assertEquals(actor,model.session?.actor)
+                    }
+                    val stored=read().getJSONObject(section)
+                    assertEquals(old.optString("phone"),stored.optString("phone"))
+                    assertEquals(old.getInt("revision"),stored.getInt("revision"))
+                    captureProfile("guardian-de-light-profile-pull-dirty",fullWindow=true)
+                    assertTrue(context.filesDir.resolve("native-qa-home-finished").createNewFile())
+                    return
+                }
                 if(profilePending){
                     phase="$principal actual pending Profile PATCH"
                     assertEquals("profile",InstrumentationRegistry.getArguments().getString("pendingExitGate"))

@@ -20,3 +20,12 @@ test("the Home observer counts only the exact real summary GET while armed and f
   assert.throws(()=>probe.verifyCompleted(),/exactly one/);
   await assert.rejects(probe.beforeDelivery({...request,status:200}),/repeated/);
 });
+
+test('an armed dirty task cannot use Home summary refresh or hold its response',async()=>{
+  const probe=createHomeRefreshProbe({armed:async()=>true,expectedReads:0,hold:async()=>assert.fail('never hold an unexpected request')});
+  probe.verifyCompleted();
+  const request={method:"GET",url:"/api/v1/account/profile?summary=1"};
+  await probe.beforeForward(request);
+  await probe.beforeDelivery({...request,status:200});
+  assert.throws(()=>probe.verifyCompleted(),/must not route/);
+});
