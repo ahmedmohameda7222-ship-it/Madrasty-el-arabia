@@ -68,6 +68,10 @@ const lanes=Object.freeze({
     ...run('ui-profile-dirty-exit.spec.ts','UI-T04-05 pending Profile save blocks shell Back until the real write resolves',{QA_V3_OWN_PROFILE_ADAPTER:'web'},'off'),
     requiredPngs:['qa-artifacts/ui-after/profile-save-held-desktop.png'],
   }],{trace:'off'}),
+  'grade-busy-desktop':lane('chromium',[{
+    ...run('ui-teacher-academic-polish.spec.ts','Teacher can open a homework roster and save zero without grading the second pupil',{QA_V3_EDITOR_WEB_PROFILE:'web',QA_V3_GRADE_PENDING_BACK:'1'},'off'),
+    requiredPngs:['qa-artifacts/ui-after/grade-save-held-desktop.png'],
+  }],{trace:'off'}),
   'guided-scope-chromium':guidedScope('chromium'),
   'guided-scope-webkit':guidedScope('webkit'),
   ...Object.fromEntries([['chromium','android'],['chromium','web'],['webkit','ios']].map(([engine,profile])=>[

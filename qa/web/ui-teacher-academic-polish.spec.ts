@@ -14,6 +14,9 @@ test.use(editorBrowserOptions);
 test("Teacher can open a homework roster and save zero without grading the second pupil", async ({ page, context, browserName }) => {
   test.setTimeout(120_000);
   const school = schoolFixtures();
+  const holdGrade=process.env.QA_V3_GRADE_PENDING_BACK==="1";
+  let releaseGrade=()=>{};
+  let gradeWrites=0;
   try {
     await school.seed();
     const { offering, ids } = await setUpCalendar(school, await school.bearer("admin", "admin"));
@@ -122,9 +125,35 @@ test("Teacher can open a homework roster and save zero without grading the secon
       await save.scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${directory}/grading-save-ready-${stage}.png`, animations: "disabled" });
     }
-    await save.click();
+    const rosterPath=`/academics/homework/${work.id}/grades`;
+    if(holdGrade){
+      const read=async()=> (await fixtureApi(school,rosterPath,{token,persona:"teacher"})).payload.data;
+      const before=await read();
+      const requestPath="/api/v1"+rosterPath+"/bulk";
+      const hold=new Promise<void>(resolve=>{releaseGrade=resolve;});
+      await context.route(localOrigin+requestPath,async route=>{
+        if(route.request().method()==="POST"){gradeWrites++;await hold;}
+        await route.continue();
+      });
+      const opened=page.url();
+      const started=page.waitForRequest(request=>new URL(request.url()).pathname===requestPath&&request.method()==="POST");
+      await save.click();
+      await started;
+      await page.getByRole("button",{name:"Zurück zur Übersicht",exact:true}).click();
+      await expect(page).toHaveURL(opened);
+      await page.getByRole("link",{name:"Aufgabe ansehen",exact:true}).click();
+      await expect(page).toHaveURL(opened);
+      await expect(first).toHaveValue("0");
+      expect(await read()).toEqual(before);
+      expect(gradeWrites).toBe(1);
+      mkdirSync("qa-artifacts/ui-after",{recursive:true});
+      await page.screenshot({path:"qa-artifacts/ui-after/grade-save-held-desktop.png",animations:"disabled"});
+      const completed=page.waitForResponse(response=>new URL(response.url()).pathname===requestPath&&response.request().method()==="POST");
+      releaseGrade();
+      expect((await completed).ok()).toBe(true);
+    }else await save.click();
     await expect(page.getByRole("status").filter({ hasText: "Bewertung gespeichert." })).toBeVisible({ timeout: 20_000 });
-    const roster = (await fixtureApi(school, `/academics/homework/${work.id}/grades`, { token })).payload.data;
+    const roster = (await fixtureApi(school,rosterPath,{token})).payload.data;
     expect(roster.find((row: { studentId: string }) => row.studentId === ids.ahmed)?.score).toBe(0);
     expect(roster.find((row: { studentId: string }) => row.studentId === ids.omar)?.score).toBeNull();
     if (stage === "before" || stage === "after") {
@@ -133,7 +162,9 @@ test("Teacher can open a homework roster and save zero without grading the secon
     }
     await page.getByRole("button", { name: "Zurück zur Übersicht" }).click();
     await expect(page.getByRole("button", { name: new RegExp(title) })).toBeVisible();
+    if(holdGrade)expect(gradeWrites).toBe(1);
   } finally {
+    releaseGrade();
     await school.close();
   }
 });
