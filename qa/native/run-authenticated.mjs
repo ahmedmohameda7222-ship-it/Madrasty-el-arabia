@@ -46,7 +46,8 @@ const dirtyPayment=paymentVariant==="dirty-payment"||paymentVariant==="dirty-pay
 const financeQuickShell=paymentVariant==="finance-quick-shell";
 const financeTaskShell=paymentVariant==="finance-task-shell"||financeQuickShell;
 const inboxVariant=process.env.QA_NATIVE_INBOX_VARIANT??"";
-const inboxPull=inboxVariant==="inbox-pull";
+const inboxIme=inboxVariant==="inbox-pull-ime";
+const inboxPull=inboxVariant==="inbox-pull"||inboxIme;
 assert.ok(inboxVariant===""||(inboxPull&&direct&&process.env.QA_NATIVE_JOURNEY==="nativeContactVoiceDeliveryAndRecipientPlayback"),"Unexpected isolated Native Inbox variant");
 const profilePending=process.env.QA_NATIVE_EDITOR_VARIANT==="profile-pending";
 const guardedOperation=direct&&!dirtyPayment&&!financeTaskShell&&!inboxPull?
@@ -70,6 +71,7 @@ const qaShell=(script)=>new Promise((resolve,reject)=>{
   execFile("adb",["shell","-T","run-as de.madrasty.app.nativeqa sh -c '"+script+"'"],{timeout:3000},(error)=>error?reject(error):resolve());
 });
 const inboxProbe=inboxPull?createInboxRefreshProbe({
+  expectedReads:inboxIme?0:1,
   armed:()=>qaShell("test -f files/native-qa-inbox-armed && test ! -f files/native-qa-inbox-finished").then(()=>true,()=>false),
   ack:()=>qaShell("umask 077; touch files/native-qa-inbox-observed"),
 }):undefined;
@@ -370,6 +372,7 @@ try{
       xml=verifyNativeInstrumentation(raw,selected[0]);
       pendingGate?.verifyCompleted();
       scopeReadGate?.verifyCompleted();
+      if(inboxIme)await qaShell("test -f files/native-qa-inbox-armed && test -f files/native-qa-inbox-finished");
       inboxProbe?.verifyCompleted();
       if(voiceDiscard){
         assert.equal(readNativeDiscard(),"cancelled|true","Expected actual authorized upload cancellation with no bound message");
@@ -412,7 +415,8 @@ try{
       mkdirSync("qa-artifacts/native-account",{recursive:true});
       command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
       assert.ok(readdirSync("qa-artifacts/native-account").filter(name=>name.endsWith(".png")).length>=minimum,"Expected real screenshots for every selected visual journey");
-      if(inboxPull)for(const name of ["guardian-de-dark-inbox-native-before-threshold","guardian-de-dark-inbox-native-above-threshold"]){
+      if(inboxPull)for(const name of inboxIme?["guardian-de-dark-inbox-ime-before","guardian-de-dark-inbox-ime-after"]:
+        ["guardian-de-dark-inbox-native-before-threshold","guardian-de-dark-inbox-native-above-threshold"]){
         const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact native Inbox gesture capture");
       }

@@ -49,6 +49,8 @@ export function androidMatrix(kind){
   if(kind==='finance-quick-shell')return {include:financeQuickShell};
   const nativeInboxPull=[320,390].map(width=>({width,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'inbox-pull'}));
   if(kind==='inbox-pull')return {include:nativeInboxPull};
+  const nativeInboxIme=nativeInboxPull.map(row=>({...row,variant:'inbox-pull-ime'}));
+  if(kind==='inbox-pull-ime')return {include:nativeInboxIme};
   const wideVoice=[{width:840,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'wide-voice'}];
   if(kind==='wide-voice')return {include:wideVoice};
   const voiceDiscard=[{width:390,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'voice-discard'}];
@@ -71,7 +73,7 @@ export function androidMatrix(kind){
   if(kind==='profile-pending')return {include:profilePending};
   const heldTeacherRead=[{width:390,journey:'nativePromotedTeacherSwitchesAdminAndReturnsToTeaching',variant:'held-teacher-read'}];
   if(kind==='held-teacher-read')return {include:heldTeacherRead};
-  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...individualGrade,...dirtyPayment,...dirtyReview,...systemGradeBack,...systemProfileBack,...financeTaskShell,...financeQuickShell,...heldTeacherRead,...nativeInboxPull,...profilePending]};
+  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...individualGrade,...dirtyPayment,...dirtyReview,...systemGradeBack,...systemProfileBack,...financeTaskShell,...financeQuickShell,...heldTeacherRead,...nativeInboxPull,...nativeInboxIme,...profilePending]};
   throw new Error(`Unknown Android V3 matrix: ${JSON.stringify(kind)}`);
 }
 if(import.meta.url===pathToFileURL(process.argv[1]??'').href){

@@ -1778,7 +1778,9 @@ class AuthenticatedJourneyTest {
     @Test fun nativeContactVoiceDeliveryAndRecipientPlayback(){
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
-        val inboxPull=InstrumentationRegistry.getArguments().getString("inboxVariant")=="inbox-pull"
+        val inboxVariant=InstrumentationRegistry.getArguments().getString("inboxVariant")
+        val inboxIme=inboxVariant=="inbox-pull-ime"
+        val inboxPull=inboxVariant=="inbox-pull"||inboxIme
         val voiceVariant=InstrumentationRegistry.getArguments().getString("voiceVariant")
         assertTrue(voiceVariant==null||voiceVariant in listOf("wide-voice","voice-discard","voice-expiry"))
         val wideVoice=voiceVariant=="wide-voice"
@@ -1935,6 +1937,27 @@ class AuthenticatedJourneyTest {
                         assertEquals(original,state.countRevision)
                         assertEquals(SchoolTab.Messages,navigation.value.tab)
                     }
+                }
+                if(inboxIme){
+                    val search=compose.onNode(hasSetTextAction() and hasText("Nachrichten durchsuchen",substring=false))
+                    search.assertIsDisplayed().performTouchInput{click()}
+                    compose.waitUntil(15_000){focusedImeVisible()}
+                    search.assertIsFocused()
+                    captureProfile("guardian-de-dark-inbox-ime-before",fullWindow=true)
+                    assertTrue(context.filesDir.resolve("native-qa-inbox-armed").createNewFile())
+                    beginPull(210f)
+                    unchanged()
+                    list.performTouchInput{up()}
+                    compose.waitUntil(3_000){compose.onAllNodes(progress).fetchSemanticsNodes().isEmpty()}
+                    captureProfile("guardian-de-dark-inbox-ime-after",fullWindow=true)
+                    assertTrue(context.filesDir.resolve("native-qa-inbox-finished").createNewFile())
+                    assertTrue(focusedImeVisible())
+                    search.assertIsFocused()
+                    unchanged()
+                    textNode(greeting,true).assertIsDisplayed()
+                    dismissVisibleImeUsingSystemBack { search.assertIsFocused() }
+                    signOut()
+                    return
                 }
                 // Compare native Material positions; never apply the web
                 // controller's 144 CSS px threshold to the Compose owner.

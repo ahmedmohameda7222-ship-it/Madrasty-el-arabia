@@ -23,3 +23,13 @@ test('inbox proof credits one actual successful list read only inside its armed 
   assert.throws(()=>probe.verifyCompleted(),/exactly one/);
   assert.equal(acks,1);
 });
+
+test('the actual native keyboard exclusion proof rejects any successful Inbox read within the armed gesture',async()=>{
+  let acked=false;
+  const probe=createInboxRefreshProbe({armed:async()=>true,ack:async()=>{acked=true},expectedReads:0});
+  await probe.beforeDelivery({...exact,url:exact.url+"&q=normal-typing"});
+  probe.verifyCompleted();
+  await probe.beforeDelivery(exact);
+  assert.throws(()=>probe.verifyCompleted(),/no native inbox list read/);
+  assert.equal(acked,false);
+});
