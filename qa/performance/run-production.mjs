@@ -219,14 +219,18 @@ try{
       assert.ok(selectedBrowser&&checkIdentity,"Exact compiled parent continuity identity required");
       const finance=batch==="nav-parent-finance";
       const result=join(dir,"compiled-"+batch+"-"+selectedBrowser+".json");
+      const screenshotDir=join(process.env.RUNNER_TEMP,"native-reference-production","captures");
       await run("pnpm",["qa:web","--project="+selectedBrowser,"--trace=off","--retries=0",
+        ...(!finance?["--output",screenshotDir]:[]),
         "--reporter=line,./qa/ci/web-evidence-reporter.mjs",finance?"ui-final-parent-finance.spec.ts":"ui-native-reference-capture.spec.ts",
         "--grep",finance?"guardian Kinder opens the single two-tab finance workspace$":"capture authenticated parent root and academic states$"],{...env,QA_WEB_RESULT_FILE:result});
       const proof=JSON.parse(readFileSync(result,"utf8"));
       const lock=referenceLock[finance?"parent-finance":"parent-capture"][selectedBrowser];
       assert.match(lock,/^[a-f0-9]{64}$/);
       checkWebResult(proof,1,lock);
-      verified.push({browser:selectedBrowser,batch,selected:proof.selected,digest:proof.selectionDigest});
+      const screenshots=finance?[]:(await import("../ci/compiled-reference-image-evidence.mjs"))
+        .collectReferenceImages(screenshotDir,"parent").map(shot=>({...shot,path:"captures/"+shot.path}));
+      verified.push({browser:selectedBrowser,batch,selected:proof.selected,digest:proof.selectionDigest,...(!finance?{screenshots}:{})});
       verifyApplicationTls();
     }else if(batch==="profile-busy"||batch==="grade-busy"){
       assert.equal(selectedBrowser,"webkit");
@@ -273,7 +277,8 @@ try{
       ].entries()){
         if(batch!==undefined&&index!==Number(batch))continue;
         try{
-          const args=["qa:web","--project="+browser,"--output",join(process.env.RUNNER_TEMP,"native-reference-production",browser,specs[0]),...specs,"--grep",grep];
+          const output=join(process.env.RUNNER_TEMP,"native-reference-production",browser,specs[0]);
+          const args=["qa:web","--project="+browser,"--output",output,...specs,"--grep",grep];
           if(checkIdentity){
             const result=join(dir,`compiled-reference-${browser}-${index}.json`);
             args.push("--trace=off","--retries=0","--reporter=line,./qa/ci/web-evidence-reporter.mjs");
@@ -281,7 +286,9 @@ try{
             const proof=JSON.parse(readFileSync(result,"utf8"));
             assert.match(referenceLock[browser]?.[index],/^[a-f0-9]{64}$/);
             checkWebResult(proof,referenceExpected[index],referenceLock[browser][index]);
-            verified.push({browser,batch:index,selected:proof.selected,digest:proof.selectionDigest});
+            const screenshots=index===2?(await import("../ci/compiled-reference-image-evidence.mjs"))
+              .collectReferenceImages(output,"phase-two").map(shot=>({...shot,path:browser+"/"+specs[0]+"/"+shot.path})):[];
+            verified.push({browser,batch:index,selected:proof.selected,digest:proof.selectionDigest,...(index===2?{screenshots}:{})});
           }else await run("pnpm",args);
         }
         catch(error){failures.push(new Error(browser+" "+specs.join(",")+" failed",{cause:error}));}
