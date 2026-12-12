@@ -200,7 +200,9 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
   const mutationPending = useRef(false);
   const [pendingExit, setPendingExit] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  // An authorized write can finish after the presentation language changes.
+  // Keep the outcome, and render its existing label in the current locale.
+  const [success, setSuccess] = useState<""|"saved"|"created"|"removed">("");
   const [modalError, setModalError] = useState("");
   const [yearStart, setYearStart] = useState("2027-09-01");
   const [yearEnd, setYearEnd] = useState("2028-06-30");
@@ -315,7 +317,7 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
     mutationPending.current=true;
     setError(""); setSuccess(""); setModalError("");
     if (dialog) setDialogBusy(true); else setSubmitBusy(true);
-    try { await action(); if (!dialog) setSuccess(t.saved); }
+    try { await action(); if (!dialog) setSuccess("saved"); }
     catch (cause) { if (dialog) setModalError(errorMessage(locale, cause)); else setError(errorMessage(locale, cause)); }
     finally {
       mutationPending.current=false;setPendingExit(false);
@@ -342,7 +344,7 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
         classId: scope || null, revision: direct.revision,
       }, z.object({ id: z.uuid(), deleted: z.literal(true) }));
       setRows(current => (current ?? []).filter(entry => entry.id !== direct.id));
-      setModal(null); setSuccess(t.removed);
+      setModal(null); setSuccess("removed");
     }, true);
   }
   function showNewYear() {
@@ -364,7 +366,7 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
     if (!yearInput.safeParse(payload).success) { setModalError(t.invalidDates); return; }
     await execute(async () => {
       const saved = await command("/school/years", "POST", payload, yearSchema);
-      saveYear(saved); setSuccess(t.created);
+      saveYear(saved); setSuccess("created");
     }, true);
   }
   async function updateYear(changes: Partial<Pick<SchoolYear, "startsOn" | "endsExclusive" | "teachingWeekdays" | "state">>) {
@@ -376,7 +378,7 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
     if (!yearChangeInput.safeParse(payload).success) { setModalError(t.invalidDates); return; }
     await execute(async () => {
       const saved = await command(apiPath("/school/years/" + chosen.id), "PATCH", payload, yearSchema);
-      saveYear(saved); setSuccess(t.saved);
+      saveYear(saved); setSuccess("saved");
     }, true);
   }
   const isEditable = chosen?.state !== "closed";
@@ -535,7 +537,7 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
                         onClick={() => { setModalError(""); setModal("remove"); }}><Icon name="trash" size={15}/>{t.remove}</button>}
                       <p className={styles.softNote}><Icon name="info" size={14}/>{t.changeNote}</p>
                     </> : <p className={styles.softNote}>{t.readonly}</p>}
-                    <Notice error={error} success={success}/>
+                    <Notice error={error} success={success?t[success]:""}/>
                   </form>
                   {dayExceptions.length > 0 && <div className={styles.savedDay}>
                     <h3>{t.savedExceptions}</h3>

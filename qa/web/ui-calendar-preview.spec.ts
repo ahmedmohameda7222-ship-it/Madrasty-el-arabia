@@ -206,9 +206,13 @@ test("UI-T04-05 pending calendar day exception retains its staged edit during Ba
     const completed=page.waitForResponse(response=>new URL(response.url()).pathname===path&&response.request().method()==="PUT");
     release();
     expect((await completed).ok()).toBe(true);
-    await expect(page.getByRole("status").filter({hasText:"تم حفظ التغيير."})).toBeVisible();
+    const saved=page.getByRole("status").filter({hasText:"تم حفظ التغيير."});
+    await expect(saved).toBeVisible();
+    await expect(page.getByRole("status").filter({hasText:"Änderung gespeichert."})).toHaveCount(0);
     expect(await readDay()).toMatchObject([{schoolDate:clock.holiday,classId:null,reason:staged,teaching:false}]);
     expect(writes).toBe(1);
+    await saved.scrollIntoViewIfNeeded();
+    await page.screenshot({path:`qa-artifacts/ui-after/calendar-day-language-saved-${adapter==="web"?"desktop":adapter}.png`,animations:"disabled"});
     const localizedBack=page.locator("a.more-back-link:visible");
     await expect(localizedBack).toHaveAttribute("href","/ar/school/more");
     await localizedBack.click();

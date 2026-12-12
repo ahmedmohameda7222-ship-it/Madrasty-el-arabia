@@ -3,7 +3,7 @@
   "cases": {
     "UI-T04-04": {
       "observed": {
-        "WF-007": "Bulk and individual dirty grades, three Web adapters, R80/R108. R155 only remaining real dirty Gradebook browser Back, cancel preserves selected roster/typed value/focus, Task hides unrelated roots, one confirmed explicit exit without write.",
+        "WF-007": "R80/R108 explicit dirty grade bulk and individual across Web adapters; R155 Chromium WA/WD and compiled WI exact browser Back cancel held roster URL and focused score, no root/role or write, and one confirmed return.",
         "WF-013": "R86/R113 per-date/class draft preservation and authoritative Save on three Web adapters. R147 actual Back/Forward WA/WD and R151 exact WI compiled passed: authorized Home, browser Forward returns exact selected class/date/draft, zero early writes. R154 requires the proven WI compiled path once in Full.",
         "WF-056": "R117 and R120/R124 compiled edit plus internal and shell Back across all three adapters. Chromium actual unload, WebKit existing cancelable listener observation only.",
         "AK-010": "R99 bulk and R114/R122 individual exact 320/390, focused draft after cancel and no writes on discard.",
@@ -26,7 +26,7 @@
         "AK-049": "R64/R68 real basic and advanced pending payment both emulator widths with one authoritative completion."
       },
       "open": {
-        "WU-003": "Calendar is a supported exception: task mode hides role/root but intentionally retains language-only settings. Exact held PUT through actual sheet and presentation language change is pending; normal settings/role behavior is not inferred.",
+        "WU-003": "Exact R156 WA/WD/WI held Calendar preserved actual sheet/draft through language change, but success after the allowed one PUT was improperly German in Arabic (three audited RED archives). Scoped current-locale success presentation retest pending. Other settings/role not inferred.",
         "WU-013": "R102 role menu and WI/WA/WD busy exits scoped; exact per-consumer and variant map remains.",
         "WF-007": "R134 actual desktop held authorized bulk Save passed, both available exits blocked, untouched authority until one zero saved and second pupil ungraded. R139 actual WA and R144 compiled WI also pass bulk pending. R145 WD and R148 actual WA/compiled WI verified separate individual-feedback PATCH protects both supported exits and writes only the intended pupil once; unchanged other pupil and score.",
         "WF-056": "R132 WD, R137 WA and R141 compiled trusted WI held live Profile PATCH all kept the stage and shell after Back; one authorized exact write and allowed exit after release. Other supported profile owners not assumed from the Guardian scope.",

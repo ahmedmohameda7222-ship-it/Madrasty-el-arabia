@@ -112,12 +112,12 @@ const lanes=Object.freeze({
   ])),
   'calendar-day-busy-desktop':lane('chromium',[{
     ...run('ui-calendar-preview.spec.ts','UI-T04-05 pending calendar day exception retains its staged edit during Back',{},'off'),
-    requiredPngs:['qa-artifacts/ui-after/calendar-day-held-desktop.png','qa-artifacts/ui-after/calendar-day-language-held-desktop.png'],
+    requiredPngs:['qa-artifacts/ui-after/calendar-day-held-desktop.png','qa-artifacts/ui-after/calendar-day-language-held-desktop.png','qa-artifacts/ui-after/calendar-day-language-saved-desktop.png'],
   }],{trace:'off'}),
   ...Object.fromEntries([['ios','webkit'],['android','chromium']].map(([adapter,engine])=>[
     'calendar-day-busy-'+adapter,lane(engine,[{
       ...run('ui-calendar-preview.spec.ts','UI-T04-05 pending calendar day exception retains its staged edit during Back',{QA_V3_CALENDAR_DAY_BUSY_ADAPTER:adapter},'off'),
-      requiredPngs:[`qa-artifacts/ui-after/calendar-day-held-${adapter}.png`,`qa-artifacts/ui-after/calendar-day-language-held-${adapter}.png`],
+      requiredPngs:[`qa-artifacts/ui-after/calendar-day-held-${adapter}.png`,`qa-artifacts/ui-after/calendar-day-language-held-${adapter}.png`,`qa-artifacts/ui-after/calendar-day-language-saved-${adapter}.png`],
     }],{trace:'off'}),
   ])),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
