@@ -31,34 +31,54 @@ for(const scenario of [
       await input.fill("");
       expect((await cleared).ok()).toBe(true);
       await expect.poll(()=>new URL(page.url()).searchParams.has("q")).toBe(false);
+      const filterMenu=page.getByLabel(scenario.locale==="ar"?"تصفية المحادثات":"Unterhaltungen filtern",{exact:true});
+      await expect(filterMenu).toBeVisible();
+      await filterMenu.click();
       const refresh=page.waitForResponse(r=>r.url().includes("/api/v1/threads?")&&r.request().method()==="GET");
       await page.getByRole("button",{name:scenario.locale==="ar"?"تحديث":"Aktualisieren",exact:true}).click();
       expect((await refresh).ok()).toBe(true);
-      const filters=page.locator(".inbox-filter-strip");
-      await expect(filters).toBeVisible();
-      await expect(filters.locator('button[aria-pressed="true"]')).toHaveCount(1);
-      const visualState = await filters.evaluate(el=>{
+      await filterMenu.click();
+      const menu=page.locator("details.comms-publish-menu[open] .comms-publish-menu-items");
+      const menuFilters=menu.locator("button[aria-pressed]");
+      await expect(menuFilters).toHaveCount(2);
+      await expect(menu.locator('button[aria-pressed]:visible')).toHaveCount(2);
+      const visuals=await menu.evaluate(el=>{
         const active=el.querySelector('button[aria-pressed="true"]');
         const inactive=el.querySelector('button[aria-pressed="false"]');
         if(!active||!inactive)throw new Error("missing real filter choices");
-        return {activeBg:getComputedStyle(active).backgroundColor,inactiveBg:getComputedStyle(inactive).backgroundColor};
+        const style=(node:Element)=>{const cs=getComputedStyle(node);return [cs.backgroundColor,cs.color,cs.fontWeight,cs.boxShadow,cs.outlineWidth];};
+        return {active:style(active),inactive:style(inactive)};
       });
-      expect(visualState.activeBg,"selected filter requires visible contrast").not.toBe(visualState.inactiveBg);
-      expect(await filters.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
-      const filterBounds=await filters.evaluate(el=>Array.from(el.querySelectorAll("button")).map(button=>{const outer=el.getBoundingClientRect(),bounds=button.getBoundingClientRect();return {inside:bounds.left>=outer.left-1&&bounds.right<=outer.right+1,height:bounds.height};}));
-      expect(filterBounds).toHaveLength(3);
+      expect(visuals.active,"selected filter requires a visible distinction").not.toEqual(visuals.inactive);
+      const filterBounds=await menu.evaluate(el=>Array.from(el.querySelectorAll("button[aria-pressed]")).map(button=>{
+        const outer=el.getBoundingClientRect(),bounds=button.getBoundingClientRect();
+        return {inside:bounds.left>=outer.left-1&&bounds.right<=outer.right+1,height:bounds.height};
+      }));
       for(const bounds of filterBounds){expect(bounds.inside).toBe(true);expect(bounds.height).toBeGreaterThanOrEqual(44);}
+      const unread=page.waitForResponse(r=>r.url().includes("/api/v1/threads?")&&new URL(r.url()).searchParams.get("unread")==="true"&&r.request().method()==="GET");
+      await menu.locator('button[aria-pressed="false"]').click();
+      expect((await unread).ok()).toBe(true);
+      await expect(menu).toHaveCount(0);
+      if(scenario.persona==="admin"){
+        const kinds=page.getByRole("group",{name:"نوع المحادثة",exact:true});
+        await expect(kinds.locator("button")).toHaveCount(3);
+        await expect(kinds.locator('button[aria-pressed="true"]')).toHaveCount(1);
+        expect(await kinds.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+      }
       const status=page.locator(".school-content [data-async-state='empty'], .school-content .group-list").last();
       await expect(status).toBeVisible({timeout:25000});
       const placement=await status.boundingBox();
       expect(placement!.y,"first result/empty state must appear high on mobile").toBeLessThanOrEqual(450);
       const bodyOverflow=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);
       expect(bodyOverflow).toBeLessThanOrEqual(1);
-      const archive=page.getByRole("button",{name:scenario.locale==="ar"?"المؤرشفة":"Archiviert"});
+      const archive=page.getByRole("button",{name:scenario.locale==="ar"?"الأرشيف":"Archiviert",exact:true});
       await expect(archive).toHaveAttribute("aria-pressed","false");
       await archive.click();
       await expect(archive).toHaveAttribute("aria-pressed","true");
-      await expect(page.getByRole("link",{name:scenario.locale==="ar"?"رسالة جديدة":"Neue Nachricht"})).toBeVisible();
+      const archiveBounds=await archive.boundingBox();
+      expect(archiveBounds!.height).toBeGreaterThanOrEqual(44);
+      if(scenario.persona==="admin")await page.getByRole("button",{name:"إنشاء",exact:true}).click();
+      await expect(page.getByRole("link",{name:scenario.locale==="ar"?"رسالة جديدة":"Neue Nachricht",exact:true})).toBeVisible();
       await expect(page.locator(".inbox-mobile-shortcuts")).toHaveCount(0);
       await expect(status).toBeVisible({timeout:25000});
       mkdirSync("qa-artifacts/ui-after",{recursive:true});
@@ -75,8 +95,7 @@ test("communication entry links remain inside their touch targets at 320px",asyn
     await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
     await page.setViewportSize({width:320,height:844});
     await page.goto("/de/school/messages");
-    for(const name of ["Neue Nachricht","Aktuelles","Kalender"]){
-      const link=page.getByRole("link",{name});
+    async function checkTarget(link:ReturnType<typeof page.getByRole>,name:string){
       await expect(link).toBeVisible();
       const bounds=await link.evaluate(el=>{
         const box=el.getBoundingClientRect();
@@ -90,6 +109,14 @@ test("communication entry links remain inside their touch targets at 320px",asyn
       expect(bounds.width).toBeGreaterThanOrEqual(44);
       expect(bounds.height).toBeGreaterThanOrEqual(44);
     }
+    await checkTarget(page.getByRole("link",{name:"Neue Nachricht",exact:true}),"Neue Nachricht");
+    const nav=page.locator("nav.school-nav");
+    await checkTarget(nav.getByRole("link",{name:"Kalender",exact:true}),"Kalender");
+    await nav.getByRole("link",{name:"Start",exact:true}).click();
+    const updates=page.locator(".home-updates").getByRole("link",{name:"Alle ansehen"});
+    await checkTarget(updates,"Aktuelles");
+    await updates.click();
+    await expect(page).toHaveURL(/\/de\/school\/more\/updates/);
     const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);
     expect(overflow,"expanded links do not create page overflow").toBeLessThanOrEqual(1);
   }finally{await school.close();}
