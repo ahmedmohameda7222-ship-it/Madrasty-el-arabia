@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -92,13 +93,14 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
     var editing by remember { mutableStateOf(false) }
     if(editing) ActiveTask()
     var dirty by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
     var discard by remember { mutableStateOf(false) }
     var childId by remember { mutableStateOf<String?>(null) }
     var classes by remember(session.actor) { mutableStateOf<Map<String,String>>(emptyMap()) }
     var teaching by remember(session.actor) { mutableStateOf<AsyncState<List<JSONObject>>>(AsyncState.InitialLoading()) }
     val german=LocalConfiguration.current.locales[0].language=="de"
     val attempts=remember { mutableMapOf<String,Pair<String,String>>() }
-    val cancelEdit:()->Unit={if(dirty)discard=true else editing=false}
+    val cancelEdit:()->Unit={if(!saving){if(dirty)discard=true else editing=false}}
     val back:()->Unit={ if(editing) cancelEdit() else if(childId!=null) childId=null else close() }
     BackHandler(onBack=back)
     LaunchedEffect(reload,session.actor) {
@@ -133,8 +135,11 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
                 if(editing) {
                     key(child.getInt("revision"),childId,reload) {
                         ChildProfileForm(child,{dirty=it},cancelEdit,Modifier.weight(1f)){body->
-                            model.schoolCommand(attempts,"/account/profile","PATCH",body)
-                            state=AsyncState.InitialLoading();dirty=false;editing=false;reload++
+                            saving=true
+                            try {
+                                model.schoolCommand(attempts,"/account/profile","PATCH",body)
+                                state=AsyncState.InitialLoading();dirty=false;editing=false;reload++
+                            } finally { saving=false }
                         }
                     }
                 } else {
@@ -152,8 +157,11 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
                 if(editing&&personal!=null){
                     key(personal.getInt("revision"),reload){
                         PersonalProfileForm(personal,profile.profileString("displayName"),if(guardian)"guardian" else "staff",addressKey,{dirty=it},cancelEdit,Modifier.weight(1f)){body->
-                            model.schoolCommand(attempts,"/account/profile","PATCH",body)
-                            state=AsyncState.InitialLoading();dirty=false;editing=false;reload++
+                            saving=true
+                            try {
+                                model.schoolCommand(attempts,"/account/profile","PATCH",body)
+                                state=AsyncState.InitialLoading();dirty=false;editing=false;reload++
+                            } finally { saving=false }
                         }
                     }
                 }else{
@@ -208,7 +216,7 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
             val confirmLabel=stringResource(R.string.confirm)
             val cancelLabel=stringResource(R.string.cancel)
             AlertDialog(onDismissRequest={discard=false},text={Text(prompt)},
-                confirmButton={TextButton(modifier=Modifier.testTag("profile-discard-confirm"),onClick={discard=false;dirty=false;editing=false}){Text(confirmLabel)}},
+                confirmButton={TextButton(modifier=Modifier.testTag("profile-discard-confirm"),onClick={if(!saving){discard=false;dirty=false;editing=false}}){Text(confirmLabel)}},
                 dismissButton={TextButton(modifier=Modifier.testTag("profile-discard-cancel"),onClick={discard=false}){Text(cancelLabel)}})
         }
     }
@@ -255,7 +263,7 @@ private fun ProfileEditLayout(modifier:Modifier,cancel:()->Unit,fields:@Composab
                 verticalArrangement=Arrangement.spacedBy(12.dp)){ fields() }
             HorizontalDivider()
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                TextButton(onClick=cancel){Text(stringResource(R.string.cancel))}
+                TextButton(onClick=cancel,modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.cancel))}
                 Column(Modifier.weight(1f)){action()}
             }
         }
@@ -275,7 +283,7 @@ private fun PersonalProfileForm(row:JSONObject,displayName:String,kind:String,ad
         OutlinedTextField(phone,{phone=it},label={Text(stringResource(R.string.profile_phone))},modifier=Modifier.fillMaxWidth(),singleLine=true)
         OutlinedTextField(address,{address=it},label={Text(stringResource(R.string.profile_address))},modifier=Modifier.fillMaxWidth())
     }){
-        Submit(name.trim().length in 1..200&&phone.trim().length<=48&&address.trim().length<=500,R.string.profile_save){
+        Submit(name.trim().length in 1..200&&phone.trim().length<=48&&address.trim().length<=500,R.string.profile_save,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
             save(JSONObject().put("kind",kind).put("displayName",name.trim()).put("revision",row.getInt("revision"))
                 .put("birthDate",nullable(birth)).put("phone",nullable(phone)).put(addressKey,nullable(address)))
         }
@@ -292,7 +300,7 @@ private fun ChildProfileForm(row:JSONObject,changed:(Boolean)->Unit,cancel:()->U
         ProfileDate(birth){birth=it}
         if(!row.isNull("age"))Text(stringResource(R.string.profile_age,row.getInt("age")))
     }){
-        Submit(name.trim().length in 1..200,R.string.profile_save){
+        Submit(name.trim().length in 1..200,R.string.profile_save,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
             save(JSONObject().put("kind","child").put("id",row.getString("id")).put("revision",row.getInt("revision"))
                 .put("displayName",name.trim()).put("birthDate",nullable(birth)))
         }

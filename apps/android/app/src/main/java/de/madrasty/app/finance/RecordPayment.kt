@@ -3,6 +3,7 @@ package de.madrasty.app.finance
 import android.net.Uri
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
@@ -21,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
 import de.madrasty.app.academics.academicPages
 import de.madrasty.app.academics.academicRead
@@ -110,7 +112,7 @@ private fun SimpleInvoicePayment(model: IdentityViewModel, setup: JSONObject, in
     val dateValid=validFinanceDate(date)&&date>="1900-01-01"&&date<=today
     if(!dateValid)Text(stringResource(R.string.receipt_simple_invalid_date))
     val ready=minor!=null&&minor>0L&&refValid&&dateValid
-    Submit(ready,R.string.receipt_confirm_payment,success=null){
+    Submit(ready,R.string.receipt_confirm_payment,success=null,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
         val input=JSONObject().put("externalReceiptRef",ref).put("receivedDate",date).put("method",method).put("currency",currency).put("amountMinor",minor).put("verified",true)
             .put("allocations",JSONArray().put(JSONObject().put("invoiceId",initial.getString("id")).put("invoiceRevision",initial.getInt("revision")).put("amountMinor",minor)))
         onPending(true)
@@ -154,7 +156,7 @@ private fun PaymentForm(model: IdentityViewModel, setup: JSONObject, initial: JS
         FinanceBalanceCard(stringResource(R.string.receipt_total),financeMoney(prepared.getLong("amountMinor"),currency))
         for((invoice,value) in rows){Text(receiptInvoiceLabel(invoice));Text(isolate(value))}
         TextButton(enabled=!pending,onClick={review=null}) {Text(stringResource(R.string.fee_edit))}
-        Submit(true,R.string.receipt_confirm,success=null){
+        Submit(true,R.string.receipt_confirm,success=null,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
             onPending(true)
             try {
                 result=model.schoolCommand(attempts,"/finance/receipts","POST",prepared)
@@ -188,7 +190,7 @@ private fun PaymentForm(model: IdentityViewModel, setup: JSONObject, initial: JS
     val minor=financeMinor(amount,currency,100_000_000_000_000)
     val ref=if(method=="cash")cashReference else reference.trim()
     val ready=minor!=null&&verified&&ref.isNotEmpty()&&ref.none{it.isISOControl()||Character.getType(it)==Character.FORMAT.toInt()}&&validFinanceDate(date)&&date>="1900-01-01"&&date<=today&&allocations.all{it!=null}&&allocations.filterNotNull().sum()<=minor
-    Button(enabled=ready,onClick={
+    Button(enabled=ready,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),onClick={
         val input=JSONObject().put("externalReceiptRef",ref).put("receivedDate",date).put("method",method).put("currency",currency).put("amountMinor",minor).put("verified",true)
         if(rows.isNotEmpty())input.put("allocations",JSONArray().apply{rows.forEachIndexed{i,row->put(JSONObject().put("invoiceId",row.first.getString("id")).put("invoiceRevision",row.first.getInt("revision")).put("amountMinor",allocations[i]))}})
         review=input;result=null;choose=false
