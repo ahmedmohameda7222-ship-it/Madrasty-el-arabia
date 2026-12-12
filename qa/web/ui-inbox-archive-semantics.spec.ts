@@ -82,8 +82,20 @@ test("UI-T11-01 archived authorized Inbox row shows localized status without add
       const unread=await page.evaluate(({locale,count})=>new Intl.NumberFormat(locale).format(count),
         {locale:entry.locale,count:archived!.unread});
       const badge=link.locator(".notice-count");
+      await expect(badge).toBeVisible();
       await expect(badge).toHaveText(unread);
       await expect(badge).toHaveAccessibleName((entry.locale==="ar"?"الرسائل غير المقروءة":"Ungelesene Nachrichten")+": "+unread);
+      const badgeFit=await badge.evaluate(el=>{
+        const node=el.firstChild!;
+        const text=document.createRange();
+        text.selectNodeContents(node);
+        const box=el.getBoundingClientRect(),ink=text.getBoundingClientRect();
+        return {width:box.width,height:box.height,left:ink.left-box.left,right:box.right-ink.right};
+      });
+      expect(badgeFit.width).toBeGreaterThanOrEqual(20);
+      expect(badgeFit.height).toBeGreaterThanOrEqual(20);
+      expect(badgeFit.left).toBeGreaterThanOrEqual(3);
+      expect(badgeFit.right).toBeGreaterThanOrEqual(3);
       await expect(small).toHaveCSS("-webkit-line-clamp","2");
       const strip=link.locator(".comms-thread-indicators");
       await expect(strip.getByRole("img")).toHaveCount(3);

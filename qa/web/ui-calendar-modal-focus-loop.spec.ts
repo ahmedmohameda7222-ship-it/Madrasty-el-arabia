@@ -93,6 +93,21 @@ test("UI-T07-01 actual Calendar weekdays dialog wraps keyboard focus and isolate
       await expect(page.getByRole("dialog",{name:sample.newYear,exact:true})).toHaveCount(0);
       await expect(opener).toBeFocused();
       await expect(page).toHaveURL(new URL(path,localOrigin).href);
+
+      // Verify the same localized control reopens the existing clean dialog,
+      // and use real Escape rather than calling its dismiss handler.
+      await page.keyboard.press("Enter");
+      await expect(page.locator("dialog:modal")).toHaveCount(1);
+      await expect(dialog).toBeVisible();
+      await expect(first).toHaveAccessibleName(sample.close);
+      await expect(first).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(page.locator("dialog:modal")).toHaveCount(0);
+      await expect(dialog).toBeHidden();
+      await expect(page.getByRole("dialog",{name:sample.newYear,exact:true})).toHaveCount(0);
+      await expect(opener).toBeFocused();
+      await expect(page).toHaveURL(new URL(path,localOrigin).href);
+      expect(await readYear()).toEqual(before);
     }
     expect(await readYear()).toEqual(before);
   }finally{
