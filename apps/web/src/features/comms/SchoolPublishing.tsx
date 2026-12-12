@@ -237,7 +237,7 @@ function MonthPicker({locale,month,go,day,choose,today,selectToday,loading,summa
 
 function ContentCard({locale,record,detail=false}:{locale:Locale;record:PublishingEntry;detail?:boolean}){
   const text=words[locale],body=localized(record,locale);
-  return <article className="timetable-day comms-publication-card">
+  return <article className="timetable-day native-surface comms-publication-card" data-surface="content">
     <h2 dir="auto">{body.title}</h2>
     <p>{record.audience.kind==="school"?text.school:<bdi>{locale==="ar"?record.classAr:record.classDe}</bdi>}
       {record.state!=="published"&&<> · <span className="comms-publication-state" data-state={record.state}>{text[record.state]}</span></>}</p>

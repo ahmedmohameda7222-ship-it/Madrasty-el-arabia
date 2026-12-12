@@ -180,10 +180,27 @@ private fun FamilyRecord(model: IdentityViewModel, mode: String, id: String,
                 if (!new) generation++
             }
         }
-        if(!new)record.optJSONArray("familyGroups")?.objects()?.forEach{g->TextButton(onClick={openGroup(g.getString("id"))}){Text(isolate(g.getString("displayName")))}}
+        if (!new) record.optJSONArray("familyGroups")?.objects()?.takeIf { it.isNotEmpty() }?.let { groups ->
+            PolishGroup {
+                groups.forEachIndexed { index, group ->
+                    if (index > 0) HorizontalDivider(Modifier.padding(start=16.dp))
+                    PolishRow(title=isolate(group.getString("displayName"))) { openGroup(group.getString("id")) }
+                }
+            }
+        }
         if (!new && isStudent) {
             record.optJSONObject("currentClass")?.let{Text(classLabel(it,LocalConfiguration.current.locales[0].language))}
-            record.optJSONArray("guardianRelationships")?.objects()?.forEach{g->TextButton(onClick={openGuardian(g.getString("guardianId"))}){Text(isolate(g.optString("guardianName"))+" · "+familyLinkLabel(g.optString("state")))}}
+            record.optJSONArray("guardianRelationships")?.objects()?.takeIf { it.isNotEmpty() }?.let { relationships ->
+                PolishGroup {
+                    relationships.forEachIndexed { index, relationship ->
+                        if (index > 0) HorizontalDivider(Modifier.padding(start=16.dp))
+                        PolishRow(
+                            title=isolate(relationship.optString("guardianName")),
+                            subtitle=familyLinkLabel(relationship.optString("state")),
+                        ) { openGuardian(relationship.getString("guardianId")) }
+                    }
+                }
+            }
             TextButton(onClick=pickGuardian) { Text(stringResource(R.string.choose_guardian_for_student)) }
             TextButton(onClick={openEnrollment(id)}) { Text(stringResource(R.string.place_students)) }
         }

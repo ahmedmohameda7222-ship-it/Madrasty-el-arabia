@@ -37,8 +37,8 @@
 .balance{gap:.65rem;padding:1.1rem 1.15rem}
 .balanceRows{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.6rem;font-size:.9rem;border-block-start:1px solid var(--rule);padding-block-start:.65rem}
 .balanceRows bdi{text-align:end;font-variant-numeric:tabular-nums}
-.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
-.metrics>div{border:0;background:var(--card);padding:.8rem;min-inline-size:0}
+.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.metrics>div{border:0;background:var(--card);padding:16px;min-inline-size:0}
 .metrics strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .summaryGroup{display:grid;gap:.8rem;min-inline-size:0}
 .recordList{margin:0;padding:0;list-style:none;display:grid;background:var(--card);border:1px solid var(--rule);border-radius:16px;overflow:hidden;min-inline-size:0}

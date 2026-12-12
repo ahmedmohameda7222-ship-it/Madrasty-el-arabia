@@ -1001,3 +1001,9 @@ html[lang="de"] .route-loading-ar, html[lang="ar"] .route-loading-de { display: 
 .comms-row-main > .comms-thread-row { min-block-size:76px; }
 .school-shell[data-platform="android"] .comms-row-main > .comms-thread-row { min-block-size:80px; }
 .comms-row-main .comms-avatar { inline-size:48px; block-size:48px; flex:none; }
+
+.family-list-row[data-lines="2"] { min-block-size:68px; }
+.family-list-row[data-lines="3"] { min-block-size:84px; }
+.school-shell[data-platform="android"] .family-list-row[data-lines="2"] { min-block-size:72px; }
+.school-shell[data-platform="android"] .family-list-row[data-lines="3"] { min-block-size:88px; }
+.comms-publication-card.native-surface { padding:16px; }
