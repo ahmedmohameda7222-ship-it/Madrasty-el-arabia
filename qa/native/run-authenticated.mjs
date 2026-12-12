@@ -230,7 +230,7 @@ try{
         }else checkWebResult(voice,1);
         const required=expiry?["expired-voice-sign-in.png"]:discard
           ?["held-upload-discard.png","upload-discarded.png"]
-          :["populated-inbox.png","populated-conversation.png","recording.png","paused-preview.png","recipient-playback-dark.png"];
+          :["populated-inbox.png","populated-conversation.png","recording.png","paused-preview.png","recipient-playback-dark.png",...(profile==="desktop-web"&&process.env.QA_NATIVE_V3_UPLOAD_BACK==="1"?["desktop-sibling-exit-blocked.png"]:[])];
         const paths=readdirSync(output,{recursive:true}).map(String);
         const screenshots=required.map(name=>{
           const matching=paths.filter(path=>path.split(/[\\/]/).at(-1)===name);

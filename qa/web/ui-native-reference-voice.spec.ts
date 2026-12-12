@@ -57,12 +57,24 @@ test(heldUploadExpiry?"expired session hides active voice upload before release"
       if(httpsDelivery)await signInForVoice(page,school,"guardian-ar");
       else await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:origin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
       let recipientToken:string|undefined;
+      let siblingId:string|undefined;
+      const siblingPreview="Zweite Unterhaltung für den Navigationsschutz";
+      const sibling=page.locator(".comms-split-sidebar .comms-thread-row").filter({hasText:siblingPreview});
       const root="/threads/"+id;
       if(httpsDelivery){
         recipientToken=await school.bearer("teacher","teacher");
         for(const [actor,persona,body] of [[token,"guardian","Guten Morgen"],[recipientToken,"teacher","Guten Tag"]] as const){
           const key=randomUUID();
           await fixtureApi(apiSchool,root+"/messages",{token:actor,persona,method:"POST",key,status:201,body:{clientMessageId:key,body}});
+        }
+        if(profile==="desktop-web"&&heldUploadGuard){
+          const siblingTarget=contacts.find((item:{target?:{kind:string;id:string}})=>item.target?.kind==="office"&&item.target.id==="student_affairs")?.target;
+          expect(siblingTarget,"a distinct authorized office contact").toBeTruthy();
+          const other=await fixtureApi(apiSchool,"/threads",{token,persona:"guardian",method:"POST",key:randomUUID(),body:{target:siblingTarget},status:[200,201]});
+          siblingId=other.payload.data.threadId;
+          expect(siblingId).not.toBe(id);
+          const key=randomUUID();
+          await fixtureApi(apiSchool,"/threads/"+siblingId+"/messages",{token,persona:"guardian",method:"POST",key,status:201,body:{clientMessageId:key,body:siblingPreview}});
         }
         await page.goto("/de/school/messages");
         const row=page.locator(".comms-thread-row").filter({hasText:"Guten Tag"});
@@ -247,6 +259,10 @@ test(heldUploadExpiry?"expired session hides active voice upload before release"
         await expect(page.getByRole("button",{name:"Profil",exact:true})).toHaveCount(0);
         await protectedExit.click();
         await expect(page).toHaveURL(opened);
+        if(siblingId){
+          await sibling.click();
+          await expect(page).toHaveURL(opened);
+        }
         await expect(page.getByText("Schließe den Versand ab oder entferne den Anhang, bevor du den Chat verlässt.",{exact:true})).toBeVisible();
         await expect(recorder).toHaveAttribute("data-recording-state","recording");
         expect(await page.evaluate(()=>Reflect.get(window,"__qaControlledMic").stopped)).toBe(0);
@@ -325,6 +341,13 @@ test(heldUploadExpiry?"expired session hides active voice upload before release"
             await uploadStarted;
             await protectedExit.click();
             await expect(page).toHaveURL(url=>url.searchParams.get("thread")===id);
+            if(siblingId){
+              await sibling.click();
+              await expect(page).toHaveURL(url=>url.searchParams.get("thread")===id);
+              await expect(page.locator(".comms-message-area").getByText("Guten Tag",{exact:true})).toBeVisible();
+              await expect(page.locator(".comms-message-area").getByText(siblingPreview,{exact:true})).toHaveCount(0);
+              await page.screenshot({path:info.outputPath("desktop-sibling-exit-blocked.png")});
+            }
             await expect(composer.getByText("Schließe den Versand ab oder entferne den Anhang, bevor du den Chat verlässt.",{exact:true})).toBeVisible();
             const during=chatMessage.array().parse((await fixtureApi(apiSchool,root+"/messages?mediaOnly=true&limit=100",{token,persona:"guardian"})).payload.data);
             expect(during.map(row=>row.id).sort()).toEqual(prior.map(row=>row.id).sort());
@@ -345,6 +368,11 @@ test(heldUploadExpiry?"expired session hides active voice upload before release"
         expect(media.bytes).toBe(sentPcm.size);
         await assertReleased(2);
         if(heldUploadGuard){
+          if(siblingId){
+            await sibling.click();
+            await expect(page).toHaveURL(url=>url.searchParams.get("thread")===siblingId);
+            await expect(page.locator(".comms-message-area").getByText(siblingPreview,{exact:true})).toBeVisible();
+          }
           await page.getByRole("link",{name:"Zurück zu den Chats",exact:true}).click();
           await expect(page).toHaveURL(url=>!url.searchParams.has("thread"));
         }
