@@ -1321,8 +1321,13 @@ class AuthenticatedJourneyTest {
                 click("Alle Rechnungen")
                 compose.waitUntil(20_000){(financeNav.page as? WorkspacePage.Invoices)?.all==true}
                 compose.waitUntil(25_000){compose.onAllNodes(month).fetchSemanticsNodes().size==1}
-                compose.onNode(month).performScrollTo().performTextReplacement(period)
-                awaitFocusedImeHidden()
+                val periodInput=compose.onNode(month)
+                periodInput.performScrollTo().assertIsDisplayed().performClick()
+                periodInput.performTextReplacement(period)
+                dismissVisibleImeUsingSystemBack{
+                    periodInput.assertTextContains(period)
+                    compose.runOnIdle{assertTrue((financeNav.page as? WorkspacePage.Invoices)?.all==true)}
+                }
                 compose.waitUntil(25_000){compose.onAllNodes(invoiceRow).fetchSemanticsNodes().size==1}
                 if(!financeQuickShell)compose.onNode(invoiceRow).performScrollTo().assertIsDisplayed().performClick()
                 assertCaller()
@@ -1331,7 +1336,10 @@ class AuthenticatedJourneyTest {
                 assertCaller()
                 openPayment()
                 input.performScrollTo().performClick().performTextReplacement("12,34")
-                awaitFocusedImeHidden()
+                dismissVisibleImeUsingSystemBack{
+                    input.assertTextContains("12,34")
+                    compose.runOnIdle{assertEquals(WorkspacePage.Payment(invoiceId),financeNav.page)}
+                }
                 click("Zurück")
                 waitForText("Ungespeicherte Änderungen verwerfen?")
                 captureProfile(if(financeQuickShell)"finance-de-light-quick-task-discard" else "finance-de-light-shell-task-discard",fullWindow=true)

@@ -326,6 +326,8 @@ test('Finance task shell isolates the first full caller probe and keeps both dev
   assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/finance-task-shell\).*matrix finance-task-shell.*width==390.*length==1/);
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_PAYMENT_VARIANT,/matrix\.variant.*finance-task-shell/);
   assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/finance-de-light-shell-period-restored/);
+  const journey=readFileSync('apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/AuthenticatedJourneyTest.kt','utf8');
+  assert.match(journey,/periodInput\.performScrollTo\(\)\.assertIsDisplayed\(\)\.performClick\(\)[\s\S]{0,160}dismissVisibleImeUsingSystemBack/);
 });
 
 test('Native Finance closure schedules both row-quick widths without duplicating the active wide detail probe',async()=>{
