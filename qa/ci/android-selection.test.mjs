@@ -950,3 +950,27 @@ test('Native Inbox visual evidence retries only covered A390, not healthy A320 o
   const source=readFileSync('apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/NativeInboxReselectionTest.kt','utf8');
   assert.match(source,/compose\.waitUntil\(8_000\)\{appOwnsActiveWindow\(\)\}[\s\S]*takeScreenshot\(\)[\s\S]*if\(!appOwnsActiveWindow\(\)\)/);
 });
+
+test('actual scoped Profile and Homework push enters both selector levels and emits exactly three approved rows',async()=>{
+  const {parse}=await import('yaml');
+  const {spawnSync}=await import('node:child_process');
+  const {mkdtempSync,rmSync}=await import('node:fs');
+  const {tmpdir}=await import('node:os');
+  const {join}=await import('node:path');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8'));
+  const step=workflow.jobs.matrix.steps.find(job=>job.id==='select');
+  const scopes=['V3_ANDROID_HOMEWORK_ACTUAL_CREATE_RETRY','V3_CASE_NATIVE_HOMEWORK_PROFILE_WEB_INVOICE_FINISH'];
+  for(const marker of scopes){
+    const dir=mkdtempSync(join(tmpdir(),'android-homework-route-')),file=join(dir,'output');
+    try{
+      const result=spawnSync('bash',['-c',step.run],{
+        encoding:'utf8',env:{...process.env,MODE:'',PUSH_MARKER:marker,GITHUB_OUTPUT:file},
+      });
+      assert.equal(result.status,0,result.stderr);
+      const output=Object.fromEntries(readFileSync(file,'utf8').trim().split('\n').map(line=>[line.slice(0,line.indexOf('=')),line.slice(line.indexOf('=')+1)]));
+      assert.equal(output.mode,'partial-auth-batch');
+      assert.deepEqual(JSON.parse(output.authenticated),androidMatrix('native-homework-create-and-profile-priority'));
+      assert.equal(JSON.parse(output.authenticated).include.length,3);
+    }finally{rmSync(dir,{recursive:true,force:true});}
+  }
+});

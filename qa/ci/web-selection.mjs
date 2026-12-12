@@ -63,7 +63,9 @@ const lanes=Object.freeze({
     }],{trace:'off'})],
     ['invoice-preview-edit-'+adapter,lane(engine,[{
       ...run('ui-invoice-preview-edit.spec.ts',undefined,{QA_V3_INVOICE_PREVIEW_EDIT_ADAPTER:adapter},'off'),
-      requiredPngs:['de','ar'].flatMap(locale=>['original','revised'].map(stage=>`qa-artifacts/ui-after/invoice-preview-edit-${adapter}-${locale}-${stage}.png`)),
+      requiredPngs:[...['de','ar'].flatMap(locale=>['original','revised'].map(stage=>`qa-artifacts/ui-after/invoice-preview-edit-${adapter}-${locale}-${stage}.png`)),
+        `qa-artifacts/ui-after/invoice-preview-edit-${adapter}-ar-issued.png`,
+      ],
     }],{trace:'off'})],
   ])),
   'comms-ordinary-scroll-wd':lane('chromium',[{

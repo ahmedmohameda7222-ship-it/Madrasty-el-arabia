@@ -1,7 +1,7 @@
 import {expect,test} from "@playwright/test";
 import {createHash,randomUUID} from "node:crypto";
 import {mkdir,writeFile} from "node:fs/promises";
-import {invoicePreview,invoicePreviewInput} from "../../packages/contracts/src/finance/invoices";
+import {invoiceBatch,invoiceDetail,invoicePreview,invoicePreviewInput} from "../../packages/contracts/src/finance/invoices";
 import {schoolFixtures} from "../fixtures/school";
 import {fixtureApi} from "../support/api";
 import {schoolClock} from "../fixtures/clock";
@@ -10,6 +10,7 @@ import {browserOptionsFor} from "../support/editor-platform";
 import {fixtureEmail,localOrigin,performanceProduction} from "../support/target";
 
 const adapter=process.env.QA_V3_INVOICE_PREVIEW_EDIT_ADAPTER??"android";
+const batchAPI="/api/v1/finance/invoice-batches";
 const previewAPI="/api/v1/finance/invoice-previews";
 const copy={
   de:{kind:"Rechnungsart",title:"Rechnung erstellen",month:"Monat",due:"Fälligkeitsdatum",lineAr:"Position auf Arabisch",
@@ -59,6 +60,8 @@ test("UI-T06-06 signed Web custom invoice invalidates prior inline review and re
     const familyPath="/finance/families/"+family.familyId+"?period="+period;
     const familyBefore=await read(familyPath);
     expect(familyBefore.children.find((pupil:{id:string})=>pupil.id===student)).toMatchObject({enrolled:false});
+    const invoiceList="/finance/invoices?"+new URLSearchParams({period,studentId:student});
+    expect(await read(invoiceList)).toEqual([]);
     const line={titleAr:"رسوم شهرية خاصة",titleDe:"Individuelle Monatsgebühr"};
     await mkdir("qa-artifacts/ui-after",{recursive:true});
     for(const locale of ["de","ar"] as const){
@@ -69,6 +72,8 @@ test("UI-T06-06 signed Web custom invoice invalidates prior inline review and re
       const gate=new Promise<void>(resolve=>{release=resolve;});
       const previewAmounts:number[]=[],otherWrites:string[]=[];
       let secondHeld=false;
+      let approvedBatch:{previewId:string;revision:number}|undefined;
+      let batchAttempts=0;
       try{
         const prefix=performanceProduction?"__Host-madrasty-":"madrasty-";
         await ctx.addCookies([{name:prefix+"session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},
@@ -77,6 +82,15 @@ test("UI-T06-06 signed Web custom invoice invalidates prior inline review and re
         await ctx.route(u=>u.origin===localOrigin&&u.pathname.startsWith("/api/v1/finance/"),async route=>{
           const request=route.request(),url=new URL(request.url());
           if(["GET","HEAD","OPTIONS"].includes(request.method()))return route.continue();
+          if(url.pathname===batchAPI&&request.method()==="POST"){
+            batchAttempts++;
+            const body=request.postDataJSON();
+            if(locale!=="ar"||batchAttempts!==1||!approvedBatch||!request.headers()["idempotency-key"]||
+              body?.previewId!==approvedBatch.previewId||body?.revision!==approvedBatch.revision||Object.keys(body).length!==2){
+              otherWrites.push(request.method()+" "+url.pathname);return route.abort();
+            }
+            return route.continue();
+          }
           if(url.pathname!==previewAPI||request.method()!=="POST"){
             otherWrites.push(request.method()+" "+url.pathname);return route.abort();
           }
@@ -123,8 +137,8 @@ test("UI-T06-06 signed Web custom invoice invalidates prior inline review and re
           await expect(submit).toBeEnabled();
           return data;
         };
-        const capture=async(tag:string)=>{
-          const png=await review.screenshot({animations:"disabled",timeout:8_000});
+        const capture=async(tag:string,locator=review)=>{
+          const png=await locator.screenshot({animations:"disabled",timeout:8_000});
           const path="qa-artifacts/ui-after/invoice-preview-edit-"+adapter+"-"+locale+"-"+tag+".png";
           await writeFile(path,png);
           screenshots.push({path,sha256:createHash("sha256").update(png).digest("hex")});
@@ -156,11 +170,57 @@ test("UI-T06-06 signed Web custom invoice invalidates prior inline review and re
         await capture("revised");
         expect(previewAmounts).toEqual([4500,4623]);
         expect(otherWrites).toEqual([]);
-        observations.push({locale,previewAmounts,heldPriorHidden:true,heldConfirmationDisabled:true,
-          exactSameScope:true,exactSameUnit:true,periodRetained:true,uniquePreviews:true,issueWrites:0});
+        expect(batchAttempts).toBe(0);
+        expect(await read(invoiceList)).toEqual([]);
+        expect(await read(familyPath)).toEqual(familyBefore);
+        expect(await read(payerPath)).toEqual(designated);
+        const preConfirm={locale,previewAmounts,heldPriorHidden:true,heldConfirmationDisabled:true,
+          exactSameScope:true,exactSameUnit:true,periodRetained:true,uniquePreviews:true,preConfirmIssueWrites:0};
+        if(locale==="de"){
+          observations.push({...preConfirm,issueWrites:0});
+        }else{
+          approvedBatch={previewId:updated.previewId,revision:updated.revision};
+          const issuedResponse=page.waitForResponse(r=>{
+            const url=new URL(r.url());
+            return url.origin===localOrigin&&url.pathname===batchAPI&&r.request().method()==="POST";
+          });
+          await submit.click();
+          const response=await issuedResponse;
+          expect(response.status()).toBe(201);
+          expect(response.request().postDataJSON()).toEqual(approvedBatch);
+          const batch=invoiceBatch.parse((await response.json()).data);
+          expect(batch.issuedIds).toHaveLength(1);
+          expect(batch.existingIds).toEqual([]);
+          expect(batch.skipped).toEqual([]);
+          const issuedId=batch.issuedIds[0],invoicePath="/finance/invoices/"+issuedId;
+          const issued=invoiceDetail.parse(await read(invoicePath));
+          expect(issued).toMatchObject({id:issuedId,studentId:student,payerName:updated.rows[0].payerName,
+            period,dueDate,kind:"monthly",pricingSource:"custom_monthly",currency:"EUR",totalMinor:4623,
+            allocatedMinor:0,balanceMinor:4623,state:"unpaid",receiptIds:[],lines:[{...line,amountMinor:4623}]});
+          const fromPayer=await fixtureApi(school,invoicePath,{token:payer,persona:"guardian"});
+          expect(invoiceDetail.parse(fromPayer.payload.data)).toMatchObject({id:issuedId,studentId:student,
+            period,dueDate,currency:"EUR",totalMinor:4623,balanceMinor:4623});
+          expect(await read(invoiceList)).toEqual([expect.objectContaining({id:issuedId,totalMinor:4623,balanceMinor:4623})]);
+          await assertRoute();
+          const result=page.getByRole("heading",{name:"تم إصدار الفواتير",exact:true}).locator("..");
+          await expect(result).toHaveAttribute("role","status");
+          const invoiceHref="/ar/school/more/invoices?invoice="+issuedId+"&period="+period;
+          const open=result.locator("a[href="+JSON.stringify(invoiceHref)+"]");
+          await expect(open).toBeVisible();
+          await capture("issued",result);
+          await open.click();
+          await expect(page).toHaveURL(url=>url.pathname==="/ar/school/more/invoices"&&
+            url.searchParams.get("invoice")===issuedId&&url.searchParams.get("period")===period);
+          expect(batchAttempts).toBe(1);
+          expect(otherWrites).toEqual([]);
+          observations.push({...preConfirm,issueWrites:1,batchStatus:201,issuedCount:1,
+            exactRevisedPreview:true,signedAdminAndPayerInvoice:true,confirmedInvoiceRoute:true,
+            amountMinor:4623,balanceMinor:4623,currency:"EUR",paymentReceiptCount:0,otherWrites:0});
+        }
       }finally{release();await ctx.close();}
     }
-    expect(await read(familyPath)).toEqual(familyBefore);
+    const familyAfter=await read(familyPath);
+    expect(familyAfter.children).toEqual(familyBefore.children);
     expect(await read(payerPath)).toEqual(designated);
     await mkdir("qa-artifacts/ui-manifests",{recursive:true});
     await writeFile("qa-artifacts/ui-manifests/invoice-preview-edit-"+adapter+".json",JSON.stringify({
