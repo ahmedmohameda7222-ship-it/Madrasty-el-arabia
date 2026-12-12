@@ -31,8 +31,8 @@ export function createPendingExitGate(kind,waitForPrivateRelease,{discard=false}
   };
 }
 
-export function nativeExpirySql(run,sessionId){
+export function nativeExpiryIdentity(run,sessionId){
   assert.match(run,/^qa-[a-f0-9]{32}$/,'Expected the exact synthetic fixture namespace');
   assert.match(sessionId,/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i,'Expected one synthetic session UUID');
-  return "select qa.expire_session('"+run+"','"+sessionId+"'::uuid)";
+  return {run,sessionId};
 }

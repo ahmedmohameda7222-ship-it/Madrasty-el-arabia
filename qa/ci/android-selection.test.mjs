@@ -269,3 +269,11 @@ test('pending closure replays only the missing 390dp profile proof and expiry va
   const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
   assert.match(jobs.matrix.steps.find(step=>step.id==='select').run,/closing-pending\).*matrix closing-pending.*length==2/);
 });
+
+test('native expiry executes only the existing validated fixture-role helper',()=>{
+  const runner=readFileSync('qa/native/run-authenticated.mjs','utf8');
+  assert.match(runner,/postgres\(checked\.QA_FIXTURE_DATABASE_URL/);
+  assert.match(runner,/sql`select qa\.expire_session\(/);
+  assert.match(runner,/nativeExpiryIdentity\(checked\.QA_RUN_ID,sessionId\)/);
+  assert.match(runner,/await expireNativeSession\(\)/);
+});

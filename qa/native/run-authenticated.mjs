@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import postgres from "postgres";
 import {execFile,execFileSync,spawn} from "node:child_process";
 import {copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
@@ -11,7 +12,7 @@ import {productionBindings,productionOrigin as webOrigin} from "../performance/p
 import {localCertificates,loopbackProxy} from "../performance/production-transport.mjs";
 import {selectedJourneys,verifyNativeXml,verifyNativeInstrumentation,screenshotMinimums} from "./native-shards.mjs";
 import {checkWebResult} from "../ci/web-result.mjs";
-import {createPendingExitGate,pendingExitKind,nativeExpirySql} from "./pending-exit-gate.mjs";
+import {createPendingExitGate,pendingExitKind,nativeExpiryIdentity} from "./pending-exit-gate.mjs";
 
 const authOrigin="https://127.0.0.1:55425";
 assert.equal(process.env.GITHUB_ACTIONS,"true");
@@ -52,8 +53,14 @@ let confirmNativeDiscard,expireNativeSession;
 const pendingGate=guardedOperation?createPendingExitGate(guardedOperation,async()=>{
   await qaShell("umask 077; touch files/native-qa-hold-ready");
   if(voiceExpiry){
-    expireNativeSession();
-    await qaShell("touch files/native-qa-session-expired");
+    try{
+      await expireNativeSession();
+      await qaShell("touch files/native-qa-session-expired");
+      console.log("The restricted synthetic native expiry fixture acknowledged the actual session.");
+    }catch(error){
+      console.error("Synthetic native expiry setup did not confirm the provider result; no fixture coordinates are reported.");
+      throw error;
+    }
   }
   const deadline=Date.now()+25_000;
   do{
@@ -146,11 +153,16 @@ try{
   };
   const local=parseEnv(readFileSync("qa/.env.local","utf8"));
   const checked=productionBindings(local);
-  if(voiceExpiry)expireNativeSession=()=>{
+  if(voiceExpiry)expireNativeSession=async()=>{
     const sessionId=command("adb",["shell","-T","run-as","de.madrasty.app.nativeqa","cat","files/native-qa-expiry-session"]);
-    const expired=command("docker",["exec",container,"psql","-X","-U","postgres","-d","postgres","-tA","-c",
-      nativeExpirySql(checked.QA_RUN_ID,sessionId)]);
-    assert.equal(expired,"t","Only a proven synthetic test session can expire");
+    const identity=nativeExpiryIdentity(checked.QA_RUN_ID,sessionId);
+    // Exactly the same restricted localhost fixture account and parameterized
+    // helper as existing successful Web expiry. No provider admin connection.
+    const sql=postgres(checked.QA_FIXTURE_DATABASE_URL,{max:1,prepare:false,connect_timeout:5});
+    try{
+      const [row]=await sql`select qa.expire_session(${identity.run}, ${identity.sessionId}::uuid) as expired`;
+      assert.equal(row?.expired,true,"Only a proven synthetic test session can expire");
+    }finally{await sql.end({timeout:5});}
   };
   let status;
   try{status=JSON.parse(command("supabase",["status","--workdir",workdir,"-o","json"]));}
