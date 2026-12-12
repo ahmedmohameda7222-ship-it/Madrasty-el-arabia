@@ -76,7 +76,7 @@
 .workspace :global(.primary-button){margin-block-start:0}
 .workspace :global(.header-actions){justify-content:flex-start}
 .workspace label{min-inline-size:0}
-.workspace .checkRow,.panel .checkRow{display:flex;gap:.6rem;align-items:center;min-block-size:44px}
+.workspace .checkRow,.panel .checkRow{display:flex;gap:.6rem;align-items:center;min-block-size:48px}
 .workspace .checkRow input{inline-size:20px;block-size:20px;min-block-size:20px;padding:0;flex:none}
 .narrowForm{max-inline-size:42rem}
 .fieldPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}

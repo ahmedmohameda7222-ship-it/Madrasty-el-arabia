@@ -11,6 +11,7 @@ import {localOrigin} from "../support/target";
 
 const adapter=process.env.QA_V3_SIGNED_VOICE_PLAYBACK_ADAPTER??"web";
 const storageOrigin="https://127.0.0.1:55425";
+const firstPartyOnly=process.env.QA_V3_WI_RETEST_ORACLE_ONLY==="1";
 const rate=16_000,seconds=8,frames=rate*seconds;
 const title="QA synthetischer Testton";
 const fmt=(n:number)=>"0:"+String(Math.floor(n)).padStart(2,"0");
@@ -443,7 +444,7 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
             console.error("Signed voice phase "+locale+"/"+(inputDiagnostic?"fresh-"+inputDiagnostic+"/":"primary/")+phase+": "+JSON.stringify({
               state:result,events:await readEvents(),mediaResponses,mediaRequestsFailed,unexpectedWrites:unexpectedWrites.slice(0,5),allowedAckRequests,successfulAcks,ackFailures,
             }));
-            if(adapter==="ios"&&phase==="playing"&&!inputDiagnostic){
+            if(adapter==="ios"&&phase==="playing"&&!inputDiagnostic&&!firstPartyOnly){
               actualTouchPlayingFailed=true;
               await setWirePhase(locale+"-controls");
               await compareWebKitInApp(page,playerSelector).catch(()=>{});

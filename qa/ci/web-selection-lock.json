@@ -1129,5 +1129,14 @@
   ],
   "receipt-reversal-unapply-web": [
     "57df9060ff82b73a8baf128d6b02e0f2db9d0d24f45faaa41cfe4d2cd2819c65"
+  ],
+  "advanced-payment-choice-target-ios": [
+    "aa8ff656ebfd5bee3ee07dd529f7b74ca7b56c1f2a49797735868cdb588a6b6e"
+  ],
+  "advanced-payment-choice-target-android": [
+    "9c6d2080e4f3bce20a2a1c108242ec5ee20a1836d1dd3219d15cd677de9b8514"
+  ],
+  "advanced-payment-choice-target-web": [
+    "9c6d2080e4f3bce20a2a1c108242ec5ee20a1836d1dd3219d15cd677de9b8514"
   ]
 }

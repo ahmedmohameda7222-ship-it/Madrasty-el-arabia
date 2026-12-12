@@ -501,6 +501,12 @@ const lanes=Object.freeze({
       requiredPngs:['de','ar'].flatMap(locale=>['cancelled','withdrawn'].map(stage=>`qa-artifacts/ui-after/news-withdraw-confirm-${adapter}-${locale}-${stage}.png`)),
     }],{trace:'off'})],
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'advanced-payment-choice-target-'+adapter,lane(engine,[{
+      ...run('ui-advanced-payment-choice-target.spec.ts',undefined,{QA_V3_ADVANCED_PAYMENT_CHOICE_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['label-checked','local-review','glyph-unchecked'].map(stage=>`qa-artifacts/ui-after/advanced-payment-choice-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'}),
+  ])),
   'receipt-reversal-unapply-web':lane('chromium',[{
     ...run('ui-receipt-reversal-unapply.spec.ts',undefined,{},'off'),
     requiredPngs:['returned','held','confirmed'].map(stage=>'qa-artifacts/ui-after/receipt-unapply-wd-'+stage+'.png'),
