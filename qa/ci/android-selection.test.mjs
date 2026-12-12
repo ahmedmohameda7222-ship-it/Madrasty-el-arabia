@@ -854,3 +854,8 @@ test('Role/ripple scoped replay runs two independent A390 failures without rerun
   assert.deepEqual(androidMatrix('role-and-ripple-retest').include,desired);
   assert.ok(desired.every(item=>item.width===390));
 });
+
+test('Calendar ownership and anchored Inbox replays remain the four exact methods',()=>{
+  assert.deepEqual(androidMatrix('calendar-and-inbox-reselect').include,
+    [...androidMatrix('calendar-inline').include,...androidMatrix('partial-auth-inbox-both').include]);
+});

@@ -193,6 +193,15 @@ class NativeCalendarInlineFocusTest {
                 phase="$lang-reveal-monday"
                 val monday=resolve(weekday(0))
                 monday.performScrollTo().assertIsDisplayed()
+                phase="$lang-calendar-input-owner"
+                fun calendarInputOwner():Boolean{
+                    var owned=false
+                    instrumentation.runOnMainSync{
+                        owned=android.view.inspector.WindowInspector.getGlobalWindowViews().any{it.hasWindowFocus()&&it.isShown}
+                    }
+                    return owned
+                }
+                assertTrue("Android Calendar must own focus; system interruptions do not exercise the app",calendarInputOwner())
                 phase="$lang-keyboard-monday"
                 var tabs=0
                 while(compose.onAllNodes(weekday(0) and isFocused()).fetchSemanticsNodes().isEmpty()&&tabs<36){
@@ -254,16 +263,29 @@ class NativeCalendarInlineFocusTest {
                 tabTo(weekday(0))
                 instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
                 resolve(weekday(1)).assertIsDisplayed().assertIsFocused()
-                phase="$lang-keyboard-back"
-                if(android.os.Build.VERSION.SDK_INT>=30){
+                phase="$lang-keyboard-ime-recipient"
+                fun calendarImeVisible():Boolean{
+                    if(android.os.Build.VERSION.SDK_INT<30)return false
+                    var visible=false
                     instrumentation.runOnMainSync{
                         val ime=android.view.WindowInsets.Type.ime()
                         val focusedWindows=android.view.inspector.WindowInspector.getGlobalWindowViews()
                             .filter{it.hasWindowFocus()&&it.rootWindowInsets!=null}
-                        assertTrue("The system Back recipient must be the Calendar, not an IME",
-                            focusedWindows.isNotEmpty()&&focusedWindows.none{it.rootWindowInsets?.isVisible(ime)==true})
+                        assertTrue("Android Calendar must own its window, not a system dialog",focusedWindows.isNotEmpty())
+                        visible=focusedWindows.any{it.rootWindowInsets?.isVisible(ime)==true}
                     }
+                    return visible
                 }
+                if(calendarImeVisible()){
+                    // Exercise the real OS recipient once; never force-hide the
+                    // keyboard or let a keyboard Back count as navigation.
+                    instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                    compose.waitUntil(7_500){!calendarImeVisible()}
+                    compose.runOnIdle{assertEquals(WorkspacePage.Calendar,nav.page)}
+                    resolve(weekday(1)).assertIsDisplayed().assertIsFocused()
+                }
+                phase="$lang-keyboard-back"
+                assertFalse("The app Back must not be sent to a still-visible IME",calendarImeVisible())
                 instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
                 phase="$lang-natural-opener-after-back"
                 compose.waitUntil(25_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.More}
