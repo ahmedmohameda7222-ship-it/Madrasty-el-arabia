@@ -183,3 +183,13 @@ test('full Android preserves all authentic journeys and adds exactly both distin
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_PAYMENT_VARIANT,/matrix\.variant/);
   assert.match(JSON.stringify(jobs['authenticated-emulator'].steps),/advanced-payment/);
 });
+
+test('explicit Web-only replays never run duplicated Android shadow work',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  assert.match(jobs.matrix.if,/^inputs\.mode == 'full' \|\| !\(github\.event_name == 'push'.*startsWith\(github\.event\.head_commit\.message, 'V3_WEB_'\)/);
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/full\).*authenticated-full/);
+  assert.ok(jobs['ordinary-apks'].needs.includes('matrix'));
+  assert.ok(jobs['private-media'].needs.includes('matrix'));
+  assert.ok(jobs['authenticated-emulator'].needs.includes('matrix'));
+});
