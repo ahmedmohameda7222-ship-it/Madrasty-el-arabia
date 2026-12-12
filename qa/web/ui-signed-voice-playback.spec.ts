@@ -129,7 +129,7 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
         const seek=player.getByRole("slider",{name:controls.seek,exact:true});
         const audio=player.locator("audio");
         await expect(audio).toHaveCount(1);
-        expect(await audio.evaluate(el=>new URL((el as HTMLAudioElement).src).pathname===mediaPath)).toBe(true);
+        expect(await audio.evaluate((el,expectedPath)=>new URL((el as HTMLAudioElement).src).pathname===expectedPath,mediaPath)).toBe(true);
         type Sample={t:number;actual:number;duration:number;position:number;max:number;said:string;label:string;
           paused:boolean;seeking:boolean;bars:number;lit:number;muted:number;low:number;high:number;playedStyle:boolean};
         const sample=():Promise<Sample>=>player.evaluate(panel=>{
