@@ -39,3 +39,6 @@ First exact three-shard replay in `49018149327` passed pinned WebKit Finance ref
 
 ## T09-09 Android real Finance recovery isolation
 All three unchanged Web cold/stale recovery lanes passed previously. Rebuild the separately selectable Android cold and stale cases on 390 first. Match the exact rendered primary outstanding card rather than another equal-value summary label or the singly isolated formatter output; leave runtime oracle strict. A failing same-scope refresh should be reproduced against real isolated provider before production changes. Only isolated synthetic QA data is involved.
+
+## T04-07 distinct legitimate private scopes
+Existing Web distinct-account privacy passed three relevant scoped hosted adapters; the underlying old UI scope guard is still separately compared. Add the previously missing Native A→B distinct accounts (not merely same-account persona change), real sign out and new signed-in route, both otherwise-isolated synthetic scopes, fresh app session restoration and at least 90 bounded semantic observations with no visible old child. No passwords in captures and no token/vault access. This is semantic sampled evidence, not an actual held-response compositor recording or complete scenario. Applicable delayed-response and anchor/focus work remains independent.

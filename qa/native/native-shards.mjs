@@ -38,6 +38,7 @@ export const optionalNativeJourneys=Object.freeze({
   financeSummaryStale:"uiT0909_nativeFinanceSummaryStaleFailureRetainsConfirmedData",
   releaseVersionOptional:"uiT1205NativeOptionalUpdateKeepsActualLocalizedSignIn",
   releaseVersionMandatory:"uiT1205NativeMandatoryUpdateGatesActualLocalizedSignIn",
+  distinctGuardianSwitch:"uiT0407_nativeDistinctGuardianSwitchDoesNotRestorePreviousPrivateScope",
 });
 const acceptedNativeJourney=name=>nativeJourneys.includes(name)||Object.values(optionalNativeJourneys).includes(name);
 export const screenshotMinimums={
@@ -57,6 +58,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.financeSummaryStale]: 3,
   [optionalNativeJourneys.releaseVersionOptional]: 2,
   [optionalNativeJourneys.releaseVersionMandatory]: 2,
+  [optionalNativeJourneys.distinctGuardianSwitch]: 4,
   "nativeRoleProfileGuardianGerman": 16,
   "nativeRoleProfileGuardianArabic": 16,
   "nativeRoleProfileTeacherGerman": 14,
@@ -83,6 +85,7 @@ export function nativeTestClass(name){
     return "de.madrasty.app.qa.NativeFinanceSummaryRecoveryTest";
   if([optionalNativeJourneys.releaseVersionOptional,optionalNativeJourneys.releaseVersionMandatory].includes(name))
     return "de.madrasty.app.qa.NativeReleaseVersionGateTest";
+  if(name===optionalNativeJourneys.distinctGuardianSwitch)return "de.madrasty.app.qa.NativeAccountSwitchIsolationTest";
   return "de.madrasty.app.qa.AuthenticatedJourneyTest";
 }
 export function selectedJourneys(value){

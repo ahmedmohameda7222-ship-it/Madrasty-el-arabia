@@ -731,6 +731,10 @@ try{
         const png=readFileSync(join("qa-artifacts/native-account","teacher-de-grade-save-retry-"+stage+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact Native Gradebook retry capture");
       }
+      if(selected.includes(optionalNativeJourneys.distinctGuardianSwitch))for(const stage of ["first","signed-out","second","restored-second"]){
+        const png=readFileSync(join("qa-artifacts/native-account","guardian-de-distinct-account-"+stage+".png"));
+        assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact synthetic Guardian account-isolation capture");
+      }
       if(releaseVersionMode)for(const locale of ["de","ar"]){
         const png=readFileSync(join("qa-artifacts/native-account","release-gate-"+releaseVersionMode+"-"+locale+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact localized Native release policy capture");
