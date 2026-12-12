@@ -222,6 +222,8 @@ export function androidMatrix(kind){
   if(kind==='native-monitor-class-clear')return {include:nativeMonitorSearch};
   if(kind==='native-monitor-and-material-witnesses')return {include:[...nativeMonitorSearch,...guardianPersistentNav,...guardianMaterialRipple]};
   if(kind==='native-search-motion-grade-compile-retest')return {include:[...nativeInboxSearch,...nativeMonitorSearch,...guardianPersistentNav,...guardianMaterialRipple,...individualGradeSaveRetry,...compactInvoiceHistory,...nativeImportEditCommit]};
+  const nativeGradeNumeric=[{width:390,journey:optionalNativeJourneys.gradeNumeric}];
+  if(kind==='native-gradebook-numeric')return {include:nativeGradeNumeric};
   if(kind==='native-disclosures-two-owners')return {include:[...homeworkDisclosure,...invoiceHistoryDisclosure]};
   if(kind==='disclosure-mic-ripple-replay')return {include:[...homeworkDisclosure,...invoiceHistoryDisclosure,...microphoneOsDenial,...guardianMaterialRipple]};
   const customInvoiceReviewEdit=[{width:390,journey:optionalNativeJourneys.customInvoiceReviewEdit}];
@@ -232,6 +234,7 @@ export function androidMatrix(kind){
   const nativeAttendanceNumeric=[{width:390,journey:optionalNativeJourneys.attendanceNumeric}];
   if(kind==='native-attendance-numeric')return {include:nativeAttendanceNumeric};
   if(kind==='native-news-import-attendance')return {include:[...newsRetry,...nativeImportEditCommit,...nativeAttendanceNumeric]};
+  if(kind==='native-grade-numeric-and-news-cold')return {include:[...nativeGradeNumeric,...newsRetry.filter(row=>row.width===390)]};
   if(kind==='native-class-news-retry')return {include:newsRetry};
   if(kind==='native-held-scope-corrections')return {include:[...contactTextRetry,...individualGradeSaveRetry,...customInvoiceReviewEdit]};
   if(kind==='native-material-focus-retry-390')return {include:guardianMaterialRipple.filter(row=>row.width===390)};
@@ -266,7 +269,7 @@ export function androidMatrix(kind){
   if(kind==='native-report-revocation')return {include:reportRevocation};
   const canonicalExam=[320,390].map(width=>({width,journey:optionalNativeJourneys.canonicalExam}));
   if(kind==='native-canonical-exam')return {include:canonicalExam};
-  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...paymentRetry,...advancedPaymentRetry,...inboxRootReselect,...teacherAttendanceReselect,...contactTextRetry,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...voiceContact,...individualGrade,...individualGradeSaveRetry,...financeSummaryRecovery,...financeNumeric,...distinctGuardianSwitch,...guardianBrowseAnchor,...guardianPersistentNav,...guardianMaterialRipple,...classDisclosure,...guardianBrowseRevocation,...releaseVersionState,...dirtyPayment,...dirtyReview,...systemGradeBack,...systemProfileBack,...financeTaskShell,...financeQuickShell,...heldTeacherRead,...nativeInboxPull,...nativeInboxIme,...profilePending,...rootReselect,...detailReselect,...profileEdge,...publicationPending,...familyResume,...calendarInline,...publicationRetry,...conversationVertical,...microphoneOsDenial,...homeworkDisclosure,...invoiceHistoryDisclosure,...customInvoiceReviewEdit,...authHomePull,...dirtyRoleProfile,...dirtyTaskPull,...scopedLanguage,...preferencesPull,...bankDirty,...directorySearch,...staffSearch,...canonicalExam,...staffCreationCancel,...guardianCleanBrowse,...reportRevocation,...newsRetry,...nativeImportEditCommit,...nativeOwnedDetail,...compactInvoiceHistory,...nativeAttendanceNumeric,...nativeInboxSearch,...nativeMonitorSearch]};
+  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...paymentRetry,...advancedPaymentRetry,...inboxRootReselect,...teacherAttendanceReselect,...contactTextRetry,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...voiceContact,...individualGrade,...individualGradeSaveRetry,...financeSummaryRecovery,...financeNumeric,...distinctGuardianSwitch,...guardianBrowseAnchor,...guardianPersistentNav,...guardianMaterialRipple,...classDisclosure,...guardianBrowseRevocation,...releaseVersionState,...dirtyPayment,...dirtyReview,...systemGradeBack,...systemProfileBack,...financeTaskShell,...financeQuickShell,...heldTeacherRead,...nativeInboxPull,...nativeInboxIme,...profilePending,...rootReselect,...detailReselect,...profileEdge,...publicationPending,...familyResume,...calendarInline,...publicationRetry,...conversationVertical,...microphoneOsDenial,...homeworkDisclosure,...invoiceHistoryDisclosure,...customInvoiceReviewEdit,...authHomePull,...dirtyRoleProfile,...dirtyTaskPull,...scopedLanguage,...preferencesPull,...bankDirty,...directorySearch,...staffSearch,...canonicalExam,...staffCreationCancel,...guardianCleanBrowse,...reportRevocation,...newsRetry,...nativeImportEditCommit,...nativeOwnedDetail,...compactInvoiceHistory,...nativeAttendanceNumeric,...nativeInboxSearch,...nativeMonitorSearch,...nativeGradeNumeric]};
   throw new Error(`Unknown Android V3 matrix: ${JSON.stringify(kind)}`);
 }
 if(import.meta.url===pathToFileURL(process.argv[1]??'').href){

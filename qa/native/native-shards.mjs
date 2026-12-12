@@ -23,6 +23,7 @@ export const nativeJourneys=[
   "nativePromotedTeacherSwitchesAdminAndReturnsToTeaching"
 ];
 export const optionalNativeJourneys=Object.freeze({
+  g5Preflight:"nativeDenseGradebookTrace",
   bankDirty:"nativeAdminBankBeneficiaryDraftGuardsBackToFeeSettings",
   directorySearch:"nativeGuardianDirectorySearchClearRetainsFocus",
   staffSearch:"nativeAdminStaffSearchClearResetsCommittedQuery",
@@ -48,6 +49,7 @@ export const optionalNativeJourneys=Object.freeze({
   gradeSaveRetry:"uiT0503_nativeIndividualGradeSaveRejectsThenRetriesOnce",
   financeSummaryCold:"uiT0909_nativeFinanceSummaryColdFailureOffersOneRetry",
   financeSummaryStale:"uiT0909_nativeFinanceSummaryStaleFailureRetainsConfirmedData",
+  gradeNumeric:"uiT1213NativeGradebookDistinguishesConfirmedZeroFromUngraded",
   attendanceNumeric:"uiT1213NativeAttendanceShowsConfirmedCountsOnlyAfterAuthorizedRead",
   financeNumeric:"uiT1213NativeSettledSummaryAndSignedCashbook",
   releaseVersionOptional:"uiT1205NativeOptionalUpdateKeepsActualLocalizedSignIn",
@@ -89,6 +91,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.gradeSaveRetry]: 3,
   [optionalNativeJourneys.financeSummaryCold]: 2,
   [optionalNativeJourneys.financeSummaryStale]: 3,
+  [optionalNativeJourneys.gradeNumeric]: 2,
   [optionalNativeJourneys.attendanceNumeric]: 2,
   [optionalNativeJourneys.financeNumeric]: 2,
   [optionalNativeJourneys.releaseVersionOptional]: 2,
@@ -119,6 +122,7 @@ export const screenshotMinimums={
   "nativePromotedTeacherSwitchesAdminAndReturnsToTeaching": 8
 };
 export function nativeTestClass(name){
+  if(name===optionalNativeJourneys.g5Preflight)return "de.madrasty.app.qa.NativeDenseGradebookTraceTest";
   assert.ok(acceptedNativeJourney(name),"Unknown native journey");
   if(name===optionalNativeJourneys.homeworkDisclosure)return "de.madrasty.app.qa.NativeHomeworkDisclosureTest";
   if(name===optionalNativeJourneys.invoiceHistoryDisclosure)return "de.madrasty.app.qa.NativeInvoiceHistoryDisclosureTest";
@@ -131,6 +135,7 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.calendarInlineFocus)return "de.madrasty.app.qa.NativeCalendarInlineFocusTest";
   if(name===optionalNativeJourneys.nativeClassNewsRetry)return "de.madrasty.app.qa.NativeNewsPublicationRetryTest";
   if(name===optionalNativeJourneys.gradeSaveRetry)return "de.madrasty.app.qa.NativeGradeSaveRetryTest";
+  if(name===optionalNativeJourneys.gradeNumeric)return "de.madrasty.app.qa.NativeGradebookNumericPresentationTest";
   if(name===optionalNativeJourneys.attendanceNumeric)return "de.madrasty.app.qa.NativeAttendanceNumericPresentationTest";
   if(name===optionalNativeJourneys.financeNumeric)return "de.madrasty.app.qa.NativeFinanceNumericPresentationTest";
   if([optionalNativeJourneys.financeSummaryCold,optionalNativeJourneys.financeSummaryStale].includes(name))

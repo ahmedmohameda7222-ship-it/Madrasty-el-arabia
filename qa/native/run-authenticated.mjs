@@ -11,6 +11,7 @@ import {setTimeout as delay} from "node:timers/promises";
 import {productionBindings,productionOrigin as webOrigin} from "../performance/production-bindings.mjs";
 import {localCertificates,loopbackProxy} from "../performance/production-transport.mjs";
 import {selectedJourneys,verifyNativeXml,verifyNativeInstrumentation,screenshotMinimums,optionalNativeJourneys,nativeTestClass} from "./native-shards.mjs";
+import {createG5PreflightGuard,g5Method,runG5InstalledPreflight,startG5Apks} from "./g5-preflight-host.mjs";
 import {checkWebResult} from "../ci/web-result.mjs";
 import {createPendingExitGate,pendingExitKind,nativeExpiryIdentity,nativeExpiryDiagnostic} from "./pending-exit-gate.mjs";
 import {createInboxRefreshProbe} from "./inbox-refresh-probe.mjs";
@@ -45,6 +46,20 @@ const root=mkdtempSync(join(process.env.RUNNER_TEMP,"madrasty-native-auth-"));
 const emulatorReady=process.env.QA_NATIVE_EMULATOR_READY_FILE;
 const direct=Boolean(emulatorReady&&process.env.QA_NATIVE_JOURNEY&&process.env.QA_FINAL_PARENT_MEDIA_ONLY!=="1");
 const gradleArgs=["apps/android/gradlew","-p","apps/android"];
+const nativeG5=process.env.QA_NATIVE_JOURNEY===g5Method;
+if(nativeG5){
+  assert.ok(direct&&process.env.GITHUB_WORKFLOW==="Native G5 Android diagnostic preflight"&&
+    process.env.GITHUB_REF==="refs/heads/qa/native-ui-v3-acceptance-closure","Native G5 needs its exact isolated diagnostic workflow");
+  const event=process.env.GITHUB_EVENT_NAME;
+  assert.ok(event==="workflow_dispatch"||event==="push");
+  if(event==="push"){
+    const input=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,"utf8"));
+    assert.equal(input.after,process.env.GITHUB_SHA);
+    assert.equal(input.head_commit?.message,"V3_ANDROID_G5_NUMERIC_AND_NEWS");
+  }
+}
+const g5Guard=nativeG5?createG5PreflightGuard():undefined;
+let g5Apks;
 const qaArgs=["-Pmadrasty.apiOrigin="+webOrigin,"-Pmadrasty.applicationId=de.madrasty.app.nativeqa","-Pmadrasty.nativeQaDir="+root,"--no-daemon","--build-cache","--stacktrace"];
 const fixturePath=direct?join(root,"runtime/assets/native-fixture.json"):join(root,"assets/native-fixture.json");
 const run=(file,args,env=process.env)=>new Promise((resolve,reject)=>{
@@ -136,6 +151,21 @@ const observeReleaseStatus=({method,url,status})=>{
 };
 const financeSummaryMode=direct&&(process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.financeSummaryCold?"cold":
   process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.financeSummaryStale?"stale":undefined);
+const gradeNumeric=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.gradeNumeric;
+let gradeNumericWork,gradeNumericWrites=0;
+const gradeNumericUiReads=[];
+const gradeNumericGate=gradeNumeric?{
+  beforeForward({method,url}){
+    if(gradeNumericWork&&url.startsWith("/api/v1/academics/")&&!["GET","HEAD","OPTIONS"].includes(method)){
+      gradeNumericWrites++;
+      throw Error("Read-only Native Gradebook numeric probe attempted an academic write");
+    }
+  },
+  observeStatus({method,url,status}){
+    if(gradeNumericWork&&method==="GET"&&url==="/api/v1/academics/homework/"+gradeNumericWork+"/grades?limit=35")
+      gradeNumericUiReads.push(status);
+  },
+}:undefined;
 const attendanceNumeric=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.attendanceNumeric;
 const attendanceNumericFiles=["armed","held","release","finished"].map(stage=>"files/native-qa-attendance-numeric-"+stage);
 const attendanceNumericMark=index=>qaShell("test -f "+attendanceNumericFiles[index]).then(()=>true,()=>false);
@@ -706,7 +736,8 @@ try{
     writeFileSync(join(root,"assets/native-fixture.json"),"{}");
     console.log("Building credential-free QA APKs concurrently with disposable provider startup");
     // Attach rejection handlers immediately; neither setup may be silently lost.
-    assemble=run("bash",[...gradleArgs,":app:assembleDebug",":app:assembleDebugAndroidTest",...qaArgs,...(process.env.QA_NATIVE_PUBLIC_CACHE_HIT==="true"?["--offline"]:[])]);
+    if(nativeG5){g5Apks=startG5Apks({qaArgs,run});assemble=g5Apks.assembled;}
+    else assemble=run("bash",[...gradleArgs,":app:assembleDebug",":app:assembleDebugAndroidTest",...qaArgs,...(process.env.QA_NATIVE_PUBLIC_CACHE_HIT==="true"?["--offline"]:[])]);
     assemble.catch(()=>{});
     providerSetup=new Promise((resolve,reject)=>{
       const child=spawn("pwsh",["-NoProfile","-File","qa/start-stack.ps1","-NativeAuthHttps"],{stdio:"ignore"});
@@ -774,8 +805,8 @@ try{
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
-    beforeForward:monitorClassGate?.beforeForward??inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
-    observeStatus:monitorClassGate?.observeStatus??inboxSearchGate?.observeStatus??newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeInvoiceHistory??observeAppStatus??observeReportScope,
+    beforeForward:g5Guard?.beforeForward??gradeNumericGate?.beforeForward??monitorClassGate?.beforeForward??inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
+    observeStatus:g5Guard?.observeStatus??gradeNumericGate?.observeStatus??monitorClassGate?.observeStatus??inboxSearchGate?.observeStatus??newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeInvoiceHistory??observeAppStatus??observeReportScope,
     beforeDelivery:paymentRetryGate?.beforeDelivery??gradeSaveGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery??newsGate?.beforeDelivery??attendanceNumericGate?.beforeDelivery,
     observeDelivery:paymentRetryGate?.observeDelivery??gradeSaveGate?.observeDelivery??reportRevokeGate?.observeDelivery,
     observeCompletedDelivery:scopeReadGate?.observeDelivery??newsGate?.observeDelivery??attendanceNumericGate?.observeCompletedDelivery,
@@ -901,6 +932,10 @@ try{
       savedImportId=JSON.parse(readFileSync(fixturePath,"utf8")).savedImport?.id;
       assert.match(savedImportId??"",/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
     }
+    if(gradeNumericGate){
+      gradeNumericWork=JSON.parse(readFileSync(fixturePath,"utf8")).gradeNumeric?.work;
+      assert.match(gradeNumericWork??"",/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
+    }
     if(attendanceNumericGate){
       const seeded=JSON.parse(readFileSync(fixturePath,"utf8"));
       attendanceNumericChild=seeded.ids?.ahmed;
@@ -934,6 +969,9 @@ try{
   assert.match(command("adb",["shell","wm","density"]),/Override density: 320(?:\s|$)/,"Native QA density not applied");
   console.log("Verified native HTTPS configuration and "+width+"dp viewport; running real Android Auth and Compose tests");
   const selector=selected.map(name=>nativeTestClass(name)+"#"+name).join(",");
+  if(nativeG5){
+    await runG5InstalledPreflight({build:g5Apks,width,fixturePath,guard:g5Guard});
+  }else{
   let instrumentationFailure;
   // Run the real delivery worker for publications created by instrumentation.
   // This is the verified disposable database and the host-only worker credential;
@@ -1103,6 +1141,11 @@ try{
         console.log("Verified real localized Native "+releaseVersionMode+" release policy and contained download intent.");
       }
 
+      if(gradeNumericGate){
+        assert.deepEqual(gradeNumericUiReads,[200],"Expected a genuine exact signed Gradebook roster read");
+        assert.equal(gradeNumericWrites,0,"Native Gradebook numeric presentation must not write");
+        console.log("Verified signed Native Gradebook zero out of 20 and ungraded, with zero academic writes.");
+      }
       if(attendanceNumericGate){
         assert.ok(await attendanceNumericMark(3),"Signed Attendance numeric journey did not finish in the app");
         attendanceNumericGate.verify();
@@ -1152,7 +1195,7 @@ try{
       if(dirtyPayment)console.log("Verified synthetic dirty native payment retains its draft on cancel without a receipt.");
     }
     catch(error){
-      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeImportMappingCommitTest|NativeMicrophonePermissionDenialTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeInboxSearchClearTest|NativeMonitorClassSearchTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeHomeworkDisclosureTest|NativeNewsPublicationRetryTest|NativeOwnedDetailReselectionTest|NativeAttendanceNumericPresentationTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
+      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeImportMappingCommitTest|NativeMicrophonePermissionDenialTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeInboxSearchClearTest|NativeMonitorClassSearchTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeHomeworkDisclosureTest|NativeNewsPublicationRetryTest|NativeOwnedDetailReselectionTest|NativeAttendanceNumericPresentationTest|NativeGradebookNumericPresentationTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
       if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
       if(invoiceHistoryDisclosure){
         // Bounded numeric/status evidence only: no URL, statement row, pupil or invoice.
@@ -1259,6 +1302,7 @@ try{
         [optionalNativeJourneys.teacherAttendanceReselect]: ["teacher-de-attendance-clean-reselect-",["scrolled","reset"]],
         [optionalNativeJourneys.conversationVerticalHold]: ["guardian-de-timeline-pan-",["before","moved"]],
         [optionalNativeJourneys.familyWizardBackEdit]: ["admin-de-family-wizard-",["review-edited","returned"]],
+        [optionalNativeJourneys.gradeNumeric]: ["teacher-de-gradebook-numeric-",["recorded-zero","ungraded"]],
         [optionalNativeJourneys.attendanceNumeric]: ["guardian-de-attendance-numeric-",["unknown","confirmed"]],
         [optionalNativeJourneys.financeNumeric]: ["finance-de-numeric-",["confirmed-zero","signed-cashbook"]],
       }[selected[0]]);
@@ -1411,6 +1455,7 @@ try{
   } catch(error) {mediaFailure=error;}
   const failures=[instrumentationFailure,mediaFailure].filter(Boolean);
   if(failures.length)throw new AggregateError(failures,"Native authenticated or private media acceptance failed");
+  }
   }
   }
 }finally{

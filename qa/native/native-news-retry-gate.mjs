@@ -80,12 +80,23 @@ export async function independentNewsAuthority({ca,run,password,publishableKey,c
   const headers={authorization:"Bearer "+token.access_token,"x-school-persona":"teacher"};
   const read=async(route,limit)=> (await boundedJson("https://127.0.0.1:4301/api/v1"+route,{ca,headers,limit})).data;
   await read("/auth/session",12000);
-  const rows=async(view)=>await read("/news?limit=60&view="+view+"&classId="+classId);
+  const checkedRead=async(label,route)=>{
+    const started=performance.now();
+    try{return await read(route);}
+    catch(error){
+      // These are fixed stage names and a duration. Never log the request,
+      // provider data, auth headers, or the underlying exception.
+      console.error("Native News independent authority read failed: "+label+
+        " after "+Math.round(performance.now()-started)+"ms");
+      throw error;
+    }
+  };
+  const rows=async(view)=>await checkedRead(view,"/news?limit=60&view="+view+"&classId="+classId);
   const matches=row=>row?.copy?.de?.title===newsTitle;
   let revision;
   async function check(id,state){
     assert.ok(uuid.test(id??""));
-    const [item,managed,feed]=await Promise.all([read("/news/"+id),rows("managed"),rows("feed")]);
+    const [item,managed,feed]=await Promise.all([checkedRead("detail","/news/"+id),rows("managed"),rows("feed")]);
     assert.ok(item?.id===id&&item.state===state&&item.sourceLocale==="de"&&item.audience?.kind==="class"&&
       item.audience?.classId===classId&&matches(item)&&item.copy.de.body===newsBody&&Number.isSafeInteger(item.revision),
       "Unexpected authoritative Teacher class News detail");
@@ -101,5 +112,12 @@ export async function independentNewsAuthority({ca,run,password,publishableKey,c
         feedMatches.length===1&&feedMatches[0].id===id,"Explicit retry did not publish exactly one class News revision");
     }
   }
-  return {verifyDraft:id=>check(id,"draft"),verifyPublished:id=>check(id,"published")};
+  const verify=async(id,state)=>{
+    try{await check(id,state);}
+    catch(error){
+      if(error instanceof assert.AssertionError)console.error("Native News independent "+state+" authority assertion failed");
+      throw error;
+    }
+  };
+  return {verifyDraft:id=>verify(id,"draft"),verifyPublished:id=>verify(id,"published")};
 }

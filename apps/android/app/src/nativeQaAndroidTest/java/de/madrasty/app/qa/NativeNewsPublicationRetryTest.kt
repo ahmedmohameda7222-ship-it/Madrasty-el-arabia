@@ -155,7 +155,32 @@ class NativeNewsPublicationRetryTest {
             val revision=seeded.getInt("revision")
             assertEquals("draft",seeded.getString("state"))
             assertEquals(classId,seeded.getJSONObject("audience").getString("classId"))
+            // The first held desktop-host authority checks require the real
+            // exact detail route. Read the legitimate draft here before
+            // arming, so cold Next compilation is not part of a held write.
+            // The independent gate still makes a fresh signed three-read
+            // round trip for each genuine attempt.
+            val before=data("/news/$id") as JSONObject
+            assertEquals(id,before.getString("id"))
+            assertEquals(revision,before.getInt("revision"))
+            assertEquals("draft",before.getString("state"))
+            assertEquals(classId,before.getJSONObject("audience").getString("classId"))
+            assertEquals(title,before.getJSONObject("copy").getJSONObject("de").getString("title"))
+            assertEquals(body,before.getJSONObject("copy").getJSONObject("de").getString("body"))
             marker("armed").writeText(id)
+            fun waitHeld(stage:String){
+                try{ready(stage)}catch(problem:Throwable){
+                    val diagnostic=runCatching{
+                        val actionable=compose.onAllNodes(releaseAction and isEnabled()).fetchSemanticsNodes().size
+                        val pending=compose.onAllNodes(named("Veröffentlichen") and !isEnabled()).fetchSemanticsNodes().size
+                        val failed=compose.onAllNodes(error).fetchSemanticsNodes().size
+                        "active=$actionable pending=$pending rejected=$failed"
+                    }.getOrDefault("bounded-observation-unavailable")
+                    android.util.Log.e("MadrastyNativeQA","Native News phase=$stage $diagnostic")
+                    runCatching{capture("blocked-"+stage)}
+                    throw problem
+                }
+            }
             fun stateHeld(){
                 visible(named("Veröffentlichen")).assertIsNotEnabled()
                 compose.onAllNodes(success).assertCountEquals(0)
@@ -164,11 +189,12 @@ class NativeNewsPublicationRetryTest {
                 compose.runOnIdle{assertEquals(actor,model.session?.actor)}
             }
             tap(releaseAction)
-            ready("held")
+            waitHeld("held")
             stateHeld()
             exact(named("Veröffentlichen")).performTouchInput{click()}
             stateHeld()
             capture("held")
+            stateHeld()
             mark("reject")
             visible(error)
             exact(draft)
@@ -181,7 +207,7 @@ class NativeNewsPublicationRetryTest {
             visible(error)
             capture("rejected")
             tap(releaseAction)
-            ready("retry-held")
+            waitHeld("retry-held")
             stateHeld()
             mark("submit")
             visible(success)

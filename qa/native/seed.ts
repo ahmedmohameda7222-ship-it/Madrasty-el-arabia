@@ -10,6 +10,7 @@ import {writeFile} from "node:fs/promises";
 import {resolve,relative} from "node:path";
 import {schoolFixtures} from "../fixtures/school";
 import {setUpCalendar} from "../fixtures/calendar";
+import {createDenseRoster,denseRosterRecords} from "../fixtures/dense-roster";
 import {schoolClock} from "../fixtures/clock";
 import {homeworkEntry} from "../../packages/contracts/src/academics/homework";
 import {fixtureApi} from "../support/api";
@@ -32,12 +33,69 @@ try{
   for(const name of ["ahmed","omar","other","revoked","admin","admin-two","supervisor","teacher","dual-role","guardian-de","guardian-ar"]){
     assert.match(ids[name]??"",/^[0-9a-f-]{36}$/);
   }
+  if(process.env.QA_NATIVE_JOURNEY==="nativeDenseGradebookTrace"){
+    const {work,token,pupilNames}=await createDenseRoster(school);
+    assert.equal(pupilNames.length,denseRosterRecords);
+    assert.match(work.id,/^[a-f0-9-]{36}$/);
+    const auth={token,persona:"teacher" as const};
+    const anchorName=pupilNames[18];
+    const path="/academics/homework/"+work.id+"/grades";
+    const names:string[]=[];
+    const seen=new Set<string>();
+    let cursor:string|undefined,anchorNumber:string|undefined;
+    for(let page=0;page<4;page++){
+      const query=new URLSearchParams({limit:"35",...(cursor?{cursor}:{})});
+      const {payload}=await fixtureApi(school,path+"?"+query,auth);
+      assert.equal(payload.data.length,35);
+      for(const row of payload.data){
+        assert.match(row.studentNumber,/^MA-\d{6,}$/);
+        assert.ok(!seen.has(row.studentNumber));
+        seen.add(row.studentNumber);
+        names.push(row.studentName);
+        if(row.studentName===anchorName){assert.equal(anchorNumber,undefined);anchorNumber=row.studentNumber;}
+      }
+      cursor=payload.meta?.nextCursor;
+      assert.equal(Boolean(cursor),page<3);
+    }
+    assert.deepEqual(names.sort(),[...pupilNames].sort());
+    assert.match(anchorNumber??"",/^MA-\d{6,}$/);
+    await writeFile(output,JSON.stringify({emails:{teacher:fixtureEmail(school.run,"teacher")},password:school.password,
+      denseGradebook:{work:work.id,pupilNames,anchorName,anchorNumber}}),{flag:"wx",mode:0o600});
+    console.log("Verified four real 35-row Gradebook fixture pages under the signed Teacher before measurement.");
+    return;
+  }
   const emails=Object.fromEntries(["admin","admin-two","supervisor","finance","teacher","teacher-other","dual-role","guardian-de","guardian-ar","guardian-other","guardian-race"].map(name=>[name,fixtureEmail(school.run,name)]));
   // Configure the calendar using the normal authorized application commands.
   // This executes after the actual local web API and Auth proxy are healthy.
   const admin=await school.bearer("admin","admin");
   const {year,apple,berry,offering,command:calendarCommand}=await setUpCalendar(school,admin);
   assert.match(apple.id,/^[0-9a-f-]{36}$/);
+  if(process.env.QA_NATIVE_JOURNEY==="uiT1213NativeGradebookDistinguishesConfirmedZeroFromUngraded"){
+    const teacher=await school.bearer("teacher","teacher");
+    const authorized={token:teacher,persona:"teacher" as const};
+    const title="QA bestätigte Null und unbewertete Hausaufgabe";
+    const work=homeworkEntry.parse((await fixtureApi(school,"/academics/homework",{
+      ...authorized,method:"POST",key:randomUUID(),status:201,body:{offeringId:offering.offeringId,title,
+        instructions:"Synthetische Lesefixture Punkte von 20.",lessonId:null,issuedOn:schoolClock.day,dueOn:schoolClock.homeworkDue},
+    })).payload.data);
+    const grades="/academics/homework/"+work.id+"/grades";
+    type Mark={studentId:string;score:number|null;feedback:string|null;revision:number;canEdit:boolean};
+    const rows=async()=>((await fixtureApi(school,grades,authorized)).payload.data as Mark[]);
+    const prior=await rows();
+    assert.deepEqual(prior.map(row=>row.studentId).sort(),[ids.ahmed,ids.omar].sort());
+    assert.ok(prior.every(row=>row.canEdit&&row.score===null&&row.feedback===null));
+    const exact=prior.find(row=>row.studentId===ids.ahmed)!;
+    await fixtureApi(school,grades+"/"+ids.ahmed,{...authorized,method:"PATCH",key:randomUUID(),status:200,
+      body:{revision:exact.revision,score:0}});
+    const seeded=await rows();
+    const zero=seeded.find(row=>row.studentId===ids.ahmed);
+    const missing=seeded.find(row=>row.studentId===ids.omar);
+    assert.ok(seeded.length===2&&zero?.score===0&&zero.revision===exact.revision+1&&zero.feedback===null);
+    assert.deepEqual(missing,prior.find(row=>row.studentId===ids.omar));
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,gradeNumeric:{work:work.id,title}}),{flag:"wx",mode:0o600});
+    console.log("Seeded one confirmed Native Gradebook zero and one ungraded eligible pupil before instrumentation.");
+    return;
+  }
   if(process.env.QA_NATIVE_JOURNEY==="uiT0604NativeMonitorKeepsLocalClassSearchAndRestoresSignedRows"){
     const path="/school/monitor/classes?yearId="+year.id;
     const rooms=adminMonitorClass.array().parse((await fixtureApi(school,path,{token:admin,persona:"admin"})).payload.data);

@@ -1,0 +1,101 @@
+name: Native G5 Android diagnostic preflight
+on:
+  # Dedicated marker permits the isolated draft branch without requiring the
+  # workflow to exist on main. A normal push always skips its diagnostic job.
+  push:
+    branches: [qa/native-ui-v3-acceptance-closure]
+  workflow_dispatch:
+    inputs:
+      candidate:
+        description: Exact SHA of this checked-out candidate; never a floating ref
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: native-g5-preflight-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  diagnostic:
+    if: github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.head_commit.message == 'V3_ANDROID_G5_NUMERIC_AND_NEWS'))
+    name: G5 installed Android diagnostic (${{ matrix.width }}dp, baseline then candidate)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - width: 320
+            target: default
+          - width: 390
+            target: google_apis
+    env:
+      QA_G5_NATIVE_CANDIDATE: ${{ inputs.candidate || github.sha }}
+      QA_NATIVE_WIDTH_DP: ${{ matrix.width }}
+      QA_NATIVE_JOURNEY: nativeDenseGradebookTrace
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require this event's exact candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$QA_G5_NATIVE_CANDIDATE" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$QA_G5_NATIVE_CANDIDATE" == "$GITHUB_SHA" && "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+      - uses: actions/checkout@v4
+        with:
+          ref: 1821d9f47fffa7729badf8465ed875225d442163
+          path: g5-native-baseline
+          persist-credentials: false
+      - uses: ./.github/actions/v3-node
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Prepare the same signed local worker for both app revisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install 'platforms;android-37' 'build-tools;37.0.0' || sdkmanager --install 'platforms;android-37.0' 'build-tools;37.0.0'
+          bash qa/native/parallel-auth.sh start
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run both one-action trials on one actual emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: ${{ matrix.target }}
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            adb shell wm size "$((QA_NATIVE_WIDTH_DP*2))x1688"
+            adb shell wm density 320
+            adb shell settings put system font_scale 1.0
+            bash qa/native/parallel-auth.sh await
+      - name: Upload diagnostic traces only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v3-g5-native-diagnostic-${{ github.sha }}-${{ github.run_attempt }}-${{ matrix.width }}
+          path: |
+            ${{ runner.temp }}/native-g5-preflight-evidence/b1.json
+            ${{ runner.temp }}/native-g5-preflight-evidence/c1.json
+            ${{ runner.temp }}/native-g5-preflight-evidence/b1.junit.xml
+            ${{ runner.temp }}/native-g5-preflight-evidence/c1.junit.xml
+            ${{ runner.temp }}/native-g5-preflight-evidence/diagnostic-receipt.json
+          if-no-files-found: warn
+          retention-days: 7
