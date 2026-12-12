@@ -229,10 +229,38 @@ jobs:
           path: ${{ runner.temp }}/v3-final-scope.json
           if-no-files-found: error
           retention-days: 7
+  scope-web-evidence:
+    name: Verify the exact Web scope evidence transport
+    needs: [web]
+    if: always() && ((github.event_name == 'push' && github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT') || (needs.web.result == 'success' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify the producer and ZIP without exposing the signed download URL
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          QA_SCOPE_WEB_MODE: ${{ github.event_name == 'push' && github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT' && 'transport-pilot' || 'current-full' }}
+          QA_SCOPE_WEB_OUTPUT: ${{ runner.temp }}/v3-web-verified.json
+        run: node qa/ci/verify-scope-web-evidence.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v3-web-scope-proof-${{ github.sha }}
+          path: ${{ runner.temp }}/v3-web-verified.json
+          if-no-files-found: error
+          retention-days: 7
   require-final:
     name: Require every applicable V3 gate
     if: always() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
-    needs: [core, web, android, audit, migration-rehearsal, domain-regression, performance-completeness]
+    needs: [core, web, android, audit, migration-rehearsal, domain-regression, performance-completeness, scope-web-evidence]
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
