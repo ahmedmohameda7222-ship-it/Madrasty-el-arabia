@@ -11,7 +11,11 @@ test("Kontakt keeps its outer header fixed and a top pull refreshes the inbox on
     const token=await school.bearer("guardian-de","guardian");
     await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     await page.setViewportSize({width:390,height:844});
+    const inboxRead=(response:{url():string;request():{method():string}})=>
+      new URL(response.url()).pathname==="/api/v1/threads"&&response.request().method()==="GET";
+    const initial=page.waitForResponse(item=>inboxRead(item)&&item.ok(),{timeout:15_000});
     await page.goto("/de/school/messages");
+    await (await initial).finished();
     const header=page.locator(".school-shell > .school-header");
     await expect(header).toBeVisible();
     const plus=page.getByRole("link",{name:"Neue Nachricht",exact:true});
@@ -22,9 +26,13 @@ test("Kontakt keeps its outer header fixed and a top pull refreshes the inbox on
     const top=(await header.boundingBox())!.y;
     const inbox=page.locator(".inbox-panel");
     await expect(inbox.getByRole("searchbox")).toBeEnabled();
+    const retained=inbox.locator("ul.group-list").or(inbox.getByText("Keine Unterhaltungen hier. Öffnen Sie das Kontaktverzeichnis, um eine zu beginnen.",{exact:true}));
+    await expect(retained).toBeVisible();
+    const beforeRefresh=await retained.innerText();
+    const indicator=page.getByRole("status",{name:"Aktualisieren"});
 
     let reads=0;
-    page.on("request",request=>{if(new URL(request.url()).pathname==="/api/v1/threads")reads++;});
+    page.on("request",request=>{if(request.method()==="GET"&&new URL(request.url()).pathname==="/api/v1/threads")reads++;});
     const touch=(type:string,y:number,x=110,count=type==="touchend"||type==="touchcancel"?0:1)=>inbox.evaluate((element,{type,y,x,count})=>{
       // WebKit does not expose a constructible Touch on desktop. Supply the
       // same touch-list interface consumed by the real production gesture handler.
@@ -40,39 +48,52 @@ test("Kontakt keeps its outer header fixed and a top pull refreshes the inbox on
     await touch("touchstart",240);await touch("touchmove",265);await touch("touchend",265);
     await expect(page.getByRole("status",{name:"Aktualisieren"})).toHaveCount(0);
     expect(reads).toBe(0);
-    await touch("touchstart",240);await touch("touchmove",335);await touch("touchcancel",335);
+    await touch("touchstart",240);await touch("touchmove",384);await touch("touchcancel",384);
     await expect(page.getByRole("status",{name:"Aktualisieren"})).toHaveCount(0);
     expect(reads).toBe(0);
-    // A long pull that retreats into a short diagonal must disarm.
-    await touch("touchstart",240);await touch("touchmove",335);await touch("touchmove",250,122);
-    await expect(page.getByRole("status",{name:"Aktualisieren"})).toHaveCount(0);
+    // At 50% resistance, 143px gives 71.5px travel and must not commit.
+    await touch("touchstart",240);await touch("touchmove",383);await touch("touchend",383);
+    await expect(indicator).toHaveCount(0);
+    expect(reads).toBe(0);
+    // Retreat disarms the refresh, without dropping the partial-pull affordance.
+    await touch("touchstart",240);await touch("touchmove",384);
+    await expect(indicator).toHaveAttribute("style",/translateY\(44px\)/);
+    await touch("touchmove",250,122);
+    await expect(indicator).toHaveAttribute("style",/translateY\(-23px\)/);
+    await expect(indicator.locator("[data-spinning]")).toHaveAttribute("data-spinning","false");
     await touch("touchend",250,122);
+    await expect(indicator).toHaveCount(0);
     expect(reads).toBe(0);
     // Adding a second finger cancels the gesture even without another move.
-    await touch("touchstart",240);await touch("touchmove",335);await touch("touchstart",335,110,2);
-    await touch("touchend",335,110,1);await touch("touchend",335);
+    await touch("touchstart",240);await touch("touchmove",384);await touch("touchstart",384,110,2);
+    await touch("touchend",384,110,1);await touch("touchend",384);
     await expect(page.getByRole("status",{name:"Aktualisieren"})).toHaveCount(0);
     expect(reads).toBe(0);
     await touch("touchstart",240);
-    await touch("touchmove",335);
+    await touch("touchmove",384);
     await expect(page.getByRole("status",{name:"Aktualisieren"})).toBeVisible();
     expect((await header.boundingBox())!.y).toBe(top);
-    const response=page.waitForResponse(item=>new URL(item.url()).pathname==="/api/v1/threads");
-    await touch("touchend",335);
+    const response=page.waitForResponse(item=>inboxRead(item)&&item.ok(),{timeout:15_000});
+    await touch("touchend",384);
     await (await response).finished();
     await expect(page.getByRole("status",{name:"Aktualisieren"})).toHaveCount(0);
     expect((await header.boundingBox())!.y).toBe(top);
     expect(reads).toBe(1);
     // Inject only a transport failure, then exercise the actual retry request.
     await page.route("**/api/v1/threads?*",route=>route.abort("failed"),{times:1});
-    const failed=page.waitForEvent("requestfailed",r=>new URL(r.url()).pathname==="/api/v1/threads");
-    await touch("touchstart",240);await touch("touchmove",335);await touch("touchend",335);
+    const failed=page.waitForEvent("requestfailed",{predicate:r=>new URL(r.url()).pathname==="/api/v1/threads"&&r.method()==="GET",timeout:15_000});
+    await touch("touchstart",240);await touch("touchmove",384);await touch("touchend",384);
     await failed;
-    await expect(page.getByRole("status",{name:"Aktualisieren"})).toHaveCount(0);
-    const retry=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/threads"&&r.ok());
-    await touch("touchstart",240);await touch("touchmove",335);await touch("touchend",335);
+    const failure=inbox.getByRole("alert").filter({hasText:"Der Dienst ist vorübergehend nicht verfügbar."});
+    await expect(failure).toBeVisible();
+    await expect(retained).toHaveText(beforeRefresh);
+    await expect(indicator).toHaveCount(0);
+    const retry=page.waitForResponse(r=>inboxRead(r)&&r.ok(),{timeout:15_000});
+    await touch("touchstart",240);await touch("touchmove",384);await touch("touchend",384);
     await (await retry).finished();
-    await expect(page.getByRole("status",{name:"Aktualisieren"})).toHaveCount(0);
+    await expect(failure).toHaveCount(0);
+    await expect(indicator).toHaveCount(0);
+    expect((await header.boundingBox())!.y).toBe(top);
     expect(reads).toBe(3);
   } finally { await school.close(); }
 });
@@ -86,13 +107,22 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
       await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
       await page.goto("/de/school/home");
       const header=page.locator(".school-shell > .school-header");
-      await header.getByRole("link",{name:"App-Einstellungen"}).click();
+      const profile=header.getByRole("button",{name:"Profil",exact:true});
+      await expect(profile).toBeEnabled();
+      await profile.click();
+      const menu=header.getByRole("dialog",{name:"Profil",exact:true});
+      await expect(menu).toBeVisible();
+      await menu.getByRole("link",{name:"App-Einstellungen",exact:true}).click({timeout:10_000});
       await expect(page).toHaveURL(/\/de\/account\/preferences/,{timeout:15000});
       const settings=page.locator(".reference-preferences");
       await expect(settings.getByLabel("Darstellung")).toBeVisible();
       await expect(page.getByRole("navigation",{name:"Hauptnavigation"}).getByRole("link",{name:"Einstellungen",exact:true})).toHaveCount(0);
-      await expect(settings.getByRole("button",{name:"Abmelden",exact:true})).toBeVisible();
-      const last=settings.locator(".session-controls button").last();
+      await expect(page.locator(".school-nav")).toHaveCount(0);
+      await expect(page.getByRole("heading",{name:"App-Einstellungen",exact:true,level:1})).toBeVisible();
+      const actions=settings.locator(".session-controls > .header-actions").getByRole("button");
+      await expect(actions).toHaveText(["Abmelden","Von allen Geräten abmelden"]);
+      await expect(actions.first()).toBeVisible();
+      const last=actions.last();
       await expect(last).toHaveText("Von allen Geräten abmelden");
       if(persona==="guardian"){
         const legacy=await context.newPage();
@@ -120,12 +150,26 @@ for(const allDevices of [false,true]){
       const token=(await context.cookies(localOrigin)).find(cookie=>cookie.name===(performanceProduction?"__Host-madrasty-session":"madrasty-session"))?.value;
       expect(token).toBeTruthy();
       await page.goto("/de/account/preferences");
-      const signOut=page.getByRole("button",{name:allDevices?"Von allen Geräten abmelden":"Abmelden",exact:true});
+      const label=allDevices?"Von allen Geräten abmelden":"Abmelden";
+      const signOut=page.locator(".session-controls > .header-actions").getByRole("button",{name:label,exact:true});
+      const confirmation=page.getByRole("dialog",{name:/^Beim Abmelden/});
+      const isSignOut=(request:{url():string;method():string})=>new URL(request.url()).pathname==="/api/v1/auth/sign-out"&&request.method()==="POST";
+      let attempts=0;
+      page.on("request",request=>{if(isSignOut(request))attempts++;});
       await expect(signOut).toBeEnabled();
-      page.once("dialog", dialog=>dialog.accept());
-      const response=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/auth/sign-out"&&r.request().method()==="POST");
       await signOut.click();
+      await expect(confirmation).toBeVisible();
+      expect(attempts).toBe(0);
+      await confirmation.getByRole("button",{name:"Abbrechen",exact:true}).click();
+      await expect(confirmation).toBeHidden();
+      await expect(signOut).toBeFocused();
+      expect(attempts).toBe(0);
+      await signOut.click();
+      await expect(confirmation).toBeVisible();
+      const response=page.waitForResponse(r=>isSignOut(r.request()),{timeout:15_000});
+      await confirmation.getByRole("button",{name:label,exact:true}).click();
       const revoked=await response;
+      expect(attempts).toBe(1);
       expect(revoked.status()).toBe(204);
       expect(revoked.request().postDataJSON()).toEqual({allDevices});
       await expect(page).toHaveURL(/\/de\/account\/sign-in/,{timeout:15000});
@@ -154,7 +198,9 @@ test.describe("shared iPhone school chrome", () => {
       for (const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher"],["admin-two","admin"],["admin","admin"]] as const) {
         const token = await school.bearer(principal,persona);
         await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+        const boot=principal==="admin"?page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/school/work-queues"&&r.ok(),{timeout:15_000}):undefined;
         await page.goto("/de/school/home");
+        if(boot)await (await boot).finished();
         const shell = page.locator(".school-shell");
         await expect(shell).toHaveAttribute("data-platform","ios");
         await expect(shell).toHaveAttribute("data-persona",persona);
@@ -177,7 +223,7 @@ test.describe("shared iPhone school chrome", () => {
       expect(colors[2]).toEqual(colors[0]);
       expect(colors[3]).toEqual(colors[0]);
 
-      const main = page.locator(".school-content");
+      const main = page.locator(".school-content[data-pull-refresh]");
       const header = page.locator(".school-shell > .school-header");
       await main.evaluate(element => { element.scrollTop = 0; });
       const top = (await header.boundingBox())!.y;
@@ -187,14 +233,14 @@ test.describe("shared iPhone school chrome", () => {
         element.dispatchEvent(event);
       },{type,y});
       await swipe("touchstart",200);
-      await swipe("touchmove",304);
+      await swipe("touchmove",344);
       const indicator = main.getByRole("status",{name:"Aktualisieren"});
       await expect(indicator).toBeVisible();
       expect((await indicator.boundingBox())!.y).toBeGreaterThanOrEqual(top+(await header.boundingBox())!.height);
       expect((await header.boundingBox())!.y).toBe(top);
-      const refreshed = page.waitForRequest(request => new URL(request.url()).pathname === "/api/v1/school/work-queues");
-      await swipe("touchend",304);
-      await refreshed;
+      const refreshed=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/school/work-queues"&&r.ok(),{timeout:15_000});
+      await swipe("touchend",344);
+      await (await refreshed).finished();
       await expect(indicator).toHaveCount(0);
       expect((await header.boundingBox())!.y).toBe(top);
     } finally { await school.close(); }
