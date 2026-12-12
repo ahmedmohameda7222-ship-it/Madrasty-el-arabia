@@ -1,5 +1,6 @@
 "use client";
 
+import { NativeIconButton } from "@/ui/NativeControls";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { z } from "zod";
@@ -146,11 +147,11 @@ function Notice({ error, success }: { error: string; success: string }) {
     {error || success}
   </p>;
 }
-function Modal({ title, sub, children, close }: { title: string; sub?: string; children: ReactNode; close: () => void }) {
+function Modal({ locale, title, sub, children, close }: { locale: Locale; title: string; sub?: string; children: ReactNode; close: () => void }) {
   return <div className={styles.overlay} onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
     <section className={styles.modal} role="dialog" aria-modal="true" aria-label={title}>
       <div className={styles.modalHeader}><div><h2>{title}</h2>{sub && <p>{sub}</p>}</div>
-        <button type="button" className={styles.iconButton} onClick={close} aria-label="Close">×</button>
+        <NativeIconButton className={styles.iconButton} onClick={close} aria-label={locale==="de"?"Schließen":"إغلاق"}>×</NativeIconButton>
       </div>
       {children}
     </section>
@@ -389,10 +390,10 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
                     const day = withinCalendarYear(today, chosen) ? today : chosen.startsOn;
                     setView({ y: Number(day.slice(0, 4)), m: Number(day.slice(5, 7)) }); pickDay(day);
                   }}>{t.today}</button>
-                  <button className={styles.arrowButton} aria-label={locale === "de" ? "Vorheriger Monat" : "الشهر السابق"}
-                    onClick={() => setView(v => shiftMonth(v.y, v.m, -1))}>‹</button>
-                  <button className={styles.arrowButton} aria-label={locale === "de" ? "Nächster Monat" : "الشهر التالي"}
-                    onClick={() => setView(v => shiftMonth(v.y, v.m, 1))}>›</button>
+                  <NativeIconButton className={styles.arrowButton} aria-label={locale === "de" ? "Vorheriger Monat" : "الشهر السابق"}
+                    onClick={() => setView(v => shiftMonth(v.y, v.m, -1))}>‹</NativeIconButton>
+                  <NativeIconButton className={styles.arrowButton} aria-label={locale === "de" ? "Nächster Monat" : "الشهر التالي"}
+                    onClick={() => setView(v => shiftMonth(v.y, v.m, 1))}>›</NativeIconButton>
                 </div>
               </div>
               <div className={styles.weekHead}>{t.mon.map((label, index) => <span key={index}>{label}</span>)}</div>
@@ -493,7 +494,7 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
           </div>}
       </>}
 
-    {modal === "years" && <Modal title={t.years} close={() => setModal(null)}>
+    {modal === "years" && <Modal locale={locale} title={t.years} close={() => setModal(null)}>
       <div className={styles.yearList}>{years.map(y => <button key={y.id} type="button" className={styles.yearChoice}
         onClick={() => chooseYear(y)}>
         <span><strong>{yearTitle(y)}</strong><small>{formatDate(y.startsOn, locale)} – {formatDate(asInclusiveEnd(y.endsExclusive), locale)}</small></span>
@@ -511,7 +512,7 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
       </div>}
     </Modal>}
 
-    {modal === "days" && chosen && <Modal title={t.editWeekdays} sub={t.editDaysInfo} close={() => setModal(null)}>
+    {modal === "days" && chosen && <Modal locale={locale} title={t.editWeekdays} sub={t.editDaysInfo} close={() => setModal(null)}>
       <WeekSelector locale={locale} selected={weekdays} change={setWeekdays}/>
       <p className={styles.warning}><Icon name="info"/>{t.changeNote}</p>
       <Notice error={modalError} success=""/>
@@ -522,7 +523,7 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
         }}>{t.save}</button></div>
     </Modal>}
 
-    {modal === "new" && <Modal title={t.newYear} sub={t.newIntro} close={() => setModal(null)}>
+    {modal === "new" && <Modal locale={locale} title={t.newYear} sub={t.newIntro} close={() => setModal(null)}>
       <p className={styles.stepLabel}>{yearStep === 1 ? t.periodStep : t.daysStep}</p>
       {yearStep === 1 ? <div className={styles.formFields}>
         <label>{t.from}<input type="date" className={styles.field} value={yearStart} onChange={e => setYearStart(e.target.value)} /></label>
@@ -542,7 +543,7 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
       </div>
     </Modal>}
 
-    {modal === "editPeriod" && chosen && <Modal title={t.editPeriod} sub={t.editPeriodInfo} close={() => setModal(null)}>
+    {modal === "editPeriod" && chosen && <Modal locale={locale} title={t.editPeriod} sub={t.editPeriodInfo} close={() => setModal(null)}>
       <div className={styles.formFields}>
         <label>{t.from}<input type="date" className={styles.field} value={yearStart} onChange={e => setYearStart(e.target.value)}/></label>
         <label>{t.to}<input type="date" className={styles.field} value={yearEnd} onChange={e => setYearEnd(e.target.value)}/></label>
@@ -552,7 +553,7 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
         <button className={styles.primary} disabled={dialogBusy} onClick={() => { if (!yearStart || !yearEnd || yearEnd <= yearStart) { setModalError(t.invalidDates); return; } void updateYear({ startsOn: yearStart, endsExclusive: asExclusiveEnd(yearEnd) }); }}>{t.save}</button></div>
     </Modal>}
 
-    {modal === "activate" && chosen && <Modal title={t.activate} sub={t.activateInfo} close={() => setModal(null)}>
+    {modal === "activate" && chosen && <Modal locale={locale} title={t.activate} sub={t.activateInfo} close={() => setModal(null)}>
       {years.some(y => y.id !== chosen.id && y.state === "active") && <p className={styles.warning}>{t.activeExists}</p>}
       <Notice error={modalError} success=""/>
       <div className={styles.modalActions}><button className={styles.secondary} onClick={() => setModal(null)}>{t.cancel}</button>
@@ -560,7 +561,7 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
           onClick={() => void updateYear({ state: "active" })}>{t.activate}</button></div>
     </Modal>}
 
-    {modal === "closeYear" && chosen && <Modal title={t.closeTitle} sub={t.closeInfo} close={() => setModal(null)}>
+    {modal === "closeYear" && chosen && <Modal locale={locale} title={t.closeTitle} sub={t.closeInfo} close={() => setModal(null)}>
       <p className={styles.warning}>{yearTitle(chosen)} · {formatDate(chosen.startsOn, locale)} – {formatDate(asInclusiveEnd(chosen.endsExclusive), locale)}</p>
       <label className={styles.confirm}><input type="checkbox" checked={closeConfirmed}
         onChange={e => setCloseConfirmed(e.target.checked)}/>{t.closeCheck}</label>
@@ -570,7 +571,7 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
           onClick={() => void updateYear({ state: "closed" })}>{t.closeYear}</button></div>
     </Modal>}
 
-    {modal === "remove" && direct && <Modal title={t.removeConfirm} sub={t.removeBody} close={() => setModal(null)}>
+    {modal === "remove" && direct && <Modal locale={locale} title={t.removeConfirm} sub={t.removeBody} close={() => setModal(null)}>
       <p className={styles.warning}>{formatDate(selectedDate, locale)} · {direct.classId ? classes.find(c => c.id === direct.classId)?.code : t.school} · {direct.reason}</p>
       <Notice error={modalError} success=""/>
       <div className={styles.modalActions}><button className={styles.secondary} onClick={() => setModal(null)}>{t.cancel}</button>

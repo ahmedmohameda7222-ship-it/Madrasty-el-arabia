@@ -436,7 +436,8 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 
 /* Class settings belong in a secondary disclosure, not the main class workflow. */
 .class-settings-toggle {margin-block:12px;border:1px solid var(--rule);border-radius:13px;padding:12px;background:var(--inset);}
-.class-settings-toggle > summary {cursor:pointer;color:var(--ink);font-weight:600;min-block-size:26px;}
+.class-settings-toggle > summary {cursor:pointer;color:var(--ink);font-weight:600;min-block-size:44px;inline-size:100%;}
+.school-shell[data-platform="android"] .class-settings-toggle > summary {min-block-size:48px;}
 .class-settings-toggle[open] > summary {margin-block-end:12px;}
 
 /* Admin start: scoped styles; the existing notebook artwork and shell are unchanged. */
@@ -761,8 +762,8 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .family-profile-header{flex-wrap:wrap;padding-block:8px}.family-profile-header>div{flex:1;min-inline-size:0}.family-profile-header p{margin:4px 0;font-size:.8rem;color:var(--muted)}
 .family-profile-header>.plain-button{min-block-size:44px;font-size:.8rem;padding-inline:8px}
 .family-sub-action{display:block;padding:0 12px 8px;color:var(--primary);font-size:.8rem;min-block-size:44px;align-content:center}
-.family-profile-actions,.family-mode-row{display:flex;flex-wrap:wrap;gap:6px;min-inline-size:0}
-.family-profile-actions>.plain-button,.family-mode-row>.plain-button{flex:1 1 130px;min-inline-size:0;font-size:.875rem;white-space:normal;overflow-wrap:normal}
+.family-profile-actions,.family-mode-row{display:flex;flex-wrap:wrap;gap:12px;min-inline-size:0}
+.family-profile-actions>.plain-button,.family-mode-row>.plain-button{flex:1 1 130px;min-inline-size:44px;min-block-size:48px;font-size:.875rem;white-space:normal;overflow-wrap:normal}
 .family-wizard .auth-form,.family-detail-card .auth-form{grid-template-columns:minmax(0,1fr);min-inline-size:0;gap:10px}
 .family-wizard label,.family-detail-card label,.family-wizard fieldset{min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere}
 .family-wizard input:not([type=checkbox]),.family-wizard select,.family-wizard textarea,.family-detail-card input:not([type=checkbox]),.family-detail-card select,.family-detail-card textarea{inline-size:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;font-size:16px}

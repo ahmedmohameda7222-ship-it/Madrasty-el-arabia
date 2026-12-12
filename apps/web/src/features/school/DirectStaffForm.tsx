@@ -89,7 +89,7 @@ export function DirectStaffForm({locale,role,canCreateAdmin,canAssignClasses=tru
   };
   return <section className={styles.card} aria-label={role==="teacher"?t.teacher:t.admin}>
     <div className={styles.cardHeader}><h2 className={styles.cardTitle}>{role==="teacher"?t.teacher:t.admin}</h2>
-      <button className={styles.smallButton} type="button" onClick={cancel}>{t.cancel}</button>
+      <button className={styles.secondary} type="button" onClick={cancel}>{t.cancel}</button>
     </div>
     <form className={styles.stack} method="post" onSubmit={submit}>
       <label className={styles.field}>{t.name}<input className={styles.input} name="displayName" maxLength={200} required/></label>
