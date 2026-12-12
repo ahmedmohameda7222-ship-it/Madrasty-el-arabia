@@ -1,9 +1,14 @@
 package de.madrasty.app.finance
 
+import androidx.compose.runtime.key
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -17,9 +22,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
 import de.madrasty.app.academics.academicPages
 import de.madrasty.app.academics.academicRead
@@ -176,8 +183,15 @@ private fun ReportResults(
     Text(stringResource(R.string.finance_report_statement), style = MaterialTheme.typography.titleLarge)
     if (data.getBoolean("canExport")) ExportStatement(model, asOf, query)
     academicPages(model, "/finance/reports/statement?limit=25&$query", version) { rows ->
-        for (row in rows) {
-            ReportLine(row, openInvoice, openReceipt, if (filters.student == null) ({ id -> focus(filters.copy(student = id)) }) else null)
+        if(rows.isNotEmpty())PolishGroup {
+            rows.forEachIndexed { index, row ->
+                if(index>0)HorizontalDivider(Modifier.padding(horizontal=16.dp))
+                key(row.getString("kind"),row.getString("id")) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                        ReportLine(row, openInvoice, openReceipt, if (filters.student == null) ({ id -> focus(filters.copy(student = id)) }) else null)
+                    }
+                }
+            }
         }
     }
 }
@@ -208,7 +222,6 @@ private fun ReportTotals(row: JSONObject, overdue: () -> Unit, matching: () -> U
 
 @Composable
 private fun ReportLine(row: JSONObject, invoice: (String) -> Unit, receipt: (String) -> Unit, focus: ((String) -> Unit)?) {
-    HorizontalDivider()
     val currency = row.getString("currency")
     val kind = when (row.getString("kind")) {
         "invoice" -> R.string.finance_report_invoice

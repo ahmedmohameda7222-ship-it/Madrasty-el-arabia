@@ -40,3 +40,27 @@ export function compactPillStep(previous: { top: number; down: number; up: numbe
   const up = previous.up + previous.top - offset;
   return { top: offset, down: 0, up, compact: previous.compact && up < 20 };
 }
+
+
+/** Optional motion is enabled only on a build that has passed the G3 motion checks. */
+const motionVerified = process.env.NEXT_PUBLIC_MADRASTY_G3_MOTION === "verified";
+
+export function playReadyDashboard(root: HTMLElement): () => void {
+  if (!motionVerified || window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      typeof root.animate !== "function") return () => {};
+  const frame = root.closest(".school-content")?.getBoundingClientRect();
+  const top = frame?.top ?? 0;
+  const bottom = frame?.bottom ?? window.innerHeight;
+  const sections = Array.from(root.querySelectorAll<HTMLElement>(":scope > [data-ready-section]")).filter(section => {
+    const bounds = section.getBoundingClientRect();
+    return bounds.height > 0 && bounds.bottom > top && bounds.top < bottom;
+  }).slice(0, 4);
+  const animations = sections.map((section, index) => section.animate(
+    [{ transform: "translateY(4px)" }, { transform: "none" }],
+    { delay: index * 30, duration: 220, easing: nativeMotion.standard },
+  ));
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const stop = () => animations.forEach(animation => animation.cancel());
+  reduced.addEventListener("change", stop);
+  return () => { reduced.removeEventListener("change", stop); stop(); };
+}

@@ -8,7 +8,8 @@ import css from "./FinanceWorkspace.module.css";
 
 export function FinanceNavigation({locale,section,read,post,issue,bank}:{locale:Locale;section:"overview"|"invoices"|"cash"|"settings";read:boolean;post:boolean;issue:boolean;bank:boolean}){
   const ar=locale==="ar",root=`/${locale}/school/more`,params=useSearchParams();
-  if(useScreenMode()==="task")return null;
+  const mode=useScreenMode();
+  if(mode!=="browse"&&mode!=="root")return null;
   const period=billingMonth.safeParse(params.get("period")??params.get("month")).data;
   const month=period?"?period="+period:"";
   return <nav className={css.financeNav} aria-label={ar?"الحسابات":"Buchhaltung"}>
@@ -22,7 +23,8 @@ export function FinanceNavigation({locale,section,read,post,issue,bank}:{locale:
 /** Parent destinations share scope; the existing URLs remain usable. */
 export function ParentFinanceTabs({locale,section,student,period}:{locale:Locale;section:"overview"|"invoices";student?:string;period?:string}){
   const ar=locale==="ar",root=`/${locale}/school/more`,current=useSearchParams();
-  if(useScreenMode()==="task")return null;
+  const mode=useScreenMode();
+  if(mode!=="browse"&&mode!=="root")return null;
   const params=new URLSearchParams();
   if(student)params.set("student",student);
   if(period)params.set("period",period);

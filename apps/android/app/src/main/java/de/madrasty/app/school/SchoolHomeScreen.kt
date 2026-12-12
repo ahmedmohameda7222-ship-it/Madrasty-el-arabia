@@ -295,7 +295,7 @@ private fun DashboardPanel(content:@Composable androidx.compose.foundation.layou
 private fun DashboardValue(label:Int,value:String){
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
         Text(stringResource(label),style=MaterialTheme.typography.bodyMedium)
-        Text(value,style=MaterialTheme.typography.titleMedium)
+        Text(value,style=MaterialTheme.typography.titleMedium.copy(fontFeatureSettings="tnum"))
     }
 }
 

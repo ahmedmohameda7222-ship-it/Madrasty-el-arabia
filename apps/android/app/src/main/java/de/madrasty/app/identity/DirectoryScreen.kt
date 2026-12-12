@@ -1,5 +1,7 @@
 package de.madrasty.app.identity
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.key
 import de.madrasty.app.ui.SchoolSearchField
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -135,8 +137,8 @@ private fun DirectoryResults(model: IdentityViewModel, query: String, view: Stri
             }
             if (members.isEmpty()) continue
             Text(stringResource(label),style = MaterialTheme.typography.labelLarge)
-            for (row in members) {
-                ListItem(modifier = Modifier.fillMaxWidth().clickable(enabled=!opening) {
+            for (row in members) key(row.getString("id")) {
+                ListItem(modifier = Modifier.fillMaxWidth().heightIn(min=72.dp).clickable(enabled=!opening) {
                     if (!opening) {
                         opening = true
                         failed = false

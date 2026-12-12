@@ -14,13 +14,13 @@ export function RoleHero({ persona, title, detail, action, highlights, emphasize
   action: { href: string; label: string };
 }) {
   return (
-    <section className="role-hero" data-persona={persona} aria-label={title} style={{padding:20,borderRadius:24,background:"var(--primary)",color:"var(--on-primary)"}}>
-      <div style={{minInlineSize:0,overflowWrap:"anywhere"}}>
+    <section className="role-hero" data-persona={persona} aria-label={title}>
+      <div className="role-hero-content">
         <h2>{titleContent ?? <bdi>{title}</bdi>}</h2>
         <p className={emphasizeDetail?"role-hero-summary":undefined}>{detail}</p>
         {highlights?.length?<ul className="role-hero-highlights">{highlights.map((line,i)=><li key={i}>{line}</li>)}</ul>:null}
         {scopeControl}
-        <Link href={action.href} className="hero-action" style={{backgroundColor:"var(--card)",color:"var(--ink)"}}>{action.label}</Link>
+        <Link href={action.href} className="hero-action">{action.label}</Link>
       </div>
       <Image src={`/notebook-${persona}.svg`} width={120} height={140} unoptimized alt="" />
     </section>

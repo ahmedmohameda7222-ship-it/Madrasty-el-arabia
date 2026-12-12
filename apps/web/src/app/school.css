@@ -1076,3 +1076,8 @@ select.native-scope-select,
   min-inline-size:44px; min-block-size:44px; border:0; background:transparent; color:inherit; border-radius:6px; cursor:pointer;
 }
 .comms-message-menu-trigger:focus-visible {outline:2px solid currentColor;outline-offset:2px;}
+
+.role-hero {padding:20px;}
+.role-hero-content {min-inline-size:0;overflow-wrap:anywhere;}
+.role-hero .hero-action {background:var(--card);color:var(--ink);}
+.confirmed-number {font-variant-numeric:tabular-nums;}

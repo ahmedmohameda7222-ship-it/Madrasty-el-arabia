@@ -141,7 +141,7 @@ function ReportBody({locale,data,filters,refresh,focus}:{
     {data.totals.length===0&&<div className={css.panel}><h2>{locale==="ar"?"لا توجد فواتير بعد":"Noch keine Rechnungen"}</h2><p className={css.secondary}>{locale==="ar"?"هنا هتلاقي رسوم أطفالك ومدفوعاتك بعد إصدار الفواتير.":"Hier sehen Sie die Gebühren und Zahlungen Ihrer Kinder, sobald Rechnungen ausgestellt wurden."}</p></div>}
     {data.totals.map(value=><div key={value.currency} className={css.summaryGroup}>
       <div className={css.balance}><small>{locale==="ar"?"المبلغ المتبقي":"Offener Betrag"}</small><strong><bdi dir="ltr">{financeAmount(value.outstandingMinor,value.currency,locale)}</bdi></strong></div>
-      <dl className={css.parentSummaryRows}>{([[locale==="ar"?"الرسوم":"Gebühren",value.collectibleMinor],[locale==="ar"?"المدفوع":"Bezahlt",value.appliedMinor]] as const).map(([label,amount])=><div key={label}><dt>{label}</dt><dd><bdi dir="ltr">{financeAmount(amount,value.currency,locale)}</bdi></dd></div>)}</dl>
+      <dl className={`${css.parentSummaryRows} confirmed-number`}>{([[locale==="ar"?"الرسوم":"Gebühren",value.collectibleMinor],[locale==="ar"?"المدفوع":"Bezahlt",value.appliedMinor]] as const).map(([label,amount])=><div key={label}><dt>{label}</dt><dd><bdi dir="ltr">{financeAmount(amount,value.currency,locale)}</bdi></dd></div>)}</dl>
     </div>)}
     <section className="auth-form" data-parent-open-invoices aria-label={locale==="ar"?"الفواتير المستحقة":"Offene Rechnungen"}>
       <h2>{locale==="ar"?"الفواتير المستحقة":"Offene Rechnungen"}</h2>
@@ -160,7 +160,7 @@ function ReportBody({locale,data,filters,refresh,focus}:{
       const money=(label:string,amount:number|null)=>amount===null?null:<div><dt>{label}</dt><dd><bdi dir="ltr">{financeAmount(amount,value.currency,locale)}</bdi></dd></div>;
       return <div className={css.summaryGroup} key={value.currency}>
         <h2><bdi>{value.currency}</bdi></h2>
-        <div className={css.metrics}>{([[text.collectible,value.collectibleMinor],[text.applied,value.appliedMinor],[text.outstanding,value.outstandingMinor],[text.late,value.overdueMinor]] as const).map(([label,amount])=><div key={label}><small>{label}</small><strong><bdi>{financeAmount(amount,value.currency,locale)}</bdi></strong></div>)}</div>
+        <div className={`${css.metrics} confirmed-number`}>{([[text.collectible,value.collectibleMinor],[text.applied,value.appliedMinor],[text.outstanding,value.outstandingMinor],[text.late,value.overdueMinor]] as const).map(([label,amount])=><div key={label}><small>{label}</small><strong><bdi>{financeAmount(amount,value.currency,locale)}</bdi></strong></div>)}</div>
         <div className={css.panel}><small>{locale==="ar"?"نسبة تحصيل الفواتير":"Zahlungsquote"}</small><strong>{value.collectibleMinor>0?Math.round(value.appliedMinor/value.collectibleMinor*100):0}%</strong><progress max={100} value={value.collectibleMinor>0?Math.min(100,value.appliedMinor/value.collectibleMinor*100):0}/></div>
         <details className={css.disclosure}><summary>{locale==="ar"?"تفاصيل الحساب":"Weitere Kennzahlen"}</summary><dl className={css.valueRows}>
           <div><dt>{text.invoiceCount}</dt><dd>{value.invoiceCount}</dd></div>
