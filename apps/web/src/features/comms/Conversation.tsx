@@ -1,5 +1,6 @@
 "use client";
 
+import {NativeAnchoredMenu,NativeOverlay} from "../../ui/NativeOverlays";
 import { Fragment,useEffect,useRef,useState,type FormEvent,type PointerEvent,type ReactNode } from "react";
 import {
   chatMessage,deliveryAckReceipt,messageReaction,postMessageInput,reactionEmoji,threadReaderState,
@@ -49,12 +50,13 @@ export function Conversation({locale,thread,changed,toolbar,context}:{locale:Loc
   const consumedMediaTransfer=useRef(false);
   useEffect(()=>{if(!consumedMediaTransfer.current&&restored?.openMedia){consumedMediaTransfer.current=true;const current=chatDrafts.read(actor,thread.id);if(current?.openMedia)chatDrafts.write(actor,thread.id,{...current,openMedia:false});}},[restored,actor,thread.id]);
   const [term,setTerm]=useState(""),[query,setQuery]=useState("");
-  const optionsSheet=useRef<HTMLDialogElement>(null);
+  const [optionsOpen,setOptionsOpen]=useState(false);
   const optionsTrigger=useRef<HTMLButtonElement>(null);
   const optionsLabel=locale==="ar"?"خيارات المحادثة":"Chat-Optionen";
   const messageArea=useRef<HTMLDivElement>(null);
   const followTail=useRef(true);
   const [away,setAway]=useState(false);
+  const [activeMenu,setActiveMenu]=useState<string>();
   function jumpToLatest(){const area=messageArea.current;if(!area)return;followTail.current=true;area.scrollTop=area.scrollHeight;setAway(false);}
   useEffect(()=>{
     const area=messageArea.current;if(!area)return;
@@ -112,7 +114,7 @@ export function Conversation({locale,thread,changed,toolbar,context}:{locale:Loc
   async function send(payload:Proposed){
     if(sending.current||lost||!thread.canReply)return;
     sending.current=true;
-    messageArea.current?.querySelectorAll<HTMLDetailsElement>(".comms-message-actions[open]").forEach((details)=>{details.open=false;});
+    setActiveMenu(undefined);
     followTail.current=true;
     setAttempt({payload,pending:true,failed:false});
     chatDrafts.write(actor,thread.id,{body,quote,requestId:payload.clientMessageId,retry:payload.attachmentIds?.length?undefined:payload});
@@ -171,32 +173,32 @@ export function Conversation({locale,thread,changed,toolbar,context}:{locale:Loc
   }
   const header=<header className="comms-thread-toolbar">{toolbar}
     {!lost&&<button ref={optionsTrigger} type="button" className="comms-icon-button comms-thread-options-trigger" aria-label={optionsLabel} aria-haspopup="dialog"
-      onClick={()=>optionsSheet.current?.showModal()}><Icon name="more"/></button>}
+      aria-expanded={optionsOpen} onClick={()=>setOptionsOpen(true)}><Icon name="more"/></button>}
   </header>;
   if(lost)return <>{header}<AsyncSurface locale={locale} state={{kind:"forbidden"}}/></>;
   return <>{header}{context}<section className="comms-conversation auth-form" aria-label={text.search}>
-    <dialog ref={optionsSheet} className="scope-sheet comms-chat-options" aria-label={optionsLabel} onClose={()=>optionsTrigger.current?.focus()}>
-    <div className="sheet-header"><h2>{optionsLabel}</h2><form method="dialog"><button className="plain-button">{locale==="ar"?"إغلاق":"Schließen"}</button></form></div>
+    <NativeOverlay open={optionsOpen} trigger={optionsTrigger} className="scope-sheet comms-chat-options" aria-label={optionsLabel} onDismiss={()=>setOptionsOpen(false)}>
+    <div className="sheet-header"><h2>{optionsLabel}</h2><button type="button" className="plain-button" onClick={()=>setOptionsOpen(false)}>{locale==="ar"?"إغلاق":"Schließen"}</button></div>
     <div className="header-actions">
       <button type="button" className="plain-button" onClick={changed}><Icon name="retry"/>{locale==="ar"?"تحديث":"Aktualisieren"}</button>
       <button type="button" className="plain-button" disabled={preferenceBusy} aria-pressed={pinned} onClick={()=>void changePreference("pinned",!pinned)}><Icon name="pin"/>{pinned?(locale==="ar"?"إلغاء التثبيت":"Nicht mehr anheften"):(locale==="ar"?"تثبيت المحادثة":"Chat anheften")}</button>
       <button type="button" className="plain-button" disabled={preferenceBusy} aria-pressed={muted} onClick={()=>void changePreference("muted",!muted)}><Icon name="mute"/>{muted?(locale==="ar"?"إلغاء الكتم":"Stummschaltung aufheben"):(locale==="ar"?"كتم المحادثة":"Chat stummschalten")}</button>
       <button type="button" className="plain-button" disabled={preferenceBusy} onClick={()=>void archive()}>{archived?text.restore:text.archive}</button>
       <SharedChatMedia locale={locale} thread={thread.id} denied={deny}/>
-      <SchoolLink className="plain-button comms-profile-menu-action" href={`/${locale}/account/profile?returnTo=${encodeURIComponent(returnTo)}`} onClick={()=>optionsSheet.current?.close()}>{locale==="ar"?"الملف الشخصي":"Profil"}</SchoolLink>
+      <SchoolLink className="plain-button comms-profile-menu-action" href={`/${locale}/account/profile?returnTo=${encodeURIComponent(returnTo)}`} onClick={()=>setOptionsOpen(false)}>{locale==="ar"?"الملف الشخصي":"Profil"}</SchoolLink>
       {archived&&<p>{text.archived}</p>}{notice&&<p role="alert">{notice}</p>}
     </div>
-    <form className="auth-form" onSubmit={(event)=>{event.preventDefault();setTerm(query.trim());optionsSheet.current?.close();}}>
+    <form className="auth-form" onSubmit={(event)=>{event.preventDefault();setTerm(query.trim());setOptionsOpen(false);}}>
       <label>{text.search}<input type="search" maxLength={120} value={query} onChange={(event)=>setQuery(event.target.value)}/></label>
       <div className="header-actions">
         <button type="submit" className="plain-button">{text.find}</button>
-        {term&&<button type="button" className="plain-button" onClick={()=>{setTerm("");setQuery("");optionsSheet.current?.close();}}>{text.clear}</button>}
+        {term&&<button type="button" className="plain-button" onClick={()=>{setTerm("");setQuery("");setOptionsOpen(false);}}>{text.clear}</button>}
       </div>
     </form>
-    </dialog>
+    </NativeOverlay>
     <div className="comms-message-area" ref={messageArea}>
     <Timeline key={actor.accountId+":"+actor.sessionId+":"+persona+":"+thread.id+":"+term} locale={locale} thread={thread} term={term} ack={ack} reply={(message)=>{if(!sending.current){editDraft(body,message);setAttempt(undefined);inputRef.current?.focus();}}} deny={deny}
-      recognize={recognize} updateArchive={setArchived} pauseFollow={()=>{followTail.current=false;}}/>
+      recognize={recognize} updateArchive={setArchived} activeMenu={activeMenu} setActiveMenu={setActiveMenu} pauseFollow={()=>{followTail.current=false;}}/>
     {attempt&&<div className="comms-message comms-pending" data-own="true" role={attempt.failed?"alert":"status"}>
       <p dir="auto">{attempt.payload.body}</p>
       <small>{attempt.pending?text.sending:text.failed}</small>
@@ -223,8 +225,8 @@ export function Conversation({locale,thread,changed,toolbar,context}:{locale:Loc
   </section></>;
 }
 
-function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pauseFollow}:{locale:Locale;thread:ThreadSummary;term:string;ack?:ChatMessage;
-  reply:(value:ChatMessage)=>void;deny:()=>void;recognize:(rows:ChatMessage[])=>void;updateArchive:(archived:boolean)=>void;pauseFollow:()=>void}){
+function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pauseFollow,activeMenu,setActiveMenu}:{locale:Locale;thread:ThreadSummary;term:string;ack?:ChatMessage;
+  reply:(value:ChatMessage)=>void;deny:()=>void;recognize:(rows:ChatMessage[])=>void;updateArchive:(archived:boolean)=>void;pauseFollow:()=>void;activeMenu?:string;setActiveMenu:(id?:string)=>void}){
   const text=copy[locale],{persona}=useAccountScope(),headers={"X-School-Persona":persona};
   const [rows,setRows]=useState<ChatMessage[]>(),[cursor,setCursor]=useState<string>();
   const [failure,setFailure]=useState(""),[initialAttempt,setInitialAttempt]=useState(0),[highlight,setHighlight]=useState<string>();
@@ -258,13 +260,12 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
     if(press.current){window.clearTimeout(press.current.timer);press.current=null;}
   }
   useEffect(()=>()=>cancelPress(),[]);
-  function beginPress(event:PointerEvent<HTMLParagraphElement>){
+  function beginPress(event:PointerEvent<HTMLParagraphElement>,id:string){
     if(!event.isPrimary||event.button!==0||(event.pointerType!=="touch"&&event.pointerType!=="pen"))return;
     cancelPress();
     swipe.current={pointerId:event.pointerId,x:event.clientX,y:event.clientY};
-    const actions=event.currentTarget.closest(".comms-message")?.querySelector<HTMLDetailsElement>(".comms-message-actions");
-    if(!actions)return;
-    const timer=window.setTimeout(()=>{swipe.current=null;if(actions.isConnected){pauseFollow();actions.open=true;}},500);
+    const origin=event.currentTarget;
+    const timer=window.setTimeout(()=>{swipe.current=null;if(origin.isConnected){pauseFollow();setActiveMenu(id);}},500);
     press.current={pointerId:event.pointerId,x:event.clientX,y:event.clientY,timer};
   }
   function movePress(event:PointerEvent<HTMLParagraphElement>){
@@ -406,11 +407,10 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
       }}><bdi>{message.reply.authorName??text.school}</bdi>{message.reply.preview&&<> · <bdi>{message.reply.preview}</bdi></>}</button>}
       {message.broadcastTitle&&<strong dir="auto">{message.broadcastTitle}</strong>}
       {message.body&&<p dir="auto" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}
-        onPointerDown={beginPress} onPointerMove={movePress} onPointerUp={event=>{const origin=swipe.current;swipe.current=null;cancelPress();if(origin?.pointerId===event.pointerId&&thread.canReply&&message.replyable){const dx=event.clientX-origin.x,dy=event.clientY-origin.y;if(Math.abs(dx)>=64&&Math.abs(dx)>Math.abs(dy)*1.5)reply(message);}}} onPointerCancel={()=>{swipe.current=null;cancelPress();}} onPointerLeave={()=>{swipe.current=null;cancelPress();}}
+        onPointerDown={event=>beginPress(event,message.id)} onPointerMove={movePress} onPointerUp={event=>{const origin=swipe.current;swipe.current=null;cancelPress();if(origin?.pointerId===event.pointerId&&thread.canReply&&message.replyable){const dx=event.clientX-origin.x,dy=event.clientY-origin.y;if(Math.abs(dx)>=64&&Math.abs(dx)>Math.abs(dy)*1.5)reply(message);}}} onPointerCancel={()=>{swipe.current=null;cancelPress();}} onPointerLeave={()=>{swipe.current=null;cancelPress();}}
         onContextMenu={(event)=>{
           event.preventDefault();cancelPress();swipe.current=null;
-          const actions=event.currentTarget.closest(".comms-message")?.querySelector<HTMLDetailsElement>(".comms-message-actions");
-          if(actions){pauseFollow();actions.open=true;}
+          pauseFollow();setActiveMenu(message.id);
         }}>{message.body}</p>}
       {message.broadcastId&&<small className="comms-broadcast-marker">{locale==="ar"?"رسالة جماعية":"Broadcast"}</small>}
       {message.attachments.map((file)=><PrivateChatMedia key={file.id} locale={locale} kind={file.kind} durationMs={file.durationMs}
@@ -421,8 +421,11 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
           onClick={()=>void react(message,entry.emoji)}>{entry.emoji} {entry.count}</button>)}
       </div>}
       <div className="comms-message-footer">
-      <details className="comms-message-actions" onToggle={(event)=>{const details=event.currentTarget;if(event.target!==details||!details.open)return;pauseFollow();requestAnimationFrame(()=>{if(details.isConnected&&details.open)details.scrollIntoView({block:"nearest",inline:"nearest"});});}}><summary onClick={pauseFollow} aria-label={[locale==="ar"?"إجراءات الرسالة":"Nachrichtenoptionen",stamp,status].filter(Boolean).join(" · ")}><small className="comms-message-time"><bdi>{stamp}</bdi>{status&&<svg aria-label={status} role="img" width="18" height="14" viewBox="0 0 18 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{verticalAlign:"middle",marginInlineStart:4}}><path d="M1 7l4 4 8-8"/>{delivered&&<path d="M7 9l2 2 8-8"/>}</svg>}</small></summary>
-      <div className="header-actions">
+      <MessageMenu open={activeMenu===message.id}
+        show={visible=>{if(visible)pauseFollow();setActiveMenu(visible?message.id:undefined);}}
+        label={[locale==="ar"?"إجراءات الرسالة":"Nachrichtenoptionen",stamp,status].filter(Boolean).join(" · ")}
+        caption={<small className="comms-message-time"><bdi>{stamp}</bdi>{status&&<svg aria-label={status} role="img" width="18" height="14" viewBox="0 0 18 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{verticalAlign:"middle",marginInlineStart:4}}><path d="M1 7l4 4 8-8"/>{delivered&&<path d="M7 9l2 2 8-8"/>}</svg>}</small>}>
+      <div className="native-menu-actions">
         {thread.canReply&&message.replyable&&<button type="button" className="plain-button" onClick={()=>reply(message)}>{text.reply}</button>}
         {message.body&&<button type="button" className="plain-button" onClick={()=>void copyBody(message)}>{locale==="ar"?"نسخ النص":"Text kopieren"}</button>}
         {clipboardNotice?.id===message.id&&<small role="status">{clipboardNotice.ok?(locale==="ar"?"تم النسخ":"Kopiert"):(locale==="ar"?"تعذّر نسخ النص":"Text konnte nicht kopiert werden")}</small>}
@@ -434,7 +437,18 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
           disabled={pending} aria-label={`${text.reactions} ${emoji}`} aria-pressed={message.reactions.some((entry)=>entry.emoji===emoji&&entry.mine)}
           onClick={()=>void react(message,emoji)}>{emoji}</button>)}</div>
       </details>}
-      </details></div>
+      </MessageMenu></div>
     </li></Fragment>})}</ol>
   </>;
+}
+
+function MessageMenu({ open, show, label, caption, children }: {
+  open: boolean; show: (value:boolean) => void; label: string; caption: ReactNode; children:ReactNode;
+}) {
+  const anchor=useRef<HTMLElement>(null);
+  return <details className="comms-message-actions" data-anchored-actions open={open}>
+    <summary ref={anchor} className="comms-message-menu-trigger" aria-label={label}
+      aria-expanded={open} onClick={event=>{event.preventDefault();show(!open);}}>{caption}</summary>
+    <NativeAnchoredMenu opener={anchor} open={open} onDismiss={()=>show(false)} label={label}>{children}</NativeAnchoredMenu>
+  </details>;
 }

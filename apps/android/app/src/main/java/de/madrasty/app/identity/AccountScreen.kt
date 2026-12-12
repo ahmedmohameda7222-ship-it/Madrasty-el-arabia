@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import de.madrasty.app.ui.PolishConfirmation
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -146,12 +146,13 @@ internal fun SignOutRows(model:IdentityViewModel) {
         val prompt=stringResource(R.string.sign_out_confirm)
         val confirmLabel=stringResource(R.string.confirm)
         val cancelLabel=stringResource(R.string.cancel)
-        AlertDialog(
-            onDismissRequest={revoke=null},
-            text={Text(prompt)},
-            confirmButton={TextButton(modifier=Modifier.testTag("settings-sign-out-confirm"),onClick={revoke=null;model.signOut(all)}){Text(confirmLabel)}},
-            dismissButton={TextButton(modifier=Modifier.testTag("settings-sign-out-cancel"),onClick={revoke=null}){Text(cancelLabel)}},
-        )
+        PolishConfirmation(prompt,confirmLabel,cancelLabel,
+            onDismiss={revoke=null},
+            onConfirm={revoke=null;model.signOut(all)},
+            enabled=!model.pending,
+            confirmModifier=Modifier.testTag("settings-sign-out-confirm"),
+            cancelModifier=Modifier.testTag("settings-sign-out-cancel"))
+
     }
 }
 

@@ -696,7 +696,7 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .comms-publications .notice article,.comms-broadcast-screen .notice article{overflow-wrap:anywhere;min-inline-size:0}
 
 /* Keep message actions and report fields readable, including in a narrow dark thread. */
-.comms-message:has(.comms-message-actions[open]){inline-size:min(100%,24rem);max-inline-size:100%}
+.comms-message:has(.comms-message-actions[open]:not([data-anchored-actions])){inline-size:min(100%,24rem);max-inline-size:100%}
 .comms-message-actions[open]>.header-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;align-items:stretch}
 .comms-message-actions[open]>.header-actions>.plain-button{inline-size:100%;white-space:normal;overflow-wrap:normal;word-break:normal;text-align:center}
 .comms-message-actions[open]>.header-actions>form,.comms-report-form label{min-inline-size:0;max-inline-size:100%}
@@ -1070,3 +1070,16 @@ select.native-scope-select,
 .native-overlay::backdrop { background:rgb(5 20 26 / 48%); }
 .native-overlay .sheet-header button { min-block-size:44px; }
 .school-shell[data-platform="android"] .native-overlay .sheet-header button { min-block-size:48px; }
+
+.native-anchored-menu {
+  position:fixed; z-index:40; inset:auto; margin:0; box-sizing:border-box; visibility:hidden;
+  overflow:auto; overscroll-behavior:contain; background:var(--card); color:var(--ink);
+  border:1px solid var(--rule); border-radius:14px; padding:8px; box-shadow:0 6px 24px rgb(0 0 0 / 18%);
+}
+.native-anchored-menu .native-menu-actions { display:grid; gap:4px; }
+.native-anchored-menu .native-menu-actions > button {inline-size:100%; min-block-size:44px; overflow-wrap:anywhere; white-space:normal;}
+.school-shell[data-platform="android"] .native-anchored-menu .native-menu-actions > button {min-block-size:48px;}
+.comms-message-footer .comms-message-menu-trigger {
+  min-inline-size:44px; min-block-size:44px; border:0; background:transparent; color:inherit; border-radius:6px; cursor:pointer;
+}
+.comms-message-menu-trigger:focus-visible {outline:2px solid currentColor;outline-offset:2px;}

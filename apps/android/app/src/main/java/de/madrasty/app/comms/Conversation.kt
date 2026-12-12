@@ -39,7 +39,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.Button
-import androidx.compose.material3.AlertDialog
+import de.madrasty.app.ui.PolishModalSheet
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ButtonDefaults
@@ -616,9 +616,12 @@ private fun SharedChatMediaDialog(model:IdentityViewModel,thread:String,close:()
         catch(error:HttpFailure){rows=null;if(error.denied)denied()else failed=true}
         catch(_:Exception){rows=null;failed=true}
     }
-    AlertDialog(onDismissRequest=close,title={Text(stringResource(R.string.chat_shared_media))},
-        text={
-            Column(Modifier.fillMaxWidth().heightIn(max=420.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+    PolishModalSheet(onDismiss=close) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween,Alignment.CenterVertically){
+                Text(stringResource(R.string.chat_shared_media),Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
+                TextButton(onClick=close,modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.close))}
+            }
                 val current=rows
                 if(failed){
                     Text(stringResource(R.string.generic_error))
@@ -646,6 +649,6 @@ private fun SharedChatMediaDialog(model:IdentityViewModel,thread:String,close:()
                         }catch(error:HttpFailure){if(error.denied)denied();throw error}
                     }
                 }
-            }
-        },confirmButton={TextButton(onClick=close){Text(stringResource(R.string.close))}})
+        }
+    }
 }

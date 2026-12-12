@@ -81,3 +81,55 @@ export function useAnchoredOverlay({ open, container, opener, onDismiss }: {
     };
   }, [open, container, opener]);
 }
+
+export function NativeAnchoredMenu({ open, opener, onDismiss, label, children }: {
+  open: boolean; opener: RefObject<HTMLElement | null>; onDismiss: () => void; label: string;
+  children: import("react").ReactNode;
+}) {
+  const panel = useRef<HTMLDivElement>(null);
+  useAnchoredOverlay({ open, container: panel, opener, onDismiss });
+  useLayoutEffect(() => {
+    const menu = panel.current;
+    const origin = opener.current;
+    if (!open || !menu || !origin) return;
+    if (typeof menu.showPopover === "function") {
+      menu.setAttribute("popover", "manual");
+      menu.showPopover();
+    }
+    const viewport = window.visualViewport;
+    function place() {
+      if (!menu || !origin) return;
+      const bounds = origin.getBoundingClientRect();
+      const left = (viewport?.offsetLeft ?? 0) + 10;
+      const top = (viewport?.offsetTop ?? 0) + 10;
+      const right = left + (viewport?.width ?? window.innerWidth) - 20;
+      const bottom = top + (viewport?.height ?? window.innerHeight) - 20;
+      const width = Math.min(280, Math.max(0, right - left));
+      const rtl = getComputedStyle(origin).direction === "rtl";
+      menu.style.width = width + "px";
+      const availableBelow = Math.max(0, bottom - bounds.bottom - 6);
+      const availableAbove = Math.max(0, bounds.top - top - 6);
+      const below = menu.scrollHeight <= availableBelow || availableBelow >= availableAbove;
+      menu.style.maxHeight = (below ? availableBelow : availableAbove) + "px";
+      menu.style.left = Math.max(left, Math.min(rtl ? bounds.left : bounds.right - width, right - width)) + "px";
+      menu.style.top = (below ? Math.max(top, bounds.bottom + 6) : Math.max(top, bounds.top - menu.offsetHeight - 6)) + "px";
+      menu.style.visibility = "visible";
+    }
+    place();
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(place) : null;
+    observer?.observe(menu);
+    viewport?.addEventListener("resize", place);
+    viewport?.addEventListener("scroll", place);
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      observer?.disconnect();
+      viewport?.removeEventListener("resize", place);
+      viewport?.removeEventListener("scroll", place);
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+      if (typeof menu.hidePopover === "function" && menu.matches(":popover-open")) menu.hidePopover();
+    };
+  }, [open, opener]);
+  return open ? <div ref={panel} className="native-anchored-menu" role="group" aria-label={label}>{children}</div> : null;
+}

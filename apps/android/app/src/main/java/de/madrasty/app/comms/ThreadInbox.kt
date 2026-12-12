@@ -10,7 +10,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.AlertDialog
+import de.madrasty.app.ui.PolishModalSheet
+import de.madrasty.app.ui.SchoolIconButton
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -168,12 +170,14 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Modifier=Modifier,actions:((JSONObject,String,Boolean)->Unit)?=null,open:(String)->Unit){
+    var actionThread by remember{mutableStateOf<String?>(null)}
     LazyColumn(modifier.fillMaxWidth(),state=state,contentPadding=PaddingValues(bottom=84.dp)){
         items(threads.distinctBy{it.getString("id")},key={it.getString("id")}){thread->
-            var menu by remember{mutableStateOf(false)}
-            val swipe=if(actions==null)Modifier else Modifier.pointerInput(thread.getString("id")){var distance=0f;detectHorizontalDragGestures(onDragStart={distance=0f},onDragEnd={if(kotlin.math.abs(distance)>64.dp.toPx())menu=true},onHorizontalDrag={change,amount->change.consume();distance+=amount})}
+            val threadId=thread.getString("id")
+            val menu=actionThread==threadId
+            val swipe=if(actions==null)Modifier else Modifier.pointerInput(thread.getString("id")){var distance=0f;detectHorizontalDragGestures(onDragStart={distance=0f},onDragEnd={if(kotlin.math.abs(distance)>64.dp.toPx())actionThread=threadId},onHorizontalDrag={change,amount->change.consume();distance+=amount})}
             val actionLabel=stringResource(R.string.chat_actions)
-            ListItem(modifier=Modifier.fillMaxWidth().heightIn(min=80.dp).then(swipe).combinedClickable(onClick={open(thread.getString("id"))},onLongClickLabel=actionLabel,onLongClick=if(actions==null)null else {{menu=true}}),
+            ListItem(modifier=Modifier.fillMaxWidth().heightIn(min=80.dp).then(swipe).combinedClickable(onClick={open(thread.getString("id"))},onLongClickLabel=actionLabel,onLongClick=if(actions==null)null else {{actionThread=threadId}}),
                 headlineContent={Text(threadTitle(thread),maxLines=2,overflow=TextOverflow.Ellipsis)},
                 supportingContent={thread.string("latestPreview")?.let{Text(isolate(it),maxLines=2,overflow=TextOverflow.Ellipsis)}},
                 leadingContent={ThreadAvatar(thread)},
@@ -197,9 +201,12 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
                             Badge(Modifier.clearAndSetSemantics{contentDescription=label}){Text(if(unread>99)"99+" else unread.toString())}
                         }
                         if(actions!=null)Box{
-                            DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
+                            SchoolIconButton(onClick={actionThread=if(menu)null else threadId}){
+                                Text("⋯",Modifier.semantics{contentDescription=actionLabel},style=MaterialTheme.typography.titleLarge)
+                            }
+                            DropdownMenu(expanded=menu,onDismissRequest={actionThread=null},modifier=Modifier.widthIn(min=180.dp,max=320.dp)){
                                 for((field,label) in listOf("pinned" to (if(thread.optBoolean("pinned"))R.string.chat_unpin else R.string.chat_pin),"muted" to (if(thread.optBoolean("muted"))R.string.chat_unmute else R.string.chat_mute),"archived" to (if(thread.optBoolean("archived"))R.string.chat_restore else R.string.chat_archive))){
-                                    DropdownMenuItem(text={Text(stringResource(label))},onClick={menu=false;actions(thread,field,!thread.optBoolean(field))})
+                                    DropdownMenuItem(modifier=Modifier.heightIn(min=48.dp),text={Text(stringResource(label))},onClick={actionThread=null;actions(thread,field,!thread.optBoolean(field))})
                                 }
                             }
                         }
@@ -232,7 +239,8 @@ internal fun ThreadScreen(model:IdentityViewModel,id:String,drafts:NativeChatDra
                 ThreadBack(close)
                 ThreadAvatar(value)
                 TextButton(onClick={showContact=true},modifier=Modifier.weight(1f)){Column{Text(threadTitle(value),style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=TextOverflow.Ellipsis);Text(value.optJSONObject("contact")?.string(if(androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language=="de")"titleDe" else "titleAr")?:stringResource(R.string.chat_contact_view),style=MaterialTheme.typography.labelSmall)}}
-                IconButton(onClick={optionsOpen=!optionsOpen}){Text("⋯",style=MaterialTheme.typography.titleLarge)}
+                val optionsLabel=stringResource(R.string.chat_actions)
+                SchoolIconButton(onClick={optionsOpen=!optionsOpen}){Text("⋯",Modifier.semantics{contentDescription=optionsLabel},style=MaterialTheme.typography.titleLarge)}
             }
             value.string("inbox")?.let{officeTitles[it]}?.let{
                 if(value.string("contactName")!=null)Text(stringResource(it))
@@ -248,7 +256,12 @@ internal fun ThreadScreen(model:IdentityViewModel,id:String,drafts:NativeChatDra
 private fun ContactProfileDialog(thread:JSONObject,staff:Boolean,open:(ReportTarget)->Unit,close:()->Unit){
     val contact=thread.optJSONObject("contact")
     val german=androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language=="de"
-    AlertDialog(onDismissRequest=close,title={Text(stringResource(R.string.chat_contact_information))},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+    PolishModalSheet(onDismiss=close) {
+      Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween,Alignment.CenterVertically){
+            Text(stringResource(R.string.chat_contact_information),Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
+            TextButton(onClick=close,modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.close))}
+        }
         ThreadAvatar(thread)
         Text(threadTitle(thread),style=MaterialTheme.typography.titleLarge)
         if(contact==null)Text(stringResource(R.string.chat_contact_unavailable)) else {
@@ -276,7 +289,8 @@ private fun ContactProfileDialog(thread:JSONObject,staff:Boolean,open:(ReportTar
                 for(i in 0 until families.length()){val family=families.getJSONObject(i);TextButton(onClick={close();open(ReportTarget("family",family.getString("id"),null))}){Text(isolate(family.getString("displayName")))}}
             }
         }
-    }},confirmButton={TextButton(onClick=close){Text(stringResource(R.string.close))}})
+      }
+    }
 }
 
 @Composable

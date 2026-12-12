@@ -721,7 +721,7 @@
   .school-shell[data-view="thread"] .comms-timeline{gap:5px}
   .school-shell[data-view="thread"] .comms-day-divider{border-radius:9px;font-size:12px}
   .school-shell[data-view="thread"] .comms-message-time{font-size:12px}
-  .school-shell[data-view="thread"] .comms-message:has(.comms-message-actions[open]){inline-size:min(100%,24rem);max-inline-size:100%}
+  .school-shell[data-view="thread"] .comms-message:has(.comms-message-actions[open]:not([data-anchored-actions])){inline-size:min(100%,24rem);max-inline-size:100%}
   .school-shell[data-view="thread"] .comms-composer{background:var(--chat-canvas);padding:6px 12px max(10px,env(safe-area-inset-bottom))}
   .school-shell[data-view="thread"] .comms-attachment-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:22px 10px 34px}
   .school-shell[data-view="thread"] .comms-attachment-options button{flex-direction:column;justify-content:center;text-align:center;border:0;gap:9px}
@@ -852,3 +852,6 @@
   }
   .school-shell[data-platform="ios"] .school-header-context:has(.shell-context-title) > .more-back-link { flex:0 1 auto; max-inline-size:50%; }
 }
+
+/* Anchored actions use the trigger's point without altering the bubble footprint. */
+.school-shell .comms-message-footer > .comms-message-actions[data-anchored-actions][open] {flex:0 1 auto;}
