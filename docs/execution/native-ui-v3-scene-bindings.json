@@ -8727,5 +8727,3596 @@
     }
   ],
   "android_workspace_source_binding_inspection_sha": "0eaeb8936e5a355f8b3702eb93ad76c66463eaa1",
-  "android_workspace_source_binding_scope": "43/43 frozen workspace declarations inspected; actual SchoolRights and SchoolWorkspaceContent dispatch, not full runtime census. Guardian non-credential/security non-thread pages use persistent bottom scaffold; early Thread path owns split/single content; forbidden branch returns before scaffold. Other personas body-only. Existing root ownership and navigation stack retained."
+  "android_workspace_source_binding_scope": "43/43 frozen workspace declarations inspected; actual SchoolRights and SchoolWorkspaceContent dispatch, not full runtime census. Guardian non-credential/security non-thread pages use persistent bottom scaffold; early Thread path owns split/single content; forbidden branch returns before scaffold. Other personas body-only. Existing root ownership and navigation stack retained.",
+  "nested_source_bindings": [
+    {
+      "seed_id": "W-NEST-family-group",
+      "source_ids": [
+        "WF-067"
+      ],
+      "caller_and_handler": "Families -> FamilyGroupList.openGroup -> FamilyGroupProfile",
+      "render_predicate": "Valid family query with no person target. Wait for group read before rendering members. Preserve group id on member return.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "W-NEST-family-record",
+      "source_ids": [
+        "WF-066"
+      ],
+      "caller_and_handler": "RecordPicker.select -> openPerson -> RecordEditor",
+      "render_predicate": "Student or guardian target from directoryDestination. Key includes mode, target and forStudent. Back must preserve search and discard obsolete reads.",
+      "fixture_id": "F-W-G2-01",
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "W-NEST-family-profile-edit",
+      "source_ids": [
+        "WF-066"
+      ],
+      "caller_and_handler": "RecordEditor -> ProfileForm",
+      "render_predicate": "New target or successful person read. Existing form keyed on revision. Save returns id and retries current record.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "W-NEST-family-relationships",
+      "source_ids": [
+        "WF-066"
+      ],
+      "caller_and_handler": "RecordEditor -> Relationships",
+      "render_predicate": "Loaded record contains links. Empty links, approved link and other states differ. Only approved links expose GuardianInviteManager.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "W-NEST-new-family-wizard",
+      "source_ids": [
+        "WF-072"
+      ],
+      "caller_and_handler": "Families -> NewFamilyForm",
+      "render_predicate": "Recognized add query enters creation before group or target branch. Cancel returns to guardian list.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "W-NEST-child-detail",
+      "source_ids": [
+        "WF-066"
+      ],
+      "caller_and_handler": "Children -> ChildDetail",
+      "render_predicate": "Selected authorized child exists. Foreign selection exposes forbidden surface and picker instead. Keep child-scoped links.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "W-NEST-add-child",
+      "source_ids": [
+        "WF-072"
+      ],
+      "caller_and_handler": "RecordEditor -> AddFamilyChildForm",
+      "render_predicate": "Loaded guardian has links property and no family groups. Save against this guardian only.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "W-NEST-invite-workspace",
+      "source_ids": [
+        "WF-053",
+        "WF-052"
+      ],
+      "caller_and_handler": "SchoolPage -> InviteWorkspace / Relationships -> GuardianInviteManager",
+      "render_predicate": "batchId or invite opens workspace. Separate approved relationship branch uses actual linkedAccount and correspondenceLocale.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "W-NEST-daily-attendance-editor",
+      "source_ids": [
+        "WF-013"
+      ],
+      "caller_and_handler": "DailyAttendance -> Sheet",
+      "render_predicate": "Chosen authorized class and exact day match sheetClass and sheetDay. Remount per class and day, accept sheet only when private draft ready.",
+      "fixture_id": "F-W-G5-01",
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "W-NEST-attendance-row-details",
+      "source_ids": [
+        "WF-015"
+      ],
+      "caller_and_handler": "Sheet -> RowDetails",
+      "render_predicate": "Locked row or editable row without confirmedArrivalAt. Preserve row id and revision during change.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "W-NEST-cached-attendance",
+      "source_ids": [
+        "WF-012"
+      ],
+      "caller_and_handler": "Sheet -> CachedAttendance",
+      "render_predicate": "Read error with privateDraft.local and no lost access. Never reuse draft after access loss.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "W-NEST-chat-thread",
+      "source_ids": [
+        "WF-018"
+      ],
+      "caller_and_handler": "ThreadInbox -> Conversation",
+      "render_predicate": "Resolved thread keyed on value.id. Preserve thread toolbar and reload after change.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "W-NEST-chat-context-menu",
+      "source_ids": [
+        "WF-018",
+        "WF-026"
+      ],
+      "caller_and_handler": "Conversation.Timeline -> message actions / ThreadInbox.ThreadRow",
+      "render_predicate": "Body context menu cancels press and swipe, opens existing nearest actions details only when present. Row touch actions are separate.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "W-NEST-chat-media",
+      "source_ids": [
+        "WF-024",
+        "WF-020"
+      ],
+      "caller_and_handler": "Conversation -> SharedChatMedia / Timeline -> PrivateChatMedia",
+      "render_predicate": "Use current thread and authorized attachment id only. Denied handler belongs to active thread, no cross-scope reuse.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "W-NEST-chat-voice-review",
+      "source_ids": [
+        "WF-020",
+        "WF-027"
+      ],
+      "caller_and_handler": "MediaComposer -> VoiceDraftPreview",
+      "render_predicate": "Paused microphone with pausedPreview or recorded audio draft. Preserve actual file and preview URL through review.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "W-NEST-chat-attachment-picker",
+      "source_ids": [
+        "WF-020"
+      ],
+      "caller_and_handler": "MediaComposer -> dialog -> pick",
+      "render_predicate": "Expanded, idle, interactive and unlocked. Dialog closes on collapse, busy or locked. Separate photo and environment camera inputs.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "W-NEST-calendar-event-detail",
+      "source_ids": [
+        "WF-023"
+      ],
+      "caller_and_handler": "SchoolPublishing -> PublishingPanel",
+      "render_predicate": "Event with selected id reads detail from scoped URL. No selection and no create enters calendar branch.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "W-NEST-calendar-event-editor",
+      "source_ids": [
+        "WF-023"
+      ],
+      "caller_and_handler": "PublishingPanel -> PublishingEditor",
+      "render_predicate": "New editor requires create, no selection and canWrite. Existing event edit uses selected entry. Preserve signed publish guard.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "W-NEST-guardian-child-picker",
+      "source_ids": [
+        "WF-070"
+      ],
+      "caller_and_handler": "ChildDetail -> GuardianChildMenu",
+      "render_predicate": "Exactly one choice with selected child is static. Other counts use trigger and scoped onSelect.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "W-NEST-existing-person-picker",
+      "source_ids": [
+        "WF-069"
+      ],
+      "caller_and_handler": "NewFamilyForm / FamilyGroupProfile -> ExistingPersonPicker",
+      "render_predicate": "Match guardian picker key to adult row or existing mode in family group. Exclude current members.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "W-NEST-scope-sheet",
+      "source_ids": [
+        "WU-013",
+        "WF-002"
+      ],
+      "caller_and_handler": "ScopedShell / AssessmentScope -> ScopeSheet",
+      "render_predicate": "Distinguish role dialog when not directRole from choices sheet with selectedId and select callback.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "W-NEST-finance-transfer-detail",
+      "source_ids": [
+        "WF-046"
+      ],
+      "caller_and_handler": "InvoiceDetails -> TransferDetails",
+      "render_predicate": "Payment instructions require staff or positive noncancelled balance in shared detail. Staff issue snapshot separate. Guardian invoice group uses instructions supplied by caller.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "W-NEST-offline-attendance",
+      "source_ids": [
+        "OF-002",
+        "OF-003"
+      ],
+      "caller_and_handler": "school-sw -> attendance.html -> attendance.mjs",
+      "render_predicate": "Attendance fallback uses scoped vault. Reject changed partition, clear on session 401 or 403, keep offline retry and lock.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "W-NEST-offline-connection",
+      "source_ids": [
+        "OF-004",
+        "OF-005"
+      ],
+      "caller_and_handler": "school-sw -> connection.html -> connection.mjs",
+      "render_predicate": "Connection fallback with localized retry and back. Direct shell path replaces with offlineHome.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "A-NEST-sign-in",
+      "source_ids": [
+        "AK-067"
+      ],
+      "caller_and_handler": "IdentityScreen -> SignInScreen",
+      "render_predicate": "No school invitation and null session without passwordChanged. Password changed continuation and offline-only session are distinct branches.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "A-NEST-invitation-landing",
+      "source_ids": [
+        "AK-059"
+      ],
+      "caller_and_handler": "IdentityScreen -> InvitationLanding",
+      "render_predicate": "isSchoolInvitation callback enters language workspace and returns before ordinary session navigation. Delegate consumed callback.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "A-NEST-upgrade-gate",
+      "source_ids": [
+        "AK-069"
+      ],
+      "caller_and_handler": "ReleaseVersionGate -> content",
+      "render_predicate": "Validate version ordering, origin and hash. No release or current at suggested shows content. Below minimum blocks content. Suggested only keeps content.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "A-NEST-daily-attendance-editor",
+      "source_ids": [
+        "AK-019"
+      ],
+      "caller_and_handler": "DailySheetScreen -> ActiveSheet",
+      "render_predicate": "Nonpolished chosen class in options or known day and canOpenSheet. Forbidden purges local patches. Error with cache uses local branch.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "A-NEST-attendance-row-details",
+      "source_ids": [
+        "AK-018"
+      ],
+      "caller_and_handler": "ActiveSheet -> AttendanceRowDetails",
+      "render_predicate": "Locked or editable and not arrived, keyed by rowId. Private detail read only while open, refresh on revision.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "A-NEST-child-detail",
+      "source_ids": [
+        "AK-073"
+      ],
+      "caller_and_handler": "FamiliesScreen -> authorized selection",
+      "render_predicate": "Only records matching rememberAuthorizedGuardianChild selection enter child body. Empty list retains offline drafts action where supplied.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "A-NEST-child-picker",
+      "source_ids": [
+        "AK-082"
+      ],
+      "caller_and_handler": "FamiliesScreen / AssessmentScope -> GuardianChildPicker",
+      "render_predicate": "At most one choice with valid selection is heading only. Otherwise expand selector and choose an authorized id.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "A-NEST-scope-sheet",
+      "source_ids": [
+        "AK-084"
+      ],
+      "caller_and_handler": "PolishScopeSelector -> PolishScopeSheet",
+      "render_predicate": "Visible selector opens ModalBottomSheet. Derive selected choice by id and pass onSelect and dismiss.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "A-NEST-account-menu",
+      "source_ids": [
+        "AK-083",
+        "AK-054"
+      ],
+      "caller_and_handler": "SignInScreen -> InterfaceSettingsAction",
+      "render_predicate": "Preferences callback takes precedence. Without callback, open state shows language sheet with current language selected.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "A-NEST-chat-attachments",
+      "source_ids": [
+        "AK-027"
+      ],
+      "caller_and_handler": "MediaComposer / PrivateChatMedia -> ChatMediaPreview",
+      "render_predicate": "menuOpen shows picker sheet. Separate draft bytes and authorized file preview paths, preserve kind.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "A-NEST-calendar-event-detail",
+      "source_ids": [
+        "AK-033"
+      ],
+      "caller_and_handler": "SchoolPublicationScreen -> selected entry",
+      "render_predicate": "Selected id opens entry. Back clears selection and refreshes when initial is null and not editing.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "A-NEST-calendar-event-editor",
+      "source_ids": [
+        "AK-033"
+      ],
+      "caller_and_handler": "SchoolPublicationScreen -> PublicationEditor",
+      "render_predicate": "canEdit opens editor keyed by id. Creating requires options.canCompose. Back delegates editorExit or finishEditor.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    },
+    {
+      "seed_id": "A-NEST-finance-transfer-detail",
+      "source_ids": [
+        "AK-053"
+      ],
+      "caller_and_handler": "InvoiceDetails -> TransferDetails",
+      "render_predicate": "Use instructions supplied by authorized invoice. Distinguish current paymentInstructions and snapshot issueInstructions.",
+      "fixture_id": null,
+      "status": "SOURCE_BOUND_RUNTIME_VARIANTS_PENDING"
+    }
+  ],
+  "nested_source_binding_inspection_sha": "8b0d0e99a4c97f74a5d46be3aeefd87f732f79fd",
+  "nested_source_binding_scope": "Cross-reference frozen scene anchors for symbols and roles. 250 distinct scene seeds mapped across root, route, workspace, identity and nested source records. No runtime or per-instance case credit. Null fixture requires further binding.",
+  "consumer_source_index": {
+    "inspection_sha": "8b0d0e99a4c97f74a5d46be3aeefd87f732f79fd",
+    "scope": "Lookup by file_id in frozen consumer_region_seeds and task registry for source paths, regions, placement and case IDs. Existing six identity bindings remain separate. Kotlin PSI composables and TypeScript JSX functions at actual lines. Inbound matches use invocation names with source import or Kotlin package proximity, stylesheet imports or service worker references, not resolved call graphs. Candidates require direct confirmation, predicate, role, fixture, variant and runtime assertion before editing. No N/A or acceptance credit.",
+    "records": [
+      {
+        "file_id": "WU-001",
+        "task": "B09-I01",
+        "render_declarations": [
+          "AccountIcon@2"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-021:ScopedNotificationLink@53>AccountIcon",
+          "WF-050:AccountPreferences@32>AccountIcon",
+          "WF-055:PasswordField@5>AccountIcon",
+          "WF-056:ProfileEditor@21>AccountIcon",
+          "WF-058:SessionControls@118>AccountIcon",
+          "WU-013:SchoolHeader@32>AccountIcon"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WU-004",
+        "task": "B09-I01",
+        "render_declarations": [
+          "AsyncSurface@20",
+          "ColdLoad@52",
+          "DelayedStatus@75",
+          "Forbidden@84",
+          "Retry@94"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-001:AcademicReport@47>AsyncSurface",
+          "WF-001:ReportBody@172>AsyncSurface",
+          "WF-002:AssessmentScope@15>AsyncSurface",
+          "WF-003:Curriculum@56>AsyncSurface",
+          "WF-003:CurriculumCatalog@77>AsyncSurface",
+          "WF-008:Homework@36>AsyncSurface",
+          "WF-008:StaffHomework@57>AsyncSurface",
+          "WF-009:TeachingActivity@38>AsyncSurface",
+          "WF-009:StaffWork@57>AsyncSurface",
+          "WF-010:AcademicReadError@73>AsyncSurface",
+          "WF-010:AcademicPageItems@77>AsyncSurface",
+          "WF-011:AttendanceHistory@78>AsyncSurface",
+          "WF-011:HistoryRows@176>AsyncSurface",
+          "WF-013:DailyAttendance@54>AsyncSurface",
+          "WF-013:Pending@134>AsyncSurface",
+          "WF-018:Conversation@44>AsyncSurface",
+          "WF-018:Timeline@211>AsyncSurface",
+          "WF-021:ScopedNotificationCenter@105>AsyncSurface",
+          "WF-021:NoticeDetail@184>AsyncSurface",
+          "WF-022:ReportQueue@68>AsyncSurface",
+          "WF-023:CalendarPublishing@83>AsyncSurface",
+          "WF-024:SharedChatMedia@12>AsyncSurface",
+          "WF-051:ContactDirectory@45>AsyncSurface",
+          "WF-061:SchoolCalendar@171>AsyncSurface",
+          "WF-064:ClassWorkspace@73>AsyncSurface",
+          "WF-066:RecordPicker@138>AsyncSurface",
+          "WF-066:RecordEditor@163>AsyncSurface",
+          "WF-066:Children@327>AsyncSurface",
+          "WF-067:FamilyGroupList@24>AsyncSurface",
+          "WF-067:FamilyGroupProfile@39>AsyncSurface",
+          "WF-073:GuardianHome@72>AsyncSurface",
+          "WF-074:StaffAssignments@63>AsyncSurface",
+          "WF-074:TeachingSummary@281>AsyncSurface",
+          "WF-077:WorkQueue@186>AsyncSurface",
+          "WF-078:Timetable@33>AsyncSurface",
+          "WF-080:TimetableRead@68>AsyncSurface"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WU-005",
+        "task": "B09-I01",
+        "render_declarations": [
+          "Icon@44"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-004:SecurityPage@11>Icon",
+          "WR-013:SchoolPage@23>Icon",
+          "WF-003:CurriculumCatalog@77>Icon",
+          "WF-004:EvaluationList@48>Icon",
+          "WF-009:ActivitiesPanel@159>Icon",
+          "WF-010:AcademicScopeValue@103>Icon",
+          "WF-011:AttendanceHistory@78>Icon",
+          "WF-011:AttendanceSummary@244>Icon",
+          "WF-016:BroadcastHub@39>Icon",
+          "WF-017:CommunicationHub@12>Icon",
+          "WF-017:CommunicationFeed@20>Icon",
+          "WF-018:Conversation@44>Icon",
+          "WF-020:MediaComposer@54>Icon",
+          "WF-023:PublishingPanel@108>Icon",
+          "WF-024:SharedChatMedia@12>Icon",
+          "WF-026:ThreadInbox@32>Icon",
+          "WF-026:ThreadRow@116>Icon",
+          "WF-027:VoiceDraftPreview@7>Icon",
+          "WF-039:ParentFinanceFilters@18>Icon",
+          "WF-039:option@42>Icon",
+          "WF-050:AccountPreferences@32>Icon",
+          "WF-051:ContactDirectory@45>Icon",
+          "WF-056:ProfileEditor@21>Icon",
+          "WF-066:Families@88>Icon",
+          "WF-066:RecordPicker@138>Icon",
+          "WF-066:RecordEditor@163>Icon",
+          "WF-066:ChildDetail@349>Icon",
+          "WF-067:FamilyGroupList@24>Icon",
+          "WF-067:FamilyGroupProfile@39>Icon",
+          "WF-069:ExistingPersonPicker@9>Icon",
+          "WF-072:NewFamilyForm@90>Icon",
+          "WF-073:TeacherHome@49>Icon",
+          "WF-077:SchoolUpdates@47>Icon",
+          "WF-077:AdminWork@70>Icon",
+          "WF-078:Timetable@33>Icon",
+          "WU-003:AppSettingsSheet@7>Icon",
+          "WU-004:AsyncSurface@20>Icon",
+          "WU-004:Forbidden@84>Icon",
+          "WU-006:MoreBackLink@10>Icon",
+          "WU-013:ScopedShell@75>Icon"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WU-006",
+        "task": "B09-I01",
+        "render_declarations": [
+          "MoreBackLink@10",
+          "ApplicationMoreBackLink@35"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WU-013:ScopedShell@75>MoreBackLink"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WU-007",
+        "task": "B09-I01",
+        "render_declarations": [
+          "MoreGroup@3"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-013:SchoolPage@23>MoreGroup"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WU-008",
+        "task": "B09-I01",
+        "render_declarations": [
+          "LanguageSettings@25"
+        ],
+        "other_verified_anchors": [
+          "PresentationDocument@18"
+        ],
+        "caller_candidates": [
+          "WU-003:AppSettingsSheet@7>LanguageSettings"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WU-009",
+        "task": "B09-I01",
+        "render_declarations": [
+          "PullRefreshIndicator@60",
+          "PullToRefresh@68"
+        ],
+        "other_verified_anchors": [
+          "usePullToRefresh@12"
+        ],
+        "caller_candidates": [
+          "WF-026:ThreadInbox@32>PullToRefresh",
+          "WF-050:AccountPreferences@32>PullToRefresh",
+          "WU-013:ScopedShell@75>PullRefreshIndicator"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WU-010",
+        "task": "B09-I01",
+        "render_declarations": [
+          "ConfirmedAt@17",
+          "CopyValue@22"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-029:BankEditor@47>CopyValue",
+          "WF-029:BankEditor@47>ConfirmedAt",
+          "WF-036:ReportBody@109>ConfirmedAt",
+          "WF-036:StatementLine@190>ConfirmedAt",
+          "WF-037:InvoiceDetails@25>ConfirmedAt",
+          "WF-037:GuardianInvoiceDocument@123>ConfirmedAt",
+          "WF-040:ReceiptDetails@16>ConfirmedAt",
+          "WF-045:ReviewDocument@42>ConfirmedAt",
+          "WF-046:TransferDetails@25>CopyValue",
+          "WF-049:StopFacts@66>ConfirmedAt",
+          "WU-004:AsyncSurface@20>ConfirmedAt"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WU-011",
+        "task": "B09-I01",
+        "render_declarations": [
+          "RoleHero@6"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-073:GuardianHome@72>RoleHero",
+          "WF-073:TodayLessons@98>RoleHero",
+          "WF-077:AdminWork@70>RoleHero"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WU-012",
+        "task": "B09-I01",
+        "render_declarations": [
+          "SchoolLink@6",
+          "PendingIndicator@15"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-018:Conversation@44>SchoolLink",
+          "WU-006:MoreBackLink@10>SchoolLink",
+          "WU-013:SchoolHeader@32>SchoolLink",
+          "WU-013:ScopedShell@75>SchoolLink"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WU-013",
+        "task": "B09-I01",
+        "render_declarations": [
+          "SchoolHeader@32",
+          "SchoolShell@55",
+          "ScopedShell@75",
+          "ScopeSheet@382"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-001:PreferencesPage@11>SchoolShell",
+          "WR-002:ProfilePage@11>SchoolShell",
+          "WR-003:EmailActionPage@11>SchoolHeader",
+          "WR-004:SecurityPage@11>SchoolHeader",
+          "WR-005:SignIn@12>SchoolHeader",
+          "WR-006:DirectoryPage@10>SchoolShell",
+          "WR-007:InstallSchoolApp@23>SchoolHeader",
+          "WR-008:Invite@10>SchoolHeader",
+          "WR-018:SchoolLayout@10>SchoolShell"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "CS-001",
+        "task": "B09-I01",
+        "render_declarations": [],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-009"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "CS-002",
+        "task": "B09-I01",
+        "render_declarations": [],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-009"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "CS-003",
+        "task": "B09-I01",
+        "render_declarations": [],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-009"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "CS-004",
+        "task": "B09-I01",
+        "render_declarations": [],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-009"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "CS-005",
+        "task": "B09-I01",
+        "render_declarations": [],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-009"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "CS-006",
+        "task": "B07-I03",
+        "render_declarations": [],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-033",
+          "WR-043",
+          "WF-028",
+          "WF-029",
+          "WF-030",
+          "WF-031",
+          "WF-032",
+          "WF-033",
+          "WF-034",
+          "WF-035",
+          "WF-036",
+          "WF-037",
+          "WF-038",
+          "WF-039",
+          "WF-040",
+          "WF-041",
+          "WF-042",
+          "WF-043",
+          "WF-045",
+          "WF-046",
+          "WF-047"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "CS-007",
+        "task": "B09-I01",
+        "render_declarations": [],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-059"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "CS-008",
+        "task": "B09-I01",
+        "render_declarations": [],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-060"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "CS-009",
+        "task": "B07-I01",
+        "render_declarations": [],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-061"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "CS-010",
+        "task": "B09-I01",
+        "render_declarations": [],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-062",
+          "WF-063",
+          "WF-076"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "CS-011",
+        "task": "B07-I01",
+        "render_declarations": [],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-078",
+          "WF-079"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-001",
+        "task": "B07-I02",
+        "render_declarations": [
+          "AcademicReport@47",
+          "GuardianYearReport@93",
+          "GuardianYearChoice@97",
+          "PupilSearch@113",
+          "ReportPanel@141",
+          "ReportBody@172",
+          "SourceRow@243"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-045:AcademicReportPage@8>AcademicReport"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-002",
+        "task": "B07-I02",
+        "render_declarations": [
+          "AssessmentScope@15"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-004:Evaluations@38>AssessmentScope",
+          "WF-006:Exams@33>AssessmentScope"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-003",
+        "task": "B07-I02",
+        "render_declarations": [
+          "Curriculum@56",
+          "CurriculumCatalog@77",
+          "SubjectEditor@170",
+          "LessonEditor@202",
+          "LessonBody@252",
+          "LessonDetails@261"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-028:CurriculumPage@9>Curriculum"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-004",
+        "task": "B07-I02",
+        "render_declarations": [
+          "Evaluations@38",
+          "EvaluationList@48",
+          "FieldsEditor@79",
+          "DraftForm@94",
+          "Values@134",
+          "EvaluationDetails@144",
+          "PublishReview@182"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-030:EvaluationsPage@8>Evaluations"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-005",
+        "task": "B07-I02",
+        "render_declarations": [
+          "ExamMarks@18",
+          "ExamMark@84"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-006:ExamDetails@75>ExamMarks"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-006",
+        "task": "B07-I02",
+        "render_declarations": [
+          "ExamRoomPicker@20",
+          "ParentExamGroup@25",
+          "Exams@33",
+          "ExamList@47",
+          "ExamDetails@75",
+          "ExamForm@111",
+          "ScheduleReview@147"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-032:ExamPage@8>Exams"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-007",
+        "task": "B07-I02",
+        "render_declarations": [
+          "Gradebook@34",
+          "GradeSheet@107",
+          "IndividualGrade@198"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-035:GradebookPage@8>Gradebook"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-008",
+        "task": "B07-I02",
+        "render_declarations": [
+          "Homework@36",
+          "StaffHomework@57",
+          "WorkList@81",
+          "HomeworkDetails@120",
+          "HomeworkForm@153"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-036:HomeworkPage@8>Homework"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-009",
+        "task": "B07-I02",
+        "render_declarations": [
+          "TeachingActivity@38",
+          "StaffWork@57",
+          "TeachingPanel@86",
+          "TeachingForm@107",
+          "ActivitiesPanel@159",
+          "NewActivity@194",
+          "ActivityRoster@217",
+          "ActivityMark@230"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-020:AcademicWorkPage@9>TeachingActivity"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-010",
+        "task": "B07-I02",
+        "render_declarations": [
+          "AcademicReadError@73",
+          "AcademicPageItems@77",
+          "AcademicOfferingScope@94",
+          "AcademicScopeValue@103"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-001:PupilSearch@113>AcademicPageItems",
+          "WF-002:AssessmentScope@15>AcademicOfferingScope",
+          "WF-003:CurriculumCatalog@77>AcademicPageItems",
+          "WF-003:CurriculumCatalog@77>AcademicReadError",
+          "WF-003:CurriculumCatalog@77>AcademicScopeValue",
+          "WF-003:CurriculumCatalog@77>AcademicOfferingScope",
+          "WF-004:EvaluationList@48>AcademicPageItems",
+          "WF-004:DraftForm@94>AcademicPageItems",
+          "WF-005:ExamMarks@18>AcademicPageItems",
+          "WF-006:ParentExamGroup@25>AcademicPageItems",
+          "WF-006:ExamList@47>AcademicPageItems",
+          "WF-007:Gradebook@34>AcademicScopeValue",
+          "WF-007:Gradebook@34>AcademicPageItems",
+          "WF-007:GradeSheet@107>AcademicPageItems",
+          "WF-008:StaffHomework@57>AcademicScopeValue",
+          "WF-008:WorkList@81>AcademicPageItems",
+          "WF-009:StaffWork@57>AcademicOfferingScope",
+          "WF-009:TeachingPanel@86>AcademicPageItems",
+          "WF-009:ActivitiesPanel@159>AcademicPageItems",
+          "WF-009:ActivityRoster@217>AcademicPageItems",
+          "WF-016:BroadcastHub@39>AcademicPageItems",
+          "WF-017:CommunicationFeed@20>AcademicPageItems",
+          "WF-021:ScopedNotificationCenter@105>AcademicPageItems",
+          "WF-023:CalendarPublishing@83>AcademicReadError",
+          "WF-023:PublishingPanel@108>AcademicReadError",
+          "WF-023:PublishingPanel@108>AcademicPageItems",
+          "WF-026:ThreadInbox@32>AcademicPageItems",
+          "WF-030:CashbookContents@30>AcademicPageItems",
+          "WF-031:FamilyFinance@24>AcademicPageItems",
+          "WF-032:SettingsForm@26>AcademicPageItems",
+          "WF-036:ReportBody@109>AcademicPageItems",
+          "WF-037:InvoiceDetails@25>AcademicPageItems",
+          "WF-038:InvoiceIssuer@30>AcademicPageItems",
+          "WF-039:ParentFinanceFilters@18>AcademicPageItems",
+          "WF-041:Reconciliation@13>AcademicPageItems",
+          "WF-043:StopQueue@17>AcademicPageItems",
+          "WF-044:RequestForm@19>AcademicPageItems",
+          "WF-044:RequestForm@19>AcademicScopeValue",
+          "WF-045:StopReview@19>AcademicPageItems",
+          "WF-048:InvoicePicker@41>AcademicPageItems"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-011",
+        "task": "B07-I02",
+        "render_declarations": [
+          "AttendanceDateField@48",
+          "AttendanceHistory@78",
+          "HistoryRows@176",
+          "AttendanceSummary@244",
+          "RecordHistory@266"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-014:ChildAttendancePage@8>AttendanceHistory",
+          "WR-022:StaffAttendanceHistoryPage@9>AttendanceHistory"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-012",
+        "task": "B07-I02",
+        "render_declarations": [
+          "CachedAttendance@15"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-013:Sheet@182>CachedAttendance"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-013",
+        "task": "B07-I02",
+        "render_declarations": [
+          "DailyAttendance@54",
+          "Pending@134",
+          "Sheet@182"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-013:SchoolPage@23>DailyAttendance"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-014",
+        "task": "B07-I02",
+        "render_declarations": [
+          "FamilyExcuse@22"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-015:ChildExcusePage@8>FamilyExcuse"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-015",
+        "task": "B07-I02",
+        "render_declarations": [
+          "RowDetails@20"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-013:Sheet@182>RowDetails"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-016",
+        "task": "B08-I01",
+        "render_declarations": [
+          "BroadcastHub@39",
+          "BroadcastComposer@92",
+          "BroadcastText@178"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-025:BroadcastPage@9>BroadcastHub",
+          "WF-017:CommunicationHub@12>BroadcastHub"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-017",
+        "task": "B08-I01",
+        "render_declarations": [
+          "CommunicationHub@12",
+          "CommunicationFeed@20"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-013:SchoolPage@23>CommunicationHub",
+          "WR-048:UpdatesPage@4>CommunicationFeed"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-018",
+        "task": "B08-I01",
+        "render_declarations": [
+          "Conversation@44",
+          "Timeline@211"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-026:ThreadInbox@32>Conversation"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-019",
+        "task": "B08-I01",
+        "render_declarations": [
+          "HomeUpdates@6"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-073:TeacherHome@49>HomeUpdates",
+          "WF-073:GuardianHome@72>HomeUpdates",
+          "WF-077:SchoolUpdates@47>HomeUpdates"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-020",
+        "task": "B08-I01",
+        "render_declarations": [
+          "MediaComposer@54"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-018:Conversation@44>MediaComposer"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-021",
+        "task": "B08-I01",
+        "render_declarations": [
+          "NotificationLink@49",
+          "ScopedNotificationLink@53",
+          "NotificationCenter@101",
+          "ScopedNotificationCenter@105",
+          "NoticeDetail@184",
+          "NotificationOnboarding@225",
+          "PushPreferences@242",
+          "ScopedPushPreferences@246"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-041:NotificationsPage@6>NotificationCenter",
+          "WF-050:AccountPreferences@32>PushPreferences",
+          "WF-073:SchoolHome@32>NotificationOnboarding",
+          "WU-013:ScopedShell@75>NotificationLink"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-022",
+        "task": "B08-I01",
+        "render_declarations": [
+          "PrivateChatMedia@26",
+          "ReportMessage@36",
+          "ReportQueue@68"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-039:MessageReportsPage@8>ReportQueue",
+          "WF-018:Timeline@211>PrivateChatMedia",
+          "WF-018:Timeline@211>ReportMessage",
+          "WF-024:SharedChatMedia@12>PrivateChatMedia"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-023",
+        "task": "B08-I01",
+        "render_declarations": [
+          "SchoolPublishing@77",
+          "CalendarPublishing@83",
+          "PublishingWithOptions@103",
+          "PublishingPanel@108",
+          "MonthPicker@203",
+          "ContentCard@238",
+          "EventDate@249",
+          "PublishingEditor@256"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-013:SchoolPage@23>SchoolPublishing",
+          "WR-040:PublishingPage@6>SchoolPublishing"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-024",
+        "task": "B08-I01",
+        "render_declarations": [
+          "SharedChatMedia@12"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-018:Conversation@44>SharedChatMedia"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-025",
+        "task": "B08-I01",
+        "render_declarations": [
+          "StartConversation@16",
+          "HomeworkConversation@43"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-008:HomeworkDetails@120>HomeworkConversation",
+          "WF-011:HistoryRows@176>StartConversation",
+          "WF-037:InvoiceDetails@25>StartConversation",
+          "WF-051:DirectoryCard@213>StartConversation"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-026",
+        "task": "B08-I01",
+        "render_declarations": [
+          "ThreadInbox@32",
+          "ThreadRow@116",
+          "ContactProfile@141"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-017:CommunicationHub@12>ThreadInbox"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-027",
+        "task": "B08-I01",
+        "render_declarations": [
+          "VoiceDraftPreview@7"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-020:MediaComposer@54>VoiceDraftPreview",
+          "WF-022:PrivateChatMedia@26>VoiceDraftPreview"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-028",
+        "task": "B07-I03",
+        "render_declarations": [
+          "AutomaticBilling@12",
+          "BillingForm@17"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-032:SettingsForm@26>AutomaticBilling"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-029",
+        "task": "B07-I03",
+        "render_declarations": [
+          "BankSettings@34",
+          "BankEditor@47"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-024:SchoolBankPage@9>BankSettings"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-030",
+        "task": "B07-I03",
+        "render_declarations": [
+          "Cashbook@19",
+          "CashbookContents@30",
+          "CashMovement@52",
+          "CashCorrection@88"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-043:ReceiptsPage@14>Cashbook"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-031",
+        "task": "B07-I03",
+        "render_declarations": [
+          "Balances@15",
+          "FamilyFinance@24"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-037:InvoicesPage@12>FamilyFinance"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-032",
+        "task": "B07-I03",
+        "render_declarations": [
+          "FeeSettings@20",
+          "SettingsForm@26",
+          "PayerForm@88"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-033:FeeSettingsPage@12>FeeSettings"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-033",
+        "task": "B07-I03",
+        "render_declarations": [
+          "FinanceDateField@22"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-028:BillingForm@17>FinanceDateField",
+          "WF-030:Cashbook@19>FinanceDateField",
+          "WF-030:CashMovement@52>FinanceDateField",
+          "WF-031:FamilyFinance@24>FinanceDateField",
+          "WF-032:SettingsForm@26>FinanceDateField",
+          "WF-032:PayerForm@88>FinanceDateField",
+          "WF-036:FinanceReports@54>FinanceDateField",
+          "WF-037:InvoiceDetails@25>FinanceDateField",
+          "WF-038:InvoiceIssuer@30>FinanceDateField",
+          "WF-042:PaymentForm@92>FinanceDateField",
+          "WF-045:RefundForm@78>FinanceDateField",
+          "WF-048:InvoicePicker@41>FinanceDateField"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-034",
+        "task": "B07-I03",
+        "render_declarations": [
+          "FinanceNavigation@7",
+          "ParentFinanceTabs@20"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-024:SchoolBankPage@9>FinanceNavigation",
+          "WR-033:FeeSettingsPage@12>FinanceNavigation",
+          "WR-034:FinanceReportsPage@10>FinanceNavigation",
+          "WR-037:InvoicesPage@12>FinanceNavigation",
+          "WR-038:IssueInvoicesPage@10>FinanceNavigation",
+          "WR-043:ReceiptsPage@14>FinanceNavigation",
+          "WR-044:PaymentPage@10>FinanceNavigation",
+          "WR-046:StopReviewsPage@10>FinanceNavigation",
+          "WF-036:FinanceReports@54>ParentFinanceTabs",
+          "WF-037:InvoiceDetails@25>ParentFinanceTabs"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-035",
+        "task": "B07-I03",
+        "render_declarations": [
+          "FinanceOverview@10"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-036:FinanceReports@54>FinanceOverview"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-036",
+        "task": "B07-I03",
+        "render_declarations": [
+          "FinanceReports@54",
+          "ReportBody@109",
+          "StatementLine@190"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-034:FinanceReportsPage@10>FinanceReports"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-037",
+        "task": "B07-I03",
+        "render_declarations": [
+          "InvoiceDetails@25",
+          "GuardianInvoiceDocument@123",
+          "InvoiceCorrection@164"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-037:InvoicesPage@12>InvoiceDetails"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-038",
+        "task": "B07-I03",
+        "render_declarations": [
+          "IssueInvoices@22",
+          "InvoiceIssuer@30",
+          "InlinePayerEditor@143",
+          "PayerFields@147"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-038:IssueInvoicesPage@10>IssueInvoices"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-039",
+        "task": "B07-I03",
+        "render_declarations": [
+          "ParentFinanceFilters@18",
+          "option@42"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-036:FinanceReports@54>ParentFinanceFilters",
+          "WF-036:FinanceReports@54>option",
+          "WF-037:InvoiceDetails@25>option",
+          "WF-037:InvoiceDetails@25>ParentFinanceFilters"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-040",
+        "task": "B07-I03",
+        "render_declarations": [
+          "ReceiptDetails@16",
+          "ReceiptActions@66",
+          "RefundSection@157",
+          "RefundForm@165"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-043:ReceiptsPage@14>ReceiptDetails"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-041",
+        "task": "B07-I03",
+        "render_declarations": [
+          "Reconciliation@13"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-043:ReceiptsPage@14>Reconciliation"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-042",
+        "task": "B07-I03",
+        "render_declarations": [
+          "RecordPayment@17",
+          "SimpleInvoicePayment@31",
+          "PaymentForm@92"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-044:PaymentPage@10>RecordPayment"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-043",
+        "task": "B07-I03",
+        "render_declarations": [
+          "StopQueue@17",
+          "Decision@45"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-029:EnrollmentStopsPage@9>StopQueue"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-044",
+        "task": "B07-I03",
+        "render_declarations": [
+          "StopRequest@12",
+          "RequestForm@19"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-043:StopQueue@17>StopRequest"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-045",
+        "task": "B07-I03",
+        "render_declarations": [
+          "StopReview@19",
+          "ReviewDocument@42",
+          "RefundForm@78",
+          "ResolutionForm@112"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-046:StopReviewsPage@10>StopReview"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-046",
+        "task": "B07-I03",
+        "render_declarations": [
+          "TransferDetails@25"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-037:InvoiceDetails@25>TransferDetails",
+          "WF-037:GuardianInvoiceDocument@123>TransferDetails"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-047",
+        "task": "B07-I03",
+        "render_declarations": [
+          "FeeLinesEditor@77",
+          "FeeLines@95",
+          "InvoiceSummaryRow@102"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-031:FamilyFinance@24>InvoiceSummaryRow",
+          "WF-032:SettingsForm@26>FeeLines",
+          "WF-036:ReportBody@109>InvoiceSummaryRow",
+          "WF-037:InvoiceDetails@25>FeeLines",
+          "WF-037:InvoiceDetails@25>InvoiceSummaryRow",
+          "WF-038:InvoiceIssuer@30>FeeLinesEditor"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-048",
+        "task": "B07-I03",
+        "render_declarations": [
+          "InvoicePicker@41"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-040:ReceiptActions@66>InvoicePicker",
+          "WF-042:PaymentForm@92>InvoicePicker"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-049",
+        "task": "B07-I03",
+        "render_declarations": [
+          "StopMonths@50",
+          "StopFacts@66"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-043:StopQueue@17>StopFacts",
+          "WF-044:RequestForm@19>StopMonths"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-051",
+        "task": "B09-I03",
+        "render_declarations": [
+          "ContactDirectory@45",
+          "refresh@87",
+          "DirectoryCard@213"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-006:DirectoryPage@10>ContactDirectory"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-052",
+        "task": "B09-I03",
+        "render_declarations": [
+          "GuardianInviteManager@18"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-066:Relationships@262>GuardianInviteManager"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-053",
+        "task": "B09-I03",
+        "render_declarations": [
+          "InvitationLanding@49",
+          "InviteWorkspace@117",
+          "InviteGuardianButton@215"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-008:Invite@10>InvitationLanding",
+          "WR-013:SchoolPage@23>InviteWorkspace"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-055",
+        "task": "B09-I03",
+        "render_declarations": [
+          "PasswordField@5"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-029:BankEditor@47>PasswordField",
+          "WF-053:InvitationLanding@49>PasswordField",
+          "WF-057:EmailAction@46>PasswordField",
+          "WF-057:AccountSecurity@118>PasswordField",
+          "WF-058:SignInForm@52>PasswordField",
+          "WF-063:DirectStaffForm@44>PasswordField"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-059",
+        "task": "B09-I02",
+        "render_declarations": [
+          "Empty@72",
+          "Count@81",
+          "Topic@84",
+          "PublishedResults@88",
+          "ClassDetails@104",
+          "StudentDetails@204",
+          "AdminClassMonitor@260"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-042:OversightPage@8>AdminClassMonitor"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-060",
+        "task": "B09-I02",
+        "render_declarations": [
+          "AdminTeachingOverview@37"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [],
+        "unresolved_anchors": [],
+        "caller_review": "AdminTeachingOverview only appears in its own declaration and style import in tracked product source. No current caller identified. Keep pending, do not add a route or infer acceptance."
+      },
+      {
+        "file_id": "WF-061",
+        "task": "B07-I01",
+        "render_declarations": [
+          "Icon@129",
+          "Notice@143",
+          "Modal@149",
+          "WeekSelector@159",
+          "SchoolCalendar@171"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-026:CalendarPage@8>SchoolCalendar"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-062",
+        "task": "B09-I02",
+        "render_declarations": [
+          "ClassTeachersPanel@33"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-064:ClassWorkspace@73>ClassTeachersPanel"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-063",
+        "task": "B09-I02",
+        "render_declarations": [
+          "DirectStaffForm@44"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-074:StaffAssignments@63>DirectStaffForm",
+          "WF-075:StaffProvisionOnly@8>DirectStaffForm",
+          "WF-076:StaffWorkspace@40>DirectStaffForm"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-064",
+        "task": "B09-I02",
+        "render_declarations": [
+          "ClassWorkspace@73",
+          "ClassForm@158",
+          "Roster@180",
+          "Rollover@291",
+          "Feedback@360"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-027:ClassesPage@9>ClassWorkspace"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-065",
+        "task": "B09-I02",
+        "render_declarations": [
+          "ExistingAdminAccount@10"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-076:StaffWorkspace@40>ExistingAdminAccount"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-066",
+        "task": "B09-I02",
+        "render_declarations": [
+          "Families@88",
+          "RecordPicker@138",
+          "RecordEditor@163",
+          "ProfileForm@201",
+          "Relationships@262",
+          "Children@327",
+          "ChildDetail@349"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-013:SchoolPage@23>Families",
+          "WR-013:SchoolPage@23>Children"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-067",
+        "task": "B09-I02",
+        "render_declarations": [
+          "FamilyGroupList@24",
+          "FamilyGroupProfile@39",
+          "GroupChild@69",
+          "GroupGuardian@80"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-066:Families@88>FamilyGroupProfile",
+          "WF-066:Families@88>FamilyGroupList"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-068",
+        "task": "B09-I02",
+        "render_declarations": [
+          "FamilyImport@79",
+          "ImportRow@277"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-049:FamilyImportPage@9>FamilyImport"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-069",
+        "task": "B09-I02",
+        "render_declarations": [
+          "ExistingPersonPicker@9"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-067:FamilyGroupProfile@39>ExistingPersonPicker",
+          "WF-072:NewFamilyForm@90>ExistingPersonPicker"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-070",
+        "task": "B09-I02",
+        "render_declarations": [
+          "GuardianChildMenu@8"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-001:AcademicReport@47>GuardianChildMenu",
+          "WF-002:AssessmentScope@15>GuardianChildMenu",
+          "WF-003:Curriculum@56>GuardianChildMenu",
+          "WF-008:Homework@36>GuardianChildMenu",
+          "WF-009:TeachingActivity@38>GuardianChildMenu",
+          "WF-011:AttendanceHistory@78>GuardianChildMenu",
+          "WF-066:Children@327>GuardianChildMenu",
+          "WF-066:ChildDetail@349>GuardianChildMenu",
+          "WF-073:GuardianHome@72>GuardianChildMenu",
+          "WF-078:Timetable@33>GuardianChildMenu"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-071",
+        "task": "B09-I02",
+        "render_declarations": [
+          "HomeGreeting@9"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-013:SchoolPage@23>HomeGreeting"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-072",
+        "task": "B09-I02",
+        "render_declarations": [
+          "YearPicker@70",
+          "ClassPicker@76",
+          "NewFamilyForm@90",
+          "AddFamilyChildForm@190"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-066:Families@88>NewFamilyForm",
+          "WF-066:RecordEditor@163>AddFamilyChildForm",
+          "WF-067:GroupChild@69>YearPicker",
+          "WF-067:GroupChild@69>ClassPicker"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-073",
+        "task": "B09-I02",
+        "render_declarations": [
+          "SchoolHome@32",
+          "TeacherHome@49",
+          "GuardianHome@72",
+          "TodayLessons@98"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-013:SchoolPage@23>SchoolHome"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-074",
+        "task": "B09-I02",
+        "render_declarations": [
+          "WorkNotice@58",
+          "StaffAssignments@63",
+          "ProfileForm@174",
+          "Capabilities@209",
+          "StaffSelect@214",
+          "AssignmentForm@220",
+          "AssignmentCard@240",
+          "TeachingSummary@281"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-021:AssignmentPage@11>StaffAssignments"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-075",
+        "task": "B09-I02",
+        "render_declarations": [
+          "StaffProvisionOnly@8"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-021:AssignmentPage@11>StaffProvisionOnly"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-076",
+        "task": "B09-I02",
+        "render_declarations": [
+          "StaffWorkspace@40"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-021:AssignmentPage@11>StaffWorkspace"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-077",
+        "task": "B09-I02",
+        "render_declarations": [
+          "SchoolUpdates@47",
+          "AdminWork@70",
+          "WorkQueue@186"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-016:WorkQueuePage@7>WorkQueue",
+          "WR-017:TasksPage@6>AdminWork",
+          "WF-073:SchoolHome@32>AdminWork"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-078",
+        "task": "B07-I01",
+        "render_declarations": [
+          "Timetable@33",
+          "WeekRows@158"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WR-047:TimetablePage@9>Timetable"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-079",
+        "task": "B07-I01",
+        "render_declarations": [
+          "TimetableEditor@32",
+          "RoomsEditor@244",
+          "RoomForm@258"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "WF-078:Timetable@33>TimetableEditor"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "WF-080",
+        "task": "B07-I01",
+        "render_declarations": [
+          "TimetableRead@68"
+        ],
+        "other_verified_anchors": [
+          "useTimetableRead@45"
+        ],
+        "caller_candidates": [
+          "WF-001:AcademicReport@47>TimetableRead",
+          "WF-001:GuardianYearReport@93>TimetableRead",
+          "WF-001:GuardianYearChoice@97>TimetableRead",
+          "WF-001:PupilSearch@113>TimetableRead",
+          "WF-001:ReportPanel@141>TimetableRead",
+          "WF-002:AssessmentScope@15>TimetableRead",
+          "WF-003:Curriculum@56>TimetableRead",
+          "WF-003:CurriculumCatalog@77>TimetableRead",
+          "WF-004:EvaluationList@48>TimetableRead",
+          "WF-004:EvaluationDetails@144>TimetableRead",
+          "WF-005:ExamMark@84>TimetableRead",
+          "WF-006:ExamRoomPicker@20>TimetableRead",
+          "WF-006:ExamList@47>TimetableRead",
+          "WF-006:ScheduleReview@147>TimetableRead",
+          "WF-007:Gradebook@34>TimetableRead",
+          "WF-007:IndividualGrade@198>TimetableRead",
+          "WF-008:Homework@36>TimetableRead",
+          "WF-008:StaffHomework@57>TimetableRead",
+          "WF-008:WorkList@81>TimetableRead",
+          "WF-009:TeachingActivity@38>TimetableRead",
+          "WF-009:StaffWork@57>TimetableRead",
+          "WF-009:TeachingForm@107>TimetableRead",
+          "WF-009:ActivitiesPanel@159>TimetableRead",
+          "WF-009:ActivityMark@230>TimetableRead",
+          "WF-011:AttendanceHistory@78>TimetableRead",
+          "WF-011:RecordHistory@266>TimetableRead",
+          "WF-013:DailyAttendance@54>TimetableRead",
+          "WF-013:Sheet@182>TimetableRead",
+          "WF-014:FamilyExcuse@22>TimetableRead",
+          "WF-015:RowDetails@20>TimetableRead",
+          "WF-016:BroadcastHub@39>TimetableRead",
+          "WF-019:HomeUpdates@6>TimetableRead",
+          "WF-023:PublishingWithOptions@103>TimetableRead",
+          "WF-023:PublishingPanel@108>TimetableRead",
+          "WF-025:HomeworkConversation@43>TimetableRead",
+          "WF-026:ThreadInbox@32>TimetableRead",
+          "WF-028:AutomaticBilling@12>TimetableRead",
+          "WF-029:BankSettings@34>TimetableRead",
+          "WF-030:Cashbook@19>TimetableRead",
+          "WF-031:FamilyFinance@24>TimetableRead",
+          "WF-032:FeeSettings@20>TimetableRead",
+          "WF-032:SettingsForm@26>TimetableRead",
+          "WF-035:FinanceOverview@10>TimetableRead",
+          "WF-036:FinanceReports@54>TimetableRead",
+          "WF-036:ReportBody@109>TimetableRead",
+          "WF-037:InvoiceDetails@25>TimetableRead",
+          "WF-038:IssueInvoices@22>TimetableRead",
+          "WF-038:InlinePayerEditor@143>TimetableRead",
+          "WF-040:ReceiptDetails@16>TimetableRead",
+          "WF-040:RefundSection@157>TimetableRead",
+          "WF-042:RecordPayment@17>TimetableRead",
+          "WF-043:StopQueue@17>TimetableRead",
+          "WF-044:StopRequest@12>TimetableRead",
+          "WF-045:StopReview@19>TimetableRead",
+          "WF-059:AdminClassMonitor@260>TimetableRead",
+          "WF-073:TeacherHome@49>TimetableRead",
+          "WF-073:GuardianHome@72>TimetableRead",
+          "WF-073:TodayLessons@98>TimetableRead",
+          "WF-077:AdminWork@70>TimetableRead",
+          "WF-078:Timetable@33>TimetableRead",
+          "WF-079:TimetableEditor@32>TimetableRead"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-001",
+        "task": "B09-I02",
+        "render_declarations": [],
+        "other_verified_anchors": [
+          "onCreate@37",
+          "onNewIntent@97",
+          "acceptIntent@102"
+        ],
+        "caller_candidates": [],
+        "unresolved_anchors": [],
+        "caller_review": "AndroidManifest.xml:24 -> MainActivity.onCreate via activity launch. Re-entry onNewIntent."
+      },
+      {
+        "file_id": "AK-002",
+        "task": "B07-I02",
+        "render_declarations": [
+          "AcademicReportScreen@65",
+          "ReportFilters@84",
+          "GuardianYearReport@104",
+          "LinkedReportChild@127",
+          "ReportPupilSearch@143",
+          "FilteredReport@167"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>AcademicReportScreen"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-003",
+        "task": "B07-I02",
+        "render_declarations": [
+          "ActivityWork@37",
+          "NewActivityForm@78",
+          "ActivityRoster@96",
+          "ActivityMarkEditor@117",
+          "ActivityCorrections@157",
+          "ScoreField@170",
+          "activityScore@200"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-008:ExamMarkForm@127>ScoreField",
+          "AK-009:ExamDraftForm@213>ScoreField",
+          "AK-010:GradeRoster@124>ScoreField",
+          "AK-010:TeacherGradeIdentity@227>ScoreField",
+          "AK-010:GradeIndividually@243>ScoreField",
+          "AK-013:FamilyActivities@66>ActivityWork",
+          "AK-013:StaffActivityWork@85>ActivityWork"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-004",
+        "task": "B07-I02",
+        "render_declarations": [
+          "monitorRead@58",
+          "AdminClassMonitorScreen@70",
+          "MonitorSections@163",
+          "MonitorScore@181",
+          "MonitorRows@186"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>AdminClassMonitorScreen"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-005",
+        "task": "B07-I02",
+        "render_declarations": [
+          "AssessmentScope@35"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-007:EvaluationScreen@55>AssessmentScope",
+          "AK-009:ExamScreen@56>AssessmentScope"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-006",
+        "task": "B07-I02",
+        "render_declarations": [
+          "CurriculumScreen@62",
+          "CurriculumCatalog@91",
+          "OfferingLessons@200",
+          "SubjectForm@229",
+          "LessonForm@276",
+          "CurriculumLessonDetail@307",
+          "LanguageOptions@357",
+          "AcademicLessonBody@363",
+          "AcademicLongField@371",
+          "academicRead@392",
+          "academicPages@403"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-003:ActivityMarkEditor@117>AcademicLongField",
+          "AK-007:EvaluationFieldsEditor@192>AcademicLongField",
+          "AK-007:EvaluationReview@280>AcademicLongField",
+          "AK-008:ExamMarkForm@127>AcademicLongField",
+          "AK-010:GradeRoster@124>AcademicLongField",
+          "AK-010:GradeIndividually@243>AcademicLongField",
+          "AK-011:HomeworkForm@233>AcademicLongField",
+          "AK-013:TeachingForm@148>AcademicLongField",
+          "AK-031:ReportChatMessage@47>AcademicLongField",
+          "AK-064:SchoolWorkspaceContent@342>CurriculumScreen"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-007",
+        "task": "B07-I02",
+        "render_declarations": [
+          "EvaluationScreen@55",
+          "EvaluationList@79",
+          "EvaluationDraftForm@150",
+          "EvaluationFieldsEditor@192",
+          "EvaluationScale@202",
+          "EvaluationValues@216",
+          "EvaluationDetails@235",
+          "EvaluationReview@280",
+          "PublicationHistory@322"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>EvaluationScreen"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-008",
+        "task": "B07-I02",
+        "render_declarations": [
+          "ExamMarksScreen@33",
+          "ExamMarkRow@98",
+          "ExamMarkForm@127",
+          "ExamHistory@174"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-009:ExamDetails@153>ExamMarksScreen"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-009",
+        "task": "B07-I02",
+        "render_declarations": [
+          "ExamScreen@56",
+          "ExamList@81",
+          "ExamDetails@153",
+          "FamilyExamResult@193",
+          "ExamDraftForm@213",
+          "ExamScheduleReview@246",
+          "ExamRoomPicker@287",
+          "examPoints@311"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>ExamScreen"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-010",
+        "task": "B07-I02",
+        "render_declarations": [
+          "GradebookScreen@54",
+          "GradingInbox@92",
+          "GradeRoster@124",
+          "TeacherGradeIdentity@227",
+          "GradeIndividually@243",
+          "GradeHistory@296",
+          "formatHomeworkMark@328",
+          "GradedCount@334"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>GradebookScreen"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-011",
+        "task": "B07-I02",
+        "render_declarations": [
+          "HomeworkScreen@58",
+          "FamilyHomework@83",
+          "StaffHomework@99",
+          "HomeworkList@126",
+          "HomeworkDetails@187",
+          "FamilyHomeworkResult@218",
+          "HomeworkForm@233"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>HomeworkScreen"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-012",
+        "task": "B07-I02",
+        "render_declarations": [
+          "ReportBody@48",
+          "ReportAttendance@75",
+          "SubjectSummary@84",
+          "SummaryPoints@106",
+          "ReportSourceRow@113",
+          "GuardianReportBody@142",
+          "ReportValue@187"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-002:GuardianYearReport@104>ReportBody",
+          "AK-002:FilteredReport@167>ReportBody"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-013",
+        "task": "B07-I02",
+        "render_declarations": [
+          "TeachingActivityScreen@45",
+          "FamilyActivities@66",
+          "StaffActivityWork@85",
+          "TeachingLog@119",
+          "TeachingForm@148",
+          "TeachingPlanOptions@185"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>TeachingActivityScreen"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-017",
+        "task": "B07-I02",
+        "render_declarations": [
+          "SupervisorAttendanceScreen@93",
+          "AttendanceHistoryScreen@140",
+          "HistoryChildren@169",
+          "AttendanceHistoryList@187",
+          "FamilyAttendanceSummary@274",
+          "AttendanceRecordHistory@316",
+          "HistoryCorrectionEditor@345"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>AttendanceHistoryScreen",
+          "AK-064:SchoolWorkspaceContent@342>SupervisorAttendanceScreen"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-018",
+        "task": "B07-I02",
+        "render_declarations": [
+          "AttendanceRowDetails@35",
+          "WatchAttendance@84"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-019:ActiveSheet@157>AttendanceRowDetails",
+          "AK-019:ActiveSheet@157>WatchAttendance"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-019",
+        "task": "B07-I02",
+        "render_declarations": [
+          "DailySheetScreen@72",
+          "ActiveSheet@157",
+          "AttendanceStatus@397",
+          "AttendanceConfirmationDialog@410"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolTabs@589>DailySheetScreen"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-020",
+        "task": "B07-I02",
+        "render_declarations": [
+          "FamilyExcuseScreen@59"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>FamilyExcuseScreen"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-021",
+        "task": "B07-I02",
+        "render_declarations": [
+          "OfflineAttendanceScreen@53",
+          "CachedAttendanceEditor@148"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-019:ActiveSheet@157>CachedAttendanceEditor",
+          "AK-020:FamilyExcuseScreen@59>CachedAttendanceEditor",
+          "AK-064:SchoolWorkspaceContent@342>OfflineAttendanceScreen",
+          "AK-067:IdentityScreen@350>OfflineAttendanceScreen"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-023",
+        "task": "B08-I01",
+        "render_declarations": [
+          "BroadcastHub@100",
+          "BroadcastThreadLink@139",
+          "BroadcastComposer@160",
+          "BroadcastFields@264",
+          "BroadcastHistory@274",
+          "BroadcastCard@309"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>BroadcastHub",
+          "AK-064:SchoolWorkspaceContent@342>BroadcastThreadLink"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-024",
+        "task": "B08-I01",
+        "render_declarations": [
+          "CommunicationFeed@47"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>CommunicationFeed"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-025",
+        "task": "B08-I01",
+        "render_declarations": [
+          "Conversation@111",
+          "ChatInputField@288",
+          "ChatSendAction@300",
+          "MessageTimeline@310",
+          "ChatMessageItem@442",
+          "CommunicationBubble@518",
+          "ChatReactions@531",
+          "chatAuthor@575",
+          "SharedChatMediaDialog@585"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-035:ThreadScreen@214>Conversation",
+          "AK-056:FirstContactMessage@195>ChatInputField",
+          "AK-056:FirstContactMessage@195>ChatSendAction"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-027",
+        "task": "B08-I01",
+        "render_declarations": [
+          "MediaComposer@91",
+          "PrivateChatMedia@277",
+          "ChatMediaPreview@304",
+          "VoicePreview@327"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-025:Conversation@111>MediaComposer",
+          "AK-025:ChatMessageItem@442>PrivateChatMedia",
+          "AK-025:SharedChatMediaDialog@585>PrivateChatMedia",
+          "AK-031:MessageReportDetail@168>PrivateChatMedia"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-029",
+        "task": "B08-I01",
+        "render_declarations": [
+          "PushSessionBinding@72",
+          "NotificationAction@89",
+          "ChatThreadCounts@117",
+          "ChatUnreadCount@138",
+          "NotificationCenter@141",
+          "NoticeDetail@221",
+          "NotificationOnboarding@278",
+          "DeviceNotificationSettings@306"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-054:AppDeviceNotificationPreferences@160>DeviceNotificationSettings",
+          "AK-064:SchoolWorkspaceContent@342>ChatThreadCounts",
+          "AK-064:SchoolWorkspaceContent@342>NotificationCenter",
+          "AK-064:SchoolWorkspaceContent@342>PushSessionBinding",
+          "AK-064:SchoolTabs@589>ChatThreadCounts",
+          "AK-064:SchoolTabs@589>NotificationAction"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-031",
+        "task": "B08-I01",
+        "render_declarations": [
+          "ReportChatMessage@47",
+          "ReportQueue@90",
+          "MessageReportDetail@168"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-025:ChatMessageItem@442>ReportChatMessage",
+          "AK-064:SchoolWorkspaceContent@342>ReportQueue"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-033",
+        "task": "B08-I01",
+        "render_declarations": [
+          "SchoolPublicationScreen@92",
+          "PublicationFeed@148",
+          "MonthGrid@233",
+          "PublicationCard@280",
+          "EventTimingLine@294",
+          "PublicationEditor@326",
+          "LocalizedFields@503",
+          "PickDate@512",
+          "PickTime@521"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>SchoolPublicationScreen",
+          "AK-064:SchoolTabs@589>SchoolPublicationScreen"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-034",
+        "task": "B08-I01",
+        "render_declarations": [
+          "StartConversation@22",
+          "HomeworkConversation@37"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-011:HomeworkDetails@187>HomeworkConversation",
+          "AK-017:AttendanceHistoryList@187>StartConversation",
+          "AK-044:InvoiceDocument@129>StartConversation",
+          "AK-056:DirectoryDetail@263>StartConversation"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-035",
+        "task": "B08-I01",
+        "render_declarations": [
+          "ThreadInbox@99",
+          "ThreadRows@168",
+          "ThreadBack@208",
+          "ThreadScreen@214",
+          "ContactProfileDialog@242",
+          "threadTitle@277",
+          "ThreadAvatar@284",
+          "threadRefreshVersion@292"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>ThreadInbox",
+          "AK-064:SchoolWorkspaceContent@342>ThreadScreen",
+          "AK-064:SchoolTabs@589>ThreadInbox"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-037",
+        "task": "B07-I03",
+        "render_declarations": [
+          "BankSettings@46",
+          "BankEditor@65"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>BankSettings"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-038",
+        "task": "B07-I03",
+        "render_declarations": [],
+        "other_verified_anchors": [
+          "FamilyFinanceFilters@18"
+        ],
+        "caller_candidates": [],
+        "unresolved_anchors": [],
+        "caller_review": "SchoolWorkspace.kt:490 -> FamilyFinanceNavigation.filters -> entries.getOrPut keyed on family and initial period -> FamilyFinanceFilters. Non-rendering owner consumed by FamilyFinanceScreen."
+      },
+      {
+        "file_id": "AK-039",
+        "task": "B07-I03",
+        "render_declarations": [
+          "FamilyFinanceScreen@24",
+          "familyLabel@93",
+          "FamilyFinanceTotals@96"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>FamilyFinanceScreen"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-040",
+        "task": "B07-I03",
+        "render_declarations": [
+          "FeeSettings@31",
+          "TariffEditor@66",
+          "PayerEditor@95"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>FeeSettings",
+          "AK-064:SchoolTabs@589>FeeSettings",
+          "AK-064:FamilyWorkspace@675>FeeSettings",
+          "AK-064:SchoolManagement@686>FeeSettings"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-041",
+        "task": "B07-I03",
+        "render_declarations": [
+          "FinancePdfButton@41",
+          "AutomaticIssueTimePicker@67",
+          "AutomaticBillingPanel@88",
+          "CashbookPanel@146",
+          "CashMovementCorrection@199"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-040:FeeSettings@31>AutomaticBillingPanel",
+          "AK-044:InvoiceDocument@129>FinancePdfButton",
+          "AK-047:ReceiptDetails@35>FinancePdfButton",
+          "AK-048:Reconciliation@20>CashbookPanel"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-042",
+        "task": "B07-I03",
+        "render_declarations": [
+          "FinanceBalanceCard@56",
+          "FinanceRecordRow@66",
+          "FinanceRecordAmount@86",
+          "FinancePayerSummary@94",
+          "ParentFinanceTabs@124",
+          "ParentInvoiceRow@132",
+          "FinanceMonthPicker@154",
+          "FinanceScopePicker@193"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-041:CashbookPanel@146>FinanceBalanceCard",
+          "AK-043:FinanceReports@57>FinanceMonthPicker",
+          "AK-043:FinanceReports@57>FinancePayerSummary",
+          "AK-043:FinanceReports@57>FinanceScopePicker",
+          "AK-043:FinanceReports@57>ParentFinanceTabs",
+          "AK-043:FinanceReports@57>ParentInvoiceRow",
+          "AK-043:ReportTotals@186>FinanceBalanceCard",
+          "AK-044:InvoiceList@77>FinanceMonthPicker",
+          "AK-044:InvoiceList@77>FinanceRecordRow",
+          "AK-044:InvoiceList@77>FinanceScopePicker",
+          "AK-044:InvoiceList@77>ParentFinanceTabs",
+          "AK-044:InvoiceList@77>ParentInvoiceRow",
+          "AK-044:InvoiceDocument@129>FinanceBalanceCard",
+          "AK-048:Reconciliation@20>FinanceRecordRow",
+          "AK-049:SimpleInvoicePayment@60>FinanceBalanceCard",
+          "AK-049:PaymentForm@121>FinanceBalanceCard"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-043",
+        "task": "B07-I03",
+        "render_declarations": [
+          "FinanceReports@57",
+          "ReportForm@131",
+          "ReportResults@160",
+          "ReportTotals@186",
+          "ReportLine@210",
+          "ExportStatement@243"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>FinanceReports"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-044",
+        "task": "B07-I03",
+        "render_declarations": [
+          "InvoiceDetails@54",
+          "InvoiceList@77",
+          "InvoiceDocument@129",
+          "InvoiceSectionHeading@214",
+          "InvoiceValueRow@219",
+          "InvoiceIdentityRow@227",
+          "InvoiceCorrectionPanel@240"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>InvoiceDetails"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-045",
+        "task": "B07-I03",
+        "render_declarations": [
+          "FinancePage@46",
+          "FinanceDocumentGroup@66",
+          "FeeLineFields@117",
+          "FeeLineSummary@134",
+          "PupilFinancePicker@142"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-039:FamilyFinanceScreen@24>FinancePage",
+          "AK-040:FeeSettings@31>FinancePage",
+          "AK-040:FeeSettings@31>PupilFinancePicker",
+          "AK-040:TariffEditor@66>FeeLineSummary",
+          "AK-043:FinanceReports@57>FinancePage",
+          "AK-044:InvoiceDetails@54>FinancePage",
+          "AK-044:InvoiceDocument@129>FeeLineSummary",
+          "AK-044:InvoiceDocument@129>FinanceDocumentGroup",
+          "AK-046:IssueInvoices@34>FinancePage",
+          "AK-046:InvoiceIssueForm@49>FeeLineFields",
+          "AK-046:InvoiceIssueForm@49>PupilFinancePicker",
+          "AK-046:InvoiceIssueReview@188>FeeLineSummary",
+          "AK-047:ReceiptDetails@35>FinancePage",
+          "AK-047:ReceiptDocument@55>FinanceDocumentGroup",
+          "AK-048:Reconciliation@20>FinancePage",
+          "AK-049:RecordPayment@38>FinancePage",
+          "AK-050:StopQueue@32>FinancePage",
+          "AK-052:StopReview@34>FinancePage"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-046",
+        "task": "B07-I03",
+        "render_declarations": [
+          "IssueInvoices@34",
+          "InvoiceIssueForm@49",
+          "InvoiceClassFilter@174",
+          "InvoiceIssueReview@188",
+          "InlineIssuePayer@218"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>IssueInvoices",
+          "AK-064:SchoolTabs@589>IssueInvoices"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-047",
+        "task": "B07-I03",
+        "render_declarations": [
+          "ReceiptDetails@35",
+          "ReceiptDocument@55",
+          "MoneyFact@120",
+          "ReceiptActions@135",
+          "AllocationEditor@185",
+          "ReversalEditor@217",
+          "ReceiptRefundPanel@244"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>ReceiptDetails"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-048",
+        "task": "B07-I03",
+        "render_declarations": [
+          "Reconciliation@20"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>Reconciliation"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-049",
+        "task": "B07-I03",
+        "render_declarations": [
+          "RecordPayment@38",
+          "SimpleInvoicePayment@60",
+          "PaymentForm@121",
+          "ReceiptInvoicePicker@193"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-047:AllocationEditor@185>ReceiptInvoicePicker",
+          "AK-064:SchoolWorkspaceContent@342>RecordPayment"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-050",
+        "task": "B07-I03",
+        "render_declarations": [
+          "StopQueue@32",
+          "StopRows@53",
+          "StopDetail@71",
+          "StopDecision@81"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>StopQueue"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-051",
+        "task": "B07-I03",
+        "render_declarations": [
+          "StopRequest@25",
+          "RequestForm@34",
+          "StopMonths@74"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-050:StopQueue@32>StopRequest",
+          "AK-050:StopDetail@71>StopMonths"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-052",
+        "task": "B07-I03",
+        "render_declarations": [
+          "StopReview@34",
+          "ReviewQueue@55",
+          "ReviewDocument@73",
+          "RefundEditor@114",
+          "ResolutionEditor@153",
+          "ReviewMoney@217",
+          "proofLabel@222"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>StopReview"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-053",
+        "task": "B07-I03",
+        "render_declarations": [
+          "TransferDetails@16"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-044:InvoiceDocument@129>TransferDetails"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-054",
+        "task": "B09-I03",
+        "render_declarations": [
+          "AccountScreen@82",
+          "SignOutRows@136",
+          "AppDeviceNotificationPreferences@160",
+          "PreferencesEditor@170",
+          "PreferenceMenu@219"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-001:onCreate@37>AppDeviceNotificationPreferences",
+          "AK-064:SchoolWorkspaceContent@342>AccountScreen"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-056",
+        "task": "B09-I03",
+        "render_declarations": [
+          "DirectoryScreen@74",
+          "DirectoryResults@111",
+          "FirstContactMessage@195",
+          "ContactAvatar@249",
+          "DirectoryDetail@263"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>DirectoryScreen"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-057",
+        "task": "B09-I03",
+        "render_declarations": [
+          "ExistingAdminAccount@38"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-078:StaffAssignmentsScreen@56>ExistingAdminAccount"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-059",
+        "task": "B09-I03",
+        "render_declarations": [
+          "InvitationLanding@56",
+          "PasswordInput@101",
+          "GuardianInvitationsScreen@112",
+          "BatchInvitations@179"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>GuardianInvitationsScreen",
+          "AK-067:IdentityScreen@350>InvitationLanding"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-060",
+        "task": "B09-I03",
+        "render_declarations": [
+          "PasswordField@29"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-037:BankEditor@65>PasswordField",
+          "AK-059:PasswordInput@101>PasswordField",
+          "AK-065:SecurityScreen@50>PasswordField",
+          "AK-067:SignInScreen@390>PasswordField",
+          "AK-078:DirectStaffAccountForm@245>PasswordField"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-062",
+        "task": "B09-I03",
+        "render_declarations": [
+          "ProfileGreeting@55",
+          "ProfileScreen@85",
+          "ProfileValue@213",
+          "ProfileDate@224",
+          "ProfileEditLayout@241",
+          "PersonalProfileForm@255",
+          "ChildProfileForm@275"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>ProfileScreen",
+          "AK-077:SchoolHomeScreen@91>ProfileGreeting"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-064",
+        "task": "B09-I03",
+        "render_declarations": [
+          "SchoolWorkspace@329",
+          "SchoolWorkspaceContent@342",
+          "SchoolTabs@589",
+          "FamilyWorkspace@675",
+          "SchoolManagement@686",
+          "SettingsGroup@730",
+          "OpenPage@755"
+        ],
+        "other_verified_anchors": [
+          "SchoolNavigation@187",
+          "dispatch@466"
+        ],
+        "caller_candidates": [
+          "AK-067:IdentityScreen@350>SchoolWorkspace"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-065",
+        "task": "B09-I03",
+        "render_declarations": [
+          "RecoveryLink@40",
+          "SecurityScreen@50"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>SecurityScreen",
+          "AK-067:SignInScreen@390>RecoveryLink"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-067",
+        "task": "B09-I03",
+        "render_declarations": [
+          "IdentityScreen@350",
+          "SignInScreen@390"
+        ],
+        "other_verified_anchors": [
+          "IdentityViewModel@65"
+        ],
+        "caller_candidates": [
+          "AK-001:onCreate@37>IdentityScreen"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-069",
+        "task": "B09-I03",
+        "render_declarations": [
+          "ReleaseVersionGate@30"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-001:onCreate@37>ReleaseVersionGate"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-071",
+        "task": "B07-I01",
+        "render_declarations": [
+          "CalendarScreen@84",
+          "SettingsForm@144",
+          "YearForm@170",
+          "DayForm@206",
+          "Field@270",
+          "Submit@276"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-002:ReportFilters@84>Field",
+          "AK-002:ReportPupilSearch@143>Field",
+          "AK-003:NewActivityForm@78>Field",
+          "AK-003:NewActivityForm@78>Submit",
+          "AK-003:ActivityMarkEditor@117>Submit",
+          "AK-006:SubjectForm@229>Field",
+          "AK-006:SubjectForm@229>Submit",
+          "AK-006:LessonForm@276>Field",
+          "AK-006:LessonForm@276>Submit",
+          "AK-006:CurriculumLessonDetail@307>Submit",
+          "AK-006:academicPages@403>Submit",
+          "AK-007:EvaluationDraftForm@150>Field",
+          "AK-007:EvaluationDraftForm@150>Submit",
+          "AK-007:EvaluationFieldsEditor@192>Field",
+          "AK-007:EvaluationReview@280>Submit",
+          "AK-008:ExamMarksScreen@33>Submit",
+          "AK-008:ExamMarkForm@127>Submit",
+          "AK-009:ExamDraftForm@213>Field",
+          "AK-009:ExamDraftForm@213>Submit",
+          "AK-009:ExamScheduleReview@246>Field",
+          "AK-009:ExamScheduleReview@246>Submit",
+          "AK-010:GradeRoster@124>Submit",
+          "AK-010:GradeIndividually@243>Submit",
+          "AK-011:HomeworkForm@233>Field",
+          "AK-011:HomeworkForm@233>Submit",
+          "AK-013:TeachingForm@148>Field",
+          "AK-013:TeachingForm@148>Submit",
+          "AK-017:AttendanceHistoryList@187>Field",
+          "AK-017:AttendanceHistoryList@187>Submit",
+          "AK-017:HistoryCorrectionEditor@345>Field",
+          "AK-017:HistoryCorrectionEditor@345>Submit",
+          "AK-018:AttendanceRowDetails@35>Submit",
+          "AK-019:DailySheetScreen@72>Field",
+          "AK-019:ActiveSheet@157>Submit",
+          "AK-020:FamilyExcuseScreen@59>Submit",
+          "AK-025:Conversation@111>Field",
+          "AK-025:Conversation@111>Submit",
+          "AK-025:MessageTimeline@310>Submit",
+          "AK-025:SharedChatMediaDialog@585>Submit",
+          "AK-029:NotificationCenter@141>Submit",
+          "AK-034:StartConversation@22>Submit",
+          "AK-035:ThreadInbox@99>Submit",
+          "AK-037:BankEditor@65>Field",
+          "AK-039:FamilyFinanceScreen@24>Field",
+          "AK-040:TariffEditor@66>Field",
+          "AK-040:TariffEditor@66>Submit",
+          "AK-040:PayerEditor@95>Field",
+          "AK-040:PayerEditor@95>Submit",
+          "AK-041:AutomaticBillingPanel@88>Field",
+          "AK-041:AutomaticBillingPanel@88>Submit",
+          "AK-041:CashbookPanel@146>Field",
+          "AK-041:CashbookPanel@146>Submit",
+          "AK-041:CashMovementCorrection@199>Field",
+          "AK-041:CashMovementCorrection@199>Submit",
+          "AK-043:ReportForm@131>Field",
+          "AK-044:InvoiceList@77>Field",
+          "AK-044:InvoiceCorrectionPanel@240>Field",
+          "AK-044:InvoiceCorrectionPanel@240>Submit",
+          "AK-045:FeeLineFields@117>Field",
+          "AK-045:PupilFinancePicker@142>Field",
+          "AK-046:InvoiceIssueForm@49>Field",
+          "AK-046:InvoiceIssueForm@49>Submit",
+          "AK-046:InlineIssuePayer@218>Submit",
+          "AK-047:ReceiptActions@135>Submit",
+          "AK-047:AllocationEditor@185>Field",
+          "AK-047:ReversalEditor@217>Field",
+          "AK-047:ReceiptRefundPanel@244>Field",
+          "AK-047:ReceiptRefundPanel@244>Submit",
+          "AK-049:SimpleInvoicePayment@60>Field",
+          "AK-049:SimpleInvoicePayment@60>Submit",
+          "AK-049:PaymentForm@121>Field",
+          "AK-049:PaymentForm@121>Submit",
+          "AK-049:ReceiptInvoicePicker@193>Field",
+          "AK-050:StopDecision@81>Field",
+          "AK-050:StopDecision@81>Submit",
+          "AK-051:RequestForm@34>Submit",
+          "AK-052:RefundEditor@114>Field",
+          "AK-052:RefundEditor@114>Submit",
+          "AK-052:ResolutionEditor@153>Field",
+          "AK-052:ResolutionEditor@153>Submit",
+          "AK-054:PreferencesEditor@170>Submit",
+          "AK-056:DirectoryScreen@74>Field",
+          "AK-056:DirectoryResults@111>Submit",
+          "AK-059:InvitationLanding@56>Field",
+          "AK-059:InvitationLanding@56>Submit",
+          "AK-059:GuardianInvitationsScreen@112>Field",
+          "AK-059:GuardianInvitationsScreen@112>Submit",
+          "AK-059:BatchInvitations@179>Submit",
+          "AK-062:PersonalProfileForm@255>Submit",
+          "AK-062:ChildProfileForm@275>Submit",
+          "AK-064:SchoolWorkspaceContent@342>CalendarScreen",
+          "AK-072:ClassForm@121>Field",
+          "AK-072:ClassForm@121>Submit",
+          "AK-072:ClassRoster@141>Field",
+          "AK-072:ClassRoster@141>Submit",
+          "AK-072:TransferForm@234>Field",
+          "AK-072:TransferForm@234>Submit",
+          "AK-072:RolloverEditor@256>Submit",
+          "AK-073:RecordPicker@102>Field",
+          "AK-073:ProfileForm@194>Field",
+          "AK-073:ProfileForm@194>Submit",
+          "AK-073:RelationshipEditor@235>Field",
+          "AK-073:RelationshipEditor@235>Submit",
+          "AK-074:FamilyGroupScreen@21>Field",
+          "AK-074:FamilyGroupScreen@21>Submit",
+          "AK-074:NewGroupMember@76>Field",
+          "AK-074:NewGroupMember@76>Submit",
+          "AK-075:FamilyWizard@40>Field",
+          "AK-075:FamilyWizard@40>Submit",
+          "AK-076:ImportScreen@67>Submit",
+          "AK-076:RowDecision@249>Field",
+          "AK-076:RowDecision@249>Submit",
+          "AK-077:AdminTasksScreen@301>Field",
+          "AK-077:SchoolWorkQueueScreen@446>Submit",
+          "AK-078:StaffAssignmentsScreen@56>Field",
+          "AK-078:StaffAssignmentsScreen@56>Submit",
+          "AK-078:DirectStaffAccountForm@245>Field",
+          "AK-078:DirectStaffAccountForm@245>Submit",
+          "AK-078:StaffProfileForm@331>Field",
+          "AK-078:StaffProfileForm@331>Submit",
+          "AK-078:AssignmentRow@434>Field",
+          "AK-078:AssignmentRow@434>Submit",
+          "AK-078:DatedAssignmentForm@475>Field",
+          "AK-078:DatedAssignmentForm@475>Submit",
+          "AK-079:TimetableEditor@36>Field",
+          "AK-079:TimetableEditor@36>Submit",
+          "AK-079:RoomsEditor@264>Field",
+          "AK-079:RoomsEditor@264>Submit"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-072",
+        "task": "B09-I02",
+        "render_declarations": [
+          "EnrollmentScreen@42",
+          "ClassForm@121",
+          "ClassRoster@141",
+          "TransferForm@234",
+          "RolloverEditor@256"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>EnrollmentScreen"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-073",
+        "task": "B09-I02",
+        "render_declarations": [
+          "FamiliesScreen@59",
+          "RecordPicker@102",
+          "FamilyRecord@154",
+          "ProfileForm@194",
+          "RelationshipEditor@235",
+          "ChildrenScreen@321",
+          "GuardianChildDirectory@399",
+          "ChildActionGroup@406"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolTabs@589>ChildrenScreen",
+          "AK-064:SchoolTabs@589>FamiliesScreen",
+          "AK-064:FamilyWorkspace@675>FamiliesScreen",
+          "AK-074:FamilyGroupScreen@21>RecordPicker",
+          "AK-075:FamilyWizard@40>RecordPicker"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-074",
+        "task": "B09-I02",
+        "render_declarations": [
+          "FamilyGroupScreen@21",
+          "NewGroupMember@76"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-073:FamiliesScreen@59>FamilyGroupScreen"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-075",
+        "task": "B09-I02",
+        "render_declarations": [
+          "fm@16",
+          "FamilyChoice@19",
+          "familyLinkLabel@36",
+          "stringResourceCompat@37",
+          "FamilyWizard@40"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-073:FamiliesScreen@59>FamilyWizard",
+          "AK-073:RecordPicker@102>FamilyChoice",
+          "AK-074:FamilyGroupScreen@21>FamilyChoice",
+          "AK-074:NewGroupMember@76>FamilyChoice",
+          "AK-076:ImportScreen@67>FamilyChoice"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-076",
+        "task": "B09-I02",
+        "render_declarations": [
+          "ImportScreen@67",
+          "RowDecision@249"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>ImportScreen"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-077",
+        "task": "B09-I02",
+        "render_declarations": [
+          "SchoolHomeScreen@91",
+          "AdminHome@136",
+          "DashboardPanel@287",
+          "DashboardValue@293",
+          "AdminTasksScreen@301",
+          "TeacherHome@339",
+          "GuardianHome@371",
+          "HomeSchedule@393",
+          "HomeLesson@430",
+          "SchoolWorkQueueScreen@446",
+          "foregroundVersion@501",
+          "HomeUpdates@513"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>AdminTasksScreen",
+          "AK-064:SchoolWorkspaceContent@342>SchoolWorkQueueScreen",
+          "AK-064:SchoolTabs@589>SchoolHomeScreen"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-078",
+        "task": "B09-I02",
+        "render_declarations": [
+          "StaffAssignmentsScreen@56",
+          "StaffMembershipLabel@154",
+          "StaffLifecycleActions@176",
+          "DirectStaffAccountForm@245",
+          "StaffProfileForm@331",
+          "ClassAssignments@374",
+          "AssignmentRow@434",
+          "DatedAssignmentForm@475",
+          "TeachingSummary@514",
+          "AssignmentDetails@532",
+          "Choice@544"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>StaffAssignmentsScreen"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-079",
+        "task": "B07-I01",
+        "render_declarations": [
+          "TimetableEditor@36",
+          "RoomsEditor@264"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-080:TimetableScreen@57>TimetableEditor"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-080",
+        "task": "B07-I01",
+        "render_declarations": [
+          "TimetableScreen@57",
+          "WeekRows@179",
+          "scheduleRead@224"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>TimetableScreen"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-081",
+        "task": "B09-I01",
+        "render_declarations": [
+          "AsyncSurface@53",
+          "ColdLoad@98",
+          "SkeletonBar@131",
+          "DelayedRefresh@137",
+          "Notice@145"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-002:GuardianYearReport@104>AsyncSurface",
+          "AK-002:LinkedReportChild@127>AsyncSurface",
+          "AK-002:ReportPupilSearch@143>AsyncSurface",
+          "AK-002:FilteredReport@167>AsyncSurface",
+          "AK-003:ActivityWork@37>AsyncSurface",
+          "AK-003:ActivityCorrections@157>AsyncSurface",
+          "AK-004:AdminClassMonitorScreen@70>AsyncSurface",
+          "AK-005:AssessmentScope@35>AsyncSurface",
+          "AK-006:CurriculumScreen@62>AsyncSurface",
+          "AK-006:CurriculumCatalog@91>AsyncSurface",
+          "AK-006:academicPages@403>AsyncSurface",
+          "AK-007:EvaluationList@79>AsyncSurface",
+          "AK-007:PublicationHistory@322>AsyncSurface",
+          "AK-008:ExamHistory@174>AsyncSurface",
+          "AK-009:ExamList@81>AsyncSurface",
+          "AK-009:ExamRoomPicker@287>AsyncSurface",
+          "AK-010:GradebookScreen@54>AsyncSurface",
+          "AK-010:GradingInbox@92>AsyncSurface",
+          "AK-010:GradeHistory@296>AsyncSurface",
+          "AK-011:FamilyHomework@83>AsyncSurface",
+          "AK-011:StaffHomework@99>AsyncSurface",
+          "AK-011:HomeworkList@126>AsyncSurface",
+          "AK-013:FamilyActivities@66>AsyncSurface",
+          "AK-013:StaffActivityWork@85>AsyncSurface",
+          "AK-013:TeachingForm@148>AsyncSurface",
+          "AK-017:SupervisorAttendanceScreen@93>AsyncSurface",
+          "AK-017:HistoryChildren@169>AsyncSurface",
+          "AK-017:AttendanceHistoryList@187>AsyncSurface",
+          "AK-017:AttendanceRecordHistory@316>AsyncSurface",
+          "AK-018:AttendanceRowDetails@35>AsyncSurface",
+          "AK-019:DailySheetScreen@72>AsyncSurface",
+          "AK-019:ActiveSheet@157>AsyncSurface",
+          "AK-020:FamilyExcuseScreen@59>AsyncSurface",
+          "AK-023:BroadcastHub@100>AsyncSurface",
+          "AK-023:BroadcastThreadLink@139>AsyncSurface",
+          "AK-025:Conversation@111>AsyncSurface",
+          "AK-025:MessageTimeline@310>AsyncSurface",
+          "AK-025:SharedChatMediaDialog@585>AsyncSurface",
+          "AK-029:NoticeDetail@221>AsyncSurface",
+          "AK-029:DeviceNotificationSettings@306>AsyncSurface",
+          "AK-031:ReportQueue@90>AsyncSurface",
+          "AK-033:SchoolPublicationScreen@92>AsyncSurface",
+          "AK-033:PublicationFeed@148>AsyncSurface",
+          "AK-034:HomeworkConversation@37>AsyncSurface",
+          "AK-035:ThreadInbox@99>AsyncSurface",
+          "AK-035:ThreadScreen@214>AsyncSurface",
+          "AK-037:BankSettings@46>AsyncSurface",
+          "AK-039:FamilyFinanceScreen@24>AsyncSurface",
+          "AK-040:FeeSettings@31>AsyncSurface",
+          "AK-041:AutomaticBillingPanel@88>AsyncSurface",
+          "AK-041:CashbookPanel@146>AsyncSurface",
+          "AK-043:FinanceReports@57>AsyncSurface",
+          "AK-044:InvoiceDetails@54>AsyncSurface",
+          "AK-046:IssueInvoices@34>AsyncSurface",
+          "AK-046:InvoiceIssueForm@49>AsyncSurface",
+          "AK-046:InlineIssuePayer@218>AsyncSurface",
+          "AK-047:ReceiptDetails@35>AsyncSurface",
+          "AK-047:ReceiptRefundPanel@244>AsyncSurface",
+          "AK-049:RecordPayment@38>AsyncSurface",
+          "AK-050:StopQueue@32>AsyncSurface",
+          "AK-051:StopRequest@25>AsyncSurface",
+          "AK-052:StopReview@34>AsyncSurface",
+          "AK-054:AccountScreen@82>AsyncSurface",
+          "AK-056:DirectoryResults@111>AsyncSurface",
+          "AK-056:DirectoryDetail@263>AsyncSurface",
+          "AK-059:GuardianInvitationsScreen@112>AsyncSurface",
+          "AK-059:BatchInvitations@179>AsyncSurface",
+          "AK-062:ProfileScreen@85>AsyncSurface",
+          "AK-064:SchoolWorkspaceContent@342>AsyncSurface",
+          "AK-071:CalendarScreen@84>AsyncSurface",
+          "AK-071:DayForm@206>AsyncSurface",
+          "AK-072:EnrollmentScreen@42>AsyncSurface",
+          "AK-072:RolloverEditor@256>AsyncSurface",
+          "AK-073:RecordPicker@102>AsyncSurface",
+          "AK-073:FamilyRecord@154>AsyncSurface",
+          "AK-073:ChildrenScreen@321>AsyncSurface",
+          "AK-074:FamilyGroupScreen@21>AsyncSurface",
+          "AK-076:ImportScreen@67>AsyncSurface",
+          "AK-077:AdminHome@136>AsyncSurface",
+          "AK-077:AdminTasksScreen@301>AsyncSurface",
+          "AK-077:TeacherHome@339>AsyncSurface",
+          "AK-077:GuardianHome@371>AsyncSurface",
+          "AK-077:HomeSchedule@393>AsyncSurface",
+          "AK-077:SchoolWorkQueueScreen@446>AsyncSurface",
+          "AK-077:HomeUpdates@513>AsyncSurface",
+          "AK-078:StaffAssignmentsScreen@56>AsyncSurface",
+          "AK-078:DirectStaffAccountForm@245>AsyncSurface",
+          "AK-078:StaffProfileForm@331>AsyncSurface",
+          "AK-078:ClassAssignments@374>AsyncSurface",
+          "AK-078:TeachingSummary@514>AsyncSurface",
+          "AK-079:TimetableEditor@36>AsyncSurface",
+          "AK-080:TimetableScreen@57>AsyncSurface"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-082",
+        "task": "B09-I01",
+        "render_declarations": [
+          "GuardianChildPicker@30",
+          "rememberAuthorizedGuardianChild@60"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-002:LinkedReportChild@127>GuardianChildPicker",
+          "AK-005:AssessmentScope@35>GuardianChildPicker",
+          "AK-006:CurriculumScreen@62>GuardianChildPicker",
+          "AK-011:FamilyHomework@83>GuardianChildPicker",
+          "AK-017:HistoryChildren@169>GuardianChildPicker",
+          "AK-073:ChildrenScreen@321>GuardianChildPicker",
+          "AK-073:GuardianChildDirectory@399>GuardianChildPicker",
+          "AK-080:TimetableScreen@57>GuardianChildPicker",
+          "AK-087:GuardianRoleHero@38>GuardianChildPicker"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-083",
+        "task": "B09-I01",
+        "render_declarations": [
+          "InterfaceLanguageProvider@54",
+          "InterfaceSettingsAction@77",
+          "InterfaceLanguageWorkspace@116"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-001:onCreate@37>InterfaceLanguageProvider",
+          "AK-064:SchoolWorkspaceContent@342>InterfaceLanguageWorkspace",
+          "AK-067:IdentityScreen@350>InterfaceLanguageWorkspace",
+          "AK-067:SignInScreen@390>InterfaceSettingsAction",
+          "AK-085:PolishDateField@37>InterfaceLanguageProvider",
+          "AK-088:SchoolShell@78>InterfaceSettingsAction"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-084",
+        "task": "B09-I01",
+        "render_declarations": [
+          "PolishDetailHeader@42",
+          "PolishGroup@56",
+          "PolishEditor@68",
+          "PolishRow@75",
+          "PolishScopeSelector@99",
+          "PolishScopeSheet@110"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-002:GuardianYearReport@104>PolishGroup",
+          "AK-002:GuardianYearReport@104>PolishRow",
+          "AK-002:FilteredReport@167>PolishGroup",
+          "AK-002:FilteredReport@167>PolishRow",
+          "AK-005:AssessmentScope@35>PolishGroup",
+          "AK-005:AssessmentScope@35>PolishScopeSelector",
+          "AK-007:EvaluationScreen@55>PolishDetailHeader",
+          "AK-007:EvaluationList@79>PolishGroup",
+          "AK-007:EvaluationList@79>PolishRow",
+          "AK-007:EvaluationDraftForm@150>PolishEditor",
+          "AK-007:EvaluationReview@280>PolishEditor",
+          "AK-009:ExamScreen@56>PolishDetailHeader",
+          "AK-009:ExamList@81>PolishGroup",
+          "AK-009:ExamList@81>PolishRow",
+          "AK-009:ExamDraftForm@213>PolishEditor",
+          "AK-009:ExamScheduleReview@246>PolishEditor",
+          "AK-010:GradebookScreen@54>PolishDetailHeader",
+          "AK-010:TeacherGradeIdentity@227>PolishGroup",
+          "AK-011:HomeworkScreen@58>PolishDetailHeader",
+          "AK-011:HomeworkList@126>PolishGroup",
+          "AK-011:HomeworkList@126>PolishRow",
+          "AK-011:HomeworkForm@233>PolishEditor",
+          "AK-012:GuardianReportBody@142>PolishGroup",
+          "AK-012:GuardianReportBody@142>PolishRow",
+          "AK-019:DailySheetScreen@72>PolishScopeSelector",
+          "AK-019:ActiveSheet@157>PolishGroup",
+          "AK-042:FinancePayerSummary@94>PolishGroup",
+          "AK-042:ParentInvoiceRow@132>PolishRow",
+          "AK-042:FinanceScopePicker@193>PolishGroup",
+          "AK-042:FinanceScopePicker@193>PolishRow",
+          "AK-043:FinanceReports@57>PolishGroup",
+          "AK-044:InvoiceList@77>PolishGroup",
+          "AK-044:InvoiceDocument@129>PolishGroup",
+          "AK-045:FinanceDocumentGroup@66>PolishGroup",
+          "AK-054:AccountScreen@82>PolishGroup",
+          "AK-054:AccountScreen@82>PolishRow",
+          "AK-054:PreferencesEditor@170>PolishGroup",
+          "AK-054:PreferenceMenu@219>PolishRow",
+          "AK-062:ProfileScreen@85>PolishDetailHeader",
+          "AK-062:ProfileScreen@85>PolishGroup",
+          "AK-062:ProfileScreen@85>PolishRow",
+          "AK-064:SchoolManagement@686>PolishGroup",
+          "AK-064:SettingsGroup@730>PolishGroup",
+          "AK-064:OpenPage@755>PolishRow",
+          "AK-073:ChildrenScreen@321>PolishGroup",
+          "AK-073:ChildrenScreen@321>PolishRow",
+          "AK-073:ChildActionGroup@406>PolishGroup",
+          "AK-073:ChildActionGroup@406>PolishRow",
+          "AK-077:TeacherHome@339>PolishGroup",
+          "AK-077:TeacherHome@339>PolishRow",
+          "AK-077:HomeSchedule@393>PolishGroup",
+          "AK-088:SchoolShell@78>PolishScopeSheet"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-085",
+        "task": "B09-I01",
+        "render_declarations": [
+          "PolishDateField@37"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-007:EvaluationDraftForm@150>PolishDateField",
+          "AK-009:ExamDraftForm@213>PolishDateField",
+          "AK-009:ExamScheduleReview@246>PolishDateField",
+          "AK-011:HomeworkForm@233>PolishDateField",
+          "AK-017:SupervisorAttendanceScreen@93>PolishDateField",
+          "AK-017:AttendanceHistoryList@187>PolishDateField",
+          "AK-019:DailySheetScreen@72>PolishDateField",
+          "AK-020:FamilyExcuseScreen@59>PolishDateField",
+          "AK-080:TimetableScreen@57>PolishDateField"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-086",
+        "task": "B09-I01",
+        "render_declarations": [
+          "ConfirmedAt@56",
+          "CopyValue@65"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-037:BankEditor@65>ConfirmedAt",
+          "AK-037:BankEditor@65>CopyValue",
+          "AK-043:ReportResults@160>ConfirmedAt",
+          "AK-043:ReportLine@210>ConfirmedAt",
+          "AK-044:InvoiceDocument@129>ConfirmedAt",
+          "AK-047:ReceiptDocument@55>ConfirmedAt",
+          "AK-050:StopDetail@71>ConfirmedAt",
+          "AK-052:ReviewDocument@73>ConfirmedAt",
+          "AK-053:TransferDetails@16>CopyValue",
+          "AK-081:AsyncSurface@53>ConfirmedAt"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-087",
+        "task": "B09-I01",
+        "render_declarations": [
+          "RoleHero@30",
+          "AdminRoleHero@34",
+          "GuardianRoleHero@38",
+          "RoleHeroContent@45"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-077:AdminHome@136>AdminRoleHero",
+          "AK-077:AdminHome@136>RoleHero",
+          "AK-077:GuardianHome@371>GuardianRoleHero",
+          "AK-077:HomeSchedule@393>RoleHero"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-088",
+        "task": "B09-I01",
+        "render_declarations": [
+          "SchoolShell@78",
+          "SchoolIcon@172",
+          "SchoolNavigationBar@177"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-064:SchoolWorkspaceContent@342>SchoolNavigationBar",
+          "AK-064:SchoolTabs@589>SchoolShell"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "AK-089",
+        "task": "B09-I01",
+        "render_declarations": [
+          "SchoolTheme@45",
+          "SchoolWorkspaceTheme@54"
+        ],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "AK-001:onCreate@37>SchoolTheme",
+          "AK-064:SchoolWorkspace@329>SchoolWorkspaceTheme"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "OF-001",
+        "task": "B09-I03",
+        "render_declarations": [],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "OF-002",
+          "OF-004"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "OF-002",
+        "task": "B09-I03",
+        "render_declarations": [],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "apps/web/public/school-sw.js"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "OF-003",
+        "task": "B09-I03",
+        "render_declarations": [],
+        "other_verified_anchors": [
+          "button@31"
+        ],
+        "caller_candidates": [
+          "OF-002"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "OF-004",
+        "task": "B09-I03",
+        "render_declarations": [],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "apps/web/public/school-sw.js"
+        ],
+        "unresolved_anchors": []
+      },
+      {
+        "file_id": "OF-005",
+        "task": "B09-I03",
+        "render_declarations": [],
+        "other_verified_anchors": [],
+        "caller_candidates": [
+          "OF-004"
+        ],
+        "unresolved_anchors": []
+      }
+    ]
+  }
 }
