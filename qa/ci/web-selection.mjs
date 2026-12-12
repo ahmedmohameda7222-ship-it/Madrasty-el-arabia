@@ -72,6 +72,16 @@ const lanes=Object.freeze({
     ...run('ui-teacher-academic-polish.spec.ts','Teacher can open a homework roster and save zero without grading the second pupil',{QA_V3_EDITOR_WEB_PROFILE:'web',QA_V3_GRADE_PENDING_BACK:'1'},'off'),
     requiredPngs:['qa-artifacts/ui-after/grade-save-held-desktop.png'],
   }],{trace:'off'}),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium']].flatMap(([adapter,engine])=>[
+    ['calendar-busy-'+adapter,lane(engine,[{
+      ...run('ui-calendar-preview.spec.ts','UI-T04-05 pending regular calendar update cannot dismiss its real modal',{QA_V3_CALENDAR_BUSY_ADAPTER:adapter},'off'),
+      requiredPngs:[`qa-artifacts/ui-after/calendar-weekdays-held-${adapter}.png`],
+    }],{trace:'off'})],
+    ['profile-busy-'+adapter,lane(engine,[{
+      ...run('ui-profile-dirty-exit.spec.ts','UI-T04-05 pending Profile save blocks shell Back until the real write resolves',{QA_V3_OWN_PROFILE_ADAPTER:adapter},'off'),
+      requiredPngs:[`qa-artifacts/ui-after/profile-save-held-${adapter}.png`],
+    }],{trace:'off'})],
+  ])),
   'guided-scope-chromium':guidedScope('chromium'),
   'guided-scope-webkit':guidedScope('webkit'),
   ...Object.fromEntries([['chromium','android'],['chromium','web'],['webkit','ios']].map(([engine,profile])=>[

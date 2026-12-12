@@ -11,7 +11,7 @@
       },
       "open": {
         "AK-064": "Shell inherited Back guard integration visible; exact supported tab and root reselection trace not yet mapped.",
-        "WF-042": "R127 direct dirty pre-submit payment (unlike pending submit) is running; true draft cancel and correct invoice return not verified.",
+        "WF-042": "R130 actual WA/WD retained simple and review drafts, explicit cancel/discard, correct invoice return, no receipt. WI R136 only, earlier encounter was a cold dev navigation race. Native companion T03-09 R135 separate.",
         "WU-013": "Actual Profile shell Back proven across adapters; tab/reselection applicability and source-equivalent state bindings remain."
       }
     },
@@ -29,8 +29,8 @@
         "WU-003": "Determine whether settings sheet is a supported exit for each pending consumer. Source-derived absence cannot generalize outside active task.",
         "WU-013": "R102 role menu and WI/WA/WD busy exits scoped; exact per-consumer and variant map remains.",
         "WF-007": "R134 desktop only: actual held authorized Gradebook bulk Save, both available exit actions blocked, untouched authoritative data until one zero is saved and second pupil remains ungraded. Prior dirty-only asserts are not equivalent.",
-        "WF-056": "R132 exact direct held live Profile PATCH, shell Back while busy, no early authoritative mutation, then one real write. Desktop pilot queued; separate from already passing unsaved-cancel assertions.",
-        "WF-061": "Historical standard Calendar add/remove is not equivalent to held update. R131 exact authorized weekdays PATCH and actual unchanged state while blocked, desktop pilot; no green claimed yet.",
+        "WF-056": "R132 actual WD held live Profile PATCH kept stage/shell after Back, then one real authorized update. WI/WA pending variants and any other applicable exit require mapping/retest; unsaved-cancel evidence is not equivalent.",
+        "WF-061": "R131 actual WD held weekdays PATCH preserves edited day and disables Close/Cancel/Save, real Escape stays modal, unchanged authority, then one update/focus. Compact adapters and other applicable owner conditions not proven.",
         "AK-064": "Pending native workspace Back proved in the exact task slices only. Relevant hook and authority reset remain unqualified until real expiry and other applicability match."
       }
     }

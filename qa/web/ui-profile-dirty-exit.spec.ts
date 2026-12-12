@@ -110,7 +110,7 @@ test("UI-T04-05 pending Profile save blocks shell Back until the real write reso
   expect(await read()).toEqual(before);
   expect(writes).toBe(1);
   mkdirSync("qa-artifacts/ui-after",{recursive:true});
-  await page.screenshot({path:"qa-artifacts/ui-after/profile-save-held-desktop.png",animations:"disabled"});
+  await page.screenshot({path:`qa-artifacts/ui-after/profile-save-held-${adapter==="web"?"desktop":adapter}.png`,animations:"disabled"});
   const finished=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1"+path&&response.request().method()==="PATCH");
   release();
   expect((await finished).ok()).toBe(true);

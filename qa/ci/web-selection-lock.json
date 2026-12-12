@@ -258,5 +258,17 @@
   ],
   "grade-busy-desktop": [
     "3d5dbe2a701c975ff614fe74cb39fc1c4bbfd7451e2ae164cbfec9b57ada8298"
+  ],
+  "calendar-busy-ios": [
+    "7e94879fca501389f546fe3cff9036ff9b068ec80782c3187f74def5284eb695"
+  ],
+  "profile-busy-ios": [
+    "07d3e766a9178c1e49b9d6b88d788f66e84864e40c154b1588c3c1a3330286f7"
+  ],
+  "calendar-busy-android": [
+    "d23dcd25db2e79b4f3fc32a71f415a363f96e72c7e17f91298964472142ebb5b"
+  ],
+  "profile-busy-android": [
+    "9e365baa06ce6ce36833dd1c7ac958214c8ae7fa9ea6aa3515af40252a90f1ed"
   ]
 }

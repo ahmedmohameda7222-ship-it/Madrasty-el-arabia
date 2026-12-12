@@ -5,6 +5,7 @@ import { schoolClock as clock } from "../fixtures/clock";
 import { schoolFixtures } from "../fixtures/school";
 import { localOrigin } from "../support/target";
 import { fixtureApi } from "../support/api";
+import {browserOptionsFor} from "../support/editor-platform";
 
 test("admin calendar uses the approved visual workflow and can reset a school-wide day", async ({ page, context }) => {
   test.setTimeout(90_000);
@@ -76,7 +77,8 @@ test("admin calendar uses the approved visual workflow and can reset a school-wi
 test("UI-T04-05 pending regular calendar update cannot dismiss its real modal",async({browser})=>{
   test.setTimeout(100_000);
   const school=schoolFixtures();
-  const context=await browser.newContext({baseURL:localOrigin,viewport:{width:1280,height:900},locale:"de-DE",serviceWorkers:"block"});
+  const adapter=process.env.QA_V3_CALENDAR_BUSY_ADAPTER??"web";
+  const context=await browser.newContext({baseURL:localOrigin,...browserOptionsFor(adapter),isMobile:adapter!=="web",locale:"de-DE",serviceWorkers:"block"});
   let release=()=>{};
   try{
     await school.seed();
@@ -98,7 +100,7 @@ test("UI-T04-05 pending regular calendar update cannot dismiss its real modal",a
       await route.continue();
     });
     await page.goto("/de/school/more/calendar");
-    await expect(page.locator(".school-shell")).toHaveAttribute("data-platform","web");
+    await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
     const edit=page.getByRole("button",{name:"Reguläre Unterrichtstage",exact:true});
     await expect(edit).toBeVisible({timeout:25_000});
     await edit.click();
@@ -120,7 +122,7 @@ test("UI-T04-05 pending regular calendar update cannot dismiss its real modal",a
     expect(await updated()).toEqual(baseline);
     expect(writes).toBe(1);
     mkdirSync("qa-artifacts/ui-after",{recursive:true});
-    await page.screenshot({path:"qa-artifacts/ui-after/calendar-weekdays-held-desktop.png",animations:"disabled"});
+    await page.screenshot({path:`qa-artifacts/ui-after/calendar-weekdays-held-${adapter==="web"?"desktop":adapter}.png`,animations:"disabled"});
     const finished=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1"+target&&response.request().method()==="PATCH");
     release();
     expect((await finished).ok()).toBe(true);
