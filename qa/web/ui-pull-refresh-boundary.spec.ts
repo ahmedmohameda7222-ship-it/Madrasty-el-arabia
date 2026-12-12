@@ -27,8 +27,13 @@ test("UI-T08-10 inbox caps live pull, retreats just below arm and suppresses a p
     const inbox=page.locator(".inbox-panel"),search=inbox.getByRole("searchbox");
     const content=inbox.locator("ul.group-list").or(inbox.getByText("Keine Unterhaltungen hier. Öffnen Sie das Kontaktverzeichnis, um eine zu beginnen.",{exact:true}));
     await expect(content).toBeVisible();
+    await expect(search).toBeEnabled();
     const original=await content.innerText();
-    const indicator=inbox.getByRole("status",{name:"Aktualisieren"});
+    // The shared PullToRefresh places its status alongside the Inbox card,
+    // not inside the card. Bind it to the real gesture owner.
+    const surface=page.locator(".pull-refresh-surface").filter({has:inbox});
+    await expect(surface).toHaveCount(1);
+    const indicator=surface.getByRole("status",{name:"Aktualisieren"});
     let reads=0;
     page.on("request",r=>{if(r.method()==="GET"&&new URL(r.url()).pathname==="/api/v1/threads")reads++;});
 
