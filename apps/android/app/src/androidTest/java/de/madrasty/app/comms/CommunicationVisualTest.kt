@@ -501,6 +501,20 @@ class CommunicationVisualTest {
                 explicit.performClick() // Actual semantics action, not the long-press gesture.
                 actions(labels, true)
                 dismiss(labels)
+                if(isInbox){
+                    phase="$lang/$surface/single-tap"
+                    val tap=onScreen(owner)
+                    val down=android.os.SystemClock.uptimeMillis()
+                    rawTouch(down,android.view.MotionEvent.ACTION_DOWN,0 to tap)
+                    android.os.SystemClock.sleep(45)
+                    rawTouch(down,android.view.MotionEvent.ACTION_UP,0 to tap)
+                    compose.runOnIdle{
+                        assertTrue("The next independent ordinary tap must open exactly one thread at $phase",
+                            opens==1 && writes==0 && replies==0)
+                        opens=0
+                    }
+                    actions(labels,false)
+                }
             }
             for (tag in listOf("de", "ar")) {
                 compose.runOnIdle { locale.value = tag }

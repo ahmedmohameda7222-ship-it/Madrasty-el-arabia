@@ -21,7 +21,10 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material3.DropdownMenu
 import de.madrasty.app.ui.PolishModalSheet
@@ -225,11 +228,26 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
                 )
             }
             val actionLabel=stringResource(R.string.chat_actions)
+            // A second finger invalidates this row's touch sequence all the
+            // way through final UP; otherwise combinedClickable can turn the
+            // tail into a normal navigation tap. Single touches and semantic
+            // activation never touch this per-gesture rejection state.
+            val rejectMultiTouch=Modifier.pointerInput(threadId){
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
+                    var rejected=false
+                    do {
+                        val event=awaitPointerEvent(PointerEventPass.Initial)
+                        if(event.changes.count{it.pressed}>1)rejected=true
+                        if(rejected)event.changes.forEach{it.consume()}
+                    }while(event.changes.any{it.pressed})
+                }
+            }
             Box(Modifier.fillMaxWidth().clipToBounds().then(swipe)){
             if(drag!=0f||menu&&swipedThread==threadId)Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.secondaryContainer),contentAlignment=Alignment.CenterEnd){
                 Box(Modifier.widthIn(min=96.dp),contentAlignment=Alignment.Center){Text("⋯",Modifier.clearAndSetSemantics{},color=MaterialTheme.colorScheme.onSecondaryContainer)}
             }
-            ListItem(modifier=Modifier.fillMaxWidth().heightIn(min=80.dp).graphicsLayer{translationX=if(menu&&swipedThread==threadId)towardStart*96.dp.toPx() else drag}.combinedClickable(onClick={open(thread.getString("id"))},onLongClickLabel=actionLabel,onLongClick=if(actions==null)null else {{swipedThread=null;actionThread=threadId}}),
+            ListItem(modifier=Modifier.fillMaxWidth().heightIn(min=80.dp).graphicsLayer{translationX=if(menu&&swipedThread==threadId)towardStart*96.dp.toPx() else drag}.then(rejectMultiTouch).combinedClickable(onClick={open(thread.getString("id"))},onLongClickLabel=actionLabel,onLongClick=if(actions==null)null else {{swipedThread=null;actionThread=threadId}}),
                 headlineContent={Text(threadTitle(thread),maxLines=2,overflow=TextOverflow.Ellipsis)},
                 supportingContent={thread.string("latestPreview")?.let{Text(isolate(it),modifier=Modifier.testTag("thread-row-preview-$threadId"),maxLines=2,overflow=TextOverflow.Ellipsis)}},
                 leadingContent={Box(Modifier.testTag("thread-row-avatar-$threadId")){ThreadAvatar(thread)}},

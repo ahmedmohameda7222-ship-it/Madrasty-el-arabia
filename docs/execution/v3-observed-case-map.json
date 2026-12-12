@@ -17,7 +17,8 @@
     "android-system-back-fallback": "docs/execution/v3-vertical-closure.md#android-system-back-fallback-g1",
     "staff-cancel-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-staff-cancel-closure-t02-02",
     "finance-network-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-finance-network-closure-t09-09",
-    "localized-inbox-row-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-archive-row-closure-t11-01"
+    "localized-inbox-row-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-archive-row-closure-t11-01",
+    "scoped-material-nav-chart": "docs/execution/v3-acceptance-continuation.md#scoped-motion-t08-03-and-chart-t12-13-results"
   },
   "branchClosed": {
     "UI-T08-10": "mapped-pull-threshold",
@@ -60,6 +61,7 @@
     "UI-T07-01": "mapped-calendar-modal-focus",
     "UI-T07-05": "legacy-r14",
     "UI-T07-06": "legacy-r14",
+    "UI-T08-03": "scoped-material-nav-chart",
     "UI-T08-04": "legacy-r14",
     "UI-T08-09": "legacy-r14",
     "UI-T08-12": "legacy-r14",
@@ -75,7 +77,8 @@
     "UI-T12-05": "legacy-r14",
     "UI-T12-06": "legacy-r14",
     "UI-T12-08": "legacy-r14",
-    "UI-T12-09": "legacy-r14"
+    "UI-T12-09": "legacy-r14",
+    "UI-T12-13": "scoped-material-nav-chart"
   },
   "branchFallback": {
     "UI-T04-09": {
