@@ -190,7 +190,8 @@ class AuthenticatedJourneyTest {
         val authenticatedHomePull=editorVariant=="home-pull-authenticated"
         val dirtyTaskPull=editorVariant=="profile-pull-dirty"
         val scopedLanguage=editorVariant=="scoped-draft-language"
-        assertTrue(editorVariant==null||((systemProfileBack||profilePending||rootReselect||detailReselect||profileEdge||authenticatedHomePull||dirtyTaskPull||scopedLanguage)&&selectedPrincipal=="guardian-de"&&selectedLanguage=="de"))
+        val preferencesPull=editorVariant=="preferences-draft-pull"
+        assertTrue(editorVariant==null||((systemProfileBack||profilePending||rootReselect||detailReselect||profileEdge||authenticatedHomePull||dirtyTaskPull||scopedLanguage||preferencesPull)&&selectedPrincipal=="guardian-de"&&selectedLanguage=="de"))
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
         instrumentation.runOnMainSync{
@@ -234,8 +235,8 @@ class AuthenticatedJourneyTest {
                 compose.runOnIdle{model.signIn(email(principal),password)}
                 compose.waitUntil(45_000){!model.pending&&model.session!=null}
                 assertEquals(persona,model.session?.actor?.persona)
-                if(scopedLanguage){
-                    phase="$principal actual preferences draft through UI language change"
+                if(scopedLanguage||preferencesPull){
+                    phase="$principal actual preferences draft"
                     fun preferences()=runBlocking(Dispatchers.Main.immediate){
                         JSONObject(model.schoolRequest("/account/preferences?locale=de")).getJSONObject("data")
                     }
@@ -267,6 +268,55 @@ class AuthenticatedJourneyTest {
                     val original=preferences()
                     val staged=if(original.getString("theme")=="dark")"light" else "dark"
                     settings("de")
+                    if(preferencesPull){
+                        val scroll=compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+                        val indicator=SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+                        val density=context.resources.displayMetrics.density
+                        val files=context.filesDir
+                        fun marker(phase:String)=files.resolve("native-qa-prefs-"+phase)
+                        fun beginPull(){
+                            scroll.performTouchInput{
+                                val p=Offset(width*.60f,24f*density)
+                                assertTrue(p.y+210*density<height)
+                                down(p)
+                                repeat(12){i->
+                                    advanceEventTime(32L)
+                                    moveTo(p+Offset(0f,(i+1)*210f*density/12f))
+                                }
+                            }
+                        }
+                        val originalLabel=when(original.getString("theme")){"dark"->"Dunkel";"light"->"Hell";else->"Geräteeinstellung"}
+                        val stagedLabel=if(staged=="dark")"Dunkel" else "Hell"
+                        waitForText("Darstellung")
+                        scroll.assertIsDisplayed()
+                        assertTrue(marker("clean").createNewFile())
+                        beginPull()
+                        scroll.performTouchInput{up()}
+                        compose.waitUntil(10_000){marker("ready").isFile}
+                        value("Darstellung",originalLabel)
+                        captureProfile("guardian-prefs-native-clean-held",fullWindow=true)
+                        assertTrue(marker("release").createNewFile())
+                        compose.waitUntil(10_000){compose.onAllNodes(indicator).fetchSemanticsNodes().isEmpty()}
+                        marker("clean").delete()
+                        select("Darstellung",stagedLabel)
+                        value("Darstellung",stagedLabel)
+                        assertTrue(marker("dirty").createNewFile())
+                        beginPull()
+                        var heldIndicator:Int
+                        try{
+                            compose.waitForIdle()
+                            heldIndicator=compose.onAllNodes(indicator).fetchSemanticsNodes().size
+                            captureProfile("guardian-prefs-native-dirty-touch",fullWindow=true)
+                        }finally{scroll.performTouchInput{up()}}
+                        compose.mainClock.advanceTimeBy(300)
+                        compose.waitForIdle()
+                        assertTrue(marker("finished").createNewFile())
+                        assertEquals(0,heldIndicator)
+                        value("Darstellung",stagedLabel)
+                        assertEquals(actor,model.session?.actor)
+                        assertEquals(original.getInt("revision"),preferences().getInt("revision"))
+                        return
+                    }
                     select("Darstellung",if(staged=="dark")"Dunkel" else "Hell")
                     value("Darstellung",if(staged=="dark")"Dunkel" else "Hell")
                     captureProfile("guardian-presentation-draft-before",fullWindow=true)

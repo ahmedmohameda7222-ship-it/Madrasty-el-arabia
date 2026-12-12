@@ -29,3 +29,15 @@ test('an armed dirty task cannot use Home summary refresh or hold its response',
   await probe.beforeDelivery({...request,status:200});
   assert.throws(()=>probe.verifyCompleted(),/must not route/);
 });
+
+test('a different supported clean list observes only its exact separately armed GET',async()=>{
+  const probe=createHomeRefreshProbe({armed:async()=>true,expectedReads:0,surface:'Preferences',
+    matches:({method,url})=>method==='GET'&&url==='/api/v1/account/preferences?locale=de',
+    hold:async()=>assert.fail('never hold an unexpected request')});
+  await probe.beforeForward({method:'GET',url:'/api/v1/account/profile?summary=1'});
+  await probe.beforeForward({method:'GET',url:'/api/v1/account/preferences?locale=ar'});
+  await probe.beforeForward({method:'PATCH',url:'/api/v1/account/preferences?locale=de'});
+  probe.verifyCompleted();
+  await probe.beforeForward({method:'GET',url:'/api/v1/account/preferences?locale=de'});
+  assert.throws(()=>probe.verifyCompleted(),/Preferences refresh/);
+});
