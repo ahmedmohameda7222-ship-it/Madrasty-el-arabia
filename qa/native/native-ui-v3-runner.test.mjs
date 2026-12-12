@@ -168,10 +168,13 @@ test("B00 workflow binds exact requests to fixtures, job outputs and persona mat
       return;
     }
     assert.equal(result.status,0,id+" "+result.stderr);
-    const expected=["baseline","native","compatibility","identity","motion","back","back_fallback","roster"].map(k=>k+"="+flags.includes(k));
+    const expected=["baseline","native","compatibility","identity","motion","font","back","back_fallback","roster"].map(k=>k+"="+flags.includes(k));
     assert.deepEqual(readFileSync(output,"utf8").trimEnd().split(/\r?\n/).sort(),
       [...expected,"back_apis="+JSON.stringify(flags.includes("back_fallback")?[35]:[32,35]),"web_roles="+JSON.stringify(expectedRoles)].sort(),id);
   }
+  check("native-font-probe-01","native-font-fixture-01",["font"]);
+  check("native-font-probe-01",motion);
+  check("native-motion-probe-02","native-font-fixture-01");
   check("native-back-fallback-01","native-back-fallback-fixture-01",["back","back_fallback"]);
   check("native-back-fallback-01","native-back-fixture-01");
   check("native-back-probe-01","native-back-fallback-fixture-01");
