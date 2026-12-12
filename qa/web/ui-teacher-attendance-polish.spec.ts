@@ -7,13 +7,14 @@ import { schoolFixtures } from "../fixtures/school";
 import { fixtureApi } from "../support/api";
 import { localOrigin } from "../support/target";
 
-test.use({
+const attendanceIos={
   userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
   viewport: { width: 390, height: 844 },
   hasTouch: true,
   reducedMotion: "reduce",
   colorScheme: "light",
-});
+} as const;
+test.use(attendanceIos);
 
 test("Teacher iPhone roster saves above the tab bar and keeps navigation tappable", async ({ page, context, browserName }) => {
   test.setTimeout(120_000);
@@ -107,8 +108,9 @@ test("Teacher iPhone roster saves above the tab bar and keeps navigation tappabl
   }
 });
 
-test("UI-T04-05 pending attendance open defers an available role exit without a duplicate sheet",async({page,context})=>{
+test("UI-T04-05 pending attendance open defers an available role exit without a duplicate sheet",async({browser,browserName})=>{
   test.setTimeout(120_000);
+  const context=await browser.newContext({...attendanceIos,baseURL:localOrigin,serviceWorkers:"block"});
   const school=schoolFixtures();
   let release=()=>{};
   try{
@@ -144,17 +146,9 @@ test("UI-T04-05 pending attendance open defers an available role exit without a 
       {name:"madrasty-session",value:teacher,url:localOrigin,httpOnly:true,sameSite:"Lax"},
       {name:"madrasty-csrf",value:randomUUID().replaceAll("-","").repeat(2),url:localOrigin,sameSite:"Lax"},
     ]);
-    await page.goto(`/de/school/attendance?date=${day}&class=${classroom.id}`);
-    const url=page.url();
-    const account=page.getByRole("button",{name:"Profil",exact:true});
-    const menu=page.getByRole("dialog",{name:"Profil",exact:true});
-    const otherRole=menu.getByRole("button",{name:"Zur Ansicht für Elternteil wechseln",exact:true});
-    await account.click();
-    await expect(otherRole).toBeEnabled();
-    await menu.getByRole("button",{name:"Schließen",exact:true}).click();
     let opens=0,roleWrites=0,opened=false;
     const hold=new Promise<void>(resolve=>{release=resolve;});
-    page.on("request",request=>{
+    context.on("request",request=>{
       if(request.method()==="POST"&&new URL(request.url()).pathname==="/api/v1/auth/persona")roleWrites++;
     });
     await context.route(localOrigin+"/api/v1"+path+"/open",async route=>{
@@ -165,18 +159,28 @@ test("UI-T04-05 pending attendance open defers an available role exit without a 
       }
       await route.continue();
     });
+    const page=await context.newPage();
+    await page.goto(`/de/school/attendance?date=${day}&class=${classroom.id}`);
+    const url=page.url();
+    const account=page.getByRole("button",{name:"Profil",exact:true});
+    const menu=page.getByRole("dialog",{name:"Profil",exact:true});
+    const otherRole=menu.getByRole("button",{name:"Zur Ansicht für Elternteil wechseln",exact:true});
+    await account.click();
+    await expect(otherRole).toBeEnabled();
+    await menu.getByRole("button",{name:"Schließen",exact:true}).click();
     const button=page.getByRole("button",{name:"Anwesenheitsliste öffnen",exact:true});
     await button.click();
-    await expect.poll(()=>opens).toBe(1);
+    await expect.poll(()=>opens,{timeout:15000}).toBe(1);
     await expect(button).toBeDisabled();
-    if(await account.isVisible()&&await account.isEnabled()){
-      await account.click();
-      if(await otherRole.isEnabled())await otherRole.click();
-      if(await menu.isVisible())await menu.getByRole("button",{name:"Schließen",exact:true}).click();
-    }
+    await expect(page.locator(".school-shell")).toHaveAttribute("data-screen-mode","task");
+    await expect(account).toHaveCount(0);
+    await expect(page.locator(".school-nav")).toBeHidden();
+    mkdirSync("qa-artifacts/ui-after",{recursive:true});
+    await page.screenshot({path:`qa-artifacts/ui-after/attendance-pending-${browserName}-guarded.png`});
     await expect(page).toHaveURL(url);
     await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","teacher");
     expect(roleWrites,"no persona POST while the authoritative open is in flight").toBe(0);
+    expect((await fixtureApi(school,"/auth/session",{token:teacher})).payload.data.activePersona).toBe("teacher");
     expect((await fixtureApi(school,path,actor)).payload.data.state).toBe("unstarted");
     const completion=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1"+path+"/open"&&response.request().method()==="POST");
     opened=true;
@@ -187,7 +191,7 @@ test("UI-T04-05 pending attendance open defers an available role exit without a 
     expect(result.state).toBe("open");
     expect(result.counts.unmarked).toBe(1);
     expect(opens).toBe(1);
-  }finally{release();await school.close();}
+  }finally{release();await context.close();await school.close();}
 });
 
 test("Teacher attendance keeps a full-size class selector and existing open-sheet action", async ({ page, context, browserName }) => {

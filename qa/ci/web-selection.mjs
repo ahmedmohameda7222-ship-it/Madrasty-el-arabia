@@ -61,7 +61,8 @@ const lanes=Object.freeze({
   }]),
   'guardian-reference':lane('webkit',[run('ui-native-reference-capture.spec.ts','capture authenticated Kinder reference evidence')]),
   ...Object.fromEntries(['chromium','webkit'].map(engine=>['attendance-pending-'+engine,lane(engine,[
-    run('ui-teacher-attendance-polish.spec.ts','UI-T04-05 pending attendance open defers an available role exit without a duplicate sheet'),
+    {...run('ui-teacher-attendance-polish.spec.ts','UI-T04-05 pending attendance open defers an available role exit without a duplicate sheet'),
+      requiredPngs:[`qa-artifacts/ui-after/attendance-pending-${engine}-guarded.png`]},
   ])])),
   'teacher-attendance':lane('chromium',[run('ui-attendance-ready.spec.ts')]),
   ...Object.fromEntries(['chromium','webkit'].map(engine=>['attendance-dirty-'+engine,lane(engine,[{
