@@ -23,7 +23,14 @@ test("UI-T08-10 More pulls one authorized server menu refresh without moving the
     await expect(shell).toHaveAttribute("data-persona","admin");
     await expect(main).toHaveAttribute("data-pull-refresh","true");
     const menu=main.getByRole("link",{name:"Wochenplan",exact:true});
+    const heading=main.getByRole("heading",{level:1,name:"Mehr",exact:true});
     await expect(menu).toBeVisible();
+    await expect(heading).toBeVisible();
+    const measureTitle=()=>heading.evaluate(node=>{
+      const style=getComputedStyle(node);
+      return {marginStart:style.marginBlockStart,marginEnd:style.marginBlockEnd};
+    });
+    const titleBefore=await measureTitle();
     const before=(await menu.boundingBox())!.y;
     const rect=await main.boundingBox();
     expect(rect).not.toBeNull();
@@ -60,16 +67,20 @@ test("UI-T08-10 More pulls one authorized server menu refresh without moving the
     await expect.poll(()=>reads).toBe(1);
     const indicator=main.getByRole("status",{name:"Aktualisieren"});
     await expect(indicator).toBeVisible();
+    await expect(indicator.locator("[data-spinning]")).toHaveAttribute("data-spinning","true");
     await expect(menu).toBeVisible();
     await mkdir("qa-artifacts/ui-after",{recursive:true});
     await page.screenshot({path:"qa-artifacts/ui-after/more-authorized-pull-"+adapter+".png",animations:"disabled"});
     expect(Math.abs((await menu.boundingBox())!.y-before)).toBeLessThanOrEqual(2);
+    expect(await measureTitle()).toEqual(titleBefore);
     await pull();
     expect(reads).toBe(1);
     release();
     expect((await responded)?.ok()).toBe(true);
     await expect(indicator).toHaveCount(0);
     await expect(menu).toBeVisible();
+    expect(Math.abs((await menu.boundingBox())!.y-before)).toBeLessThanOrEqual(2);
+    expect(await measureTitle()).toEqual(titleBefore);
     await expect(page).toHaveURL(/\/de\/school\/more$/);
     expect(reads).toBe(1);
   }finally{release();await school.close();}

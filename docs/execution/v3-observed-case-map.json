@@ -10,6 +10,9 @@
     "mapped-pull-threshold": "docs/execution/v3-vertical-closure.md#closed-pull-refresh-threshold-and-request-count-t08-10",
     "held-revoke": "docs/execution/v3-vertical-closure.md#verified-held-revocation-and-first-dense-roster-diagnostic",
     "finance-shell-caller": "docs/execution/v3-vertical-closure.md#closed-finance-workspace-return-t03-09",
+    "mapped-clean-tab-context": "docs/execution/v3-vertical-closure.md#reused-actual-clean-picker-and-context-exit-t04-02",
+    "mapped-tab-reselection": "docs/execution/v3-vertical-closure.md#reused-actual-tab-reselection-observations-t04-03",
+    "mapped-calendar-modal-focus": "docs/execution/v3-vertical-closure.md#reused-actual-calendar-modal-focus-observations-t07-01",
     "android-system-back-fallback": "docs/execution/v3-vertical-closure.md#android-system-back-fallback-g1"
   },
   "branchClosed": {
@@ -33,6 +36,8 @@
     "UI-T03-02": "legacy-r14",
     "UI-T03-10": "legacy-r14",
     "UI-T04-01": "legacy-r14",
+    "UI-T04-02": "mapped-clean-tab-context",
+    "UI-T04-03": "mapped-tab-reselection",
     "UI-T04-04": "legacy-r15",
     "UI-T04-06": "legacy-r15",
     "UI-T04-07": "legacy-r14",
@@ -44,6 +49,7 @@
     "UI-T06-04": "legacy-r14",
     "UI-T06-09": "legacy-r14",
     "UI-T06-10": "legacy-r14",
+    "UI-T07-01": "mapped-calendar-modal-focus",
     "UI-T07-05": "legacy-r14",
     "UI-T07-06": "legacy-r14",
     "UI-T08-04": "legacy-r14",

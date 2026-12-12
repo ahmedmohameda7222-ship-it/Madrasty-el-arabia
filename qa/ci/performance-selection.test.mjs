@@ -45,3 +45,11 @@ test('reference recovery selects only the three observed pinned-reference failur
     {revision:'baseline',slice:'nav-webkit-normal-guardian-1'},
   ]);
 });
+
+
+test('standalone Guardian Preferences recovery is only the two actually failing engine slices',()=>{
+  assert.deepEqual(performanceMatrix('guardian-preferences-navigation').include,[
+    {revision:'candidate',slice:'nav-chromium-normal-guardian-0'},
+    {revision:'candidate',slice:'nav-webkit-normal-guardian-0'},
+  ]);
+});

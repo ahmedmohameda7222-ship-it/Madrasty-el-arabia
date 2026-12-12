@@ -305,7 +305,9 @@
       background: var(--card);
       border: 1px solid color-mix(in srgb,var(--rule) 70%,transparent);
     }
-    .school-content > h1:first-child {
+    /* The out-of-flow refresh indicator does not own the title position. */
+    .school-content > h1:first-child,
+    .school-content > :where(.pull-refresh-indicator):first-child + h1 {
       font-size: 2.125rem;
       font-weight: 750;
       line-height: 1.13;

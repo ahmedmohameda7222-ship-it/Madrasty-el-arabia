@@ -34,3 +34,45 @@ test("browser readiness proxy records repeated blocking independently of host po
   expect(result.observedAtMs!).toBeGreaterThanOrEqual(result.finalReadyFrameMs!);
   expect((await page.evaluate(collectNavigationProbe)).routeCommitMs).toBeNull();
 });
+
+test("Guardian account-menu probe waits for exact standalone Preferences and two usable frames",async({page})=>{
+  const caller="/ar/school/calendar",destination="/ar/account/preferences";
+  // Harness regression only. The production shard exercises the real signed app.
+  await page.route("http://127.0.0.1:4300"+caller,route=>route.fulfill({contentType:"text/html",body:`
+    <div class="school-shell" data-persona="guardian" data-tabs-visible="true">
+      <nav class="school-nav"><a href="${caller}" aria-current="page">Calendar</a></nav>
+      <header class="school-header"><dialog class="account-actions" open>
+        <a href="${destination}?returnTo=${encodeURIComponent(caller)}">Settings</a>
+      </dialog></header><main class="school-content"><h1>Calendar</h1></main>
+    </div>`}));
+  await page.goto(caller);
+  const settings=page.getByRole("link",{name:"Settings"});
+  await settings.evaluate(installNavigationProbe,{primarySelector:'.reference-preferences select[name="theme"]',standalonePreferences:true});
+  await settings.evaluate(node=>node.addEventListener("click",event=>{
+    event.preventDefault();
+    document.querySelector("dialog")?.removeAttribute("open");
+    document.querySelector("main")!.innerHTML='<div class="reference-preferences"><select name="theme"><option>Theme</option></select></div><div data-async-state="loading">Loading</div>';
+  }));
+  await settings.click();
+  const step=()=>page.evaluate(async()=>{
+    await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+    const p=(window as Window & {qaNavProbe?:{state:string;readyFrames:number;routeCommit:number|null}}).qaNavProbe;
+    return {state:p?.state,frames:p?.readyFrames,commit:p?.routeCommit};
+  });
+  expect(await step()).toEqual({state:"inactive",frames:0,commit:null});
+  await page.evaluate(path=>history.pushState(null,"",path),destination);
+  expect(await step()).toEqual({state:"inactive",frames:0,commit:null});
+  await page.evaluate(()=>{
+    document.querySelector(".school-nav")?.remove();
+    document.querySelector(".school-shell")?.setAttribute("data-tabs-visible","false");
+  });
+  await expect.poll(async()=>(await step()).state).toBe("blocked");
+  expect((await step()).frames).toBe(0);
+  await page.locator('[data-async-state="loading"]').evaluate(node=>node.remove());
+  await expect.poll(async()=>(await step()).frames).toBeGreaterThanOrEqual(2);
+  const measured=await page.evaluate(collectNavigationProbe);
+  expect(measured.blockedTransitions).toBe(1);
+  expect(measured.routeCommitMs).not.toBeNull();
+  expect(measured.firstReadyFrameMs!).toBeGreaterThan(measured.routeCommitMs!);
+  expect(measured.finalReadyFrameMs).not.toBeNull();
+});

@@ -120,7 +120,10 @@ for(const scenario of [
         await expect(link).toBeVisible();
         console.log(`Navigation ${scenario.persona} ${iteration} ${tab}`);
         // Browser-monotonic click-to-DOM-feedback proxy (not physical display latency).
-        await link.evaluate(installNavigationProbe,strict?primarySelector(scenario.persona,tab):undefined);
+        await link.evaluate(installNavigationProbe,{
+          primarySelector:strict?primarySelector(scenario.persona,tab):undefined,
+          standalonePreferences:accountMenuSettings&&tab==="more",
+        });
         requests.clear();counting=true;
         const started=performance.now();
         await link.click({timeout:10_000});
