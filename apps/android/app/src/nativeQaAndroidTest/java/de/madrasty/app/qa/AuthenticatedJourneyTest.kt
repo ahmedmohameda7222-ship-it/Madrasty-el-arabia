@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.test.*
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -119,9 +120,12 @@ class AuthenticatedJourneyTest {
         }
     }
 
-    private fun captureProfile(name:String){
+    private fun captureProfile(name:String,fullWindow:Boolean=false){
         compose.waitForIdle()
-        val bitmap=compose.onRoot().captureToImage().asAndroidBitmap()
+        val bitmap=if(fullWindow){
+            instrumentation.waitForIdleSync()
+            requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+        }else compose.onRoot().captureToImage().asAndroidBitmap()
         val resolver=context.contentResolver
         val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
             put(MediaStore.MediaColumns.DISPLAY_NAME,name+".png")
@@ -542,24 +546,92 @@ class AuthenticatedJourneyTest {
         }
     }
 
-    @Test fun encryptedRestoreAndConcealedChildScope():Unit=runBlocking{
-        val drafts=AttendanceDraftStore(context)
-        var repository=AuthRepository(context,drafts)
+    @Test fun encryptedRestoreAndConcealedChildScope(){
+        runBlocking{
+            val drafts=AttendanceDraftStore(context)
+            var repository=AuthRepository(context,drafts)
+            try{
+                val initial=repository.signIn(email("guardian-ar"),password)
+                assertEquals(Persona.Guardian,initial.actor.persona)
+                assertEquals(setOf(id("ahmed"),id("omar")),childIds(repository.request("/me/children?limit=100")))
+                for(name in listOf("other","revoked"))denied(404){repository.request("/me/children/"+id(name))}
+                repository=AuthRepository(context,drafts)
+                val restored=checkNotNull(repository.restore(allowOffline=false))
+                assertEquals(initial.actor,restored.actor)
+                assertFalse(restored.offlineOnly)
+                assertEquals(setOf(id("ahmed"),id("omar")),childIds(repository.request("/me/children?limit=100")))
+                repository.signOut(false)
+                assertNull(AuthRepository(context,drafts).restore(allowOffline=false))
+                denied(401){repository.request("/me/children")}
+            }finally{
+                try{repository.signOut(false)}finally{drafts.close()}
+            }
+        }
+        nativeGuardianChildScopeUsesRealAuthorizedChoices()
+    }
+
+    private fun nativeGuardianChildScopeUsesRealAuthorizedChoices(){
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        val nav=SchoolNavigation().apply{choose(SchoolTab.Children);child=id("ahmed")}
+        instrumentation.runOnMainSync{
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
+        }
+        fun signIn(principal:String){
+            compose.runOnIdle{model.signIn(email(principal),password)}
+            compose.waitUntil(30_000){!model.pending&&model.session!=null}
+            assertEquals(Persona.Guardian,model.session?.actor?.persona)
+        }
+        fun signOut(){
+            compose.runOnIdle{model.signOut(false)}
+            compose.waitUntil(30_000){!model.pending&&model.session==null}
+        }
+        fun children()=runBlocking(Dispatchers.Main.immediate){array(model.schoolRequest("/me/children?limit=100"))}.let{rows->
+            (0 until rows.length()).map{rows.getJSONObject(it)}
+        }
+        val radio=SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.RadioButton)
         try{
-            val initial=repository.signIn(email("guardian-ar"),password)
-            assertEquals(Persona.Guardian,initial.actor.persona)
-            assertEquals(setOf(id("ahmed"),id("omar")),childIds(repository.request("/me/children?limit=100")))
-            for(name in listOf("other","revoked"))denied(404){repository.request("/me/children/"+id(name))}
-            repository=AuthRepository(context,drafts)
-            val restored=checkNotNull(repository.restore(allowOffline=false))
-            assertEquals(initial.actor,restored.actor)
-            assertFalse(restored.offlineOnly)
-            assertEquals(setOf(id("ahmed"),id("omar")),childIds(repository.request("/me/children?limit=100")))
-            repository.signOut(false)
-            assertNull(AuthRepository(context,drafts).restore(allowOffline=false))
-            denied(401){repository.request("/me/children")}
+            signIn("guardian-other")
+            val foreign=children().single{it.getString("id")==id("other")}.getString("displayName")
+            signOut()
+            signIn("guardian-ar")
+            val allowed=children().associateBy{it.getString("id")}
+            assertEquals(setOf(id("ahmed"),id("omar")),allowed.keys)
+            val first=allowed.getValue(id("ahmed"))
+            val second=allowed.getValue(id("omar"))
+            val firstName=first.getString("displayName")
+            val secondName=second.getString("displayName")
+            compose.setContent{
+                InterfaceLanguageProvider("de",{}){
+                    SchoolTheme(darkMode=true){
+                        model.session?.let{session->SchoolWorkspace(model,session,nav)}
+                    }
+                }
+            }
+            fun trigger(label:String)=hasClickAction() and hasText(label,substring=true)
+            fun row(label:String)=compose.onNode(radio and hasText(label,substring=true))
+            fun open(label:String){
+                compose.waitUntil(30_000){compose.onAllNodes(trigger(label)).fetchSemanticsNodes().size==1}
+                compose.onNode(trigger(label)).assertHeightIsAtLeast(48.dp).performClick()
+                compose.waitUntil(30_000){compose.onAllNodes(radio).fetchSemanticsNodes().size==2}
+                compose.onAllNodes(radio).assertCountEquals(2)
+                row(foreign).assertDoesNotExist()
+            }
+            open(firstName)
+            row(firstName).assertIsDisplayed().assertHeightIsAtLeast(56.dp).assertIsSelected()
+            row(secondName).assertIsDisplayed().assertHeightIsAtLeast(56.dp).assertIsNotSelected()
+            captureProfile("guardian-real-scope-before",fullWindow=true)
+            row(secondName).performClick()
+            compose.waitUntil(30_000){nav.child==id("omar")&&compose.onAllNodes(radio).fetchSemanticsNodes().isEmpty()}
+            compose.onNodeWithText(second.getString("studentNumber"),substring=true).assertIsDisplayed()
+            open(secondName)
+            row(firstName).assertIsNotSelected()
+            row(secondName).assertIsSelected()
+            captureProfile("guardian-real-scope-reopened",fullWindow=true)
+            assertEquals(id("omar"),nav.child)
         }finally{
-            try{repository.signOut(false)}finally{drafts.close()}
+            if(model.session!=null)signOut()
+            instrumentation.runOnMainSync{store.clear()}
         }
     }
 

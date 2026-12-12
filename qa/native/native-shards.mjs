@@ -32,6 +32,7 @@ export const screenshotMinimums={
   "nativeRoleProfileAdminArabic": 14,
   "nativeNoticeInboxRefreshReadAndAuthorizedChildNavigation": 7,
   "germanLoginChildReportBackAndLogoutUseRealApis": 6,
+  "encryptedRestoreAndConcealedChildScope": 2,
   "nativeAttendanceExcuseAndApprovalPersistAcrossRoles": 3,
   "nativeFinancePaymentPersistsAndPayerReadsReceipt": 5,
   "nativeContactVoiceDeliveryAndRecipientPlayback": 7,
