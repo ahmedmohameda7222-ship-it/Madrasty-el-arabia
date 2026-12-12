@@ -2940,7 +2940,8 @@ class AuthenticatedJourneyTest {
     @Test fun nativePromotedTeacherSwitchesAdminAndReturnsToTeaching(){
         val scopeVariant=InstrumentationRegistry.getArguments().getString("scopeVariant")
         val heldScopeRead=scopeVariant=="held-teacher-read"
-        assertTrue(scopeVariant==null||heldScopeRead)
+        val dirtyRoleProfile=scopeVariant=="dirty-role-profile"
+        assertTrue(scopeVariant==null||heldScopeRead||dirtyRoleProfile)
         val store=ViewModelStore()
         val language=mutableStateOf("de")
         val dark=mutableStateOf(false)
@@ -2996,6 +2997,50 @@ class AuthenticatedJourneyTest {
             assertTrue("The promoted teacher must retain actual teaching assignments",teaching.length()>0)
             val before=teaching.toString()
             assertTrue(checkNotNull(model.session).personas.contains(Persona.Admin))
+            if(dirtyRoleProfile){
+                val role=compose.onNodeWithTag("workspace-role-switch")
+                openAccountMenu()
+                role.assertIsDisplayed().assertTextContains("Ansicht wechseln")
+                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                compose.waitUntil(10_000){compose.onAllNodesWithTag("workspace-role-switch").fetchSemanticsNodes().isEmpty()}
+                openProfileFromAccountMenu()
+                waitForText("Meine Daten")
+                val original=JSONObject(request("/account/profile")).getJSONObject("data").getJSONObject("staff")
+                val staged="+491700009961"
+                val phone=compose.onNode(hasSetTextAction() and hasText("Handynummer",substring=false))
+                click("Bearbeiten")
+                phone.performScrollTo().performTouchInput{click()}
+                phone.performTextReplacement(staged)
+                dismissVisibleImeUsingSystemBack{phone.assertTextContains(staged).assertIsFocused()}
+                compose.onNodeWithTag("workspace-account-menu").assertDoesNotExist()
+                role.assertDoesNotExist()
+                click("Zurück")
+                val keep=compose.onNodeWithTag("profile-discard-cancel")
+                keep.assertIsDisplayed().assertTextContains("Abbrechen").performClick()
+                phone.performScrollTo().assertTextContains(staged).assertIsFocused()
+                assertEquals(teacherActor,model.session?.actor)
+                role.assertDoesNotExist()
+                captureProfile("teacher-de-light-dirty-profile-role-kept",fullWindow=true)
+                awaitFocusedImeHidden()
+                click("Zurück")
+                compose.onNodeWithTag("profile-discard-confirm").assertIsDisplayed().performClick()
+                waitForText("Bearbeiten")
+                val current=JSONObject(request("/account/profile")).getJSONObject("data").getJSONObject("staff")
+                assertEquals(original.optString("phone"),current.optString("phone"))
+                assertEquals(original.getInt("revision"),current.getInt("revision"))
+                click("Zurück")
+                openAccountMenu()
+                clickWorkflowControl("workspace-role-switch","Ansicht wechseln",popup=true)
+                compose.waitUntil(35_000){!model.pending&&model.session?.actor?.persona==Persona.Admin}
+                val adminActor=checkNotNull(model.session).actor
+                assertEquals(teacherActor.accountId,adminActor.accountId)
+                assertEquals(teacherActor.sessionId,adminActor.sessionId)
+                val admin=hasClickAction() and hasText("Admin",substring=false) and isEnabled()
+                compose.waitUntil(20_000){compose.onAllNodes(admin).fetchSemanticsNodes().size==1}
+                captureProfile("teacher-de-light-dirty-profile-role-returned",fullWindow=true)
+                signOut()
+                return
+            }
             if(heldScopeRead){
                 assertEquals("private-file",InstrumentationRegistry.getArguments().getString("fixtureMode"))
                 waitForText("Meine Einsätze")

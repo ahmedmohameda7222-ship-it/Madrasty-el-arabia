@@ -73,7 +73,8 @@ const individualGrade=editorVariant==="individual-grade";
 const systemGradeBack=editorVariant==="system-grade-back";
 const scopeVariant=process.env.QA_NATIVE_SCOPE_VARIANT??"";
 const heldScopeRead=scopeVariant==="held-teacher-read";
-assert.ok(scopeVariant===""||(heldScopeRead&&direct&&process.env.QA_NATIVE_JOURNEY==="nativePromotedTeacherSwitchesAdminAndReturnsToTeaching"),"Unexpected isolated Native scope variant");
+const dirtyRoleProfile=scopeVariant==="dirty-role-profile";
+assert.ok(scopeVariant===""||((heldScopeRead||dirtyRoleProfile)&&direct&&process.env.QA_NATIVE_JOURNEY==="nativePromotedTeacherSwitchesAdminAndReturnsToTeaching"),"Unexpected isolated Native scope variant");
 const qaShell=(script)=>new Promise((resolve,reject)=>{
   execFile("adb",["shell","-T","run-as de.madrasty.app.nativeqa sh -c '"+script+"'"],{timeout:3000},(error)=>error?reject(error):resolve());
 });
@@ -440,7 +441,7 @@ try{
   if(broadcastPumpError)instrumentationFailure=new AggregateError([instrumentationFailure,broadcastPumpError].filter(Boolean),"Native broadcast worker or instrumentation failed");
   // Preserve partial PNG evidence on failure; never count a failed run as passed.
   try {
-    const minimum=homePull?2:profileEdge?4:(rootReselect||detailReselect)?2:(profilePending||publicationPending)?2:inboxPull?2:financeQuickShell?2:financeTaskShell?3:dirtyPayment||systemProfileBack||heldScopeRead?2:individualGrade?1:editorVariant?3:voiceDiscard?2:voiceExpiry?1:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
+    const minimum=(homePull||dirtyRoleProfile)?2:profileEdge?4:(rootReselect||detailReselect)?2:(profilePending||publicationPending)?2:inboxPull?2:financeQuickShell?2:financeTaskShell?3:dirtyPayment||systemProfileBack||heldScopeRead?2:individualGrade?1:editorVariant?3:voiceDiscard?2:voiceExpiry?1:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
     if(minimum>0){
       mkdirSync("qa-artifacts/native-account",{recursive:true});
       command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
@@ -449,6 +450,10 @@ try{
         ["guardian-de-dark-inbox-native-before-threshold","guardian-de-dark-inbox-native-above-threshold"]){
         const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact native Inbox gesture capture");
+      }
+      if(dirtyRoleProfile)for(const name of ["teacher-de-light-dirty-profile-role-kept","teacher-de-light-dirty-profile-role-returned"]){
+        const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
+        assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact native scoped dirty Profile capture");
       }
       if(heldScopeRead)for(const name of ["teacher-home-before-old-read","admin-home-after-old-read-release"]){
         const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
