@@ -65,6 +65,7 @@ jobs:
               V3_ANDROID_INDIVIDUAL_GRADE_PILOT) MODE=individual-grade ;;
               V3_ANDROID_SYSTEM_GRADE_BACK_PILOT) MODE=system-grade-back ;;
               V3_ANDROID_SYSTEM_PROFILE_BACK_PILOT) MODE=system-profile-back ;;
+              V3_ANDROID_EDITOR_IME_BACK_PILOT) MODE=editor-ime-back ;;
               V3_ANDROID_BACK_FALLBACK_PILOT) MODE=back-fallback ;;
               V3_ANDROID_CLOSING_PENDING_PILOT) MODE=closing-pending ;;
               *) MODE=shadow ;;
@@ -73,6 +74,7 @@ jobs:
           case "$MODE" in
             full) ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-full); authenticated=$(node qa/ci/android-selection.mjs matrix authenticated-full) ;;
             dirty-editors) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix dirty-editors | jq -ce 'select(.include|length==2)') ;;
+            editor-ime-back) ordinary='{"include":[]}'; grade=$(node qa/ci/android-selection.mjs matrix system-grade-back | jq -ce '[.include[] | select(.width==320)]'); profile=$(node qa/ci/android-selection.mjs matrix system-profile-back | jq -ce '[.include[] | select(.width==390)]'); authenticated=$(jq -nce --argjson grade "$grade" --argjson profile "$profile" '{include:($grade+$profile)} | select(.include|length==2)') ;;
             system-profile-back) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix system-profile-back | jq -ce 'select(.include|length==2)') ;;
             system-grade-back) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix system-grade-back | jq -ce 'select(.include|length==2)') ;;
             individual-grade) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix individual-grade | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)') ;;
@@ -99,7 +101,7 @@ jobs:
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
   ordinary-apks:
     needs: matrix
-    if: needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'closing-pending' && needs.matrix.outputs.mode != 'dirty-editors' && needs.matrix.outputs.mode != 'individual-grade' && needs.matrix.outputs.mode != 'system-grade-back' && needs.matrix.outputs.mode != 'system-profile-back' && needs.matrix.outputs.mode != 'dirty-payment' && needs.matrix.outputs.mode != 'dirty-payment-green' && needs.matrix.outputs.mode != 'dirty-payment-review' && needs.matrix.outputs.mode != 'finance-task-shell'
+    if: needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'closing-pending' && needs.matrix.outputs.mode != 'dirty-editors' && needs.matrix.outputs.mode != 'individual-grade' && needs.matrix.outputs.mode != 'system-grade-back' && needs.matrix.outputs.mode != 'system-profile-back' && needs.matrix.outputs.mode != 'editor-ime-back' && needs.matrix.outputs.mode != 'dirty-payment' && needs.matrix.outputs.mode != 'dirty-payment-green' && needs.matrix.outputs.mode != 'dirty-payment-review' && needs.matrix.outputs.mode != 'finance-task-shell'
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     steps:
@@ -319,7 +321,7 @@ jobs:
           retention-days: 7
   private-media:
     needs: [matrix]
-    if: needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'back-fallback' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'closing-pending' && needs.matrix.outputs.mode != 'dirty-editors' && needs.matrix.outputs.mode != 'individual-grade' && needs.matrix.outputs.mode != 'system-grade-back' && needs.matrix.outputs.mode != 'system-profile-back' && needs.matrix.outputs.mode != 'dirty-payment' && needs.matrix.outputs.mode != 'dirty-payment-green' && needs.matrix.outputs.mode != 'dirty-payment-review' && needs.matrix.outputs.mode != 'finance-task-shell'
+    if: needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'back-fallback' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'closing-pending' && needs.matrix.outputs.mode != 'dirty-editors' && needs.matrix.outputs.mode != 'individual-grade' && needs.matrix.outputs.mode != 'system-grade-back' && needs.matrix.outputs.mode != 'system-profile-back' && needs.matrix.outputs.mode != 'editor-ime-back' && needs.matrix.outputs.mode != 'dirty-payment' && needs.matrix.outputs.mode != 'dirty-payment-green' && needs.matrix.outputs.mode != 'dirty-payment-review' && needs.matrix.outputs.mode != 'finance-task-shell'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -345,7 +347,7 @@ jobs:
           retention-days: 7
   complete:
     needs: [matrix, ordinary-emulator, authenticated-emulator, private-media]
-    if: always() && needs.matrix.result == 'success' && needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'back-fallback' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'closing-pending' && needs.matrix.outputs.mode != 'dirty-editors' && needs.matrix.outputs.mode != 'individual-grade' && needs.matrix.outputs.mode != 'system-grade-back' && needs.matrix.outputs.mode != 'system-profile-back' && needs.matrix.outputs.mode != 'dirty-payment' && needs.matrix.outputs.mode != 'dirty-payment-green' && needs.matrix.outputs.mode != 'dirty-payment-review' && needs.matrix.outputs.mode != 'finance-task-shell'
+    if: always() && needs.matrix.result == 'success' && needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'back-fallback' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'closing-pending' && needs.matrix.outputs.mode != 'dirty-editors' && needs.matrix.outputs.mode != 'individual-grade' && needs.matrix.outputs.mode != 'system-grade-back' && needs.matrix.outputs.mode != 'system-profile-back' && needs.matrix.outputs.mode != 'editor-ime-back' && needs.matrix.outputs.mode != 'dirty-payment' && needs.matrix.outputs.mode != 'dirty-payment-green' && needs.matrix.outputs.mode != 'dirty-payment-review' && needs.matrix.outputs.mode != 'finance-task-shell'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -379,7 +381,7 @@ jobs:
         run: test "$ORDINARY" = success
   recording-checkpoint:
     needs: [matrix, public-native-cache, authenticated-emulator]
-    if: always() && needs.matrix.result == 'success' && (needs.matrix.outputs.mode == 'recording' || needs.matrix.outputs.mode == 'guarded-exits' || needs.matrix.outputs.mode == 'payment-exits' || needs.matrix.outputs.mode == 'advanced-payment' || needs.matrix.outputs.mode == 'wide-voice' || needs.matrix.outputs.mode == 'voice-discard' || needs.matrix.outputs.mode == 'voice-expiry' || needs.matrix.outputs.mode == 'closing-pending' || needs.matrix.outputs.mode == 'dirty-editors' || needs.matrix.outputs.mode == 'individual-grade' || needs.matrix.outputs.mode == 'system-grade-back' || needs.matrix.outputs.mode == 'system-profile-back' || needs.matrix.outputs.mode == 'dirty-payment' || needs.matrix.outputs.mode == 'dirty-payment-green' || needs.matrix.outputs.mode == 'dirty-payment-review' || needs.matrix.outputs.mode == 'finance-task-shell')
+    if: always() && needs.matrix.result == 'success' && (needs.matrix.outputs.mode == 'recording' || needs.matrix.outputs.mode == 'guarded-exits' || needs.matrix.outputs.mode == 'payment-exits' || needs.matrix.outputs.mode == 'advanced-payment' || needs.matrix.outputs.mode == 'wide-voice' || needs.matrix.outputs.mode == 'voice-discard' || needs.matrix.outputs.mode == 'voice-expiry' || needs.matrix.outputs.mode == 'closing-pending' || needs.matrix.outputs.mode == 'dirty-editors' || needs.matrix.outputs.mode == 'individual-grade' || needs.matrix.outputs.mode == 'system-grade-back' || needs.matrix.outputs.mode == 'system-profile-back' || needs.matrix.outputs.mode == 'editor-ime-back' || needs.matrix.outputs.mode == 'dirty-payment' || needs.matrix.outputs.mode == 'dirty-payment-green' || needs.matrix.outputs.mode == 'dirty-payment-review' || needs.matrix.outputs.mode == 'finance-task-shell')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

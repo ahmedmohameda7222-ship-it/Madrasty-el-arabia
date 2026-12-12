@@ -132,6 +132,27 @@ class AuthenticatedJourneyTest {
         }
     }
 
+    private fun focusedImeVisible():Boolean{
+        var visible=false
+        instrumentation.runOnMainSync{
+            val ime=android.view.WindowInsets.Type.ime()
+            visible=android.view.inspector.WindowInspector.getGlobalWindowViews()
+                .filter{it.hasWindowFocus()}.any{it.rootWindowInsets?.isVisible(ime)==true}
+        }
+        return visible
+    }
+
+    // The IME owns the first real Back when visible. Distinguish that event
+    // from the actual application Back; never send blind repeated keys.
+    private fun dismissVisibleImeUsingSystemBack(checkKept:()->Unit){
+        assertTrue(android.os.Build.VERSION.SDK_INT>=30)
+        compose.waitUntil(15_000){focusedImeVisible()}
+        androidx.test.espresso.Espresso.pressBack()
+        compose.waitUntil(15_000){!focusedImeVisible()}
+        compose.waitForIdle()
+        checkKept()
+    }
+
     private fun captureProfile(name:String,fullWindow:Boolean=false){
         compose.waitForIdle()
         val bitmap=if(fullWindow){
@@ -225,12 +246,20 @@ class AuthenticatedJourneyTest {
                     val phone=compose.onNode(hasSetTextAction() and hasText("Handynummer",substring=false))
                     val staged="+491700009993"
                     assertTrue(previous!=staged)
-                    phone.performScrollTo().performClick().performTextReplacement(staged)
+                    phone.performScrollTo().performTouchInput{click()}
+                    phone.performTextReplacement(staged)
                     phone.assertTextContains(staged).assertIsFocused()
                     compose.onNodeWithTag("workspace-account-menu").assertDoesNotExist()
-                    awaitFocusedImeHidden()
-                    instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-                    compose.waitUntil(15_000){compose.onAllNodesWithTag("profile-discard-cancel").fetchSemanticsNodes().size==1}
+                    dismissVisibleImeUsingSystemBack{
+                        phone.assertTextContains(staged).assertIsFocused()
+                        compose.onNodeWithTag("profile-discard-cancel").assertDoesNotExist()
+                    }
+                    androidx.test.espresso.Espresso.pressBack()
+                    try{compose.waitUntil(15_000){compose.onAllNodesWithTag("profile-discard-cancel").fetchSemanticsNodes().size==1}}
+                    catch(problem:Throwable){
+                        runCatching{captureProfile("guardian-de-light-profile-second-back-failure",fullWindow=true)}
+                        throw problem
+                    }
                     compose.onNodeWithTag("profile-discard-cancel").assertIsDisplayed().assertTextContains("Abbrechen").performClick()
                     phone.performScrollTo().assertTextContains(staged).assertIsFocused()
                     assertUnchanged()
@@ -970,20 +999,27 @@ class AuthenticatedJourneyTest {
                 }
                 compose.waitUntil(25_000){compose.onAllNodes(scoreMatcher).fetchSemanticsNodes().size==1}
                 val score=compose.onNode(scoreMatcher)
-                score.performScrollTo().performClick()
+                score.performScrollTo()
+                if(systemGradeBack)score.performTouchInput{click()} else score.performClick()
                 score.assertIsFocused()
                 score.performTextInput("7")
                 score.assertTextContains("7")
                 val bulk=compose.onNode(hasClickAction() and hasText("Ausgewählte Punkte speichern",substring=false))
                 bulk.assertIsDisplayed().assertIsEnabled()
-                awaitFocusedImeHidden()
                 val gradeBack=compose.onNode(hasClickAction() and hasText("Zurück",substring=false))
                 val confirm=hasText("Ungespeicherte Änderungen verwerfen?",substring=false) and hasAnyAncestor(isDialog())
+                if(systemGradeBack) dismissVisibleImeUsingSystemBack{
+                    score.assertTextContains("7").assertIsFocused()
+                    compose.onNode(confirm,useUnmergedTree=true).assertDoesNotExist()
+                }else awaitFocusedImeHidden()
                 fun expectGradeGuard(){
                     if(systemGradeBack){
                         compose.onNode(rootTab).assertDoesNotExist()
                         compose.onNodeWithTag("workspace-account-menu").assertDoesNotExist()
-                        awaitFocusedImeHidden()
+                        if(focusedImeVisible())dismissVisibleImeUsingSystemBack{
+                            score.assertTextContains("7")
+                            compose.onNode(confirm,useUnmergedTree=true).assertDoesNotExist()
+                        }
                         androidx.test.espresso.Espresso.pressBack()
                     }else gradeBack.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
                     try{
