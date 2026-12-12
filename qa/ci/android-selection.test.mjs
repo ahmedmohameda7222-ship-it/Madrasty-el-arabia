@@ -288,3 +288,12 @@ test('the distinct native individual-grade owner has one extra exact pilot, not 
   assert.match(instrumentation,/val individualGrade=editorVariant=="individual-grade"/);
   assert.match(instrumentation,/teacher-de-light-individual-grade-kept/);
 });
+
+test('Android expiry presentation reuses the established restore path without changing repository authorization',()=>{
+  const path='apps/android/app/src/main/java/de/madrasty/app/identity/';
+  const identity=readFileSync(path+'SignInScreen.kt','utf8');
+  const resume=identity.split('fun refreshSessionOnResume()')[1].split('fun switch(persona: Persona)')[0];
+  assert.match(resume,/repository\.refreshSchoolSession\(\)[\s\S]*error\.status != 400 \|\| error\.code != null[\s\S]*session\?\.actor != previous\.actor \|\| pending\) return@launch[\s\S]*repository\.restore\(allowOffline = false\)/);
+  assert.match(resume,/session\?\.actor == previous\.actor && !pending[\s\S]*session = confirmed/);
+  assert.match(resume,/catch \(error: CancellationException\) \{\s*throw error/);
+});

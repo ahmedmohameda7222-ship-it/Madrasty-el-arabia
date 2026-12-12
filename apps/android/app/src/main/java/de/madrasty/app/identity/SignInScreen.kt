@@ -190,7 +190,17 @@ class IdentityViewModel(application: Application) : AndroidViewModel(application
         refreshingSession = true
         viewModelScope.launch {
             try {
-                val confirmed = repository.refreshSchoolSession()
+                val confirmed = try {
+                    repository.refreshSchoolSession()
+                } catch (error: HttpFailure) {
+                    // The provider can reject an expired refresh grant with a
+                    // bare 400 after the school session is no longer authorized.
+                    // Reuse the repository's existing sign-in restore policy;
+                    // a network failure must not be interpreted as sign-out.
+                    if (error.status != 400 || error.code != null) throw error
+                    if (session?.actor != previous.actor || pending) return@launch
+                    repository.restore(allowOffline = false)
+                }
                 if (session?.actor == previous.actor && !pending) {
                     if (confirmed?.actor != previous.actor) detachAndroidPush(getApplication<Application>())
                     session = confirmed
