@@ -1,5 +1,9 @@
 package de.madrasty.app.ui
 
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
@@ -291,9 +295,15 @@ private fun SchoolTabIcon(tab:SchoolTab,unread:Int) {
     }else SchoolIcon(tab.icon)
 }
 
+// QA may passively observe the geometry of the actual Material item. A
+// normal workspace has no observer and installs no layout callback.
+internal val LocalNavigationBarLayoutObserver =
+    staticCompositionLocalOf<((SchoolTab, Boolean, Rect) -> Unit)?> { null }
+
 @Composable
 internal fun SchoolNavigationBar(persona: Persona, active: SchoolTab, changeTab: (SchoolTab) -> Unit, unreadMessages: Int = 0, mayManageStudents: Boolean = true) {
     val tabs = tabsFor(persona).filter { it != SchoolTab.Students || mayManageStudents }
+    val layoutObserver=LocalNavigationBarLayoutObserver.current
     NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceVariant) {
         tabs.forEach { tab ->
             val fullLabel = stringResource(if(persona==Persona.Admin&&tab==SchoolTab.More) R.string.nav_admin else tab.label)
@@ -301,9 +311,14 @@ internal fun SchoolNavigationBar(persona: Persona, active: SchoolTab, changeTab:
                 stringResource(R.string.nav_attendance_compact)
             } else fullLabel
             val abbreviated = visibleLabel != fullLabel
+            val selected=active==tab
+            val accessibility=if(abbreviated)Modifier.semantics{contentDescription=fullLabel}else Modifier
+            val observed=if(layoutObserver==null)accessibility else accessibility.onGloballyPositioned{coordinates->
+                if(coordinates.isAttached)layoutObserver(tab,selected,coordinates.boundsInWindow())
+            }
             NavigationBarItem(
-                selected = active == tab,
-                modifier = if (abbreviated) Modifier.semantics { contentDescription = fullLabel } else Modifier,
+                selected = selected,
+                modifier = observed,
                 onClick = { changeTab(tab) },
                 icon = { SchoolTabIcon(tab,unreadMessages) },
                 label = {

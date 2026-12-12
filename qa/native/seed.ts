@@ -10,6 +10,7 @@ import {resolve,relative} from "node:path";
 import {schoolFixtures} from "../fixtures/school";
 import {setUpCalendar} from "../fixtures/calendar";
 import {schoolClock} from "../fixtures/clock";
+import {homeworkEntry} from "../../packages/contracts/src/academics/homework";
 import {fixtureApi} from "../support/api";
 import {fixtureEmail} from "../support/target";
 
@@ -36,6 +37,29 @@ try{
   const admin=await school.bearer("admin","admin");
   const {year,apple,berry,offering,command:calendarCommand}=await setUpCalendar(school,admin);
   assert.match(apple.id,/^[0-9a-f-]{36}$/);
+  if(process.env.QA_NATIVE_JOURNEY==="uiF15_nativeGuardianHomeworkSubjectDisclosureUsesWholeRow"){
+    const teacher=await school.bearer("teacher","teacher");
+    const guardian=await school.bearer("guardian-de","guardian");
+    const viewer={token:guardian,persona:"guardian" as const};
+    const titles=["QA Offenlegung Aufgabe 1","QA Offenlegung Aufgabe 2"];
+    const expected:string[]=[];
+    for(const title of titles){
+      const work=homeworkEntry.parse((await fixtureApi(school,"/academics/homework",{
+        token:teacher,persona:"teacher",method:"POST",key:randomUUID(),status:201,body:{title,
+          instructions:"Isolierte QA-Aufgabe.",offeringId:offering.offeringId,issuedOn:schoolClock.day,
+          dueOn:schoolClock.homeworkDue,lessonId:null},
+      })).payload.data);
+      expected.push(work.id);
+    }
+    const authorized=homeworkEntry.array().parse((await fixtureApi(school,`/academics/homework?limit=25&childId=${ids.ahmed}`,viewer)).payload.data);
+    assert.deepEqual(authorized.map(item=>item.id).sort(),[...expected].sort());
+    assert.equal(new Set(authorized.map(item=>item.subjectId)).size,1);
+    assert.deepEqual(authorized.map(item=>item.title).sort(),[...titles].sort());
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,
+      homeworkDisclosure:{ids:expected}}),{flag:"wx",mode:0o600});
+    console.log("Seeded two authorized homework rows in one real Guardian subject group.");
+    return;
+  }
   if(process.env.QA_NATIVE_JOURNEY==="uiT0403_nativeCleanInboxReselectionScrollsItsOwnLiveList"){
     // At 80dp minimum per real Material row, twelve conversations exceed
     // the whole 844dp device, without reducing the app's viewport.
@@ -167,7 +191,8 @@ try{
     return;
   }
 
-  if(process.env.QA_NATIVE_JOURNEY==="nativeConversationVerticalHoldNeverOpensActions"){
+  const micDenialFixture=process.env.QA_NATIVE_JOURNEY==="uiT1109NativeOsDeniesMicrophoneWithoutVoiceDraft";
+  if(micDenialFixture||process.env.QA_NATIVE_JOURNEY==="nativeConversationVerticalHoldNeverOpensActions"){
     const guardian=await school.bearer("guardian-ar","guardian");
     const viewer={token:guardian,persona:"guardian" as const};
     const directory=(await fixtureApi(school,"/directory?limit=100",viewer)).payload.data;
@@ -178,9 +203,10 @@ try{
       body:{target},status:[200,201]})).payload.data.threadId;
     assert.match(thread,/^[a-f0-9-]{36}$/);
     const path="/threads/"+thread;
-    const prefix="Native QA timeline pan message ";
+    const count=micDenialFixture?2:14;
+    const prefix=micDenialFixture?"Native QA OS permission thread message ":"Native QA timeline pan message ";
     let verticalTail="";
-    for(let index=1;index<=14;index++){
+    for(let index=1;index<=count;index++){
       const key=randomUUID();
       verticalTail=prefix+String(index).padStart(2,"0")+" with a bounded long-press target";
       await fixtureApi(school,path+"/messages",{...viewer,method:"POST",key,status:201,
@@ -195,11 +221,11 @@ try{
     assert.equal(ready.readThroughSeq,ready.lastSequence);
     assert.equal(ready.canReply,true);
     const projected=(await fixtureApi(school,path+"/messages?limit=30&timeline=true",viewer)).payload.data;
-    assert.equal(projected.length,14);
+    assert.equal(projected.length,count);
     assert.ok(projected.every((item:{source:string;own:boolean;replyable:boolean})=>
       item.source==="human"&&item.own===true&&item.replyable===true),"Own fixture messages must retain real reply eligibility");
-    await writeFile(output,JSON.stringify({emails,password:school.password,chat:{thread,verticalTail}}),{flag:"wx",mode:0o600});
-    console.log("Seeded 14 real synthetic messages in one authorized thread; initial read already authoritative.");
+    await writeFile(output,JSON.stringify({emails,password:school.password,chat:{thread,verticalTail,greeting:verticalTail}}),{flag:"wx",mode:0o600});
+    console.log("Seeded "+count+" real synthetic viewer-authored messages in one authorized thread; initial read already authoritative.");
     return;
   }
   if(process.env.QA_NATIVE_JOURNEY==="nativeGuardianDirectorySearchClearRetainsFocus"){

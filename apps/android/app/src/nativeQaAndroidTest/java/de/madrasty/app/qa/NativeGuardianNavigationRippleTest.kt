@@ -10,19 +10,20 @@ import android.provider.Settings
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.inspector.WindowInspector
-import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.test.core.app.ActivityScenario
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicReference
 import androidx.compose.ui.geometry.Rect
@@ -35,6 +36,7 @@ import de.madrasty.app.identity.SchoolNavigation
 import de.madrasty.app.identity.SchoolWorkspace
 import de.madrasty.app.identity.WorkspacePage
 import de.madrasty.app.ui.InterfaceLanguageProvider
+import de.madrasty.app.ui.LocalNavigationBarLayoutObserver
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.SchoolTab
 import de.madrasty.app.ui.SchoolTheme
@@ -62,6 +64,12 @@ class NativeGuardianNavigationRippleTest {
         resolver.update(uri,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)
     }
 
+    private fun captureLowerDiagnostic(image:Bitmap){
+        val startY=(image.height*.78f).roundToInt()
+        val lower=Bitmap.createBitmap(image,0,startY,image.width,image.height-startY)
+        try{save(lower,"diagnostic-before")}finally{lower.recycle()}
+    }
+
     private fun frame()=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
     private fun milliseconds()=SystemClock.elapsedRealtimeNanos()/1_000_000L
     private fun stage(phase:String,vararg fields:Pair<String,Number>){
@@ -76,32 +84,6 @@ class NativeGuardianNavigationRippleTest {
             check(milliseconds()<deadline){"Real Activity did not reach the expected probe phase"}
             SystemClock.sleep(24)
         }
-    }
-
-    private fun liveTab(label:String,selected:Boolean):android.graphics.Rect?{
-        val bottom=context.resources.displayMetrics.heightPixels*.77
-        val root=instrumentation.uiAutomation.rootInActiveWindow ?: return null
-        // A selected Compose Role.Tab is exported as selected, but AndroidX
-        // deliberately suppresses isClickable/ACTION_CLICK for that node.
-        // Use the real selected or available destination's geometry; actual
-        // physical DOWN/UP below, not ACTION_CLICK, exercises reselection.
-        val tabs=root.findAccessibilityNodeInfosByText(label).mapNotNull{leaf->
-            if(leaf.text?.toString()!=label&&leaf.contentDescription?.toString()!=label)return@mapNotNull null
-            var target:AccessibilityNodeInfo?=leaf
-            repeat(3){
-                val candidate=target ?: return@mapNotNull null
-                val expectedTabState=if(selected)candidate.isSelected&&!candidate.isClickable
-                    else !candidate.isSelected&&candidate.isClickable
-                if(expectedTabState&&candidate.isVisibleToUser){
-                    val bounds=android.graphics.Rect()
-                    candidate.getBoundsInScreen(bounds)
-                    if(bounds.top>=bottom&&bounds.width()>0&&bounds.height()>0)return@mapNotNull bounds
-                }
-                target=candidate.parent
-            }
-            null
-        }.distinct()
-        return tabs.singleOrNull()
     }
 
     @Test fun uiT0803GuardianActualMaterialTabPaintsRippleAndReturnsToSelectedBaseline(){
@@ -177,6 +159,14 @@ class NativeGuardianNavigationRippleTest {
             finally{event.recycle()}
         }
 
+        data class ActualItem(val selected:Boolean,val bounds:Rect)
+        val items=ConcurrentHashMap<SchoolTab,ActualItem>()
+        val layoutObserver:(SchoolTab,Boolean,Rect)->Unit={tab,selected,bounds->
+            items[tab]=ActualItem(selected,bounds)
+        }
+        fun liveTab(tab:SchoolTab,selected:Boolean):Rect?=items[tab]
+            ?.takeIf{it.selected==selected&&it.bounds.width>0f&&it.bounds.height>0f}
+            ?.bounds
         var activity:ActivityScenario<ComponentActivity>?=null
         var before:Bitmap?=null
         var pressed:Bitmap?=null
@@ -209,7 +199,9 @@ class NativeGuardianNavigationRippleTest {
                                     }
                                 }
                             }){
-                                model.session?.let{session->SchoolWorkspace(model,session,navigation)}
+                                CompositionLocalProvider(LocalNavigationBarLayoutObserver provides layoutObserver){
+                                    model.session?.let{session->SchoolWorkspace(model,session,navigation)}
+                                }
                             }
                         }
                     }
@@ -226,22 +218,31 @@ class NativeGuardianNavigationRippleTest {
             assertEquals(Persona.Guardian,actor.persona)
             assertEquals(setOf(expectedChild),schoolAuthority())
             stage("signed-tab-semantics")
-            awaitWall(20_000){liveTab("Start",true)!=null&&liveTab("Kontakt",false)!=null}
+            try{
+                awaitWall(20_000){
+                    items.size==4&&liveTab(SchoolTab.Home,true)!=null&&liveTab(SchoolTab.Messages,false)!=null
+                }
+            }catch(problem:Throwable){
+                stage("signed-tab-semantics","realItems" to items.size,"selectedItems" to items.values.count{it.selected})
+                runCatching{
+                    val image=frame()
+                    try{captureLowerDiagnostic(image)}finally{image.recycle()}
+                }
+                throw problem
+            }
             stage("settled-before")
             val initial=frame()
             before=initial
             // Preserve a bounded, already-authenticated lower viewport even
             // if window coordinates or the raster baseline assertion fail.
-            val startY=(initial.height*.78f).roundToInt()
-            val lower=Bitmap.createBitmap(initial,0,startY,initial.width,initial.height-startY)
-            try{save(lower,"diagnostic-before")}finally{lower.recycle()}
+            captureLowerDiagnostic(initial)
             val origin=windowOffset()
-            fun asWindowRect(bounds:android.graphics.Rect)=Rect(
-                (bounds.left-origin.first).toFloat(),(bounds.top-origin.second).toFloat(),
-                (bounds.right-origin.first).toFloat(),(bounds.bottom-origin.second).toFloat(),
-            )
-            val startArea=asWindowRect(requireNotNull(liveTab("Start",true)))
-            val neighbourArea=asWindowRect(requireNotNull(liveTab("Kontakt",false)))
+            val startArea=requireNotNull(liveTab(SchoolTab.Home,true))
+            val neighbourArea=requireNotNull(liveTab(SchoolTab.Messages,false))
+            assertEquals(1,items.values.count{it.selected})
+            assertTrue("Real Material bar must occupy the lower Android window",
+                startArea.top+origin.second>=initial.height*.77f&&neighbourArea.top+origin.second>=initial.height*.77f)
+            assertTrue("Selected and neighboring Material tab rasters may not overlap",startArea.right<=neighbourArea.left)
             stage("measure-baseline","frameWidth" to initial.width,"frameHeight" to initial.height,
                 "originX" to origin.first,"originY" to origin.second,"tabWidth" to startArea.width.roundToInt(),
                 "tabHeight" to startArea.height.roundToInt())
@@ -327,8 +328,8 @@ class NativeGuardianNavigationRippleTest {
             assertNotNull("No visible raster change was sampled while actual touch remained down",pressed)
             assertTrue("The nonpressed Material tab must not be painted by the Start ripple",neighbourChange<=.002)
             assertNotNull("Material tab did not settle to its selected baseline after release",released)
-            assertNotNull(liveTab("Start",true))
-            assertNotNull(liveTab("Kontakt",false))
+            assertNotNull(liveTab(SchoolTab.Home,true))
+            assertNotNull(liveTab(SchoolTab.Messages,false))
             instrumentation.runOnMainSync{
                 assertEquals(WorkspacePage.Tabs,navigation.page)
                 assertEquals(SchoolTab.Home,navigation.tab)

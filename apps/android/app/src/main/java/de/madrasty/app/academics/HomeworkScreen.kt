@@ -4,7 +4,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import de.madrasty.app.ui.SkeletonShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -25,6 +28,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -160,8 +169,19 @@ private fun HomeworkList(
         if(child!=null){
             items.groupBy{it.getString("subjectId")}.forEach{(subjectId,group)->
                 val subject=group.first().getString(if(language=="ar")"subjectNameAr" else "subjectNameDe")
-                TextButton(onClick={collapsed=if(subjectId in collapsed)collapsed-subjectId else collapsed+subjectId}){Text(isolate(subject)+" · "+group.size+" "+if(subjectId in collapsed)"›" else "⌄")}
-                if(subjectId !in collapsed)PolishGroup{
+                val expanded=subjectId !in collapsed
+                val disclosureState=stringResource(if(expanded)R.string.school_section_expanded else R.string.school_section_collapsed)
+                val trailing=if(expanded)"⌄" else if(LocalLayoutDirection.current==LayoutDirection.Rtl)"‹" else "›"
+                TextButton(
+                    onClick={collapsed=if(subjectId in collapsed)collapsed-subjectId else collapsed+subjectId},
+                    modifier=Modifier.fillMaxWidth().heightIn(min=56.dp).semantics{stateDescription=disclosureState},
+                ){
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+                        Box(Modifier.weight(1f)){Text(isolate(subject)+" · "+group.size)}
+                        Text(trailing,Modifier.clearAndSetSemantics{})
+                    }
+                }
+                if(expanded)PolishGroup{
                     group.sortedByDescending{it.getString("dueOn")}.forEachIndexed{index,item->
                         if(index>0)HorizontalDivider(Modifier.padding(horizontal=16.dp))
                         val date=java.time.LocalDate.parse(item.getString("dueOn")).format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(java.util.Locale.forLanguageTag(language)))

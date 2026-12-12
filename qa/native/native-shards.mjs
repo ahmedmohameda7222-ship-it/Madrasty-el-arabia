@@ -32,6 +32,8 @@ export const optionalNativeJourneys=Object.freeze({
   guardianCleanBrowse:"nativeGuardianCleanBrowseFiltersSurviveDifferentTabRoundTrip",
   guardianReportRevocation:"nativeGuardianReportRevocationDiscardsHeldAuthorizedRead",
   canonicalExam:"nativeGuardianCanonicalExamLinkReturnsToRealCaller",
+  homeworkDisclosure:"uiF15_nativeGuardianHomeworkSubjectDisclosureUsesWholeRow",
+  invoiceHistoryDisclosure:"uiT0203NativeInvoiceHistoryDisclosureUsesOneRealAction",
   classDisclosureTarget:"uiT0203_nativeClassSettingsWholeRowOpensForTouchAndKeyboard",
   teacherAttendanceReselect:"uiT0403TeacherApprovedAttendanceReselectionResetsItsOwnRosterViewport",
   inboxRootReselect:"uiT0403_nativeCleanInboxReselectionScrollsItsOwnLiveList",
@@ -67,6 +69,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.inboxRootReselect]: 2,
   [optionalNativeJourneys.teacherAttendanceReselect]: 2,
   [optionalNativeJourneys.classDisclosureTarget]: 2,
+  [optionalNativeJourneys.homeworkDisclosure]: 4,
   [optionalNativeJourneys.calendarInlineFocus]: 2,
   [optionalNativeJourneys.contactTextRetry]: 3,
   [optionalNativeJourneys.conversationVerticalHold]: 2,
@@ -102,6 +105,8 @@ export const screenshotMinimums={
 };
 export function nativeTestClass(name){
   assert.ok(acceptedNativeJourney(name),"Unknown native journey");
+  if(name===optionalNativeJourneys.homeworkDisclosure)return "de.madrasty.app.qa.NativeHomeworkDisclosureTest";
+  if(name===optionalNativeJourneys.invoiceHistoryDisclosure)return "de.madrasty.app.qa.NativeInvoiceHistoryDisclosureTest";
   if(name===optionalNativeJourneys.classDisclosureTarget)return "de.madrasty.app.qa.NativeClassDisclosureTargetTest";
   if(name===optionalNativeJourneys.teacherAttendanceReselect)return "de.madrasty.app.qa.NativeTeacherAttendanceReselectionTest";
   if(name===optionalNativeJourneys.inboxRootReselect)return "de.madrasty.app.qa.NativeInboxReselectionTest";

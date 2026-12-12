@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -29,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.madrasty.app.R
@@ -144,7 +147,11 @@ internal fun FinanceReports(
                 }
                 TextButton(onClick={ (switchInvoices?:openInvoices)(filters.student, filters.period.ifBlank{null}) }){Text(stringResource(R.string.finance_my_invoices))}
                 var showHistory by remember { mutableStateOf(false) }
-                TextButton(onClick = { showHistory = !showHistory }) { Text(stringResource(R.string.finance_invoice_history)) }
+                val historyState=stringResource(if(showHistory)R.string.school_section_expanded else R.string.school_section_collapsed)
+                TextButton(onClick = { showHistory = !showHistory },
+                    modifier=Modifier.fillMaxWidth().heightIn(min=56.dp).semantics{stateDescription=historyState}) {
+                    Text(stringResource(R.string.finance_invoice_history))
+                }
                 if (showHistory) {
                     val query = filters.copy(asOf = data.getString("asOf")).query(data.getString("cutoff"))
                     if (data.getBoolean("canExport")) ExportStatement(model, data.getString("asOf"), query)

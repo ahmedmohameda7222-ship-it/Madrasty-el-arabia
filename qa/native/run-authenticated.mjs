@@ -441,6 +441,26 @@ const observeCustomInvoiceEdit=customInvoiceReviewEdit?({method,url})=>{
 const observeCustomInvoiceStatus=customInvoiceReviewEdit?({method,url,status})=>{
   if(watchNativeInvoiceEdit&&method==="POST"&&url==="/api/v1/finance/invoice-previews")customInvoiceStatuses.push(status);
 }:undefined;
+const homeworkDisclosure=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.homeworkDisclosure;
+const invoiceHistoryDisclosure=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.invoiceHistoryDisclosure;
+let disclosureWatch=false,disclosureWrites=0,invoiceHistoryBinding;
+const statementObservations=[];
+const observeReadOnlyDisclosure=(homeworkDisclosure||invoiceHistoryDisclosure)?({method,url})=>{
+  const prefix=homeworkDisclosure?"/api/v1/academics/":"/api/v1/finance/";
+  if(disclosureWatch&&url.startsWith(prefix)&&!["GET","HEAD","OPTIONS"].includes(method)){
+    disclosureWrites++;
+    throw Error("Real disclosure cannot dispatch a domain write");
+  }
+}:undefined;
+const observeInvoiceHistory=invoiceHistoryDisclosure?({method,url,status})=>{
+  if(!disclosureWatch||method!=="GET")return;
+  const parsed=new URL(url,webOrigin);
+  if(parsed.pathname!=="/api/v1/finance/reports/statement")return;
+  const params=parsed.searchParams;
+  statementObservations.push({status,exact:params.get("limit")==="25"&&params.get("period")===invoiceHistoryBinding.period&&
+    params.get("studentId")===invoiceHistoryBinding.student&&/^\d{4}-\d{2}-\d{2}$/.test(params.get("asOf")??"")&&
+    Number.isFinite(Date.parse(params.get("cutoff")??""))&&params.size===5});
+}:undefined;
 const profileStatuses=[];
 const publicationStatuses=[];
 const observeAppStatus=(profilePending||publicationPending)?({method,url,status})=>{
@@ -591,8 +611,8 @@ try{
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
-    beforeForward:microphoneOsDenialGate?.beforeForward??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
-    observeStatus:(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeAppStatus??observeReportScope,
+    beforeForward:microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
+    observeStatus:(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeInvoiceHistory??observeAppStatus??observeReportScope,
     beforeDelivery:paymentRetryGate?.beforeDelivery??gradeSaveGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery,
     observeDelivery:paymentRetryGate?.observeDelivery??gradeSaveGate?.observeDelivery??reportRevokeGate?.observeDelivery,
     observeCompletedDelivery:scopeReadGate?.observeDelivery,
@@ -791,6 +811,13 @@ try{
     if(releaseVersionMode)releaseVersionReads=0;
     classWatch=classDisclosure;
     watchNativeInvoiceEdit=customInvoiceReviewEdit;
+    if(invoiceHistoryDisclosure){
+      const fixture=JSON.parse(readFileSync(fixturePath,"utf8"));
+      invoiceHistoryBinding={student:fixture.ids?.ahmed,period:fixture.customFinance?.month};
+      assert.match(invoiceHistoryBinding.student??"",/^[a-f0-9-]{36}$/);
+      assert.match(invoiceHistoryBinding.period??"",/^\d{4}-\d{2}$/);
+    }
+    disclosureWatch=homeworkDisclosure||invoiceHistoryDisclosure;
     calendarWatch=calendarInline;
     const raw=await instrument(selector);
     if(paymentRetryGate)console.log("Native payment retry delivery stages: "+JSON.stringify(paymentRetryGate.diagnostic()));
@@ -801,6 +828,11 @@ try{
       xml=verifyNativeInstrumentation(raw,selected[0]);
       pendingGate?.verifyCompleted();
       microphoneOsDenialGate?.verifyCompleted();
+      if(homeworkDisclosure||invoiceHistoryDisclosure)assert.equal(disclosureWrites,0,"Scoped read-only disclosure triggered a domain write");
+      if(invoiceHistoryDisclosure){
+        assert.deepEqual(statementObservations,Array.from({length:3},()=>({status:200,exact:true})));
+        console.log("Verified three exact signed Native invoice-history opens and no finance write.");
+      }
       savedImportGate?.verifyCompleted();
       if(customInvoiceReviewEdit){
         assert.equal(width,390,"exact Native invoice review edit is A390");
@@ -922,7 +954,7 @@ try{
       if(dirtyPayment)console.log("Verified synthetic dirty native payment retains its draft on cancel without a receipt.");
     }
     catch(error){
-      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeMicrophonePermissionDenialTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
+      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeMicrophonePermissionDenialTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeHomeworkDisclosureTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
       if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
       if(selected.includes(optionalNativeJourneys.guardianMaterialRipple)){
         try{
@@ -1023,6 +1055,10 @@ try{
         command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
       }
       assert.ok(readdirSync("qa-artifacts/native-account").filter(name=>name.endsWith(".png")).length>=minimum,"Expected real screenshots for every selected visual journey");
+      if(homeworkDisclosure)for(const locale of ["de","ar"])for(const stage of ["expanded","collapsed"]){
+        const png=readFileSync(join("qa-artifacts/native-account","guardian-"+locale+"-homework-subject-"+stage+".png"));
+        assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact real Homework subject disclosure raster");
+      }
       if(classDisclosure)for(const locale of ["de","ar"]){
         const png=readFileSync(join("qa-artifacts/native-account","admin-"+locale+"-class-disclosure-expanded.png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact real Class disclosure raster");
