@@ -12,7 +12,7 @@ import {productionBindings,productionOrigin as webOrigin} from "../performance/p
 import {localCertificates,loopbackProxy} from "../performance/production-transport.mjs";
 import {selectedJourneys,verifyNativeXml,verifyNativeInstrumentation,screenshotMinimums} from "./native-shards.mjs";
 import {checkWebResult} from "../ci/web-result.mjs";
-import {createPendingExitGate,pendingExitKind,nativeExpiryIdentity} from "./pending-exit-gate.mjs";
+import {createPendingExitGate,pendingExitKind,nativeExpiryIdentity,nativeExpiryDiagnostic} from "./pending-exit-gate.mjs";
 
 const authOrigin="https://127.0.0.1:55425";
 assert.equal(process.env.GITHUB_ACTIONS,"true");
@@ -50,12 +50,16 @@ const individualGrade=editorVariant==="individual-grade";
 const qaShell=(script)=>new Promise((resolve,reject)=>{
   execFile("adb",["shell","-T","run-as de.madrasty.app.nativeqa sh -c '"+script+"'"],{timeout:3000},(error)=>error?reject(error):resolve());
 });
-let confirmNativeDiscard,expireNativeSession;
+let confirmNativeDiscard,expireNativeSession,expiryConfirmed=false;
+const observeExpiryStatus=voiceExpiry?nativeExpiryDiagnostic(label=>{
+  if(expiryConfirmed)console.log("Synthetic Android expiry stage "+label);
+}):undefined;
 const pendingGate=guardedOperation?createPendingExitGate(guardedOperation,async()=>{
   await qaShell("umask 077; touch files/native-qa-hold-ready");
   if(voiceExpiry){
     try{
       await expireNativeSession();
+      expiryConfirmed=true;
       await qaShell("touch files/native-qa-session-expired");
       console.log("The restricted synthetic native expiry fixture acknowledged the actual session.");
     }catch(error){
@@ -178,11 +182,11 @@ try{
   appEnv.NODE_EXTRA_CA_CERTS=certificates.ca;
   // Actual CLI Auth and actual Next API; TLS terminates only on runner loopback.
   // The backend verifies the provider's real issuer and signature normally.
-  authProxy=loopbackProxy({...certificates.web,origin:authOrigin,upstreamPort:55421,beforeForward:browserVoiceGate?.beforeForward??(guardedOperation==="voice"?pendingGate.beforeForward:undefined)});
+  authProxy=loopbackProxy({...certificates.web,origin:authOrigin,upstreamPort:55421,beforeForward:browserVoiceGate?.beforeForward??(guardedOperation==="voice"?pendingGate.beforeForward:undefined),observeStatus:observeExpiryStatus});
   await listen(authProxy,55425);
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
-  webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,beforeForward:guardedOperation==="payment"?pendingGate.beforeForward:undefined});
+  webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,beforeForward:guardedOperation==="payment"?pendingGate.beforeForward:undefined,observeStatus:observeExpiryStatus});
   await listen(webProxy,4301);
   let ready=false;
   for(let attempt=0;attempt<30&&!ready;attempt++){

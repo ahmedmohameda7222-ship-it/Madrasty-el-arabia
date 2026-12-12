@@ -56,3 +56,16 @@ test('native expiry scope refuses non-fixture namespaces and malformed session i
   assert.throws(()=>nativeExpiryIdentity('live',id),/synthetic fixture namespace/);
   assert.throws(()=>nativeExpiryIdentity(run,id+"'"),/synthetic session UUID/);
 });
+
+test('native expiry diagnostic returns only anonymous status buckets for exact refresh and verification routes',async()=>{
+  const {nativeExpiryDiagnostic}=await import('./pending-exit-gate.mjs');
+  const log=[];
+  const observe=nativeExpiryDiagnostic(label=>log.push(label));
+  observe({method:'POST',url:'/auth/v1/token?grant_type=password',status:200});
+  observe({method:'PUT',url:voice.url,status:401});
+  observe({method:'POST',url:'/auth/v1/token?grant_type=refresh_token&extra=synthetic-fixture',status:400});
+  observe({method:'POST',url:'/auth/v1/token?grant_type=refresh_token',status:400});
+  observe({method:'GET',url:'/api/v1/auth/session',status:401});
+  observe({method:'GET',url:'/api/v1/auth/session',status:Number.NaN});
+  assert.deepEqual(log,['provider-refresh:400','app-session:401']);
+});

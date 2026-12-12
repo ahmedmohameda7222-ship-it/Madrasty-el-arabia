@@ -36,3 +36,13 @@ export function nativeExpiryIdentity(run,sessionId){
   assert.match(sessionId,/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i,'Expected one synthetic session UUID');
   return {run,sessionId};
 }
+
+// Observe only exact routes and their public status. Never collect bodies,
+// cookies, request IDs, signed upload URLs, refresh tokens or any credentials.
+export function nativeExpiryDiagnostic(report){
+  return ({method,url,status})=>{
+    if(!Number.isInteger(status)||status<100||status>599)return;
+    if(method==='POST'&&url==='/auth/v1/token?grant_type=refresh_token')report('provider-refresh:'+status);
+    if(method==='GET'&&url==='/api/v1/auth/session')report('app-session:'+status);
+  };
+}

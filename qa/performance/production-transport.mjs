@@ -29,7 +29,7 @@ const stripHopHeaders=headers=>{
 
 // The TLS terminator is only for the disposable runner. No public listen
 // address, arbitrary upstream, trust bypass, or remote request forwarding.
-export function loopbackProxy({key,cert,origin,upstreamPort,beforeForward}){
+export function loopbackProxy({key,cert,origin,upstreamPort,beforeForward,observeStatus}){
   const target=new URL(origin);
   if(target.protocol!=="https:"||target.hostname!=="127.0.0.1"||target.username||target.password||
     target.pathname!=="/"||target.search||target.hash||!Number.isInteger(upstreamPort)||upstreamPort<1024||upstreamPort>65535){
@@ -50,6 +50,7 @@ export function loopbackProxy({key,cert,origin,upstreamPort,beforeForward}){
     Object.assign(headers,{host:target.host,"x-forwarded-host":target.host,"x-forwarded-proto":"https",
       "x-forwarded-port":target.port,"x-forwarded-for":"127.0.0.1"});
     const upstream=request({hostname:"127.0.0.1",port:upstreamPort,path:req.url,method:req.method,headers},response=>{
+      observeStatus?.({method:req.method,url:req.url,status:response.statusCode??502});
       res.writeHead(response.statusCode??502,stripHopHeaders(response.headers));response.pipe(res);
       response.on("error",()=>res.destroy());
     });
