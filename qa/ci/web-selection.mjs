@@ -211,6 +211,10 @@ const lanes=Object.freeze({
     run('ui-finance-populated.spec.ts','UI-T04-05 pending payment rejects same-document Back'),
     run('ui-native-reference-voice.spec.ts','controlled microphone PCM preview pauses, resumes, plays and discards',{QA_NATIVE_V3_RECORDING_BACK:'1'},'retain-on-failure')],{trace:'off'}),
   'core-webkit':lane('webkit',publicRules,{trace:'off'}),
+  'legacy-communication-webkit':lane('webkit',[
+    run('ui-thread-inbox.spec.ts',undefined,{},'off',3),
+    run('ui-communication-chat.spec.ts',undefined,{},'off',17),
+  ],{trace:'off'}),
   // Exact pilot only; Full still owns the same case in each shared Core browser stack.
   ...Object.fromEntries(['chromium','webkit'].map(engine=>[
     'sign-in-motion-pilot-'+engine,lane(engine,[{

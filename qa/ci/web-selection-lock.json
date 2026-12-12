@@ -122,6 +122,10 @@
   "sign-in-motion-pilot-webkit": [
     "6974eb357455fa4411be3817ad5f60bbb5dc4b89f91b3693d5460a0d41c22b12"
   ],
+  "legacy-communication-webkit": [
+    "98ff51b4369a09e62c158f3d97400f60dc48df60e28c6281d771931d9201d1c4",
+    "a60b058f39be99d6c1b2aa90c5b8249e11877965fe4a607f657ee1a0c8508d35"
+  ],
   "guardian-reference": [
     "67cebf1d203f2337ac3780e957e4c53d5c2b5290ba1253af133c48f4ca5a9c82"
   ],

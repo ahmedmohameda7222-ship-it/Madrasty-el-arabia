@@ -618,3 +618,16 @@ test('real Home input exclusions use independent browser profiles, not another I
     assert.equal(target.specs[0].env.QA_V3_HOME_PULL_ADAPTER,adapter);
   }
 });
+
+
+test('the replacement preserves both exact legacy WebKit communication suites without changing those workflows',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const old=readFileSync('.github/workflows/prelaunch-checks.yml','utf8');
+  assert.match(old,/spec: \[ui-thread-inbox\.spec\.ts, ui-communication-chat\.spec\.ts\]/);
+  assert.match(old,/pnpm qa:web --project=webkit/);
+  const target=getWebLane('legacy-communication-webkit');
+  assert.equal(target.engine,'webkit');
+  assert.deepEqual(target.specs.map(r=>[r.file,r.expected,r.grep]),[
+    ['ui-thread-inbox.spec.ts',3,undefined],['ui-communication-chat.spec.ts',17,undefined],
+  ]);
+});
