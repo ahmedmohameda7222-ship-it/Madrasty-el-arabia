@@ -6,6 +6,7 @@ import {voiceTime,voiceWaveform} from "./voice-waveform";
 
 export function VoiceDraftPreview({file,src,label,locale,durationMs}:{file?:Blob;src:string;label:string;locale:Locale;durationMs?:number|null}){
   const audio=useRef<HTMLAudioElement>(null);
+  const started=useRef<{player:HTMLAudioElement;src:string}|null>(null);
   const [wave,setWave]=useState<ReturnType<typeof voiceWaveform>>();
   const [position,setPosition]=useState(0),[duration,setDuration]=useState(0);
   const [playing,setPlaying]=useState(false),[failed,setFailed]=useState(false);
@@ -31,11 +32,20 @@ export function VoiceDraftPreview({file,src,label,locale,durationMs}:{file?:Blob
   }
   function toggle(){
     const player=audio.current;if(!player)return;
-    if(player.paused){if(player.ended)player.currentTime=0;void player.play().then(readWave).catch(()=>{setPlaying(false);setFailed(true);});}
-    else player.pause();
+    if(!player.paused){player.pause();return;}
+    if(!file&&(started.current?.player!==player||started.current.src!==src)){
+      started.current={player,src};
+      // A protected, preload=none source can remain idle without metadata.
+      // Select its resource once on the same user gesture that starts playback.
+      // Never restart a source on pause, resume, replay of an ended clip, or seek.
+      if(player.readyState===HTMLMediaElement.HAVE_NOTHING&&player.networkState===HTMLMediaElement.NETWORK_IDLE&&
+        player.currentTime===0&&!player.ended&&!player.error)player.load();
+    }
+    if(player.ended)player.currentTime=0;
+    void player.play().then(readWave).catch(()=>{setPlaying(false);setFailed(true);});
   }
   return <div className="chat-voice-preview">
-    <audio ref={audio} aria-label={label} src={src} preload={file?"metadata":"none"} hidden
+    <audio ref={audio} aria-label={label} preload={file?"metadata":"none"} hidden src={src}
       onLoadedMetadata={event=>{const d=event.currentTarget.duration;if(Number.isFinite(d))setDuration(d);}}
       onTimeUpdate={event=>setPosition(event.currentTarget.currentTime)}
       onPlay={()=>{setPlaying(true);setFailed(false);}} onPause={()=>setPlaying(false)}

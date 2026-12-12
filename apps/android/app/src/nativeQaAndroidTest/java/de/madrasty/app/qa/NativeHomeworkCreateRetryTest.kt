@@ -214,8 +214,8 @@ class NativeHomeworkCreateRetryTest {
             }
             step("after-delivery-real-saved-detail"){
                 shown(success)
-                shown(named(title))
-                shown(named(body))
+                shown(named(de.madrasty.app.ui.isolate(title)))
+                shown(named(de.madrasty.app.ui.isolate(body)))
                 compose.onAllNodes(field("Titel der Hausaufgabe")).assertCountEquals(0)
                 mark("finished")
                 capture("confirmed")

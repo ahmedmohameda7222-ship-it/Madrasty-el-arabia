@@ -13,6 +13,7 @@ import {setUpCalendar} from "../fixtures/calendar";
 import {createDenseRoster,denseRosterRecords} from "../fixtures/dense-roster";
 import {schoolClock} from "../fixtures/clock";
 import {homeworkEntry} from "../../packages/contracts/src/academics/homework";
+import {attendanceSheetSchema} from "../../packages/contracts/src/attendance/sheets";
 import {fixtureApi} from "../support/api";
 import {fixtureEmail} from "../support/target";
 import {provisionKnownVoice} from "./known-voice-fixture";
@@ -70,6 +71,22 @@ try{
   // This executes after the actual local web API and Auth proxy are healthy.
   const admin=await school.bearer("admin","admin");
   const {year,apple,berry,offering,command:calendarCommand}=await setUpCalendar(school,admin);
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0503_nativeAttendanceSaveRejectsToDurableDraftAndRetriesOnce"){
+    const teacher=await school.bearer("teacher","teacher");
+    const day=schoolClock.day;
+    const path="/attendance/classes/"+apple.id+"/days/"+day;
+    const {payload}=await fixtureApi(school,path+"/open",{token:teacher,persona:"teacher",method:"POST",
+      key:randomUUID(),body:{},status:[200,201]});
+    const sheet=attendanceSheetSchema.parse(payload.data);
+    assert.ok(sheet.id&&sheet.state==="open"&&sheet.canMark&&sheet.teachingDay&&sheet.schoolDate===day&&sheet.rows.length===2);
+    const target=sheet.rows.find(row=>row.studentId===ids.omar);
+    const sibling=sheet.rows.find(row=>row.studentId===ids.ahmed);
+    assert.ok(target&&sibling&&[target,sibling].every(row=>row.status===null&&!row.locked&&row.confirmedArrivalAt===null));
+    await writeFile(output,JSON.stringify({emails,password:school.password,attendanceSaveRetry:{
+      classId:apple.id,day,sheetId:sheet.id,rowId:target.id,revision:target.revision,siblingRowId:sibling.id,
+    }}),{flag:"wx",mode:0o600});
+    return;
+  }
   if(process.env.QA_NATIVE_JOURNEY==="uiT0504NativeHomeworkSaveKeepsDraftAndRetriesOneConfirmedCreate"){
     const teacher=await school.bearer("teacher","teacher");
     const allowed=(await fixtureApi(school,"/academics/offerings",{token:teacher,persona:"teacher"})).payload.data;

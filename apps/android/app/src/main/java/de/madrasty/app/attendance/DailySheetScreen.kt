@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -335,7 +336,7 @@ private fun ActiveSheet(
                             val choices: @Composable () -> Unit = { marks.forEach { (status,label) ->
                                 val requested=status.takeIf(String::isNotEmpty)
                                 FilterChip(selected==requested,enabled=!busy&&local.ready,onClick={select(row,requested)},
-                                    modifier=Modifier.heightIn(min=48.dp),label={Text(stringResource(label))})
+                                    modifier=Modifier.heightIn(min=48.dp).testTag("attendance-mark-$rowId-$status"),label={Text(stringResource(label))})
                             } }
                             FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                                 choices()

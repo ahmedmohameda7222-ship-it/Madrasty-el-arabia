@@ -313,7 +313,7 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
         await expect(audio).toHaveCount(1);
         expect(await audio.evaluate((el,expectedPath)=>new URL((el as HTMLAudioElement).src).pathname===expectedPath,mediaPath)).toBe(true);
         const readEvents=async()=>await page.evaluate(()=>
-          Reflect.get(window,"__qaSignedVoiceSeekEvents") as {inputs:number;trusted:number;last:number|null;seeking:number;seeked:number});
+          Reflect.get(window,"__qaSignedVoiceSeekEvents") as {inputs:number;trusted:number;last:number|null;seeking:number;seeked:number;loads:number;emptied:number;sameElement:boolean});
         await player.evaluate((panel,wi)=>{
           if(wi){
             const original=panel.querySelector("audio")!;
@@ -344,7 +344,10 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
 
           const input=panel.querySelector<HTMLInputElement>("input[type=range]")!;
           const audio=panel.querySelector("audio")!;
-          const events={inputs:0,trusted:0,last:null as number|null,seeking:0,seeked:0};
+          const events={inputs:0,trusted:0,last:null as number|null,seeking:0,seeked:0,loads:0,emptied:0,
+            get sameElement(){return audio.isConnected&&panel.querySelector("audio")===audio;}};
+          audio.addEventListener("loadstart",()=>{events.loads++;});
+          audio.addEventListener("emptied",()=>{events.emptied++;});
           input.addEventListener("input",event=>{
             events.inputs++;
             if(event.isTrusted){events.trusted++;events.last=input.valueAsNumber;}
@@ -439,6 +442,12 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
         await activate(pause);
         const stopped=await readPhase("resumed-position",s=>fullyPaused(s)&&s.actual>=resumed.actual-.05);
         await shot("resumed-position");
+        if(adapter==="ios"){
+          const endEvents=await readEvents();
+          expect(endEvents.sameElement).toBe(true);
+          expect(endEvents.loads,"Seeking and resuming must not reinitialize native media").toBe(preSeek.loads);
+          expect(endEvents.emptied).toBe(preSeek.emptied);
+        }
         expect(successfulMediaReads).toBeGreaterThan(0);
         await expect.poll(()=>successfulAcks).toBe(1);
         expect(allowedAckRequests).toBe(1);

@@ -427,11 +427,6 @@
       "id": "UI-T11-09",
       "status": "failed-retest-pending",
       "detail": "Signed secure Native A390 and Web Android/Desktop known 8s playback reached genuine Pause/Seek/progression and explicit secure Stop as applicable. WI signed media reports actual 0.051s seekable versus verified 8s bytes; scoped cloud WPE isolated component and all six loopback transport variations work, not equivalent to the hosted signed case."
-    },
-    {
-      "id": "UI-T07-05",
-      "status": "failed-retest-pending",
-      "detail": "Existing actual Inbox edge is preserved. Signed Conversation WI staged real Reply but retained open popup; Android Web timestamp hit height was 44px against 48. Scoped app fixes and truly short Desktop fixture are being retried; Native signed actual popup measurement is independent. Do not equate any with full owner coverage."
     }
   ]
 }
