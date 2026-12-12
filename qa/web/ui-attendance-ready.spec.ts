@@ -37,6 +37,20 @@ test("UIX17 teacher attendance is READY in Arabic and German with a real synthet
         const classes=main.getByRole("combobox",{name:classLabel});
         await expect(classes).toBeVisible();
         expect((await classes.boundingBox())!.height,`${locale} ${width}px class picker target`).toBeGreaterThanOrEqual(48);
+        if(width>=960){
+          const contrast=await classes.evaluate(select=>{
+            const luminance=(rgb:string)=>{
+              const ns=rgb.match(/\d+(?:\.\d+)?/g)?.slice(0,3).map(x=>Number(x)/255);
+              if(!ns||ns.length!==3)throw new Error("Unmeasured picker color");
+              const linear=ns.map(value=>value<=.04045?value/12.92:((value+.055)/1.055)**2.4);
+              return linear[0]*.2126+linear[1]*.7152+linear[2]*.0722;
+            };
+            const styles=getComputedStyle(select),outline=luminance(styles.borderTopColor);
+            return [styles.backgroundColor,getComputedStyle(select.closest("section")!).backgroundColor]
+              .map(color=>{const surface=luminance(color);return (Math.max(outline,surface)+.05)/(Math.min(outline,surface)+.05);});
+          });
+          expect(Math.min(...contrast),`${locale} ${width}px picker outline against inner and outer surfaces`).toBeGreaterThanOrEqual(3);
+        }
         await expect.poll(()=>classes.locator("option").count()).toBeGreaterThan(1);
         await classes.selectOption({index:1});
         await expect(main.getByRole("button",{name:openLabel})).toBeVisible();
@@ -47,6 +61,12 @@ test("UIX17 teacher attendance is READY in Arabic and German with a real synthet
         expect(existsSync(path)).toBe(true);
         expect(statSync(path).size).toBeGreaterThan(0);
         captures.push({sha:process.env.GITHUB_SHA??"local",role:"teacher",locale,route,width,state:"ready-configured-school-calendar",path});
+        if(width===320){
+          const open=main.getByRole("button",{name:openLabel,exact:true});
+          await open.scrollIntoViewIfNeeded();
+          await open.click();
+          await expect(main.locator(".teacher-attendance-sheet")).toBeVisible({timeout:30000});
+        }
       }
     }
     expect(captures).toHaveLength(12);

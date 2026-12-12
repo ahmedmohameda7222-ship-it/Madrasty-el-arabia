@@ -160,7 +160,8 @@ export function Timetable({locale,child,initialClass,initialYear}:{
     {canRead&&<section className={css.weekHeader}>
       {admin&&classroom&&<strong>{locale==="ar"?classroom.nameAr:classroom.nameDe}</strong>}
       <div className={css.weekControls} onPointerDown={startWeekDrag} onPointerMove={moveWeekDrag}
-        onPointerUp={finishWeekDrag} onPointerCancel={()=>{swipe.current=null;}} onLostPointerCapture={()=>{swipe.current=null;}}>
+        onPointerUp={finishWeekDrag} onPointerCancel={()=>{swipe.current=null;}}
+        onLostPointerCapture={event=>{if(event.target===event.currentTarget)swipe.current=null;}}>
         <NativeIconButton aria-label={text.previous} disabled={!weekOf} onClick={()=>weekOf&&setDate(offsetDay(weekOf,-7))}><span aria-hidden="true" className={css.previousArrow}>‹</span></NativeIconButton>
         <span className={css.weekInterval}>{weekOf?dayLabel(weekOf,locale,guardian)+" – "+dayLabel(offsetDay(weekOf,6),locale,guardian):"…"}</span>
         <NativeIconButton aria-label={text.next} disabled={!weekOf} onClick={()=>weekOf&&setDate(offsetDay(weekOf,7))}><span aria-hidden="true" className={css.nextArrow}>›</span></NativeIconButton>

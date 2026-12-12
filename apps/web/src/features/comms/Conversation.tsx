@@ -460,7 +460,7 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
         onPointerDown={event=>beginPress(event,message.id)}
         onPointerMove={event=>movePress(event,thread.canReply&&message.replyable)}
         onPointerUp={event=>finishPress(event,message)}
-        onPointerCancel={cancelGesture} onLostPointerCapture={cancelGesture}
+        onPointerCancel={cancelGesture} onLostPointerCapture={event=>{if(event.target===event.currentTarget)cancelGesture();}}
         onPointerLeave={event=>{if(!event.currentTarget.hasPointerCapture(event.pointerId))cancelGesture();}}
         onContextMenu={(event)=>{
           event.preventDefault();cancelGesture();

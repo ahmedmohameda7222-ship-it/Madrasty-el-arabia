@@ -192,17 +192,17 @@ class NativePolishShellTest {
             }
         }
         val fields = compose.onAllNodes(hasSetTextAction())
-        val review = compose.onNodeWithText("Daten prüfen", exact = true)
+        val review = compose.onNodeWithText("Daten prüfen", substring = false)
         review.performScrollTo()
         fields[0].performScrollTo().performTextInput("QA School Example")
         fields[1].performScrollTo().performTextInput("DE00000000000000000000")
         review.performScrollTo().performClick()
         compose.onAllNodes(hasSetTextAction()).onFirst().performScrollTo()
             .performTextInput("synthetic-demo-password")
-        compose.onNodeWithText("Zahlungskonto freigeben", exact = true).performScrollTo().performClick()
+        compose.onNodeWithText("Zahlungskonto freigeben", substring = false).performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1, attempts); keyboard?.hide() }
         compose.waitUntil(5_000) { !imeVisible }
-        val back = compose.onNodeWithText("Zurück", exact = true)
+        val back = compose.onNodeWithText("Zurück", substring = false)
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         compose.runOnIdle { assertEquals(0, exits) }
         back.assertIsNotEnabled()

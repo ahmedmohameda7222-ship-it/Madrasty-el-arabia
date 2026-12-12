@@ -202,7 +202,9 @@ function ThreadRow({locale,item,current,href,changed,open,setOpen}:{locale:Local
     else closeActions();
   }
   async function change(field:"pinned"|"archived"|"muted",next:boolean){if(busy)return;setBusy(true);setError("");try{await requestApi(`/threads/${item.id}/state`,threadReaderState,{method:"PATCH",headers:webHeaders(actor.persona),body:JSON.stringify({[field]:next})});closeActions();menuOpener.current?.focus({preventScroll:true});changed();window.dispatchEvent(new Event("madrasty-notices-changed"));}catch(problem){setError(timetableError(locale,problem));if(problem instanceof ApiResponseError&&[401,403,404].includes(problem.status))changed();}finally{setBusy(false);}}
-  return <li ref={surface} className="comms-swipe-row" data-current={current} data-swipe-open={open&&swipeOpened||undefined} onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={reset} onLostPointerCapture={reset} onContextMenu={event=>{event.preventDefault();reset();setSwipeOpened(false);setOpen(true);}}>
+  return <li ref={surface} className="comms-swipe-row" data-current={current} data-swipe-open={open&&swipeOpened||undefined} onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={reset}
+    onLostPointerCapture={event=>{if(event.target===event.currentTarget)reset();}}
+    onContextMenu={event=>{event.preventDefault();reset();setSwipeOpened(false);setOpen(true);}}>
     <div className="comms-swipe-preview" aria-hidden="true"><Icon name="more"/></div>
     <div ref={foreground} className="comms-row-main"><Link className="comms-person-row comms-thread-row" href={href} aria-current={current?"page":undefined} onClick={event=>{if(Date.now()-swiped.current<650){event.preventDefault();swiped.current=0;}}}>
         <NativeAvatar name={title(locale,item)} locale={locale} size={48}/>

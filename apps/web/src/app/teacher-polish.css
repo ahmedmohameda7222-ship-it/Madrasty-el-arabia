@@ -2,7 +2,7 @@
   .teacher-attendance-controls > label { display:grid; gap:5px; }
   .teacher-attendance-controls > label select {
     inline-size:100%; min-block-size:48px; min-inline-size:0; padding:8px 12px;
-    border:1px solid var(--rule); border-radius:12px; background:var(--inset); color:var(--ink);
+    border:1px solid var(--control-outline); border-radius:12px; background:var(--inset); color:var(--ink);
   }
   .teacher-attendance-links { display:flex; flex-wrap:wrap; gap:12px; }
 }

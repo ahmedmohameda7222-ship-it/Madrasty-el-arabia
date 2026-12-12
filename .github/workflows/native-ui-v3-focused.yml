@@ -6,7 +6,8 @@ permissions:
   contents: read
 concurrency:
   group: native-ui-v3-focused-${{ github.ref }}
-  cancel-in-progress: true
+  # Let a running evidence collection finish while the next checkpoint queues.
+  cancel-in-progress: false
 jobs:
   browser:
     runs-on: ubuntu-24.04
@@ -82,6 +83,10 @@ jobs:
             project: chromium
           - lane: guardian-navigation
             project: chromium
+          - lane: account-recovery
+            project: chromium
+          - lane: inbox-gestures
+            project: chromium
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -116,17 +121,20 @@ jobs:
           source qa/readiness/browser-dev-server.sh
           trap 'qa_browser_stop_server || true' EXIT
           qa_browser_start_server "$RUNNER_TEMP/native-v3-journey.log"
+          trace_args=(--trace retain-on-failure)
           case "$QA_LANE" in
             guardian-reference) args=(ui-native-reference-capture.spec.ts --grep "capture authenticated Kinder reference evidence");;
             teacher-attendance) args=(ui-attendance-ready.spec.ts);;
             teacher-assessment) args=(ui-teacher-academic-polish.spec.ts --grep "Teacher can open a homework roster and save zero without grading the second pupil|Teacher exam editing and reviewed publication remain separate from Parent result visibility");;
             admin-finance) args=(ui-finance-populated.spec.ts --grep "populated finance: actual synthetic invoices");;
             guardian-navigation) args=(ui-native-reference-overlay.spec.ts);;
+            account-recovery) args=(ui-native-v3-recovery.spec.ts); trace_args=(--trace off);;
+            inbox-gestures) args=(ui-native-v3-gestures.spec.ts);;
             *) exit 1;;
           esac
-          pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/native-v3-journey" "${args[@]}"
+          pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 "${trace_args[@]}" --output "$RUNNER_TEMP/native-v3-journey" "${args[@]}"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && matrix.lane != 'account-recovery'
         with:
           name: native-ui-v3-journey-${{ matrix.lane }}-${{ matrix.project }}
           path: |

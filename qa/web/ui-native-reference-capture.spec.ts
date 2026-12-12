@@ -35,6 +35,13 @@ test("capture authenticated Kinder reference evidence",async({browser},info)=>{
             await expect(list).toHaveCSS("border-top-width","0px");
             const firstRow=list.locator(".guardian-child-action").first();
             expect((await firstRow.boundingBox())!.height).toBeGreaterThanOrEqual(52);
+            const multiLineRows=await page.locator(".guardian-child-action").evaluateAll(rows=>rows.flatMap(row=>{
+              const label=row.querySelector("span");
+              if(!label)return [];
+              const lineHeight=Number.parseFloat(getComputedStyle(label).lineHeight);
+              return label.getBoundingClientRect().height>lineHeight*1.5?[row.getBoundingClientRect().height]:[];
+            }));
+            for(const height of multiLineRows)expect(height).toBeGreaterThanOrEqual(68);
             await expect(page.locator(".guardian-child-group h3").first()).toHaveCSS("font-size","14px");
             await expect(page.locator(".school-nav")).toHaveCSS("border-radius","33px");
             const pill=(await page.locator(".school-nav").boundingBox())!;
