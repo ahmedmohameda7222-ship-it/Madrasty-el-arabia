@@ -861,7 +861,7 @@
   .school-shell[data-platform="ios"] .school-header-context:has(.shell-context-title) > .more-back-link[data-compact-child-back="true"] {
     /* Fit Kinderprofil and its chevron at normal phone size. A larger
        accessibility scale can still wrap; trailing actions stay fixed. */
-    max-inline-size:min(100%, max(50%, 8.5rem));
+    flex:0 0 auto; inline-size:max-content; max-inline-size:100%;
   }
 }
 

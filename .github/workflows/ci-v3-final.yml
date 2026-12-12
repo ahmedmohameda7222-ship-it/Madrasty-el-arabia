@@ -268,7 +268,7 @@ jobs:
           QA_NATIVE_REFERENCE_BATCH: ${{ matrix.phase }}
         run: node qa/performance/run-production.mjs
       - uses: actions/upload-artifact@v4
-        if: always() && (success() || matrix.phase == 'g5-dense-roster')
+        if: always() && (success() || matrix.phase == 'g5-dense-roster' || matrix.phase == 'nav-parent-back-geometry')
         with:
           name: v3-compiled-reference-${{ matrix.browser }}-${{ matrix.phase }}
           path: ${{ runner.temp }}/native-reference-production

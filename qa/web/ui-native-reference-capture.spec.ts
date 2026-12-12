@@ -137,11 +137,22 @@ test("capture authenticated parent root and academic states",async({browser},inf
               const fragments=[...text.getClientRects()].filter(rect=>rect.width>0);
               const box=anchor.getBoundingClientRect();
               const actions=anchor.closest("header")?.querySelector(".header-actions")?.getBoundingClientRect();
-              return {lines:new Set(fragments.map(rect=>Math.round(rect.top))).size,
+              const bands:{top:number;bottom:number}[]=[];
+              for(const fragment of fragments.sort((a,b)=>a.top-b.top)){
+                const band=bands.find(b=>fragment.top<b.bottom-1&&fragment.bottom>b.top+1);
+                if(band){band.top=Math.min(band.top,fragment.top);band.bottom=Math.max(band.bottom,fragment.bottom);}
+                else bands.push({top:fragment.top,bottom:fragment.bottom});
+              }
+              return {lines:bands.length,compactChild:anchor.hasAttribute("data-compact-child-back"),
                 width:box.width,height:box.height,
                 fits:fragments.every(rect=>rect.left>=box.left-1&&rect.right<=box.right+1),
                 clearOfActions:!actions||actions.width===0||box.right<=actions.left+1||actions.right<=box.left+1};
             });
+            if(backOnly&&(!fit.fits||!fit.clearOfActions||fit.lines!==1||fit.width<44||fit.height<44)){
+              // Synthetic layout diagnostic only; no actor data.
+              console.log("REFERENCE_BACK_GEOMETRY "+JSON.stringify({name,locale,colorScheme,...fit}));
+              await page.screenshot({path:info.outputPath(`diagnostic-${name}-${locale}-${colorScheme}.png`),animations:"disabled"});
+            }
             expect(fit.lines).toBe(1);
             expect(fit.width).toBeGreaterThanOrEqual(44);
             expect(fit.height).toBeGreaterThanOrEqual(44);
