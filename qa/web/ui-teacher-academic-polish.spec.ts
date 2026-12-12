@@ -7,13 +7,9 @@ import { schoolFixtures } from "../fixtures/school";
 import { fixtureApi } from "../support/api";
 import { localOrigin, performanceProduction } from "../support/target";
 
-test.use({
-  userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
-  viewport: { width: 390, height: 844 },
-  hasTouch: true,
-  reducedMotion: "reduce",
-  colorScheme: "light",
-});
+import {editorBrowserOptions,editorPlatform} from "../support/editor-platform";
+
+test.use(editorBrowserOptions);
 
 test("Teacher can open a homework roster and save zero without grading the second pupil", async ({ page, context, browserName }) => {
   test.setTimeout(120_000);
@@ -36,10 +32,13 @@ test("Teacher can open a homework roster and save zero without grading the secon
     await page.getByRole("button", { name: new RegExp(title) }).click();
     const scores = page.getByRole("textbox", { name: /Punkte von 20/ });
     await expect(scores).toHaveCount(2, { timeout: 25_000 });
+    if(editorPlatform)await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",editorPlatform);
     const pupilRow=page.locator(".teacher-gradebook-entry").filter({hasText:"MA-000001"});
     const name=await pupilRow.locator(".teacher-gradebook-pupil").boundingBox();
     const rowBounds=await pupilRow.boundingBox();
-    expect(name!.width,"long pupil name has the full row").toBeGreaterThanOrEqual(rowBounds!.width-1);
+    // Mobile's full-width pupil identity is not the desktop split row contract.
+    if(editorPlatform!=="web")expect(name!.width,"long pupil name has the full row").toBeGreaterThanOrEqual(rowBounds!.width-1);
+    else expect(name!.width,"desktop pupil identity remains visible in its row").toBeGreaterThan(0);
     const scoreEnds=await scores.evaluateAll(nodes=>nodes.map(node=>Math.round(node.getBoundingClientRect().right)));
     expect(new Set(scoreEnds).size,"score fields share a trailing rail").toBe(1);
     const stage = process.env.POLISH_CAPTURE_STAGE;
@@ -85,6 +84,33 @@ test("Teacher can open a homework roster and save zero without grading the secon
       expect(unchanged.find((row:{studentId:string})=>row.studentId===ids.omar)?.score).toBeNull();
       await reopen.click();
       await expect(first).toHaveValue("");
+      if(process.env.QA_V3_INDIVIDUAL_DIRTY==="1"){
+        const roster=page.locator(".teacher-gradebook ul.group-list > li").filter({hasText:"MA-000001"});
+        const feedback="Keep this synthetic individual feedback";
+        await roster.getByRole("button",{name:"Einzelbewertung",exact:true}).click();
+        const editable=roster.getByRole("textbox",{name:"Rückmeldung",exact:true});
+        await editable.fill(feedback);
+        for(const keep of [true,false]){
+          const pending=page.waitForEvent("dialog");
+          const press=back.click();
+          const confirm=await pending;
+          expect(confirm.message()).toBe("Nicht gespeicherte Änderungen verwerfen?");
+          if(keep)await confirm.dismiss();else await confirm.accept();
+          await press;
+          if(keep){
+            await expect(page).toHaveURL(rosterUrl);
+            await expect(editable).toHaveValue(feedback);
+            await expect(back).toBeFocused();
+          }
+        }
+        await expect(reopen).toBeVisible();
+        const result=(await fixtureApi(school,`/academics/homework/${work.id}/grades`,{token})).payload.data;
+        expect(result.find((row:{studentId:string})=>row.studentId===ids.ahmed)?.feedback).toBeNull();
+        expect(writes).toBe(0);
+        await reopen.click();
+        await expect(first).toHaveValue("");
+        await expect(editable).toHaveCount(0);
+      }
     }
     await first.fill("0");
     const save = page.getByRole("button", { name: /Ausgewählte Punkte speichern.*1/ });

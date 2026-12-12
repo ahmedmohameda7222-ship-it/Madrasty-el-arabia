@@ -6,6 +6,7 @@ import { schoolClock } from "../fixtures/clock";
 import { schoolFixtures } from "../fixtures/school";
 import { fixtureApi } from "../support/api";
 import { localOrigin } from "../support/target";
+import {editorBrowserOptions,editorPlatform} from "../support/editor-platform";
 
 const attendanceIos={
   userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
@@ -14,7 +15,7 @@ const attendanceIos={
   reducedMotion: "reduce",
   colorScheme: "light",
 } as const;
-test.use(attendanceIos);
+test.use(editorBrowserOptions);
 
 test("Teacher iPhone roster saves above the tab bar and keeps navigation tappable", async ({ page, context, browserName }) => {
   test.setTimeout(120_000);
@@ -36,6 +37,7 @@ test("Teacher iPhone roster saves above the tab bar and keeps navigation tappabl
     await page.goto(`/de/school/attendance?date=${day}&class=${apple.id}`);
     const row = page.getByRole("combobox", { name: pupil.displayName, exact: true });
     await expect(row).toBeEnabled({ timeout: 25_000 });
+    if(editorPlatform)await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",editorPlatform);
     const previousMark=await row.inputValue();
     const nextMark = previousMark === "present" ? "absent_unexcused" : "present";
     await row.selectOption(nextMark);

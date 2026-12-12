@@ -366,3 +366,18 @@ test('the explicit revoked child stays in existing safe recovery without changin
   assert.match(code,/if\(!available.data\?\.some\(child=>child.id===id\)\)return/);
   assert.match(code,/guardianSelectionLocation\(current,id\)/);
 });
+
+test('dirty editors cover the two previously unobserved Web adapters and the separate individual grade owner',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {parse}=await import('yaml');
+  const selector=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(selector.run,/editor-profiles\).*editor-dirty-android.*editor-dirty-web.*grade-dirty-webkit.*length==3/);
+  for(const profile of ['android','web']){
+    const list=getWebLane('editor-dirty-'+profile).specs;
+    assert.equal(list.length,2);
+    assert.ok(list.every(entry=>entry.env.QA_V3_EDITOR_WEB_PROFILE===profile&&entry.expected===1));
+    assert.equal(list[0].env.QA_V3_INDIVIDUAL_DIRTY,'1');
+    assert.equal(list[1].env.QA_V3_ATTENDANCE_DIRTY_BACK,'1');
+  }
+  assert.equal(getWebLane('grade-dirty-webkit').specs[0].env.QA_V3_INDIVIDUAL_DIRTY,'1');
+});
