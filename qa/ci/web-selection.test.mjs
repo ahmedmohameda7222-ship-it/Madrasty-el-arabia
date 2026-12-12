@@ -156,7 +156,9 @@ test('Web CI keeps both trusted authenticated voice engines with the original is
   const voice=workflow.jobs['trusted-voice'];
   assert.match(voice.if,/inputs.mode == 'full'.*V3_WEB_TRUSTED_VOICE_PILOT/);
   const old=legacy.strategy.matrix.browser;
-  for(const name of old)assert.ok(voice.strategy.matrix.browser.includes(name));
+  for(const name of old)assert.ok(voice.strategy.matrix.include.includes('"browser":"'+name+'","profile":""'));
+  for(const profile of ['android-web','desktop-web'])assert.ok(voice.strategy.matrix.include.includes('"browser":"chromium","profile":"'+profile+'"'));
+  assert.match(voice.strategy.matrix.include,/V3_WEB_VOICE_PROFILES_PILOT/);
   assert.match(JSON.stringify(voice.steps),/NativeAuthHttps/);
   assert.match(JSON.stringify(voice.steps),/QA_NATIVE_VOICE_BROWSER/);
   assert.match(JSON.stringify(voice.steps),/qa\/native\/run-authenticated\.mjs/);

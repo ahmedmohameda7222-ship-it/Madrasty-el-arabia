@@ -30,7 +30,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   matrix:
-    if: ${{ !(github.event_name == 'push' && (github.event.head_commit.message == 'V3_WEB_TRUSTED_VOICE_PILOT' || startsWith(github.event.head_commit.message, 'V3_ANDROID_') || github.event.head_commit.message == 'V3_WEB_PILOT_ROUTING_CHECKPOINT')) }}
+    if: ${{ !(github.event_name == 'push' && (github.event.head_commit.message == 'V3_WEB_TRUSTED_VOICE_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_PROFILES_PILOT' || startsWith(github.event.head_commit.message, 'V3_ANDROID_') || github.event.head_commit.message == 'V3_WEB_PILOT_ROUTING_CHECKPOINT')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -118,14 +118,14 @@ jobs:
           if-no-files-found: error
 
   trusted-voice:
-    name: Trusted authenticated voice (${{ matrix.browser }})
-    if: inputs.mode == 'full' || (github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_TRUSTED_VOICE_PILOT')
+    name: Trusted authenticated voice (${{ matrix.browser }}${{ matrix.profile != '' && format(', {0}', matrix.profile) || '' }})
+    if: inputs.mode == 'full' || (github.event_name == 'push' && (github.event.head_commit.message == 'V3_WEB_TRUSTED_VOICE_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_PROFILES_PILOT'))
     runs-on: ubuntu-24.04
     timeout-minutes: 14
     strategy:
       fail-fast: false
       matrix:
-        browser: ${{ fromJSON(inputs.mode == 'full' && '["chromium","webkit"]' || '["webkit"]') }}
+        include: ${{ fromJSON(inputs.mode == 'full' && '[{"browser":"chromium","profile":""},{"browser":"webkit","profile":""},{"browser":"chromium","profile":"android-web"},{"browser":"chromium","profile":"desktop-web"}]' || (github.event.head_commit.message == 'V3_WEB_VOICE_PROFILES_PILOT' && '[{"browser":"chromium","profile":"android-web"},{"browser":"chromium","profile":"desktop-web"}]') || '[{"browser":"webkit","profile":""}]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -155,6 +155,7 @@ jobs:
       - name: Run existing authenticated voice send and recipient playback
         env:
           QA_NATIVE_VOICE_BROWSER: ${{ matrix.browser }}
+          QA_NATIVE_VOICE_PROFILE: ${{ matrix.profile }}
           QA_V3_CI_VOICE_EVIDENCE: '1'
           QA_NATIVE_V3_UPLOAD_BACK: '1'
           QA_SCREENSHOTS_ONLY: '1'
@@ -162,7 +163,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: v3-web-trusted-voice-${{ matrix.browser }}
+          name: v3-web-trusted-voice-${{ matrix.browser }}${{ matrix.profile != '' && format('-{0}', matrix.profile) || '' }}
           path: ${{ runner.temp }}/native-reference-voice-https
           if-no-files-found: error
           retention-days: 7

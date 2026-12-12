@@ -139,6 +139,8 @@ try{
   if(process.env.QA_NATIVE_VOICE_BROWSER){
     const browser=process.env.QA_NATIVE_VOICE_BROWSER;
     assert.ok(["chromium","webkit"].includes(browser),"Supported browser only");
+    const profile=process.env.QA_NATIVE_VOICE_PROFILE??"";
+    assert.ok(!profile||(browser==="chromium"&&["android-web","desktop-web"].includes(profile)),"Supported authenticated voice profile only");
     const trustFile="/usr/local/share/ca-certificates/madrasty-voice-qa.crt",nss=join(homedir(),".pki/nssdb");
     let trusted=false,nssTrusted=false;
     try{
@@ -166,7 +168,7 @@ try{
           assert.ok(bytes.length>=33&&bytes.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected authentic voice PNG");
           return {path:matching[0],sha256:createHash("sha256").update(bytes).digest("hex")};
         });
-        writeFileSync(join(output,"evidence.json"),JSON.stringify({candidate:process.env.GITHUB_SHA,engine:browser,selected:1,passed:1,selectionDigest:voice.selectionDigest,screenshots}));
+        writeFileSync(join(output,"evidence.json"),JSON.stringify({candidate:process.env.GITHUB_SHA,engine:browser,profile:profile||"ios-reference",selected:1,passed:1,selectionDigest:voice.selectionDigest,screenshots}));
       }else await run("pnpm",voiceArgs,voiceEnv);
     }finally{
       if(nssTrusted)command("certutil",["-D","-d","sql:"+nss,"-n","Madrasty voice QA CA"]);

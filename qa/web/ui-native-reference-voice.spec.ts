@@ -19,6 +19,13 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
   const httpsDelivery=!!process.env.QA_NATIVE_VOICE_BROWSER;
   const historyGuard=process.env.QA_NATIVE_V3_RECORDING_BACK==="1";
   const heldUploadGuard=process.env.QA_NATIVE_V3_UPLOAD_BACK==="1";
+  const profile=process.env.QA_NATIVE_VOICE_PROFILE||"";
+  expect(["","android-web","desktop-web"]).toContain(profile);
+  const platform=profile==="android-web"?"android":profile==="desktop-web"?"web":"ios";
+  const browserProfile=profile==="android-web"
+    ?{viewport:{width:390,height:844},hasTouch:true,isMobile:true,userAgent:"Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36"}
+    :profile==="desktop-web"?{viewport:{width:1280,height:900}}
+    :{...devices["iPhone 13"],viewport:{width:393,height:852}};
   // Direct local dev origin preserves Next HMR transport; signed Storage remains real HTTPS.
   const origin=localOrigin;
   const school=schoolFixtures();
@@ -34,7 +41,7 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
     expect(target,"authorized fixture contact").toBeTruthy();
     const opened=await fixtureApi(apiSchool,"/threads",{token,persona:"guardian",method:"POST",key:randomUUID(),body:{target},status:[200,201]});
     const id=opened.payload.data.threadId;
-    const context=await browser.newContext({...devices["iPhone 13"],viewport:{width:393,height:852},deviceScaleFactor:1,baseURL:origin,colorScheme:"light"});
+    const context=await browser.newContext({...browserProfile,deviceScaleFactor:1,baseURL:origin,colorScheme:"light"});
     try{
       const page=await context.newPage();
       let titleHydrationWarnings=0;
@@ -58,6 +65,7 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
         const readState=page.waitForResponse(response=>response.url().endsWith(`/api/v1${root}/state`)&&response.request().method()==="PATCH"&&response.ok(),{timeout:30000});
         await row.click();
         await expect(page).toHaveURL(url=>url.searchParams.get("thread")===id);
+        await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",platform);
         await expect(page.locator(".comms-message[data-own=true]").filter({hasText:"Guten Morgen"})).toBeVisible();
         await expect(page.locator(".comms-message[data-own=false]").filter({hasText:"Guten Tag"})).toBeVisible();
         await expect(page.locator(".school-nav")).toBeHidden();
@@ -83,6 +91,9 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
         expect(await page.evaluate(()=>Reflect.get(window,"__qaRecordingHistoryDocument"))).toBe("same-document");
       }else await page.goto("/de/school/messages?thread="+id);
       const composer=page.locator(".comms-composer"),mic=composer.getByRole("button",{name:"Sprachnachricht aufnehmen",exact:true});
+      const protectedExit=profile==="desktop-web"
+        ?page.locator(".comms-split-sidebar").getByRole("link",{name:"Neue Nachricht",exact:true})
+        :page.getByRole("link",{name:"Zurück zu den Chats",exact:true});
       await expect(mic).toBeEnabled({timeout:30000});
       // Replace only the physical microphone boundary with a real, non-silent
       // Web Audio stream. Actual application AudioContext, worklet, WAV encoder,
@@ -155,7 +166,7 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
       if(heldUploadGuard){
         const opened=page.url();
         await expect(page.getByRole("button",{name:"Profil",exact:true})).toHaveCount(0);
-        await page.getByRole("link",{name:"Zurück zu den Chats",exact:true}).click();
+        await protectedExit.click();
         await expect(page).toHaveURL(opened);
         await expect(page.getByText("Schließe den Versand ab oder entferne den Anhang, bevor du den Chat verlässt.",{exact:true})).toBeVisible();
         await expect(recorder).toHaveAttribute("data-recording-state","recording");
@@ -233,7 +244,7 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
           await recorder.getByRole("button",{name:"Aufnahme senden",exact:true}).click();
           if(uploadStarted){
             await uploadStarted;
-            await page.getByRole("link",{name:"Zurück zu den Chats",exact:true}).click();
+            await protectedExit.click();
             await expect(page).toHaveURL(url=>url.searchParams.get("thread")===id);
             await expect(composer.getByText("Schließe den Versand ab oder entferne den Anhang, bevor du den Chat verlässt.",{exact:true})).toBeVisible();
             const during=chatMessage.array().parse((await fixtureApi(apiSchool,root+"/messages?mediaOnly=true&limit=100",{token,persona:"guardian"})).payload.data);
@@ -258,7 +269,7 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
           await page.getByRole("link",{name:"Zurück zu den Chats",exact:true}).click();
           await expect(page).toHaveURL(url=>!url.searchParams.has("thread"));
         }
-        const receiver=await browser.newContext({...devices["iPhone 13"],viewport:{width:393,height:852},deviceScaleFactor:1,baseURL:origin,colorScheme:"dark"});
+        const receiver=await browser.newContext({...browserProfile,deviceScaleFactor:1,baseURL:origin,colorScheme:"dark"});
         try{
           const received=await receiver.newPage();
           await signInForVoice(received,school,"teacher");
