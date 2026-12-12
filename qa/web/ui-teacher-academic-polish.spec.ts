@@ -52,6 +52,44 @@ test("Teacher can open a homework roster and save zero without grading the secon
     }
     const first = page.locator("li").filter({ hasText: "MA-000001" }).getByRole("textbox", { name: /Punkte von 20/ });
     expect((await first.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    if(process.env.QA_V3_GRADE_DIRTY_HISTORY==="1"){
+      const rosterPath=`/academics/homework/${work.id}/grades`;
+      const read=async()=> (await fixtureApi(school,rosterPath,{token,persona:"teacher"})).payload.data;
+      const before=await read();
+      const entryUrl=page.url();
+      expect(new URL(entryUrl).searchParams.get("work")).toBe(work.id);
+      let writes=0;
+      page.on("request",request=>{
+        if(request.method()!=="GET"&&new URL(request.url()).pathname.startsWith("/api/v1"+rosterPath))writes++;
+      });
+      await first.fill("7");
+      await expect(page.locator(".school-shell")).toHaveAttribute("data-screen-mode","task");
+      await expect(page.locator(".school-nav")).toBeHidden();
+      await expect(page.getByRole("button",{name:"Profil",exact:true})).toHaveCount(0);
+      const prompt=page.waitForEvent("dialog",{timeout:10_000}).then(async dialog=>{
+        const details={type:dialog.type(),message:dialog.message()};
+        await dialog.dismiss();
+        return details;
+      });
+      await page.evaluate(()=>window.setTimeout(()=>window.history.back(),0));
+      expect(await prompt).toEqual({type:"confirm",message:"Nicht gespeicherte Änderungen verwerfen?"});
+      await expect(page).toHaveURL(entryUrl);
+      await expect(first).toHaveValue("7");
+      await expect(first).toBeFocused();
+      expect(await read()).toEqual(before);
+      mkdirSync("qa-artifacts/ui-after",{recursive:true});
+      await page.screenshot({path:`qa-artifacts/ui-after/grade-dirty-history-${editorPlatform}.png`,animations:"disabled"});
+      const discard=page.waitForEvent("dialog",{timeout:10_000}).then(async dialog=>{
+        const type=dialog.type();await dialog.accept();return type;
+      });
+      await page.getByRole("button",{name:"Zurück zur Übersicht",exact:true}).click();
+      expect(await discard).toBe("confirm");
+      await expect(page.getByRole("button",{name:new RegExp(title)})).toBeVisible();
+      await expect(page).toHaveURL(url=>!url.searchParams.has("work"));
+      expect(await read()).toEqual(before);
+      expect(writes).toBe(0);
+      return;
+    }
     if(process.env.QA_V3_GRADE_PENDING_INDIVIDUAL==="1"){
       const rosterPath=`/academics/homework/${work.id}/grades`;
       const read=async()=> (await fixtureApi(school,rosterPath,{token,persona:"teacher"})).payload.data;

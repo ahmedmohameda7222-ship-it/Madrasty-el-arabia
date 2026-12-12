@@ -200,7 +200,7 @@ try{
     const verified=[];
     assert.ok(!selectedBrowser||["chromium","webkit"].includes(selectedBrowser),"Unknown browser");
     const profileAdapter=batch?.match(/^profile-own-(ios|android|web)$/)?.[1];
-    assert.ok(batch===undefined||/^[0-4]$/.test(batch)||batch==="session-current"||batch==="profile-own"||batch==="nav-parent-finance"||batch==="nav-parent-capture"||batch==="profile-busy"||batch==="grade-busy"||batch==="grade-individual-busy"||batch==="attendance-browser-history"||profileAdapter,"Unknown native reference phase");
+    assert.ok(batch===undefined||/^[0-4]$/.test(batch)||batch==="session-current"||batch==="profile-own"||batch==="nav-parent-finance"||batch==="nav-parent-capture"||batch==="profile-busy"||batch==="grade-busy"||batch==="grade-individual-busy"||batch==="attendance-browser-history"||batch==="grade-dirty-history"||profileAdapter,"Unknown native reference phase");
     if(batch==="profile-own"||profileAdapter){
       assert.ok(selectedBrowser&&checkIdentity,"Exact compiled profile identity required");
       if(profileAdapter)assert.equal(selectedBrowser,profileAdapter==="ios"?"webkit":"chromium");
@@ -232,14 +232,14 @@ try{
         .collectReferenceImages(screenshotDir,"parent").map(shot=>({...shot,path:"captures/"+shot.path}));
       verified.push({browser:selectedBrowser,batch,selected:proof.selected,digest:proof.selectionDigest,...(!finance?{screenshots}:{})});
       verifyApplicationTls();
-    }else if(batch==="profile-busy"||batch==="grade-busy"||batch==="grade-individual-busy"||batch==="attendance-browser-history"){
+    }else if(batch==="profile-busy"||batch==="grade-busy"||batch==="grade-individual-busy"||batch==="attendance-browser-history"||batch==="grade-dirty-history"){
       assert.equal(selectedBrowser,"webkit");
       assert.ok(checkIdentity,"Exact compiled busy editor identity required");
       const profile=batch==="profile-busy",attendance=batch==="attendance-browser-history";
       const result=join(dir,"compiled-webkit-"+batch+".json");
       const adapterEnv=profile?{QA_V3_OWN_PROFILE_ADAPTER:"ios",QA_V3_PROFILE_BUSY_COMPILED:"1"}:
         attendance?{QA_V3_EDITOR_WEB_PROFILE:"ios",QA_V3_ATTENDANCE_REAL_HISTORY:"1",QA_V3_ATTENDANCE_HISTORY_COMPILED:"1"}:
-        {QA_V3_EDITOR_WEB_PROFILE:"ios",QA_V3_GRADE_BUSY_COMPILED:"1",...(batch==="grade-busy"?{QA_V3_GRADE_PENDING_BACK:"1"}:{QA_V3_GRADE_PENDING_INDIVIDUAL:"1"})};
+        {QA_V3_EDITOR_WEB_PROFILE:"ios",QA_V3_GRADE_BUSY_COMPILED:"1",...(batch==="grade-busy"?{QA_V3_GRADE_PENDING_BACK:"1"}:batch==="grade-dirty-history"?{QA_V3_GRADE_DIRTY_HISTORY:"1"}:{QA_V3_GRADE_PENDING_INDIVIDUAL:"1"})};
       const spec=profile?"ui-profile-dirty-exit.spec.ts":attendance?"ui-teacher-attendance-polish.spec.ts":"ui-teacher-academic-polish.spec.ts";
       const title=profile?"UI-T04-05 pending Profile save blocks shell Back until the real write resolves$":
         attendance?"Teacher iPhone roster saves above the tab bar and keeps navigation tappable$":"Teacher can open a homework roster and save zero without grading the second pupil$";
@@ -251,7 +251,7 @@ try{
       assert.equal(lock.length,1);
       checkWebResult(proof,1,lock[0]);
       const name=profile?"profile-save-held-ios.png":attendance?"attendance-browser-history-ios.png":
-        batch==="grade-busy"?"grade-save-held-ios.png":"grade-individual-save-held-ios.png";
+        batch==="grade-busy"?"grade-save-held-ios.png":batch==="grade-dirty-history"?"grade-dirty-history-ios.png":"grade-individual-save-held-ios.png";
       const png=readFileSync(join("qa-artifacts/ui-after",name));
       assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")));
       const evidence=join(process.env.RUNNER_TEMP,"native-reference-production");

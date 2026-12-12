@@ -3,7 +3,7 @@
   "cases": {
     "UI-T04-04": {
       "observed": {
-        "WF-007": "Bulk and individual dirty grades, three Web adapters, R80/R108. Clause alignment still pending.",
+        "WF-007": "Bulk and individual dirty grades, three Web adapters, R80/R108. R155 only remaining real dirty Gradebook browser Back, cancel preserves selected roster/typed value/focus, Task hides unrelated roots, one confirmed explicit exit without write.",
         "WF-013": "R86/R113 per-date/class draft preservation and authoritative Save on three Web adapters. R147 actual Back/Forward WA/WD and R151 exact WI compiled passed: authorized Home, browser Forward returns exact selected class/date/draft, zero early writes. R154 requires the proven WI compiled path once in Full.",
         "WF-056": "R117 and R120/R124 compiled edit plus internal and shell Back across all three adapters. Chromium actual unload, WebKit existing cancelable listener observation only.",
         "AK-010": "R99 bulk and R114/R122 individual exact 320/390, focused draft after cancel and no writes on discard.",

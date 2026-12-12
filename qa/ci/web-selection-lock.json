@@ -309,5 +309,14 @@
   ],
   "calendar-day-busy-android": [
     "53ed15602764d05c63a51356375b66d675ad6380a6f570945cbee93d09e742c6"
+  ],
+  "grade-dirty-history-ios": [
+    "0e9e6ca0a38018783ba51040cadb2aea748b9a69f7c63656af11c44814a29894"
+  ],
+  "grade-dirty-history-android": [
+    "3d5dbe2a701c975ff614fe74cb39fc1c4bbfd7451e2ae164cbfec9b57ada8298"
+  ],
+  "grade-dirty-history-web": [
+    "3d5dbe2a701c975ff614fe74cb39fc1c4bbfd7451e2ae164cbfec9b57ada8298"
   ]
 }
