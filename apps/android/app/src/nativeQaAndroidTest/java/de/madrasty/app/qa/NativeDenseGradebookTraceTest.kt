@@ -4,7 +4,11 @@ import android.app.Application
 import android.content.res.Configuration
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.SystemClock
 import android.view.FrameMetrics
+import android.view.KeyEvent
+import android.view.WindowInsets
+import android.view.inspector.WindowInspector
 import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
@@ -105,7 +109,33 @@ class NativeDenseGradebookTraceTest {
             }
             val edit=compose.onNode(scoreForAnchor)
             edit.performScrollTo().performClick().performTextReplacement("4")
-            androidx.test.espresso.Espresso.closeSoftKeyboard()
+            // The input remains real and focused. Stabilize the active Android
+            // window outside every performance sample; Espresso's independent
+            // idling keyboard helper stopped before measurement on both widths.
+            fun stableKeyboard(expected:Boolean?=null):Boolean{
+                var last:Pair<Boolean,Int>?=null
+                var since=0L
+                compose.waitUntil(7_500){
+                    var current:Pair<Boolean,Int>?=null
+                    instrumentation.runOnMainSync{
+                        val owner=WindowInspector.getGlobalWindowViews().singleOrNull{
+                            it.isAttachedToWindow&&it.isShown&&it.hasWindowFocus()
+                        }
+                        current=owner?.rootWindowInsets?.let{it.isVisible(WindowInsets.Type.ime()) to it.getInsets(WindowInsets.Type.ime()).bottom}
+                    }
+                    val state=current
+                    val valid=state!=null&&(expected==null||state.first==expected)&&
+                        if(state.first)state.second>0 else state.second==0
+                    if(!valid){last=null;false}else{
+                        val now=SystemClock.elapsedRealtime()
+                        if(last!=state){last=state;since=now}
+                        now-since>=180L
+                    }
+                }
+                return checkNotNull(last).first
+            }
+            if(stableKeyboard())instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            stableKeyboard(expected=false)
             edit.assertIsFocused().assertTextContains("4")
             val scroller=compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
             val window=compose.activity.window
