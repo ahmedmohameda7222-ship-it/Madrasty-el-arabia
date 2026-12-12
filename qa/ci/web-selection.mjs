@@ -47,6 +47,12 @@ const lanes=Object.freeze({
         {QA_V3_PAYMENT_PROFILE:profile}),requiredPngs:[`qa-artifacts/ui-after/payment-profile-${profile}-advanced-held.png`]},
     ])],
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'profile-dirty-exit-'+adapter,lane(engine,[{
+      ...run('ui-profile-dirty-exit.spec.ts','UI-T04-04 own Profile guards supported exits with no persisted edit',{QA_V3_OWN_PROFILE_ADAPTER:adapter},'off'),
+      requiredPngs:[`qa-artifacts/ui-after/profile-dirty-${adapter}-kept.png`],
+    }],{trace:'off'}),
+  ])),
   'guided-scope-chromium':guidedScope('chromium'),
   'guided-scope-webkit':guidedScope('webkit'),
   ...Object.fromEntries([['chromium','android'],['chromium','web'],['webkit','ios']].map(([engine,profile])=>[

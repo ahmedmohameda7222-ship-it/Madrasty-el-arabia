@@ -231,5 +231,14 @@
   ],
   "payment-profile-adv-web": [
     "d2ea60cb3402d2b426901ec22c7caf03d6f039493812e609bc02b5904490a38c"
+  ],
+  "profile-dirty-exit-android": [
+    "0eeca9532231e081fbc931ae0fdd710cd0cce72655170c00a84ad896b4ef0bf8"
+  ],
+  "profile-dirty-exit-ios": [
+    "2ae91a6159c90c6a4bb3f838f4b4917c669d3c5233ed1e97f0dbebf2e0195cbe"
+  ],
+  "profile-dirty-exit-web": [
+    "0eeca9532231e081fbc931ae0fdd710cd0cce72655170c00a84ad896b4ef0bf8"
   ]
 }

@@ -1,0 +1,69 @@
+import {mkdirSync} from "node:fs";
+import {expect,test} from "@playwright/test";
+import {schoolFixtures} from "../fixtures/school";
+import {fixtureApi} from "../support/api";
+import {localOrigin,performanceProduction} from "../support/target";
+import {browserOptionsFor} from "../support/editor-platform";
+
+const adapter=process.env.QA_V3_OWN_PROFILE_ADAPTER??"web";
+test.use(browserOptionsFor(adapter));
+
+test("UI-T04-04 own Profile guards supported exits with no persisted edit",async({page,context,browserName})=>{
+ test.setTimeout(75_000);
+ const school=schoolFixtures();
+ try{
+  await school.seed();
+  const token=await school.bearer("guardian-de","guardian");
+  await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+  const read=async()=> (await fixtureApi(school,"/account/profile",{token,persona:"guardian"})).payload.data;
+  const before=await read();
+  await page.goto("/de/school/home");
+  await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
+  await page.locator(".school-header").getByRole("button",{name:"Profil",exact:true}).click();
+  await page.getByRole("dialog",{name:"Profil",exact:true}).getByRole("link",{name:"Profil",exact:true}).click();
+  await expect(page).toHaveURL(/\/account\/profile\?/);
+  const old=page.url();
+  const main=page.locator("#school-content");
+  const protectedUnload=()=>page.evaluate(()=>{
+    const event=new Event("beforeunload",{cancelable:true});
+    return !window.dispatchEvent(event)&&event.defaultPrevented;
+  });
+  expect(await protectedUnload()).toBe(false);
+  await main.getByRole("button",{name:"Bearbeiten",exact:true}).first().click();
+  const phone=main.locator('input[name="phone"]');
+  await phone.click();
+  const staged="+491700000071";
+  await phone.fill(staged);
+  await expect.poll(protectedUnload).toBe(true);
+  if(browserName==="chromium"){
+    // Exercise a genuine browser unload independently of the synthetic event
+    // observer. Dismissing its own prompt must keep the original document.
+    const prompt=page.waitForEvent("dialog",{timeout:10_000}).then(async value=>{
+      const kind=value.type();
+      await value.dismiss();
+      return kind;
+    });
+    await page.close({runBeforeUnload:true});
+    expect(await prompt).toBe("beforeunload");
+    expect(page.isClosed()).toBe(false);
+    await expect(phone).toBeFocused();
+    await expect(phone).toHaveValue(staged);
+  }
+  const back=page.locator(".school-header a.more-back-link:visible, #school-content a.more-back-link:visible").first();
+  const discard=main.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true});
+  await back.click();
+  await expect(discard).toBeVisible();
+  await expect(page).toHaveURL(old);
+  await discard.getByRole("button",{name:"Abbrechen",exact:true}).click();
+  await expect(back).toBeFocused();
+  await expect(phone).toHaveValue(staged);
+  expect(await read()).toEqual(before);
+  mkdirSync("qa-artifacts/ui-after",{recursive:true});
+  await page.screenshot({path:"qa-artifacts/ui-after/profile-dirty-"+adapter+"-kept.png",animations:"disabled"});
+  await back.click();
+  await discard.getByRole("button",{name:"Änderungen verwerfen",exact:true}).click();
+  await expect(page).toHaveURL(/\/de\/school\/home$/);
+  expect(await protectedUnload()).toBe(false);
+  expect(await read()).toEqual(before);
+ }finally{await school.close();}
+});

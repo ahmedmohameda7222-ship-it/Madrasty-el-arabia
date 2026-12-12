@@ -413,3 +413,17 @@ test('the adapter-only attendance replay cannot repeat Gradebook or inflate the 
     assert.equal(specs[0].file,'ui-teacher-attendance-polish.spec.ts');
   }
 });
+
+test('Profile exit selects only missing Web checks on the real applicable adapters',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {parse}=await import('yaml');
+  const selector=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(selector.run,/profile-dirty-exit\).*profile-dirty-exit-.*length==3/);
+  for(const [adapter,engine] of [['ios','webkit'],['android','chromium'],['web','chromium']]){
+    const lane=getWebLane('profile-dirty-exit-'+adapter);
+    assert.equal(lane.project,engine);
+    assert.equal(lane.specs.length,1);
+    assert.equal(lane.specs[0].file,'ui-profile-dirty-exit.spec.ts');
+    assert.equal(lane.specs[0].env.QA_V3_OWN_PROFILE_ADAPTER,adapter);
+  }
+});
