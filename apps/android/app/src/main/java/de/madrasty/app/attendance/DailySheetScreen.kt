@@ -279,6 +279,7 @@ private fun ActiveSheet(
             if (state!="unstarted") {
                 val id=value.getString("id")
                 val editable=state=="open"&&canMark
+                if (editable) de.madrasty.app.ui.ActiveTask()
                 Text(stringResource(if(state=="approved")R.string.attendance_approved else R.string.attendance_draft),style=MaterialTheme.typography.titleLarge)
                 if(!editable&&drafts.isNotEmpty())Text(stringResource(R.string.offline_closed_drafts))
                 if(local.failed)Text(stringResource(R.string.offline_storage_failed))

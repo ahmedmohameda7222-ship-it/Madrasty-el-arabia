@@ -113,6 +113,8 @@ import de.madrasty.app.ui.SchoolWorkspaceTheme
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.PolishRow
+import de.madrasty.app.ui.LocalScreenMode
+import de.madrasty.app.ui.ScreenMode
 import de.madrasty.app.ui.SchoolShell
 import de.madrasty.app.ui.SchoolTab
 import de.madrasty.app.ui.InterfaceLanguageWorkspace
@@ -212,6 +214,9 @@ internal class SchoolNavigation {
         attendanceClass = null
         attendanceDate = null
     }
+    fun hasTabCaller() = previous.lastOrNull()?.let {
+        it != WorkspacePage.Account && it != WorkspacePage.Profile && it != WorkspacePage.Security && it !is WorkspacePage.Credential
+    } == true
     fun activeTab(persona: Persona): SchoolTab = (previous + page).fold(tab) { caller, next -> workspaceTabOwner(next, persona, caller) }
     fun switchRoot(next: SchoolTab) {
         previous.clear()
@@ -446,7 +451,11 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         }
         return
     }
-    if(page==WorkspacePage.Tabs){SchoolTabs(model,session,state,rights,roleAction);return}
+    val mode = remember(session.actor, page) { ScreenMode() }
+    if (page == WorkspacePage.Tabs) {
+        CompositionLocalProvider(LocalScreenMode provides mode) { SchoolTabs(model,session,state,rights,roleAction) }
+        return
+    }
     if(page is WorkspacePage.Thread){
         if(LocalConfiguration.current.screenWidthDp>=840&&state.tab==SchoolTab.Messages){
             Row(Modifier.fillMaxSize().safeDrawingPadding()){
@@ -570,12 +579,29 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
     }
     }
     }
-    if (session.actor.persona == Persona.Guardian && page !is WorkspacePage.Credential && page != WorkspacePage.Security) {
-        val counts = ChatThreadCounts(model,state.inbox.countRevision)
-        Scaffold(contentWindowInsets = WindowInsets(0,0,0,0),
-            bottomBar = { SchoolNavigationBar(session.actor.persona,state.activeTab(session.actor.persona),state::switchRoot,counts.unread) }
-        ) { insets -> Box(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)) { body() } }
-    } else body()
+    val browse = when (page) {
+        WorkspacePage.Account, WorkspacePage.Profile, WorkspacePage.Security, is WorkspacePage.Credential,
+        WorkspacePage.Bank, is WorkspacePage.IssueInvoices, is WorkspacePage.Payment, is WorkspacePage.ResourceUnavailable,
+        WorkspacePage.OfflineAttendance, is WorkspacePage.Excuse, is WorkspacePage.Import -> false
+        is WorkspacePage.Notifications -> state.hasTabCaller()
+        is WorkspacePage.Publication -> !page.create
+        is WorkspacePage.Gradebook -> page.work == null
+        is WorkspacePage.Family -> !page.addGuardian
+        else -> true
+    }
+    CompositionLocalProvider(LocalScreenMode provides mode) {
+        if (browse) {
+            val counts = ChatThreadCounts(model,state.inbox.countRevision)
+            Scaffold(contentWindowInsets = WindowInsets(0,0,0,0),
+                bottomBar = {
+                    if (!mode.editing) SchoolNavigationBar(
+                        session.actor.persona, state.activeTab(session.actor.persona), state::switchRoot,
+                        counts.unread, mayManageStudents = rights.students,
+                    )
+                },
+            ) { insets -> Box(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)) { body() } }
+        } else body()
+    }
 }
 
 private val Persona.workspaceLabel: Int

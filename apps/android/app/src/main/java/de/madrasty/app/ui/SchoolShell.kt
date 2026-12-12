@@ -15,6 +15,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Badge
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -97,6 +101,7 @@ fun SchoolShell(
         val tabs = tabsFor(actor.persona).filter { it != SchoolTab.Students || mayManageStudents }
         val active = selected.takeIf { it in tabs } ?: SchoolTab.Home
         var pickerVisible by rememberSaveable { mutableStateOf(false) }
+        var accountOpen by rememberSaveable { mutableStateOf(false) }
         val states = rememberSaveableStateHolder()
         BackHandler(enabled = selected != SchoolTab.Home && !pickerVisible) { changeTab(SchoolTab.Home) }
 
@@ -123,23 +128,33 @@ fun SchoolShell(
                     },
                     actions = {
                         notificationAction()
-                        if (roleAction != null) {
-                            IconButton(onClick = roleAction, modifier = Modifier.testTag("workspace-role-switch")) {
-                                Icon(painterResource(R.drawable.ic_role_switch), stringResource(R.string.nav_role_switch), Modifier.size(20.dp))
+                        if (profileAction == null) {
+                            InterfaceSettingsAction(settingsAction)
+                        } else Box {
+                            IconButton(onClick = { accountOpen = true }) {
+                                Icon(painterResource(R.drawable.ic_profile), stringResource(R.string.profile_title), Modifier.size(24.dp))
+                            }
+                            DropdownMenu(expanded = accountOpen, onDismissRequest = { accountOpen = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.profile_title)) },
+                                    onClick = { accountOpen = false; profileAction() },
+                                )
+                                if (settingsAction != null) DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.app_settings)) },
+                                    onClick = { accountOpen = false; settingsAction() },
+                                )
+                                if (roleAction != null) DropdownMenuItem(
+                                    modifier = Modifier.testTag("workspace-role-switch"),
+                                    text = { Text(stringResource(R.string.nav_role_switch)) },
+                                    onClick = { accountOpen = false; roleAction() },
+                                )
                             }
                         }
-                        InterfaceSettingsAction(settingsAction)
-                        if (choices.isNotEmpty()) {
-                            FilledTonalButton(onClick = { pickerVisible = true }) {
-                                Text(stringResource(R.string.choose_scope))
-                            }
-                        }
-                        if(profileAction!=null)IconButton(onClick=profileAction){Icon(painterResource(R.drawable.ic_profile),stringResource(R.string.profile_title),Modifier.size(20.dp))}
                     },
                 )
             },
             bottomBar = {
-                SchoolNavigationBar(actor.persona, active, changeTab, unreadMessages, mayManageStudents)
+                if (LocalScreenMode.current?.editing != true) SchoolNavigationBar(actor.persona, active, changeTab, unreadMessages, mayManageStudents)
             },
         ) { insets ->
             val body: @Composable () -> Unit = {
@@ -147,12 +162,17 @@ fun SchoolShell(
                     val scroll=rememberScrollState()
                     Column(Modifier.fillMaxSize().then(if(scrollContent)Modifier.verticalScroll(scroll) else Modifier).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        if (choices.isNotEmpty()) {
+                            FilledTonalButton(onClick = { pickerVisible = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(R.string.choose_scope))
+                            }
+                        }
                         selectedScope?.let { Text(isolate(it.label), style = MaterialTheme.typography.bodyMedium) }
                         content(active)
                     }
                 }
             }
-            val area = Modifier.fillMaxSize().padding(insets).imePadding()
+            val area = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding()
             if (active == SchoolTab.Home && refreshHome != null) {
                 PullToRefreshBox(isRefreshing = homeRefreshing, onRefresh = refreshHome, modifier = area) {
                     body()

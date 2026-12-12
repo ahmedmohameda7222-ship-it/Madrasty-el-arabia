@@ -1,5 +1,6 @@
 "use client";
 
+import {ActiveTask} from "@/ui/ScreenMode";
 import Link from "next/link";
 import {z} from "zod";
 import {useSearchParams} from "next/navigation";
@@ -279,6 +280,7 @@ function Sheet({locale,classId,day,current,update}:{locale:Locale;classId:string
     const id=value.id;
     const approvalReady=Boolean(value.canApprove&&value.approvalRevision&&!value.counts.unmarked&&!edits.length);
     return <section className={persona === "teacher" ? "auth-card auth-form teacher-attendance-sheet" : "auth-card auth-form"} data-approval-ready={persona==="teacher"?approvalReady:undefined}>
+      {editable && <ActiveTask/>}
       <div className="header-actions">
         <h2><bdi>{locale==="ar"?value.classroom.nameAr:value.classroom.nameDe}</bdi></h2>
         <bdi dir="ltr">{value.schoolDate}</bdi>

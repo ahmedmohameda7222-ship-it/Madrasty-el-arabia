@@ -1,5 +1,6 @@
 "use client";
 
+import {ScreenModeProvider, useScreenMode} from "./ScreenMode";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -29,8 +30,11 @@ import { NotificationLink } from "@/features/comms/NotificationCenter";
 const roleTab: Record<Persona, Destination> = { admin: "students", teacher: "attendance", guardian: "children" };
 const childScope = z.uuid();
 
-export function SchoolHeader({ locale, children, brandHref, notificationSettings, contextualBack, profileHref, settingsHref }: { locale: Locale; children?: ReactNode; alternateHref?: string; brandHref?: string; notificationSettings?: ReactNode; contextualBack?: ReactNode; profileHref?:string; settingsHref?:string }) {
+export function SchoolHeader({ locale, children, brandHref, notificationSettings, contextualBack, profileHref, settingsHref, roleAction }: { roleAction?:ReactNode; locale: Locale; children?: ReactNode; alternateHref?: string; brandHref?: string; notificationSettings?: ReactNode; contextualBack?: ReactNode; profileHref?:string; settingsHref?:string }) {
   const text = dictionary(locale);
+  const account = useRef<HTMLDialogElement>(null);
+  const profileLabel = locale==="ar"?"الملف الشخصي":"Profil";
+  const settingsLabel = locale==="ar"?"إعدادات التطبيق":"App-Einstellungen";
   const settingsCurrent=displayPath(usePathname(),locale)===`/${locale}/account/preferences`;
   return (
     <header className="school-header">
@@ -41,9 +45,21 @@ export function SchoolHeader({ locale, children, brandHref, notificationSettings
       {contextualBack && <div className="school-header-context">{contextualBack}</div>}
       <div className="header-actions">
         {children}
-        {settingsHref&&<SchoolLink href={settingsHref} className="plain-button app-settings-trigger account-settings-action" aria-current={settingsCurrent?"page":undefined} aria-label={locale==="ar"?"إعدادات التطبيق":"App-Einstellungen"}><AccountIcon name="settings"/></SchoolLink>}
-        {profileHref?<SchoolLink href={profileHref} className="plain-button account-profile-action" aria-label={locale==="ar"?"الملف الشخصي":"Profil"}><AccountIcon name="user"/></SchoolLink>:<AppSettingsSheet locale={locale}>{notificationSettings}</AppSettingsSheet>}
+        {profileHref ? <button type="button" className="plain-button account-profile-action" aria-label={profileLabel}
+          aria-haspopup="dialog" onClick={()=>account.current?.showModal()}><AccountIcon name="user"/></button>
+          : <AppSettingsSheet locale={locale}>{notificationSettings}</AppSettingsSheet>}
       </div>
+      {profileHref && <dialog ref={account} className="scope-sheet account-actions" aria-label={profileLabel}>
+        <div className="sheet-header">
+          <button type="button" className="plain-button" onClick={()=>account.current?.close()}>{text.close}</button>
+        </div>
+        <SchoolLink href={profileHref} className="group-row" onNavigate={()=>account.current?.close()}>
+          <AccountIcon name="user"/>{profileLabel}
+        </SchoolLink>
+        {settingsHref && <SchoolLink href={settingsHref} className="group-row" aria-current={settingsCurrent?"page":undefined}
+          onNavigate={()=>account.current?.close()}><AccountIcon name="settings"/>{settingsLabel}</SchoolLink>}
+        {roleAction}
+      </dialog>}
     </header>
   );
 }
@@ -72,7 +88,24 @@ export function SchoolShell(props: {
 
 const NO_PERSONAS: Persona[] = [];
 
-function ScopedShell({ actor, locale, children, theme = "system", selectedScope, scopePicker, secondary, mayManageStudents, personas = NO_PERSONAS }: Parameters<typeof SchoolShell>[0]) {
+function ScopedShell(props:Parameters<typeof SchoolShell>[0]) {
+  const path = displayPath(usePathname(),props.locale);
+  const query = useSearchParams();
+  const root = `/${props.locale}/school`;
+  const route = path.slice(root.length);
+  const task = ["/more/record-payment","/more/issue-invoices","/more/bank","/students/import"].includes(route)
+    || (route==="/students" && ["family","guardian","student"].includes(query.get("add")??""))
+    || (route==="/calendar" && query.get("add")==="1")
+    || (route==="/more/grading" && childScope.safeParse(query.get("work")).success)
+    || /^\/children\/[^/]+\/excuse$/.test(route);
+  const mode = path.startsWith(`/${props.locale}/account/`) ? "account"
+    : route==="/messages" && childScope.safeParse(query.get("thread")).success ? "thread"
+    : task ? "task"
+    : /^\/(home|students|attendance|children|messages|calendar|more)$/.test(route) ? "root" : "browse";
+  return <ScreenModeProvider mode={mode}><WorkspaceShell {...props}/></ScreenModeProvider>;
+}
+
+function WorkspaceShell({ actor, locale, children, theme = "system", selectedScope, scopePicker, secondary, mayManageStudents, personas = NO_PERSONAS }: Parameters<typeof SchoolShell>[0]) {
   const text = dictionary(locale);
   const threadCounts=useChatThreadCounts();
   const unreadMessages=threadCounts.unread;
@@ -123,6 +156,8 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
   },[chatViewport]);
   const showMoreBack = pathname.startsWith(`${root}/more/`) ||
     pathname === `/${locale}/directory` || pathname === `/${locale}/account/preferences`;
+  const screenMode = useScreenMode();
+  const showTabs = screenMode==="root" || screenMode==="browse";
   const onProfile=pathname===`/${locale}/account/profile`;
   const onPreferences=pathname===`/${locale}/account/preferences`;
   const onNotifications=pathname===`${root}/more/notifications`;
@@ -138,7 +173,6 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
   const [availablePersonas, setAvailablePersonas] = useState(personas);
   const [changingTo, setChangingTo] = useState<Persona>();
   const roleDialog = useRef<HTMLDialogElement>(null);
-  const roleTrigger = useRef<HTMLButtonElement>(null);
   const [switchError, setSwitchError] = useState(false);
   const switchingRef = useRef(false);
   useEffect(() => setAvailablePersonas(personas), [personas]);
@@ -246,7 +280,7 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
   if (actor.persona !== "admin" || mayManageStudents) destinations.splice(1,0,roleTab[actor.persona]);
   const visibleDestinations = guardian ? destinations.filter(tab => tab !== "more") : destinations;
   const commSection=pathname===`/${locale}/directory`?"chat":pathname===`${root}/more/updates`?"home":[`${root}/more/news`,`${root}/more/broadcasts`].includes(pathname)?"feed":undefined;
-  const showBack = onProfile || showMoreBack || Boolean(returnChild && (pathname.startsWith(`${root}/children/`) || pathname===`${root}/calendar`));
+  const showBack = pathname!==root+"/more/record-payment" && (onProfile || showMoreBack || Boolean(returnChild && (pathname.startsWith(`${root}/children/`) || pathname===`${root}/calendar`)));
   const compactBack = pathname !== `/${locale}/directory` && showBack;
   const active = resolveSchoolTab({persona:actor.persona,pathname,root,destinations,commSection,returnChild,overlayCaller:guardian&&(onProfile||onNotifications||onPreferences)?returnTo:undefined});
 
@@ -318,25 +352,27 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
     };
   }, [routePathname, search, active, commSection, actor.persona,onProfile,onNotifications,onPreferences,guardian,pathname,root]);
 
-  const roleAction = roleTargets.length > 0 && <>
-    <button ref={roleTrigger} type="button" className="plain-button app-settings-trigger account-role-action"
+  const roleAction = roleTargets.length > 0 && (
+    <button type="button" className="group-row account-role-action"
       aria-label={switchLabel} title={switchLabel} aria-haspopup={directRole ? undefined : "dialog"}
-      disabled={!workspaceReady || !!changingTo} onClick={() => {
+      disabled={!workspaceReady || !!changingTo} onClick={event => {
+        event.currentTarget.closest("dialog")?.close();
         if (directRole) void switchWorkspace(directRole);
         else roleDialog.current?.showModal();
-      }}><Icon name="switchRole"/></button>
-    {!directRole && <dialog ref={roleDialog} className="scope-sheet" aria-label={switchLabel}
-      onClose={() => roleTrigger.current?.focus({ preventScroll: true })}>
+      }}><Icon name="switchRole"/>{switchLabel}</button>
+  );
+  const rolePicker = roleTargets.length > 0 && !directRole && (
+    <dialog ref={roleDialog} className="scope-sheet" aria-label={switchLabel}>
       <div className="sheet-header"><h2>{switchLabel}</h2><button className="plain-button" type="button" onClick={() => roleDialog.current?.close()}>{text.close}</button></div>
       {roleTargets.map(role => <button key={role} type="button" className="plain-button" onClick={() => {
         roleDialog.current?.close();
         void switchWorkspace(role);
       }}>{roleName(role)}</button>)}
-    </dialog>}
-  </>;
-  const header = <SchoolHeader locale={locale} brandHref={`${root}/home`} profileHref={profileHref} settingsHref={settingsHref} contextualBack={compactBack ? (onProfile||onPreferences||guardian&&onNotifications)?profileBack:invoiceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} compact/> : undefined}>{scopePicker}<NotificationLink locale={locale} returnTo={guardian?(onProfile||onNotifications||onPreferences?returnTo:profileReturn(locale,pathname+(search?"?"+search:""))):undefined}/>{roleAction}</SchoolHeader>;
+    </dialog>
+  );
+  const header = <SchoolHeader roleAction={roleAction} locale={locale} brandHref={`${root}/home`} profileHref={profileHref} settingsHref={settingsHref} contextualBack={compactBack ? (onProfile||onPreferences||guardian&&onNotifications)?profileBack:invoiceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} compact/> : undefined}><NotificationLink locale={locale} returnTo={guardian?(onProfile||onNotifications||onPreferences?returnTo:profileReturn(locale,pathname+(search?"?"+search:""))):undefined}/></SchoolHeader>;
   return (
-    <div ref={shell} className="school-shell" data-theme={theme} data-persona={actor.persona} data-reference-kinder={guardian&&pathname===`${root}/children`?"true":undefined} data-reference-root={guardian&&([`${root}/home`,`${root}/children`,`${root}/calendar`,`${root}/more`,`${root}/more/reports`,`${root}/more/finance-reports`,`${root}/more/invoices`].includes(pathname)||(active==="children"&&!chatViewport)||onProfile||onNotifications||onPreferences||(pathname===`${root}/messages`&&!threadScreen))?"true":undefined} data-reference-start={guardian&&pathname===`${root}/home`?"true":undefined} data-reference-inbox={guardian&&pathname===`${root}/messages`&&!threadScreen?"true":undefined} data-contextual-back={compactBack ? "true" : undefined} data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>
+    <div ref={shell} className="school-shell" data-screen-mode={screenMode} data-theme={theme} data-persona={actor.persona} data-reference-kinder={guardian&&pathname===`${root}/children`?"true":undefined} data-reference-root={guardian&&([`${root}/home`,`${root}/children`,`${root}/calendar`,`${root}/more`,`${root}/more/reports`,`${root}/more/finance-reports`,`${root}/more/invoices`].includes(pathname)||(active==="children"&&!chatViewport)||onProfile||onNotifications||onPreferences||(pathname===`${root}/messages`&&!threadScreen))?"true":undefined} data-reference-start={guardian&&pathname===`${root}/home`?"true":undefined} data-reference-inbox={guardian&&pathname===`${root}/messages`&&!threadScreen?"true":undefined} data-contextual-back={compactBack ? "true" : undefined} data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>
       <a className="skip-link" href="#school-content">{text.skip}</a>
       {changingTo && <div className="workspace-switch-overlay" role="status">
         <p>{locale === "ar" ? `جارٍ الانتقال من واجهة ${roleName(actor.persona)} إلى واجهة ${roleName(changingTo)}…` : `Wechsel von ${roleName(actor.persona)} zu ${roleName(changingTo)} …`}</p>
@@ -345,8 +381,9 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
         </div>
       </div>}
       {header}
+      {rolePicker}
       <div className="school-body">
-        <nav className="school-nav" aria-label={text.navigation} data-columns={visibleDestinations.length} inert={!!changingTo}>
+        {showTabs && <nav className="school-nav" aria-label={text.navigation} data-columns={visibleDestinations.length} inert={!!changingTo}>
           {visibleDestinations.map((tab) => (
             <SchoolLink key={tab} href={tabs.current.get(tab) ?? `${root}/${tab}`} scroll={false}
               aria-current={(!onProfile||guardian)&&active === tab ? "page" : undefined}
@@ -364,12 +401,13 @@ function ScopedShell({ actor, locale, children, theme = "system", selectedScope,
               {secondary.map(({ href, label }) => <SchoolLink key={href} href={href} scroll={false}>{label}</SchoolLink>)}
             </div>
           )}
-        </nav>
+        </nav>}
         <span id="chat-nav-unread" className="chat-nav-screenreader">{unreadMessages>0?(locale==="ar"?`${unreadMessages} رسائل غير مقروءة`:`${unreadMessages} ungelesene Nachrichten`):""}</span>
         <main id="school-content" ref={main} className="school-content" tabIndex={-1} inert={!!changingTo}>
           {canPullRefresh && <PullRefreshIndicator locale={locale} offset={refreshOffset} refreshing={refreshing}/>}
           {switchError && <p role="alert">{locale === "ar" ? "تعذر تغيير الواجهة. حاول مرة أخرى." : "Die Ansicht konnte nicht gewechselt werden. Bitte erneut versuchen."}</p>}
           {showBack && (onProfile||onPreferences||guardian&&onNotifications||invoiceBack?<div className={compactBack?"shell-context-back":undefined}>{(onProfile||onPreferences||guardian&&onNotifications)?profileBack:invoiceBack}</div>:<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} className={compactBack ? "shell-context-back" : undefined} />)}
+          {scopePicker && <div className="shell-scope-row">{scopePicker}</div>}
           {selectedScope && <p className="scope-label"><bdi>{selectedScope.label}</bdi>{selectedScope.detail && <> · <bdi>{selectedScope.detail}</bdi></>}</p>}
           {preserveDraftLanguage&&<div className="draft-language-action"><AppSettingsSheet locale={locale} languageOnly/></div>}
           <ChatThreadCountsContext.Provider value={threadCounts}><SchoolRefreshRevision.Provider value={refreshRevision}>{children}</SchoolRefreshRevision.Provider></ChatThreadCountsContext.Provider>
