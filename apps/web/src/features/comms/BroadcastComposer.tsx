@@ -1,5 +1,8 @@
 "use client";
 
+import { NativeOverlay } from "@/ui/NativeOverlays";
+import { ActiveTask } from "@/ui/ScreenMode";
+import { NativeActionGroup,NativeButton,NativeMultiline,NativeScopeSelect } from "@/ui/NativeControls";
 import {useEffect,useState,type FormEvent} from "react";
 import Link from "next/link";
 import {
@@ -38,8 +41,8 @@ type ComposeDraft={kind?:BroadcastKind;classId:string;language:Locale;content:Re
 
 export function BroadcastHub({locale,contact=false}:{locale:Locale;contact?:boolean}){
   const labels=copy[locale],{persona}=useAccountScope();
-  const [mode,setMode]=useState<"compose"|"history">("compose");
-  const [refresh,setRefresh]=useState(0);
+  const [mode,setMode]=useState<"compose"|"history">(contact?"compose":"history");
+  const [refresh,setRefresh]=useState(0),[confirmExit,setConfirmExit]=useState(false);
   const [draft,setDraft]=useState<ComposeDraft>(()=>({classId:"",language:locale,content:emptyCopy()}));
   const options=useTimetableRead(persona==="guardian"?null:"/broadcasts/options",broadcastOptions,refresh);
   const sent=useAcademicPage(mode==="history"&&persona!=="guardian"?"/broadcasts?limit=25":null,sentList,refresh);
@@ -51,8 +54,23 @@ export function BroadcastHub({locale,contact=false}:{locale:Locale;contact?:bool
     window.addEventListener("focus",wake);window.addEventListener("online",wake);
     return ()=>{window.removeEventListener("focus",wake);window.removeEventListener("online",wake);};
   },[]);
+  const dirty=!!draft.kind||!!draft.classId||Object.values(draft.content).some(value=>!!(value.title||value.body));
+  useEffect(()=>{
+    if(!dirty)return;
+    const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};
+    window.addEventListener("beforeunload",warn);
+    return ()=>window.removeEventListener("beforeunload",warn);
+  },[dirty]);
+  const exitLabel=locale==="ar"?"تجاهل المسودة؟":"Entwurf verwerfen?";
   return <section className="auth-card auth-form comms-broadcast-screen">
-    <header className="comms-section-heading">{contact&&<Link className="plain-button" href={`/${locale}/school/messages`}>{locale==="ar"?"العودة إلى التواصل":"Zurück zu Kontakt"}</Link>}<h1>{labels.title}</h1><button type="button" className="comms-icon-button" aria-label={labels.reload} onClick={()=>setRefresh((n)=>n+1)}><Icon name="retry"/></button></header>
+    {mode==="compose"&&allowed&&<ActiveTask/>}
+    <header className="comms-section-heading">{contact&&<Link className="plain-button" href={`/${locale}/school/messages`} onClick={event=>{if(dirty){event.preventDefault();setConfirmExit(true);}}}>{locale==="ar"?"العودة إلى التواصل":"Zurück zu Kontakt"}</Link>}<h1>{labels.title}</h1><button type="button" className="comms-icon-button" aria-label={labels.reload} onClick={()=>setRefresh((n)=>n+1)}><Icon name="retry"/></button></header>
+      <NativeOverlay open={confirmExit} onDismiss={()=>setConfirmExit(false)} className="scope-sheet auth-form" aria-label={exitLabel}>
+        <h2>{exitLabel}</h2><NativeActionGroup>
+          <NativeButton onClick={()=>setConfirmExit(false)}>{locale==="ar"?"إكمال التعديل":"Weiter bearbeiten"}</NativeButton>
+          <Link className="plain-button native-button" data-variant="destructive" href={`/${locale}/school/messages`}>{locale==="ar"?"تجاهل المسودة":"Entwurf verwerfen"}</Link>
+        </NativeActionGroup>
+      </NativeOverlay>
       <div className="comms-broadcast-navigation comms-segments">
         {allowed&&<>
           <button type="button" aria-label={labels.compose} aria-pressed={mode==="compose"} onClick={()=>setMode("compose")}>{locale==="ar"?"جديد":"Neu"}</button>
@@ -147,30 +165,30 @@ function BroadcastComposer({locale,options,published,savedDraft,saveDraft}:{loca
       {!total&&<p role="status">{labels.noRecipients}</p>}
       {locales.map((language)=><BroadcastText key={language} locale={language} heading={`${labels[language]} · ${formatter.format(review.counts[language])}`}
         {...review.copy[language]}/>)}
-      <div className="header-actions">
-        <button type="button" className="primary-button" disabled={busy||!total} onClick={()=>void confirm()}>{busy?labels.publishing:labels.confirm}</button>
-        <button type="button" className="plain-button" disabled={busy} onClick={()=>{setReview(undefined);setError("");}}>{labels.edit}</button>
-      </div>
+      <NativeActionGroup>
+        <NativeButton type="button" variant="primary" busy={busy} busyLabel={labels.publishing} disabled={!total} onClick={()=>void confirm()}>{labels.confirm}</NativeButton>
+        <NativeButton type="button" disabled={busy} onClick={()=>{setReview(undefined);setError("");}}>{labels.edit}</NativeButton>
+      </NativeActionGroup>
     </section>:<form className="auth-form" onSubmit={(event)=>void preview(event)}>
-      <label>{labels.audience}<select aria-label={labels.audience} value={chosen??""} disabled={busy} onChange={(event)=>{setKind(event.target.value?event.target.value as BroadcastKind:undefined);setClassId("");}}>
+      <label>{labels.audience}<NativeScopeSelect aria-label={labels.audience} value={chosen??""} disabled={busy} onChange={(event)=>{setKind(event.target.value?event.target.value as BroadcastKind:undefined);setClassId("");}}>
         <option value="">{locale==="ar"?"اختر المستلمين":"Empfänger auswählen"}</option>
         {available.map((id)=><option key={id} value={id}>{labels[id]}</option>)}
-      </select></label>
-      {chosen==="class_guardians"&&<label>{labels.class}<select aria-label={labels.class} value={classRef??""} disabled={busy} onChange={(event)=>setClassId(event.target.value)}>
+      </NativeScopeSelect></label>
+      {chosen==="class_guardians"&&<label>{labels.class}<NativeScopeSelect aria-label={labels.class} value={classRef??""} disabled={busy} onChange={(event)=>setClassId(event.target.value)}>
         <option value="">{locale==="ar"?"اختر الفصل":"Klasse auswählen"}</option>
         {options.classes.map((item)=><option key={item.id} value={item.id}>{item.code} · {locale==="ar"?item.nameAr:item.nameDe}</option>)}
-      </select></label>}
-      <label>{locale==="ar"?"اللغة":"Sprache"}<select value={translated?"translated":"same"} disabled={busy} onChange={e=>{saveDraft(old=>({...old,translated:e.target.value==="translated",language:locale}));}}>
-        <option value="same">{locale==="ar"?"نفس المحتوى للجميع":"Gleicher Inhalt für alle"}</option><option value="translated">{locale==="ar"?"إدخال ترجمة إضافية":"Eigene Übersetzung hinzufügen"}</option></select></label>
+      </NativeScopeSelect></label>}
+      <label>{locale==="ar"?"اللغة":"Sprache"}<NativeScopeSelect value={translated?"translated":"same"} disabled={busy} onChange={e=>{saveDraft(old=>({...old,translated:e.target.value==="translated",language:locale}));}}>
+        <option value="same">{locale==="ar"?"نفس المحتوى للجميع":"Gleicher Inhalt für alle"}</option><option value="translated">{locale==="ar"?"إدخال ترجمة إضافية":"Eigene Übersetzung hinzufügen"}</option></NativeScopeSelect></label>
       {translated&&<div className="comms-segments" role="group" aria-label={locale==="ar"?"لغة الإعلان":"Sprache der Mitteilung"}>{locales.map(l=><button type="button" key={l} aria-pressed={language===l} disabled={busy} onClick={()=>setLanguage(l)}>{labels[l]}{content[l].title.trim()&&content[l].body.trim()?" ✓":""}</button>)}</div>}
       {[translated?language:locale].map((language)=><fieldset className="auth-form" key={language} disabled={busy}>
         <legend>{labels[language]}</legend>
         <label>{labels.subject}<input dir={language==="ar"?"rtl":"ltr"} value={content[language].title} placeholder={locale==="ar"?"عنوان اختياري":"Optionaler Titel"} maxLength={180}
           onChange={(event)=>change(language,"title",event.target.value)}/></label>
-        <label>{labels.body}<textarea dir={language==="ar"?"rtl":"ltr"} value={content[language].body} required maxLength={4000} rows={4}
+        <label>{labels.body}<NativeMultiline dir={language==="ar"?"rtl":"ltr"} value={content[language].body} required maxLength={4000} rows={4}
           onChange={(event)=>change(language,"body",event.target.value)}/></label>
       </fieldset>)}
-      <button type="submit" className="primary-button" disabled={busy||!draft.success}>{busy?labels.preparing:labels.preview}</button>
+      <NativeActionGroup><NativeButton type="submit" variant="primary" disabled={!draft.success} busy={busy} busyLabel={labels.preparing}>{labels.preview}</NativeButton></NativeActionGroup>
     </form>}
   </div>;
 }

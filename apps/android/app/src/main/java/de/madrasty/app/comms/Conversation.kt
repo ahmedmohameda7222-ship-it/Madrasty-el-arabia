@@ -625,7 +625,7 @@ internal fun ChatMessageItem(
     )
     }
     }
-    if(hasContent&&showReport)ReportChatMessage(model,threadId,message.getString("id"))
+    if(hasContent&&showReport)ReportChatMessage(model,threadId,message.getString("id"),initiallyOpen=true)
     if(hasContent||message.getString("source")=="system")ChatReactions(model,threadId,message,deny,replaceReactions,showPicker=showReactions)
     }
     }

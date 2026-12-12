@@ -1,6 +1,7 @@
 package de.madrasty.app.comms
 
 import androidx.compose.foundation.layout.BoxWithConstraints
+import de.madrasty.app.ui.ActiveTask
 import de.madrasty.app.ui.PolishDateField
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
@@ -341,6 +342,7 @@ private fun PublicationEditor(
     model:IdentityViewModel,section:PublicationSection,calendar:PublishingCalendar,language:String,record:JSONObject?,
     registerExit:((() -> Unit)?)->Unit,dismiss:(Boolean)->Unit,
 ){
+    ActiveTask()
     val scope=rememberCoroutineScope()
     val options=calendar.classes.filter{it.canWrite}
     val existingClass=record?.optJSONObject("audience")?.string("classId")

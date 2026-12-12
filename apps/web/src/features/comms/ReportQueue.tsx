@@ -1,5 +1,8 @@
 "use client";
 
+import { ActiveTask } from "@/ui/ScreenMode";
+import { NativeOverlay } from "@/ui/NativeOverlays";
+import { NativeActionGroup,NativeButton,NativeMultiline,NativeSurface } from "@/ui/NativeControls";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {messageReportEntry,messageReportReceipt,type Locale,type MessageReport} from "@madrasty/contracts";
 import {ApiResponseError,requestApi} from "@/api/client";
@@ -55,7 +58,7 @@ export function ReportMessage({locale,thread,message}:{locale:Locale;thread:stri
   if(sent)return <small role="status">{text.sent}</small>;
   if(!open)return <button type="button" className="plain-button" onClick={()=>setOpen(true)}>{text.report}</button>;
   return <form ref={reportForm} className="auth-form comms-report-form" onSubmit={(event)=>void submit(event)}>
-    <label>{text.reason}<textarea value={reason} rows={2} maxLength={500} disabled={busy}
+    <label>{text.reason}<NativeMultiline value={reason} rows={2} maxLength={500} disabled={busy}
       onChange={(event)=>{setReason(event.target.value);setKey(undefined);}}/></label>
     <div className="header-actions">
       <button type="submit" className="primary-button" disabled={busy||!reason.trim()}>{text.submit}</button>
@@ -71,6 +74,9 @@ export function ReportQueue({locale}:{locale:Locale}){
   const [report,setReport]=useState<MessageReport>(),[cursor,setCursor]=useState<string>(),[reload,setReload]=useState(0);
   const [error,setError]=useState(""),[forbidden,setForbidden]=useState(false),[busy,setBusy]=useState(false);
   const [command,setCommand]=useState<{intent:string;key:string}>();
+  const [redaction,setRedaction]=useState<{id:string;revision:number}>();
+  const redactionTrigger=useRef<HTMLButtonElement>(null);
+  const confirmOpen=!!redaction&&redaction.id===report?.id&&redaction.revision===report?.revision;
   useEffect(()=>{
     const abort=new AbortController();
     if(selected){
@@ -100,7 +106,7 @@ export function ReportQueue({locale}:{locale:Locale}){
     finally{setBusy(false);}
   }
   async function review(state:"in_review"|"resolved"|"dismissed",redact=false){
-    if(!report||busy||redact&&!window.confirm(text.confirm))return;
+    if(!report||busy||redact&&!confirmOpen)return;
     const intent=`${report.id}/${report.revision}/${state}/${redact}`;
     const key=command?.intent===intent?command.key:crypto.randomUUID();
     setCommand({intent,key});setBusy(true);setError("");
@@ -109,7 +115,7 @@ export function ReportQueue({locale}:{locale:Locale}){
         method:"PATCH",headers:{...webHeaders(persona),"Idempotency-Key":key},
         body:JSON.stringify({state,revision:report.revision,action:redact?"redact":undefined}),
       });
-      setReport(result.data);setCommand(undefined);
+      setReport(result.data);setCommand(undefined);setRedaction(undefined);
     }catch(problem){
       setError(timetableError(locale,problem));
       if(problem instanceof ApiResponseError&&[401,403,404].includes(problem.status))setReport(undefined);
@@ -119,24 +125,34 @@ export function ReportQueue({locale}:{locale:Locale}){
   if(forbidden)return <AsyncSurface locale={locale} state={{kind:"forbidden"}}/>;
   return <section className="auth-card">
     <h1>{text.title}</h1>
-    {error&&<p role="alert">{error}</p>}
+    {error&&!confirmOpen&&<p role="alert">{error}</p>}
+    {confirmOpen&&<ActiveTask/>}
+    <NativeOverlay open={confirmOpen} onDismiss={()=>{if(!busy)setRedaction(undefined);}} trigger={redactionTrigger}
+      className="scope-sheet auth-form" aria-label={text.confirm}>
+      <h2>{text.confirm}</h2>
+      {error&&<p role="alert">{error}</p>}
+      <NativeActionGroup>
+        <NativeButton disabled={busy} onClick={()=>setRedaction(undefined)}>{text.cancel}</NativeButton>
+        <NativeButton variant="destructive" busy={busy} onClick={()=>void review("resolved",true)}>{text.redact}</NativeButton>
+      </NativeActionGroup>
+    </NativeOverlay>
     {selected?<div className="auth-form">
-      <button type="button" className="plain-button" disabled={busy} onClick={()=>{setSelected(undefined);setReport(undefined);setError("");}}>{text.back}</button>
+      <button type="button" className="plain-button" disabled={busy} onClick={()=>{setSelected(undefined);setReport(undefined);setRedaction(undefined);setError("");}}>{text.back}</button>
       {!report&&!error&&<AsyncSurface locale={locale} state={{kind:"initialLoading"}}/>}
-      {report&&<div className="auth-form">
+      {report&&<NativeSurface variant="content" className="auth-form">
         <p>{text[report.state]}</p>
         <p><strong>{text.reason}</strong></p><p dir="auto">{report.reason}</p>
         <p><bdi>{report.authorName??text.school}</bdi> · <bdi>{new Date(report.messageCreatedAt).toLocaleString(locale==="ar"?"ar":"de-DE")}</bdi></p>
         {report.messageBody&&<p dir="auto" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{report.messageBody}</p>}
         {report.attachments.map((item)=><PrivateChatMedia key={item.id} locale={locale} kind={item.kind} durationMs={item.durationMs}
           path={`/api/v1/message-reports/${report.id}/media/${item.id}`}/>)}
-        {(report.state==="pending"||report.state==="in_review")&&<div className="header-actions">
+        {(report.state==="pending"||report.state==="in_review")&&<NativeActionGroup>
           {report.state==="pending"&&<button type="button" className="plain-button" disabled={busy} onClick={()=>void review("in_review")}>{text.mark}</button>}
           <button type="button" className="plain-button" disabled={busy} onClick={()=>void review("resolved")}>{text.close}</button>
           <button type="button" className="plain-button" disabled={busy} onClick={()=>void review("dismissed")}>{text.dismiss}</button>
-          <button type="button" className="plain-button" disabled={busy} onClick={()=>void review("resolved",true)}>{text.redact}</button>
-        </div>}
-      </div>}
+          <button type="button" ref={redactionTrigger} className="plain-button native-button" data-variant="destructive" disabled={busy} onClick={()=>{setError("");setRedaction({id:report.id,revision:report.revision});}}>{text.redact}</button>
+        </NativeActionGroup>}
+      </NativeSurface>}
     </div>:rows?<div className="auth-form">
       {!rows.length&&<p>{text.none}</p>}
       <ul className="group-list">{rows.map((entry)=><li key={entry.id} className="timetable-day">
