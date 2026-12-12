@@ -273,7 +273,7 @@ private fun ActiveSheet(
             HorizontalDivider()
             Text(classLabel(room,language),style=MaterialTheme.typography.titleLarge)
             Text(isolate(day))
-            TextButton(onClick=reload) { Text(stringResource(R.string.attendance_refresh)) }
+            TextButton(enabled=!busy&&drafts.isEmpty(),onClick=reload) { Text(stringResource(R.string.attendance_refresh)) }
             val state=value.getString("state")
             val teaching=value.getBoolean("teachingDay")
             val canMark=value.getBoolean("canMark")

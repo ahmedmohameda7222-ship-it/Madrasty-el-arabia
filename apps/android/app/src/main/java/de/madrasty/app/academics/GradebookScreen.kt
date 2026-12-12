@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -45,6 +46,7 @@ import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.PolishDetailHeader
 import de.madrasty.app.ui.PolishGroup
+import de.madrasty.app.ui.PolishRow
 import de.madrasty.app.ui.isolate
 import java.math.BigDecimal
 import java.text.NumberFormat
@@ -131,11 +133,16 @@ private fun GradingInbox(model:IdentityViewModel,language:String,version:Int,ope
     }
     val filter=classId?.let{"&classId=$it"}.orEmpty()
     academicPages(model,"/academics/grading?limit=25$filter",version){items->
-        items.forEach{entry->
-            HorizontalDivider()
-            TextButton(onClick={open(entry.getString("homeworkId"))}){Text(isolate(entry.getString("title")))}
-            Text(isolate(entry.getString("classCode"))+" · "+isolate(entry.getString(if(language=="ar")"subjectNameAr" else "subjectNameDe")))
-            GradedCount(language,entry.getInt("graded"),entry.getInt("total"))
+        if(items.isNotEmpty())PolishGroup {
+            items.forEachIndexed { index, entry ->
+                if(index>0)HorizontalDivider(Modifier.padding(horizontal=16.dp))
+                PolishRow(
+                    title=isolate(entry.getString("title")),
+                    subtitle=isolate(entry.getString("classCode"))+" · "+isolate(entry.getString(if(language=="ar")"subjectNameAr" else "subjectNameDe")),
+                    trailing={GradedCount(language,entry.getInt("graded"),entry.getInt("total"))},
+                    onClick={open(entry.getString("homeworkId"))},
+                )
+            }
         }
     }
 }
@@ -188,28 +195,13 @@ private fun GradeRoster(
                     key(student){
                         val draft=drafts[student]
                         HorizontalDivider()
-                        if(model.session?.actor?.persona==Persona.Teacher) {
-                            TeacherGradeIdentity(
-                                name=row.getString("studentName"),
-                                number=row.getString("studentNumber"),
-                                scoreText=formatHomeworkMark(language,gradeNumber(row,"score")),
-                                raw=draft?.raw?:scoreDraft(row).raw,
-                                editable=row.getBoolean("canEdit"),
-                            ){choose(student,(draft?:scoreDraft(row)).copy(raw=it))}
-                        } else {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Column(Modifier.widthIn(max = 175.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(isolate(row.getString("studentName")), style = MaterialTheme.typography.titleMedium)
-                                Text(isolate(row.getString("studentNumber")), style = MaterialTheme.typography.bodySmall)
-                                Text(formatHomeworkMark(language,gradeNumber(row,"score")))
-                            }
-                            if (row.getBoolean("canEdit")) {
-                                ScoreField(R.string.homework_score, draft?.raw ?: scoreDraft(row).raw, Modifier.widthIn(max = 140.dp), studentNumber = row.getString("studentNumber")) {
-                                    choose(student, (draft ?: scoreDraft(row)).copy(raw = it))
-                                }
-                            }
-                        }
-                        }
+                        TeacherGradeIdentity(
+                            name=row.getString("studentName"),
+                            number=row.getString("studentNumber"),
+                            scoreText=formatHomeworkMark(language,gradeNumber(row,"score")),
+                            raw=draft?.raw?:scoreDraft(row).raw,
+                            editable=row.getBoolean("canEdit"),
+                        ){choose(student,(draft?:scoreDraft(row)).copy(raw=it))}
                         if(row.getBoolean("canEdit")){
                             if(draft?.visible==true)AcademicLongField(R.string.gradebook_reason,draft.reason,500){
                                 choose(student,draft.copy(reason=it))
@@ -268,7 +260,7 @@ internal fun TeacherGradeIdentity(name:String,number:String,scoreText:String,raw
             Text(isolate(name),Modifier.fillMaxWidth(),style=MaterialTheme.typography.titleMedium)
             Text(isolate(number),style=MaterialTheme.typography.bodySmall)
             Text(scoreText,style=MaterialTheme.typography.bodyMedium)
-            if(editable)ScoreField(R.string.homework_score,raw,Modifier.align(Alignment.End).widthIn(max=140.dp),studentNumber=number,changed=change)
+            if(editable)ScoreField(R.string.homework_score,raw,Modifier.align(Alignment.End).widthIn(max=140.dp).heightIn(min=48.dp),studentNumber=number,changed=change)
         }
     }
 }
@@ -302,7 +294,8 @@ private fun GradeIndividually(model:IdentityViewModel,path:String,row:JSONObject
             acknowledged=false
         }){Text(stringResource(R.string.gradebook_individual))}
         else{
-            ScoreField(R.string.homework_score, draft.score.raw, studentNumber = row.getString("studentNumber")) {editor=draft.copy(score=draft.score.copy(raw=it))}
+            de.madrasty.app.ui.ActiveTask()
+            ScoreField(R.string.homework_score, draft.score.raw, modifier=Modifier.heightIn(min=48.dp), studentNumber = row.getString("studentNumber")) {editor=draft.copy(score=draft.score.copy(raw=it))}
             AcademicLongField(R.string.homework_feedback,draft.raw,3000){editor=draft.copy(raw=it)}
             if(draft.score.visible)AcademicLongField(R.string.gradebook_reason,draft.score.reason,500){
                 editor=draft.copy(score=draft.score.copy(reason=it))

@@ -1,6 +1,6 @@
 "use client";
 
-import { NativeActionGroup, NativeButton } from "../../ui/NativeControls";
+import { NativeActionGroup, NativeButton, NativeSurface } from "../../ui/NativeControls";
 import Link from "next/link";
 import { useEffect,useState,type FormEvent } from "react";
 import {
@@ -125,13 +125,15 @@ function HomeworkDetails({locale,value,child,saved,refresh}:{
   const [edit,setEdit]=useState(false);
   const date=(day:string)=>child?new Intl.DateTimeFormat(locale==="ar"?"ar-EG":"de-DE",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"UTC"}).format(new Date(day+"T12:00:00Z")):day;
   return <>
-    <h2 dir="auto">{value.title}</h2>
-    <p><bdi>{locale==="ar"?value.subjectNameAr:value.subjectNameDe}</bdi> · {!child&&<><bdi>{value.classCode}</bdi> · </>}
-      <bdi>{locale==="ar"?value.classNameAr:value.classNameDe}</bdi> · <bdi>{date(value.yearStart)} – {date(value.yearEnd)}</bdi></p>
-    <p>{text.issue} · <bdi>{date(value.issuedOn)}</bdi></p>
-    <p>{text.due} · <bdi>{date(value.dueOn)}</bdi></p>
-    <h3>{text.instructions}</h3>
-    <p dir="auto" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{value.instructions}</p>
+    <NativeSurface variant="content">
+      <h2 dir="auto">{value.title}</h2>
+      <p><bdi>{locale==="ar"?value.subjectNameAr:value.subjectNameDe}</bdi> · {!child&&<><bdi>{value.classCode}</bdi> · </>}
+        <bdi>{locale==="ar"?value.classNameAr:value.classNameDe}</bdi> · <bdi>{date(value.yearStart)} – {date(value.yearEnd)}</bdi></p>
+      <p>{text.issue} · <bdi>{date(value.issuedOn)}</bdi></p>
+      <p>{text.due} · <bdi>{date(value.dueOn)}</bdi></p>
+      <h3>{text.instructions}</h3>
+      <p dir="auto" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{value.instructions}</p>
+    </NativeSurface>
     {value.lessonId&&<Link className="plain-button" href={`/${locale}/school/more/curriculum?lesson=${value.lessonId}${child?`&child=${child}`:""}`}>{text.openLesson}</Link>}
     {child?<>
       <HomeworkConversation locale={locale} homework={value.id}/>

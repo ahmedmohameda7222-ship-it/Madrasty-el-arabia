@@ -1063,3 +1063,5 @@ select.native-scope-select,
 .school-shell[data-platform="android"] .guardian-child-options .guardian-child-choice {min-block-size:56px}
 
 .native-multiline { min-block-size:88px; min-inline-size:0; resize:vertical; }
+
+.school-content .teacher-gradebook .teacher-gradebook-entry > label > input {min-block-size:48px; font-variant-numeric:tabular-nums;}

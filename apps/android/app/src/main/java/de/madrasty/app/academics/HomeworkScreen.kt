@@ -168,17 +168,13 @@ private fun HomeworkList(
                     }
                 }
             }
-        }else if(model.session?.actor?.persona != Persona.Admin && items.isNotEmpty()) PolishGroup {
+        }else if(items.isNotEmpty()) PolishGroup {
             items.forEachIndexed { index, item ->
                 if(index>0) HorizontalDivider(Modifier.padding(horizontal=16.dp))
                 PolishRow(title=isolate(item.getString("title")),
                     subtitle=isolate(item.getString(if(language=="ar")"subjectNameAr" else "subjectNameDe"))+" · "+isolate(item.getString("dueOn")),
                     onClick={work=item.getString("id");saved=false})
             }
-        } else items.forEach{item->
-            HorizontalDivider()
-            TextButton(onClick={work=item.getString("id");saved=false}){Text(isolate(item.getString("title")))}
-            Text(isolate(item.getString(if(language=="ar")"subjectNameAr" else "subjectNameDe"))+" · "+isolate(item.getString("dueOn")))
         }
     }
 }
@@ -188,15 +184,19 @@ private fun HomeworkDetails(
     model:IdentityViewModel,item:JSONObject,language:String,child:String?,openLesson:(String?,String)->Unit,openGrades:(String)->Unit,openThread:(String)->Unit,changed:()->Unit,
 ){
     var editing by remember{mutableStateOf(false)}
-    Text(isolate(item.getString("title")),style=MaterialTheme.typography.titleLarge)
-    val schoolClass=item.getString(if(language=="ar")"classNameAr" else "classNameDe")
-    val subject=item.getString(if(language=="ar")"subjectNameAr" else "subjectNameDe")
-    Text(listOf(subject,item.getString("classCode"),schoolClass,item.getString("yearStart")+" – "+item.getString("yearEnd"))
-        .joinToString(" · ",transform=::isolate))
-    Text(stringResource(R.string.homework_issued)+" · "+isolate(item.getString("issuedOn")))
-    Text(stringResource(R.string.homework_due)+" · "+isolate(item.getString("dueOn")))
-    Text(stringResource(R.string.homework_instructions),style=MaterialTheme.typography.titleMedium)
-    Text(isolate(item.getString("instructions")))
+    PolishGroup {
+        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Text(isolate(item.getString("title")),style=MaterialTheme.typography.titleLarge)
+            val schoolClass=item.getString(if(language=="ar")"classNameAr" else "classNameDe")
+            val subject=item.getString(if(language=="ar")"subjectNameAr" else "subjectNameDe")
+            Text(listOf(subject,item.getString("classCode"),schoolClass,item.getString("yearStart")+" – "+item.getString("yearEnd"))
+                .joinToString(" · ",transform=::isolate))
+            Text(stringResource(R.string.homework_issued)+" · "+isolate(item.getString("issuedOn")))
+            Text(stringResource(R.string.homework_due)+" · "+isolate(item.getString("dueOn")))
+            Text(stringResource(R.string.homework_instructions),style=MaterialTheme.typography.titleMedium)
+            Text(isolate(item.getString("instructions")))
+        }
+    }
     item.string("lessonId")?.let{lesson->
         TextButton(onClick={openLesson(child,lesson)}){Text(stringResource(R.string.homework_open_lesson))}
     }
