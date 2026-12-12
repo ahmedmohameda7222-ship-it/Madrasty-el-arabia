@@ -32,7 +32,7 @@ test('CI 04 shadow report cannot impersonate the callable full final decision',a
   assert.deepEqual(workflow.permissions,{contents:'read'});
   assert.ok(Object.hasOwn(workflow.on,'workflow_dispatch'));
   for(const name of ['core','web','android'])assert.match(workflow.jobs[name].if,/workflow_dispatch/);
-  assert.deepEqual(workflow.jobs['require-final'].needs,['core','web','android','audit','migration-rehearsal']);
+  assert.deepEqual(workflow.jobs['require-final'].needs,['core','web','android','audit','migration-rehearsal','domain-regression']);
   assert.match(JSON.stringify(workflow.jobs['require-final'].steps),/final-audit\.mjs require/);
   assert.match(JSON.stringify(workflow.jobs.audit.steps),/final-audit\.mjs report/);
 });
@@ -42,7 +42,7 @@ test('current frozen catalog is audited without claiming acceptance',async()=>{
   const audited=execFileSync(process.execPath,['qa/ci/final-audit.mjs','report'],{encoding:'utf8'});
   assert.match(audited,/2\/866 resolved/);
   assert.match(audited,/ready=false/);
-  const scoped=JSON.stringify(Object.fromEntries(['core','web','android','audit','migration-rehearsal'].map(id=>[id,{result:'success'}])));
+  const scoped=JSON.stringify(Object.fromEntries(['core','web','android','audit','migration-rehearsal','domain-regression'].map(id=>[id,{result:'success'}])));
   const full=spawnSync(process.execPath,['qa/ci/final-audit.mjs','require'],{env:{...process.env,QA_FINAL_JOB_RESULTS:scoped},encoding:'utf8'});
   assert.notEqual(full.status,0);
   assert.match(full.stderr,/final acceptance evidence remains open/);

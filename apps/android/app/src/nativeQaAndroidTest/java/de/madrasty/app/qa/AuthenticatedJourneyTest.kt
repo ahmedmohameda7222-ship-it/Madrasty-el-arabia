@@ -102,8 +102,8 @@ class AuthenticatedJourneyTest {
     // Compose root. Resolve the real focused window on every poll instead of
     // retaining a view captured before the dialog was opened.
     private fun awaitFocusedImeHidden(){
-        androidx.test.espresso.Espresso.closeSoftKeyboard()
         if(android.os.Build.VERSION.SDK_INT<30){
+            androidx.test.espresso.Espresso.closeSoftKeyboard()
             return
         }
         compose.waitUntil(15_000){
@@ -493,12 +493,20 @@ class AuthenticatedJourneyTest {
             val phone=compose.onNode(hasSetTextAction() and hasText("Handynummer",substring=false))
             phone.performScrollTo().performTextReplacement("+491700000043")
             captureProfile("guardian-de-light-edit")
-            compose.onNodeWithText("Speichern",substring=false).performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
+            awaitFocusedImeHidden()
+            compose.onNodeWithText("Speichern",substring=false).let{save->
+                if(!save.isDisplayed())save.performScrollTo()
+                save.assertIsDisplayed().assertIsEnabled().performClick()
+            }
             waitForText("Bearbeiten")
             assertEquals("+491700000043",runBlocking{JSONObject(model.schoolRequest("/account/profile")).getJSONObject("data").getJSONObject("guardian").getString("phone")})
             compose.onNodeWithText("Bearbeiten",substring=false).performScrollTo().performClick()
             phone.performScrollTo().performTextReplacement(original)
-            compose.onNodeWithText("Speichern",substring=false).performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
+            awaitFocusedImeHidden()
+            compose.onNodeWithText("Speichern",substring=false).let{save->
+                if(!save.isDisplayed())save.performScrollTo()
+                save.assertIsDisplayed().assertIsEnabled().performClick()
+            }
             waitForText("Bearbeiten")
             compose.onNodeWithText("Passwort ändern",substring=false).performScrollTo().performClick()
             waitForText("Aktuelles Passwort")

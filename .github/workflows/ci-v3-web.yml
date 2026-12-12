@@ -73,6 +73,7 @@ jobs:
       - name: Execute required V3 scenarios on the loopback app
         env:
           LANE: ${{ matrix.lane }}
+          QA_SCREENSHOTS_ONLY: '1'
         shell: bash
         run: |
           set -euo pipefail

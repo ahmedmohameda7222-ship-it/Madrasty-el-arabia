@@ -53,3 +53,12 @@ test('safe Web failure diagnostics keep only source coordinates, not fixture dat
   const raw='Failed https://127.0.0.1:4300/?token_hash=never-print-this\n    at /path/ui-native-v3-recovery.spec.ts:32:19\n  at /path/ui-native-v3-recovery.spec.ts:32:19\n unrelated file.secret.ts:8:12';
   assert.deepEqual(safeFailureSites(raw),['ui-native-v3-recovery.spec.ts:32:19']);
 });
+
+test('the existing isolated no-Dev-Tools-badge setting reaches the server before startup',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {parse}=await import('yaml');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8'));
+  const serverStep=workflow.jobs.browser.steps.find(step=>(step.run??'').includes('qa_browser_start_server'));
+  assert.equal(serverStep?.env?.QA_SCREENSHOTS_ONLY,'1');
+  assert.match(readFileSync('apps/web/next.config.ts','utf8'),/devIndicators: process\.env\.QA_SCREENSHOTS_ONLY === "1" \? false/);
+});

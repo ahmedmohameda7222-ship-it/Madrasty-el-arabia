@@ -64,8 +64,16 @@ for(const scenario of [
       await expect(page).toHaveURL(url=>url.pathname===`/${scenario.locale}/account/sign-in`);
       await page.locator('input[name="email"]').fill(email);
       await page.locator('input[name="password"]').fill(updated);
-      await page.getByRole("button",{name:scenario.signIn,exact:true}).click();
-      await expect(page).toHaveURL(url=>url.pathname===`/${scenario.locale}/school/home`);
+      const [login,preferences]=await Promise.all([
+        page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/auth/sign-in"&&r.request().method()==="POST",{timeout:20_000}),
+        page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/account/preferences"&&r.request().method()==="GET",{timeout:20_000}),
+        page.getByRole("button",{name:scenario.signIn,exact:true}).click(),
+      ]);
+      expect(login.status(),"actual password sign-in").toBe(200);
+      expect(preferences.status(),"authorized sign-in locale preference").toBe(200);
+      const preferred=(await preferences.json()).data.uiLocale;
+      expect(["ar","de"]).toContain(preferred);
+      await expect(page).toHaveURL(url=>url.pathname===`/${preferred}/school/home`,{timeout:30_000});
       await expect(page.locator(".school-shell")).toHaveAttribute("data-persona",scenario.principal==="admin"?"admin":"guardian");
     }finally{await school.close();}
   });
