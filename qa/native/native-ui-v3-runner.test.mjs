@@ -189,6 +189,9 @@ test("B00 workflow binds exact requests to fixtures, job outputs and persona mat
   check("native-cache-probe-01",existing,["native"]);
   check("native-admin-ime-01",existing,["native"]);
   check("web-compatibility-01",existing,["compatibility"]);
+  check("web-font-probe-01","web-font-fixture-01",["compatibility"]);
+  check("web-font-probe-01",existing);
+  check("web-compatibility-01","web-font-fixture-01");
   check("web-identity-baseline-01",identity,["identity"],[...repair,"identity-login"]);
   for(const suffix of ["01","02"]){
     check("web-identity-repair-"+suffix,identity,["identity"],repair);
@@ -274,4 +277,26 @@ test("live V3 notice-back binding selects the registered class and exact method"
   });
   assert.throws(()=>runnerModule.resolveV3NativeRun({QA_NATIVE_V3_CASE:key,QA_NATIVE_JOURNEY:nativeJourneys[0]},live,frozen));
   assert.throws(()=>runnerModule.resolveV3NativeRun({QA_NATIVE_V3_CASE:"UI-T04-06:unbound"},live,frozen));
+});
+
+
+// Keep exact browser characterization selection coupled to the real workflow,
+// including the original G4/G6 and 62-pupil requests. No broad grep fallback.
+test("B00 web font request selects only the exact fallback comparison title",t=>{
+  const workflow=readFileSync(".github/workflows/native-ui-v3-qa.yml","utf8");
+  const section=workflow.split("name: Exact G4/G6 browser characterization (not V3 acceptance)")[1];
+  assert.ok(section);
+  const expression=section.match(/title=\$\(node -p '([^']+)'\)/)?.[1];
+  assert.ok(expression,"actual workflow title selector");
+  const cwd=mkdtempSync(join(tmpdir(),"b00-web-font-title-"));
+  t.after(()=>rmSync(cwd,{recursive:true,force:true}));
+  mkdirSync(join(cwd,"docs/execution"),{recursive:true});
+  for(const [request_id,title] of [
+    ["B00-web-compatibility-01","B00 G4 G6 browser characterization"],
+    ["B00-web-roster-probe-01","B00 G5 large roster baseline characterization"],
+    ["B00-web-font-probe-01","B00 G4 web font fallback comparison"],
+  ]){
+    writeFileSync(join(cwd,"docs/execution/native-ui-v3-ci-request.json"),JSON.stringify({request_id}));
+    assert.equal(execFileSync(process.execPath,["-p",expression],{cwd,encoding:"utf8"}).trim(),title,request_id);
+  }
 });
