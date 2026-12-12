@@ -1396,6 +1396,12 @@ class AuthenticatedJourneyTest {
             val before=rows(root+"/messages?mediaOnly=true&limit=100").map{it.getString("id")}.toSet()
             compose.onNodeWithTag("chat-voice-action").performClick()
             elapsed()
+            clickIcon("Zurück")
+            assertFullscreen()
+            compose.onNodeWithText("Aufnahme läuft",substring=true).assertIsDisplayed()
+            androidx.test.espresso.Espresso.pressBack()
+            assertFullscreen()
+            compose.onNodeWithText("Aufnahme läuft",substring=true).assertIsDisplayed()
             captureProfile("guardian-de-dark-voice-recording")
             clickIcon("Pause")
             textNode("Audio abspielen").assertIsDisplayed()
@@ -1426,6 +1432,9 @@ class AuthenticatedJourneyTest {
             assertTrue(media.getInt("durationMs")>0)
             assertTrue(media.getInt("bytes")>44)
             captureProfile("guardian-de-dark-voice-delivered")
+            clickIcon("Zurück")
+            compose.waitUntil(15_000){navigation.value.page==WorkspacePage.Tabs}
+            assertEquals(SchoolTab.Messages,navigation.value.tab)
             signOut()
 
             signIn("teacher",Persona.Teacher)

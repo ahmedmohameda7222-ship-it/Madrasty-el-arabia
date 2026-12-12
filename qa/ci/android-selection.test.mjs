@@ -131,3 +131,21 @@ test('family capture replay selects only the failed 430dp Arabic ordinary job, n
   assert.match(jobs['family-complete'].if,/outputs.mode == 'family'/);
   assert.match(JSON.stringify(jobs['family-complete'].steps),/\$ORDINARY.*success/);
 });
+
+test('recording Back checkpoint uses only the existing authenticated media journey at 320 and 390',async()=>{
+  const {parse}=await import('yaml');
+  const {spawnSync}=await import('node:child_process');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8'));
+  const jobs=workflow.jobs;
+  const step=jobs.matrix.steps.find(step=>step.id==='select');
+  const row=androidMatrix('authenticated').include.filter(item=>item.journey==='nativeContactVoiceDeliveryAndRecipientPlayback');
+  assert.deepEqual(row.map(item=>item.width).sort(),[320,390]);
+  assert.match(step.env.MODE,/V3_ANDROID_RECORDING_BACK_PILOT/);
+  assert.match(step.run,/recording\).*nativeContactVoiceDeliveryAndRecipientPlayback.*length==2/);
+  assert.equal(spawnSync('bash',['-n','-c',step.run],{encoding:'utf8'}).status,0);
+  assert.match(jobs['ordinary-apks'].if,/outputs.mode != 'recording'/);
+  assert.match(jobs['private-media'].if,/outputs.mode != 'recording'/);
+  assert.match(jobs.complete.if,/outputs.mode != 'recording'/);
+  assert.match(jobs['recording-checkpoint'].if,/outputs.mode == 'recording'/);
+  assert.match(JSON.stringify(jobs['recording-checkpoint'].steps),/\$AUTHENTICATED.*success/);
+});
