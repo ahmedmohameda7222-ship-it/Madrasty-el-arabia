@@ -459,7 +459,11 @@ test('G1 actual authenticated Profile detail uses the existing Android edge and 
   assert.deepEqual(androidMatrix('profile-edge').include,[{width:390,journey:'nativeRoleProfileGuardianGerman',variant:'profile-edge'}]);
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_EDITOR_VARIANT,/matrix\.variant == 'profile-edge'/);
   const target=jobs['authenticated-emulator'].steps.find(step=>step.uses==='reactivecircus/android-emulator-runner@v2');
-  assert.match(target.with.script,/if .*profile-edge.*[\s\S]*navbar\.gestural[\s\S]*navigation_mode/);
+  // reactivecircus invokes each nonempty script line independently.
+  const overlay=target.with.script.split("\n").find(line=>line.includes('navbar.gestural'));
+  assert.match(overlay,/if .*profile-edge.*navbar\.gestural.*navigation_mode.*; fi$/);
+  const scope=jobs.matrix.steps.find(step=>step.id==='select').run;
+  assert.match(scope,/edge-and-detail-compact\).*width==320.*length==2/);
 });
 
 test('the native Calendar publication guard uses its own held draft variant without replaying the completed dirty flow',async()=>{
