@@ -34,3 +34,24 @@ test("another class News path, changed key/body and duplicate creation fail clos
   await assert.rejects(gate.beforeForward(post),/Duplicate/);
   assert.throws(()=>gate.verify(),/Incomplete/);
 });
+
+test("schoolwide host withholds true committed result until the app observes pending",async()=>{
+  const trace=[];
+  const gate=createNewsRetryGate({
+    readTarget:async()=>id,
+    verifyDraft:async value=>{assert.equal(value,id);trace.push("draft");},
+    verifyPublished:async value=>{assert.equal(value,id);trace.push("authoritative");},
+    holdConfirmed:true,
+    barrier:async(ready,release)=>trace.push(ready+":"+release),
+  });
+  await gate.beforeForward(post);gate.observeStatus({...post,status:201});
+  await gate.selectIdentity(ep.url);gate.observeIdentity({keySha256,bodySha256});
+  await assert.rejects(gate.beforeForward(ep),/before forwarding/);
+  await gate.selectIdentity(ep.url);gate.observeIdentity({keySha256,bodySha256});
+  await gate.beforeForward(ep);gate.observeStatus({...ep,status:200});
+  await gate.beforeDelivery({...ep,status:200});
+  assert.deepEqual(trace,["draft","held:reject","draft","retry-held:submit","authoritative","committed-held:deliver"]);
+  assert.throws(()=>gate.verify(),/Incomplete/);
+  gate.observeDelivery({...ep,status:200},"forwarded");
+  gate.verify();
+});

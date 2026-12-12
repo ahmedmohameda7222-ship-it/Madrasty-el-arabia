@@ -4,9 +4,10 @@ import {boundedJson} from "./payment-retry-authority.mjs";
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const path=/^\/api\/v1\/news\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/;
 export const newsTitle="Synthetische Klassenmitteilung zur Wiederholung";
+export const schoolwideNewsTitle="Synthetische Schulmitteilung zur Wiederholung";
 export const newsBody="Ein isolierter Android-Test für die Veröffentlichung eines Entwurfs.";
 
-export function createNewsRetryGate({readTarget,verifyDraft,verifyPublished,barrier}){
+export function createNewsRetryGate({readTarget,verifyDraft,verifyPublished,barrier,holdConfirmed=false}){
   let selected,identity,rejected=false,confirmed=false,delivered=false,invalid=false,creates=0;
   let attempts=0;
   const statuses=[];
@@ -58,6 +59,7 @@ export function createNewsRetryGate({readTarget,verifyDraft,verifyPublished,barr
       if(method!=="PATCH"||!selected||path.exec(url)?.[1]!==selected||status!==200)return;
       assert.ok(rejected&&attempts===2&&!confirmed);
       await verifyPublished(selected);
+      if(holdConfirmed)await barrier("committed-held","deliver",performance.now()+8000);
       confirmed=true;
     },
     observeDelivery({method,url,status},state){
@@ -70,14 +72,17 @@ export function createNewsRetryGate({readTarget,verifyDraft,verifyPublished,barr
   };
 }
 
-export async function independentNewsAuthority({ca,run,password,publishableKey,classId}){
+export async function independentNewsAuthority({ca,run,password,publishableKey,classId,scope="class"}){
+  assert.ok(scope==="class"||scope==="school");
+  const persona=scope==="school"?"admin":"teacher";
+  const expectedTitle=scope==="school"?schoolwideNewsTitle:newsTitle;
   assert.ok(/^qa-[a-f0-9]{32}$/.test(run??"")&&typeof password==="string"&&password.length>0&&
-    typeof publishableKey==="string"&&publishableKey.startsWith("sb_publishable_")&&uuid.test(classId??""),
+    typeof publishableKey==="string"&&publishableKey.startsWith("sb_publishable_")&&(scope==="class"?uuid.test(classId??""):classId===undefined),
     "Expected verified disposable Native QA News fixture");
   const token=await boundedJson("https://127.0.0.1:55425/auth/v1/token?grant_type=password",{
-    ca,method:"POST",headers:{apikey:publishableKey},body:{email:run+".teacher@madrasty.invalid",password},limit:12000});
+    ca,method:"POST",headers:{apikey:publishableKey},body:{email:run+"."+persona+"@madrasty.invalid",password},limit:12000});
   assert.ok(typeof token?.access_token==="string"&&token.access_token.length>0);
-  const headers={authorization:"Bearer "+token.access_token,"x-school-persona":"teacher"};
+  const headers={authorization:"Bearer "+token.access_token,"x-school-persona":persona};
   const read=async(route,limit)=> (await boundedJson("https://127.0.0.1:4301/api/v1"+route,{ca,headers,limit})).data;
   await read("/auth/session",12000);
   const checkedRead=async(label,route)=>{
@@ -91,17 +96,17 @@ export async function independentNewsAuthority({ca,run,password,publishableKey,c
       throw error;
     }
   };
-  const rows=async(view)=>await checkedRead(view,"/news?limit=60&view="+view+"&classId="+classId);
-  const matches=row=>row?.copy?.de?.title===newsTitle;
+  const rows=async(view)=>await checkedRead(view,"/news?limit=60&view="+view+(scope==="class"?"&classId="+classId:""));
+  const matches=row=>row?.copy?.de?.title===expectedTitle;
   let revision;
   async function check(id,state){
     assert.ok(uuid.test(id??""));
     const [item,managed,feed]=await Promise.all([checkedRead("detail","/news/"+id),rows("managed"),rows("feed")]);
-    assert.ok(item?.id===id&&item.state===state&&item.sourceLocale==="de"&&item.audience?.kind==="class"&&
-      item.audience?.classId===classId&&matches(item)&&item.copy.de.body===newsBody&&Number.isSafeInteger(item.revision),
-      "Unexpected authoritative Teacher class News detail");
+    assert.ok(item?.id===id&&item.state===state&&item.sourceLocale==="de"&&item.audience?.kind===scope&&
+      (scope==="class"?item.audience?.classId===classId:!Object.hasOwn(item.audience,"classId"))&&matches(item)&&item.copy.de.body===newsBody&&Number.isSafeInteger(item.revision),
+      "Unexpected authoritative scoped Native News detail");
     const managedMatches=managed.filter(matches),feedMatches=feed.filter(matches);
-    assert.ok(managedMatches.length===1&&managedMatches[0].id===id,"Expected one managed class News record");
+    assert.ok(managedMatches.length===1&&managedMatches[0].id===id,"Expected one scoped managed News record");
     if(state==="draft"){
       assert.equal(feedMatches.length,0,"Draft was published prematurely");
       assert.ok(item.publishedAt===null);
@@ -109,7 +114,7 @@ export async function independentNewsAuthority({ca,run,password,publishableKey,c
       assert.equal(item.revision,revision,"Rejected attempt changed the confirmed News revision");
     }else{
       assert.ok(revision!==undefined&&item.revision===revision+1&&typeof item.publishedAt==="string"&&
-        feedMatches.length===1&&feedMatches[0].id===id,"Explicit retry did not publish exactly one class News revision");
+        feedMatches.length===1&&feedMatches[0].id===id,"Explicit retry did not publish exactly one scoped News revision");
     }
   }
   const verify=async(id,state)=>{

@@ -84,6 +84,7 @@ on:
       - 'qa/web/ui-payer-dirty-exit.spec.ts'
       - 'qa/web/ui-invoice-correction-dirty-exit.spec.ts'
       - 'qa/web/ui-roster-transfer-dirty-exit.spec.ts'
+      - 'qa/web/ui-roster-withdrawal-dirty-exit.spec.ts'
       - 'qa/web/ui-class-rollover-dirty-exit.spec.ts'
       - 'qa/web/ui-staff-cancel-geometry.spec.ts'
       - 'qa/web/ui-staff-search-clear.spec.ts'
@@ -146,6 +147,7 @@ jobs:
           if [[ -z "$MODE" ]]; then
             case "$PUSH_MARKER" in
               V3_WEB_MATRIX_ROUTING_RECOVERY) MODE=mapped-web-routing-recovery ;;
+              V3_CASE_WITHDRAWAL_AND_CONFIRMED_SCOPE_WRITES) MODE=roster-withdrawal-dirty ;;
               V3_WEB_GRADEBOOK_NUMERIC_PROFILES_AND_NATIVE_G5_RECOVERY) MODE=mapped-gradebook-numeric-web ;;
               V3_CASE_VOICE_AND_CONVERSATION_EDGE) MODE=mapped-conversation-menu-edge ;;
               V3_CASE_SIGNED_REPORT_AND_IMPORT_RECEIPT_RETRY) MODE=mapped-final-import-receipt ;;
@@ -477,6 +479,7 @@ jobs:
             invoice-correction-dirty-pilot) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="invoice-correction-dirty-exit-android")]} | select(.include|length==1)') ;;
             invoice-correction-dirty-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("invoice-correction-dirty-exit-"))]} | select(.include|length==3)') ;;
             roster-transfer-dirty-pilot) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="roster-transfer-dirty-exit-android")]} | select(.include|length==1)') ;;
+            roster-withdrawal-dirty) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^roster-withdrawal-dirty-exit-(ios|android|web)$"))]} | select(.include|length==3)') ;;
             roster-transfer-dirty-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("roster-transfer-dirty-exit-"))]} | select(.include|length==3)') ;;
             class-rollover-dirty-pilot) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="class-rollover-dirty-exit-android")]} | select(.include|length==1)') ;;
             class-rollover-dirty-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("class-rollover-dirty-exit-"))]} | select(.include|length==3)') ;;

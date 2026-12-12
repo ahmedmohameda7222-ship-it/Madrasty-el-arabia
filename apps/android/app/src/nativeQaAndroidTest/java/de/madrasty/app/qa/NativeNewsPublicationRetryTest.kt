@@ -32,13 +32,14 @@ class NativeNewsPublicationRetryTest {
     private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
     private val context get()=instrumentation.targetContext
 
-    private fun capture(stage:String){
+    private fun capture(stage:String,schoolWide:Boolean){
         compose.waitForIdle()
         instrumentation.waitForIdleSync()
         val bitmap=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
         val resolver=context.contentResolver
         val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
-            put(MediaStore.MediaColumns.DISPLAY_NAME,"teacher-de-news-publish-$stage.png")
+            val role=if(schoolWide)"admin" else "teacher"
+            put(MediaStore.MediaColumns.DISPLAY_NAME,"$role-de-news-publish-$stage.png")
             put(MediaStore.MediaColumns.MIME_TYPE,"image/png")
             put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/madrasty-account-qa")
             put(MediaStore.MediaColumns.IS_PENDING,1)
@@ -49,15 +50,20 @@ class NativeNewsPublicationRetryTest {
         }finally{bitmap.recycle()}
     }
 
-    @Test fun uiT0504_nativeTeacherClassNewsPublishRejectsAndRetriesOnce(){
+    @Test fun uiT0504_nativeTeacherClassNewsPublishRejectsAndRetriesOnce()=runPublish(schoolWide=false)
+    @Test fun uiT0504_nativeAdminSchoolwideNewsPublishRejectsAndRetriesOnce()=runPublish(schoolWide=true)
+
+    private fun runPublish(schoolWide:Boolean){
         val args=InstrumentationRegistry.getArguments()
         check(BuildConfig.API_ORIGIN=="https://127.0.0.1:4301"&&context.packageName=="de.madrasty.app.nativeqa")
-        check(args.getString("fixtureMode")=="private-file"&&args.getString("newsRetryGate")=="class-news-retry")
+        val mode=if(schoolWide)"schoolwide-news-retry" else "class-news-retry"
+        check(args.getString("fixtureMode")=="private-file"&&args.getString("newsRetryGate")==mode)
         val fixture=JSONObject(context.filesDir.resolve("native-qa-fixture.json").readText())
-        val email=fixture.getJSONObject("emails").getString("teacher")
-        check(email.matches(Regex("qa-[a-f0-9]{32}\\.teacher@madrasty\\.invalid")))
+        val role=if(schoolWide)"admin" else "teacher"
+        val email=fixture.getJSONObject("emails").getString(role)
+        check(email.matches(Regex("qa-[a-f0-9]{32}\\.$role@madrasty\\.invalid")))
         val classId=fixture.getJSONObject("attendance").getString("classId")
-        val title="Synthetische Klassenmitteilung zur Wiederholung"
+        val title=if(schoolWide)"Synthetische Schulmitteilung zur Wiederholung" else "Synthetische Klassenmitteilung zur Wiederholung"
         val body="Ein isolierter Android-Test für die Veröffentlichung eines Entwurfs."
         val nav=SchoolNavigation()
         val store=ViewModelStore()
@@ -99,11 +105,19 @@ class NativeNewsPublicationRetryTest {
             compose.waitUntil(45_000){!model.pending}
             assertNull(model.failure)
             val actor=requireNotNull(model.session).actor
-            assertEquals(Persona.Teacher,actor.persona)
-            val classes=(data("/school/publishing-options") as JSONObject).getJSONArray("classes")
+            assertEquals(if(schoolWide)Persona.Admin else Persona.Teacher,actor.persona)
+            val options=data("/school/publishing-options") as JSONObject
+            val option=if(schoolWide){
+                assertTrue(options.getBoolean("schoolWide"))
+                tap(control("Alle ansehen"))
+                compose.waitUntil(20_000){nav.page==WorkspacePage.Publication(PublicationSection.News)}
+                tap(control("Neuer Beitrag"))
+                control("Ganze Schule")
+            }else{
+            val classes=options.getJSONArray("classes")
             val target=(0 until classes.length()).map(classes::getJSONObject).single{it.getString("id")==classId}
             assertTrue(target.getBoolean("canWrite"))
-            val option=hasClickAction() and hasText(target.getString("code"),substring=true) and hasText(target.getString("nameDe"),substring=true)
+            val classOption=hasClickAction() and hasText(target.getString("code"),substring=true) and hasText(target.getString("nameDe"),substring=true)
             tap(control("Alle ansehen"))
             compose.waitUntil(20_000){nav.page==WorkspacePage.Updates}
             val manage=hasClickAction() and hasContentDescription("Veröffentlichen und verwalten",substring=false)
@@ -135,8 +149,10 @@ class NativeNewsPublicationRetryTest {
                     "popup="+popup+" germanLabel="+german+" matchingActions="+actions
                 }.getOrDefault("bounded-observation-unavailable")
                 android.util.Log.e("MadrastyNativeQA","Native News editor entry failed: phase=$menuPhase $diagnostic")
-                runCatching{capture("blocked-"+menuPhase)}
+                runCatching{capture("blocked-"+menuPhase,schoolWide)}
                 throw problem
+            }
+                classOption
             }
             tap(option)
             exact(option).assertIsSelected()
@@ -146,7 +162,12 @@ class NativeNewsPublicationRetryTest {
             visible(hasText(title,substring=true))
             tap(control("Speichern"))
             visible(releaseAction).assertIsEnabled()
-            val list="/news?limit=60&view=managed&classId=$classId"
+            val list="/news?limit=60&view=managed"+if(schoolWide)"" else "&classId=$classId"
+            fun assertAudience(record:JSONObject){
+                val audience=record.getJSONObject("audience")
+                assertEquals(if(schoolWide)"school" else "class",audience.getString("kind"))
+                if(schoolWide)assertFalse(audience.has("classId")) else assertEquals(classId,audience.getString("classId"))
+            }
             val records=data(list) as org.json.JSONArray
             val seeded=(0 until records.length()).map(records::getJSONObject).single{
                 it.optJSONObject("copy")?.optJSONObject("de")?.optString("title")==title
@@ -154,7 +175,7 @@ class NativeNewsPublicationRetryTest {
             val id=seeded.getString("id")
             val revision=seeded.getInt("revision")
             assertEquals("draft",seeded.getString("state"))
-            assertEquals(classId,seeded.getJSONObject("audience").getString("classId"))
+            assertAudience(seeded)
             // The first held desktop-host authority checks require the real
             // exact detail route. Read the legitimate draft here before
             // arming, so cold Next compilation is not part of a held write.
@@ -164,7 +185,7 @@ class NativeNewsPublicationRetryTest {
             assertEquals(id,before.getString("id"))
             assertEquals(revision,before.getInt("revision"))
             assertEquals("draft",before.getString("state"))
-            assertEquals(classId,before.getJSONObject("audience").getString("classId"))
+            assertAudience(before)
             assertEquals(title,before.getJSONObject("copy").getJSONObject("de").getString("title"))
             assertEquals(body,before.getJSONObject("copy").getJSONObject("de").getString("body"))
             marker("armed").writeText(id)
@@ -177,7 +198,7 @@ class NativeNewsPublicationRetryTest {
                         "active=$actionable pending=$pending rejected=$failed"
                     }.getOrDefault("bounded-observation-unavailable")
                     android.util.Log.e("MadrastyNativeQA","Native News phase=$stage $diagnostic")
-                    runCatching{capture("blocked-"+stage)}
+                    runCatching{capture("blocked-"+stage,schoolWide)}
                     throw problem
                 }
             }
@@ -193,7 +214,7 @@ class NativeNewsPublicationRetryTest {
             stateHeld()
             exact(named("Veröffentlichen")).performTouchInput{click()}
             stateHeld()
-            capture("held")
+            capture("held",schoolWide)
             stateHeld()
             mark("reject")
             visible(error)
@@ -205,11 +226,19 @@ class NativeNewsPublicationRetryTest {
             assertEquals("draft",persisted.getString("state"))
             assertEquals(revision,persisted.getInt("revision"))
             visible(error)
-            capture("rejected")
+            capture("rejected",schoolWide)
             tap(releaseAction)
             waitHeld("retry-held")
             stateHeld()
             mark("submit")
+            if(schoolWide){
+                // The independent host verifies committed provider state before
+                // releasing the app response. Do not query via its busy model.
+                waitHeld("committed-held")
+                stateHeld()
+                capture("committed-held",schoolWide)
+                mark("deliver")
+            }
             visible(success)
             visible(named("Veröffentlicht"))
             compose.onAllNodes(error).assertCountEquals(0)
@@ -217,8 +246,11 @@ class NativeNewsPublicationRetryTest {
             assertEquals("published",published.getString("state"))
             assertEquals(revision+1,published.getInt("revision"))
             assertEquals(id,published.getString("id"))
+            assertAudience(published)
+            assertEquals(title,published.getJSONObject("copy").getJSONObject("de").getString("title"))
+            assertEquals(body,published.getJSONObject("copy").getJSONObject("de").getString("body"))
             visible(success)
-            capture("confirmed")
+            capture("confirmed",schoolWide)
             mark("finished")
         }finally{
             if(model.session!=null){

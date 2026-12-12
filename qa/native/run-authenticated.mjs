@@ -143,14 +143,17 @@ const homeworkGate=homeworkCreate?createHomeworkCreateRetryGate({
   },
 }):undefined;
 const classNewsRetry=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.nativeClassNewsRetry;
-const newsStages=["armed","held","reject","retry-held","submit","finished"];
+const schoolwideNewsRetry=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.nativeSchoolwideNewsRetry;
+const newsMode=schoolwideNewsRetry?"schoolwide-news-retry":"class-news-retry";
+const newsStages=["armed","held","reject","retry-held","submit","finished",...(schoolwideNewsRetry?["committed-held","deliver"]:[])];
 const newsFile=stage=>{
   assert.ok(newsStages.includes(stage));
   return "files/native-qa-news-retry-"+stage;
 };
 const hasNewsMark=stage=>qaShell("test -f "+newsFile(stage)).then(()=>true,()=>false);
 let newsAuthority;
-const newsGate=classNewsRetry?createNewsRetryGate({
+const newsGate=(classNewsRetry||schoolwideNewsRetry)?createNewsRetryGate({
+  holdConfirmed:schoolwideNewsRetry,
   readTarget:async()=>command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat",newsFile("armed")]),
   verifyDraft:id=>newsAuthority.verifyDraft(id),
   verifyPublished:id=>newsAuthority.verifyPublished(id),
@@ -685,18 +688,25 @@ const observeStaffProvision=staffCreationCancel?({method,url})=>{
   if(method==="POST"&&url==="/api/v1/staff/provision")staffProvisionRequests++;
 }:undefined;
 const customInvoiceReviewEdit=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.customInvoiceReviewEdit;
-let customInvoicePreviews=0,customInvoiceBatchAttempts=0,watchNativeInvoiceEdit=false;
-const customInvoiceStatuses=[];
-const observeCustomInvoiceEdit=customInvoiceReviewEdit?({method,url})=>{
-  if(!watchNativeInvoiceEdit||method!=="POST")return;
-  if(url==="/api/v1/finance/invoice-batches"){
+let customInvoicePreviews=0,customInvoiceBatchAttempts=0,watchNativeInvoiceEdit=false,customInvoiceArmedBeforeBatch=false;
+const customInvoiceStatuses=[],customInvoiceBatchStatuses=[];
+const observeCustomInvoiceEdit=customInvoiceReviewEdit?async({method,url})=>{
+  if(!watchNativeInvoiceEdit||!url.startsWith("/api/v1/finance/")||["GET","HEAD","OPTIONS"].includes(method))return;
+  if(method==="POST"&&url==="/api/v1/finance/invoice-previews"){customInvoicePreviews++;return;}
+  if(method==="POST"&&url==="/api/v1/finance/invoice-batches"){
     customInvoiceBatchAttempts++;
-    throw Error("Isolated custom invoice review must never issue a batch");
+    assert.equal(customInvoiceBatchAttempts,1,"Revised Native invoice can issue at most one batch");
+    assert.deepEqual(customInvoiceStatuses,[201,201],"Batch may follow only the original and revised actual previews");
+    await qaShell("test -f files/native-qa-invoice-revised-confirmation-armed");
+    customInvoiceArmedBeforeBatch=true;
+    return;
   }
-  if(url==="/api/v1/finance/invoice-previews")customInvoicePreviews++;
+  throw Error("Unexpected Finance mutation during isolated Native revised invoice");
 }:undefined;
 const observeCustomInvoiceStatus=customInvoiceReviewEdit?({method,url,status})=>{
-  if(watchNativeInvoiceEdit&&method==="POST"&&url==="/api/v1/finance/invoice-previews")customInvoiceStatuses.push(status);
+  if(!watchNativeInvoiceEdit||method!=="POST")return;
+  if(url==="/api/v1/finance/invoice-previews")customInvoiceStatuses.push(status);
+  if(url==="/api/v1/finance/invoice-batches")customInvoiceBatchStatuses.push(status);
 }:undefined;
 const homeworkDisclosure=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.homeworkDisclosure;
 const invoiceHistoryDisclosure=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.invoiceHistoryDisclosure;
@@ -759,7 +769,7 @@ const browserVoiceGate=browserDiscard?createPendingExitGate("voice",async()=>{
   throw Error("Browser did not acknowledge the isolated voice discard");
 },{discard:true}):undefined;
 const instrument=(selector)=>new Promise((resolve,reject)=>{
-  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),...(financeSummaryGate?["-e","financeSummaryRecoveryGate",financeSummaryMode]:[]),...(numericGate?["-e","financeNumericGate","numeric-cold"]:[]),...(attendanceNumericGate?["-e","attendanceNumericGate","attendance-numeric-read"]:[]),...(gradeSaveGate?["-e","gradeSaveRetryGate","grade-save-retry"]:[]),...(newsGate?["-e","newsRetryGate","class-news-retry"]:[]),...(homeworkGate?["-e","homeworkCreateRetryGate","homework-create-retry"]:[]),...(contactTextGate?["-e","contactTextRetryGate","contact-text-retry"]:[]),...(paymentRetryGate?["-e","paymentRetryGate","payment-retry"]:[]),...(publicationRetryGate?["-e","publicationRetryGate","publication-retry"]:[]),...(scopeVariant?["-e","scopeVariant",scopeVariant]:[]),...(inboxVariant?["-e","inboxVariant",inboxVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
+  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),...(financeSummaryGate?["-e","financeSummaryRecoveryGate",financeSummaryMode]:[]),...(numericGate?["-e","financeNumericGate","numeric-cold"]:[]),...(attendanceNumericGate?["-e","attendanceNumericGate","attendance-numeric-read"]:[]),...(gradeSaveGate?["-e","gradeSaveRetryGate","grade-save-retry"]:[]),...(newsGate?["-e","newsRetryGate",newsMode]:[]),...(homeworkGate?["-e","homeworkCreateRetryGate","homework-create-retry"]:[]),...(contactTextGate?["-e","contactTextRetryGate","contact-text-retry"]:[]),...(paymentRetryGate?["-e","paymentRetryGate","payment-retry"]:[]),...(publicationRetryGate?["-e","publicationRetryGate","publication-retry"]:[]),...(scopeVariant?["-e","scopeVariant",scopeVariant]:[]),...(inboxVariant?["-e","inboxVariant",inboxVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
   let output="",overflow=false;
   child.stdout.setEncoding("utf8");
   child.stdout.on("data",chunk=>{
@@ -1013,7 +1023,7 @@ try{
     if(newsGate){
       const seeded=JSON.parse(readFileSync(fixturePath,"utf8"));
       newsAuthority=await independentNewsAuthority({ca,run:checked.QA_RUN_ID,
-        password:checked.QA_SEED_PASSWORD,publishableKey:status.PUBLISHABLE_KEY,classId:seeded.attendance?.classId});
+        password:checked.QA_SEED_PASSWORD,publishableKey:status.PUBLISHABLE_KEY,classId:schoolwideNewsRetry?undefined:seeded.attendance?.classId,scope:schoolwideNewsRetry?"school":"class"});
     }
     if(gradeSaveGate){
       gradePupil=JSON.parse(readFileSync(fixturePath,"utf8")).ids?.ahmed;
@@ -1174,10 +1184,13 @@ try{
       monitorClassGate?.verifyCompleted();
       if(customInvoiceReviewEdit){
         assert.equal(width,390,"exact Native invoice review edit is A390");
-        assert.equal(customInvoiceBatchAttempts,0,"Custom invoice review dispatched batch");
         assert.equal(customInvoicePreviews,2,"Expected a fresh real preview after editing");
         assert.deepEqual(customInvoiceStatuses,[201,201],"Expected two actual successful previews");
-        console.log("Verified two actual custom invoice previews and zero batch requests during Native review edit.");
+        assert.equal(customInvoiceArmedBeforeBatch,true);
+        assert.equal(customInvoiceBatchAttempts,1);
+        assert.deepEqual(customInvoiceBatchStatuses,[201]);
+        await qaShell("test -f files/native-qa-invoice-revised-confirmation-verified");
+        console.log("Verified two real previews, no batch before explicit confirmation, and exactly one Native revised invoice batch with signed 4623 EUR-minor readback.");
       }
       if(calendarInline){
         const corpus=command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat","files/native-qa-calendar-inline-focus-witness"]);
@@ -1316,9 +1329,12 @@ try{
         console.log("Verified real Native Homework held/rejected/identical retry, one scoped create, no collateral and confirmed after delivery.");
       }
       if(newsGate){
-        assert.ok(await hasNewsMark("finished"),"Exact Native class News retry did not finish in the UI");
+        assert.ok(await hasNewsMark("finished"),"Exact Native scoped News retry did not finish in the UI");
         newsGate.verify();
-        console.log("Verified real class News: one draft, identical explicit retry, one confirmed publication and no duplicate row.");
+        if(schoolwideNewsRetry){
+          assert.ok(await hasNewsMark("committed-held")&&await hasNewsMark("deliver"));
+          console.log("Verified signed Admin schoolwide News through provider confirmation held before UI delivery.");
+        }else console.log("Verified real class News: one draft, identical explicit retry, one confirmed publication and no duplicate row.");
       }
       if(gradeSaveGate){
         assert.ok(await hasGradeMark("finished"),"Exact Native Gradebook retry did not finish in the UI");
@@ -1487,6 +1503,7 @@ try{
         [optionalNativeJourneys.nativeDirectoryDetailReselect]: ["guardian-de-directory-reselect-",["detail","root"]],
         [optionalNativeJourneys.nativeAttendanceDetailReselect]: ["teacher-de-attendance-history-reselect-",["detail","root"]],
         [optionalNativeJourneys.teacherAttendanceReselect]: ["teacher-de-attendance-clean-reselect-",["scrolled","reset"]],
+        [optionalNativeJourneys.nativeSchoolwideNewsRetry]: ["admin-de-news-publish-",["held","rejected","committed-held","confirmed"]],
         [optionalNativeJourneys.conversationVerticalHold]: ["guardian-de-timeline-pan-",["before","moved"]],
         [optionalNativeJourneys.conversationMenuEdge]: ["guardian-de-conversation-menu-edge-",["open","reply"]],
         [optionalNativeJourneys.familyWizardBackEdit]: ["admin-de-family-wizard-",["review-edited","returned"]],
@@ -1519,6 +1536,21 @@ try{
         command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
       }
       assert.ok(readdirSync("qa-artifacts/native-account").filter(name=>name.endsWith(".png")).length>=minimum,"Expected real screenshots for every selected visual journey");
+      if(customInvoiceReviewEdit&&!instrumentationFailure){
+        const screenshots=["first-ready","fresh-ready","issued","returned"].map(stage=>{
+          const path="qa-artifacts/native-account/finance-custom-review-edit-"+stage+".png";
+          const png=readFileSync(path);
+          assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")));
+          return {path,sha256:createHash("sha256").update(png).digest("hex")};
+        });
+        assert.notEqual(screenshots[1].sha256,screenshots[2].sha256);
+        writeFileSync("qa-artifacts/native-account/finance-custom-revised-issue-witness.json",JSON.stringify({
+          caseId:"UI-T06-06",owner:"AK-046",candidate:process.env.GITHUB_SHA,widthDp:width,
+          previewStatuses:customInvoiceStatuses,batchStatuses:customInvoiceBatchStatuses,batchAttempts:customInvoiceBatchAttempts,
+          explicitApprovalBeforeBatch:customInvoiceArmedBeforeBatch,authoritativeAmountMinor:4623,
+          authorizedInvoiceCount:1,currency:"EUR",callerRestored:true,screenshots,
+        }));
+      }
       if(homeworkDisclosure)for(const locale of ["de","ar"])for(const stage of ["expanded","collapsed"]){
         const png=readFileSync(join("qa-artifacts/native-account","guardian-"+locale+"-homework-subject-"+stage+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact real Homework subject disclosure raster");
@@ -1563,10 +1595,11 @@ try{
       }
       if(newsGate){
         const digests=new Set();
-        for(const stage of ["held","rejected","confirmed"]){
-          const png=readFileSync(join("qa-artifacts/native-account","teacher-de-news-publish-"+stage+".png"));
+        const prefix=schoolwideNewsRetry?"admin-de-news-publish-":"teacher-de-news-publish-";
+        for(const stage of ["held","rejected","confirmed",...(schoolwideNewsRetry?["committed-held"]:[])]){
+          const png=readFileSync(join("qa-artifacts/native-account",prefix+stage+".png"));
           assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact Native class News publication raster");
-          digests.add(createHash("sha256").update(png).digest("hex"));
+          if(stage!=="committed-held")digests.add(createHash("sha256").update(png).digest("hex"));
         }
         assert.equal(digests.size,3,"Native News publication outcome rasters must all be distinct");
       }

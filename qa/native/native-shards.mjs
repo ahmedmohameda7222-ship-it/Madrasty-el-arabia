@@ -49,6 +49,7 @@ export const optionalNativeJourneys=Object.freeze({
   contactTextRetry:"nativeContactTextRetryAndReactionUsesOneClientId",
   homeworkCreateRetry:"uiT0504NativeHomeworkSaveKeepsDraftAndRetriesOneConfirmedCreate",
   nativeClassNewsRetry:"uiT0504_nativeTeacherClassNewsPublishRejectsAndRetriesOnce",
+  nativeSchoolwideNewsRetry:"uiT0504_nativeAdminSchoolwideNewsPublishRejectsAndRetriesOnce",
   gradeSaveRetry:"uiT0503_nativeIndividualGradeSaveRejectsThenRetriesOnce",
   financeSummaryCold:"uiT0909_nativeFinanceSummaryColdFailureOffersOneRetry",
   financeSummaryStale:"uiT0909_nativeFinanceSummaryStaleFailureRetainsConfirmedData",
@@ -95,6 +96,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.conversationMenuEdge]: 2,
   [optionalNativeJourneys.homeworkCreateRetry]: 3,
   [optionalNativeJourneys.nativeClassNewsRetry]: 3,
+  [optionalNativeJourneys.nativeSchoolwideNewsRetry]: 4,
   [optionalNativeJourneys.gradeSaveRetry]: 3,
   [optionalNativeJourneys.financeSummaryCold]: 2,
   [optionalNativeJourneys.financeSummaryStale]: 3,
@@ -141,7 +143,7 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.inboxRootReselect)return "de.madrasty.app.qa.NativeInboxReselectionTest";
   if(name===optionalNativeJourneys.calendarInlineFocus)return "de.madrasty.app.qa.NativeCalendarInlineFocusTest";
   if(name===optionalNativeJourneys.homeworkCreateRetry)return "de.madrasty.app.qa.NativeHomeworkCreateRetryTest";
-  if(name===optionalNativeJourneys.nativeClassNewsRetry)return "de.madrasty.app.qa.NativeNewsPublicationRetryTest";
+  if([optionalNativeJourneys.nativeClassNewsRetry,optionalNativeJourneys.nativeSchoolwideNewsRetry].includes(name))return "de.madrasty.app.qa.NativeNewsPublicationRetryTest";
   if(name===optionalNativeJourneys.gradeSaveRetry)return "de.madrasty.app.qa.NativeGradeSaveRetryTest";
   if(name===optionalNativeJourneys.gradeNumeric)return "de.madrasty.app.qa.NativeGradebookNumericPresentationTest";
   if(name===optionalNativeJourneys.attendanceNumeric)return "de.madrasty.app.qa.NativeAttendanceNumericPresentationTest";

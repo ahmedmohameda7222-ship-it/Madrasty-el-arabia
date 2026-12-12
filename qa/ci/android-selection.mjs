@@ -246,6 +246,10 @@ export function androidMatrix(kind){
   if(kind==='native-news-import-attendance')return {include:[...newsRetry,...nativeImportEditCommit,...nativeAttendanceNumeric]};
   if(kind==='native-grade-numeric-and-news-cold')return {include:[...nativeGradeNumeric,...newsRetry.filter(row=>row.width===390)]};
   if(kind==='native-class-news-retry')return {include:newsRetry};
+  if(kind==='native-schoolwide-news-and-revised-invoice')return {include:[
+    {width:390,journey:optionalNativeJourneys.nativeSchoolwideNewsRetry},
+    {width:390,journey:optionalNativeJourneys.customInvoiceReviewEdit},
+  ]};
   if(kind==='native-held-scope-corrections')return {include:[...contactTextRetry,...individualGradeSaveRetry,...customInvoiceReviewEdit]};
   if(kind==='native-material-focus-retry-390')return {include:guardianMaterialRipple.filter(row=>row.width===390)};
   if(kind==='native-inbox-clean-capture-390')return {include:inboxRootReselect.filter(row=>row.width===390)};

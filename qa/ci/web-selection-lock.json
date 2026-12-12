@@ -731,6 +731,15 @@
   "roster-transfer-dirty-exit-web": [
     "f4e8f286395714cb91eb4e9708df399c5112632a6e2d8e6ad2231ecae0890374"
   ],
+  "roster-withdrawal-dirty-exit-android": [
+    "44905e225152503c8581b19a53b1ec31fd85d55f647d249480abcb72aee2adcc"
+  ],
+  "roster-withdrawal-dirty-exit-ios": [
+    "af7b177bd527e366bb5cd70a0adfbae4eb6f60cfc23690e974c4237f36882d60"
+  ],
+  "roster-withdrawal-dirty-exit-web": [
+    "44905e225152503c8581b19a53b1ec31fd85d55f647d249480abcb72aee2adcc"
+  ],
   "class-rollover-dirty-exit-android": [
     "4b63f4190f1a5e0736a78ae3c3d259c0921d6ecfb9ba7954eb0ca39f78eb45a8"
   ],

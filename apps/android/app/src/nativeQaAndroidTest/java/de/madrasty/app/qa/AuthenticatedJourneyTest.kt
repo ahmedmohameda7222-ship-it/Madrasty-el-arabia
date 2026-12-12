@@ -4755,7 +4755,51 @@ class AuthenticatedJourneyTest {
                 visible(hasClickAction() and hasText("Vorschau")).assertIsEnabled().performTouchInput{click()}
                 waitForText("Bereit zur Ausstellung")
                 assertReview("46.23 EUR","fresh-ready")
-                compose.onAllNodes(hasText("Gesamt",substring=true) and hasText("45,00",substring=true)).assertCountEquals(0)
+                compose.onAllNodes(hasText("Gesamt",substring=true) and hasText("45.00 EUR",substring=true)).assertCountEquals(0)
+                // The exact scoped empty provider baseline has passed; arm
+                // only the upcoming visible confirmation, never the previews.
+                val approval=context.filesDir.resolve("native-qa-invoice-revised-confirmation-armed")
+                assertTrue(approval.createNewFile())
+                val save=visible(hasClickAction() and hasText("Ausstellung bestätigen",substring=false))
+                save.assertIsEnabled().performTouchInput{click()}
+                val receipt=visible(hasText("Ausgestellt: 1 · Vorhanden: 0 · Übersprungen: 0",substring=false))
+                assertEquals(issueRoute,nav.value.page)
+                val scoped=rows(pupilInvoiceRead).single()
+                val issuedId=scoped.getString("id")
+                val confirmed=read("/finance/invoices/$issuedId")
+                assertEquals(child,confirmed.getString("studentId"))
+                assertEquals(month,confirmed.getString("period"))
+                assertEquals("$month-25",confirmed.getString("dueDate"))
+                assertEquals("monthly",confirmed.getString("kind"))
+                assertEquals("custom_monthly",confirmed.getString("pricingSource"))
+                assertEquals("EUR",confirmed.getString("currency"))
+                assertEquals(4623L,confirmed.getLong("totalMinor"))
+                assertEquals(4623L,confirmed.getLong("balanceMinor"))
+                assertEquals(0L,confirmed.getLong("allocatedMinor"))
+                assertEquals("unpaid",confirmed.getString("state"))
+                assertEquals(0,confirmed.getJSONArray("receiptIds").length())
+                val lines=confirmed.getJSONArray("lines")
+                assertEquals(1,lines.length())
+                val line=lines.getJSONObject(0)
+                assertEquals(4623L,line.getLong("amountMinor"))
+                assertEquals(lineAr,line.getString("titleAr"))
+                assertEquals(lineDe,line.getString("titleDe"))
+                val currentFamily=read(familyRead)
+                assertEquals(JSONObject(checkNotNull(initialFamily)).getJSONArray("children").toString(),
+                    currentFamily.getJSONArray("children").toString())
+                val total=currentFamily.getJSONArray("totals").getJSONObject(0)
+                assertEquals(4623L,total.getLong("issuedMinor"))
+                assertEquals(4623L,total.getLong("balanceMinor"))
+                assertEquals(0L,total.getLong("allocatedMinor"))
+                captureProfile("finance-custom-review-edit-issued",region=receipt)
+                click("Zurück")
+                compose.waitUntil(30_000){
+                    (nav.value.page as? WorkspacePage.Invoices)?.let{it.id==null&&it.family==family&&it.period==month}==true
+                }
+                val familyControl=visible(hasTestTag("finance-family-issue-$child") and hasClickAction())
+                captureProfile("finance-custom-review-edit-returned",region=familyControl)
+                assertEquals(issuedId,rows(pupilInvoiceRead).single().getString("id"))
+                assertTrue(context.filesDir.resolve("native-qa-invoice-revised-confirmation-verified").createNewFile())
                 return
             }
             captureWorkflowMatrix("admin-family-custom-review",language,dark,"Bereit zur Ausstellung","جاهزة للإصدار",scroll=true)

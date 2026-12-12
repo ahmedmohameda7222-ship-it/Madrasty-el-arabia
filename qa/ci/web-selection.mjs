@@ -412,6 +412,12 @@ const lanes=Object.freeze({
     }],{trace:'off'}),
   ])),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'roster-withdrawal-dirty-exit-'+adapter,lane(engine,[{
+      ...run('ui-roster-withdrawal-dirty-exit.spec.ts',undefined,{QA_V3_ROSTER_WITHDRAWAL_DIRTY_ADAPTER:adapter},'off'),
+      requiredPngs:['staged','kept'].map(stage=>`qa-artifacts/ui-after/roster-withdrawal-dirty-${adapter}-${stage}.png`),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
     'class-rollover-dirty-exit-'+adapter,lane(engine,[{
       ...run('ui-class-rollover-dirty-exit.spec.ts',undefined,{QA_V3_CLASS_ROLLOVER_DIRTY_ADAPTER:adapter},'off'),
       requiredPngs:['staged','kept'].map(stage=>`qa-artifacts/ui-after/class-rollover-dirty-${adapter}-${stage}.png`),
