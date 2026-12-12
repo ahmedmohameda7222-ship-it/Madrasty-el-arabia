@@ -41,6 +41,7 @@ export const optionalNativeJourneys=Object.freeze({
   distinctGuardianSwitch:"uiT0407_nativeDistinctGuardianSwitchDoesNotRestorePreviousPrivateScope",
   guardianBrowseAnchor:"uiT0402GuardianKinderKeepsActualAnchorAndKeyboardFocusAcrossCleanTabs",
   guardianPersistentNav:"uiT0803GuardianMaterialNavigationStaysVisibleDuringActualScroll",
+  guardianMaterialRipple:"uiT0803GuardianActualMaterialTabPaintsRippleAndReturnsToSelectedBaseline",
   guardianBrowseRevocation:"uiT0402GuardianCannotRestoreRevokedChildAttendanceAcrossTabs",
 });
 const acceptedNativeJourney=name=>nativeJourneys.includes(name)||Object.values(optionalNativeJourneys).includes(name);
@@ -64,6 +65,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.distinctGuardianSwitch]: 4,
   [optionalNativeJourneys.guardianBrowseAnchor]: 2,
   [optionalNativeJourneys.guardianPersistentNav]: 2,
+  [optionalNativeJourneys.guardianMaterialRipple]: 3,
   [optionalNativeJourneys.guardianBrowseRevocation]: 3,
   "nativeRoleProfileGuardianGerman": 16,
   "nativeRoleProfileGuardianArabic": 16,
@@ -94,6 +96,7 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.distinctGuardianSwitch)return "de.madrasty.app.qa.NativeAccountSwitchIsolationTest";
   if(name===optionalNativeJourneys.guardianBrowseAnchor)return "de.madrasty.app.qa.NativeGuardianBrowseAnchorTest";
   if(name===optionalNativeJourneys.guardianPersistentNav)return "de.madrasty.app.qa.NativeGuardianPersistentNavigationTest";
+  if(name===optionalNativeJourneys.guardianMaterialRipple)return "de.madrasty.app.qa.NativeGuardianNavigationRippleTest";
   if(name===optionalNativeJourneys.guardianBrowseRevocation)return "de.madrasty.app.qa.NativeGuardianBrowseRevocationTest";
   return "de.madrasty.app.qa.AuthenticatedJourneyTest";
 }

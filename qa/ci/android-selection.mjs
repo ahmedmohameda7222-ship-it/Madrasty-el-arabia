@@ -147,6 +147,8 @@ export function androidMatrix(kind){
   if(kind==='guardian-browse-anchor')return {include:guardianBrowseAnchor};
   const guardianPersistentNav=[{width:320,journey:optionalNativeJourneys.guardianPersistentNav}];
   if(kind==='guardian-persistent-nav')return {include:guardianPersistentNav};
+  const guardianMaterialRipple=[{width:390,journey:optionalNativeJourneys.guardianMaterialRipple,variant:'guardian-material-ripple'}];
+  if(kind==='guardian-material-ripple')return {include:guardianMaterialRipple};
   if(kind==='payment-and-anchor-retry')return {include:[...paymentRetry,guardianBrowseAnchor[1]]};
   const guardianBrowseRevocation=[320,390].map(width=>({width,journey:optionalNativeJourneys.guardianBrowseRevocation}));
   if(kind==='guardian-browse-revocation')return {include:guardianBrowseRevocation};
@@ -209,7 +211,7 @@ export function androidMatrix(kind){
   if(kind==='native-report-revocation')return {include:reportRevocation};
   const canonicalExam=[320,390].map(width=>({width,journey:optionalNativeJourneys.canonicalExam}));
   if(kind==='native-canonical-exam')return {include:canonicalExam};
-  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...paymentRetry,...advancedPaymentRetry,...inboxRootReselect,...contactTextRetry,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...voiceContact,...individualGrade,...individualGradeSaveRetry,...financeSummaryRecovery,...distinctGuardianSwitch,...guardianBrowseAnchor,...guardianPersistentNav,...guardianBrowseRevocation,...releaseVersionState,...dirtyPayment,...dirtyReview,...systemGradeBack,...systemProfileBack,...financeTaskShell,...financeQuickShell,...heldTeacherRead,...nativeInboxPull,...nativeInboxIme,...profilePending,...rootReselect,...detailReselect,...profileEdge,...publicationPending,...calendarInline,...publicationRetry,...authHomePull,...dirtyRoleProfile,...dirtyTaskPull,...scopedLanguage,...preferencesPull,...bankDirty,...directorySearch,...staffSearch,...canonicalExam,...staffCreationCancel,...guardianCleanBrowse,...reportRevocation]};
+  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...paymentRetry,...advancedPaymentRetry,...inboxRootReselect,...contactTextRetry,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...voiceContact,...individualGrade,...individualGradeSaveRetry,...financeSummaryRecovery,...distinctGuardianSwitch,...guardianBrowseAnchor,...guardianPersistentNav,...guardianMaterialRipple,...guardianBrowseRevocation,...releaseVersionState,...dirtyPayment,...dirtyReview,...systemGradeBack,...systemProfileBack,...financeTaskShell,...financeQuickShell,...heldTeacherRead,...nativeInboxPull,...nativeInboxIme,...profilePending,...rootReselect,...detailReselect,...profileEdge,...publicationPending,...calendarInline,...publicationRetry,...authHomePull,...dirtyRoleProfile,...dirtyTaskPull,...scopedLanguage,...preferencesPull,...bankDirty,...directorySearch,...staffSearch,...canonicalExam,...staffCreationCancel,...guardianCleanBrowse,...reportRevocation]};
   throw new Error(`Unknown Android V3 matrix: ${JSON.stringify(kind)}`);
 }
 if(import.meta.url===pathToFileURL(process.argv[1]??'').href){

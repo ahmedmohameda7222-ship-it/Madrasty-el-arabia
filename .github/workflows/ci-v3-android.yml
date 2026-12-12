@@ -102,7 +102,7 @@ jobs:
               V3_ANDROID_INBOX_CLEAR_BATCH|V3_ANDROID_INBOX_CLEAR_320|V3_ANDROID_INBOX_CLEAR_390) MODE=ordinary-inbox-clear ;;
               V3_ANDROID_MONITOR_CLEAR_320|V3_ANDROID_MONITOR_CLEAR_390) MODE=ordinary-monitor-clear ;;
               V3_ANDROID_INDIVIDUAL_GRADE_SAVE_RETRY|V3_ANDROID_GRADE_SAVE_320|V3_ANDROID_GRADE_SAVE_390) MODE=individual-grade-save-retry ;;
-              V3_ANDROID_GUARDIAN_BROWSE_ANCHOR_320|V3_CASE_CHART_AND_NATIVE_NAV) MODE=guardian-browse-anchor-320 ;;
+              V3_ANDROID_GUARDIAN_BROWSE_ANCHOR_320|V3_CASE_CHART_AND_NATIVE_NAV|V3_ANDROID_GUARDIAN_MATERIAL_RIPPLE_390) MODE=guardian-browse-anchor-320 ;;
               V3_ANDROID_DISTINCT_GUARDIAN_SWITCH|V3_ANDROID_GUARDIAN_CONTEXT_CLOSURES|V3_ANDROID_GUARDIAN_REVOKED_BROWSE_320|V3_ANDROID_GUARDIAN_REVOKED_BROWSE_390) MODE=distinct-guardian-switch ;;
               V3_ANDROID_FINANCE_SUMMARY_RECOVERY_390|V3_ANDROID_FINANCE_SUMMARY_RECHECK|V3_ANDROID_FINANCE_RETRY_CLOSURES) MODE=finance-summary-recovery-390 ;;
               V3_ANDROID_RELEASE_VERSION_STATE) MODE=release-version-state ;;
@@ -175,6 +175,8 @@ jobs:
               ordinary='{"include":[]}'
               if [[ "$PUSH_MARKER" == V3_CASE_CHART_AND_NATIVE_NAV ]]; then
                 authenticated=$(node qa/ci/android-selection.mjs matrix guardian-persistent-nav | jq -ce 'select(([.include[].width])==[320])')
+              elif [[ "$PUSH_MARKER" == V3_ANDROID_GUARDIAN_MATERIAL_RIPPLE_390 ]]; then
+                authenticated=$(node qa/ci/android-selection.mjs matrix guardian-material-ripple | jq -ce 'select(([.include[].width])==[390])')
               else
                 authenticated=$(node qa/ci/android-selection.mjs matrix guardian-browse-anchor | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)')
               fi ;;
@@ -482,6 +484,7 @@ jobs:
       matrix: ${{ fromJSON(needs.matrix.outputs.authenticated) }}
     env:
       QA_NATIVE_WIDTH_DP: ${{ matrix.width }}
+      QA_NATIVE_RIPPLE_PROBE: ${{ matrix.variant == 'guardian-material-ripple' }}
       QA_NATIVE_JOURNEY: ${{ matrix.journey }}
       QA_NATIVE_PAYMENT_VARIANT: ${{ (matrix.variant == 'advanced-payment' || matrix.variant == 'payment-retry' || matrix.variant == 'advanced-payment-retry' || matrix.variant == 'dirty-payment' || matrix.variant == 'dirty-payment-review' || matrix.variant == 'finance-task-shell' || matrix.variant == 'finance-quick-shell') && matrix.variant || '' }}
       QA_NATIVE_VOICE_VARIANT: ${{ (matrix.variant == 'wide-voice' || matrix.variant == 'voice-discard' || matrix.variant == 'voice-expiry' || matrix.variant == 'voice-contact-overlay') && matrix.variant || '' }}
@@ -532,11 +535,12 @@ jobs:
           arch: x86_64
           target: ${{ matrix.width == 320 && 'default' || 'google_apis' }}
           profile: pixel_2
-          disable-animations: ${{ matrix.variant != 'profile-edge' }}
+          disable-animations: ${{ matrix.variant != 'profile-edge' && matrix.variant != 'guardian-material-ripple' }}
           script: |
             adb shell wm size "$((QA_NATIVE_WIDTH_DP*2))x1688"
             if [ "$QA_NATIVE_EDITOR_VARIANT" = profile-edge ]; then adb shell cmd overlay enable-exclusive --category --user 0 com.android.internal.systemui.navbar.gestural && for attempt in 1 2 3 4 5 6 7 8 9 10; do test "$(adb shell settings get secure navigation_mode | tr -d '\r')" = 2 && break; sleep 1; done && test "$(adb shell settings get secure navigation_mode | tr -d '\r')" = 2; fi
             adb shell wm density 320
+            if [ "$QA_NATIVE_RIPPLE_PROBE" = true ]; then for key in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global "$key" 1 || exit 1; done; fi
             bash qa/native/parallel-auth.sh await
       - uses: actions/upload-artifact@v4
         if: always()

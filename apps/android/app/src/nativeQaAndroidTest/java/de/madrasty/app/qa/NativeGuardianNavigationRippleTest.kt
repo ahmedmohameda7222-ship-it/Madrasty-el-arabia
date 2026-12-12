@@ -1,0 +1,213 @@
+package de.madrasty.app.qa
+
+import android.app.Application
+import android.content.ContentValues
+import android.graphics.Bitmap
+import android.os.Environment
+import android.os.SystemClock
+import android.provider.MediaStore
+import android.provider.Settings
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.inspector.WindowInspector
+import androidx.compose.material3.Surface
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.test.platform.app.InstrumentationRegistry
+import de.madrasty.app.BuildConfig
+import de.madrasty.app.identity.IdentityViewModel
+import de.madrasty.app.identity.SchoolNavigation
+import de.madrasty.app.identity.SchoolWorkspace
+import de.madrasty.app.identity.WorkspacePage
+import de.madrasty.app.ui.InterfaceLanguageProvider
+import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.SchoolTab
+import de.madrasty.app.ui.SchoolTheme
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+
+class NativeGuardianNavigationRippleTest {
+    @get:Rule val compose=createComposeRule()
+    private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
+    private val context get()=instrumentation.targetContext
+
+    private fun save(bitmap:Bitmap,phase:String){
+        val resolver=context.contentResolver
+        val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
+            put(MediaStore.MediaColumns.DISPLAY_NAME,"guardian-de-material-nav-ripple-$phase.png")
+            put(MediaStore.MediaColumns.MIME_TYPE,"image/png")
+            put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/madrasty-account-qa")
+            put(MediaStore.MediaColumns.IS_PENDING,1)
+        }))
+        requireNotNull(resolver.openOutputStream(uri)).use{assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}
+        resolver.update(uri,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)
+    }
+
+    private fun frame()=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+    private fun milliseconds()=SystemClock.elapsedRealtimeNanos()/1_000_000L
+
+    @Test fun uiT0803GuardianActualMaterialTabPaintsRippleAndReturnsToSelectedBaseline(){
+        assertEquals("https://127.0.0.1:4301",BuildConfig.API_ORIGIN)
+        assertEquals("de.madrasty.app.nativeqa",context.packageName)
+        assertEquals("private-file",InstrumentationRegistry.getArguments().getString("fixtureMode"))
+        assertEquals("The isolated ripple profile is A390 only",390,context.resources.configuration.screenWidthDp)
+        listOf(Settings.Global.WINDOW_ANIMATION_SCALE,Settings.Global.TRANSITION_ANIMATION_SCALE,Settings.Global.ANIMATOR_DURATION_SCALE)
+            .forEach{key->assertEquals("Animation must remain enabled for $key",1f,Settings.Global.getFloat(context.contentResolver,key,1f),.01f)}
+        val fixture=JSONObject(context.filesDir.resolve("native-qa-fixture.json").readText())
+        val email=fixture.getJSONObject("emails").getString("guardian-de")
+        check(email.matches(Regex("qa-[a-f0-9]{32}\\.guardian-de@madrasty\\.invalid")))
+        val expectedChild=fixture.getJSONObject("ids").getString("ahmed")
+        val store=ViewModelStore()
+        val navigation=SchoolNavigation()
+        lateinit var model:IdentityViewModel
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+
+        val materialTab=hasClickAction() and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab)
+        fun tab(label:String)=compose.onNode(materialTab and hasText(label,substring=false))
+        val start=tab("Start")
+        val kontakt=tab("Kontakt")
+        val schoolAuthority={runBlocking(Dispatchers.Main.immediate){
+            val rows=JSONObject(model.schoolRequest("/me/children?limit=100")).getJSONArray("data")
+            (0 until rows.length()).map{rows.getJSONObject(it).getString("id")}.toSet()
+        }}
+
+        fun windowOffset():Pair<Int,Int>{
+            val position=IntArray(2)
+            instrumentation.runOnMainSync{
+                val focused=WindowInspector.getGlobalWindowViews().single{it.hasWindowFocus()&&it.isShown}
+                focused.getLocationOnScreen(position)
+            }
+            return position[0] to position[1]
+        }
+        fun pixels(image:Bitmap,area:Rect,origin:Pair<Int,Int>):IntArray{
+            val x=(area.left+origin.first).roundToInt()
+            val y=(area.top+origin.second).roundToInt()
+            val width=area.width.roundToInt()
+            val height=area.height.roundToInt()
+            assertTrue(width>0&&height>0&&x>=0&&y>=0&&x+width<=image.width&&y+height<=image.height)
+            return IntArray(width*height).also{image.getPixels(it,0,width,x,y,width,height)}
+        }
+        fun difference(baseline:IntArray,current:IntArray):Double{
+            assertEquals(baseline.size,current.size)
+            return baseline.indices.count{i->
+                val a=baseline[i]
+                val b=current[i]
+                abs((a and 255)-(b and 255))>=5||
+                    abs(((a ushr 8) and 255)-((b ushr 8) and 255))>=5||
+                    abs(((a ushr 16) and 255)-((b ushr 16) and 255))>=5
+            }.toDouble()/baseline.size
+        }
+        fun finger(action:Int,time:Long,x:Float,y:Float){
+            MotionEvent.obtain(time,SystemClock.uptimeMillis(),action,x,y,0).apply{
+                source=InputDevice.SOURCE_TOUCHSCREEN
+                try{instrumentation.sendPointerSync(this)}finally{recycle()}
+            }
+        }
+
+        var before:Bitmap?=null
+        var pressed:Bitmap?=null
+        var released:Bitmap?=null
+        try{
+            compose.setContent{
+                InterfaceLanguageProvider("de",{}){
+                    SchoolTheme(darkMode=false){
+                        Surface{model.session?.let{session->SchoolWorkspace(model,session,navigation)}}
+                    }
+                }
+            }
+            instrumentation.runOnMainSync{model.signIn(email,fixture.getString("password"))}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure)
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Guardian,actor.persona)
+            assertEquals(setOf(expectedChild),schoolAuthority())
+            start.assertIsDisplayed().assertIsSelected()
+            kontakt.assertIsDisplayed().assertIsNotSelected()
+            val startArea=start.fetchSemanticsNode().boundsInWindow
+            val neighbourArea=kontakt.fetchSemanticsNode().boundsInWindow
+            val origin=windowOffset()
+            val initial=frame()
+            before=initial
+            val startPixels=pixels(initial,startArea,origin)
+            val neighbourPixels=pixels(initial,neighbourArea,origin)
+            val secondaryContainer=startPixels.count{(it and 0xffffff)==0xdeeee9}
+            assertTrue("Real Material selected fill missing before press",secondaryContainer>160)
+
+            // Start is already selected. Releasing it must not change routes,
+            // so this samples transient ripple separately from tab selection.
+            val x=startArea.center.x+origin.first
+            val y=startArea.top+startArea.height*.30f+origin.second
+            val downTime=SystemClock.uptimeMillis()
+            val downWall=milliseconds()
+            var pressedAt=-1L
+            var startChange=0.0
+            var neighbourChange=0.0
+            finger(MotionEvent.ACTION_DOWN,downTime,x,y)
+            try{
+                while(milliseconds()-downWall<950L&&pressed==null){
+                    val candidate=frame()
+                    startChange=difference(startPixels,pixels(candidate,startArea,origin))
+                    neighbourChange=difference(neighbourPixels,pixels(candidate,neighbourArea,origin))
+                    if(startChange>=.012){
+                        pressed=candidate
+                        pressedAt=milliseconds()-downWall
+                    }else{
+                        candidate.recycle()
+                        SystemClock.sleep(24)
+                    }
+                }
+            }finally{
+                finger(MotionEvent.ACTION_UP,downTime,x,y)
+            }
+            val upWall=milliseconds()
+            var settledAt=-1L
+            while(milliseconds()-upWall<1_500L&&released==null){
+                val candidate=frame()
+                if(difference(startPixels,pixels(candidate,startArea,origin))<=.002&&
+                    difference(neighbourPixels,pixels(candidate,neighbourArea,origin))<=.002){
+                    released=candidate
+                    settledAt=milliseconds()-upWall
+                }else{
+                    candidate.recycle()
+                    SystemClock.sleep(24)
+                }
+            }
+            save(initial,"before")
+            pressed?.let{save(it,"pressed")}
+            released?.let{save(it,"released")}
+            println("Material nav A390 raster: pressedAtMs=$pressedAt settledAfterUpMs=$settledAt selectedChanged=$startChange neighbourChanged=$neighbourChange")
+            assertNotNull("No visible raster change was sampled while actual touch remained down",pressed)
+            assertTrue("The nonpressed Material tab must not be painted by the Start ripple",neighbourChange<=.002)
+            assertNotNull("Material tab did not settle to its selected baseline after release",released)
+            start.assertIsSelected()
+            kontakt.assertIsNotSelected()
+            compose.runOnIdle{
+                assertEquals(WorkspacePage.Tabs,navigation.page)
+                assertEquals(SchoolTab.Home,navigation.tab)
+                assertEquals(actor,model.session?.actor)
+            }
+            assertEquals(setOf(expectedChild),schoolAuthority())
+        }finally{
+            before?.recycle();pressed?.recycle();released?.recycle()
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(45_000){!model.pending}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+}
