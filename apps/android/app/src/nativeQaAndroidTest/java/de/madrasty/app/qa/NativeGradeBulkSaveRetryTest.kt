@@ -65,7 +65,7 @@ class NativeGradeBulkSaveRetryTest {
         assertTrue(context.resources.configuration.screenWidthDp in setOf(320,390))
         val fixture=JSONObject(context.filesDir.resolve("native-qa-fixture.json").readText())
         val email=fixture.getJSONObject("emails").getString("teacher")
-        check(email.matches(Regex("qa-[a-f0-9]{32}\.teacher@madrasty\.invalid")))
+        check(email.matches(Regex("""qa-[a-f0-9]{32}\.teacher@madrasty\.invalid""")))
         val scope=fixture.getJSONObject("gradeBulkRetry")
         val work=scope.getString("work")
         val pupil=scope.getString("student")

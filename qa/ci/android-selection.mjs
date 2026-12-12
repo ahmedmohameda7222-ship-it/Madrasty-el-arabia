@@ -294,6 +294,10 @@ export function androidMatrix(kind){
   if(kind==='native-localized-profile-report-grade-retest')return {include:[...nativeProfileDiscardPriority,...reportRevocation,...individualGradeSaveRetry.filter(row=>row.width===390)]};
   if(kind==='native-bank-password-proof')return {include:[320,390].map(width=>({width,journey:optionalNativeJourneys.bankPasswordProof}))};
   if(kind==='native-inbox-unread-exact')return {include:[320,390].map(width=>({width,journey:optionalNativeJourneys.inboxUnreadExact}))};
+  if(kind==='native-bank-and-blocked-grade-cohort')return {include:[
+    ...androidMatrix('native-bank-password-proof').include,
+    ...androidMatrix('native-bulk-grade-and-narrow-owners').include,
+  ]};
   if(kind==='native-bulk-grade-and-narrow-owners')return {include:[
     ...[320,390].map(width=>({width,journey:optionalNativeJourneys.gradeBulkRetry})),
     {width:320,journey:optionalNativeJourneys.nativeAttendanceSaveRetry},

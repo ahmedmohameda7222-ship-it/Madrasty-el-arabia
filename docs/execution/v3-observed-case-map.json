@@ -35,6 +35,7 @@
     "forbidden-and-expiry-safe-recovery": "docs/execution/v3-acceptance-continuation.md#observed-forbidden-and-expiry-recovery-closure-t09-11",
     "localized-contextual-popup-origins": "docs/execution/v3-acceptance-continuation.md#observed-context-menu-origin-closure-t07-05",
     "publication-actual-owners": "docs/execution/v3-acceptance-continuation.md#observed-publication-result-and-draft-closure-t05-04",
+    "legacy-evidence-reuse-2345": "docs/execution/v3-acceptance-continuation.md#reused-existing-witnesses-not-full-cases",
     "visual-existing-first-round": "docs/execution/v3-visual-layout-evidence-reuse.md#observed-visual-layout-evidence-reuse"
   },
   "externallyBlocked": {
@@ -66,6 +67,11 @@
     "UI-T05-04": "publication-actual-owners"
   },
   "partial": {
+    "UI-T02-09": "legacy-evidence-reuse-2345",
+    "UI-T07-02": "legacy-evidence-reuse-2345",
+    "UI-T09-07": "legacy-evidence-reuse-2345",
+    "UI-T09-08": "legacy-evidence-reuse-2345",
+    "UI-T09-14": "legacy-evidence-reuse-2345",
     "UI-T01-07": "visual-existing-first-round",
     "UI-T01-08": "visual-existing-first-round",
     "UI-T02-01": "visual-existing-first-round",

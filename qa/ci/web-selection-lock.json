@@ -1090,5 +1090,23 @@
   ],
   "record-payment-numeric-web": [
     "574a402a92d7bc0d65fefe61f34febd318f953106cac66183f744961aa736504"
+  ],
+  "admin-home-kpi-numeric-ios": [
+    "cfe92bcf70ced887a862d175c49846467d97ec3390bd1dbc043d0271a3826da8"
+  ],
+  "admin-home-kpi-numeric-android": [
+    "a72a285743a10af70c3d5eb1bcdea951faa66aad17fe4a2a2f040b758aa28638"
+  ],
+  "admin-home-kpi-numeric-web": [
+    "a72a285743a10af70c3d5eb1bcdea951faa66aad17fe4a2a2f040b758aa28638"
+  ],
+  "news-withdraw-browser-confirm-ios": [
+    "1702c1a9e9d423ea3a464039e26d9001f3e8be3a0846dad494b3f7e03976a93c"
+  ],
+  "news-withdraw-browser-confirm-android": [
+    "105799dee43db4ccba07a9d5143a2c9a0e592a68bbe116be5f4be9400f9b29ac"
+  ],
+  "news-withdraw-browser-confirm-web": [
+    "105799dee43db4ccba07a9d5143a2c9a0e592a68bbe116be5f4be9400f9b29ac"
   ]
 }

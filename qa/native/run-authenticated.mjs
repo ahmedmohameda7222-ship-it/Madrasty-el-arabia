@@ -161,16 +161,18 @@ const bankPasswordGate=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJou
   const base="/api/v1/finance/bank";
   const expected=[
     ["POST",base+"/preview",200],["POST",base+"/step-up",401],
-    ["POST",base+"/step-up",201],["PUT",base,200],
+    ["POST",base+"/step-up",401],["POST",base+"/step-up",201],["PUT",base,200],
   ];
-  const accepted=[],observed=[];
+  const refreshExpected=[["GET","/api/v1/auth/session",200],["POST","/api/v1/auth/revocation-ticket",200]];
+  const accepted=[],observed=[],refresh=[];
   let unexpected=0,reads=0,armed=false;
   return {
     arm(){armed=true;},
     beforeForward({method,url}){
       if(!armed||!url.startsWith("/api/v1/finance/")||["GET","HEAD","OPTIONS"].includes(method))return;
       const next=expected[accepted.length];
-      if(!next||next[0]!==method||next[1]!==url||accepted.length!==observed.length){
+      if(!next||next[0]!==method||next[1]!==url||accepted.length!==observed.length||
+          (accepted.length===2&&refresh.length!==refreshExpected.length)){
         unexpected++;throw Error("Unexpected isolated Native Bank command or status ordering");
       }
       accepted.push([method,url]);
@@ -178,6 +180,16 @@ const bankPasswordGate=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJou
     observeStatus({method,url,status}){
       if(!armed)return;
       if(method==="GET"&&url===base&&status===200){reads++;return;}
+      // Android's existing authenticated repository re-adopts its session
+      // once after the first 401, then repeats the same rejected request.
+      // Permit exactly that observed refresh between the two 401s; it is
+      // not a second user authorization or successful proof.
+      if(accepted.length===2&&observed.length===2&&refreshExpected.some(([,path])=>path===url)){
+        const next=refreshExpected[refresh.length];
+        if(!next||next[0]!==method||next[1]!==url||next[2]!==status){unexpected++;return;}
+        refresh.push([method,url,status]);
+        return;
+      }
       if(!["GET","HEAD","OPTIONS"].includes(method)&&url.startsWith("/api/v1/finance/")){
         const next=expected[observed.length];
         if(!next||next[0]!==method||next[1]!==url||next[2]!==status){unexpected++;return;}
@@ -187,12 +199,14 @@ const bankPasswordGate=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJou
     verify(){
       assert.equal(unexpected,0);
       assert.deepEqual(accepted,expected.map(([method,path])=>[method,path]));
-      assert.deepEqual(observed,[200,401,201,200]);
+      assert.deepEqual(observed,[200,401,401,201,200]);
+      assert.deepEqual(refresh,refreshExpected);
       assert.ok(reads>=5&&reads<=8,"Expected genuine signed Bank reads across mounted, inert, wrong and confirmed states");
       mkdirSync("qa-artifacts/native-account",{recursive:true});
       writeFileSync("qa-artifacts/native-account/bank-de-password-proof.json",JSON.stringify({
         candidate:process.env.GITHUB_SHA??null,caseId:"UI-T06-09",owner:"AK-037",adapter:"native",
-        stepUpStatuses:[401,201],bankUpdates:1,authorizedReads:reads,revisionIncrement:1,screenshotsCropped:true,
+        logicalStepUpOutcomes:[401,201],transportStepUpStatuses:[401,401,201],automaticRefreshesAfterDenial:1,
+        bankUpdates:1,authorizedReads:reads,revisionIncrement:1,screenshotsCropped:true,
       }));
     },
   };

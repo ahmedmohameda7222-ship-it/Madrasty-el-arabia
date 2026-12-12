@@ -491,6 +491,16 @@ const lanes=Object.freeze({
       requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/record-payment-numeric-${adapter}-${locale}-partial.png`),
     }],{trace:'off'})],
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
+    ['admin-home-kpi-numeric-'+adapter,lane(engine,[{
+      ...run('ui-admin-home-kpi-numeric.spec.ts',undefined,{QA_V3_HOME_KPI_NUMERIC_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['no-preference','reduce'].map(motion=>`qa-artifacts/ui-after/admin-home-kpi-${adapter}-${locale}-${motion}.png`)),
+    }],{trace:'off'})],
+    ['news-withdraw-browser-confirm-'+adapter,lane(engine,[{
+      ...run('ui-news-withdraw-browser-confirm.spec.ts',undefined,{QA_V3_NEWS_WITHDRAW_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['cancelled','withdrawn'].map(stage=>`qa-artifacts/ui-after/news-withdraw-confirm-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'})],
+  ])),
   'receipt-partial-refund-held-android':lane('chromium',[{
     ...run('ui-receipt-partial-refund-held.spec.ts',undefined,{},'off'),
     requiredPngs:['closed','held','confirmed'].map(stage=>'qa-artifacts/ui-after/receipt-partial-refund-wa-'+stage+'.png'),
