@@ -1184,6 +1184,7 @@ class AuthenticatedJourneyTest {
                     click("Externen Geldeingang bestätigt")
                     click("Vorschau")
                     waitForText("Bestätigen")
+                    awaitFocusedImeHidden()
                 }else{
                     amount.performScrollTo().performClick()
                     amount.performTextReplacement("12,34")
@@ -1201,7 +1202,11 @@ class AuthenticatedJourneyTest {
                 compose.onNode(hasClickAction() and hasText("Abbrechen",substring=false)).assertIsDisplayed().performClick()
                 if(dirtyReview){
                     compose.onNode(hasClickAction() and hasText("Bestätigen",substring=false)).assertIsDisplayed().assertIsEnabled()
-                    compose.onAllNodesWithText("20.00",substring=true).assertCountEquals(1)
+                    // The row is an isolated raw allocation, separate from the
+                    // localized total. Never count substring matches across both.
+                    compose.onNodeWithText(de.madrasty.app.ui.isolate("20.00"),substring=false).assertIsDisplayed()
+                    compose.onNode(hasClickAction() and hasText("Bearbeitung fortsetzen",substring=false)).assertIsEnabled()
+                    awaitFocusedImeHidden()
                 }else amount.performScrollTo().assertTextContains("12,34")
                 assertEquals(original,read(invoicePath).getLong("balanceMinor"))
                 captureProfile("finance-de-light-dirty-payment-kept",fullWindow=true)
