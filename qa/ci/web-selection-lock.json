@@ -250,6 +250,15 @@
   "payment-dirty-android": [
     "923ace81fce471532168e6dc6cddfa0b6509e91a53fd727355c7ab2e981432fd"
   ],
+  "payment-task-shell-ios": [
+    "3d30c06a6e1ece02345fd9ff82d72e34c9ea0c842cbc4667e67cedc2bf0c29e5"
+  ],
+  "payment-task-shell-android": [
+    "923ace81fce471532168e6dc6cddfa0b6509e91a53fd727355c7ab2e981432fd"
+  ],
+  "payment-task-shell-web": [
+    "923ace81fce471532168e6dc6cddfa0b6509e91a53fd727355c7ab2e981432fd"
+  ],
   "calendar-busy-desktop": [
     "d23dcd25db2e79b4f3fc32a71f415a363f96e72c7e17f91298964472142ebb5b"
   ],

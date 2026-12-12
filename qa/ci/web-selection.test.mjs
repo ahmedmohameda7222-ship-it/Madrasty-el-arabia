@@ -166,7 +166,11 @@ test('Web CI keeps both trusted authenticated voice engines with the original is
   assert.match(workflow.jobs.matrix.if,/V3_WEB_TRUSTED_VOICE_PILOT/);
   const runner=readFileSync('qa/native/run-authenticated.mjs','utf8');
   assert.match(runner,/QA_V3_CI_VOICE_EVIDENCE.*===\s*"1"/);
-  assert.match(runner,/checkWebResult\(voice,1\)/);
+  assert.match(runner,/checkWebResult\(voice,1,identity\)/);
+  assert.match(runner,/trusted-voice-delivery-lock[.]json/);
+  const deliveryLock=JSON.parse(readFileSync('qa/ci/trusted-voice-delivery-lock.json','utf8'));
+  assert.deepEqual(Object.keys(deliveryLock),['chromium','webkit']);
+  assert.ok(Object.values(deliveryLock).every(value=>/^[a-f0-9]{64}$/.test(value)));
 });
 
 test('both prior contact refresh engines use the existing exact browser suite',async()=>{
@@ -468,4 +472,17 @@ test('role workflow comparison runs only the exact coalesced locked Chromium and
     assert.deepEqual(lane.specs.map(spec=>[spec.file,spec.expected]),[['role-pages.spec.ts',9]]);
     assert.equal(lane.artifacts,false);
   }
+});
+
+test('Finance shell task probes keep the three true adapters and the unchanged original invoice guard',async()=>{
+  for(const [adapter,engine] of [['ios','webkit'],['android','chromium'],['web','chromium']]){
+    const lane=getWebLane('payment-task-shell-'+adapter);
+    assert.equal(lane.engine,engine);
+    assert.equal(lane.specs.length,1);
+    const [spec]=lane.specs;
+    assert.equal(spec.env.QA_V3_FINANCE_TASK_SHELL,'1');
+    assert.equal(spec.env.QA_V3_PAYMENT_PROFILE,adapter);
+    assert.equal(spec.requiredPngs.length,2);
+  }
+  assert.equal(getWebLane('payment-dirty-desktop').specs[0].env.QA_V3_FINANCE_TASK_SHELL,undefined);
 });

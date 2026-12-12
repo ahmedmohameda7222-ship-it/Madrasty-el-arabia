@@ -233,13 +233,11 @@ try{
           "--grep",expiry?"expired session hides active voice upload before release$":discard?"explicitly discards an active signed voice upload without sending$":"controlled microphone PCM preview pauses, resumes, plays and discards$");
         await run("pnpm",voiceArgs,{...voiceEnv,QA_WEB_RESULT_FILE:resultFile});
         const voice=JSON.parse(readFileSync(resultFile,"utf8"));
-        const identity=discard||expiry
-          ?JSON.parse(readFileSync(new URL(expiry?"../ci/trusted-voice-expiry-lock.json":"../ci/trusted-voice-discard-lock.json",import.meta.url),"utf8"))[browser]:undefined;
-        if(discard||expiry){
-          assert.match(identity,/^[a-f0-9]{64}$/);
-          checkWebResult(voice,1,identity);
-          browserVoiceGate.verifyCompleted();
-        }else checkWebResult(voice,1);
+        const voiceLock=expiry?"../ci/trusted-voice-expiry-lock.json":discard?"../ci/trusted-voice-discard-lock.json":"../ci/trusted-voice-delivery-lock.json";
+        const identity=JSON.parse(readFileSync(new URL(voiceLock,import.meta.url),"utf8"))[browser];
+        assert.match(identity,/^[a-f0-9]{64}$/);
+        checkWebResult(voice,1,identity);
+        if(discard||expiry)browserVoiceGate.verifyCompleted();
         const heldExit=process.env.QA_NATIVE_V3_UPLOAD_BACK==="1";
         const optionCapture=!heldExit?null:profile==="desktop-web"?"desktop":profile==="android-web"?"android":browser==="webkit"?"ios":null;
         const required=expiry?["expired-voice-sign-in.png"]:discard

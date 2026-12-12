@@ -539,6 +539,69 @@ test("UI-T04-04 staged payment amount requires explicit discard before returning
     const before=await read();
     const paymentUrl="/de/school/more/record-payment?invoice="+invoice.id;
     let receipts=0;
+    if(process.env.QA_V3_FINANCE_TASK_SHELL==="1"){
+      const page=await context.newPage();
+      page.on("request",request=>{
+        if(request.method()==="POST"&&new URL(request.url()).pathname==="/api/v1/finance/receipts")receipts++;
+      });
+      const scope=invoice.period;
+      const nav=page.getByRole("navigation",{name:"Buchhaltung",exact:true});
+      const schoolNav=page.locator(".school-nav");
+      const invoiceDetails=(url:URL)=>url.pathname.endsWith("/invoices")&&url.searchParams.get("invoice")===invoice.id&&url.searchParams.get("period")===scope;
+      const payment=(url:URL)=>url.pathname.endsWith("/record-payment")&&url.searchParams.get("invoice")===invoice.id&&url.searchParams.get("period")===scope;
+      const amount=page.getByRole("textbox",{name:/^Erhaltener Betrag/});
+      const back=page.getByRole("link",{name:"Zurück",exact:true});
+      const dialog=page.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true});
+      const enter=page.getByRole("link",{name:"Zahlung erfassen",exact:true});
+      await page.goto("/de/school/more/finance-reports?period="+scope);
+      if(paymentProfile)await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",paymentProfile);
+      await expect(schoolNav).toBeVisible();
+      await expect(nav.getByRole("link",{name:"Übersicht",exact:true})).toHaveAttribute("aria-current","page");
+      await expect(nav.getByRole("link",{name:"Kasse & Bank",exact:true})).toHaveAttribute("href",/view=cashbook.*month=/);
+      await nav.getByRole("link",{name:"Rechnungen",exact:true}).click();
+      await expect(page).toHaveURL(url=>url.pathname.endsWith("/invoices")&&url.searchParams.get("period")===scope);
+      await expect(nav.getByRole("link",{name:"Rechnungen",exact:true})).toHaveAttribute("aria-current","page");
+      await page.getByRole("link",{name:"Alle Rechnungen",exact:true}).click();
+      await expect(page).toHaveURL(url=>url.searchParams.get("view")==="all"&&url.searchParams.get("period")===scope);
+      await page.locator(`a[href*="/invoices?invoice=${invoice.id}"]`).click();
+      await expect(page).toHaveURL(invoiceDetails);
+      const assertBrowse=async()=>{
+        await expect(nav).toHaveCount(1);
+        await expect(schoolNav).toHaveCount(1);
+        await expect(nav.getByRole("link",{name:"Rechnungen",exact:true})).toHaveAttribute("aria-current","page");
+        await expect(page.getByText(invoice.invoiceNumber,{exact:true})).toBeVisible();
+      };
+      const enterTask=async()=>{
+        await enter.click();
+        await expect(page).toHaveURL(payment);
+        await expect(amount).toBeVisible({timeout:25_000});
+        await expect(page.locator(".school-shell")).toHaveAttribute("data-screen-mode","task");
+        await expect(nav).toHaveCount(0);
+        await expect(schoolNav).toHaveCount(0);
+        await expect(back).toHaveCount(1);
+      };
+      await assertBrowse();
+      await enterTask();
+      await back.click();
+      await expect(page).toHaveURL(invoiceDetails);
+      await assertBrowse();
+      await enterTask();
+      await amount.fill("12,34");
+      await back.click();
+      await dialog.getByRole("button",{name:"Abbrechen",exact:true}).click();
+      await expect(amount).toHaveValue("12,34");
+      await expect(page).toHaveURL(payment);
+      mkdirSync("qa-artifacts/ui-after",{recursive:true});
+      await page.screenshot({path:`qa-artifacts/ui-after/finance-task-${paymentProfile}-dirty.png`,animations:"disabled"});
+      await back.click();
+      await dialog.getByRole("button",{name:"Änderungen verwerfen",exact:true}).click();
+      await expect(page).toHaveURL(invoiceDetails);
+      await assertBrowse();
+      await page.screenshot({path:`qa-artifacts/ui-after/finance-task-${paymentProfile}-caller.png`,animations:"disabled"});
+      expect(await read()).toEqual(before);
+      expect(receipts).toBe(0);
+      return;
+    }
     async function openPayment(){
       const document=await context.newPage();
       document.on("request",request=>{

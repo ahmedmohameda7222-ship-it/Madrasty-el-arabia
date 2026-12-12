@@ -12,15 +12,14 @@
     "equivalent-guard-owner": {
       "WF-026": "R118 actual desktop split sibling and directory are already tested using the real links inside ThreadInbox. Do not rerun only for this consumer association.",
       "AK-035": "R97 actual native wide sibling and Back use SchoolWorkspace's real canLeave callback with ThreadInbox/ThreadScreen rather than a standalone harness.",
-      "WF-027": "R63/R71/R74/R118 rendered real VoiceDraftPreview, paused and resumed, read nonzero PCM and allowed one authorized send. This leaf is playback only, not a new edit/exit owner."
+      "WF-027": "R63/R71/R74/R118 rendered real VoiceDraftPreview, paused and resumed, read nonzero PCM and allowed one authorized send. This leaf is playback only, not a new edit/exit owner.",
+      "WF-024": "R160 exact WD and R163 actual WI/WA opened and closed the genuine same-thread gallery during an authorized held signed PUT, with no premature media and once-only delivery. It is not a separate leave route or an independent case. Native gallery is not inferred."
     },
     "only-if-condition-applies": {
       "WF-002": "Assessment selector is a read/context caller in this binding, not a mounted exit from the frozen voice/receipt hold. Do not infer cross-context or pending Gradebook scope coverage from that.",
       "WF-025": "Starts a different real conversation via POST /threads; this is not the held signed voice upload nor a mounted control inside the protected Thread. Separate workflow coverage under its owning cases is not waived.",
       "AK-034": "Native StartConversation is invoked from directory/academic callers before a voice composer opens. Existing authenticated media journey covers the destination, not a held POST /threads."
     },
-    "additional-runtime-needed": {
-      "WF-024": "R160 exact desktop confirmed in-thread gallery open/close during actual signed upload, same authorized thread, unchanged media until release and one resulting delivery. Compact adapters still need their own reachable overlay proof."
-    }
+    "additional-runtime-needed": {}
   }
 }
