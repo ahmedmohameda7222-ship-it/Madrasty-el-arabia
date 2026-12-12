@@ -9,12 +9,16 @@ on:
     branches: [feat/native-ui-v3-implementation-2026-12-12]
     paths:
       - '.github/workflows/ci-v3-web.yml'
-      - 'qa/ci/*web*.mjs'
+      - 'qa/ci/run-web-lane.mjs'
+      - 'qa/ci/web-evidence-reporter.mjs'
+      - 'qa/ci/web-result.mjs'
+      - 'qa/ci/web-selection*.mjs'
       - 'qa/ci/web-selection-lock.json'
       - 'qa/web/ui-native-reference-voice.spec.ts'
       - 'qa/web/ui-native-v3-recovery.spec.ts'
       - 'qa/web/ui-guardian-children.spec.ts'
       - 'qa/web/ui-teacher-academic-polish.spec.ts'
+      - 'qa/web/ui-finance-mobile-ux.spec.ts'
 permissions:
   contents: read
 concurrency:
@@ -35,12 +39,13 @@ jobs:
           node-version: '24'
       - id: select
         env:
-          MODE: ${{ inputs.mode || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_SCOPE_PILOT') && 'scope' || 'shadow') }}
+          MODE: ${{ inputs.mode || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_SCOPE_PILOT') && 'scope' || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_FINANCE_EMPTY_PILOT') && 'finance-empty') || 'shadow') }}
         shell: bash
         run: |
           set -euo pipefail
           case "$MODE" in
             full) lanes=$(node qa/ci/web-selection.mjs matrix) ;;
+            finance-empty) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="ios-finance-guardian-de-de-320")]} | select(.include|length==1)') ;;
             scope) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="guardian-scope-chromium" or .lane=="guardian-scope-webkit" or .lane=="teacher-scope-webkit")]} | select(.include|length==3)') ;;
             shadow) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="core-chromium" or .lane=="core-webkit" or .lane=="account-recovery" or .lane=="compat-firefox" or .lane=="ios-finance-guardian-de-de-320" or .lane=="guardian-scope-chromium" or .lane=="guardian-scope-webkit" or .lane=="teacher-scope-webkit")]} | select(.include|length==8)') ;;
             *) exit 2 ;;

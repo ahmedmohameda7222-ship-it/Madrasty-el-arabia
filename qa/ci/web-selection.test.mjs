@@ -137,3 +137,13 @@ test('the same-branch scope pilot selects only the three actual scope lanes, not
   assert.match(step.run,/full\) lanes=\$\(node qa\/ci\/web-selection[.]mjs matrix\)/);
   assert.match(step.run,/scope\).*guardian-scope-chromium.*guardian-scope-webkit.*teacher-scope-webkit.*length==3/);
 });
+
+test('finance fixture replay can run only the exact affected 320px WebKit lane',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs;
+  const step=jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(step.env.MODE,/V3_WEB_FINANCE_EMPTY_PILOT/);
+  assert.match(step.run,/finance-empty\).*ios-finance-guardian-de-de-320.*length==1/);
+  assert.match(step.run,/full\) lanes=\$\(node qa\/ci\/web-selection[.]mjs matrix\)/);
+});
