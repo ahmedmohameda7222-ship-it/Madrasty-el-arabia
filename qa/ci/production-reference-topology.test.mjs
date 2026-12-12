@@ -126,3 +126,19 @@ test('iPhone draft restoration stays a real browser traversal in the compiled Fu
   assert.match(selector.run,/full.*\.lane!="attendance-browser-history-ios"/);
   assert.match(read('qa/web/ui-teacher-attendance-polish.spec.ts','utf8'),/await page\.goBack\(\)[\s\S]*await page\.goForward\(\)/);
 });
+
+test('Finance shell continuities require both real Chromium profiles over compiled TLS and no duplicate dev jobs',async()=>{
+  const {parse}=await import('yaml');
+  const {readFileSync}=await import('node:fs');
+  const ref=parse(readFileSync('.github/workflows/ci-v3-final.yml','utf8')).jobs['reference-production'];
+  assert.match(ref.if,/V3_COMPILED_FINANCE_TASK_SHELL_PILOT/);
+  assert.match(ref.strategy.matrix.phase,/V3_COMPILED_FINANCE_TASK_SHELL_PILOT' && '\["finance-task-shell-android","finance-task-shell-web"\]'/);
+  assert.match(ref.strategy.matrix.include,/\{"browser":"chromium","phase":"finance-task-shell-android"\},\{"browser":"chromium","phase":"finance-task-shell-web"\}/);
+  const web=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(x=>x.id==='select');
+  const full=web.run.split('\n').find(x=>x.trim().startsWith('full)'));
+  assert.match(full,/payment-task-shell-android.*payment-task-shell-web/);
+  assert.doesNotMatch(full,/payment-task-shell-ios/);
+  const runner=readFileSync('qa/performance/run-production.mjs','utf8');
+  assert.match(runner,/Exact compiled Finance shell identity required/);
+  assert.match(runner,/"payment-task-shell-"\+financeAdapter/);
+});
