@@ -26,6 +26,6 @@ if(process.env.QA_FINAL_REPORT)writeFileSync(process.env.QA_FINAL_REPORT,JSON.st
 console.log(`V3 final evidence: ${result.total-result.gaps.length}/${result.total} resolved (including approved device deferments), ${result.gaps.length} still open; ready=${result.ready}.`);
 if(process.argv[2]==='require'){
   const needs=JSON.parse(process.env.QA_FINAL_JOB_RESULTS??'{}');
-  verifyJobResults(Object.fromEntries(Object.entries(needs).map(([id,value])=>[id,value?.result])),['core','web','android','audit','migration-rehearsal','domain-regression','performance-completeness','scope-web-evidence']);
+  verifyJobResults(Object.fromEntries(Object.entries(needs).map(([id,value])=>[id,value?.result])),['core','web','android','audit','migration-rehearsal','domain-regression','performance-completeness','scope-web-evidence','scope-native-evidence']);
   assert.ok(result.ready,'V3 final acceptance evidence remains open; no merge decision');
 }

@@ -60,14 +60,14 @@ export function verifyActionsArtifact({candidate,repository,branch,source,run,jo
 export function artifactIdFromUploadLog({log,step,artifactName,byteCount}){
   assert.equal(step.status,'completed');
   assert.equal(step.conclusion,'success');
-  assert.match(artifactName,/^[a-z0-9][a-z0-9-]{0,160}$/);
+  assert.match(artifactName,/^[A-Za-z0-9][A-Za-z0-9-]{0,160}$/);
   assert.ok(Number.isSafeInteger(byteCount)&&byteCount>0);
   assert.ok(typeof log==='string'&&log.length<=32*1024*1024);
   const started=Date.parse(step.started_at),ended=Date.parse(step.completed_at);
   assert.ok(Number.isFinite(started)&&Number.isFinite(ended)&&started<=ended,'invalid upload step time bounds');
   const results=[];
   for(const line of log.split(/\r?\n/)){
-    const match=line.match(/^(\S+) Artifact ([a-z0-9-]+) has been successfully uploaded! Final size is ([1-9]\d*) bytes\. Artifact ID is ([1-9]\d*)\s*$/);
+    const match=line.match(/^(\S+) Artifact ([A-Za-z0-9-]+) has been successfully uploaded! Final size is ([1-9]\d*) bytes\. Artifact ID is ([1-9]\d*)\s*$/);
     if(!match)continue;
     const [,time,name,size,id]=match,stamp=Date.parse(time);
     // REST step times are whole seconds; Action logs carry subsecond precision.

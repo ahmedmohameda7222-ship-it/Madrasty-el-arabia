@@ -34,6 +34,8 @@ test('upload ID is bound to the exact successful step, artifact and logged byte 
   const step={started_at:'2026-12-12T07:42:42Z',completed_at:'2026-12-12T07:42:44Z',status:'completed',conclusion:'success'};
   const line=`2026-12-12T07:42:44.8766175Z Artifact ${artifactName} has been successfully uploaded! Final size is ${bytes.length} bytes. Artifact ID is 102`;
   assert.equal(artifactIdFromUploadLog({log:line,step,artifactName,byteCount:bytes.length}),102);
+  const nativeName="v3-android-auth-320-encryptedRestoreAndConcealedChildScope";
+  assert.equal(artifactIdFromUploadLog({log:line.replace(artifactName,nativeName),step,artifactName:nativeName,byteCount:bytes.length}),102);
   for(const log of [line.replace('07:42:44','07:42:45'),line.replace(artifactName,'untrusted-other'),line+'\n'+line,line.replace(String(bytes.length)+' bytes','1 bytes')]){
     assert.throws(()=>artifactIdFromUploadLog({log,step,artifactName,byteCount:bytes.length}));
   }

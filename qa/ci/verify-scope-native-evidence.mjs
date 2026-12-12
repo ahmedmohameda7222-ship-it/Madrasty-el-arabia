@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import {writeFileSync} from 'node:fs';
+import {actionsEvidenceReader} from './evidence-github-read.mjs';
+import {nativeScopeMethods,verifyNativeScopeArtifact} from './evidence-native-scope.mjs';
+
+const repository='ahmedmohameda7222-ship-it/Madrasty-el-arabia';
+const pilotBranch='feat/native-ui-v3-implementation-2026-12-12';
+const knownPilot={runId:'48949401806',candidate:'c03cd1845792c4078ac861c62bcacf90b5cbd4fe'};
+const pilotMethod='encryptedRestoreAndConcealedChildScope';
+
+async function main(){
+  assert.equal(process.env.GITHUB_ACTIONS,'true');
+  assert.equal(process.env.RUNNER_ENVIRONMENT,'github-hosted');
+  assert.equal(process.env.GITHUB_REPOSITORY,repository);
+  assert.match(process.env.GITHUB_SHA,/^[a-f0-9]{40}$/);
+  const mode=process.env.QA_SCOPE_NATIVE_MODE;
+  const full=mode==='current-full';
+  assert.ok(full||mode==='transport-pilot','unknown native Scope evidence mode');
+  const {runId,candidate}=full?{runId:process.env.GITHUB_RUN_ID,candidate:process.env.GITHUB_SHA}:knownPilot;
+  const branch=full?process.env.GITHUB_REF_NAME:pilotBranch;
+  assert.match(branch,/^[a-zA-Z0-9][a-zA-Z0-9_./-]{0,159}$/);
+  const checks=full?[320,390].flatMap(width=>Object.keys(nativeScopeMethods).map(method=>({width,method}))):[{width:320,method:pilotMethod}];
+  const read=actionsEvidenceReader({repository,token:process.env.GITHUB_TOKEN});
+  const [run,jobs,artifacts]=await Promise.all([read.run(runId),read.jobs(runId),read.artifacts(runId)]);
+  assert.equal(run.path,full?'.github/workflows/ci-v3-final.yml':'.github/workflows/ci-v3-android.yml');
+  assert.equal(run.head_sha,candidate);
+  const bounded=await Promise.all(checks.map(async ({width,method})=>{
+    const jobName=(full?'android / ':'')+`authenticated-emulator (${width}, ${method})`;
+    const archiveName=`v3-android-auth-${width}-${method}`;
+    const candidates=jobs.filter(job=>job.name===jobName&&job.run_attempt===run.run_attempt);
+    const uploads=artifacts.filter(artifact=>artifact.name===archiveName);
+    assert.equal(candidates.length,1,'expected exactly one current proof producer for '+jobName);
+    assert.equal(uploads.length,1,'expected exactly one archive for '+jobName);
+    const job=candidates[0],artifact=uploads[0];
+    const [log,bytes]=await Promise.all([read.logs(job.id),read.archive(artifact.id)]);
+    return verifyNativeScopeArtifact({candidate,repository,branch,width,method,run,job,artifact,log,bytes});
+  }));
+  const output=process.env.QA_SCOPE_NATIVE_OUTPUT;
+  assert.ok(output?.endsWith('/v3-native-verified.json'));
+  writeFileSync(output,JSON.stringify({mode,candidate,protectedCase:'UI-T06-05',completeCase:false,bounded},null,2));
+  console.log(`Verified ${bounded.length} exact Android scope producers and ${bounded.reduce((n,x)=>n+x.screenshots.length,0)} required screenshot hashes (${mode}); no complete case claim.`);
+}
+main().catch(error=>{
+  console.error('Scoped Android evidence could not be verified ('+(error.code??error.name)+').');
+  process.exitCode=1;
+});
