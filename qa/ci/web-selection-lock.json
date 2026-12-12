@@ -219,5 +219,11 @@
   "payment-profile-web": [
     "0d799c072105d8f347259e95b405adbc941a40d360ca3767c59d305a3330437b",
     "d2ea60cb3402d2b426901ec22c7caf03d6f039493812e609bc02b5904490a38c"
+  ],
+  "attendance-editor-replay-android": [
+    "0042410f14348dbe2ebebc6b671e54228565bf706e5c5666ed34c19923289a72"
+  ],
+  "attendance-editor-replay-web": [
+    "0042410f14348dbe2ebebc6b671e54228565bf706e5c5666ed34c19923289a72"
   ]
 }

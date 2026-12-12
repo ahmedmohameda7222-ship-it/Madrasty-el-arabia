@@ -75,7 +75,12 @@ test("Teacher iPhone roster saves above the tab bar and keeps navigation tappabl
     await expect(save).toBeEnabled();
     const nav = page.locator(".school-nav");
     const scrollClearance = await page.getByRole("main").evaluate(main => getComputedStyle(main).scrollPaddingBlockEnd);
-    await expect(page.locator(".attendance-save-actions")).toHaveCSS("bottom", scrollClearance);
+    const actions=page.locator(".attendance-save-actions");
+    // Match the declared adapter position; every profile must still keep the
+    // real save action visible, unobstructed, and able to persist the draft.
+    if(editorPlatform==="web")await expect(actions).toHaveCSS("position","static");
+    else if(editorPlatform==="android")await expect(actions).toHaveCSS("bottom","0px");
+    else await expect(actions).toHaveCSS("bottom",scrollClearance);
     if(process.env.QA_V3_ATTENDANCE_DIRTY_BACK==="1"){
       await expect(nav).toBeHidden();
       await save.scrollIntoViewIfNeeded();

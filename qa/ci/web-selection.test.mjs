@@ -396,3 +396,16 @@ test('busy payment runs the same two exact live operations separately on real We
     assert.match(lane.specs[1].grep,/advanced receipt/);
   }
 });
+
+test('the adapter-only attendance replay cannot repeat Gradebook or inflate the full lanes',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {parse}=await import('yaml');
+  const selector=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(selector.run,/attendance-adapter-only\).*attendance-editor-replay.*length==2/);
+  assert.match(selector.run,/full\).*attendance-editor-replay-.*\|not/);
+  for(const name of ['attendance-editor-replay-android','attendance-editor-replay-web']){
+    const specs=getWebLane(name).specs;
+    assert.equal(specs.length,1);
+    assert.equal(specs[0].file,'ui-teacher-attendance-polish.spec.ts');
+  }
+});

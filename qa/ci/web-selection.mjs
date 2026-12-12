@@ -99,6 +99,11 @@ const lanes=Object.freeze({
       QA_V3_EDITOR_WEB_PROFILE:profile,QA_V3_ATTENDANCE_DIRTY_BACK:'1',
     }),requiredPngs:['qa-artifacts/ui-after/attendance-dirty-chromium-restored.png']},
   ])])),
+  ...Object.fromEntries(['android','web'].map(profile=>['attendance-editor-replay-'+profile,lane('chromium',[
+    {...run('ui-teacher-attendance-polish.spec.ts','Teacher iPhone roster saves above the tab bar and keeps navigation tappable',{
+      QA_V3_EDITOR_WEB_PROFILE:profile,QA_V3_ATTENDANCE_DIRTY_BACK:'1',
+    }),requiredPngs:['qa-artifacts/ui-after/attendance-dirty-chromium-restored.png']},
+  ])])),
   'teacher-assessment':lane('webkit',[run('ui-teacher-academic-polish.spec.ts','Teacher exam editing and reviewed publication remain separate from Parent result visibility')]),
   ...Object.fromEntries(['chromium','webkit'].map(engine=>['grade-dirty-'+engine,lane(engine,[{
     ...run('ui-teacher-academic-polish.spec.ts','Teacher can open a homework roster and save zero without grading the second pupil',{QA_V3_GRADE_DIRTY_BACK:'1',...(engine==='webkit'?{QA_V3_EDITOR_WEB_PROFILE:'ios',QA_V3_INDIVIDUAL_DIRTY:'1'}:{})}),
