@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync,writeFileSync } from 'node:fs';
 import { actionsEvidenceReader } from './evidence-github-read.mjs';
 import { financeCallerProducers,financeCallerSource,verifyFinanceCallerArtifact } from './evidence-finance-caller.mjs';
+import {pendingCompiledWebSource,verifyPendingCompiledWebArtifact} from './evidence-pending-compiled-web.mjs';
 
 const repository='ahmedmohameda7222-ship-it/Madrasty-el-arabia';
 const workflow='.github/workflows/ci-v3-final.yml';
@@ -29,10 +30,20 @@ async function main(){
     const [log,bytes]=await Promise.all([read.logs(job.id),read.archive(artifact.id)]);
     bounded.push(verifyFinanceCallerArtifact({candidate,repository,branch,key:target.key,selection,run,job,artifact,log,bytes}));
   }
+  const pendingCompiled=await Promise.all(['profile-busy','grade-busy','grade-individual-busy'].map(async batch=>{
+    const source=pendingCompiledWebSource(batch);
+    const matches=jobs.filter(job=>job.name===source.job&&job.run_attempt===run.run_attempt);
+    const uploads=artifacts.filter(artifact=>artifact.name===source.artifact);
+    assert.equal(matches.length,1,'expected one current compiled pending editor producer');
+    assert.equal(uploads.length,1,'expected one current compiled pending editor archive');
+    const [job]=matches,[artifact]=uploads;
+    const [log,bytes]=await Promise.all([read.logs(job.id),read.archive(artifact.id)]);
+    return verifyPendingCompiledWebArtifact({batch,candidate,repository,branch,selection,run,job,artifact,log,bytes});
+  }));
   const output=process.env.QA_FINAL_FINANCE_OUTPUT;
   assert.ok(output?.endsWith('/v3-finance-verified.json'));
-  writeFileSync(output,JSON.stringify({mode:'current-full',candidate,protectedCase:'UI-T03-09',completeCase:false,bounded},null,2));
-  console.log(`Verified ${bounded.length} exact Finance producers and ${bounded.reduce((n,x)=>n+x.screenshots.length,0)} required screenshot hashes.`);
+  writeFileSync(output,JSON.stringify({mode:'current-full',candidate,protectedCase:'UI-T03-09',completeCase:false,bounded,pendingCompiled},null,2));
+  console.log(`Verified ${bounded.length} exact Finance producers and ${bounded.reduce((n,x)=>n+x.screenshots.length,0)} required screenshot hashes and ${pendingCompiled.length} other bounded WebKit editors.`);
 }
 main().catch(error=>{
   console.error('Scoped Finance evidence could not be verified ('+(error.code??error.name)+').');

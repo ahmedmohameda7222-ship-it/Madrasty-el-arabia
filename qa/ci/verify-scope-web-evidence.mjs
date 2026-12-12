@@ -3,6 +3,7 @@ import {writeFileSync} from 'node:fs';
 import {actionsEvidenceReader} from './evidence-github-read.mjs';
 import {verifyWebArtifact} from './evidence-web-artifact.mjs';
 import {currentPendingWebProducers,recordPendingOrdinaryWeb} from './evidence-pending-web.mjs';
+import {pendingTrustedVoice,verifyPendingTrustedVoiceArtifact} from './evidence-pending-trusted-voice.mjs';
 
 const repository='ahmedmohameda7222-ship-it/Madrasty-el-arabia';
 const pilotBranch='feat/native-ui-v3-implementation-2026-12-12';
@@ -35,7 +36,7 @@ async function main(){
     const [log,bytes]=await Promise.all([read.logs(job.id),read.archive(artifact.id)]);
     return verifyWebArtifact({candidate,repository,branch,lane,run,job,artifact,log,bytes});
   }));
-  let pendingOrdinaryWeb;
+  let pendingOrdinaryWeb,pendingTrusted;
   if(full){
     const pending=currentPendingWebProducers({run,jobs,artifacts});
     const rows=[];
@@ -46,11 +47,23 @@ async function main(){
       })));
     }
     pendingOrdinaryWeb=recordPendingOrdinaryWeb({candidate,runId:run.id,rows});
+    pendingTrusted=[];
+    for(let i=0;i<pendingTrustedVoice.length;i+=3){
+      pendingTrusted.push(...await Promise.all(pendingTrustedVoice.slice(i,i+3).map(async descriptor=>{
+        const matches=jobs.filter(job=>job.name==='web / '+descriptor.job&&job.run_attempt===run.run_attempt);
+        const uploads=artifacts.filter(artifact=>artifact.name===descriptor.artifact);
+        assert.equal(matches.length,1,'expected one current trusted voice producer');
+        assert.equal(uploads.length,1,'expected one current trusted voice archive');
+        const [job]=matches,[artifact]=uploads;
+        const [log,bytes]=await Promise.all([read.logs(job.id),read.archive(artifact.id)]);
+        return verifyPendingTrustedVoiceArtifact({candidate,repository,branch,descriptor,run,job,artifact,log,bytes});
+      })));
+    }
   }
   const output=process.env.QA_SCOPE_WEB_OUTPUT;
   assert.ok(output?.endsWith('/v3-web-verified.json'));
-  writeFileSync(output,JSON.stringify({mode,candidate,protectedCase:'UI-T06-05',completeCase:false,bounded,pendingOrdinaryWeb},null,2));
-  if(pendingOrdinaryWeb)console.log(`Verified ${pendingOrdinaryWeb.rows.length} bounded pending exit Web archives; trusted voice, compiled and Android proofs remain separate.`);
+  writeFileSync(output,JSON.stringify({mode,candidate,protectedCase:'UI-T06-05',completeCase:false,bounded,pendingOrdinaryWeb,pendingTrusted},null,2));
+  if(pendingOrdinaryWeb)console.log(`Verified ${pendingOrdinaryWeb.rows.length} ordinary Web and ${pendingTrusted.length} trusted voice pending exit archives; compiled and Android proofs remain separate.`);
   console.log(`Verified ${bounded.length} exact Web scope producers and ${bounded.reduce((n,x)=>n+x.requiredPngs,0)} required screenshot hashes (${mode}); no complete case claim.`);
 }
 main().catch(error=>{
