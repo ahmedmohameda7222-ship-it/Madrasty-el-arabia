@@ -176,12 +176,12 @@ test('full Android preserves all authentic journeys and adds exactly both distin
   const advanced=androidMatrix('advanced-payment').include;
   assert.deepEqual(advanced.map(row=>row.width),[320,390]);
   assert.ok(advanced.every(row=>row.journey==='nativeFinancePaymentPersistsAndPayerReadsReceipt'&&row.variant==='advanced-payment'));
-  assert.deepEqual(androidMatrix('authenticated-full').include,[...androidMatrix('authenticated').include,...advanced]);
+  assert.deepEqual(androidMatrix('authenticated-full').include,[...androidMatrix('authenticated').include,...advanced,...androidMatrix('wide-voice').include]);
   const step=jobs.matrix.steps.find(job=>job.id==='select');
   assert.match(step.run,/full\).*authenticated-full/);
   assert.match(step.run,/advanced-payment\).*matrix advanced-payment.*length==2/);
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_PAYMENT_VARIANT,/matrix\.variant/);
-  assert.match(JSON.stringify(jobs['authenticated-emulator'].steps),/advanced-payment/);
+  assert.match(JSON.stringify(jobs['authenticated-emulator'].steps),/matrix\.variant.*format/);
 });
 
 test('explicit Web-only replays never run duplicated Android shadow work',async()=>{
@@ -192,4 +192,16 @@ test('explicit Web-only replays never run duplicated Android shadow work',async(
   assert.ok(jobs['ordinary-apks'].needs.includes('matrix'));
   assert.ok(jobs['private-media'].needs.includes('matrix'));
   assert.ok(jobs['authenticated-emulator'].needs.includes('matrix'));
+});
+
+test('only the exact provider-backed wide chat variant adds an 840dp emulator row',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  const wide=androidMatrix('wide-voice').include;
+  assert.deepEqual(wide,[{width:840,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'wide-voice'}]);
+  assert.ok(androidMatrix('authenticated-full').include.some(row=>row.width===840&&row.variant==='wide-voice'));
+  assert.ok(!androidMatrix('authenticated').include.some(row=>row.width===840));
+  const select=jobs.matrix.steps.find(job=>job.id==='select');
+  assert.match(select.run,/wide-voice\).*matrix wide-voice.*length==1/);
+  assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_VOICE_VARIANT,/matrix\.variant.*wide-voice/);
 });

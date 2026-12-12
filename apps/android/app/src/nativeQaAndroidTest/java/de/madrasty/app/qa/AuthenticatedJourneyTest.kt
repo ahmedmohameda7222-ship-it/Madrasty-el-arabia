@@ -1321,6 +1321,9 @@ class AuthenticatedJourneyTest {
     @Test fun nativeContactVoiceDeliveryAndRecipientPlayback(){
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
+        val voiceVariant=InstrumentationRegistry.getArguments().getString("voiceVariant")
+        assertTrue(voiceVariant==null||voiceVariant=="wide-voice")
+        val wideVoice=voiceVariant=="wide-voice"
         val chat=fixture.getJSONObject("chat")
         val thread=chat.getString("thread")
         val greeting=chat.getString("greeting")
@@ -1372,6 +1375,13 @@ class AuthenticatedJourneyTest {
             compose.onAllNodes(hasText("Kinder",substring=false) and hasClickAction()).assertCountEquals(0)
             compose.onAllNodes(hasText("Start",substring=false) and hasClickAction()).assertCountEquals(0)
             assertEquals(WorkspacePage.Thread(thread),navigation.value.page)
+        }
+        fun assertWideExitBlocked(){
+            if(!wideVoice)return
+            // The real split pane exposes a directory exit that compact chat
+            // does not. It must not bypass the active composer guard.
+            clickText("+")
+            assertFullscreen()
         }
         fun openContact(preview:String){
             clickText("Kontakt")
@@ -1443,6 +1453,7 @@ class AuthenticatedJourneyTest {
             compose.onNodeWithText("Aufnahme läuft",substring=true).assertIsDisplayed()
             androidx.test.espresso.Espresso.pressBack()
             assertFullscreen()
+            assertWideExitBlocked()
             compose.onNodeWithText("Aufnahme läuft",substring=true).assertIsDisplayed()
             captureProfile("guardian-de-dark-voice-recording")
             clickIcon("Pause")
@@ -1467,8 +1478,9 @@ class AuthenticatedJourneyTest {
                 assertFullscreen()
                 androidx.test.espresso.Espresso.pressBack()
                 assertFullscreen()
+                assertWideExitBlocked()
                 assertEquals(before,rows(root+"/messages?mediaOnly=true&limit=100").map{it.getString("id")}.toSet())
-                captureProfile("guardian-de-dark-voice-upload-exit-held")
+                captureProfile(if(wideVoice)"guardian-de-dark-voice-wide-upload-exit-held" else "guardian-de-dark-voice-upload-exit-held")
             }
             waitVoice()
             val delivered=rows(root+"/messages?mediaOnly=true&limit=100").filter{it.getString("id") !in before && it.getBoolean("own")}
@@ -1482,6 +1494,12 @@ class AuthenticatedJourneyTest {
             assertTrue(media.getInt("durationMs")>0)
             assertTrue(media.getInt("bytes")>44)
             captureProfile("guardian-de-dark-voice-delivered")
+            if(wideVoice){
+                clickText("+")
+                compose.waitUntil(15_000){navigation.value.page==WorkspacePage.Directory}
+                clickText("Zurück")
+                compose.waitUntil(15_000){navigation.value.page==WorkspacePage.Thread(thread)}
+            }
             clickIcon("Zurück")
             compose.waitUntil(15_000){navigation.value.page==WorkspacePage.Tabs}
             assertEquals(SchoolTab.Messages,navigation.value.tab)
