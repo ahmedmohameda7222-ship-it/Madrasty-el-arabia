@@ -43,7 +43,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   matrix:
-    if: inputs.mode == 'full' || !(github.event_name == 'push' && (startsWith(github.event.head_commit.message, 'V3_WEB_') || github.event.head_commit.message == 'V3_NATIVE_PILOT_ROUTING_CHECKPOINT'))
+    if: inputs.mode == 'full' || !(github.event_name == 'push' && (startsWith(github.event.head_commit.message, 'V3_WEB_') || github.event.head_commit.message == 'V3_ANDROID_G5_RAW_FOUR_TRIALS' || github.event.head_commit.message == 'V3_NATIVE_PILOT_ROUTING_CHECKPOINT'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:

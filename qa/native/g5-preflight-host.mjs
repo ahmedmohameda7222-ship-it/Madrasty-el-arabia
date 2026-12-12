@@ -94,6 +94,10 @@ function apk(dir,type){
 }
 export async function runG5InstalledPreflight({build,width,fixturePath,guard}){
   assert.ok([320,390].includes(width));
+  const mode=process.env.QA_G5_NATIVE_MODE??"preflight";
+  assert.ok(["preflight","raw-four-trial"].includes(mode));
+  const rawMode=mode==="raw-four-trial";
+  const pairOrder=rawMode?["b1","c1","c2","b2"]:["b1","c1"];
   assertCleanProducts(build.candidate,build.baseline,build.overlay);
   const fixture=readFileSync(fixturePath);
   assert.ok(fixture.byteLength>2&&fixture.byteLength<128_000);
@@ -101,7 +105,26 @@ export async function runG5InstalledPreflight({build,width,fixturePath,guard}){
   const out=join(process.env.RUNNER_TEMP,"native-g5-preflight-evidence");
   mkdirSync(out,{mode:0o700});
   const trials=[];
-  for(const [trial,dir,sha] of [["b1",build.baseline,fixedG5Baseline],["c1",".",build.candidate]]){
+  function hostProfile(){
+    const serial=command("adb",["get-serialno"]);
+    assert.match(serial,/^emulator-[0-9]+$/);
+    const setting=key=>command("adb",["shell","settings","get","global",key]);
+    const boot=setting("boot_count");
+    assert.match(boot,/^\d+$/);
+    const battery=command("adb",["shell","dumpsys","battery"]);
+    const bits=["AC powered","USB powered","Wireless powered"].map(key=>{
+      const row=battery.split(/\r?\n/).map(x=>x.trim()).find(x=>x.startsWith(key+": "));
+      assert.ok(row&&/ (?:true|false)$/.test(row));
+      return row.endsWith(" true");
+    });
+    const settings=["window_animation_scale","transition_animation_scale","animator_duration_scale","low_power","airplane_mode_on"]
+      .map(setting);
+    assert.ok(settings.every(value=>/^(?:null|[0-9]+(?:[.][0-9]+)?)$/.test(value)));
+    return {bootDigest:hash(serial+":"+boot),power:bits,settings,route:"same-verified-loopback-tls"};
+  }
+  for(const trial of pairOrder){
+    const [dir,sha]=trial.startsWith("b")?[build.baseline,fixedG5Baseline]:[".",build.candidate];
+    const envBefore=rawMode?hostProfile():null;
     const files=[apk(dir,"debug"),apk(dir,"androidTest/debug")];
     const apkDigests=files.map(file=>hash(readFileSync(file)));
     for(const name of [pkg+".test",pkg]){
@@ -121,8 +144,8 @@ export async function runG5InstalledPreflight({build,width,fixturePath,guard}){
       raw=await new Promise((resolve,reject)=>{
         execFile("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",
           "-e","observedSourceSha",sha,"-e","observedTrial",trial,"-e","observedWidthDp",String(width),
-          "-e","observedProbeOnly","true","-e","class",klass+"#"+g5Method,
-          pkg+".test/androidx.test.runner.AndroidJUnitRunner"],{timeout:180_000,maxBuffer:2_000_000},
+          "-e","observedProbeOnly",String(!rawMode),"-e","class",klass+"#"+g5Method,
+          pkg+".test/androidx.test.runner.AndroidJUnitRunner"],{timeout:rawMode?420_000:180_000,maxBuffer:2_000_000},
           (error,stdout)=>error?reject(Error("Diagnostic Android instrumentation transport failed")):resolve(stdout));
       });
     }finally{
@@ -142,8 +165,27 @@ export async function runG5InstalledPreflight({build,width,fixturePath,guard}){
     assert.ok(trace.length>0&&trace.length<=256*1024);
     writeFileSync(join(out,trial+".junit.xml"),xml);
     writeFileSync(join(out,trial+".json"),trace);
+    if(rawMode)assert.deepEqual(hostProfile(),envBefore,"Measured emulator environment changed during one trial");
     trials.push({trial,productSha:sha,appApkSha256:apkDigests[0],testApkSha256:apkDigests[1],
-      junitSha256:hash(xml),traceSha256:hash(trace),traffic});
+      junitSha256:hash(xml),traceSha256:hash(trace),traffic,...(rawMode?{host:envBefore}:{})});
+  }
+  if(rawMode){
+    const environment=trials[0].host;
+    assert.ok(environment);
+    for(const trial of trials)assert.deepEqual(trial.host,environment,"Native raw trials differ in measured boot/power/settings");
+    const observations=JSON.parse(command(process.execPath,["qa/native/check-g5-raw-pairs.mjs",build.candidate,String(width),out]));
+    assert.equal(observations.qualified,false);
+    for(const trial of trials)assert.equal(trial.traceSha256,observations.traceDigests[trial.trial]);
+    for(const prefix of ["b","c"]){
+      const [one,two]=trials.filter(trial=>trial.trial.startsWith(prefix));
+      assert.equal(one.appApkSha256,two.appApkSha256);assert.equal(one.testApkSha256,two.testApkSha256);
+    }
+    assertCleanProducts(build.candidate,build.baseline,build.overlay);
+    writeFileSync(join(out,"raw-pairs-receipt.json"),JSON.stringify({...observations,revision:build.candidate,baseline:fixedG5Baseline,
+      backendSource:build.candidate,overlaySha256:build.overlay,runId:process.env.GITHUB_RUN_ID,
+      runAttempt:process.env.GITHUB_RUN_ATTEMPT,job:process.env.GITHUB_JOB,trialOrder:pairOrder,trials},null,2)+"\n");
+    console.log("Verified two same-emulator pairs of exact installed Gradebook raw traces; qualified=false.");
+    return;
   }
   const receipt=JSON.parse(command(process.execPath,["qa/native/check-g5-preflight.mjs",build.candidate,String(width),
     join(out,"b1.json"),join(out,"c1.json")]));

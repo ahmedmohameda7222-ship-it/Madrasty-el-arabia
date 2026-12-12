@@ -143,19 +143,38 @@ class NativeDenseGradebookTraceTest {
             val frames=mutableListOf<List<Long>>()
             val callback=Window.OnFrameMetricsAvailableListener{_, metrics, dropped->
                 val total=metrics.getMetric(FrameMetrics.TOTAL_DURATION)
-                if(total>0)synchronized(frames){frames+=listOf(
-                    metrics.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP),total,dropped.toLong()
-                )}
+                if(total>0)synchronized(frames){
+                    val timing=listOf(metrics.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP),total,dropped.toLong())
+                    frames+=if(probe)timing else timing+metrics.getMetric(FrameMetrics.DEADLINE)
+                }
             }
             compose.runOnIdle{window.addOnFrameMetricsAvailableListener(callback,Handler(worker.looper))}
             val runs=JSONArray()
+            // Outside the timed action, restore the same actual scroll state
+            // rather than accumulating 23 swipes down the same list.
+            fun scrollOffset()=scroller.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+            if(!probe)assertTrue(scrollOffset().isFinite())
+            val homeOffset=if(probe)0f else scrollOffset()
+            var restoredY:Float?=null
             try {
                 for(index in 0 until (if(probe)1 else 23)){
                     // Force a real reposition outside the sample; choose a fresh
                     // measured anchor position, never a hidden fixture view.
+                    if(!probe){
+                        val rewind=homeOffset-scrollOffset()
+                        if(kotlin.math.abs(rewind)>1f){
+                            scroller.performSemanticsAction(SemanticsActions.ScrollBy){move->assertTrue(move(0f,rewind))}
+                            compose.waitUntil(7_500){kotlin.math.abs(scrollOffset()-homeOffset)<=1f}
+                        }
+                    }
                     anchor.performScrollTo().assertIsDisplayed()
                     edit.assertIsFocused().assertTextContains("4")
                     val before=anchor.fetchSemanticsNode().positionInRoot.y
+                    if(!probe){
+                        val expected=restoredY
+                        if(expected==null)restoredY=before
+                        else assertTrue("Pre-action Gradebook anchor did not reset",kotlin.math.abs(before-expected)<=1f)
+                    }
                     val start=System.nanoTime()
                     scroller.performTouchInput{
                         swipe(Offset(width*0.50f,height*0.70f),Offset(width*0.50f,height*0.42f),durationMillis=400)
@@ -167,10 +186,18 @@ class NativeDenseGradebookTraceTest {
                     assertEquals(140,count())
                     // The callback may lag the main thread. Timestamp filter
                     // excludes setup, settling outside this interval and reads.
-                    compose.waitUntil(3_000){synchronized(frames){frames.any{it[0] in start..end}}}
+                    if(!probe){
+                        // Drain callbacks that were already posted after this
+                        // real completed Compose action, outside its time window.
+                        val drained=java.util.concurrent.CountDownLatch(1)
+                        assertTrue(Handler(worker.looper).post{drained.countDown()})
+                        assertTrue(drained.await(3,java.util.concurrent.TimeUnit.SECONDS))
+                    }
+                    compose.waitUntil(3_000){synchronized(frames){frames.count{it[0] in start..end}>=(if(probe)1 else 2)}}
                     val own=synchronized(frames){frames.filter{it[0] in start..end}}
                     assertTrue("Window supplied raw frame metrics",own.isNotEmpty())
                     assertTrue("Frame listener reported dropped callbacks",own.none{it[2]>0})
+                    if(!probe)assertTrue("Frame metrics deadline unavailable",own.all{it[3]>0})
                     runs.put(JSONObject().put("warmup",index<3).put("beforeY",before.toDouble())
                         .put("afterY",after.toDouble()).put("frames",JSONArray(own.map{JSONArray(it)}))
                         .put("observedWindowStartNs",start).put("observedWindowEndNs",end)
