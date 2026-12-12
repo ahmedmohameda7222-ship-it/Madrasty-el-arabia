@@ -1,5 +1,11 @@
 package de.madrasty.app.school
 
+import android.os.SystemClock
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import de.madrasty.app.ui.releaseSchoolDrag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -147,13 +153,38 @@ fun TimetableScreen(model: IdentityViewModel, persona: Persona, initialChild: St
             }
         }
         if (path != null) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
-                TextButton(enabled=monday!=null,onClick={monday?.let{openWeek(LocalDate.parse(it).minusWeeks(1).toString())}}){
-                    Text("‹",style=MaterialTheme.typography.headlineSmall)
+            val currentMonday=monday
+            val paging=if(currentMonday==null||editor)Modifier else Modifier.pointerInput(currentMonday,language){
+                var distance=0f
+                var lastMotion=0L
+                val speed=VelocityTracker()
+                detectHorizontalDragGestures(
+                    onDragStart={distance=0f;lastMotion=0L;speed.resetTracking()},
+                    onDragCancel={distance=0f},
+                    onHorizontalDrag={change,dx->
+                        change.consume();distance+=dx;lastMotion=change.uptimeMillis
+                        speed.addPosition(change.uptimeMillis,change.position)
+                    },
+                    onDragEnd={
+                        val velocity=if(SystemClock.uptimeMillis()-lastMotion in 0L..80L)speed.calculateVelocity().x else 0f
+                        if(releaseSchoolDrag(distance,size.width*.25f,10.dp.toPx(),velocity,800.dp.toPx())){
+                            val next=(if(language=="ar")distance else -distance)>0
+                            openWeek(LocalDate.parse(currentMonday).plusWeeks(if(next)1 else -1).toString())
+                        }
+                    },
+                )
+            }
+            val previousLabel=stringResource(R.string.timetable_previous)
+            val nextLabel=stringResource(R.string.timetable_next)
+            Row(Modifier.fillMaxWidth().then(paging),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+                TextButton(enabled=monday!=null,modifier=Modifier.widthIn(min=48.dp).heightIn(min=48.dp).semantics{contentDescription=previousLabel},
+                    onClick={monday?.let{openWeek(LocalDate.parse(it).minusWeeks(1).toString())}}){
+                    Text(if(language=="ar")"›" else "‹",style=MaterialTheme.typography.headlineSmall)
                 }
                 Text(monday?.let{val first=LocalDate.parse(it);val format=DateTimeFormatter.ofPattern("d MMM",Locale.forLanguageTag(language));first.format(format)+" – "+first.plusDays(6).format(format)}?:"…",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
-                TextButton(enabled=monday!=null,onClick={monday?.let{openWeek(LocalDate.parse(it).plusWeeks(1).toString())}}){
-                    Text("›",style=MaterialTheme.typography.headlineSmall)
+                TextButton(enabled=monday!=null,modifier=Modifier.widthIn(min=48.dp).heightIn(min=48.dp).semantics{contentDescription=nextLabel},
+                    onClick={monday?.let{openWeek(LocalDate.parse(it).plusWeeks(1).toString())}}){
+                    Text(if(language=="ar")"‹" else "›",style=MaterialTheme.typography.headlineSmall)
                 }
             }
             TextButton(enabled=date.isNotEmpty(),onClick={openWeek("")}){Text(stringResource(R.string.timetable_current))}
@@ -188,7 +219,7 @@ internal fun WeekRows(week: JSONObject, language: String, edit: ((String,String)
     val days = week.getJSONArray("days").tableRows()
     val lessons = week.getJSONArray("slots").tableRows()
     val formatter = DateTimeFormatter.ofPattern("EEEE, d MMMM",Locale.forLanguageTag(language))
-    var picked by remember(week.getString("weekOf")){mutableStateOf<String?>(null)}
+    var picked by rememberSaveable(week.getString("weekOf")){mutableStateOf<String?>(null)}
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val scroll = maxWidth < 360.dp
         val stripState = rememberScrollState()
@@ -217,11 +248,11 @@ internal fun WeekRows(week: JSONObject, language: String, edit: ((String,String)
         if (!anyTeaching) Text(stringResource(R.string.timetable_closed))
         val scheduled=lessons.filter{it.getString("date")==date}.sortedBy{it.getInt("start")}
         if(anyTeaching&&scheduled.isEmpty())Text(stringResource(R.string.timetable_empty))
-        scheduled.forEach { row ->
+        scheduled.forEach { row -> key(date,row.getString("id")) {
             val suffix = if (language == "de") "De" else "Ar"
             val hours = "${formatMinutes(row.getInt("start"))} – ${formatMinutes(row.getInt("end"))}"
             Row(Modifier.fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                Text(isolate(hours),style=MaterialTheme.typography.bodySmall)
+                Text(isolate(hours),Modifier.widthIn(min=76.dp,max=120.dp),style=MaterialTheme.typography.bodySmall.copy(fontFeatureSettings="tnum"))
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
                     Text(isolate(row.getString("subjectName$suffix")),style=MaterialTheme.typography.titleMedium)
                     val room=row.optString("roomName$suffix").takeIf{it.isNotBlank()&&it!="null"}?:row.optString("roomCode")
@@ -232,7 +263,7 @@ internal fun WeekRows(week: JSONObject, language: String, edit: ((String,String)
                     if(edit!=null)TextButton(onClick={edit(row.getString("id"),date)}){Text(stringResource(R.string.timetable_edit))}
                 }
             }
-        }
+        } }
     }
 }
 

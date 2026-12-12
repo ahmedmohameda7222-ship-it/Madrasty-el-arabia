@@ -1,7 +1,10 @@
 "use client";
 
+import { gestureAxis, recentGestureSamples, releaseHorizontal, type GestureSample } from "../../../ui/NativeMotion";
+import { NativeOverlay } from "../../../ui/NativeOverlays";
+import { AsyncRegion } from "../../../ui/AsyncSurface";
 import { NativeIconButton } from "../../../ui/NativeControls";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   childSummarySchema, schoolClassSchema, schoolDateSchema, timetableSlot, timetableWeekSchema, yearSchema,
@@ -40,7 +43,8 @@ export function Timetable({locale,child,initialClass,initialYear}:{
   const search=useSearchParams();
   const [staffDate,setStaffDate]=useState(()=>schoolDateSchema.safeParse(search.get("weekOf")).data??"");
   const date=guardian?(schoolDateSchema.safeParse(search.get("weekOf")).data??""):staffDate;
-  const picker=useRef<HTMLDialogElement>(null),pickerTrigger=useRef<HTMLButtonElement>(null);
+  const [datePickerOpen,setDatePickerOpen]=useState(false);
+  const pickerTrigger=useRef<HTMLButtonElement>(null);
   function setDate(next:string){
     if(!guardian){setStaffDate(next);return;}
     const url=new URL(window.location.href);
@@ -71,6 +75,37 @@ export function Timetable({locale,child,initialClass,initialYear}:{
   const view=useTimetableRead(canRead?`/school/timetable?${params}`:null,timetableWeekSchema,reload);
   const editRecord=useTimetableRead(edit?`/school/timetable/${edit.id}?date=${edit.date}`:null,timetableSlot,reload);
   const weekOf=view.value?.data?.weekOf;
+
+  const swipe=useRef<{id:number;x:number;y:number;width:number;axis?:ReturnType<typeof gestureAxis>;samples:GestureSample[]}|null>(null);
+  const allowWeekDrag=process.env.NEXT_PUBLIC_MADRASTY_G6_COMPACT_NAV==="verified";
+  function startWeekDrag(event:PointerEvent<HTMLDivElement>){
+    swipe.current=null;
+    if(!allowWeekDrag||editor||!weekOf||!event.isPrimary||event.pointerType==="mouse"||
+      event.clientX<20||event.clientX>innerWidth-20||(event.target instanceof Element&&event.target.closest("button")))return;
+    swipe.current={id:event.pointerId,x:event.clientX,y:event.clientY,width:event.currentTarget.clientWidth,
+      samples:[{x:event.clientX,time:event.timeStamp}]};
+  }
+  function moveWeekDrag(event:PointerEvent<HTMLDivElement>){
+    const from=swipe.current;
+    if(!from||event.pointerId!==from.id)return;
+    const dx=event.clientX-from.x,dy=event.clientY-from.y;
+    from.axis??=gestureAxis(dx,dy);
+    if(from.axis==="vertical"){swipe.current=null;return;}
+    if(from.axis==="horizontal"){
+      from.samples=recentGestureSamples(from.samples,{x:event.clientX,time:event.timeStamp});
+      if(!event.currentTarget.hasPointerCapture(event.pointerId)) {
+        try {event.currentTarget.setPointerCapture(event.pointerId);} catch { /* No capture for a synthetic event. */ }
+      }
+    }
+  }
+  function finishWeekDrag(event:PointerEvent<HTMLDivElement>){
+    const from=swipe.current;swipe.current=null;
+    if(!from||from.axis!=="horizontal"||from.id!==event.pointerId||!weekOf||editor)return;
+    const dx=event.clientX-from.x;
+    const final=recentGestureSamples(from.samples,{x:event.clientX,time:event.timeStamp});
+    if(releaseHorizontal(dx,final,from.width*.25,10))
+      setDate(offsetDay(weekOf,((locale==="ar"?dx:-dx)>0?1:-1)*7));
+  }
 
   useEffect(()=>{
     const onFocus=()=>setReload(version=>version+1);
@@ -125,7 +160,8 @@ export function Timetable({locale,child,initialClass,initialYear}:{
 
     {canRead&&<section className={css.weekHeader}>
       {admin&&classroom&&<strong>{locale==="ar"?classroom.nameAr:classroom.nameDe}</strong>}
-      <div className={css.weekControls}>
+      <div className={css.weekControls} onPointerDown={startWeekDrag} onPointerMove={moveWeekDrag}
+        onPointerUp={finishWeekDrag} onPointerCancel={()=>{swipe.current=null;}} onLostPointerCapture={()=>{swipe.current=null;}}>
         <NativeIconButton aria-label={text.previous} disabled={!weekOf} onClick={()=>weekOf&&setDate(offsetDay(weekOf,-7))}><span aria-hidden="true" className={css.previousArrow}>‹</span></NativeIconButton>
         <span className={css.weekInterval}>{weekOf?dayLabel(weekOf,locale,guardian)+" – "+dayLabel(offsetDay(weekOf,6),locale,guardian):"…"}</span>
         <NativeIconButton aria-label={text.next} disabled={!weekOf} onClick={()=>weekOf&&setDate(offsetDay(weekOf,7))}><span aria-hidden="true" className={css.nextArrow}>›</span></NativeIconButton>
@@ -133,11 +169,11 @@ export function Timetable({locale,child,initialClass,initialYear}:{
       <div className={css.weekDates}>
         <button type="button" className="plain-button" disabled={!date} onClick={()=>setDate("")}>{text.today}</button>
         {guardian?<>
-          <button ref={pickerTrigger} type="button" className={css.dateTrigger} aria-label={text.date} aria-haspopup="dialog" disabled={!weekOf} onClick={()=>picker.current?.showModal()}><Icon name="calendar"/><bdi>{weekOf?new Intl.DateTimeFormat(locale==="de"?"de-DE":"ar-EG",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"UTC"}).format(new Date(weekOf+"T12:00:00Z")):"…"}</bdi></button>
-          <dialog ref={picker} className="scope-sheet" aria-label={text.date} onClose={()=>pickerTrigger.current?.focus({preventScroll:true})}>
-            <div className="sheet-header"><h2>{locale==="ar"?"اختيار الأسبوع":"Woche wählen"}</h2><form method="dialog"><button className="plain-button">{locale==="ar"?"إغلاق":"Schließen"}</button></form></div>
-            <input aria-label={text.date} type="date" value={date||weekOf||""} onChange={e=>{const selected=schoolDateSchema.safeParse(e.target.value).data;if(selected){setDate(selected);picker.current?.close();}}}/>
-          </dialog>
+          <button ref={pickerTrigger} type="button" className={css.dateTrigger} aria-label={text.date} aria-haspopup="dialog" disabled={!weekOf} aria-expanded={datePickerOpen} onClick={()=>setDatePickerOpen(true)}><Icon name="calendar"/><bdi>{weekOf?new Intl.DateTimeFormat(locale==="de"?"de-DE":"ar-EG",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"UTC"}).format(new Date(weekOf+"T12:00:00Z")):"…"}</bdi></button>
+          <NativeOverlay open={datePickerOpen} trigger={pickerTrigger} className="scope-sheet" aria-label={text.date} onDismiss={()=>setDatePickerOpen(false)}>
+            <div className="sheet-header"><h2>{locale==="ar"?"اختيار الأسبوع":"Woche wählen"}</h2><button type="button" className="plain-button" onClick={()=>setDatePickerOpen(false)}>{locale==="ar"?"إغلاق":"Schließen"}</button></div>
+            <input aria-label={text.date} type="date" value={date||weekOf||""} onChange={e=>{const selected=schoolDateSchema.safeParse(e.target.value).data;if(selected){setDate(selected);setDatePickerOpen(false);}}}/>
+          </NativeOverlay>
         </>:<input aria-label={text.date} type="date" value={date||weekOf||""} onChange={e=>setDate(e.target.value)}/>} 
       </div>
     </section>}
@@ -150,9 +186,9 @@ export function Timetable({locale,child,initialClass,initialYear}:{
       :<TimetableEditor locale={locale} initialClass={classId} initialYear={selectedYear}
         pickClass={setClassId} saved={saved} close={()=>setEditor(false)}/>)}
 
-    {canRead&&<TimetableRead locale={locale} result={view}>{week=>
+    {canRead&&<AsyncRegion shape="calendar"><TimetableRead locale={locale} result={view}>{week=>
       <WeekRows locale={locale} week={week} guardian={guardian} edit={admin?(id,schoolDate)=>{setEdit({id,date:schoolDate});setEditor(true);}:undefined}/>
-    }</TimetableRead>}
+    }</TimetableRead></AsyncRegion>}
   </div>;
 }
 
