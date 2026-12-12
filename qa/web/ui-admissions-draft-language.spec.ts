@@ -57,7 +57,10 @@ test("UI-T04-10 Admissions and Import keep their actual different unsaved inputs
     await context.clearCookies({name:"madrasty-ui-locale"});
     const imports=await context.newPage();
     await imports.goto("/de/school/students");
-    await imports.goto("/de/school/students/import");
+    const importLink=imports.getByRole("link",{name:"Familien importieren",exact:true}).filter({visible:true}).first();
+    await expect(importLink).toBeVisible();
+    await importLink.click();
+    await expect(imports).toHaveURL(/\/school\/students\/import$/);
     await expect(imports.locator(".school-shell")).toHaveAttribute("data-persona","admin");
     const file=imports.locator('.family-import input[type="file"]');
     const data=Buffer.from("familyKey,familyName,childKey,childName,guardianKey,guardianName,email,communicationLocale\nqa-family,QA Family,qa-child,QA Child,qa-adult,QA Adult,admissions@madrasty.invalid,de");

@@ -702,3 +702,13 @@ test('both permitted Admissions drafts use separate exact browser profiles and t
     assert.equal(target.specs[0].requiredPngs.length,2);
   }
 });
+
+test('actual Class disclosure and Bank history are independent, with no Finance payment replay',()=>{
+  for(const adapter of ['android','ios','web']){
+    const cls=getWebLane('class-dirty-exit-'+adapter),bank=getWebLane('bank-dirty-exit-'+adapter);
+    assert.equal(cls.specs[0].file,'ui-class-dirty-exit.spec.ts');
+    assert.equal(bank.specs[0].file,'ui-bank-dirty-exit.spec.ts');
+    assert.equal(cls.specs[0].requiredPngs.length,1);
+    assert.equal(bank.specs[0].requiredPngs.length,2);
+  }
+});

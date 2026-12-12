@@ -150,6 +150,16 @@ const lanes=Object.freeze({
       requiredPngs:['admissions','import'].map(target=>`qa-artifacts/ui-after/${target}-draft-language-${adapter}.png`),
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
+    ['class-dirty-exit-'+adapter,lane(engine,[{
+      ...run('ui-class-dirty-exit.spec.ts',undefined,{QA_V3_CLASS_DIRTY_ADAPTER:adapter},'off'),
+      requiredPngs:[`qa-artifacts/ui-after/class-dirty-${adapter}-disclosure.png`],
+    }],{trace:'off'})],
+    ['bank-dirty-exit-'+adapter,lane(engine,[{
+      ...run('ui-bank-dirty-exit.spec.ts',undefined,{QA_V3_BANK_DIRTY_ADAPTER:adapter},'off'),
+      requiredPngs:['staged','kept'].map(stage=>`qa-artifacts/ui-after/bank-dirty-${adapter}-${stage}.png`),
+    }],{trace:'off'})],
+  ])),
   'home-authorized-android-pull':lane('chromium',[{
     ...run('ui-home-authorized-pull-android.spec.ts',undefined,{},'off'),
     requiredPngs:['qa-artifacts/ui-after/home-authorized-android-pull-held.png'],
