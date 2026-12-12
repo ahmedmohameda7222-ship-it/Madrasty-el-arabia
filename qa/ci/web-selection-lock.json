@@ -303,5 +303,11 @@
   ],
   "calendar-day-busy-desktop": [
     "53ed15602764d05c63a51356375b66d675ad6380a6f570945cbee93d09e742c6"
+  ],
+  "calendar-day-busy-ios": [
+    "f9a2a8012c656c5f4476c0c2b2961ff5afebfb03b90d1a930e7f2da4334c1f36"
+  ],
+  "calendar-day-busy-android": [
+    "53ed15602764d05c63a51356375b66d675ad6380a6f570945cbee93d09e742c6"
   ]
 }

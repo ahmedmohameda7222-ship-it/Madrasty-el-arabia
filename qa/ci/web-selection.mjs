@@ -114,6 +114,12 @@ const lanes=Object.freeze({
     ...run('ui-calendar-preview.spec.ts','UI-T04-05 pending calendar day exception retains its staged edit during Back',{},'off'),
     requiredPngs:['qa-artifacts/ui-after/calendar-day-held-desktop.png'],
   }],{trace:'off'}),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium']].map(([adapter,engine])=>[
+    'calendar-day-busy-'+adapter,lane(engine,[{
+      ...run('ui-calendar-preview.spec.ts','UI-T04-05 pending calendar day exception retains its staged edit during Back',{QA_V3_CALENDAR_DAY_BUSY_ADAPTER:adapter},'off'),
+      requiredPngs:[`qa-artifacts/ui-after/calendar-day-held-${adapter}.png`],
+    }],{trace:'off'}),
+  ])),
   'guided-scope-chromium':guidedScope('chromium'),
   'guided-scope-webkit':guidedScope('webkit'),
   ...Object.fromEntries([['chromium','android'],['chromium','web'],['webkit','ios']].map(([engine,profile])=>[

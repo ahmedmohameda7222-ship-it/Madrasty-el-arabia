@@ -1,6 +1,7 @@
 "use client";
 
 import { ActiveTask } from "../../ui/ScreenMode";
+import {guardHistoryExit} from "@/ui/history-exit";
 import { NativeButton } from "../../ui/NativeControls";
 import {NativeOverlay} from "../../ui/NativeOverlays";
 import { NativeIconButton } from "@/ui/NativeControls";
@@ -196,6 +197,8 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
   const [modalDirty, setModalDirty] = useState(false);
   const [discardPrompt, setDiscardPrompt] = useState(false);
   const [submitBusy, setSubmitBusy] = useState(false);
+  const mutationPending = useRef(false);
+  const [pendingExit, setPendingExit] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [modalError, setModalError] = useState("");
@@ -208,6 +211,30 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
   const chosen = years?.find(y => y.id === yearId) ?? chooseCalendarYear(years ?? [], today);
   const chosenId = chosen?.id;
   useEffect(() => { setModalDirty(false); setDiscardPrompt(false); }, [modal]);
+  useEffect(()=>{
+    // Calendar task mode hides tabs, but the normal shell Back remains an
+    // anchor. Prevent its real activation while a school write is in flight.
+    const unload=(event:BeforeUnloadEvent)=>{
+      if(!mutationPending.current)return;
+      event.preventDefault();event.returnValue="";
+    };
+    const link=(event:MouseEvent)=>{
+      if(!mutationPending.current||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||
+        event.shiftKey||event.altKey||!(event.target instanceof Element))return;
+      const anchor=event.target.closest<HTMLAnchorElement>("a[href]");
+      if(!anchor||anchor.target&&anchor.target!=="_self"||anchor.hasAttribute("download")||
+        anchor.getAttribute("href")?.startsWith("#")||new URL(anchor.href).origin!==window.location.origin)return;
+      event.preventDefault();event.stopPropagation();
+      setPendingExit(true);
+    };
+    window.addEventListener("beforeunload",unload);
+    document.addEventListener("click",link,true);
+    return ()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",link,true);};
+  },[]);
+  useEffect(()=>{
+    if(!submitBusy&&!dialogBusy)return;
+    return guardHistoryExit((window as Window&{navigation?:EventTarget}).navigation,()=>setPendingExit(true));
+  },[submitBusy,dialogBusy]);
   function dismissModal() {
     if (dialogBusy) return;
     if (modalDirty) setDiscardPrompt(true);
@@ -284,11 +311,16 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
     chooseYear(year);
   }
   async function execute(action: () => Promise<void>, dialog = false) {
+    if(mutationPending.current)return;
+    mutationPending.current=true;
     setError(""); setSuccess(""); setModalError("");
     if (dialog) setDialogBusy(true); else setSubmitBusy(true);
     try { await action(); if (!dialog) setSuccess(t.saved); }
     catch (cause) { if (dialog) setModalError(errorMessage(locale, cause)); else setError(errorMessage(locale, cause)); }
-    finally { if (dialog) setDialogBusy(false); else setSubmitBusy(false); }
+    finally {
+      mutationPending.current=false;setPendingExit(false);
+      if (dialog) setDialogBusy(false); else setSubmitBusy(false);
+    }
   }
 
   async function saveDay(event: FormEvent) {
@@ -371,6 +403,9 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
     if(control)modalOpener.current=control;
   }}>
     {((modal!==null&&modal!=="years")||submitBusy||dayEditorTouched)&&<ActiveTask/>}
+    {pendingExit&&<p role="status" className={styles.warning}>{locale==="ar"
+      ?"انتظر حتى يكتمل حفظ تعديل التقويم قبل المغادرة."
+      :"Warte, bis die Kalenderänderung gespeichert ist, bevor du die Seite verlässt."}</p>}
     <div className={styles.head}>
       <div className={styles.headline}><div className={styles.eyebrow}>{t.eyebrow}</div>
         <h1>{t.title}</h1><p>{t.intro}</p></div>

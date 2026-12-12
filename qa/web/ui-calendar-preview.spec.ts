@@ -136,7 +136,8 @@ test("UI-T04-05 pending regular calendar update cannot dismiss its real modal",a
 test("UI-T04-05 pending calendar day exception retains its staged edit during Back",async({browser})=>{
   test.setTimeout(100_000);
   const school=schoolFixtures();
-  const context=await browser.newContext({baseURL:localOrigin,viewport:{width:1280,height:900},locale:"de-DE",serviceWorkers:"block"});
+  const adapter=process.env.QA_V3_CALENDAR_DAY_BUSY_ADAPTER??"web";
+  const context=await browser.newContext({baseURL:localOrigin,...browserOptionsFor(adapter),isMobile:adapter!=="web",locale:"de-DE",serviceWorkers:"block"});
   let release=()=>{};
   try{
     await school.seed();
@@ -159,7 +160,7 @@ test("UI-T04-05 pending calendar day exception retains its staged edit during Ba
     });
     const page=await context.newPage();
     await page.goto("/de/school/more/calendar");
-    await expect(page.locator(".school-shell")).toHaveAttribute("data-platform","web");
+    await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
     if(clock.holiday.slice(0,7)!==clock.day.slice(0,7)){
       await page.getByRole("button",{name:"Nächster Monat"}).click();
     }
@@ -178,10 +179,11 @@ test("UI-T04-05 pending calendar day exception retains its staged edit during Ba
     const back=page.getByRole("link",{name:/^Zurück.*Mehr/});
     await expect(back).toBeVisible();
     mkdirSync("qa-artifacts/ui-after",{recursive:true});
-    await page.screenshot({path:"qa-artifacts/ui-after/calendar-day-held-desktop.png",animations:"disabled"});
     expect(await readDay()).toEqual([]);
     await back.click();
+    await expect(page.getByRole("status").filter({hasText:"Warte, bis die Kalenderänderung gespeichert ist"})).toBeVisible();
     await expect(page).toHaveURL(old);
+    await page.screenshot({path:`qa-artifacts/ui-after/calendar-day-held-${adapter==="web"?"desktop":adapter}.png`,animations:"disabled"});
     await expect(reason).toHaveValue(staged);
     expect(await readDay()).toEqual([]);
     expect(writes).toBe(1);
