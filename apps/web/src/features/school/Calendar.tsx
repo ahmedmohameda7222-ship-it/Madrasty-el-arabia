@@ -1,5 +1,7 @@
 "use client";
 
+import { ActiveTask } from "../../ui/ScreenMode";
+import { NativeButton } from "../../ui/NativeControls";
 import {NativeOverlay} from "../../ui/NativeOverlays";
 import { NativeIconButton } from "@/ui/NativeControls";
 import Link from "next/link";
@@ -187,6 +189,7 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
   const [scope, setScope] = useState("");
   const [draftTeaching, setDraftTeaching] = useState(false);
   const [draftReason, setDraftReason] = useState("");
+  const [dayEditorTouched,setDayEditorTouched]=useState(false);
   const [modal, setModal] = useState<ModalName>(null);
   const modalOpener = useRef<HTMLElement|null>(null);
   const [dialogBusy, setDialogBusy] = useState(false);
@@ -262,6 +265,7 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
     if (!selectedState) return;
     setDraftTeaching(selectedState.teaching);
     setDraftReason(direct?.reason ?? "");
+    setDayEditorTouched(false);
   }, [selectedDate, scope, direct?.id, direct?.revision, selectedState?.teaching]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     setError(""); setSuccess("");
@@ -366,6 +370,7 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
     const control=event.target.closest<HTMLElement>("button, a, summary");
     if(control)modalOpener.current=control;
   }}>
+    {((modal!==null&&modal!=="years")||submitBusy||dayEditorTouched)&&<ActiveTask/>}
     <div className={styles.head}>
       <div className={styles.headline}><div className={styles.eyebrow}>{t.eyebrow}</div>
         <h1>{t.title}</h1><p>{t.intro}</p></div>
@@ -481,15 +486,16 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
                       <fieldset disabled={submitBusy} className={styles.dayChoices}><legend>{t.action}</legend>
                         <div className={styles.actionGrid}>
                           <button type="button" aria-pressed={!draftTeaching} className={!draftTeaching ? styles.actionRedActive : styles.actionRed}
-                            onClick={() => setDraftTeaching(false)}><span>×</span>{t.free}</button>
+                            onClick={() => {setDraftTeaching(false);setDayEditorTouched(true);}}><span>×</span>{t.free}</button>
                           <button type="button" aria-pressed={draftTeaching} className={draftTeaching ? styles.actionGreenActive : styles.actionGreen}
-                            onClick={() => setDraftTeaching(true)}><Icon name="check"/>{t.teaching}</button>
+                            onClick={() => {setDraftTeaching(true);setDayEditorTouched(true);}}><Icon name="check"/>{t.teaching}</button>
                         </div>
                       </fieldset>
                       <label>{t.reason}<input className={styles.field} value={draftReason} maxLength={400}
-                        onChange={e => setDraftReason(e.target.value)} placeholder={t.reasonPlaceholder} disabled={submitBusy}/></label>
-                      <button type="submit" disabled={submitBusy || !draftReason.trim()}
-                        className={styles.saveButton}><Icon name="check"/>{t.saveChange}</button>
+                        onChange={e => {setDraftReason(e.target.value);setDayEditorTouched(true);}} placeholder={t.reasonPlaceholder} disabled={submitBusy}/></label>
+                      <NativeButton type="submit" variant="primary" busy={submitBusy}
+                        busyLabel={locale==="ar"?"جارٍ الحفظ":"Wird gespeichert"} disabled={!draftReason.trim()}
+                        className={styles.saveButton}><Icon name="check"/>{t.saveChange}</NativeButton>
                       {direct && <button type="button" className={styles.removeButton}
                         onClick={() => { setModalError(""); setModal("remove"); }}><Icon name="trash" size={15}/>{t.remove}</button>}
                       <p className={styles.softNote}><Icon name="info" size={14}/>{t.changeNote}</p>

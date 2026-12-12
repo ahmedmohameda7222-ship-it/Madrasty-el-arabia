@@ -2,7 +2,6 @@
 
 import { gestureAxis, recentGestureSamples, releaseHorizontal, type GestureSample } from "../../../ui/NativeMotion";
 import { NativeOverlay } from "../../../ui/NativeOverlays";
-import { AsyncRegion } from "../../../ui/AsyncSurface";
 import { NativeIconButton } from "../../../ui/NativeControls";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { useSearchParams } from "next/navigation";
@@ -186,9 +185,9 @@ export function Timetable({locale,child,initialClass,initialYear}:{
       :<TimetableEditor locale={locale} initialClass={classId} initialYear={selectedYear}
         pickClass={setClassId} saved={saved} close={()=>setEditor(false)}/>)}
 
-    {canRead&&<AsyncRegion shape="calendar"><TimetableRead locale={locale} result={view}>{week=>
+    {canRead&&<TimetableRead locale={locale} result={view} shape="calendar">{week=>
       <WeekRows locale={locale} week={week} guardian={guardian} edit={admin?(id,schoolDate)=>{setEdit({id,date:schoolDate});setEditor(true);}:undefined}/>
-    }</TimetableRead></AsyncRegion>}
+    }</TimetableRead>}
   </div>;
 }
 

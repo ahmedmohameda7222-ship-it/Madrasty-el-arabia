@@ -1,5 +1,6 @@
 "use client";
 
+import { ActiveTask } from "../../../ui/ScreenMode";
 import { NativeActionGroup, NativeButton } from "../../../ui/NativeControls";
 import {useRef,useState,type FormEvent} from "react";
 import {
@@ -143,6 +144,7 @@ export function TimetableEditor({locale,initial,occurrenceDate,initialClass,init
   const noSubjects=subjectCatalog.value?.data?.length===0;
   const inEdit=Boolean(initial&&occurrenceDate);
   return <section className={css.editor} aria-label={initial?text.edit:text.build}>
+    <ActiveTask/>
     <div className={css.editorHead}>
       <div><p className={css.eyebrow}>{locale==="ar"?"إدارة الجدول":"STUNDENPLAN"}</p>
         <h2>{initial?text.edit:text.build}</h2></div>

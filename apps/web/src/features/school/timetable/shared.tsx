@@ -6,7 +6,7 @@ import type { ZodType } from "zod";
 import { ApiResponseError, requestApi, requestScopedRead } from "@/api/client";
 import { dictionary, localizedError } from "@/i18n";
 import { useAccountScope } from "@/ui/AccountScope";
-import { AsyncSurface } from "@/ui/AsyncSurface";
+import { AsyncSurface, type AsyncShape } from "@/ui/AsyncSurface";
 
 export const timetableWords = {
   ar: {
@@ -65,8 +65,8 @@ export function useTimetableRead<T>(path: `/${string}` | null, schema: ZodType<T
   return {value:value?.scope===scope?value:undefined,retry:()=>setAttempt((count)=>count+1)};
 }
 
-export function TimetableRead<T>({locale,result,children}:{
-  locale:Locale;result:ReturnType<typeof useTimetableRead<T>>;children:(data:T)=>ReactNode;
+export function TimetableRead<T>({locale,result,children,shape}:{
+  locale:Locale;result:ReturnType<typeof useTimetableRead<T>>;children:(data:T)=>ReactNode;shape?:AsyncShape;
 }) {
   const resultError=result.value?.error;
   const data=result.value?.data;
@@ -75,7 +75,7 @@ export function TimetableRead<T>({locale,result,children}:{
       ? {kind:"forbidden"} : data!==undefined && result.value?.confirmedAt
         ? {kind:"stale",content:children(data),lastConfirmed:result.value.confirmedAt,retry:result.retry}
         : {kind:"error",message:timetableError(locale,resultError),retry:result.retry}
-    : data === undefined ? {kind:"initialLoading"} : {kind:"ready",content:children(data)} }/>;
+    : data === undefined ? {kind:"initialLoading",shape} : {kind:"ready",content:children(data)} }/>;
 }
 
 export function minutes(value: number) {
