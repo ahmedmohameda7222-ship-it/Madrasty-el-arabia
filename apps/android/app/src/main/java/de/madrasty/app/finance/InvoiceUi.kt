@@ -46,7 +46,7 @@ import java.util.Currency
 internal fun FinancePage(label: Int, back: () -> Unit, compact: Boolean = false, content: @Composable () -> Unit) {
     BackHandler(onBack = back)
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (compact) {
@@ -58,7 +58,10 @@ internal fun FinancePage(label: Int, back: () -> Unit, compact: Boolean = false,
             TextButton(onClick = back) { Text(stringResource(R.string.back)) }
             Text(stringResource(label), style = MaterialTheme.typography.headlineMedium)
         }
-        content()
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) { content() }
     }
 }
 

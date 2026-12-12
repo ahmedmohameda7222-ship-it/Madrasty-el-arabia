@@ -30,6 +30,10 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.MediumTopAppBar
+import androidx.compose.material3.rememberTopAppBarState
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -105,28 +109,11 @@ fun SchoolShell(
         val states = rememberSaveableStateHolder()
         BackHandler(enabled = selected != SchoolTab.Home && !pickerVisible) { changeTab(SchoolTab.Home) }
 
-        Scaffold(
-            contentWindowInsets = WindowInsets.safeDrawing,
-            containerColor = MaterialTheme.colorScheme.background,
-            topBar = {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                        scrolledContainerColor = MaterialTheme.colorScheme.background,
-                    ),
-                    title = {
-                        if(active==SchoolTab.Messages||active==SchoolTab.Calendar){
-                            Text(stringResource(active.label),Modifier.semantics{heading()})
-                        }else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Image(painterResource(R.drawable.school_seal), null, Modifier.size(36.dp))
-                            Text(
-                                stringResource(R.string.app_name), Modifier.semantics { heading() },
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    },
-                    actions = {
+        // Medium bars use the existing scroll owner; editor roots retain a compact bar.
+        val mediumRoot = active in setOf(SchoolTab.Home, SchoolTab.Students, SchoolTab.Messages, SchoolTab.More) &&
+            LocalScreenMode.current?.showsNavigation != false
+        val scrollBehavior = key(active) { TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState()) }
+        val headerActions: @Composable RowScope.() -> Unit = {
                         notificationAction()
                         if (profileAction == null) {
                             InterfaceSettingsAction(settingsAction)
@@ -150,8 +137,39 @@ fun SchoolShell(
                                 )
                             }
                         }
-                    },
-                )
+
+        }
+        val headerColors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.background,
+            scrolledContainerColor = MaterialTheme.colorScheme.background,
+        )
+        Scaffold(
+            modifier = if (mediumRoot) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier,
+            contentWindowInsets = WindowInsets.safeDrawing,
+            containerColor = MaterialTheme.colorScheme.background,
+            topBar = {
+                if (mediumRoot) {
+                    MediumTopAppBar(
+                        title = { Text(stringResource(active.label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        navigationIcon = { Image(painterResource(R.drawable.school_seal), null, Modifier.padding(start=8.dp).size(36.dp)) },
+                        actions = headerActions,
+                        colors = headerColors,
+                        scrollBehavior = scrollBehavior,
+                    )
+                } else {
+                    TopAppBar(
+                        colors = headerColors,
+                        title = {
+                            if(active==SchoolTab.Messages||active==SchoolTab.Calendar){
+                                Text(stringResource(active.label),Modifier.semantics{heading()})
+                            }else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Image(painterResource(R.drawable.school_seal), null, Modifier.size(36.dp))
+                                Text(stringResource(R.string.app_name), Modifier.semantics { heading() }, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        },
+                        actions = headerActions,
+                    )
+                }
             },
             bottomBar = {
                 if (LocalScreenMode.current?.showsNavigation != false) SchoolNavigationBar(actor.persona, active, changeTab, unreadMessages, mayManageStudents)
