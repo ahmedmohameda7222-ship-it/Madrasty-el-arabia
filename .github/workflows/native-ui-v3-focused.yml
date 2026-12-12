@@ -52,6 +52,7 @@ jobs:
           pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-v2-states.spec.ts --grep "UI-T06-04 inbox clear retains search focus and keyboard entry"
           pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-v2-public.spec.ts --grep "D17 public sign-in"
           pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-v2-public.spec.ts --grep "VR07 public settings keeps keyboard focus"
+          pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-controls.spec.ts
           if [[ "$QA_BROWSER_PROJECT" == "chromium" ]]; then
             pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-v2-public.spec.ts --grep "D17 real offline connection"
             pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-finance-populated.spec.ts --grep "UI-T04-05 pending payment rejects same-document Back"
@@ -62,6 +63,76 @@ jobs:
         with:
           name: native-ui-v3-recording-browser-evidence
           path: ${{ runner.temp }}/native-v3-recording/
+          if-no-files-found: warn
+  isolated-journeys:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - lane: guardian-reference
+            project: webkit
+          - lane: teacher-attendance
+            project: chromium
+          - lane: teacher-assessment
+            project: webkit
+          - lane: admin-finance
+            project: chromium
+          - lane: guardian-navigation
+            project: chromium
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/start-stack.ps1 &
+          stack_pid=$!
+          trap 'kill "$stack_pid" 2>/dev/null || true' EXIT
+          bash qa/readiness/install-browser.sh ${{ matrix.project }}
+          wait "$stack_pid"
+          trap - EXIT
+      - name: Exercise actual authenticated role journeys
+        env:
+          QA_SCREENSHOTS_ONLY: "1"
+          QA_BROWSER_PROJECT: ${{ matrix.project }}
+          QA_LANE: ${{ matrix.lane }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          source qa/readiness/browser-dev-server.sh
+          trap 'qa_browser_stop_server || true' EXIT
+          qa_browser_start_server "$RUNNER_TEMP/native-v3-journey.log"
+          case "$QA_LANE" in
+            guardian-reference) args=(ui-native-reference-capture.spec.ts --grep "capture authenticated Kinder reference evidence");;
+            teacher-attendance) args=(ui-attendance-ready.spec.ts);;
+            teacher-assessment) args=(ui-teacher-academic-polish.spec.ts --grep "Teacher can open a homework roster and save zero without grading the second pupil|Teacher exam editing and reviewed publication remain separate from Parent result visibility");;
+            admin-finance) args=(ui-finance-populated.spec.ts --grep "populated finance: actual synthetic invoices");;
+            guardian-navigation) args=(ui-native-reference-overlay.spec.ts);;
+            *) exit 1;;
+          esac
+          pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 --trace retain-on-failure --output "$RUNNER_TEMP/native-v3-journey" "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-ui-v3-journey-${{ matrix.lane }}-${{ matrix.project }}
+          path: |
+            ${{ runner.temp }}/native-v3-journey/
+            ${{ runner.temp }}/native-v3-journey.log
+            qa-artifacts/ui-after/
+            qa-artifacts/ui-manifests/
           if-no-files-found: warn
   android-back:
     runs-on: ubuntu-24.04
@@ -84,7 +155,7 @@ jobs:
       - name: Build ordinary unsigned debug and test APKs
         run: |
           chmod +x apps/android/gradlew
-          ./apps/android/gradlew -p apps/android :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --build-cache --stacktrace
+          ./apps/android/gradlew -p apps/android :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --build-cache --stacktrace
           mkdir -p qa-native-apks
           cp apps/android/app/build/outputs/apk/debug/app-debug.apk qa-native-apks/app.apk
           cp apps/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk qa-native-apks/tests.apk

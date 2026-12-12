@@ -139,7 +139,9 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
       await expect.poll(()=>recorder.locator(".chat-voice-wave span").count()).toBeGreaterThan(0);
       if(historyGuard){
         const opened=page.url();
-        await page.goBack();
+        // A canceled history traversal does not produce a document load.
+        // Start the real browser history action without waiting for one.
+        await page.evaluate(()=>window.history.back());
         await expect(page).toHaveURL(opened);
         await expect(page.getByText("Schließe den Versand ab oder entferne den Anhang, bevor du den Chat verlässt.",{exact:true})).toBeVisible();
         await expect(recorder).toHaveAttribute("data-recording-state","recording");
