@@ -196,6 +196,7 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
   const [dialogBusy, setDialogBusy] = useState(false);
   const [modalDirty, setModalDirty] = useState(false);
   const [discardPrompt, setDiscardPrompt] = useState(false);
+  const discardReturnFocus = useRef<HTMLElement | null>(null);
   const [submitBusy, setSubmitBusy] = useState(false);
   const mutationPending = useRef(false);
   const [pendingExit, setPendingExit] = useState(false);
@@ -212,7 +213,7 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
   const today = schoolNow(settings?.timezone ?? "Europe/Berlin");
   const chosen = years?.find(y => y.id === yearId) ?? chooseCalendarYear(years ?? [], today);
   const chosenId = chosen?.id;
-  useEffect(() => { setModalDirty(false); setDiscardPrompt(false); }, [modal]);
+  useEffect(() => { setModalDirty(false); setDiscardPrompt(false); discardReturnFocus.current = null; }, [modal]);
   useEffect(()=>{
     // Calendar task mode hides tabs, but the normal shell Back remains an
     // anchor. Prevent its real activation while a school write is in flight.
@@ -239,13 +240,24 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
   },[submitBusy,dialogBusy]);
   function dismissModal() {
     if (dialogBusy) return;
-    if (modalDirty) setDiscardPrompt(true);
-    else setModal(null);
+    if (modalDirty) {
+      if (!discardPrompt) {
+        const current = document.activeElement;
+        discardReturnFocus.current = current instanceof HTMLElement && current.closest("dialog[open]") ? current : null;
+      }
+      setDiscardPrompt(true);
+    } else setModal(null);
+  }
+  function keepModalDraft() {
+    const focus = discardReturnFocus.current;
+    discardReturnFocus.current = null;
+    setDiscardPrompt(false);
+    if (focus?.isConnected) focus.focus({preventScroll:true});
   }
   const discardNotice = discardPrompt && <div className={styles.modalActions} role="group"
     aria-label={locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?"}>
     <p role="status">{locale==="ar"?"لم تُحفَظ التعديلات بعد.":"Die Änderungen sind noch nicht gespeichert."}</p>
-    <button className={styles.secondary} type="button" onClick={()=>setDiscardPrompt(false)}>{t.back}</button>
+    <button className={styles.secondary} type="button" onClick={keepModalDraft}>{t.back}</button>
     <button className={styles.secondary} type="button" onClick={()=>setModal(null)}>
       {locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}
     </button>

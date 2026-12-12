@@ -35,6 +35,7 @@ on:
       - 'qa/web/ui-detail-tab-reselection.spec.ts'
       - 'qa/web/ui-calendar-preview.spec.ts'
       - 'qa/web/ui-calendar-dirty-modal.spec.ts'
+      - 'apps/web/src/features/school/Calendar.tsx'
       - 'qa/web/ui-public-sign-in-zoom.spec.ts'
       - 'qa/web/ui-native-controls.spec.ts'
 permissions:
