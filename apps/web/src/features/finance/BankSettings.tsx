@@ -1,9 +1,11 @@
 "use client";
 
-import { NativeButton } from "../../ui/NativeControls";
+import { NativeActionGroup, NativeButton } from "../../ui/NativeControls";
+import { NativeOverlay } from "@/ui/NativeOverlays";
 import css from "./FinanceWorkspace.module.css";
 
-import {useState,type FormEvent} from "react";
+import {useLayoutEffect,useRef,useState,type FormEvent} from "react";
+import {useRouter} from "next/navigation";
 import {
   bankChangeReceipt,bankProposal,bankStepUpProof,schoolBank,
   type BankProposal,type Locale,
@@ -22,15 +24,20 @@ const copy={
     review:"مراجعة البيانات",edit:"تعديل البيانات",
     password:"كلمة السر الحالية",wrongPassword:"كلمة السر غير صحيحة.",apply:"اعتماد حساب التحصيل",retry:"أعد المحاولة",
     saved:"تم التحديث حساب التحصيل",busy:"جارٍ التنفيذ",expired:"ابدأ تحققًا جديدًا لاعتماد التغيير.",
-    stale:"تغيّرت بيانات حساب التحصيل. أنشئ معاينة جديدة.",invalidIban:"راجع صيغة الآيبان وأرقام التحقق."},
+    stale:"تغيّرت بيانات حساب التحصيل. أنشئ معاينة جديدة.",invalidIban:"راجع صيغة الآيبان وأرقام التحقق.",
+    discard:"تجاهل التعديلات غير المحفوظة؟",cancel:"إلغاء",discardAction:"تجاهل التعديلات",waitExit:"انتظر انتهاء معالجة حساب التحصيل قبل المغادرة."},
   de:{title:"Zahlungskonto",current:"Aktives Zahlungskonto",empty:"Das Zahlungskonto ist noch nicht eingerichtet.",propose:"Neues Zahlungskonto",
     review:"Daten prüfen",edit:"Daten bearbeiten",
     password:"Aktuelles Passwort",wrongPassword:"Das Passwort ist falsch.",apply:"Zahlungskonto freigeben",retry:"Erneut versuchen",
     saved:"Zahlungskonto aktualisiert",busy:"Wird verarbeitet",expired:"Starte eine neue Verifizierung, um die Änderung zu bestätigen.",
-    stale:"Das Zahlungskonto wurde geändert. Prüfe die Daten erneut.",invalidIban:"Prüfe das IBAN-Format und die Prüfziffern."},
+    stale:"Das Zahlungskonto wurde geändert. Prüfe die Daten erneut.",invalidIban:"Prüfe das IBAN-Format und die Prüfziffern.",
+    discard:"Nicht gespeicherte Änderungen verwerfen?",cancel:"Abbrechen",discardAction:"Änderungen verwerfen",waitExit:"Warte, bis das Zahlungskonto fertig verarbeitet wurde, bevor du die Seite verlässt."},
 } as const;
 type Settings=ReturnType<typeof schoolBank.parse>;
 type Proof=ReturnType<typeof bankStepUpProof.parse>;
+type BankExit={href:string}|{traverse:()=>void};
+type BankNavigation=EventTarget&{traverseTo:(key:string)=>{committed:Promise<unknown>;finished:Promise<unknown>}};
+type BankHistoryEvent=Event&{navigationType?:string;destination?:{sameDocument?:boolean;key?:string}};
 
 export function BankSettings({locale}:{locale:Locale}){
   const labels=copy[locale];
@@ -47,34 +54,95 @@ export function BankSettings({locale}:{locale:Locale}){
 
 function BankEditor({locale,settings,saved,reload}:{locale:Locale;settings:Settings;saved:(masked:string)=>void;reload:()=>void}){
   const text=copy[locale],fields=transferCopy[locale],{persona}=useAccountScope();
-  const command=useSchoolCommand(persona);
-  const [beneficiary,setBeneficiary]=useState(settings.active?.beneficiary??""),[iban,setIban]=useState(settings.active?.iban??"");
+  const command=useSchoolCommand(persona),router=useRouter();
+  const initialBeneficiary=settings.active?.beneficiary??"",initialIban=settings.active?.iban??"";
+  const [beneficiary,setBeneficiary]=useState(initialBeneficiary),[iban,setIban]=useState(initialIban);
   const [proposal,setProposal]=useState<BankProposal>(),[proof,setProof]=useState<Proof>();
   const [password,setPassword]=useState("");
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
   const [submittedLabel,setSubmittedLabel]=useState("");
+  const [discardExit,setDiscardExit]=useState<BankExit>();
+  const [exitBlocked,setExitBlocked]=useState(false);
+  const exitOrigin=useRef<HTMLElement|null>(null);
+  const detachExit=useRef<(()=>void)|null>(null);
+  const dirty=beneficiary!==initialBeneficiary||iban!==initialIban||!!proposal;
   const candidate=bankProposal.safeParse({beneficiary,iban,revision:settings.revision});
   const request=(body:unknown)=>({method:"POST",headers:webHeaders(persona),body:JSON.stringify(body)});
   function closeVerification(){setProof(undefined);setPassword("");}
 
+  useLayoutEffect(()=>{
+    if(!dirty&&!busy)return;
+    const unload=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};
+    function requestExit(exit:BankExit,anchor?:HTMLAnchorElement){
+      if(busy){setExitBlocked(true);return;}
+      const focused=document.activeElement;
+      exitOrigin.current=focused instanceof HTMLElement&&focused!==document.body?focused:anchor??null;
+      setDiscardExit(current=>current??exit);
+    }
+    const link=(event:MouseEvent)=>{
+      if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||!(event.target instanceof Element))return;
+      const anchor=event.target.closest<HTMLAnchorElement>("a[href]");
+      if(!anchor||anchor.target&&anchor.target!=="_self"||anchor.hasAttribute("download")||anchor.getAttribute("href")?.startsWith("#"))return;
+      const target=new URL(anchor.href);
+      if(target.origin!==window.location.origin||target.href===window.location.href)return;
+      event.preventDefault();event.stopPropagation();
+      requestExit({href:target.pathname+target.search+target.hash},anchor);
+    };
+    // Like guardHistoryExit, intercept only cancelable same-document
+    // traversals; keep the exact history key rather than guessing the caller
+    // or issuing a second Back that could target a different entry.
+    const navigation=(window as Window&{navigation?:BankNavigation}).navigation;
+    const traverse=(event:Event)=>{
+      const {navigationType,destination}=event as BankHistoryEvent;
+      if(!navigation||!event.cancelable||navigationType!=="traverse"||!destination?.sameDocument||!destination.key)return;
+      const key=destination.key;
+      event.preventDefault();
+      requestExit({traverse:()=>{
+        const {committed,finished}=navigation.traverseTo(key);
+        void Promise.all([committed,finished]).catch(()=>{});
+      }});
+    };
+    navigation?.addEventListener("navigate",traverse);
+    window.addEventListener("beforeunload",unload);
+    document.addEventListener("click",link,true);
+    const detach=()=>{
+      navigation?.removeEventListener("navigate",traverse);
+      window.removeEventListener("beforeunload",unload);
+      document.removeEventListener("click",link,true);
+    };
+    detachExit.current=detach;
+    return ()=>{detach();detachExit.current=null;};
+  },[dirty,busy]);
+  function discard(){
+    if(!discardExit||busy||!detachExit.current)return;
+    detachExit.current();
+    detachExit.current=null;
+    setDiscardExit(undefined);
+    setBeneficiary(initialBeneficiary);setIban(initialIban);
+    setProposal(undefined);closeVerification();
+    setError("");
+    if("traverse" in discardExit)discardExit.traverse();
+    else router.push(discardExit.href);
+  }
+
   async function review(event:FormEvent){
     event.preventDefault();
     if(!candidate.success||busy)return;
-    setBusy(true);setError("");
+    setBusy(true);setError("");setExitBlocked(false);
     try{
       const {data}=await requestApi("/finance/bank/preview",bankProposal,request(candidate.data));
       setProposal(data);closeVerification();
     }catch(problem){
       if(problem instanceof ApiResponseError&&problem.status===409){setError(text.stale);reload();}
       else setError(problem instanceof ApiResponseError&&problem.fields?.iban?text.invalidIban:timetableError(locale,problem));
-    }finally{setBusy(false);}
+    }finally{setBusy(false);setExitBlocked(false);}
   }
   async function apply(event:FormEvent){
     event.preventDefault();
     if(!proposal||busy||!proof&&!password)return;
     let verified=proof;
     setSubmittedLabel(proof?text.retry:text.apply);
-    setBusy(true);setError("");
+    setBusy(true);setError("");setExitBlocked(false);
     try{
       if(!verified){
         const {data}=await requestApi("/finance/bank/step-up",bankStepUpProof,request({...proposal,currentPassword:password}));
@@ -90,7 +158,7 @@ function BankEditor({locale,settings,saved,reload}:{locale:Locale;settings:Setti
         if(!verified&&problem instanceof ApiResponseError&&problem.status===401)setError(text.wrongPassword);
         else setError(verified&&problem instanceof ApiResponseError&&problem.status===403?text.expired:timetableError(locale,problem));
       }
-    }finally{setBusy(false);}
+    }finally{setBusy(false);setExitBlocked(false);}
   }
 
   return <div className="auth-form">
@@ -101,6 +169,7 @@ function BankEditor({locale,settings,saved,reload}:{locale:Locale;settings:Setti
       <ConfirmedAt locale={locale} value={settings.active.effectiveAt}/>
     </section>:<p>{text.empty}</p>}
     {error&&<p role="alert">{error}</p>}
+    {exitBlocked&&<p role="status">{text.waitExit}</p>}
     {proposal?<section className="notice auth-form">
       <h2>{text.review}</h2>
       <dl className="auth-form">
@@ -124,5 +193,12 @@ function BankEditor({locale,settings,saved,reload}:{locale:Locale;settings:Setti
         onChange={(event)=>setIban(event.target.value)}/></label>
       <NativeButton type="submit" variant="primary" busy={busy} busyLabel={text.busy} disabled={!candidate.success}>{text.review}</NativeButton>
     </form>}
+    <NativeOverlay open={!!discardExit} trigger={exitOrigin} className="scope-sheet" aria-label={text.discard} onDismiss={()=>setDiscardExit(undefined)}>
+      <h2>{text.discard}</h2>
+      <NativeActionGroup>
+        <NativeButton autoFocus onClick={()=>setDiscardExit(undefined)}>{text.cancel}</NativeButton>
+        <NativeButton variant="destructive" onClick={discard}>{text.discardAction}</NativeButton>
+      </NativeActionGroup>
+    </NativeOverlay>
   </div>;
 }

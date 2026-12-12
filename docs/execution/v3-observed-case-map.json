@@ -6,13 +6,14 @@
     "legacy-r15-r20": "docs/execution/native-ui-v2-progress.md#r15r20-observed-product-qa-no-ci-status-treated-as-acceptance-alone",
     "vertical-picker": "docs/execution/v3-vertical-closure.md#closed-group-child--assessment-scope-selection-t06-05",
     "vertical-pending": "docs/execution/v3-vertical-closure.md#closed-pending-payment-recording-and-upload-t04-05",
-    "mapped-presentation-language": "docs/execution/v3-vertical-closure.md#presentation-language-and-existing-drafts-t04-10",
+    "mapped-presentation-language": "docs/execution/v3-vertical-closure.md#closed-presentation-language-and-existing-drafts-t04-10",
     "mapped-pull-threshold": "docs/execution/v3-vertical-closure.md#related-mapped-evidence-not-case-closure",
     "held-revoke": "docs/execution/v3-vertical-closure.md#verified-held-revocation-and-first-dense-roster-diagnostic",
     "finance-shell-caller": "docs/execution/v3-vertical-closure.md#closed-finance-workspace-return-t03-09",
     "android-system-back-fallback": "docs/execution/v3-vertical-closure.md#android-system-back-fallback-g1"
   },
   "branchClosed": {
+    "UI-T04-10": "mapped-presentation-language",
     "UI-T04-05": "vertical-pending",
     "UI-T06-05": "vertical-picker",
     "UI-T03-09": "finance-shell-caller"
@@ -34,7 +35,6 @@
     "UI-T04-04": "legacy-r15",
     "UI-T04-06": "legacy-r15",
     "UI-T04-07": "legacy-r14",
-    "UI-T04-10": "mapped-presentation-language",
     "UI-T05-01": "legacy-r14",
     "UI-T05-02": "legacy-r14",
     "UI-T05-03": "legacy-r15",

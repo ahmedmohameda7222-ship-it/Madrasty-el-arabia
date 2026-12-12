@@ -2,9 +2,10 @@
 
 import {ActiveTask} from "@/ui/ScreenMode";
 import {NativeActionGroup,NativeButton,NativeChoiceRow} from "@/ui/NativeControls";
+import {NativeOverlay} from "@/ui/NativeOverlays";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { z } from "zod";
 import {
   enrollmentSchema, rosterRowSchema, rolloverInput, rolloverPreviewSchema, schoolClassSchema,
@@ -85,6 +86,16 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
   const [failure, setFailure] = useState<unknown>();
   const [reload, setReload] = useState(0);
   const [rollover, showRollover] = useState(false);
+  const [classDirty,setClassDirty]=useState(false);
+  const [classBusy,setClassBusy]=useState(false);
+  const [classExit,setClassExit]=useState<{commit:()=>void}>();
+  const classExitOrigin=useRef<HTMLElement|null>(null);
+  function guardClassChange(commit:()=>void,origin:HTMLElement) {
+    if(classBusy)return;
+    if(!classDirty){commit();return;}
+    classExitOrigin.current=origin;
+    setClassExit({commit});
+  }
   function choose(year: string, schoolClass = "") {
     const url = new URL(window.location.href);
     for (const [key,value] of [["year",year],["class",schoolClass]]) {
@@ -115,22 +126,32 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
   let content: ReactNode = null;
   if (years) content = <>
     <section className="auth-card class-year-panel">
-      <label className="auth-form">{text.year}<select value={yearId} onChange={(event) => {
-        choose(event.target.value); setClasses(undefined); showRollover(false);
+      <label className="auth-form">{text.year}<select value={yearId} disabled={classBusy} onChange={(event) => {
+        const next=event.currentTarget.value;
+        guardClassChange(()=>{setEditingClass(undefined);choose(next);setClasses(undefined);showRollover(false);},event.currentTarget);
       }}>
         <option value="">{text.choose}</option>{years.map((row) => <option value={row.id} key={row.id}>{period(row)}</option>)}
       </select></label>
       {year && classes && <div className="auth-form">
-        <label>{text.classes}<select value={classId} onChange={(event) => choose(yearId,event.target.value)}>
+        <label>{text.classes}<select value={classId} disabled={classBusy} onChange={(event) => {
+          const next=event.currentTarget.value;
+          guardClassChange(()=>{setEditingClass(undefined);choose(yearId,next);},event.currentTarget);
+        }}>
           <option value="">{manageClasses && year.state !== "closed" ? text.newClass : text.classes}</option>
           {classes.map((row) => <option value={row.id} key={row.id}>{name(row, locale)}</option>)}
         </select></label>
-        {manageClasses && year.state !== "closed" && <details key={current?.id??"new"} className="class-settings-toggle" open={!current||editingClass===current.id}
-          onToggle={event=>{const open=event.currentTarget.open;if(current)setEditingClass(id=>open?current.id:id===current.id?undefined:id);}}>
-          <summary>{current ? (locale === "ar" ? "تعديل بيانات الفصل" : "Klassendaten bearbeiten")
+        {manageClasses && year.state !== "closed" && <details key={current?.id??"new"} className="class-settings-toggle" open={!current||editingClass===current.id}>
+          <summary onClick={event=>{
+            if(!current)return;
+            event.preventDefault();
+            if(editingClass===current.id)guardClassChange(()=>setEditingClass(undefined),event.currentTarget);
+            else setEditingClass(current.id);
+          }}>{current ? (locale === "ar" ? "تعديل بيانات الفصل" : "Klassendaten bearbeiten")
             : (locale === "ar" ? "إنشاء فصل جديد" : "Neue Klasse hinzufügen")}</summary>
           {(!current||editingClass===current.id)&&<><ActiveTask/><ClassForm key={current?.id ?? "new"} locale={locale} initial={current} yearId={year.id}
+            onDraftChange={setClassDirty} onPendingChange={setClassBusy}
             saved={(value) => {
+              setClassDirty(false);
               setEditingClass(undefined);choose(yearId,value.id);
               setClasses((rows) => [value, ...(rows ?? []).filter((row) => row.id !== value.id)]);
             }} /></>}
@@ -156,23 +177,43 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
     <AsyncSurface locale={locale} state={failure
       ? { kind: "error", message: requestProblem(locale, failure), retry: () => { setFailure(undefined); setReload(reload + 1); } }
       : content ? { kind: "ready", content } : { kind: "initialLoading" }} />
+    <NativeOverlay open={!!classExit} trigger={classExitOrigin} onDismiss={()=>setClassExit(undefined)}
+      className="scope-sheet auth-form" aria-label={locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?"}>
+      <p>{locale==="ar"?"لم تُحفَظ تعديلات الفصل بعد.":"Die Änderungen an der Klasse sind noch nicht gespeichert."}</p>
+      <NativeActionGroup>
+        <NativeButton onClick={()=>setClassExit(undefined)}>{locale==="ar"?"إلغاء":"Abbrechen"}</NativeButton>
+        <NativeButton variant="destructive" onClick={()=>{
+          const exit=classExit;
+          if(!exit||classBusy)return;
+          setClassExit(undefined);
+          setClassDirty(false);
+          exit.commit();
+        }}>{locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton>
+      </NativeActionGroup>
+    </NativeOverlay>
   </>;
 }
 
-function ClassForm({ locale, initial, yearId, saved }: {
+function ClassForm({ locale, initial, yearId, saved, onDraftChange, onPendingChange }: {
   locale: Locale; initial?: SchoolClass; yearId: string; saved: (value: SchoolClass) => void;
+  onDraftChange:(dirty:boolean)=>void; onPendingChange:(pending:boolean)=>void;
 }) {
   const text = labels[locale], action = useAction(locale), command = useAdminCommand();
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    onPendingChange(true);
     void action.run(async () => {
       const raw = { nameAr: form.get("ar"), nameDe: form.get("de"), capacity: form.get("cap") ? Number(form.get("cap")) : null };
       saved(await command(initial ? `/school/classes/${initial.id}` : "/school/classes", initial ? "PATCH" : "POST",
         { ...raw, ...(initial ? { revision: initial.revision } : { yearId, code: form.get("code") }) }, schoolClassSchema));
-    });
+    }).finally(()=>onPendingChange(false));
   };
-  return <form className="auth-form" onSubmit={submit} aria-busy={action.pending}>
+  return <form className="auth-form" onSubmit={submit} aria-busy={action.pending} onChange={event=>{
+    const form=new FormData(event.currentTarget);
+    const savedValues={code:initial?.code??"",ar:initial?.nameAr??"",de:initial?.nameDe??"",cap:String(initial?.capacity??"")};
+    onDraftChange(Object.entries(savedValues).some(([key,value])=>form.get(key)!==value));
+  }}>
     <label>{text.code}<input dir="ltr" name="code" defaultValue={initial?.code} pattern="[A-Z0-9][A-Z0-9_\-]{0,23}" required readOnly={Boolean(initial)} /></label>
     <label>{text.ar}<input name="ar" dir="rtl" defaultValue={initial?.nameAr} required maxLength={120} /></label>
     <label>{text.de}<input name="de" dir="ltr" defaultValue={initial?.nameDe} required maxLength={120} /></label>
