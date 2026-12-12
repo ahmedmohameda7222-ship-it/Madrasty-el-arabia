@@ -75,9 +75,9 @@ internal fun ReportBody(value:JSONObject,language:String,child:String?,open:(Rep
 private fun ReportAttendance(attendance:JSONObject,number:NumberFormat){
     HorizontalDivider()
     Text(stringResource(R.string.report_attendance),style=MaterialTheme.typography.titleLarge)
-    Text(stringResource(R.string.report_approved_days)+" · "+isolate(number.format(attendance.getInt("days"))))
+    ReportValue(stringResource(R.string.report_approved_days),number.format(attendance.getInt("days")))
     for((status,label) in statusLabels){
-        if(attendance.has(status))Text(stringResource(label)+" · "+isolate(number.format(attendance.getInt(status))))
+        if(attendance.has(status))ReportValue(stringResource(label),number.format(attendance.getInt(status)))
     }
 }
 @Composable
@@ -185,7 +185,7 @@ private fun GuardianReportBody(value:JSONObject,language:String,child:String,ope
 }
 @Composable
 private fun ReportValue(label:String,value:String){
-    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).padding(horizontal=16.dp,vertical=10.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min=56.dp).padding(horizontal=12.dp,vertical=8.dp),
         horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
         Text(label,Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
         Text(isolate(value),Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings="tnum"),textAlign=androidx.compose.ui.text.style.TextAlign.End)

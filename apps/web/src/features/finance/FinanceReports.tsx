@@ -159,10 +159,13 @@ function ReportBody({locale,data,filters,refresh,focus}:{
     <ConfirmedAt locale={locale} value={data.cutoff}/>
     {data.totals.map((value)=>{
       const money=(label:string,amount:number|null)=>amount===null?null:<div><dt>{label}</dt><dd><bdi dir="ltr">{financeAmount(amount,value.currency,locale)}</bdi></dd></div>;
+      const rateLabel=locale==="ar"?"نسبة تحصيل الفواتير":"Zahlungsquote";
+      const rate=value.collectibleMinor>0?value.appliedMinor/value.collectibleMinor*100:null;
       return <div className={css.summaryGroup} key={value.currency}>
-        <h2><bdi>{value.currency}</bdi></h2>
-        <div className={`${css.metrics} confirmed-number`}>{([[text.collectible,value.collectibleMinor],[text.applied,value.appliedMinor],[text.outstanding,value.outstandingMinor],[text.late,value.overdueMinor]] as const).map(([label,amount])=><div key={label}><small>{label}</small><strong><bdi>{financeAmount(amount,value.currency,locale)}</bdi></strong></div>)}</div>
-        <div className={css.panel}><small>{locale==="ar"?"نسبة تحصيل الفواتير":"Zahlungsquote"}</small><strong>{value.collectibleMinor>0?Math.round(value.appliedMinor/value.collectibleMinor*100):0}%</strong><progress max={100} value={value.collectibleMinor>0?Math.min(100,value.appliedMinor/value.collectibleMinor*100):0}/></div>
+        <h2><bdi dir="ltr">{value.currency}</bdi></h2>
+        <div className={`${css.balance} confirmed-number`}><small>{text.outstanding}</small><strong><bdi dir="ltr">{financeAmount(value.outstandingMinor,value.currency,locale)}</bdi></strong></div>
+        <div className={`${css.metrics} confirmed-number`}>{([[text.collectible,value.collectibleMinor],[text.applied,value.appliedMinor],[text.late,value.overdueMinor]] as const).map(([label,amount])=><div key={label}><small>{label}</small><strong><bdi dir="ltr">{financeAmount(amount,value.currency,locale)}</bdi></strong></div>)}</div>
+        <div className={css.panel}><small>{rateLabel}</small>{rate===null?<span>{locale==="ar"?"لا توجد مبالغ مستحقة للتحصيل":"Kein Betrag zur Einziehung"}</span>:<><strong><bdi dir="ltr">{Math.round(rate)}%</bdi></strong><progress max={100} value={Math.min(100,rate)} aria-label={rateLabel}/></>}</div>
         <details className={css.disclosure}><summary>{locale==="ar"?"تفاصيل الحساب":"Weitere Kennzahlen"}</summary><dl className={css.valueRows}>
           <div><dt>{text.invoiceCount}</dt><dd>{value.invoiceCount}</dd></div>
           {money(text.billed,value.billedMinor)}

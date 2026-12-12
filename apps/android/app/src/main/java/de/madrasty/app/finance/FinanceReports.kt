@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import de.madrasty.app.R
 import de.madrasty.app.academics.academicPages
 import de.madrasty.app.academics.academicRead
@@ -206,9 +207,18 @@ private fun ReportTotals(row: JSONObject, overdue: () -> Unit, matching: () -> U
     val currency = row.getString("currency")
     Text(isolate(currency), style = MaterialTheme.typography.titleMedium)
     var showDetails by remember { mutableStateOf(false) }
-    val keyFields = setOf("collectibleMinor", "appliedMinor", "outstandingMinor", "overdueMinor")
-    for ((field, label) in totalLabels.filterKeys { it in keyFields }) {
-        if (!row.isNull(field)) FinanceBalanceCard(stringResource(label), financeMoney(row.getLong(field), currency))
+    val primaryField = "outstandingMinor"
+    val keyFields = setOf("collectibleMinor", "appliedMinor", primaryField, "overdueMinor")
+    val primaryLabel=totalLabels.getValue(primaryField)
+    if(!row.isNull(primaryField))FinanceBalanceCard(stringResource(primaryLabel),financeMoney(row.getLong(primaryField),currency))
+    for ((field, label) in totalLabels.filterKeys { it in keyFields && it != primaryField }) {
+        if (!row.isNull(field)) PolishGroup {
+            Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(label),style=MaterialTheme.typography.bodySmall)
+                Text(financeMoney(row.getLong(field),currency),
+                    style=MaterialTheme.typography.headlineSmall.copy(fontSize=24.sp,lineHeight=32.sp,fontFeatureSettings="tnum"))
+            }
+        }
     }
     TextButton(onClick = { showDetails = !showDetails }) { Text(stringResource(R.string.finance_more_details)) }
     if (showDetails) {

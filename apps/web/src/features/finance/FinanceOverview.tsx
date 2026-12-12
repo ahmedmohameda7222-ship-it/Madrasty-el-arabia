@@ -24,7 +24,11 @@ export function FinanceOverview({locale,month,refresh,canPost=false,canIssue=fal
  const m=(n:number)=>financeAmount(n,data.currency,locale),max=Math.max(1,...data.months.map(x=>x.cash+x.bank)),last=data.months.at(-1);
  return <><div className={`${css.metrics} confirmed-number`}><div><small>{ar?"طلاب نشطون":"Aktive Schüler"}</small><strong>{new Intl.NumberFormat(locale).format(data.active)}</strong></div><div><small>{ar?"طلاب متوقفون":"Pausierende Schüler"}</small><strong>{new Intl.NumberFormat(locale).format(data.paused)}</strong></div><div><small>{ar?"اشتراكات نقدية":"Barzahlungen"}</small><strong><bdi>{last?m(last.cash):"—"}</bdi></strong></div><div><small>{ar?"تحويلات بنكية":"Überweisungen"}</small><strong><bdi>{last?m(last.bank):"—"}</bdi></strong></div></div>
  <details className={css.disclosure}><summary>{ar?"المدفوعات آخر ٦ شهور":"Zahlungen der letzten 6 Monate"}</summary><p><small>{ar?"صافي المقبوض حسب شهر الاستلام، بعد الإلغاءات والاستردادات.":"Nettoeingänge nach Eingangsmonat, abzüglich Stornos und Erstattungen."}</small></p>
- <div className={css.chart}>{data.months.map(row=><div key={row.month}><bdi>{row.month}</bdi><div className={css.track} role="img" aria-label={m(row.cash+row.bank)}><span style={{width:(row.cash/max*100)+"%"}}/><span style={{width:(row.bank/max*100)+"%"}}/></div><strong><bdi>{m(row.cash+row.bank)}</bdi></strong></div>)}</div>
+ {data.months.length>0?<ul className={css.chart}>{data.months.map(row=><li key={row.month}><bdi dir="ltr">{row.month}</bdi>
+   <div className={css.track} aria-hidden="true"><span style={{width:(row.cash/max*100)+"%"}}/><span style={{width:(row.bank/max*100)+"%"}}/></div>
+   <strong><bdi dir="ltr">{m(row.cash+row.bank)}</bdi></strong>
+   <small className={css.chartValues}>{ar?"نقدي":"Bar"}: <bdi dir="ltr">{m(row.cash)}</bdi> · {ar?"تحويل بنكي":"Überweisung"}: <bdi dir="ltr">{m(row.bank)}</bdi></small>
+ </li>)}</ul>:<p className={css.secondary}>{ar?"لا توجد بيانات مدفوعات لهذه الفترة.":"Für diesen Zeitraum liegen keine Zahlungsdaten vor."}</p>}
  <small>{ar?"أخضر: نقدي · رمادي: تحويل بنكي":"Grün: Bar · Grau: Überweisung"}</small></details></>;
  }}</TimetableRead></AsyncRegion>
  </div>;

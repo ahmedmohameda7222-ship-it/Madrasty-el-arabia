@@ -176,7 +176,7 @@ function ReportBody({locale,value,guardian,yearId}:{locale:Locale;value:Report;g
     ?`${accepted(total.earned)} / ${accepted(total.possible)} · ${text.marked} ${accepted(total.count)}`:text.emptyMarks;
   const attendance=value.attendance;
   const [expanded,setExpanded]=useState<string[]>([]);
-  const valueRow=(label:string,content:string)=> <div className="reference-report-row" key={label}><dt>{label}</dt><dd><bdi>{content}</bdi></dd></div>;
+  const valueRow=(label:string,content:string)=> <div className="reference-report-row" key={label}><dt>{label}</dt><dd className="confirmed-number"><bdi>{content}</bdi></dd></div>;
   if(guardian)return <>
     <h3 className="reference-report-heading">{text.attendance}</h3>
     {attendance.days===0?<p>{locale==="ar"?"لا توجد أيام بحضور معتمد خلال هذه السنة.":"Für dieses Schuljahr sind keine bestätigten Anwesenheitstage erfasst."}</p>:<p>{locale==="ar"?`تم تسجيل ${accepted(attendance.days)} يومًا معتمدًا: حضور ${accepted(attendance.present)}، تأخر ${accepted(attendance.late)}، غياب بعذر ${accepted(attendance.absent_excused)}، وغياب دون عذر ${accepted(attendance.absent_unexcused)}.`:`Es sind ${accepted(attendance.days)} bestätigte Tage erfasst: anwesend ${accepted(attendance.present)}, verspätet ${accepted(attendance.late)}, entschuldigt abwesend ${accepted(attendance.absent_excused)} und unentschuldigt abwesend ${accepted(attendance.absent_unexcused)}.`}</p>}
