@@ -968,3 +968,18 @@ test('advanced Payment held rejection does not replace or replay the proved simp
     assert.equal(advanced.requiredPngs.length,3);
   }
 });
+
+test('Family wizard exact back/resume is independent of existing wizard suites and dead Finance siblings',async()=>{
+  const {parse}=await import('yaml');
+  const select=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
+  const row=select.run.split('\n').find(line=>line.includes('wizard-and-summary-retry)'));
+  assert.ok(row);
+  assert.match(row,/calendar-native-press-android.*finance-summary-retry\|family-wizard-back-resume/);
+  assert.match(row,/length==7/);
+  assert.doesNotMatch(row,/payment-held-retry|clean-tab-context/);
+  for(const adapter of ['android','ios','web']){
+    const [spec]=getWebLane('family-wizard-back-resume-'+adapter).specs;
+    assert.equal(spec.expected,1);
+    assert.deepEqual(spec.env,{QA_V3_FAMILY_WIZARD_RESUME_ADAPTER:adapter});
+  }
+});

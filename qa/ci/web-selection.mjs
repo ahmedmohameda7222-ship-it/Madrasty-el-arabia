@@ -116,6 +116,15 @@ const lanes=Object.freeze({
       run('ui-admin-home-reduced-motion.spec.ts',undefined,{QA_V3_HOME_REDUCED_MOTION_ADAPTER:adapter},'off'),
     ],{trace:'off'})],
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'family-wizard-back-resume-'+adapter,lane(engine,[{
+      ...run('ui-family-wizard-back-resume.spec.ts',undefined,{QA_V3_FAMILY_WIZARD_RESUME_ADAPTER:adapter},'off'),
+      requiredPngs:[`qa-artifacts/ui-after/family-wizard-back-resume-${adapter}.png`],
+    }],{trace:'off'}),
+  ])),
+  'calendar-native-press-android':lane('chromium',[
+    run('ui-calendar-native-press-feedback.spec.ts',undefined,{},'off'),
+  ],{trace:'off'}),
   'advanced-payment-chromium':advancedPayment('chromium'),
   'advanced-payment-webkit':advancedPayment('webkit'),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([profile,engine])=>[

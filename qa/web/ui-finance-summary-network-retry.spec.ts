@@ -88,7 +88,9 @@ test("UI-T09-09 actual Finance summary retains confirmed scope after refresh fai
     const directNotice=surface.locator(":scope > .notice");
     const retryButton=page.getByRole("button",{name:"Erneut versuchen",exact:true});
     const retry=directNotice.getByRole("button",{name:"Erneut versuchen",exact:true});
-    const warning=directNotice.getByText("Der Dienst ist vorübergehend nicht verfügbar.",{exact:true});
+    // Stale data uses AsyncSurface's generic status copy, not the
+    // transport-specific message shown only on the cold error branch.
+    const warning=directNotice.getByRole("status").filter({hasText:/^Daten konnten nicht geladen werden$/});
     const coldError=surface.locator(':scope > [data-async-state="error"]').filter({has:retryButton});
     const state=surface.locator(':scope > [data-async-state="loading"]');
     const activate=async(control:ReturnType<typeof page.getByRole>)=>{
