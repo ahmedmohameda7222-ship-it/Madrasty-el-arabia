@@ -115,6 +115,12 @@ const lanes=Object.freeze({
     }],{trace:'off'}),
   ])),
   ...Object.fromEntries([['ios','webkit'],['android','chromium']].map(([adapter,engine])=>[
+    'task-pending-pull-'+adapter,lane(engine,[{
+      ...run('ui-task-pending-pull.spec.ts',undefined,{QA_V3_TASK_PULL_ADAPTER:adapter},'off'),
+      requiredPngs:[`qa-artifacts/ui-after/task-pending-pull-${adapter}.png`],
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium']].map(([adapter,engine])=>[
     'populated-inbox-pull-'+adapter,lane(engine,[{
       ...run('ui-populated-inbox-pull.spec.ts',undefined,{QA_V3_POPULATED_PULL_ADAPTER:adapter},'off'),
       requiredPngs:['held','settled'].map(state=>`qa-artifacts/ui-after/populated-pull-${adapter}-${state}.png`),

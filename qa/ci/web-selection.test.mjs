@@ -664,3 +664,13 @@ test('only the missing actual WA eligible Home reload is scheduled by the new ca
   assert.equal(target.specs[0].file,'ui-home-authorized-pull-android.spec.ts');
   assert.equal(target.specs[0].requiredPngs.length,1);
 });
+
+test('actual held task pull is separate from transaction-free dirty and eligible root pulls',()=>{
+  for(const [adapter,engine] of [['android','chromium'],['ios','webkit']]){
+    const target=getWebLane('task-pending-pull-'+adapter);
+    assert.equal(target.engine,engine);
+    assert.equal(target.specs.length,1);
+    assert.equal(target.specs[0].file,'ui-task-pending-pull.spec.ts');
+    assert.deepEqual(target.specs[0].requiredPngs,[`qa-artifacts/ui-after/task-pending-pull-${adapter}.png`]);
+  }
+});

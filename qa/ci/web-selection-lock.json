@@ -454,6 +454,12 @@
   "task-pull-exclusion-android": [
     "3b73001ee7f6afa88d2f13fb9a73188eaaab924d4cdc11d6cddc77b2942f5fc5"
   ],
+  "task-pending-pull-android": [
+    "3e72147061053461dd31facefe5c69c20d21ad9cba8949c7f049488490c42800"
+  ],
+  "task-pending-pull-ios": [
+    "be96eff66050d66a0d097342888a5cc7b3383ee6133b6a7aa85040cc557d3fe2"
+  ],
   "populated-inbox-pull-ios": [
     "45e77ef7313c02f8aecec2b479230ae63875d700181f1a20892e9d99acb6e6a6"
   ],
