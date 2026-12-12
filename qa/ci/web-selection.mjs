@@ -82,9 +82,11 @@ const lanes=Object.freeze({
       requiredPngs:['de','ar'].flatMap(locale=>['dialog','confirmed'].map(stage=>`qa-artifacts/ui-after/calendar-remove-${adapter}-${locale}-${stage}.png`)),
     }],{trace:'off'}),
   ])),
-  'after-active-role-isolation-android':lane('chromium',[
-    run('ui-native-v3-role-isolation.spec.ts',undefined,{QA_V3_ROLE_ISOLATION_PROFILE:'android',QA_V3_ROLE_ISOLATION_RELEASE_ORDER:'after-active'},'off'),
-  ],{trace:'off'}),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'after-active-role-isolation-'+adapter,lane(engine,[
+      run('ui-native-v3-role-isolation.spec.ts',undefined,{QA_V3_ROLE_ISOLATION_PROFILE:adapter,QA_V3_ROLE_ISOLATION_RELEASE_ORDER:'after-active'},'off'),
+    ],{trace:'off'}),
+  ])),
   'comms-ordinary-scroll-wi':lane('webkit',[{
     ...run('ui-comms-ordinary-scroll-wi.spec.ts',undefined,{},'off'),
     requiredPngs:['inbox','conversation'].map(owner=>`qa-artifacts/ui-after/comms-ordinary-scroll-wi-${owner}-menu.png`),

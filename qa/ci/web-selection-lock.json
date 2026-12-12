@@ -1,4 +1,10 @@
 {
+  "after-active-role-isolation-ios": [
+    "6196b01671cbc669cad4ea0669f9b0c77851f30ff309a6b86e4499a8463eadbb"
+  ],
+  "after-active-role-isolation-web": [
+    "8c76d0817ec04ceefd2be81e33b77a8c2f1021d6e8aaffd19e5043a3137ba580"
+  ],
   "calendar-remove-dialog-ios": [
     "5f681f865638970a0ce214f6be11b812b0585b9cac0ddf839ae7bbd6eb303ae5"
   ],
