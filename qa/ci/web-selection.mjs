@@ -29,7 +29,13 @@ const guardianScope=(engine,profiles)=>lane(engine,[{
 }]);
 const guidedScope=(engine)=>lane(engine,[run('ui-guided-workflows.spec.ts',
   'family-first dashboard opens one guardian-and-children form with optional class selection|the team workspace uses a dark compact directory and offers permanent-password classroom onboarding',{},undefined,2)]);
+const advancedPayment=(engine)=>lane(engine,[{
+  ...run('ui-finance-populated.spec.ts','UI-T04-05 advanced receipt keeps review and one authoritative completion during Back'),
+  requiredPngs:['pending','confirmed'].map(state=>`qa-artifacts/ui-after/payment-back-advanced-${engine}-${state}.png`),
+}]);
 const lanes=Object.freeze({
+  'advanced-payment-chromium':advancedPayment('chromium'),
+  'advanced-payment-webkit':advancedPayment('webkit'),
   'guided-scope-chromium':guidedScope('chromium'),
   'guided-scope-webkit':guidedScope('webkit'),
   ...financeIos,

@@ -390,7 +390,15 @@ test("UI-T04-05 pending payment guards the explicit Back fallback in WebKit", as
   finally { await context.close(); }
 });
 
-async function verifyPendingPaymentExit(page:Page,context:BrowserContext,exit:"history"|"explicit") {
+test("UI-T04-05 advanced receipt keeps review and one authoritative completion during Back",async ({browser,browserName})=>{
+  test.skip(browserName!=="chromium"&&browserName!=="webkit","Qualify the two supported Back behaviors, separately.");
+  test.setTimeout(120_000);
+  const context=await browser.newContext({baseURL:localOrigin,viewport:{width:390,height:844},serviceWorkers:"block"});
+  try { await verifyPendingPaymentExit(await context.newPage(),context,browserName==="chromium"?"history":"explicit","advanced"); }
+  finally { await context.close(); }
+});
+
+async function verifyPendingPaymentExit(page:Page,context:BrowserContext,exit:"history"|"explicit",variant:"simple"|"advanced"="simple") {
   const school = schoolFixtures();
   let release = () => {};
   try {
@@ -413,8 +421,16 @@ async function verifyPendingPaymentExit(page:Page,context:BrowserContext,exit:"h
     await page.goto(from);
     await page.locator(`a[href*="record-payment?invoice=${invoice.id}"]`).click();
     await expect(page).toHaveURL(/\/record-payment\?/);
+    if(variant==="advanced"){
+      await page.getByText("Weitere Optionen",{exact:true}).click();
+      await page.getByRole("link",{name:"Mehrere Rechnungen oder Überzahlung",exact:true}).click();
+      await expect(page).toHaveURL(url=>url.searchParams.get("advanced")==="1"&&url.searchParams.get("invoice")===invoice.id);
+      await page.getByRole("checkbox",{name:"Ich habe den externen Geldeingang bestätigt",exact:true}).check();
+      await page.getByRole("button",{name:"Prüfen",exact:true}).click();
+      expect(attempts).toBe(0);
+    }
     const paymentUrl=page.url();
-    const payment=page.getByRole("button",{name:"Zahlung bestätigen",exact:true});
+    const payment=page.getByRole("button",{name:variant==="advanced"?"Bestätigen":"Zahlung bestätigen",exact:true});
     await payment.click();
     await expect.poll(()=>attempts).toBe(1);
     const back=page.getByRole("link",{name:"Zurück",exact:true});
@@ -428,7 +444,13 @@ async function verifyPendingPaymentExit(page:Page,context:BrowserContext,exit:"h
     await expect(page).toHaveURL(paymentUrl);
     await expect(page.getByText("Warte auf den Abschluss der Zahlungserfassung, bevor du die Seite verlässt.")).toBeVisible();
     await expect(payment).toBeDisabled();
-    if(exit==="explicit"){
+    const advanceCapture=exit==="history"?"chromium":"webkit";
+    if(variant==="advanced"){
+      await expect(page.getByRole("button",{name:"Bearbeiten",exact:true})).toBeDisabled();
+      mkdirSync("qa-artifacts/ui-after",{recursive:true});
+      await page.screenshot({path:`qa-artifacts/ui-after/payment-back-advanced-${advanceCapture}-pending.png`});
+    }
+    if(exit==="explicit"&&variant==="simple"){
       mkdirSync("qa-artifacts/ui-after",{recursive:true});
       await page.screenshot({path:"qa-artifacts/ui-after/payment-back-webkit-pending.png"});
     }
@@ -437,10 +459,17 @@ async function verifyPendingPaymentExit(page:Page,context:BrowserContext,exit:"h
     expect((await receipt).status()).toBe(201);
     const confirmed=(await fixtureApi(school,`/finance/invoices/${invoice.id}`,{token,persona:"admin"})).payload.data;
     expect(confirmed.balanceMinor).toBe(0);
+    if(variant==="advanced"){
+      await expect(page.getByRole("status").filter({hasText:"Beleg erfasst"})).toBeVisible();
+      await expect(payment).toHaveCount(0);
+      await page.screenshot({path:`qa-artifacts/ui-after/payment-back-advanced-${advanceCapture}-confirmed.png`});
+    }
     if(exit==="explicit"){
-      await expect(page.getByRole("heading",{name:"Zahlung erfasst",exact:true})).toBeVisible();
+      if(variant==="simple"){
+        await expect(page.getByRole("heading",{name:"Zahlung erfasst",exact:true})).toBeVisible();
+        await page.screenshot({path:"qa-artifacts/ui-after/payment-back-webkit-confirmed.png"});
+      }
       await expect(back).toBeEnabled();
-      await page.screenshot({path:"qa-artifacts/ui-after/payment-back-webkit-confirmed.png"});
       const href=await back.getAttribute("href");
       expect(href).toMatch(/\/invoices/);
       await back.click();
