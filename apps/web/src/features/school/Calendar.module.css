@@ -147,9 +147,8 @@
 .noticeError,.noticeGood { margin: 5px 0; padding: 11px; border-radius: 9px; background: var(--error-container);
   color: var(--error); font-size: .8rem; }
 .noticeGood { color: var(--success); background: var(--success-container); }
-.overlay { position: fixed; z-index: 200; inset: 0; background: rgb(6 25 22 / .55); display: flex; align-items: center;
-  justify-content: center; overflow: auto; padding: 16px; }
-.modal { width: min(100%,500px); max-height: calc(100dvh - 30px); overflow: auto; border: 1px solid var(--rule); background: var(--card);
+.modal { box-sizing:border-box; width:min(calc(100% - 24px),500px); max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+  overflow:auto; overscroll-behavior:contain; border:1px solid var(--rule); background:var(--card);
   color: var(--ink); border-radius: 18px; padding: 23px; box-shadow: 0 24px 90px #061d1a42; }
 .modalHeader { display: flex; justify-content: space-between; gap: 15px; margin-bottom: 20px; }
 .modalHeader h2 { font-size: 1.25rem; }
@@ -157,7 +156,7 @@
 .iconButton { padding: 0; min-inline-size: 44px; min-block-size: 44px; border-radius: 10px; font-size: 1.5rem; flex: none; }
 .modalActions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px;
   margin-top: 22px; }
-.weekSelector { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 6px; }
+.weekSelector { display:grid; grid-template-columns:repeat(7,minmax(44px,1fr)); gap:8px; overflow-x:auto; }
 .weekActive,.weekIdle { border: 1px solid var(--control-outline); border-radius: 9px; min-width: 0; min-height: 51px;
   display: flex; flex-direction: column; gap: 0; align-items: center; justify-content: center; background: var(--card);
   color: var(--ink); font-weight: 750; }

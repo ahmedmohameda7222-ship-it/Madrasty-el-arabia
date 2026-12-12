@@ -1,5 +1,6 @@
 "use client";
 
+import {NativeOverlaySurface} from "../../ui/NativeOverlays";
 import {ActiveTask} from "@/ui/ScreenMode";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import Link from "next/link";
@@ -12,7 +13,7 @@ import {useSchoolCommand} from "@/api/commands";
 import {requestApi,ApiResponseError} from "@/api/client";
 import {dictionary,localizedError} from "@/i18n";
 import {Icon} from "@/ui/Icon";
-import {NativeActionGroup,NativeActionSheet,NativeAvatar,NativeButton} from "@/ui/NativeControls";
+import {NativeActionGroup,NativeAvatar,NativeButton} from "@/ui/NativeControls";
 
 const copy={
  ar:{title:"الملف الشخصي",mine:"بياناتي",children:"أبنائي",name:"الاسم",birth:"تاريخ الميلاد",phone:"رقم الهاتف",address:"العنوان (اختياري)",age:"العمر",years:"سنة",save:"حفظ",reload:"تحديث البيانات",invalid:"راجع البيانات المدخلة.",edit:"تعديل",cancel:"إلغاء",email:"البريد الإلكتروني لتسجيل الدخول",changeEmail:"تغيير البريد الإلكتروني",changePassword:"تغيير كلمة السر",security:"أمان الحساب",missing:"غير محدد",class:"الفصل",discard:"تجاهل التعديلات غير المحفوظة؟",teaching:"الفصول والمواد",noTeaching:"لا توجد تكليفات تدريس حالية."},
@@ -119,7 +120,7 @@ export function ProfileEditor({locale,initial}:{locale:Locale;initial:AccountPro
 </>}
   {feedback&&<p role={feedback.error?"alert":"status"}>{feedback.message}</p>}
   {feedback?.error&&<button type="button" className="plain-button" disabled={busy} onClick={()=>requestDiscard("reload")}>{t.reload}</button>}
-  <NativeActionSheet dialogRef={discardDialog} aria-label={t.discard} onClose={()=>setDiscardAction(undefined)}>
+  <NativeOverlaySurface refTarget={discardDialog} className="scope-sheet" aria-label={t.discard} onClose={()=>setDiscardAction(undefined)}>
     <h2>{t.discard}</h2>
     <NativeActionGroup>
       <NativeButton autoFocus onClick={()=>discardDialog.current?.close()}>{t.cancel}</NativeButton>
@@ -128,6 +129,6 @@ export function ProfileEditor({locale,initial}:{locale:Locale;initial:AccountPro
         discardDialog.current?.close();finishDiscard(discardAction);
       }}>{locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton>
     </NativeActionGroup>
-  </NativeActionSheet>
+  </NativeOverlaySurface>
  </div>
 }

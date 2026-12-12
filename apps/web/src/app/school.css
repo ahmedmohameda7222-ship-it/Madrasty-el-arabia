@@ -1065,3 +1065,8 @@ select.native-scope-select,
 .native-multiline { min-block-size:88px; min-inline-size:0; resize:vertical; }
 
 .school-content .teacher-gradebook .teacher-gradebook-entry > label > input {min-block-size:48px; font-variant-numeric:tabular-nums;}
+
+.native-overlay { overscroll-behavior:contain; }
+.native-overlay::backdrop { background:rgb(5 20 26 / 48%); }
+.native-overlay .sheet-header button { min-block-size:44px; }
+.school-shell[data-platform="android"] .native-overlay .sheet-header button { min-block-size:48px; }

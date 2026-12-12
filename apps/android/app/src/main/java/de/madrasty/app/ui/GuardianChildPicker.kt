@@ -5,9 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,12 +40,7 @@ internal fun GuardianChildPicker(choices: List<ScopeOption>, selectedId: String?
                 Text("⌄")
             }
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.widthIn(max = 300.dp)) {
-            choices.forEach { child ->
-                PolishRow(title = isolate(child.label), selected = child.id == selectedId,
-                    onClick = { expanded = false; choose(child.id) })
-            }
-        }
+        if (expanded) PolishScopeSheet(choices, selectedId, onDismiss = { expanded = false }, onSelect = choose)
     }
 }
 

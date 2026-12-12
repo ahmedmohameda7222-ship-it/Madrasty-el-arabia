@@ -1,5 +1,7 @@
 package de.madrasty.app.school
 
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.ui.PolishDetailHeader
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -112,9 +114,9 @@ fun CalendarScreen(model: IdentityViewModel, close: () -> Unit) {
         Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        TextButton(onClick = close, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.back)) }
-        Text(stringResource(R.string.school_calendar), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+        PolishDetailHeader(R.string.school_calendar,close)
         AsyncSurface(state) { calendar ->
+            ActiveTask()
             SettingsForm(calendar.settings, command = { model.schoolCommand(requests, "/school/settings", "PATCH", it) })
             HorizontalDivider()
             Text(stringResource(R.string.school_years), style = MaterialTheme.typography.titleLarge)

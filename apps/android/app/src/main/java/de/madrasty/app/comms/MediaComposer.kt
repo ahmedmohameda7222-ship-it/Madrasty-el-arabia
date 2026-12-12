@@ -25,7 +25,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ModalBottomSheet
+import de.madrasty.app.ui.PolishModalSheet
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.DropdownMenuItem
@@ -222,7 +222,7 @@ internal fun MediaComposer(
             IconButton(enabled=!locked&&!capturing,onClick={menuOpen=true},modifier=Modifier.size(48.dp)){
                 Icon(painterResource(R.drawable.ic_comms_add),contentDescription=stringResource(R.string.comms_first_media))
             }
-            if(menuOpen)ModalBottomSheet(onDismissRequest={menuOpen=false}){Column(Modifier.fillMaxWidth().padding(bottom=16.dp)){
+            if(menuOpen)PolishModalSheet(onDismiss={menuOpen=false}){Column(Modifier.fillMaxWidth().padding(bottom=16.dp)){
                 Text(stringResource(R.string.comms_first_media), Modifier.padding(horizontal=16.dp,vertical=8.dp).semantics{heading()},
                     style=MaterialTheme.typography.titleLarge)
                 DropdownMenuItem(modifier=Modifier.heightIn(min=56.dp),text={Text(stringResource(R.string.chat_media_gallery))},enabled=!locked&&!capturing,onClick={

@@ -1,6 +1,7 @@
 "use client";
 
-import {useEffect,useRef,useState} from "react";
+import {NativeOverlay} from "../../ui/NativeOverlays";
+import {useRef,useState} from "react";
 import {invoiceSummary,invoiceState,type Locale} from "@madrasty/contracts";
 import {useAcademicPage,AcademicPageItems} from "@/features/academics/shared";
 import {Icon} from "@/ui/Icon";
@@ -22,17 +23,14 @@ export function ParentFinanceFilters({locale,month,student,status,onMonth,onStud
   const openLabel=ar?"مستحقة":"Offen";
   const statuses=[["",allStates],["open",openLabel],...invoiceState.options.map(key=>[key,key==="unpaid"?(ar?"غير مدفوعة":"Unbezahlt"):text[key]] as const)] as const;
   const [active,setActive]=useState<Filter>();
-  const dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement|null>(null);
+  const trigger=useRef<HTMLButtonElement|null>(null);
   const choices=useAcademicPage("/finance/invoices?limit=100",invoices,0);
   const rows=choices.visible?.items??[];
   const months=[...new Set(rows.map(row=>row.period))].sort().reverse();
   const children=[...new Map(rows.map(row=>[row.studentId,row.studentName])).entries()];
   const selectedName=children.find(([id])=>id===student)?.[1];
   function open(filter:Filter,button:HTMLButtonElement){trigger.current=button;setActive(filter);}
-  useEffect(()=>{
-    if(active&&!dialog.current?.open)dialog.current?.showModal();
-  },[active]);
-  function close(){dialog.current?.close();}
+  function close(){setActive(undefined);}
   function select(value:string){
     if(active==="month")onMonth(value||undefined);
     if(active==="student")onStudent(value||undefined);
@@ -47,7 +45,8 @@ export function ParentFinanceFilters({locale,month,student,status,onMonth,onStud
     <button className={css.filterRow} type="button" aria-haspopup="dialog" onClick={event=>open("month",event.currentTarget)}><Icon name="calendar"/><span>{labels.month}</span><bdi>{month?financeDate(month,locale,"month"):allMonths}</bdi><Icon name="chevron"/></button>
     {onStatus&&<button className={css.filterRow} type="button" aria-haspopup="dialog" onClick={event=>open("status",event.currentTarget)}><span>{labels.status}</span><bdi>{statuses.find(([key])=>key===status)?.[1]??allStates}</bdi><Icon name="chevron"/></button>}
     <button className={css.filterRow} type="button" aria-haspopup="dialog" onClick={event=>open("student",event.currentTarget)}><span>{labels.student}</span><bdi>{student?selectedName??(ar?"الطالب المحدد":"Ausgewählter Schüler"):allChildren}</bdi><Icon name="chevron"/></button>
-    <dialog ref={dialog} className={css.filterSheet} aria-label={active?labels[active]:labels.month} onClose={()=>{setActive(undefined);trigger.current?.focus();}} onClick={event=>{if(event.target===event.currentTarget)close();}}>
+    <NativeOverlay open={!!active} onDismiss={close} trigger={trigger} focusSelected dismissOutside className={css.filterSheet}
+      aria-label={active?labels[active]:labels.month}>
       {active&&<div className={css.filterSheetBody}>
         <header><h2>{labels[active]}</h2><button className="plain-button" type="button" onClick={close}>{ar?"إغلاق":"Schließen"}</button></header>
         {active==="status"?<ul className={css.filterOptions}>{statuses.map(([value,label])=>option(value,label,status))}</ul>:<>
@@ -55,6 +54,6 @@ export function ParentFinanceFilters({locale,month,student,status,onMonth,onStud
           <AcademicPageItems locale={locale} page={choices} emptyMessage={ar?"لا توجد فواتير بعد":"Noch keine Rechnungen"}>{()=><ul className={css.filterOptions}>{active==="month"?months.map(value=>option(value,financeDate(value,locale,"month"),month)):children.map(([id,name])=>option(id,name,student))}</ul>}</AcademicPageItems>
         </>}
       </div>}
-    </dialog>
+    </NativeOverlay>
   </div>;
 }

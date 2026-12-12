@@ -1,6 +1,6 @@
 "use client";
 
-import { NativeActionSheet } from "../../ui/NativeControls";
+import { NativeOverlaySurface } from "../../ui/NativeOverlays";
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {
   mediaUploadGrant,mediaUploadState,voiceMaxMilliseconds,type Locale,type Persona,
@@ -288,13 +288,13 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
         disabled={!interactive||locked||working} onClick={()=>setExpanded(value=>!value)}><Icon name={expanded?"close":"plus"}/></button>
       <input ref={photoInput} type="file" hidden accept="image/*" onChange={(event)=>{void pick(event.currentTarget.files?.[0]);event.currentTarget.value="";}}/>
       <input ref={cameraInput} type="file" hidden accept="image/*" capture="environment" onChange={(event)=>{void pick(event.currentTarget.files?.[0]);event.currentTarget.value="";}}/>
-      <NativeActionSheet dialogRef={attachmentSheet} className="comms-attachment-sheet" aria-label={locale==="ar"?"المرفقات":"Anhänge"} onClose={()=>setExpanded(false)} onClick={event=>{if(event.target===event.currentTarget)event.currentTarget.close();}}>
+      <NativeOverlaySurface refTarget={attachmentSheet} className="scope-sheet comms-attachment-sheet" aria-label={locale==="ar"?"المرفقات":"Anhänge"} onClose={()=>setExpanded(false)} onClick={event=>{if(event.target===event.currentTarget)event.currentTarget.close();}}>
         <div className="sheet-header"><h2>{locale==="ar"?"المرفقات":"Anhänge"}</h2><button type="button" className="plain-button" onClick={()=>attachmentSheet.current?.close()}>{locale==="ar"?"إغلاق":"Schließen"}</button></div>
         <div className="comms-attachment-options">
           <button type="button" disabled={!interactive||locked||working} onClick={()=>{attachmentSheet.current?.close();setExpanded(false);photoInput.current?.click();}}><Icon name="photo"/>{labels.gallery}</button>
           <button type="button" disabled={!interactive||locked||working} onClick={()=>{attachmentSheet.current?.close();setExpanded(false);cameraInput.current?.click();}}><Icon name="camera"/>{labels.camera}</button>
         </div>
-      </NativeActionSheet>
+      </NativeOverlaySurface>
     </>}
     {mic!=="idle"&&<div className="comms-recording-panel" role="group" data-recording-state={mic}>
       {mic==="paused"&&pausedPreview?<VoiceDraftPreview file={pausedPreview.file} src={pausedPreview.src} label={labels.audio} locale={locale}/>:<div className="comms-recording-progress">
