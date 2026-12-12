@@ -1,5 +1,6 @@
 "use client";
 
+import { AsyncRegion } from "@/ui/AsyncSurface";
 import Link from "next/link";
 import {useSearchParams} from "next/navigation";
 import {useState,type FormEvent} from "react";
@@ -100,8 +101,8 @@ export function FinanceReports({locale,staff,initial,canPost=false,canIssue=fals
         <button type="submit" className="primary-button" disabled={!financeReportQuery.safeParse(draft).success}>{text.apply}</button>
       </div>
     </form></details>}
-    <TimetableRead locale={locale} result={summary}>{(data)=><ReportBody locale={locale} data={data} filters={filters}
-      refresh={refresh} focus={focus}/>}</TimetableRead>
+    <AsyncRegion shape="finance"><TimetableRead locale={locale} result={summary}>{(data)=><ReportBody locale={locale} data={data} filters={filters}
+      refresh={refresh} focus={focus}/>}</TimetableRead></AsyncRegion>
 
   </section>;
 }
@@ -145,7 +146,7 @@ function ReportBody({locale,data,filters,refresh,focus}:{
     </div>)}
     <section className="auth-form" data-parent-open-invoices aria-label={locale==="ar"?"الفواتير المستحقة":"Offene Rechnungen"}>
       <h2>{locale==="ar"?"الفواتير المستحقة":"Offene Rechnungen"}</h2>
-      <TimetableRead locale={locale} result={preview}>{items=>items.length?<ul className={css.recordList}>{items.map(item=>{const target=new URLSearchParams(invoiceParams);target.set("invoice",item.id);target.set("returnFinanceOverview","1");return <li key={item.id}><InvoiceSummaryRow locale={locale} item={item} href={`${root}/invoices?${target}`}/></li>;})}</ul>:<p className={css.secondary}>{locale==="ar"?"لا توجد فواتير مستحقة في الفترة المختارة.":"Keine offenen Rechnungen im gewählten Zeitraum."}</p>}</TimetableRead>
+      <AsyncRegion shape="records"><TimetableRead locale={locale} result={preview}>{items=>items.length?<ul className={css.recordList}>{items.map(item=>{const target=new URLSearchParams(invoiceParams);target.set("invoice",item.id);target.set("returnFinanceOverview","1");return <li key={item.id}><InvoiceSummaryRow locale={locale} item={item} href={`${root}/invoices?${target}`}/></li>;})}</ul>:<p className={css.secondary}>{locale==="ar"?"لا توجد فواتير مستحقة في الفترة المختارة.":"Keine offenen Rechnungen im gewählten Zeitraum."}</p>}</TimetableRead></AsyncRegion>
       <Link className="plain-button" href={`${root}/invoices${invoiceParams.size?"?"+invoiceParams.toString():""}`}>{locale==="ar"?"كل الفواتير":"Alle Rechnungen"}</Link>
     </section>
     {data.totals.length>0&&<details className={css.disclosure} onToggle={event=>setHistoryOpen(event.currentTarget.open)}><summary>{locale==="ar"?"حركات كشف الحساب":"Buchungsvorgänge"}</summary><AcademicPageItems locale={locale} page={page} emptyMessage={locale==="ar"?"لا توجد حركات مالية.":"Keine Buchungen."}>{rows=><ul className="group-list">{rows.map(item=><StatementLine key={item.kind+":"+item.id} locale={locale} item={item}/>)}</ul>}</AcademicPageItems></details>}

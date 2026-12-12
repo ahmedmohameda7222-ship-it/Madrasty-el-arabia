@@ -1,5 +1,6 @@
 package de.madrasty.app.school
 
+import de.madrasty.app.ui.SkeletonShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -143,7 +144,7 @@ private fun AdminHome(
     profile:()->Unit, schedule:()->Unit, openNewsItem:(String)->Unit, openEventItem:(String)->Unit, createEvent:()->Unit,
 ) {
     val work = scheduleRead("/school/work-queues",refresh,model::timetableObject)
-    AsyncSurface(work) { summary ->
+    AsyncSurface(work,SkeletonShape.Home) { summary ->
         if (summary.optBoolean("setupRequired")) {
             val mayConfigure=summary.optBoolean("mayConfigure")
             RoleHero(Persona.Admin,stringResource(R.string.queue_title),stringResource(R.string.school_setup_required),
@@ -310,7 +311,7 @@ fun AdminTasksScreen(model:IdentityViewModel,open:(WorkQueueSelection)->Unit,clo
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         TextButton(onClick=close){Text(stringResource(R.string.back))}
         Text(stringResource(R.string.queue_title),style=MaterialTheme.typography.headlineMedium)
-        AsyncSurface(work){summary->
+        AsyncSurface(work,SkeletonShape.Queue){summary->
             if(summary.optBoolean("setupRequired")){Text(stringResource(R.string.school_setup_required));return@AsyncSurface}
             val asOf=summary.getString("asOf")
             Text(isolate(asOf))
@@ -402,7 +403,7 @@ private fun HomeSchedule(model: IdentityViewModel, child:String?, open:(String?)
         }
         val today = date.getString("today")
         val week = scheduleRead("/school/timetable?weekOf=$today" + (child?.let { "&childId=$it" } ?: ""),refresh,model::timetableObject)
-        AsyncSurface(week) { value ->
+        AsyncSurface(week,SkeletonShape.Calendar) { value ->
             val suffix = if (language == "de") "De" else "Ar"
             val lessons = value.getJSONArray("slots").tableRows().filter { it.getString("date") == today && it.getBoolean("teaching") }
                 .sortedBy { it.getInt("start") }
@@ -460,7 +461,7 @@ fun SchoolWorkQueueScreen(model: IdentityViewModel, selection: WorkQueueSelectio
         TextButton(onClick=close) { Text(stringResource(R.string.back)) }
         Text(stringResource(queueLabels.getValue(selection.key)),style=MaterialTheme.typography.headlineMedium)
         Text(isolate(selection.asOf))
-        AsyncSurface(state) { page ->
+        AsyncSurface(state,SkeletonShape.Queue) { page ->
             val items = page.data.getJSONArray("items").tableRows()
             if (items.isEmpty()) Text(stringResource(R.string.queue_empty))
             items.forEach { row ->

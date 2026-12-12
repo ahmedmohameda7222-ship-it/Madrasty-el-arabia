@@ -1,5 +1,6 @@
 package de.madrasty.app.finance
 
+import de.madrasty.app.ui.SkeletonShape
 import androidx.compose.runtime.key
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -85,13 +86,13 @@ internal fun FinanceReports(
                 if(count>0) TextButton(onClick=openBilling){Text(stringResource(R.string.finance_payer_issues,count))}
             }
         }
-        AsyncSurface(read) { data ->
+        AsyncSurface(read,SkeletonShape.Finance) { data ->
             if (data.getString("scope") == "payer") {
                 FinancePayerSummary(data.financeRows("totals"))
                 Text(stringResource(R.string.finance_recent_open),style=MaterialTheme.typography.titleMedium)
                 val previewPath="/finance/invoices?limit=3&state=open"+(filters.student?.let{"&studentId="+Uri.encode(it)}?:"")+(filters.period.takeIf(::validBillingMonth)?.let{"&period="+Uri.encode(it)}?:"")
                 val preview=academicRead(previewPath,version+model.attendanceNetworkRevision){model.records(it)}
-                AsyncSurface(preview){items->
+                AsyncSurface(preview,SkeletonShape.Records){items->
                     if(items.isEmpty())Text(stringResource(R.string.finance_preview_empty))
                     else PolishGroup{items.forEachIndexed{index,item->
                         if(index>0)HorizontalDivider()

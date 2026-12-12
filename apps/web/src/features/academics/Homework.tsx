@@ -1,5 +1,6 @@
 "use client";
 
+import { AsyncRegion } from "@/ui/AsyncSurface";
 import { NativeActionGroup, NativeButton, NativeSurface } from "../../ui/NativeControls";
 import Link from "next/link";
 import { useEffect,useState,type FormEvent } from "react";
@@ -95,8 +96,8 @@ function WorkList({locale,revision,initial,child,offering,canPlan}:{
     {notice&&<p role="status">{notice}</p>}
     {id?<>
       <button className="plain-button" onClick={()=>{setId(undefined);setNotice("");}}>{text.back}</button>
-      <TimetableRead locale={locale} result={detail}>{(value)=><HomeworkDetails key={value.id} locale={locale} value={value} child={child}
-        saved={saved} refresh={()=>setChanges((n)=>n+1)}/>}</TimetableRead>
+      <AsyncRegion shape="detail"><TimetableRead locale={locale} result={detail}>{(value)=><HomeworkDetails key={value.id} locale={locale} value={value} child={child}
+        saved={saved} refresh={()=>setChanges((n)=>n+1)}/>}</TimetableRead></AsyncRegion>
     </>:<>
       {offering&&canPlan&&(!teacher||!create)&&<button className={teacher ? "primary-button teacher-academic-create" : "plain-button"} onClick={()=>setCreate(true)}>{text.newWork}</button>}
       {offering&&canPlan&&create&&<>{teacher && <h2>{text.newWork}</h2>}<HomeworkForm locale={locale} offering={offering}

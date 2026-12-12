@@ -205,7 +205,7 @@ export function ContactDirectory({ locale, contact }: { locale: Locale; contact?
         {(["mine","all"] as const).map(key=><button key={key} type="button" disabled={!interactive} aria-pressed={mode===key} onClick={()=>setMode(key)}>{text[key]}</button>)}
       </div>
     </>}
-    <AsyncSurface locale={locale} state={view.kind==="ready"||view.kind==="refreshing"?{...view,content}:view}/>
+    <AsyncSurface locale={locale} state={view.kind==="ready"||view.kind==="refreshing"?{...view,content}:view.kind==="initialLoading"?{...view,shape:"directory"}:view}/>
   </section>;
 }
 export function DirectoryCard({entry,locale}:{entry:DirectoryEntry;locale:Locale}) {

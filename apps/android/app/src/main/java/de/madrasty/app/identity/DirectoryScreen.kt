@@ -1,5 +1,6 @@
 package de.madrasty.app.identity
 
+import de.madrasty.app.ui.SkeletonShape
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.key
 import de.madrasty.app.ui.SchoolSearchField
@@ -126,7 +127,7 @@ private fun DirectoryResults(model: IdentityViewModel, query: String, view: Stri
     val offices=academicRead("/directory?role=office&limit=10&query=${Uri.encode(query)}",refresh){path->
         decodeData(model.schoolRequest(path)){value->val rows=value as JSONArray;List(rows.length(),rows::getJSONObject)}.data
     }
-    AsyncSurface(state) { page ->
+    AsyncSurface(state,SkeletonShape.Directory) { page ->
         val people = page.data.filter { it.getJSONObject("target").getString("kind") == "person" }
         if (people.isEmpty()) Text(stringResource(R.string.directory_empty))
         val groups = listOf("teacher" to R.string.comms_teachers, "admin" to R.string.comms_administration, "guardian" to R.string.comms_parents)
@@ -278,7 +279,7 @@ private fun DirectoryDetail(model: IdentityViewModel, id: String, refresh: Int, 
             decodeData(model.schoolRequest("/directory/$id")) { it as JSONObject }.data
         }
     }
-    AsyncSurface(state) { row ->
+    AsyncSurface(state,SkeletonShape.Detail) { row ->
         val title = title(row,language)
         Text(isolate(row.optional("displayName") ?: title),style = MaterialTheme.typography.titleLarge)
         if (row.optional("displayName") != null) Text(isolate(title))

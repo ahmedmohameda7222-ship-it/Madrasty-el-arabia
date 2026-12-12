@@ -4,10 +4,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -18,7 +22,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.focusable
@@ -32,33 +38,33 @@ import de.madrasty.app.R
 import kotlinx.coroutines.delay
 
 sealed interface AsyncState<out T> {
-    data class InitialLoading(val shape: SkeletonShape = SkeletonShape.List) : AsyncState<Nothing>
-    data class Refreshing<T>(val content: T, val confirmedAt: String? = null) : AsyncState<T>
-    data class Ready<T>(val content: T) : AsyncState<T>
+    sealed interface WithContent<out T> : AsyncState<T> { val content: T }
+    data class InitialLoading(val shape: SkeletonShape = SkeletonShape.Generic) : AsyncState<Nothing>
+    data class Refreshing<T>(override val content: T, val confirmedAt: String? = null) : WithContent<T>
+    data class Ready<T>(override val content: T) : WithContent<T>
     data class Empty(val filtered: Boolean = false, val clear: (() -> Unit)? = null) : AsyncState<Nothing>
     data class Error(val retry: () -> Unit, val message: String? = null) : AsyncState<Nothing>
     data class Offline(val retry: () -> Unit) : AsyncState<Nothing>
-    data class Stale<T>(val content: T, val confirmedAt: String, val retry: () -> Unit) : AsyncState<T>
-    data class OfflineDraft<T>(val content: T, val confirmedAt: String? = null) : AsyncState<T>
-    data class Conflict<T>(val content: T) : AsyncState<T>
-    data class ReadOnly<T>(val content: T, val reason: String? = null) : AsyncState<T>
+    data class Stale<T>(override val content: T, val confirmedAt: String, val retry: () -> Unit) : WithContent<T>
+    data class OfflineDraft<T>(override val content: T, val confirmedAt: String? = null) : WithContent<T>
+    data class Conflict<T>(override val content: T) : WithContent<T>
+    data class ReadOnly<T>(override val content: T, val reason: String? = null) : WithContent<T>
     data class Forbidden(val returnToAllowed: (() -> Unit)? = null) : AsyncState<Nothing>
 }
 
 enum class SkeletonShape(val rows: Int, val rowHeight: Int) {
-    List(4, 54), Card(2, 60), Detail(4, 66)
+    Generic(3, 54), List(5, 56), Card(2, 60), Detail(5, 66),
+    Home(3, 64), Queue(5, 56), Directory(5, 68), Homework(5, 64), Finance(3, 64),
+    Records(5, 64), Roster(5, 64), Calendar(4, 56), Timeline(5, 54), Inbox(5, 80),
+    Media(3, 90), Settings(5, 56)
 }
 
 @Composable
-fun <T> AsyncSurface(state: AsyncState<T>, content: @Composable (T) -> Unit) {
+fun <T> AsyncSurface(state: AsyncState<T>, shape: SkeletonShape? = null, content: @Composable (T) -> Unit) {
     when (state) {
-        is AsyncState.InitialLoading -> ColdLoad(state.shape)
-        is AsyncState.Ready -> content(state.content)
-        is AsyncState.Refreshing -> {
-            DelayedRefresh()
-            state.confirmedAt?.let { ConfirmedAt(it) }
-            content(state.content)
-        }
+        is AsyncState.InitialLoading -> ColdLoad(shape ?: state.shape)
+        is AsyncState.Ready -> Unit
+        is AsyncState.Refreshing -> DelayedRefresh(state.confirmedAt)
         is AsyncState.Empty -> Notice(
             stringResource(if (state.filtered) R.string.filtered_empty else R.string.empty),
             if (state.clear != null) stringResource(R.string.clear_filter) else null, state.clear,
@@ -70,20 +76,16 @@ fun <T> AsyncSurface(state: AsyncState<T>, content: @Composable (T) -> Unit) {
         is AsyncState.Stale -> {
             Notice(stringResource(R.string.generic_error), stringResource(R.string.retry), state.retry)
             ConfirmedAt(state.confirmedAt)
-            content(state.content)
         }
         is AsyncState.OfflineDraft -> {
             Notice(stringResource(R.string.offline_draft))
             state.confirmedAt?.let { ConfirmedAt(it) }
-            content(state.content)
         }
         is AsyncState.Conflict -> {
             Notice(stringResource(R.string.conflict))
-            content(state.content)
         }
         is AsyncState.ReadOnly -> {
             Notice(state.reason ?: stringResource(R.string.read_only))
-            content(state.content)
         }
         is AsyncState.Forbidden -> {
             val focus = remember { FocusRequester() }
@@ -92,38 +94,70 @@ fun <T> AsyncSurface(state: AsyncState<T>, content: @Composable (T) -> Unit) {
             LaunchedEffect(focus) { focus.requestFocus() }
         }
     }
+    // One composition position for ready/stale/refreshing content preserves local UI state.
+    if (state is AsyncState.WithContent) content(state.content)
 }
+
+private const val skeletonDelay = 180L
+private const val slowDelay = 2500L
 
 @Composable
 private fun ColdLoad(shape: SkeletonShape) {
-    var elapsed by remember { mutableStateOf(0) }
-    LaunchedEffect(Unit) {
-        delay(180)
-        elapsed = 180
-        delay(7_820)
-        elapsed = 8_000
-    }
-    if (elapsed > 0) {
-        Column(
-            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
-                .padding(horizontal = 16.dp).clearAndSetSemantics {},
-        ) {
-            repeat(shape.rows) {
-                Column(Modifier.height(shape.rowHeight.dp), verticalArrangement = Arrangement.spacedBy(8.dp, androidx.compose.ui.Alignment.CenterVertically)) {
-                    SkeletonBar(0.55f, 13)
-                    SkeletonBar(0.34f, 10)
+    var visible by remember { mutableStateOf(false) }
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(skeletonDelay); visible = true }
+    LaunchedEffect(Unit) { delay(slowDelay); slow = true }
+    if (visible) SkeletonLayout(shape)
+    val message = stringResource(if (slow) R.string.still_loading else R.string.loading)
+    if (slow) Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    else Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite; contentDescription = message })
+}
+
+@Composable
+private fun SkeletonLayout(shape: SkeletonShape) {
+    val avatar = shape in setOf(SkeletonShape.Directory, SkeletonShape.Inbox, SkeletonShape.Roster)
+    val value = shape in setOf(SkeletonShape.Inbox, SkeletonShape.Records, SkeletonShape.Queue, SkeletonShape.Roster, SkeletonShape.Homework)
+    val tone = MaterialTheme.colorScheme.surfaceVariant
+    Column(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
+            .padding(horizontal = 16.dp, vertical = 6.dp).clearAndSetSemantics {},
+    ) {
+        if (shape in setOf(SkeletonShape.Home, SkeletonShape.Finance, SkeletonShape.Detail)) {
+            Column(Modifier.fillMaxWidth().height(64.dp), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
+                SkeletonBar(.55f, 16)
+                SkeletonBar(.35f, 24)
+            }
+        }
+        if (shape == SkeletonShape.Finance || shape == SkeletonShape.Calendar) {
+            Row(Modifier.fillMaxWidth().height(54.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.Bottom) {
+                repeat(if (shape == SkeletonShape.Calendar) 7 else 6) { index ->
+                    Box(Modifier.weight(1f).height(if (shape == SkeletonShape.Calendar) 44.dp else (28+index*4).dp)
+                        .background(tone,RoundedCornerShape(8.dp)))
                 }
             }
         }
-    }
-    val message = stringResource(if (elapsed == 8_000) R.string.still_loading else R.string.loading)
-    if (elapsed == 8_000) {
-        Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-    } else {
-        Box(Modifier.semantics {
-            liveRegion = LiveRegionMode.Polite
-            androidx.compose.ui.semantics.SemanticsProperties.ContentDescription.let { this[it] = listOf(message) }
-        })
+        repeat(shape.rows) { index ->
+            when (shape) {
+                SkeletonShape.Media -> Row(Modifier.fillMaxWidth().padding(vertical=4.dp), horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    repeat(2) { Box(Modifier.weight(1f).height(90.dp).background(tone,RoundedCornerShape(12.dp))) }
+                }
+                SkeletonShape.Timeline -> Row(Modifier.fillMaxWidth().height(54.dp),
+                    horizontalArrangement=if(index%3==0)Arrangement.End else Arrangement.Start,
+                    verticalAlignment=Alignment.CenterVertically) {
+                    Box(Modifier.fillMaxWidth(if (index % 3 == 0) .52f else .66f).height(40.dp).background(tone,RoundedCornerShape(16.dp)))
+                }
+                else -> Row(Modifier.fillMaxWidth().height(shape.rowHeight.dp),
+                    verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    if (avatar) Box(Modifier.size(if (shape == SkeletonShape.Inbox) 48.dp else 40.dp).background(tone, CircleShape))
+                    Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                        SkeletonBar(.55f,13)
+                        SkeletonBar(.34f,10)
+                    }
+                    if (value) Box(Modifier.size(48.dp, 16.dp).background(tone, RoundedCornerShape(8.dp)))
+                }
+            }
+        }
     }
 }
 
@@ -134,11 +168,21 @@ private fun SkeletonBar(width: Float, height: Int) {
 }
 
 @Composable
-private fun DelayedRefresh() {
+private fun DelayedRefresh(confirmedAt: String?) {
     var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { delay(180); visible = true }
-    if (visible) Text(stringResource(R.string.refreshing), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        style = MaterialTheme.typography.bodySmall)
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(skeletonDelay); visible = true }
+    LaunchedEffect(Unit) { delay(slowDelay); slow = true }
+    if (visible) {
+        val message = stringResource(if (slow) R.string.still_loading else R.string.refreshing)
+        Box(Modifier.fillMaxWidth().height(0.dp).semantics {
+            liveRegion = LiveRegionMode.Polite
+            contentDescription = listOfNotNull(message, confirmedAt).joinToString(" · ")
+        }, contentAlignment=Alignment.TopEnd) {
+            Text(message, Modifier.wrapContentHeight(Alignment.Top, unbounded = true).clearAndSetSemantics {},
+                style = MaterialTheme.typography.bodySmall)
+        }
+    }
 }
 
 @Composable

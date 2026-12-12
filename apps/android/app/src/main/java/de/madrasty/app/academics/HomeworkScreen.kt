@@ -1,5 +1,6 @@
 package de.madrasty.app.academics
 
+import de.madrasty.app.ui.SkeletonShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -137,7 +138,7 @@ private fun HomeworkList(
         BackHandler{work=null;saved=false}
         TextButton(onClick={work=null;saved=false}){Text(stringResource(R.string.homework_back))}
         val read=academicRead("/academics/homework/$id"+(child?.let{"?childId=$it"}?:""),refresh+version){model.timetableObject(it)}
-        AsyncSurface(read){value->
+        AsyncSurface(read,SkeletonShape.Detail){value->
             key(id){HomeworkDetails(model,value,language,child,openLesson,openGrades,openThread){version++;saved=true}}
         }
         return
