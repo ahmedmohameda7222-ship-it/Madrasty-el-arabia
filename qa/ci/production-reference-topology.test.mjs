@@ -18,3 +18,19 @@ test('Final full retains the two archived compiled reference engines and all fiv
   assert.match(runner,/referenceExpected=\[4,1,2,1,3\]/);
   assert.match(runner,/checkWebResult\(proof,referenceExpected\[index\]\)/);
 });
+
+test('WebKit current-session stays mandatory once, against compiled Next rather than a racing dev manifest',async()=>{
+  const workflow=parse(read('.github/workflows/ci-v3-final.yml','utf8'));
+  const web=parse(read('.github/workflows/ci-v3-web.yml','utf8'));
+  const job=workflow.jobs['reference-production'];
+  assert.match(job.strategy.matrix.include,/"browser":"webkit","phase":"session-current"/);
+  assert.match(job.strategy.matrix.phase,/V3_COMPILED_SESSION_WEBKIT_PILOT/);
+  const browserMode=web.jobs.matrix.steps.find(step=>step.id==='select').run;
+  assert.match(browserMode,/full\).*\.lane!="contact-session-webkit-current" and \.lane!="contact-refresh-webkit"/);
+  const {getWebLane}=await import('./web-selection.mjs');
+  assert.equal(getWebLane('contact-refresh-webkit-stable').specs[0].expected,6);
+  assert.equal(getWebLane('contact-session-webkit-current').specs[0].expected,1);
+  const runner=read('qa/performance/run-production.mjs','utf8');
+  assert.match(runner,/settings signs out only the current session\$/);
+  assert.match(runner,/checkWebResult\(proof,1,lock\["contact-session-webkit-current"\]\[0\]\)/);
+});

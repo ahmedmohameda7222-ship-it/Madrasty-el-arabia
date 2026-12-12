@@ -83,6 +83,7 @@
   "contact-gestures-webkit": ["8f631b42d20467cee68c362f5c51a5626860b2bf4335cd04f7dcdbbd44e7a2d7"],
   "contact-session-webkit-current": ["e180e8b8daf367da1270abc0b2709b67ea8ca330a08c4864247f6d4c2759c48c"],
   "contact-session-webkit": ["620c4ac9f728e009c0746bcfa9473ebcafc8fbcf5b78b6de8a01d12c2e1532ca"],
+  "contact-refresh-webkit-stable": ["f7aeda7e687e1bb71fee641952cbe3c5db91e6b5b022941eab73a855fce79e7d"],
   "contact-refresh-webkit": [
     "dc4bdabf736702c8ff8fd19fa4883a82ee91213e1f1d167b40a3e20b201be0cd"
   ],

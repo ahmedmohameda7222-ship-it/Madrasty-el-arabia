@@ -181,8 +181,21 @@ try{
     const {checkWebResult}=checkIdentity?await import("../ci/web-result.mjs"):{};
     const verified=[];
     assert.ok(!selectedBrowser||["chromium","webkit"].includes(selectedBrowser),"Unknown browser");
-    assert.ok(batch===undefined||/^[0-4]$/.test(batch),"Unknown native reference phase");
-    for(const browser of selectedBrowser?[selectedBrowser]:["chromium","webkit"]){
+    assert.ok(batch===undefined||/^[0-4]$/.test(batch)||batch==="session-current","Unknown native reference phase");
+    if(batch==="session-current"){
+      assert.equal(selectedBrowser,"webkit");
+      assert.ok(checkIdentity,"Exact compiled identity required");
+      const result=join(dir,"compiled-webkit-current-session.json");
+      await run("pnpm",["qa:web","--project=webkit","--trace=off","--retries=0",
+        "--reporter=line,./qa/ci/web-evidence-reporter.mjs","ui-contact-refresh.spec.ts",
+        "--grep","settings signs out only the current session$"],{...env,QA_WEB_RESULT_FILE:result});
+      const proof=JSON.parse(readFileSync(result,"utf8"));
+      const lock=JSON.parse(readFileSync(new URL("../ci/web-selection-lock.json",import.meta.url),"utf8"));
+      assert.equal(lock["contact-session-webkit-current"].length,1);
+      checkWebResult(proof,1,lock["contact-session-webkit-current"][0]);
+      verified.push({browser:"webkit",batch,selected:proof.selected,digest:proof.selectionDigest});
+      verifyApplicationTls();
+    }else for(const browser of selectedBrowser?[selectedBrowser]:["chromium","webkit"]){
       for(const [index,[specs,grep]] of [
         [["ui-more-back.spec.ts","ui-final-parent-finance.spec.ts"],"guardian finance starts|guardian Kinder opens|German More navigation"],
         [["ui-native-reference-overlay.spec.ts"],"guardian overlays"],

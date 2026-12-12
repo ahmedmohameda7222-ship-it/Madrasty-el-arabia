@@ -49,7 +49,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$MODE" in
-            full) lanes=$(node qa/ci/web-selection.mjs matrix); lanes=$(jq -ce '{include:[.include[] | select(.lane!="contact-gestures-chromium" and .lane!="contact-gestures-webkit" and .lane!="contact-session-chromium" and .lane!="contact-session-webkit" and .lane!="guardian-preferences-chromium" and .lane!="contact-session-webkit-current")]}' <<< "$lanes") ;;
+            full) lanes=$(node qa/ci/web-selection.mjs matrix); lanes=$(jq -ce '{include:[.include[] | select(.lane!="contact-gestures-chromium" and .lane!="contact-gestures-webkit" and .lane!="contact-session-chromium" and .lane!="contact-session-webkit" and .lane!="guardian-preferences-chromium" and .lane!="contact-session-webkit-current" and .lane!="contact-refresh-webkit")]}' <<< "$lanes") ;;
             payment-back) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="payment-back-webkit")]} | select(.include|length==1)') ;;
             advanced-payment) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="advanced-payment-chromium" or .lane=="advanced-payment-webkit")]} | select(.include|length==2)') ;;
             guardian-preferences) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="guardian-preferences-chromium")]} | select(.include|length==1)') ;;

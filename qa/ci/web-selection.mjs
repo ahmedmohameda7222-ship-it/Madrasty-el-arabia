@@ -43,6 +43,7 @@ const lanes=Object.freeze({
   'compat-webkit':compat('webkit'),
   'contact-refresh-chromium':lane('chromium',[run('ui-contact-refresh.spec.ts',undefined,{},undefined,7)]),
   'contact-refresh-webkit':lane('webkit',[run('ui-contact-refresh.spec.ts',undefined,{},undefined,7)]),
+  'contact-refresh-webkit-stable':lane('webkit',[run('ui-contact-refresh.spec.ts','^(?!.*settings signs out only the current session).*$',{},undefined,6)]),
   'contact-gestures-chromium':lane('chromium',[run('ui-contact-refresh.spec.ts','Kontakt keeps its outer header fixed|uses one header and surface across the school roles',{},undefined,2)]),
   'contact-gestures-webkit':lane('webkit',[run('ui-contact-refresh.spec.ts','Kontakt keeps its outer header fixed|uses one header and surface across the school roles',{},undefined,2)]),
   'contact-session-chromium':lane('chromium',[run('ui-contact-refresh.spec.ts','settings signs out',{},undefined,2)]),
