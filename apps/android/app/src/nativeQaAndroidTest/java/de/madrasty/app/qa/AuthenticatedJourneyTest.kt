@@ -905,6 +905,7 @@ class AuthenticatedJourneyTest {
                 }
                 captureProfile("teacher-de-light-gradebook-before-exit")
                 expectGradeGuard()
+                captureProfile("teacher-de-light-gradebook-dirty-dialog",fullWindow=true)
                 click("Abbrechen",dialog=true)
                 score.performScrollTo().assertTextContains("7")
                 captureProfile("teacher-de-light-gradebook-dirty-kept")

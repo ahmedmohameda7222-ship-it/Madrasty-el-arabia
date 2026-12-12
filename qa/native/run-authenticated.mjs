@@ -333,12 +333,12 @@ try{
   if(broadcastPumpError)instrumentationFailure=new AggregateError([instrumentationFailure,broadcastPumpError].filter(Boolean),"Native broadcast worker or instrumentation failed");
   // Preserve partial PNG evidence on failure; never count a failed run as passed.
   try {
-    const minimum=editorVariant||voiceDiscard?2:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
+    const minimum=editorVariant?3:voiceDiscard?2:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
     if(minimum>0){
       mkdirSync("qa-artifacts/native-account",{recursive:true});
       command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
       assert.ok(readdirSync("qa-artifacts/native-account").filter(name=>name.endsWith(".png")).length>=minimum,"Expected real screenshots for every selected visual journey");
-      if(editorVariant)for(const name of ["teacher-de-light-gradebook-dirty-kept","teacher-de-light-attendance-dirty-kept"]){
+      if(editorVariant)for(const name of ["teacher-de-light-gradebook-dirty-dialog","teacher-de-light-gradebook-dirty-kept","teacher-de-light-attendance-dirty-kept"]){
         const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact dirty-editor capture");
       }

@@ -83,16 +83,21 @@ fun GradebookScreen(model:IdentityViewModel,initial:String?,openHomework:(String
     }
     BackHandler(onBack=back)
     confirmExit?.let { action ->
+        // Resolve strings before creating the separate Android dialog window.
+        // Its own platform context can otherwise reset the app-selected locale.
+        val prompt = stringResource(R.string.publish_unsaved_changes)
+        val discardLabel = stringResource(R.string.publish_discard_changes)
+        val cancelLabel = stringResource(R.string.cancel)
         AlertDialog(
             onDismissRequest = { confirmExit = null },
-            text = { Text(stringResource(R.string.publish_unsaved_changes)) },
+            text = { Text(prompt) },
             confirmButton = { TextButton(enabled = exit.pending.isEmpty(), onClick = {
                 if (exit.pending.isEmpty()) {
                     confirmExit = null
                     action()
                 }
-            }) { Text(stringResource(R.string.publish_discard_changes)) } },
-            dismissButton = { TextButton(onClick = { confirmExit = null }) { Text(stringResource(R.string.cancel)) } },
+            }) { Text(discardLabel) } },
+            dismissButton = { TextButton(onClick = { confirmExit = null }) { Text(cancelLabel) } },
         )
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(20.dp),
