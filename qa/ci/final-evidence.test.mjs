@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {checkCandidateEvidence,verifyJobResults} from './final-evidence.mjs';
+
+const candidate='a'.repeat(40),other='b'.repeat(40);
+const inventory={cases:['UI-T03-08','UI-T12-14','UI-T04-05'],scenes:['S1'],obligations:['performance']};
+const verified=(group,id,sha=candidate)=>({group,id,status:'verified',evidence:[{sha,ref:'actions/jobs/123',assertion:'exact authoritative save'}]});
+const deferred=id=>({group:'cases',id,status:'owner-deferred',ownerMessage:'Sentinel_6ca6713910648191acddbb2cee8d158f'});
+const records=[deferred('UI-T03-08'),deferred('UI-T12-14'),verified('cases','UI-T04-05'),verified('scenes','S1'),verified('obligations','performance')];
+
+test('current immutable evidence and the two exact owner deferments are the only route to ready',()=>{
+  const check=(r=records)=>checkCandidateEvidence({candidate,inventory,records:r});
+  assert.equal(check().ready,true);
+  assert.equal(check(records.slice(0,-1)).ready,false);
+  assert.equal(check([...records.slice(0,-1),verified('obligations','performance',other)]).ready,false);
+  assert.equal(check([...records.slice(0,-1),{group:'obligations',id:'performance',status:'partial'}]).ready,false);
+  assert.throws(()=>check([...records,{...records[0]}]),/duplicate/i);
+  assert.throws(()=>check([...records,{...deferred('UI-T04-05'),group:'scenes',id:'S1'}]),/defer|duplicate/i);
+});
+
+test('no successful aggregate with a skipped, cancelled, failed or missing required job',()=>{
+  const required=['core','web','android','performance','migrations'];
+  const green=Object.fromEntries(required.map(x=>[x,'success']));
+  assert.doesNotThrow(()=>verifyJobResults(green,required));
+  for(const status of ['skipped','cancelled','failure',undefined])assert.throws(()=>verifyJobResults({...green,web:status},required),/web/);
+});
+
+test('CI 04 shadow report cannot impersonate the callable full final decision',async()=>{
+  const {parse}=await import('yaml');
+  const {readFileSync}=await import('node:fs');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-final.yml','utf8'));
+  assert.deepEqual(workflow.permissions,{contents:'read'});
+  assert.ok(Object.hasOwn(workflow.on,'workflow_dispatch'));
+  for(const name of ['core','web','android'])assert.match(workflow.jobs[name].if,/workflow_dispatch/);
+  assert.deepEqual(workflow.jobs['require-final'].needs,['core','web','android','audit']);
+  assert.match(JSON.stringify(workflow.jobs['require-final'].steps),/final-audit\.mjs require/);
+  assert.match(JSON.stringify(workflow.jobs.audit.steps),/final-audit\.mjs report/);
+});
+
+test('current frozen catalog is audited without claiming acceptance',async()=>{
+  const {execFileSync,spawnSync}=await import('node:child_process');
+  const audited=execFileSync(process.execPath,['qa/ci/final-audit.mjs','report'],{encoding:'utf8'});
+  assert.match(audited,/2\/866 resolved/);
+  assert.match(audited,/ready=false/);
+  const scoped=JSON.stringify(Object.fromEntries(['core','web','android','audit'].map(id=>[id,{result:'success'}])));
+  const full=spawnSync(process.execPath,['qa/ci/final-audit.mjs','require'],{env:{...process.env,QA_FINAL_JOB_RESULTS:scoped},encoding:'utf8'});
+  assert.notEqual(full.status,0);
+  assert.match(full.stderr,/final acceptance evidence remains open/);
+});

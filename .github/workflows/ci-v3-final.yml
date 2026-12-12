@@ -1,0 +1,66 @@
+name: CI 04 - V3 Final Acceptance
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/native-ui-v3-implementation-2026-12-12]
+    paths:
+      - '.github/workflows/ci-v3-final.yml'
+      - 'qa/ci/final-*'
+permissions:
+  contents: read
+concurrency:
+  group: v3-final-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  core:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/ci-v3-core.yml
+  web:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/ci-v3-web.yml
+    with:
+      mode: full
+  android:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/ci-v3-android.yml
+    with:
+      mode: full
+  audit:
+    name: Audit inventory (not final readiness)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node qa/ci/protected-integrity.mjs
+      - env:
+          QA_FINAL_REPORT: ${{ runner.temp }}/v3-final-scope.json
+        run: node qa/ci/final-audit.mjs report
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v3-final-shadow-inventory-${{ github.sha }}
+          path: ${{ runner.temp }}/v3-final-scope.json
+          if-no-files-found: error
+          retention-days: 7
+  require-final:
+    name: Require every applicable V3 gate
+    if: always() && github.event_name == 'workflow_dispatch'
+    needs: [core, web, android, audit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - env:
+          QA_FINAL_JOB_RESULTS: ${{ toJSON(needs) }}
+        run: node qa/ci/final-audit.mjs require

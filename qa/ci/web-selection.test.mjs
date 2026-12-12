@@ -47,3 +47,9 @@ test('CI 02 keeps the shadow separate and makes private lanes ineligible for art
   assert.ok(steps.filter(step=>step.uses==='actions/upload-artifact@v4').every(step=>step.if.includes('matrix.artifacts')));
   assert.ok(steps.some(step=>step.uses==='actions/upload-artifact@v4'));
 });
+
+test('safe Web failure diagnostics keep only source coordinates, not fixture data',async()=>{
+  const {safeFailureSites}=await import('./web-result.mjs');
+  const raw='Failed https://127.0.0.1:4300/?token_hash=never-print-this\n    at /path/ui-native-v3-recovery.spec.ts:32:19\n  at /path/ui-native-v3-recovery.spec.ts:32:19\n unrelated file.secret.ts:8:12';
+  assert.deepEqual(safeFailureSites(raw),['ui-native-v3-recovery.spec.ts:32:19']);
+});

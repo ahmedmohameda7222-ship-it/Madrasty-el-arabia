@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {readFileSync,writeFileSync} from 'node:fs';
+import {checkCandidateEvidence,verifyJobResults} from './final-evidence.mjs';
+
+const read=(path)=>JSON.parse(readFileSync(path,'utf8'));
+const head=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+const candidate=process.env.GITHUB_SHA??head;
+assert.equal(candidate,head,'candidate differs from the checked-out SHA');
+if(!['report','require'].includes(process.argv[2])||process.argv.length!==3)throw new Error('Usage: final-audit.mjs report|require');
+const registry=read('docs/design/native-ui-acceptance-registry-v3.json');
+const catalog=read('docs/design/native-ui-screen-catalog-v3.json');
+const plan=read('docs/superpowers/plans/native-ui-v3-task-registry.json');
+const inventory={
+  cases:registry.cases.map(item=>item.id),
+  bindings:plan.consumer_bindings.map(item=>item.file_id),
+  scenes:catalog.scene_seeds.map(item=>item.id),
+  regions:catalog.consumer_region_seeds.map(item=>item.file_id),
+  visual:Object.keys(catalog.visual_targets),
+  gates:registry.gates.map(item=>item.id),
+  obligations:['business-regression','security-authorization','performance-baseline-candidate','migration-exam-room','migration-notification','migration-admin-workflows','branch-check-cutover-review'],
+};
+assert.deepEqual(Object.values(inventory).map(value=>value.length),[130,276,250,181,16,6,7],'frozen acceptance totals changed');
+const result=checkCandidateEvidence({candidate,inventory,records:read(process.env.QA_FINAL_EVIDENCE_FILE??'qa/ci/final-evidence.json')});
+if(process.env.QA_FINAL_REPORT)writeFileSync(process.env.QA_FINAL_REPORT,JSON.stringify(result,null,2));
+console.log(`V3 final evidence: ${result.total-result.gaps.length}/${result.total} resolved (including approved device deferments), ${result.gaps.length} still open; ready=${result.ready}.`);
+if(process.argv[2]==='require'){
+  const needs=JSON.parse(process.env.QA_FINAL_JOB_RESULTS??'{}');
+  verifyJobResults(Object.fromEntries(Object.entries(needs).map(([id,value])=>[id,value?.result])),['core','web','android','audit']);
+  assert.ok(result.ready,'V3 final acceptance evidence remains open; no merge decision');
+}
