@@ -36,6 +36,7 @@ export const optionalNativeJourneys=Object.freeze({
   gradeSaveRetry:"uiT0503_nativeIndividualGradeSaveRejectsThenRetriesOnce",
   financeSummaryCold:"uiT0909_nativeFinanceSummaryColdFailureOffersOneRetry",
   financeSummaryStale:"uiT0909_nativeFinanceSummaryStaleFailureRetainsConfirmedData",
+  financeNumeric:"uiT1213NativeSettledSummaryAndSignedCashbook",
   releaseVersionOptional:"uiT1205NativeOptionalUpdateKeepsActualLocalizedSignIn",
   releaseVersionMandatory:"uiT1205NativeMandatoryUpdateGatesActualLocalizedSignIn",
   distinctGuardianSwitch:"uiT0407_nativeDistinctGuardianSwitchDoesNotRestorePreviousPrivateScope",
@@ -60,6 +61,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.gradeSaveRetry]: 3,
   [optionalNativeJourneys.financeSummaryCold]: 2,
   [optionalNativeJourneys.financeSummaryStale]: 3,
+  [optionalNativeJourneys.financeNumeric]: 2,
   [optionalNativeJourneys.releaseVersionOptional]: 2,
   [optionalNativeJourneys.releaseVersionMandatory]: 2,
   [optionalNativeJourneys.distinctGuardianSwitch]: 4,
@@ -89,6 +91,7 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.inboxRootReselect)return "de.madrasty.app.qa.NativeInboxReselectionTest";
   if(name===optionalNativeJourneys.calendarInlineFocus)return "de.madrasty.app.qa.NativeCalendarInlineFocusTest";
   if(name===optionalNativeJourneys.gradeSaveRetry)return "de.madrasty.app.qa.NativeGradeSaveRetryTest";
+  if(name===optionalNativeJourneys.financeNumeric)return "de.madrasty.app.qa.NativeFinanceNumericPresentationTest";
   if([optionalNativeJourneys.financeSummaryCold,optionalNativeJourneys.financeSummaryStale].includes(name))
     return "de.madrasty.app.qa.NativeFinanceSummaryRecoveryTest";
   if([optionalNativeJourneys.releaseVersionOptional,optionalNativeJourneys.releaseVersionMandatory].includes(name))

@@ -137,6 +137,31 @@ try{
   const invoiceId=batch.issuedIds[0];
   const invoice=(await fixtureApi(school,"/finance/invoices/"+invoiceId,{token:admin,persona:"admin"})).payload.data;
   assert.equal(invoice.balanceMinor,4500);assert.equal(invoice.state,"unpaid");assert.equal(invoice.receiptIds.length,0);
+  if(process.env.QA_NATIVE_JOURNEY==="uiT1213NativeSettledSummaryAndSignedCashbook"){
+    // Scope the actual ReportTotals to this one settled current-month
+    // invoice. A bank receipt settles it without increasing actual cash.
+    const receipt=await financeCommand("/finance/receipts","numeric-bank-settlement",{
+      externalReceiptRef:school.run+"-V3-NUMERIC-BANK",method:"bank",receivedDate:schoolClock.day,currency:"EUR",
+      amountMinor:4500,verified:true,allocations:[{invoiceId,invoiceRevision:invoice.revision,amountMinor:4500}],
+    });
+    const paid=(await fixtureApi(school,"/finance/invoices/"+invoiceId,{token:admin,persona:"admin"})).payload.data;
+    assert.equal(paid.balanceMinor,0);
+    assert.deepEqual(paid.receiptIds,[receipt.id]);
+    const initialCash=(await fixtureApi(school,"/finance/cashbook",{token:admin,persona:"admin"})).payload.data;
+    assert.equal(initialCash.balanceMinor,0);
+    await financeCommand("/finance/cashbook","numeric-cash-income",{kind:"donation",date:schoolClock.day,
+      amountMinor:5000,description:"QA numeric opening donation"});
+    await financeCommand("/finance/cashbook","numeric-cash-expense",{kind:"expense",date:schoolClock.day,
+      amountMinor:1234,description:"QA numeric precision expense"});
+    const balance=(await fixtureApi(school,"/finance/cashbook",{token:admin,persona:"admin"})).payload.data;
+    assert.equal(balance.currency,"EUR");
+    assert.equal(balance.balanceMinor,3766);
+    await writeFile(output,JSON.stringify({emails,password:school.password,numericFinance:{
+      invoiceId,studentId:ids.ahmed,period:schoolClock.month,
+    }}),{flag:"wx",mode:0o600});
+    console.log("Seeded one settled scoped invoice and an authorized signed cashbook expense.");
+    return;
+  }
   const secondPreview=await financeCommand("/finance/invoice-previews","second-preview",{kind:"manual",period:schoolClock.nextMonth,studentIds:[ids.omar],chargeSourceId:crypto.randomUUID(),lineItems:invoice.lines});
   assert.equal(secondPreview.rows[0]?.outcome,"ready");
   const secondBatch=await financeCommand("/finance/invoice-batches","second-issue",{previewId:secondPreview.previewId,revision:secondPreview.revision});

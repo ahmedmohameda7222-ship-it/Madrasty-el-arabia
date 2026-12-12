@@ -23,6 +23,7 @@ on:
       - 'qa/native/contact-text-retry-gate*.mjs'
       - 'qa/native/grade-save-retry-gate*.mjs'
       - 'qa/native/finance-summary-recovery-gate*.mjs'
+      - 'qa/native/finance-numeric-gate*.mjs'
       - 'qa/native/report-revoke-fixture.ts'
       - 'qa/native/inbox-refresh-probe*.mjs'
       - 'qa/native/home-refresh-probe*.mjs'
@@ -102,7 +103,7 @@ jobs:
               V3_ANDROID_INBOX_CLEAR_BATCH|V3_ANDROID_INBOX_CLEAR_320|V3_ANDROID_INBOX_CLEAR_390) MODE=ordinary-inbox-clear ;;
               V3_ANDROID_MONITOR_CLEAR_320|V3_ANDROID_MONITOR_CLEAR_390) MODE=ordinary-monitor-clear ;;
               V3_ANDROID_INDIVIDUAL_GRADE_SAVE_RETRY|V3_ANDROID_GRADE_SAVE_320|V3_ANDROID_GRADE_SAVE_390) MODE=individual-grade-save-retry ;;
-              V3_ANDROID_GUARDIAN_BROWSE_ANCHOR_320|V3_CASE_CHART_AND_NATIVE_NAV|V3_ANDROID_GUARDIAN_MATERIAL_RIPPLE_390) MODE=guardian-browse-anchor-320 ;;
+              V3_ANDROID_GUARDIAN_BROWSE_ANCHOR_320|V3_CASE_CHART_AND_NATIVE_NAV|V3_ANDROID_GUARDIAN_MATERIAL_RIPPLE_390|V3_ANDROID_FINANCE_NUMERIC_390) MODE=guardian-browse-anchor-320 ;;
               V3_ANDROID_DISTINCT_GUARDIAN_SWITCH|V3_ANDROID_GUARDIAN_CONTEXT_CLOSURES|V3_ANDROID_GUARDIAN_REVOKED_BROWSE_320|V3_ANDROID_GUARDIAN_REVOKED_BROWSE_390) MODE=distinct-guardian-switch ;;
               V3_ANDROID_FINANCE_SUMMARY_RECOVERY_390|V3_ANDROID_FINANCE_SUMMARY_RECHECK|V3_ANDROID_FINANCE_RETRY_CLOSURES) MODE=finance-summary-recovery-390 ;;
               V3_ANDROID_RELEASE_VERSION_STATE) MODE=release-version-state ;;
@@ -177,6 +178,8 @@ jobs:
                 authenticated=$(node qa/ci/android-selection.mjs matrix guardian-persistent-nav | jq -ce 'select(([.include[].width])==[320])')
               elif [[ "$PUSH_MARKER" == V3_ANDROID_GUARDIAN_MATERIAL_RIPPLE_390 ]]; then
                 authenticated=$(node qa/ci/android-selection.mjs matrix guardian-material-ripple | jq -ce 'select(([.include[].width])==[390])')
+              elif [[ "$PUSH_MARKER" == V3_ANDROID_FINANCE_NUMERIC_390 ]]; then
+                authenticated=$(node qa/ci/android-selection.mjs matrix finance-numeric | jq -ce 'select(([.include[].width])==[390])')
               else
                 authenticated=$(node qa/ci/android-selection.mjs matrix guardian-browse-anchor | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)')
               fi ;;

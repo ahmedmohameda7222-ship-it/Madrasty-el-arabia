@@ -23,6 +23,7 @@ import {independentPaymentAuthority} from "./payment-retry-authority.mjs";
 import {createContactTextRetryGate} from "./contact-text-retry-gate.mjs";
 import {createGradeSaveRetryGate} from "./grade-save-retry-gate.mjs";
 import {createFinanceSummaryRecoveryGate} from "./finance-summary-recovery-gate.mjs";
+import {isolatedFinanceNumericGate} from "./finance-numeric-gate.mjs";
 
 const authOrigin="https://127.0.0.1:55425";
 assert.equal(process.env.GITHUB_ACTIONS,"true");
@@ -106,6 +107,24 @@ const observeReleaseStatus=({method,url,status})=>{
 };
 const financeSummaryMode=direct&&(process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.financeSummaryCold?"cold":
   process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.financeSummaryStale?"stale":undefined);
+const numericFinance=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.financeNumeric;
+let numericBinding;
+const numericFiles=["armed","held","release","finished"].map(stage=>"files/native-qa-finance-numeric-"+stage);
+const numericMark=index=>qaShell("test -f "+numericFiles[index]).then(()=>true,()=>false);
+const numericGate=numericFinance?isolatedFinanceNumericGate({
+  bind:()=>numericBinding,
+  isArmed:()=>numericMark(0),
+  hold:async()=>{
+    assert.ok(await numericMark(0),"Native numeric scope was not armed");
+    const deadline=performance.now()+7000;
+    await qaShell("umask 077; touch "+numericFiles[1]);
+    do{
+      if(await numericMark(2))return;
+      await delay(100);
+    }while(performance.now()<deadline);
+    throw Error("Native numeric scope did not acknowledge the real pending state");
+  },
+}):undefined;
 const financeSummaryFiles=["armed","held","reject","finished"].map(stage=>"files/native-qa-finance-summary-"+stage);
 const financeSummaryMark=i=>qaShell("test -f "+financeSummaryFiles[i]).then(()=>true,()=>false);
 const financeSummaryGate=financeSummaryMode?createFinanceSummaryRecoveryGate({
@@ -352,7 +371,7 @@ const browserVoiceGate=browserDiscard?createPendingExitGate("voice",async()=>{
   throw Error("Browser did not acknowledge the isolated voice discard");
 },{discard:true}):undefined;
 const instrument=(selector)=>new Promise((resolve,reject)=>{
-  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),...(financeSummaryGate?["-e","financeSummaryRecoveryGate",financeSummaryMode]:[]),...(gradeSaveGate?["-e","gradeSaveRetryGate","grade-save-retry"]:[]),...(contactTextGate?["-e","contactTextRetryGate","contact-text-retry"]:[]),...(paymentRetryGate?["-e","paymentRetryGate","payment-retry"]:[]),...(publicationRetryGate?["-e","publicationRetryGate","publication-retry"]:[]),...(scopeVariant?["-e","scopeVariant",scopeVariant]:[]),...(inboxVariant?["-e","inboxVariant",inboxVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
+  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),...(financeSummaryGate?["-e","financeSummaryRecoveryGate",financeSummaryMode]:[]),...(numericGate?["-e","financeNumericGate","numeric-cold"]:[]),...(gradeSaveGate?["-e","gradeSaveRetryGate","grade-save-retry"]:[]),...(contactTextGate?["-e","contactTextRetryGate","contact-text-retry"]:[]),...(paymentRetryGate?["-e","paymentRetryGate","payment-retry"]:[]),...(publicationRetryGate?["-e","publicationRetryGate","publication-retry"]:[]),...(scopeVariant?["-e","scopeVariant",scopeVariant]:[]),...(inboxVariant?["-e","inboxVariant",inboxVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
   let output="",overflow=false;
   child.stdout.setEncoding("utf8");
   child.stdout.on("data",chunk=>{
@@ -461,8 +480,8 @@ try{
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
-    beforeForward:financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision),
-    observeStatus:(releaseVersionMode?observeReleaseStatus:undefined)??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeAppStatus??observeReportScope,
+    beforeForward:numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision),
+    observeStatus:(releaseVersionMode?observeReleaseStatus:undefined)??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeAppStatus??observeReportScope,
     beforeDelivery:paymentRetryGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery,
     observeDelivery:paymentRetryGate?.observeDelivery??reportRevokeGate?.observeDelivery,
     observeCompletedDelivery:scopeReadGate?.observeDelivery,
@@ -559,6 +578,7 @@ try{
         advanced:advancedPaymentRetry,
       });
     }
+    if(numericGate)numericBinding=JSON.parse(readFileSync(fixturePath,"utf8")).numericFinance;
     console.log("QA APK assembly and real provider fixture seed finished");
   }else{
     await run("pnpm",["exec","tsx","qa/native/seed.ts",fixturePath],seedEnv);
@@ -634,6 +654,7 @@ try{
     if(contactTextGate)await qaShell("rm -f "+contactTextStages.map(contactTextFile).join(" "));
     if(gradeSaveGate)await qaShell("rm -f "+gradeStages.map(gradeFile).join(" "));
     if(financeSummaryGate)await qaShell("rm -f "+financeSummaryFiles.join(" "));
+    if(numericGate)await qaShell("rm -f "+numericFiles.join(" "));
     if(reportRevocation)await qaShell("rm -f "+reportStages.map(reportFile).join(" "));
     console.log("Verified private native fixture; starting exact Android method "+selected[0]);
     if(releaseVersionMode)releaseVersionReads=0;
@@ -677,6 +698,11 @@ try{
         console.log("Verified real localized Native "+releaseVersionMode+" release policy and contained download intent.");
       }
 
+      if(numericGate){
+        assert.ok(await numericMark(3),"Numeric rendered and authoritative read checkpoints incomplete");
+        numericGate.verifyCompleted();
+        console.log("Verified real Finance numeric unknown then confirmed zero and signed cashbook, with no Finance writes.");
+      }
       if(financeSummaryGate){
         assert.ok(await financeSummaryMark(3),"Exact Native Finance Summary recovery did not finish in the UI");
         financeSummaryGate.verifyCompleted();
@@ -710,7 +736,7 @@ try{
       if(dirtyPayment)console.log("Verified synthetic dirty native payment retains its draft on cancel without a receipt.");
     }
     catch(error){
-      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
+      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
       if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
       if(staffCreationCancel||guardianCleanBrowse||reportRevocation){
         mkdirSync("qa-artifacts/native-account",{recursive:true});
@@ -753,6 +779,7 @@ try{
         [optionalNativeJourneys.guardianBrowseRevocation]: ["guardian-de-browse-revocation-", ["authorized","returned","allowed-sibling"]],
         [optionalNativeJourneys.guardianPersistentNav]: ["guardian-de-material-nav-", ["kinder-scrolled","kontakt-selected"]],
         [optionalNativeJourneys.guardianMaterialRipple]: ["guardian-de-material-nav-ripple-", ["before","pressed","released"]],
+        [optionalNativeJourneys.financeNumeric]: ["finance-de-numeric-",["confirmed-zero","signed-cashbook"]],
       }[selected[0]]);
       if(exactStages){
         const [prefix,stages]=exactStages;
@@ -874,6 +901,8 @@ try{
   // Keep the private resource directory alive until asynchronous assembly exits.
   if(assemble)await Promise.allSettled([assemble]);
   if(privateFixtureInstalled){
+    if(numericGate)try{await qaShell("rm -f "+numericFiles.join(" "));}
+    catch{console.error("Private Finance numeric marker cleanup failed; disposable emulator will be destroyed");}
     if(financeSummaryGate)try{await qaShell("rm -f "+financeSummaryFiles.join(" "));}
     catch{console.error("Private Finance Summary recovery coordination cleanup failed; disposable emulator will be destroyed");}
     if(gradeSaveGate)try{await qaShell("rm -f "+gradeStages.map(gradeFile).join(" "));}
