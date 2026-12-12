@@ -952,3 +952,19 @@ test('four independent exact remaining Web scopes can each run or retry without 
     }
   }
 });
+
+test('advanced Payment held rejection does not replace or replay the proved simple payment child',async()=>{
+  const {parse}=await import('yaml');
+  const select=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
+  const row=select.run.split('\n').find(line=>line.includes('payment-advanced-held-gaps)'));
+  assert.ok(row);
+  assert.match(row,/startswith\("payment-advanced-held-retry-"\)/);
+  assert.match(row,/length==3/);
+  for(const adapter of ['android','ios','web']){
+    const [regular]=getWebLane('payment-held-retry-'+adapter).specs;
+    const [advanced]=getWebLane('payment-advanced-held-retry-'+adapter).specs;
+    assert.equal(regular.env.QA_V3_PAYMENT_RETRY_ADVANCED,undefined);
+    assert.deepEqual(advanced.env,{QA_V3_PAYMENT_RETRY_ADAPTER:adapter,QA_V3_PAYMENT_RETRY_ADVANCED:'1'});
+    assert.equal(advanced.requiredPngs.length,3);
+  }
+});

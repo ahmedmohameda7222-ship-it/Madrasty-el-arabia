@@ -763,5 +763,14 @@
   ],
   "admin-home-reduced-motion-web": [
     "160f096198395bb42d9d6fdd57fbf7ef9b2b71b0f9e87a223b9be7a2024392b9"
+  ],
+  "payment-advanced-held-retry-ios": [
+    "f80cc9bb191b9a42accc5dbc252be92d577b93ffba5f94ee3abdff0c71fff7f5"
+  ],
+  "payment-advanced-held-retry-android": [
+    "d5ec0f249425bbbdb9389af8e5f49e8e207585703bb36d55caeec7c4e5346e1c"
+  ],
+  "payment-advanced-held-retry-web": [
+    "d5ec0f249425bbbdb9389af8e5f49e8e207585703bb36d55caeec7c4e5346e1c"
   ]
 }

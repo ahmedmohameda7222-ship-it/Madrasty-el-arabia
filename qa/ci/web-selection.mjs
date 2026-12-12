@@ -65,6 +65,10 @@ const lanes=Object.freeze({
       ...run('ui-payment-held-retry.spec.ts',undefined,{QA_V3_PAYMENT_RETRY_ADAPTER:adapter},'off'),
       requiredPngs:['held','rejected','confirmed'].map(stage=>`qa-artifacts/ui-after/payment-held-retry-${adapter}-${stage}.png`),
     }],{trace:'off'})],
+    ['payment-advanced-held-retry-'+adapter,lane(engine,[{
+      ...run('ui-payment-held-retry.spec.ts',undefined,{QA_V3_PAYMENT_RETRY_ADAPTER:adapter,QA_V3_PAYMENT_RETRY_ADVANCED:'1'},'off'),
+      requiredPngs:['held','rejected','confirmed'].map(stage=>`qa-artifacts/ui-after/payment-advanced-held-retry-${adapter}-${stage}.png`),
+    }],{trace:'off'})],
     ['inbox-archive-'+adapter,lane(engine,[{
       ...run('ui-inbox-archive-semantics.spec.ts',undefined,{QA_V3_INBOX_ARCHIVE_ADAPTER:adapter},'off'),
       requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/inbox-archive-${adapter}-${locale}.png`),

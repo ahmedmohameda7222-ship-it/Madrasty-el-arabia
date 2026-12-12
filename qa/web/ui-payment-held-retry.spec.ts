@@ -11,6 +11,7 @@ import {browserOptionsFor} from "../support/editor-platform";
 import {localOrigin,performanceProduction} from "../support/target";
 
 const adapter=process.env.QA_V3_PAYMENT_RETRY_ADAPTER??"android";
+const advanced=process.env.QA_V3_PAYMENT_RETRY_ADVANCED==="1";
 test.use({...browserOptionsFor(adapter),serviceWorkers:"block"});
 const endpoint="/api/v1/finance/receipts";
 const amountMinor=1234;
@@ -20,7 +21,9 @@ function barrier(){
   return {wait,release};
 }
 
-test("UI-T05-02 actual payment rejects held receipt then retries the same command once",async({page,context,browserName})=>{
+test(advanced
+  ?"UI-T05-02 actual advanced payment retains both allocations when rejected and retries its review once"
+  :"UI-T05-02 actual payment rejects held receipt then retries the same command once",async({page,context,browserName})=>{
   test.setTimeout(150_000);
   expect(browserName).toBe(adapter==="ios"?"webkit":"chromium");
   const school=schoolFixtures();
@@ -53,6 +56,28 @@ test("UI-T05-02 actual payment rejects held receipt then retries the same comman
     const readInvoice=async()=>invoiceDetail.parse((await fixtureApi(school,invoicePath,auth)).payload.data);
     const before=await readInvoice();
     expect(before).toMatchObject({id:invoiceId,state:"unpaid",balanceMinor:5100,allocatedMinor:0,receiptIds:[]});
+    const readSecond=async(id:string)=>invoiceDetail.parse((await fixtureApi(school,"/finance/invoices/"+id,auth)).payload.data);
+    const second=await (async()=>{
+      if(!advanced)return undefined;
+      const preview=invoicePreview.parse(await send("/finance/invoice-previews","preview-companion",{
+        kind:"manual",period,studentIds:[ids.ahmed],chargeSourceId:randomUUID(),
+        lineItems:[{titleAr:"رسوم تجريبية إضافية",titleDe:"Zusätzlicher synthetischer QA-Beitrag",amountMinor:2500}],
+      }));
+      expect(preview.rows.map(row=>row.outcome)).toEqual(["ready"]);
+      const issued=invoiceBatch.parse(await send("/finance/invoice-batches","issue-companion",{
+        previewId:preview.previewId,revision:preview.revision,
+      }));
+      expect(issued.issuedIds).toHaveLength(1);
+      const invoice=await readSecond(issued.issuedIds[0]);
+      expect(invoice).toMatchObject({state:"unpaid",balanceMinor:2500,allocatedMinor:0,receiptIds:[]});
+      return invoice;
+    })();
+    const planned=second?[{invoice:before,amount:736,input:"7,36"},{invoice:second,amount:498,input:"4,98"}]:
+      [{invoice:before,amount:amountMinor,input:"12,34"}];
+    const verifyNeverCommitted=async()=>{
+      expect(await readInvoice()).toEqual(before);
+      if(second)expect(await readSecond(second.id)).toEqual(second);
+    };
     const options=receiptOptions.parse((await fixtureApi(school,"/finance/receipt-options",auth)).payload.data);
     expect(options.cashEnabled).toBe(true);
     expect(options.currency).toBe(before.currency);
@@ -93,20 +118,43 @@ test("UI-T05-02 actual payment rejects held receipt then retries the same comman
     await expect(entry).toHaveAttribute("href",new RegExp("record-payment\\?[^\"]*invoice="+invoiceId));
     await entry.click();
     await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/record-payment"&&url.searchParams.get("invoice")===invoiceId);
+    if(advanced){
+      await page.getByText("Weitere Optionen",{exact:true}).click();
+      await page.getByRole("link",{name:"Mehrere Rechnungen oder Überzahlung",exact:true}).click();
+      await expect(page).toHaveURL(url=>url.searchParams.get("advanced")==="1"&&url.searchParams.get("invoice")===invoiceId);
+    }
     const paymentUrl=page.url();
     const amount=page.getByRole("textbox",{name:/^Erhaltener Betrag/});
     const form=page.locator("form").filter({has:amount});
-    const publish=form.getByRole("button",{name:"Zahlung bestätigen",exact:true});
-    const success=page.getByRole("heading",{name:"Zahlung erfasst",exact:true});
-    const error=form.getByRole("alert").filter({hasText:"Der Dienst ist vorübergehend nicht verfügbar."});
+    const publish=advanced?page.getByRole("button",{name:"Bestätigen",exact:true}):
+      form.getByRole("button",{name:"Zahlung bestätigen",exact:true});
+    const edit=page.getByRole("button",{name:"Bearbeiten",exact:true});
+    const success=advanced?page.getByRole("status").filter({hasText:"Beleg erfasst"}):
+      page.getByRole("heading",{name:"Zahlung erfasst",exact:true});
+    const unavailable="Der Dienst ist vorübergehend nicht verfügbar.";
+    const error=(advanced?page:form).getByRole("alert").filter({hasText:unavailable});
     const activate=async()=>{
       if(adapter==="web")await publish.click();
       else await publish.tap();
     };
+    const exactReview=async()=>{
+      const scope=publish.locator("xpath=../..");
+      const pretty=(value:number)=>new Intl.NumberFormat("de-DE",{style:"currency",currency:before.currency}).format(value/100);
+      await expect(scope.getByText(pretty(amountMinor),{exact:true})).toBeVisible();
+      for(const row of planned){
+        const line=scope.locator("p").filter({hasText:row.invoice.invoiceNumber});
+        await expect(line.getByText(pretty(row.amount),{exact:true})).toBeVisible();
+      }
+    };
     const pending=async()=>{
       await expect(page).toHaveURL(paymentUrl);
-      await expect(amount).toHaveValue("12,34");
-      await expect(amount).toBeDisabled();
+      if(advanced){
+        await exactReview();
+        await expect(edit).toBeDisabled();
+      }else{
+        await expect(amount).toHaveValue("12,34");
+        await expect(amount).toBeDisabled();
+      }
       await expect(publish).toBeDisabled();
       await expect(success).toHaveCount(0);
     };
@@ -123,21 +171,37 @@ test("UI-T05-02 actual payment rejects held receipt then retries the same comman
       else await page.touchscreen.tap(x+width/2,y+height/2);
     };
     const capture=(phase:string)=>page.screenshot({
-      path:`qa-artifacts/ui-after/payment-held-retry-${adapter}-${phase}.png`,animations:"disabled",timeout:8000,
+      path:`qa-artifacts/ui-after/payment-${advanced?"advanced-":""}held-retry-${adapter}-${phase}.png`,animations:"disabled",timeout:8000,
     });
     await mkdir("qa-artifacts/ui-after",{recursive:true});
     await expect(form.getByText(before.invoiceNumber,{exact:true})).toBeVisible();
     await amount.fill("12,34");
     await expect(amount).toHaveValue("12,34");
+    if(second){
+      await page.getByRole("button",{name:"Weitere Rechnungen desselben Zahlers",exact:true}).click();
+      await page.locator(".school-content li").filter({hasText:second.invoiceNumber})
+        .getByRole("button",{name:"Rechnung auswählen",exact:true}).click();
+      await expect(amount).toHaveValue("12,34");
+      for(const row of planned){
+        const allocation=form.locator(".timetable-day").filter({hasText:row.invoice.invoiceNumber})
+          .getByRole("textbox",{name:"Zuordnungsbetrag",exact:true});
+        await allocation.fill(row.input);
+        await expect(allocation).toHaveValue(row.input);
+      }
+      await form.getByRole("checkbox",{name:"Ich habe den externen Geldeingang bestätigt",exact:true}).check();
+      await form.getByRole("button",{name:"Prüfen",exact:true}).click();
+      expect(attempts).toEqual([]);
+      await exactReview();
+    }
     await activate();
     await expect.poll(()=>attempts.length).toBe(1);
     expect(attempts[0].key).toMatch(/^[A-Za-z0-9._~-]{1,128}$/);
     const input=recordReceiptInput.parse(JSON.parse(attempts[0].body??"null"));
     expect(input).toMatchObject({method:"cash",amountMinor,receivedDate:options.schoolDate,currency:before.currency,verified:true});
-    expect(input.allocations).toEqual([{invoiceId,invoiceRevision:before.revision,amountMinor}]);
+    expect(input.allocations).toEqual(planned.map(row=>({invoiceId:row.invoice.id,invoiceRevision:row.invoice.revision,amountMinor:row.amount})));
     await pending();
     await tryPendingDuplicate();
-    expect(await readInvoice()).toEqual(before);
+    await verifyNeverCommitted();
     expect(attempts).toHaveLength(1);
     expect(forwarded).toBe(0);
     await capture("held");
@@ -145,11 +209,16 @@ test("UI-T05-02 actual payment rejects held receipt then retries the same comman
     rejectFirst.release();
     await expect(error).toBeVisible();
     await expect(page).toHaveURL(paymentUrl);
-    await expect(amount).toHaveValue("12,34");
-    await expect(amount).toBeEnabled();
+    if(advanced){
+      await exactReview();
+      await expect(edit).toBeEnabled();
+    }else{
+      await expect(amount).toHaveValue("12,34");
+      await expect(amount).toBeEnabled();
+    }
     await expect(publish).toBeEnabled();
     await expect(success).toHaveCount(0);
-    expect(await readInvoice()).toEqual(before);
+    await verifyNeverCommitted();
     expect(forwarded).toBe(0);
     await capture("rejected");
 
@@ -161,25 +230,34 @@ test("UI-T05-02 actual payment rejects held receipt then retries the same comman
     expect(attempts).toEqual([attempts[0],attempts[0]]);
     await pending();
     await tryPendingDuplicate();
-    const committed=await readInvoice();
-    expect(committed).toMatchObject({
-      id:invoiceId,state:"partial",balanceMinor:before.balanceMinor-amountMinor,allocatedMinor:amountMinor,receiptIds:[receiptId],
-    });
+    const committed=await Promise.all(planned.map(async row=>{
+      const after=row.invoice.id===invoiceId?await readInvoice():await readSecond(row.invoice.id);
+      expect(after).toMatchObject({id:row.invoice.id,state:"partial",balanceMinor:row.invoice.balanceMinor-row.amount,
+        allocatedMinor:row.amount,receiptIds:[receiptId]});
+      return after;
+    }));
     expect(attempts).toHaveLength(2);
     expect(forwarded).toBe(1);
     deliverRetry.release();
     expect((await receiptResponse).status()).toBe(201);
     await expect(success).toBeVisible();
-    await expect(amount).toHaveCount(0);
-    await expect(page.getByRole("link",{name:"Zahlungsbeleg ansehen",exact:true})).toHaveAttribute("href",new RegExp("receipt="+receiptId));
+    if(advanced)await expect(publish).toHaveCount(0);
+    else await expect(amount).toHaveCount(0);
+    await expect(page.getByRole("link",{name:advanced?"Beleg öffnen":"Zahlungsbeleg ansehen",exact:true}))
+      .toHaveAttribute("href",new RegExp("receipt="+receiptId));
     const receipt=receiptDetail.parse((await fixtureApi(school,"/finance/receipts/"+receiptId,auth)).payload.data);
     expect(receipt).toMatchObject({
       id:receiptId,scope:"staff",amountMinor,appliedMinor:amountMinor,
       currency:before.currency,receivedDate:options.schoolDate,state:"allocated",
     });
-    expect(receipt.allocations).toHaveLength(1);
-    expect(receipt.allocations[0]).toMatchObject({invoiceId,amountMinor,invoiceBalanceMinor:before.balanceMinor-amountMinor,reversedAt:null});
-    expect(await readInvoice()).toEqual(committed);
+    expect(receipt.allocations).toHaveLength(planned.length);
+    for(const [index,row] of planned.entries()){
+      expect(receipt.allocations.find(item=>item.invoiceId===row.invoice.id)).toMatchObject({
+        invoiceId:row.invoice.id,amountMinor:row.amount,invoiceBalanceMinor:row.invoice.balanceMinor-row.amount,reversedAt:null,
+      });
+      expect(await readSecond(row.invoice.id)).toEqual(committed[index]);
+    }
+    if(advanced)expect(receipt).toMatchObject({remainderMinor:0});
     expect(attempts).toHaveLength(2);
     expect(forwarded).toBe(1);
     await capture("confirmed");
