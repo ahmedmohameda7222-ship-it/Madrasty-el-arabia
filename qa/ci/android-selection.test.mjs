@@ -408,12 +408,13 @@ test('Native Profile pending targets one width per pilot and both supported widt
   assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/guardian-de-light-profile-save-held/);
 });
 
-test('the native IME probe preserves the verified pull tests and selects only its missing first width',async()=>{
+test('the native IME probe preserves the verified pull tests and selects only its requested width without replaying the other',async()=>{
   const {parse}=await import('yaml');
   const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
   const rows=androidMatrix('inbox-pull-ime').include;
   assert.deepEqual(rows,[320,390].map(width=>({width,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'inbox-pull-ime'})));
   assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/inbox-pull-ime\).*matrix inbox-pull-ime.*width==390.*length==1/);
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/inbox-pull-ime-compact\).*matrix inbox-pull-ime.*width==320.*length==1/);
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_INBOX_VARIANT,/matrix\.variant == 'inbox-pull-ime'/);
 });
 
