@@ -606,3 +606,14 @@ test('exact unsigned publishing pre-save Back is independent from signed publica
     assert.equal(target.specs[0].env.QA_V3_PUBLISH_DIRTY_ADAPTER,adapter);
   }
 });
+
+
+test('real Home input exclusions use independent browser profiles, not another Inbox boundary run',async()=>{
+  for(const [adapter,engine] of [['ios','webkit'],['android','chromium'],['web','chromium']]){
+    const target=getWebLane('home-pull-exclusions-'+adapter);
+    assert.equal(target.engine,engine);
+    assert.equal(target.specs.length,1);
+    assert.equal(target.specs[0].file,'ui-home-pull-exclusions.spec.ts');
+    assert.equal(target.specs[0].env.QA_V3_HOME_PULL_ADAPTER,adapter);
+  }
+});
