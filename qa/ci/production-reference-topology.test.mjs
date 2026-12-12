@@ -16,7 +16,15 @@ test('Final full retains the two archived compiled reference engines and all fiv
   assert.ok(workflow.jobs['require-final'].needs.includes('reference-production'));
   const runner=read('qa/performance/run-production.mjs','utf8');
   assert.match(runner,/referenceExpected=\[4,1,2,1,3\]/);
-  assert.match(runner,/checkWebResult\(proof,referenceExpected\[index\]\)/);
+  assert.match(runner,/checkWebResult\(proof,referenceExpected\[index\],referenceLock\[browser\]\[index\]\)/);
+  const lock=JSON.parse(read('qa/ci/compiled-reference-navigation-lock.json','utf8'));
+  assert.deepEqual(Object.keys(lock).sort(),['chromium','webkit']);
+  for(const rows of Object.values(lock)) {
+    assert.equal(rows.length,5);
+    assert.ok(rows.every(value=>/^[a-f0-9]{64}$/.test(value)));
+  }
+  assert.match(job.strategy.matrix.phase,/V3_COMPILED_NAV_PARITY_PILOT' && '\[0\]'/);
+  assert.match(job.strategy.matrix.include,/V3_COMPILED_NAV_PARITY_PILOT' && '\[\{"browser":"chromium","phase":1\}\]'/);
 });
 
 test('WebKit current-session stays mandatory once, against compiled Next rather than a racing dev manifest',async()=>{

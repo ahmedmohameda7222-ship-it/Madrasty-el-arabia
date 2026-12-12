@@ -194,6 +194,7 @@ try{
     const batch=process.env.QA_NATIVE_REFERENCE_BATCH;
     const checkIdentity=process.env.QA_V3_COMPILED_REFERENCE_EVIDENCE==="1";
     const referenceExpected=[4,1,2,1,3];
+    const referenceLock=checkIdentity?JSON.parse(readFileSync(new URL("../ci/compiled-reference-navigation-lock.json",import.meta.url),"utf8")):undefined;
     const {checkWebResult}=checkIdentity?await import("../ci/web-result.mjs"):{};
     const verified=[];
     assert.ok(!selectedBrowser||["chromium","webkit"].includes(selectedBrowser),"Unknown browser");
@@ -242,7 +243,8 @@ try{
             args.push("--trace=off","--retries=0","--reporter=line,./qa/ci/web-evidence-reporter.mjs");
             await run("pnpm",args,{...env,QA_WEB_RESULT_FILE:result});
             const proof=JSON.parse(readFileSync(result,"utf8"));
-            checkWebResult(proof,referenceExpected[index]);
+            assert.match(referenceLock[browser]?.[index],/^[a-f0-9]{64}$/);
+            checkWebResult(proof,referenceExpected[index],referenceLock[browser][index]);
             verified.push({browser,batch:index,selected:proof.selected,digest:proof.selectionDigest});
           }else await run("pnpm",args);
         }
