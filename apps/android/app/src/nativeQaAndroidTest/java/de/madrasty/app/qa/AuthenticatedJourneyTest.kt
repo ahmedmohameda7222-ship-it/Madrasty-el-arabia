@@ -931,6 +931,16 @@ class AuthenticatedJourneyTest {
                     editorNavigation.open(WorkspacePage.Gradebook(work))
                 }
                 waitForText("Bewertungsliste")
+                if(systemGradeBack){
+                    // Negative control: the same actual system key must reach
+                    // this Activity and pop exactly one clean roster first.
+                    androidx.test.espresso.Espresso.pressBack()
+                    waitForText("Hausaufgaben korrigieren")
+                    val callerRow=hasClickAction() and hasText(title,substring=true)
+                    compose.waitUntil(20_000){compose.onAllNodes(callerRow).fetchSemanticsNodes().size==1}
+                    compose.onNode(callerRow).performScrollTo().assertIsEnabled().performClick()
+                    waitForText("Bewertungsliste")
+                }
                 if(individualGrade){
                     val launch=hasClickAction() and hasText("Einzelbewertung",substring=false)
                     compose.waitUntil(25_000){compose.onAllNodes(launch).fetchSemanticsNodes().size==2}
@@ -973,7 +983,8 @@ class AuthenticatedJourneyTest {
                     if(systemGradeBack){
                         compose.onNode(rootTab).assertDoesNotExist()
                         compose.onNodeWithTag("workspace-account-menu").assertDoesNotExist()
-                        instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                        awaitFocusedImeHidden()
+                        androidx.test.espresso.Espresso.pressBack()
                     }else gradeBack.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
                     try{
                         compose.waitUntil(7_500){compose.onAllNodes(confirm,useUnmergedTree=true).fetchSemanticsNodes().size==1}
@@ -1001,7 +1012,7 @@ class AuthenticatedJourneyTest {
                 assertTrue(gradeRows().all{it.isNull("score")})
                 if(systemGradeBack){
                     assertTrue(gradeRows().all{it.isNull("feedback")})
-                    instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                    androidx.test.espresso.Espresso.pressBack()
                     compose.waitUntil(15_000){compose.onAllNodes(rootTab).fetchSemanticsNodes().size==1}
                     compose.onNode(rootTab).assertIsDisplayed()
                     compose.runOnIdle{
