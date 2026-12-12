@@ -173,6 +173,167 @@ class AuthenticatedJourneyTest {
         bitmap.recycle()
     }
 
+    @Test fun uiT0705NativeConversationMenuAnchorsAndStagesExactReply(){
+        val width=context.resources.configuration.screenWidthDp
+        assertTrue(width in setOf(320,390))
+        val chat=fixture.getJSONObject("chat")
+        val thread=chat.getString("thread")
+        val text=chat.getString("verticalTail")
+        val nav=SchoolNavigation()
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        lateinit var appView:android.view.View
+        val density=context.resources.displayMetrics.density
+        var phase="setup"
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        fun authority()=runBlocking(Dispatchers.Main.immediate){
+            val payload=JSONObject(model.schoolRequest("/threads/$thread")).getJSONObject("data")
+            check(payload.getBoolean("canReply"))
+            listOf("lastSequence","readThroughSeq","pinned","muted","archived").map{payload.getString(it)}
+        }
+        fun node(matcher:SemanticsMatcher):SemanticsNodeInteraction{
+            compose.waitUntil(20_000){compose.onAllNodes(matcher).fetchSemanticsNodes().size==1}
+            return compose.onNode(matcher).assertIsDisplayed()
+        }
+        fun windowOrigin(view:android.view.View):Offset{
+            val s=IntArray(2)
+            val w=IntArray(2)
+            view.getLocationOnScreen(s)
+            view.getLocationInWindow(w)
+            return Offset((s[0]-w[0]).toFloat(),(s[1]-w[1]).toFloat())
+        }
+        fun screenRect(view:android.view.View):androidx.compose.ui.geometry.Rect{
+            val at=IntArray(2)
+            view.getLocationOnScreen(at)
+            return androidx.compose.ui.geometry.Rect(at[0].toFloat(),at[1].toFloat(),(at[0]+view.width).toFloat(),(at[1]+view.height).toFloat())
+        }
+        fun translated(r:androidx.compose.ui.geometry.Rect,p:Offset)=
+            androidx.compose.ui.geometry.Rect(r.left+p.x,r.top+p.y,r.right+p.x,r.bottom+p.y)
+        fun inside(r:androidx.compose.ui.geometry.Rect,window:androidx.compose.ui.geometry.Rect)=
+            r.left>=window.left-2f&&r.top>=window.top-2f&&r.right<=window.right+2f&&r.bottom<=window.bottom+2f
+        fun evidence(r:androidx.compose.ui.geometry.Rect)=JSONArray(listOf(r.left,r.top,r.right,r.bottom))
+        fun popupView():android.view.View?{
+            var result:android.view.View?=null
+            instrumentation.runOnMainSync{
+                result=android.view.inspector.WindowInspector.getGlobalWindowViews().singleOrNull{view->
+                    val type=(view.layoutParams as? android.view.WindowManager.LayoutParams)?.type
+                    view.isAttachedToWindow&&view.hasWindowFocus()&&type!=null&&
+                        type in android.view.WindowManager.LayoutParams.FIRST_SUB_WINDOW..android.view.WindowManager.LayoutParams.LAST_SUB_WINDOW&&
+                        view.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime())==false
+                }
+            }
+            return result
+        }
+        try{
+            compose.setContent{InterfaceLanguageProvider("de",{}){SchoolTheme(darkMode=false){Surface{
+                val view=androidx.compose.ui.platform.LocalView.current
+                androidx.compose.runtime.SideEffect{appView=view}
+                model.session?.let{SchoolWorkspace(model,it,nav)}
+            }}}}
+            instrumentation.runOnMainSync{model.signIn(email("guardian-ar"),password)}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Guardian,actor.persona)
+            val before=authority()
+            assertEquals(before[0],before[1])
+            val fixtureRow=runBlocking(Dispatchers.Main.immediate){
+                JSONObject(model.schoolRequest("/threads/$thread/messages?limit=30&timeline=true")).getJSONArray("data").let{rows->
+                    (0 until rows.length()).map(rows::getJSONObject).single{it.optString("body")==text}
+                }
+            }
+            assertTrue(fixtureRow.getBoolean("replyable"))
+            val message=fixtureRow.getString("id")
+            phase="signed-owner"
+            node(hasClickAction() and hasText("Kontakt",substring=false)).performTouchInput{click()}
+            node(hasClickAction() and hasText(de.madrasty.app.ui.isolate(text),substring=false)).performTouchInput{click()}
+            compose.waitUntil(20_000){nav.page==WorkspacePage.Thread(thread)}
+            val anchorMatch=hasTestTag("chat-message-timestamp-actions") and
+                hasAnyAncestor(hasTestTag("chat-bubble-"+message))
+            val anchor=node(anchorMatch).assertIsEnabled()
+            val anchorBounds=anchor.fetchSemanticsNode().boundsInWindow
+            var mainOrigin=Offset.Zero
+            lateinit var visible:androidx.compose.ui.geometry.Rect
+            instrumentation.runOnMainSync{
+                val frame=android.graphics.Rect()
+                appView.getWindowVisibleDisplayFrame(frame)
+                visible=androidx.compose.ui.geometry.Rect(frame.left.toFloat(),frame.top.toFloat(),frame.right.toFloat(),frame.bottom.toFloat())
+                mainOrigin=windowOrigin(appView)
+            }
+            val opener=translated(anchorBounds,mainOrigin)
+            assertTrue("Actual timestamp has a full 48dp hit height",opener.height>=48*density-1)
+            assertTrue("Real message anchor must be visible",inside(opener,visible))
+            val viewport=translated(node(hasTestTag("chat-timeline-viewport")).fetchSemanticsNode().boundsInWindow,mainOrigin)
+            assertTrue("Last signed bubble must actually be near its timeline edge",kotlin.math.abs(viewport.bottom-opener.bottom)<=112*density)
+            val popupMatcher=hasAnyAncestor(isPopup()) and hasClickAction()
+            val actions=listOf("Antworten","Text kopieren","Reaktionen","Nachricht melden")
+            fun open():android.view.View{
+                node(anchorMatch).performTouchInput{click()}
+                node(hasTestTag("chat-action-reply") and popupMatcher).assertIsEnabled()
+                compose.waitUntil(15_000){popupView()!=null}
+                compose.waitForIdle()
+                return requireNotNull(popupView())
+            }
+            phase="real-popup-bounds"
+            val popup=open()
+            val popupNode=node(isPopup())
+            val popupWindowBounds=popupNode.fetchSemanticsNode().boundsInWindow
+            lateinit var nativeWindow:androidx.compose.ui.geometry.Rect
+            var popupOrigin=Offset.Zero
+            instrumentation.runOnMainSync{nativeWindow=screenRect(popup);popupOrigin=windowOrigin(popup)}
+            val menu=translated(popupWindowBounds,popupOrigin)
+            assertTrue("Actual popup visible and inside its Android window",menu.width>0&&menu.height>0&&inside(menu,nativeWindow))
+            assertTrue("Actual popup not occluded by Android system insets",inside(menu,visible))
+            assertTrue("Popup overlaps the actual anchor horizontally",menu.right>opener.left&&menu.left<opener.right)
+            val gap=listOf(menu.top-opener.bottom,menu.bottom-opener.top,menu.top-opener.top,menu.bottom-opener.bottom)
+                .minOf{kotlin.math.abs(it)}
+            assertTrue("Material popup attaches to the real message edge, not unrelated window coordinates",gap<=32*density)
+            val rows=actions.map{label->
+                val item=node(popupMatcher and hasText(label,substring=false)).assertIsEnabled()
+                val bounds=translated(item.fetchSemanticsNode().boundsInWindow,popupOrigin)
+                assertTrue("Full Material action-row hit target",bounds.width>=48*density-1&&bounds.height>=48*density-1&&inside(bounds,menu))
+                bounds
+            }
+            assertTrue(rows.zipWithNext().all{(a,b)->b.top>=a.bottom-2})
+            captureProfile("guardian-de-conversation-menu-edge-open",fullWindow=true)
+            phase="system-back-and-explicit-reply"
+            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            compose.waitUntil(15_000){compose.onAllNodes(isPopup()).fetchSemanticsNodes().isEmpty()}
+            compose.runOnIdle{assertEquals(WorkspacePage.Thread(thread),nav.page);assertNull(nav.chatDrafts.read(thread))}
+            open()
+            node(hasTestTag("chat-action-reply") and popupMatcher).performTouchInput{click()}
+            compose.waitUntil(15_000){compose.onAllNodes(isPopup()).fetchSemanticsNodes().isEmpty()}
+            val cancel=node(hasClickAction() and hasText("Antwort verwerfen",substring=false))
+            compose.runOnIdle{assertEquals(message,nav.chatDrafts.read(thread)?.quote?.getString("id"))}
+            captureProfile("guardian-de-conversation-menu-edge-reply",fullWindow=true)
+            cancel.performTouchInput{click()}
+            compose.waitUntil(15_000){compose.onAllNodesWithText("Antwort verwerfen",substring=false).fetchSemanticsNodes().isEmpty()}
+            compose.runOnIdle{
+                assertEquals(actor,model.session?.actor)
+                assertEquals(WorkspacePage.Thread(thread),nav.page)
+                assertNull(nav.chatDrafts.read(thread)?.quote)
+            }
+            assertEquals(before,authority())
+            context.filesDir.resolve("native-qa-conversation-menu-edge.json").writeText(JSONObject()
+                .put("caseId","UI-T07-05").put("owner","AK-025").put("widthDp",width).put("density",density.toDouble())
+                .put("viewport",evidence(visible)).put("timeline",evidence(viewport)).put("opener",evidence(opener))
+                .put("popupWindow",evidence(nativeWindow)).put("menu",evidence(menu)).put("rows",JSONArray(rows.map(::evidence)))
+                .put("gap",gap.toDouble()).put("dismissedWithSystemBack",true).put("exactReply",true).put("sameAuthority",true).toString())
+        }catch(failure:Throwable){
+            val line=failure.stackTrace.firstOrNull{it.className.startsWith(AuthenticatedJourneyTest::class.java.name)}?.lineNumber?:-1
+            android.util.Log.e("MadrastyNativeQA","Native conversation menu edge phase=$phase sourceLine=$line type=${failure.javaClass.simpleName}")
+            throw failure
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(30_000){!model.pending&&model.session==null}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
     @Test fun nativeConversationVerticalHoldNeverOpensActions(){
         assertEquals(390,context.resources.configuration.screenWidthDp)
         val chat=fixture.getJSONObject("chat")

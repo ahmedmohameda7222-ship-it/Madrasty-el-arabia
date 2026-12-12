@@ -476,6 +476,8 @@ const observeProfileDiscard=profileDiscardPriority?({method,url})=>{
   }
 }:undefined;
 const conversationVertical=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.conversationVerticalHold;
+const conversationMenuEdge=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.conversationMenuEdge;
+const conversationMenuEdgeFile="files/native-qa-conversation-menu-edge.json";
 const conversationPanFile="files/native-qa-conversation-pan.json";
 let conversationWriteAttempts=0;
 const checkMonitorClassClear=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.monitorClassClear;
@@ -536,10 +538,10 @@ const inboxSearchGate=checkInboxSearch?{
     console.log("Verified real Native Inbox authorized match, no match, visible Clear, alternate, and exact restore with no conversation writes.");
   },
 }:undefined;
-const observeConversationVertical=conversationVertical?({method,url})=>{
+const observeConversationVertical=(conversationVertical||conversationMenuEdge)?({method,url})=>{
   if(!["GET","HEAD","OPTIONS"].includes(method)&&/^[/]api[/]v1[/]threads(?:[/?]|$)/.test(url)){
     conversationWriteAttempts++;
-    throw Error("Real Native vertical pan must remain read-only");
+    throw Error("Real Native Conversation observation must remain read-only");
   }
 }:undefined;
 const knownVoicePlayback=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.knownVoicePlayback;
@@ -1132,6 +1134,7 @@ try{
     if(publicationRetryGate)await qaShell("rm -f "+publicationRetryFiles.join(" "));
     if(paymentRetryGate)await qaShell("rm -f "+paymentRetryFiles.map(paymentRetryFile).join(" "));
     if(conversationVertical)await qaShell("rm -f "+conversationPanFile);
+    if(conversationMenuEdge)await qaShell("rm -f "+conversationMenuEdgeFile);
     if(contactTextGate)await qaShell("rm -f "+contactTextStages.map(contactTextFile).join(" "));
     if(homeworkGate)await qaShell("rm -f "+homeworkStages.map(homeworkFile).join(" "));
     if(newsGate)await qaShell("rm -f "+newsStages.map(newsFile).join(" "));
@@ -1194,6 +1197,32 @@ try{
         assert.ok(profileDiscardReads>=5,"Expected signed Profile reads before and after each localized confirmation");
         assert.equal(profileDiscardWrites,0,"Profile dirty Cancel and confirmed Discard must not write");
         console.log("Verified signed bilingual Native Profile safe Cancel, explicit Discard, rendered geometry and no Profile writes.");
+      }
+      if(conversationMenuEdge){
+        assert.ok(width===320||width===390);
+        assert.equal(conversationWriteAttempts,0,"Conversation menu selection attempted to write");
+        const raw=command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat",conversationMenuEdgeFile]);
+        assert.ok(raw.length<=2048);
+        const {caseId,owner,widthDp,density,viewport,timeline,opener,popupWindow,menu,rows,gap,
+          dismissedWithSystemBack,exactReply,sameAuthority}=JSON.parse(raw);
+        assert.deepEqual({caseId,owner,widthDp,dismissedWithSystemBack,exactReply,sameAuthority},
+          {caseId:"UI-T07-05",owner:"AK-025",widthDp:width,dismissedWithSystemBack:true,exactReply:true,sameAuthority:true});
+        assert.ok(Number.isFinite(density)&&density>1&&density<=5);
+        assert.ok(Array.isArray(rows)&&rows.length===4);
+        for(const rect of [viewport,timeline,opener,popupWindow,menu,...rows])
+          assert.ok(Array.isArray(rect)&&rect.length===4&&rect.every(Number.isFinite)&&rect[2]>rect[0]&&rect[3]>rect[1]);
+        const inside=(inner,outer)=>inner[0]>=outer[0]-2&&inner[1]>=outer[1]-2&&inner[2]<=outer[2]+2&&inner[3]<=outer[3]+2;
+        assert.ok(inside(menu,viewport)&&inside(menu,popupWindow)&&inside(opener,viewport));
+        assert.ok(menu[2]>opener[0]&&menu[0]<opener[2]);
+        assert.ok(Math.abs(timeline[3]-opener[3])<=112*density);
+        assert.ok(Number.isFinite(gap)&&gap>=0&&gap<=32*density);
+        assert.ok(rows.every(rect=>inside(rect,menu)&&rect[2]-rect[0]>=48*density-1&&rect[3]-rect[1]>=48*density-1));
+        mkdirSync("qa-artifacts/native-account",{recursive:true});
+        writeFileSync("qa-artifacts/native-account/guardian-de-conversation-menu-edge.json",
+          JSON.stringify({caseId,owner,widthDp,density,viewport,timeline,opener,popupWindow,menu,rows,gap,
+            dismissedWithSystemBack,exactReply,sameAuthority,writeAttempts:conversationWriteAttempts}));
+        console.log("Verified signed real Compose popup/window geometry, exact local Reply/dismissal and zero thread writes.");
+        await qaShell("rm -f "+conversationMenuEdgeFile);
       }
       if(conversationVertical){
         assert.equal(width,390,"exact signed Native timeline witness is A390");
@@ -1459,6 +1488,7 @@ try{
         [optionalNativeJourneys.nativeAttendanceDetailReselect]: ["teacher-de-attendance-history-reselect-",["detail","root"]],
         [optionalNativeJourneys.teacherAttendanceReselect]: ["teacher-de-attendance-clean-reselect-",["scrolled","reset"]],
         [optionalNativeJourneys.conversationVerticalHold]: ["guardian-de-timeline-pan-",["before","moved"]],
+        [optionalNativeJourneys.conversationMenuEdge]: ["guardian-de-conversation-menu-edge-",["open","reply"]],
         [optionalNativeJourneys.familyWizardBackEdit]: ["admin-de-family-wizard-",["review-edited","returned"]],
         [optionalNativeJourneys.gradeNumeric]: ["teacher-de-gradebook-numeric-",["recorded-zero","ungraded"]],
         [optionalNativeJourneys.attendanceNumeric]: ["guardian-de-attendance-numeric-",["unknown","confirmed"]],

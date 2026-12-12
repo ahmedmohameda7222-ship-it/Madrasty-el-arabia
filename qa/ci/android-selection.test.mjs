@@ -985,3 +985,25 @@ test('native screenshot fixtures qualify Bitmap rather than breaking all shared 
     }
   }
 });
+
+test('Conversation popup probe routes only two actual selected Android widths',async()=>{
+  const {parse}=await import('yaml');
+  const {spawnSync}=await import('node:child_process');
+  const {mkdtempSync,rmSync}=await import('node:fs');
+  const {tmpdir}=await import('node:os');
+  const {join}=await import('node:path');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8'));
+  const step=workflow.jobs.matrix.steps.find(job=>job.id==='select');
+  const dir=mkdtempSync(join(tmpdir(),'android-conversation-menu-')),file=join(dir,'output');
+  try{
+    const result=spawnSync('bash',['-c',step.run],{
+      encoding:'utf8',env:{...process.env,MODE:'',PUSH_MARKER:'V3_ANDROID_CONVERSATION_MENU_EDGE',GITHUB_OUTPUT:file},
+    });
+    assert.equal(result.status,0,result.stderr);
+    const output=Object.fromEntries(readFileSync(file,'utf8').trim().split('\n').map(line=>[line.slice(0,line.indexOf('=')),line.slice(line.indexOf('=')+1)]));
+    assert.deepEqual(JSON.parse(output.authenticated).include,[320,390].map(width=>({
+      width,journey:'uiT0705NativeConversationMenuAnchorsAndStagesExactReply',
+    })));
+    assert.deepEqual(JSON.parse(output.ordinary).include,[]);
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
