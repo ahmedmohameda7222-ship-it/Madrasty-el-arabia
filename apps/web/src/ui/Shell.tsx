@@ -377,10 +377,14 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   }, [theme]);
 
   useLayoutEffect(() => {
+    const ownedBrowseRoute = showTabs && !onNotifications && (pathname === root + "/" + active || pathname.startsWith(root + "/" + active + "/"));
+    if (ownedBrowseRoute && !commSection) tabs.current.set(active, search ? routePathname + "?" + search : routePathname);
+  }, [routePathname, search, active, commSection, actor.accountId, actor.sessionId, actor.persona, showTabs, onNotifications, pathname, root]);
+
+  useLayoutEffect(() => {
     const area = main.current;
     if (!area) return;
     const route = search ? routePathname + "?" + search : routePathname;
-    if(active !== "more" && !commSection && !onProfile && !onNotifications && !onPreferences && !(guardian && active==="children" && pathname!==`${root}/children`))tabs.current.set(active, route);
     const previous = positions.current.get(route);
     area.scrollTop = previous?.top ?? 0;
     const restoreFocus = () => {
@@ -418,7 +422,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
       area.removeEventListener("scroll", save);
       area.removeEventListener("focusin", save);
     };
-  }, [routePathname, search, active, commSection, actor.persona,onProfile,onNotifications,onPreferences,guardian,pathname,root]);
+  }, [routePathname, search, actor.accountId, actor.sessionId, actor.persona]);
 
   const roleAction = roleTargets.length > 0 && (
     <button type="button" className="group-row account-role-action"
@@ -453,9 +457,25 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
       {rolePicker}
       <div className="school-body">
         {showTabs && <nav className="school-nav" aria-label={text.navigation} data-columns={visibleDestinations.length} inert={!!changingTo}>
-          {visibleDestinations.map((tab) => (
-            <SchoolLink key={tab} href={tabs.current.get(tab) ?? `${root}/${tab}`} scroll={false}
-              aria-current={(!onProfile||guardian)&&active === tab ? "page" : undefined}
+          {visibleDestinations.map((tab) => {
+            const tabRoot = `${root}/${tab}`;
+            const selected = active === tab;
+            const reselectRoot = selected && pathname === tabRoot;
+            const currentHref = search ? routePathname + "?" + search : routePathname;
+            return (
+            <SchoolLink key={tab} href={reselectRoot ? currentHref : selected ? tabRoot : tabs.current.get(tab) ?? tabRoot}
+              scroll={false} replace={selected && !reselectRoot} onNavigate={event => {
+                if (!selected) return;
+                if (reselectRoot) {
+                  event.preventDefault();
+                  if (main.current) main.current.scrollTop = 0;
+                  positions.current.set(currentHref, { top: 0, focus: null });
+                } else {
+                  // Reselect a detail's owning tab at its authorized root, not its stored detail.
+                  positions.current.delete(tabRoot);
+                }
+              }}
+              aria-current={(!onProfile||guardian)&&selected ? "page" : undefined}
               aria-describedby={tab==="messages"&&unreadMessages>0?"chat-nav-unread":undefined}
               aria-label={tab==="more"?moreLabel:tab==="messages"?(locale==="ar"?"التواصل":"Kontakt"):tab==="calendar"?(locale==="ar"?"التقويم":"Kalender"):locale==="de"&&tab==="attendance"?text[tab]:undefined}>
               {tab==="messages"?<span className="chat-nav-icon"><Icon name={tab}/>{unreadMessages>0&&<span className="chat-nav-count" aria-hidden="true">{unreadMessages>99?"99+":unreadMessages}</span>}</span> :<Icon name={tab}/>}
@@ -464,7 +484,8 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
                 <span className="nav-label-desktop" aria-hidden="true">{tab==="messages"?"Kontakt":text[tab]}</span>
               </> : <span>{tab==="more"?moreLabel:tab==="messages"?(locale==="ar"?"التواصل":"Kontakt"):tab==="calendar"?(locale==="ar"?"التقويم":"Kalender"):text[tab]}</span>}
             </SchoolLink>
-          ))}
+            );
+          })}
           {secondary && (
             <div className="school-secondary">
               {secondary.map(({ href, label }) => <SchoolLink key={href} href={href} scroll={false}>{label}</SchoolLink>)}

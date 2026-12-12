@@ -2,6 +2,7 @@ package de.madrasty.app.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,9 +38,12 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -55,6 +59,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
+import kotlinx.coroutines.launch
 
 enum class Persona { Admin, Teacher, Guardian }
 
@@ -107,6 +112,8 @@ fun SchoolShell(
         var pickerVisible by rememberSaveable { mutableStateOf(false) }
         var accountOpen by rememberSaveable { mutableStateOf(false) }
         val states = rememberSaveableStateHolder()
+        val navigationScope = rememberCoroutineScope()
+        var shellScroll by remember(active) { mutableStateOf<ScrollState?>(null) }
         BackHandler(enabled = selected != SchoolTab.Home && !pickerVisible) { changeTab(SchoolTab.Home) }
 
         // Medium bars use the existing scroll owner; editor roots retain a compact bar.
@@ -172,12 +179,21 @@ fun SchoolShell(
                 }
             },
             bottomBar = {
-                if (LocalScreenMode.current?.showsNavigation != false) SchoolNavigationBar(actor.persona, active, changeTab, unreadMessages, mayManageStudents)
+                if (LocalScreenMode.current?.showsNavigation != false) SchoolNavigationBar(
+                    actor.persona, active, { next ->
+                        if (next != active) changeTab(next)
+                        else shellScroll?.let { scroll -> navigationScope.launch { scroll.scrollTo(0) } }
+                    }, unreadMessages, mayManageStudents,
+                )
             },
         ) { insets ->
             val body: @Composable () -> Unit = {
                 states.SaveableStateProvider(active.name) {
                     val scroll=rememberScrollState()
+                    DisposableEffect(scroll, scrollContent) {
+                        if (scrollContent) shellScroll = scroll
+                        onDispose { if (shellScroll === scroll) shellScroll = null }
+                    }
                     Column(Modifier.fillMaxSize().then(if(scrollContent)Modifier.verticalScroll(scroll) else Modifier).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         if (choices.isNotEmpty()) {
