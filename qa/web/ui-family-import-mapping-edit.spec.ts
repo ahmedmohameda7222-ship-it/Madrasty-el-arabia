@@ -132,7 +132,7 @@ test("UI-T06-06 signed Web Import edits saved mapping and resumes its exact revi
     const beforeCommit=["POST "+api,...Array.from({length:3},()=>"PUT "+api+"/"+job+"/mapping")];
     expect(writes).toEqual(beforeCommit);
     await fixtureApi(school,base+"/"+job+"/receipt",{...auth,status:409});
-    await capture("-review",workspace.locator("section").filter({has:workspace.getByRole("heading",{name:"Zeilen prüfen",exact:true})}));
+    await capture("-review",workspace.locator(":scope > section.auth-card").filter({has:page.getByRole("heading",{name:"Zeilen prüfen",exact:true,level:2})}));
     await confirmation.check();
     await expect(commit).toBeEnabled();
     const committing=responseFor("POST",api+"/"+job+"/commit");
