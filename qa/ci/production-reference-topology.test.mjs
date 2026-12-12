@@ -48,3 +48,16 @@ test('all three original own-Profile tests run in both compiled engines, with a 
   assert.match(runner,/checkWebResult\(proof,3,lock\[selectedBrowser\]\)/);
   assert.match(read('qa/web/ui-account-profile.spec.ts','utf8'),/QA_PERFORMANCE_BASELINE==="1"/);
 });
+
+test('the compiled dense roster pilot cannot act as or replace paired Final evidence',()=>{
+  const workflow=parse(read('.github/workflows/ci-v3-final.yml','utf8'));
+  const job=workflow.jobs['reference-production'];
+  assert.match(job.if,/V3_COMPILED_G5_DENSE_PILOT/);
+  assert.match(job.strategy.matrix.browser,/V3_COMPILED_G5_DENSE_PILOT' && '\["chromium"\]'/);
+  assert.match(job.strategy.matrix.phase,/V3_COMPILED_G5_DENSE_PILOT' && '\["g5-dense-roster"\]'/);
+  assert.doesNotMatch(job.strategy.matrix.include,/g5-dense-roster/);
+  assert.match(workflow.jobs['performance-plan'].if,/V3_COMPILED_G5_DENSE_PILOT/);
+  const runner=read('qa/performance/run-production.mjs','utf8');
+  assert.match(runner,/result.phase,"diagnostic-not-paired"/);
+  assert.match(runner,/result.samples.length,20/);
+});

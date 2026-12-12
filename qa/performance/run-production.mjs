@@ -170,6 +170,20 @@ try{
       verifyApplicationTls();
     }
     if(failures.length)throw new AggregateError(failures,"Unified roles production-build acceptance failed");
+  }else if(process.env.QA_NATIVE_REFERENCE_BATCH==="g5-dense-roster"){
+    assert.equal(process.env.QA_ACCEPTANCE_BROWSER,"chromium");
+    const report=join(process.env.RUNNER_TEMP,"native-reference-production");
+    await run("pnpm",["qa:web","--project=chromium","--trace=off","--retries=0",
+      "ui-native-v3-dense-roster.spec.ts"],{...env,QA_V3_DENSE_ROSTER:"1",QA_G5_REPORT_DIR:report});
+    const result=JSON.parse(readFileSync(join(report,"dense-roster-diagnostic.json"),"utf8"));
+    assert.equal(result.phase,"diagnostic-not-paired");
+    assert.equal(result.sha,process.env.GITHUB_SHA);
+    assert.equal(result.loaded,140);
+    assert.equal(result.warmups,3);
+    assert.equal(result.samples.length,20);
+    assert.ok(result.samples.every(sample=>sample.frameGapsMs.length===12&&Number.isFinite(sample.feedbackMs)));
+    verifyApplicationTls();
+    console.log("Verified 140 real synthetic grade rows and 20 raw diagnostics; paired CR-10 is not yet qualified.");
   }else if(process.env.QA_NATIVE_REFERENCE_ACCEPTANCE==="1"){
     // Dedicated branch acceptance, over the exact same production HTTPS/TLS harness.
     // No development prewarming and no relaxation of the cold navigation bounds.

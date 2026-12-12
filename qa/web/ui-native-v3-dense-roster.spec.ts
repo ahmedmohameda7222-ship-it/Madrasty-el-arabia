@@ -1,0 +1,141 @@
+import {execFileSync} from "node:child_process";
+import {mkdirSync,writeFileSync} from "node:fs";
+import {join} from "node:path";
+import {expect,test} from "@playwright/test";
+import {createDenseRoster,denseRosterRecords} from "../fixtures/dense-roster";
+import {schoolFixtures} from "../fixtures/school";
+import {localOrigin,performanceProduction} from "../support/target";
+
+type ScopeSample={
+  feedbackMs:number;frameGapsMs:number[];anchorShiftPx:number;focusKept:boolean;visibleStall:boolean;
+  addedRequests:number;duplicateReads:number;writes:number;
+};
+const active=process.env.QA_V3_DENSE_ROSTER==="1";
+if(active)test("G5 measures real populated gradebook scroll and retained edit focus on the compiled app",async({browser,browserName})=>{
+  test.setTimeout(240_000);
+  expect(performanceProduction,"this measures the compiled application").toBe(true);
+  expect(browserName).toBe("chromium");
+  const destination=process.env.QA_G5_REPORT_DIR;
+  expect(Boolean(destination),"bounded diagnostic artifact directory supplied by the runner").toBe(true);
+  const os=execFileSync("uname",["-srm"],{encoding:"utf8"}).trim();
+  const sha=execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim();
+  const records=denseRosterRecords;
+  const school=schoolFixtures();
+  const context=await browser.newContext({baseURL:localOrigin,serviceWorkers:"block",viewport:{width:390,height:844},
+    colorScheme:"light",reducedMotion:"reduce"});
+  const samples:ScopeSample[]=[];
+  let warmups=0,refreshIntervalMs:number|null=null,loaded=0;
+  try{
+    await school.seed();
+    const {token,work,pupilNames}=await createDenseRoster(school);
+    await context.addCookies([
+      {name:"__Host-madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:true,sameSite:"Lax"},
+      {name:"madrasty-ui-locale",value:"de",url:localOrigin,secure:true,sameSite:"Lax"},
+    ]);
+    const page=await context.newPage();
+    await page.goto("/de/school/more/grading");
+    await page.getByRole("button",{name:new RegExp(work.title)}).click();
+    const fields=page.getByRole("textbox",{name:/Punkte von 20/});
+    const more=page.getByRole("button",{name:"Weitere anzeigen",exact:true});
+    await expect(fields).toHaveCount(35,{timeout:30000});
+    for(let pageIndex=2;pageIndex<=4;pageIndex++){
+      await more.click();
+      await expect(fields).toHaveCount(pageIndex*35,{timeout:30000});
+    }
+    await expect(more).toHaveCount(0);
+    loaded=await fields.count();
+    expect(loaded).toBe(records);
+    const input=page.getByRole("textbox",{name:pupilNames[55]+" · Punkte von 20",exact:true});
+    await input.scrollIntoViewIfNeeded();
+    await input.click();
+    await page.keyboard.type("7");
+    await expect(input).toHaveValue("7");
+    await expect(input).toBeFocused();
+    const viewport=page.getByRole("main");
+    const box=await viewport.boundingBox();
+    expect(box).toBeTruthy();
+    await page.mouse.move(box!.x+Math.round(box!.width/2),Math.min(460,box!.y+Math.round(box!.height/2)));
+    const mainClass=await viewport.evaluate(main=>main.classList.contains("school-content"));
+    expect(mainClass).toBe(true);
+    const gradePath="/api/v1/academics/homework/"+work.id+"/grades";
+    const seen=new Map<string,number>();
+    let counting=false,addedRequests=0,writes=0;
+    page.on("request",request=>{
+      if(!counting)return;
+      const p=new URL(request.url());
+      if(p.origin!==localOrigin||!p.pathname.startsWith(gradePath))return;
+      addedRequests++;
+      if(request.method()==="GET"){
+        const key=p.pathname+p.search;
+        seen.set(key,(seen.get(key)??0)+1);
+      }else if(p.pathname.startsWith(gradePath))writes++;
+    });
+    refreshIntervalMs=await viewport.evaluate(()=>new Promise<number>(resolve=>{
+      let previous=0;
+      const gaps:number[]=[];
+      const tick=(now:number)=>{
+        if(previous)gaps.push(now-previous);
+        previous=now;
+        if(gaps.length===30)resolve([...gaps].sort((a,b)=>a-b)[14]);
+        else requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }));
+    expect(refreshIntervalMs).toBeGreaterThan(1);
+    for(let iteration=0;iteration<23;iteration++){
+      const anchor=await viewport.evaluate(main=>{
+        if(main.scrollTop<200||main.scrollHeight-main.clientHeight-main.scrollTop<300)
+          throw Error("Measured roster anchor must have scroll travel in both directions");
+        let started:number|undefined,last=0;
+        const state={feedback:null as number|null,gaps:[] as number[],done:false};
+        Reflect.set(window,"__qaG5Scroll",state);
+        const initial=main.scrollTop;
+        function wheel(){
+          started=performance.now();
+          const frames=(now:number)=>{
+            if(last)state.gaps.push(now-last);
+            if(state.feedback===null&&main.scrollTop!==initial)state.feedback=performance.now()-started!;
+            last=now;
+            if(state.gaps.length===12)state.done=true;
+            else requestAnimationFrame(frames);
+          };
+          requestAnimationFrame(frames);
+        }
+        main.addEventListener("wheel",wheel,{once:true,capture:true});
+        return initial;
+      });
+      seen.clear();addedRequests=0;writes=0;counting=true;
+      await page.mouse.wheel(0,180);
+      await page.waitForFunction(()=>Reflect.get(window,"__qaG5Scroll")?.done===true,undefined,{timeout:10000});
+      const result=await page.evaluate(()=>Reflect.get(window,"__qaG5Scroll") as {feedback:number|null;gaps:number[]});
+      expect(result.feedback,"input must visibly move the document scroll owner").not.toBeNull();
+      const forwarded=await viewport.evaluate(main=>main.scrollTop);
+      expect(forwarded).toBeGreaterThan(anchor);
+      await page.mouse.wheel(0,-180);
+      await expect.poll(()=>viewport.evaluate(main=>main.scrollTop)).toBeCloseTo(anchor,0);
+      const finalAnchor=await viewport.evaluate(main=>main.scrollTop);
+      const retained=await input.evaluate(field=>document.activeElement===field&&(field as HTMLInputElement).value==="7");
+      const duplicateReads=[...seen.values()].reduce((sum,count)=>sum+Math.max(0,count-1),0);
+      counting=false;
+      const sample={feedbackMs:result.feedback!,frameGapsMs:result.gaps,anchorShiftPx:Math.abs(finalAnchor-anchor),
+        focusKept:retained,addedRequests,duplicateReads,writes,visibleStall:result.gaps.some(gap=>gap>=250)};
+      if(iteration<3)warmups++;
+      else samples.push(sample);
+    }
+    expect(samples).toHaveLength(20);
+    expect(samples.every(row=>row.focusKept&&row.anchorShiftPx<=1)).toBe(true);
+    expect(samples.every(row=>!row.writes&&!row.addedRequests)).toBe(true);
+  }finally{
+    await context.close();
+    if(destination){
+      mkdirSync(destination,{recursive:true});
+      writeFileSync(join(destination,"dense-roster-diagnostic.json"),JSON.stringify({
+        phase:"diagnostic-not-paired",sha,loaded,warmups,refreshIntervalMs,samples,
+        environment:{profile:"dense-roster",platform:"chromium",locale:"de",theme:"light",width:390,height:844,os,
+          browserVersion:browser.version(),revisionClass:"production",records,latencyProfile:"loopback",
+          fixtureShape:"g5-v1:140 actual students, four 35-row pages, same class role, same scroll input",powerProfile:"default runner"},
+      },null,2)+"\n");
+    }
+    await school.close();
+  }
+});
