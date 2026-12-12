@@ -208,7 +208,7 @@
     {
       "status": "known-missing-verification",
       "id": "G1",
-      "detail": "Actual predictive gesture progress and cancel on a supported Android system; normal fallback is separate."
+      "detail": "The frozen authorized BackHandler fallback is verified on branch: actual API30/API35 Back keys, actual API35 root system edge cancelled/guarded/committed, and authenticated Profile detail and overlay actual edge returned only after allowed commit (R105/R204/R217). App-rendered predictive animation is not adopted or certified; current-candidate evidence and deferred physical checks remain separate."
     },
     {
       "status": "known-missing-verification",
@@ -223,7 +223,7 @@
     {
       "status": "known-missing-verification",
       "id": "UI-T08-10",
-      "detail": "R186 authentic compact Web two engines pass cap, retreat, focused, and held dedupe; R189/R192 Native actual populated Inbox pause/cancel and one valid request at 320/390; R201 Home ordinary callback cancellation/commit passed. Native actual keyboard refresh regression was fixed and verified at both 320/390 (R209/R205); authenticated Home and other applicable exclusions remain."
+      "detail": "R186 authentic compact Web two engines pass cap, retreat, focused, and held dedupe; R189/R192 Native actual populated Inbox pause/cancel and one valid request at 320/390; R201 Home ordinary callback cancellation/commit passed. Native actual keyboard refresh regression was fixed and verified at both 320/390 (R209/R205); actual authenticated Home 390 scope passed below/cancel, one summary GET and held overlap (R218). Its compact 320 counterpart and other applicable exclusions remain."
     },
     {
       "status": "existing-pass-awaiting-mapping",

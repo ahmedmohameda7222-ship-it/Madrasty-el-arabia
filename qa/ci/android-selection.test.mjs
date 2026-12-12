@@ -483,6 +483,7 @@ test('authenticated Native Home hold is distinct from ordinary callback and exac
   assert.deepEqual(androidMatrix('home-pull-authenticated').include,[320,390].map(width=>({width,journey:'nativeRoleProfileGuardianGerman',variant:'home-pull-authenticated'})));
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_EDITOR_VARIANT,/matrix\.variant == 'home-pull-authenticated'/);
   assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/home-pull-authenticated\).*matrix home-pull-authenticated.*width==390.*length==1/);
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/home-pull-auth-compact\).*matrix home-pull-authenticated.*width==320.*length==1/);
   assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/homeProbe\?\.verifyCompleted/);
 });
 
