@@ -220,6 +220,57 @@ class NativeCalendarInlineFocusTest {
                 phase="$lang-system-back"
                 backFromInlineCalendar()
                 caller()
+
+                // The existing touch/dirty path exercises caller identity and
+                // authorized state. This separate keyboard pass proves native
+                // focus restoration, without an app/test focus request or
+                // corrective scroll after Back.
+                fun tabTo(target:SemanticsMatcher):SemanticsNodeInteraction {
+                    var steps=0
+                    fun isTargetFocused()=compose.onAllNodes(target and isFocused()).fetchSemanticsNodes().size==1
+                    while(!isTargetFocused()&&steps<60){
+                        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+                        compose.waitForIdle()
+                        steps++
+                        tabCount=steps
+                    }
+                    return resolve(target).assertIsDisplayed().assertIsFocused()
+                }
+                tabCount=0
+                phase="$lang-keyboard-focus-opener"
+                tabTo(opener)
+                phase="$lang-keyboard-open-calendar"
+                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
+                compose.waitUntil(25_000){nav.page==WorkspacePage.Calendar}
+                val keyboardPeriod="${formatSchoolDate(baseline.getString("startsOn"),language)} – ${formatSchoolDate(baseline.getString("endsExclusive"),language)}"
+                phase="$lang-keyboard-focus-authorized-year"
+                tabTo(clickable(keyboardPeriod))
+                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
+                phase="$lang-keyboard-focus-inline-weekdays"
+                resolve(hasText(label(R.string.school_weekdays),substring=false)).assertExists()
+                compose.onAllNodes(isDialog()).assertCountEquals(0)
+                verifyWeekdays()
+                phase="$lang-keyboard-focus-inline-monday"
+                tabTo(weekday(0))
+                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+                resolve(weekday(1)).assertIsDisplayed().assertIsFocused()
+                phase="$lang-keyboard-back"
+                if(android.os.Build.VERSION.SDK_INT>=30){
+                    instrumentation.runOnMainSync{
+                        val ime=android.view.WindowInsets.Type.ime()
+                        val focusedWindows=android.view.inspector.WindowInspector.getGlobalWindowViews()
+                            .filter{it.hasWindowFocus()&&it.rootWindowInsets!=null}
+                        assertTrue("The system Back recipient must be the Calendar, not an IME",
+                            focusedWindows.isNotEmpty()&&focusedWindows.none{it.rootWindowInsets?.isVisible(ime)==true})
+                    }
+                }
+                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                phase="$lang-natural-opener-after-back"
+                compose.waitUntil(25_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.More}
+                resolve(adminTab).assertIsSelected()
+                resolve(opener).assertIsDisplayed().assertIsFocused()
+                compose.runOnIdle{assertEquals(actor,model.session?.actor)}
+                assertAuthority()
             }
         }catch(failure:Throwable){
             // Restrict output to test code location, exception type, and QA
