@@ -114,18 +114,17 @@ class NativeHomeworkCreateRetryTest {
         fun selectDate(label:String){
             tap(button(label))
             val inPicker=hasAnyAncestor(isDialog())
-            val description=day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.GERMAN))
-            val month=day.format(DateTimeFormatter.ofPattern("LLLL yyyy",Locale.GERMAN))
-            val matchingDay=inPicker and hasClickAction() and hasContentDescription(description,substring=true)
-            val dayNumber=inPicker and hasClickAction() and named(day.dayOfMonth.toString())
-            // Use the real Material date controls, no injected date state.
-            // A numeric label is safe only in the independently identified
-            // actual month and only when it resolves to one enabled day.
-            compose.waitUntil(15_000){compose.onAllNodes(matchingDay).fetchSemanticsNodes().size==1||
-                compose.onAllNodes(inPicker and (named(month) or hasContentDescription(month,substring=false))).fetchSemanticsNodes().isNotEmpty()}
-            val pick=if(compose.onAllNodes(matchingDay).fetchSemanticsNodes().size==1)matchingDay else dayNumber
-            exact(pick).assertIsDisplayed().assertIsEnabled().performClick()
-            exact(inPicker and button("Auswählen")).assertIsDisplayed().assertIsEnabled().performClick()
+            val textMode=inPicker and hasClickAction() and
+                hasContentDescription("In den Texteingabemodus wechseln",substring=false)
+            exact(textMode).assertIsDisplayed().assertIsEnabled().performClick()
+            val entry=exact(inPicker and hasSetTextAction() and isEnabled()).assertIsDisplayed()
+            // Material shows its own locale-aware delimiters; send only the
+            // original exact day/month/year through the real keyboard editor.
+            val digits=day.format(DateTimeFormatter.ofPattern("ddMMyyyy",Locale.ROOT))
+            entry.performTextReplacement(digits)
+            val choose=inPicker and button("Auswählen")
+            compose.waitUntil(10_000){compose.onAllNodes(choose and isEnabled()).fetchSemanticsNodes().size==1}
+            exact(choose).assertIsDisplayed().assertIsEnabled().performClick()
             compose.waitUntil(10_000){compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty()}
             shown(button(label)).assertTextContains(display,substring=true)
         }

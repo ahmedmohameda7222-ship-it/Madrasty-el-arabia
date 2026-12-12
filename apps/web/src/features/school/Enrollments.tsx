@@ -247,6 +247,8 @@ function ClassForm({ locale, initial, yearId, saved, onDraftChange, onPendingCha
   </form>;
 }
 
+type RosterMove={record:Enrollment;action:"transfer"|"withdraw"};
+
 function Roster({ locale, schoolClass, classes, editable, student }: {
   locale: Locale; schoolClass: SchoolClass; classes: SchoolClass[]; editable: boolean; student?: string;
 }) {
@@ -257,13 +259,26 @@ function Roster({ locale, schoolClass, classes, editable, student }: {
   const [query, setQuery] = useState("");
   const [students, setStudents] = useState<z.infer<typeof studentsSchema>>([]);
   const [picked, setPicked] = useState<string[]>([]);
-  const [move, setMove] = useState<{ record: Enrollment; action: "transfer" | "withdraw" }>();
-  const [confirmMoveClose,setConfirmMoveClose]=useState(false);
-  const closeMoveOrigin=useRef<HTMLButtonElement|null>(null);
+  const [move,setMove]=useState<RosterMove>();
+  const [moveExit,setMoveExit]=useState<{next:RosterMove|undefined}>();
+  const moveForm=useRef<HTMLFormElement>(null);
+  const moveExitOrigin=useRef<HTMLButtonElement|null>(null);
   const discardMovePrompt=locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
   const [history, setHistory] = useState<Enrollment[]>([]);
   const action = useAction(locale), command = useAdminCommand();
   const [studentError,setStudentError] = useState<unknown>();
+  function requestMove(next:RosterMove|undefined,origin:HTMLButtonElement){
+    if(action.pending||moveExit)return;
+    if(!move){setMove(next);return;}
+    if(next&&next.record.id===move.record.id&&next.action===move.action)return;
+    const owner=moveForm.current;
+    if(!owner)return;
+    const draft=new FormData(owner);
+    if(["date","class","reason"].some(field=>!!draft.get(field))){
+      moveExitOrigin.current=origin;
+      setMoveExit({next});
+    }else setMove(next);
+  }
   useEffect(() => {
     if (!student || !editable) return;
     const controller = new AbortController();
@@ -301,8 +316,10 @@ function Roster({ locale, schoolClass, classes, editable, student }: {
           <button className="plain-button" disabled={action.pending} onClick={() => void action.run(async () => {
             setHistory((await requestApi(`/school/students/${enrollment.studentId}/enrollments`, historySchema)).data);
           })}>{text.history}</button>
-          {editable && <><button className="plain-button" onClick={() => setMove({ record: enrollment, action: "transfer" })}>{text.move}</button>
-            <button className="plain-button" onClick={() => setMove({ record: enrollment, action: "withdraw" })}>{text.withdraw}</button></>}
+          {editable && <><button type="button" className="plain-button" disabled={action.pending}
+            onClick={event=>requestMove({record:enrollment,action:"transfer"},event.currentTarget)}>{text.move}</button>
+            <button type="button" className="plain-button" disabled={action.pending}
+              onClick={event=>requestMove({record:enrollment,action:"withdraw"},event.currentTarget)}>{text.withdraw}</button></>}
         </li>)}
       </ul>
       {cursor && <button className="plain-button" onClick={() => void action.run(() => load(roster.date, cursor))}>{text.more}</button>}
@@ -314,7 +331,7 @@ function Roster({ locale, schoolClass, classes, editable, student }: {
         {row.voided && <> · {text.voided}</>}{row.endingReason && <> · <bdi>{row.endingReason}</bdi></>}
       </li>)}
     </ul>}
-    {move && <form key={move.record.id + move.action} className="auth-form" onSubmit={(event) => runSubmit(event, async (form) => {
+    {move && <form key={move.record.id + move.action} ref={moveForm} className="auth-form" onSubmit={(event) => runSubmit(event, async (form) => {
       await command(`/school/enrollments/${move.record.id}/${move.action}`, "POST", {
         effectiveDate: form.get("date"), reason: form.get("reason"), revision: move.record.revision,
         ...(move.action === "transfer" && { toClassId: form.get("class") }),
@@ -331,27 +348,17 @@ function Roster({ locale, schoolClass, classes, editable, student }: {
       </select></label>}
       <label>{text.reason}<input name="reason" required maxLength={400} /></label>
       <NativeActionGroup><NativeButton type="submit" variant="primary" busy={action.pending} busyLabel={dictionary(locale).pending}>{text.save}</NativeButton>
-      <NativeButton disabled={action.pending} onClick={event=>{
-        if(action.pending)return;
-        const origin=event.currentTarget;
-        const owner=origin.form;
-        if(!owner)return;
-        const draft=new FormData(owner);
-        if(["date","class","reason"].some(field=>!!draft.get(field))){
-          closeMoveOrigin.current=origin;
-          setConfirmMoveClose(true);
-        }else setMove(undefined);
-      }}>{dictionary(locale).close}</NativeButton></NativeActionGroup>
+      <NativeButton disabled={action.pending} onClick={event=>requestMove(undefined,event.currentTarget)}>{dictionary(locale).close}</NativeButton></NativeActionGroup>
     </form>}
-    <NativeOverlay open={confirmMoveClose&&!!move} trigger={closeMoveOrigin} onDismiss={()=>setConfirmMoveClose(false)}
+    <NativeOverlay open={!!moveExit&&!!move} trigger={moveExitOrigin} onDismiss={()=>setMoveExit(undefined)}
       className="scope-sheet auth-form" aria-label={discardMovePrompt}>
       <h2>{discardMovePrompt}</h2>
       <NativeActionGroup>
-        <NativeButton autoFocus onClick={()=>setConfirmMoveClose(false)}>{locale==="ar"?"إلغاء":"Abbrechen"}</NativeButton>
+        <NativeButton autoFocus onClick={()=>setMoveExit(undefined)}>{locale==="ar"?"إلغاء":"Abbrechen"}</NativeButton>
         <NativeButton variant="destructive" disabled={action.pending} onClick={()=>{
-          if(action.pending)return;
-          setConfirmMoveClose(false);
-          setMove(undefined);
+          if(action.pending||!moveExit)return;
+          setMove(moveExit.next);
+          setMoveExit(undefined);
         }}>{locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton>
       </NativeActionGroup>
     </NativeOverlay>

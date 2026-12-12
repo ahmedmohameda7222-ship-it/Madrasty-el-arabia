@@ -149,6 +149,7 @@ jobs:
             case "$PUSH_MARKER" in
               V3_WEB_MATRIX_ROUTING_RECOVERY) MODE=mapped-web-routing-recovery ;;
               V3_WEB_ROSTER_ALT_AND_VOICE_WI_DIAGNOSTIC) MODE=roster-direct-switch-wd ;;
+              V3_CASE_ROSTER_AND_HOMEWORK_DATE_GUARDS) MODE=roster-direct-switch-guard ;;
               V3_CASE_WITHDRAWAL_AND_CONFIRMED_SCOPE_WRITES) MODE=roster-withdrawal-dirty ;;
               V3_CASE_IMPORT_STATUS_AND_HOMEWORK_FIXTURE) MODE=mapped-import-and-conversation-repair ;;
               V3_WEB_GRADEBOOK_NUMERIC_PROFILES_AND_NATIVE_G5_RECOVERY) MODE=mapped-gradebook-numeric-web ;;
@@ -483,6 +484,7 @@ jobs:
             invoice-correction-dirty-pilot) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="invoice-correction-dirty-exit-android")]} | select(.include|length==1)') ;;
             invoice-correction-dirty-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("invoice-correction-dirty-exit-"))]} | select(.include|length==3)') ;;
             roster-transfer-dirty-pilot) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="roster-transfer-dirty-exit-android")]} | select(.include|length==1)') ;;
+            roster-direct-switch-guard) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="roster-withdrawal-dirty-exit-web" or (.lane|test("^roster-dirty-action-switch-(ios|android|web)$")))]} | select(.include|length==4)') ;;
             roster-direct-switch-wd) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="roster-dirty-action-switch-web")]} | select(.include|length==1)') ;;
             roster-withdrawal-dirty) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^roster-withdrawal-dirty-exit-(ios|android|web)$"))]} | select(.include|length==3)') ;;
             roster-transfer-dirty-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("roster-transfer-dirty-exit-"))]} | select(.include|length==3)') ;;
