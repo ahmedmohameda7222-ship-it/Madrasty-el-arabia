@@ -695,7 +695,7 @@ try{
       if(dirtyPayment)console.log("Verified synthetic dirty native payment retains its draft on cancel without a receipt.");
     }
     catch(error){
-      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeAccountSwitchIsolationTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
+      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeAccountSwitchIsolationTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
       if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
       if(staffCreationCancel||guardianCleanBrowse||reportRevocation){
         mkdirSync("qa-artifacts/native-account",{recursive:true});
@@ -736,6 +736,7 @@ try{
       const exactStages=selected.length===1 && ({
         [optionalNativeJourneys.distinctGuardianSwitch]: ["guardian-de-distinct-account-", ["first","signed-out","second","restored-second"]],
         [optionalNativeJourneys.guardianBrowseRevocation]: ["guardian-de-browse-revocation-", ["authorized","returned","allowed-sibling"]],
+        [optionalNativeJourneys.guardianPersistentNav]: ["guardian-de-material-nav-", ["kinder-scrolled","kontakt-selected"]],
       }[selected[0]]);
       if(exactStages){
         const [prefix,stages]=exactStages;

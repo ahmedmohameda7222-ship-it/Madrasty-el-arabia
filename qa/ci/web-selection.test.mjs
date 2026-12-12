@@ -6,7 +6,7 @@ import {getWebLane,listWebMatrix} from './web-selection.mjs';
 test('current V3 browser lanes use exact engines and retain four finance and three role inventory slices',()=>{
   const matrix=listWebMatrix();
   assert.equal(new Set(matrix.map(row=>row.lane)).size,matrix.length);
-  assert.deepEqual(matrix.filter(row=>row.lane.startsWith('finance-')&&!row.lane.startsWith('finance-summary-retry-')).map(row=>row.lane).sort(),['finance-admin-ar','finance-admin-de','finance-guardian-ar','finance-guardian-de']);
+  assert.deepEqual(matrix.filter(row=>/^finance-(admin|guardian)-/.test(row.lane)).map(row=>row.lane).sort(),['finance-admin-ar','finance-admin-de','finance-guardian-ar','finance-guardian-de']);
   assert.deepEqual(matrix.filter(row=>row.lane.startsWith('inventory-')).map(row=>row.lane).sort(),['inventory-admin','inventory-guardian','inventory-teacher']);
   for(const row of matrix){
     const lane=getWebLane(row.lane);
@@ -1004,5 +1004,20 @@ test('distinct account isolation does not replay same-account persona or current
     const [spec]=getWebLane('account-switch-isolation-'+adapter).specs;
     assert.deepEqual(spec.env,{QA_V3_ACCOUNT_SWITCH_PROFILE:adapter});
     assert.equal(getWebLane('admin-home-reduced-motion-'+adapter).specs[0].requiredPngs.length,4);
+  }
+});
+
+test('actual Admin Finance chart uses only the three isolated adapters and four bilingual captures each',async()=>{
+  const {parse}=await import('yaml');
+  const matrix=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(matrix.env.MODE,/V3_CASE_CHART_AND_NATIVE_NAV/);
+  assert.match(matrix.run,/finance-chart-only\).*finance-overview-chart-\(android\|ios\|web\).*include\|length==3/);
+  for(const [adapter,engine] of [['ios','webkit'],['android','chromium'],['web','chromium']]){
+    const lane=getWebLane('finance-overview-chart-'+adapter);
+    assert.equal(lane.engine,engine);
+    assert.equal(lane.specs.length,1);
+    assert.equal(lane.specs[0].env.QA_V3_FINANCE_CHART_ADAPTER,adapter);
+    assert.equal(lane.specs[0].expected,1);
+    assert.equal(lane.specs[0].requiredPngs.length,4);
   }
 });

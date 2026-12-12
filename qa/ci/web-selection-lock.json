@@ -799,5 +799,14 @@
   ],
   "teacher-phone-visual-android": [
     "849eeba413c1aa7e116707d0683fff6fb6b2080f70e1e49e2fb71bdfc02181a1"
+  ],
+  "finance-overview-chart-ios": [
+    "6b721882e15f009691ec50cf20f01e47e7f4fefff0c228a391991dbe149c3da9"
+  ],
+  "finance-overview-chart-android": [
+    "8321a68aec55deaec5ecde96c7d07452aede1894ed3963c93dcbd89fa462c826"
+  ],
+  "finance-overview-chart-web": [
+    "8321a68aec55deaec5ecde96c7d07452aede1894ed3963c93dcbd89fa462c826"
   ]
 }

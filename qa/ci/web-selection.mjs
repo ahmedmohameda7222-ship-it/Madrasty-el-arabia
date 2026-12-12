@@ -57,6 +57,10 @@ const lanes=Object.freeze({
     }],{trace:'off'}),
   ])),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
+    ['finance-overview-chart-'+adapter,lane(engine,[{
+      ...run('ui-finance-overview-chart.spec.ts',undefined,{QA_V3_FINANCE_CHART_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['populated-reduced','previous-confirmed-zero'].map(stage=>`qa-artifacts/ui-after/finance-overview-chart-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'})],
     ['finance-summary-retry-'+adapter,lane(engine,[{
       ...run('ui-finance-summary-network-retry.spec.ts',undefined,{QA_V3_FINANCE_RETRY_ADAPTER:adapter},'off'),
       requiredPngs:['cold','stale','recovered'].map(stage=>`qa-artifacts/ui-after/finance-summary-retry-${adapter}-${stage}.png`),
