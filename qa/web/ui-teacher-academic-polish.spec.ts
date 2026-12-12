@@ -52,6 +52,48 @@ test("Teacher can open a homework roster and save zero without grading the secon
     }
     const first = page.locator("li").filter({ hasText: "MA-000001" }).getByRole("textbox", { name: /Punkte von 20/ });
     expect((await first.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    if(process.env.QA_V3_GRADE_PENDING_INDIVIDUAL==="1"){
+      const rosterPath=`/academics/homework/${work.id}/grades`;
+      const read=async()=> (await fixtureApi(school,rosterPath,{token,persona:"teacher"})).payload.data;
+      const before=await read();
+      const requestPath="/api/v1"+rosterPath+"/"+ids.ahmed;
+      const hold=new Promise<void>(resolve=>{releaseGrade=resolve;});
+      await context.route(localOrigin+requestPath,async route=>{
+        if(route.request().method()==="PATCH"){gradeWrites++;await hold;}
+        await route.continue();
+      });
+      const opened=page.url();
+      const staged="Synthetic feedback while the authorized write waits";
+      const back=page.getByRole("button",{name:"Zurück zur Übersicht",exact:true});
+      await pupilRow.getByRole("button",{name:"Einzelbewertung",exact:true}).click();
+      const feedback=pupilRow.getByRole("textbox",{name:"Rückmeldung",exact:true});
+      await feedback.fill(staged);
+      const started=page.waitForRequest(request=>new URL(request.url()).pathname===requestPath&&request.method()==="PATCH");
+      await pupilRow.getByRole("button",{name:"Speichern",exact:true}).click();
+      await started;
+      await expect(pupilRow.getByRole("button",{name:"Abbrechen",exact:true})).toBeDisabled();
+      await back.click();
+      await expect(page).toHaveURL(opened);
+      await page.getByRole("link",{name:"Aufgabe ansehen",exact:true}).click();
+      await expect(page).toHaveURL(opened);
+      await expect(feedback).toHaveValue(staged);
+      expect(await read()).toEqual(before);
+      expect(gradeWrites).toBe(1);
+      mkdirSync("qa-artifacts/ui-after",{recursive:true});
+      await page.screenshot({path:"qa-artifacts/ui-after/grade-individual-save-held-desktop.png",animations:"disabled"});
+      const completed=page.waitForResponse(response=>new URL(response.url()).pathname===requestPath&&response.request().method()==="PATCH");
+      releaseGrade();
+      expect((await completed).ok()).toBe(true);
+      await expect(feedback).toHaveCount(0);
+      await expect(pupilRow.getByText(staged,{exact:true})).toBeVisible();
+      const after=await read();
+      expect(after.find((row:{studentId:string})=>row.studentId===ids.ahmed)).toMatchObject({feedback:staged,score:null});
+      expect(after.find((row:{studentId:string})=>row.studentId===ids.omar)).toEqual(before.find((row:{studentId:string})=>row.studentId===ids.omar));
+      await back.click();
+      await expect(page.getByRole("button",{name:new RegExp(title)})).toBeVisible();
+      expect(gradeWrites).toBe(1);
+      return;
+    }
     if(process.env.QA_V3_GRADE_DIRTY_BACK==="1"){
       const rosterUrl=page.url();
       const back=page.getByRole("button",{name:"Zurück zur Übersicht",exact:true});
