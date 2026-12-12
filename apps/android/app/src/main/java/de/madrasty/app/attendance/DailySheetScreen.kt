@@ -1,5 +1,6 @@
 package de.madrasty.app.attendance
 
+import androidx.compose.foundation.layout.heightIn
 import de.madrasty.app.ui.SchoolButton
 import de.madrasty.app.ui.SchoolButtonVariant
 import androidx.compose.foundation.ScrollState
@@ -315,40 +316,41 @@ private fun ActiveSheet(
                 val missing=drafts.keys-rows.map{it.getString("id")}.toSet()
                 rows.forEach { row ->
                     val rowId=row.getString("id")
-                    val draft=drafts[rowId]
-                    val reason=conflicts[rowId] ?: if (draft!=null&&draft.revision!=row.getInt("revision")) "stale" else null
-                    val locked=row.getBoolean("locked")
-                    val arrived=!row.isNull("confirmedArrivalAt")
-                    HorizontalDivider()
-                    Text(isolate(row.getString("displayName")),style=MaterialTheme.typography.titleMedium)
-                    Text(isolate(row.getString("studentNumber")))
-                    if(editable&&!locked&&!arrived){
-                        val selected=if(draft==null)row.status() else draft.status
-                        val choices: @Composable () -> Unit = { marks.forEach { (status,label) ->
-                            val requested=status.takeIf(String::isNotEmpty)
-                            FilterChip(selected==requested,enabled=!busy&&local.ready,onClick={select(row,requested)},label={Text(stringResource(label))})
-                        } }
-                        if (polished) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            choices()
-                        } else {
-                            choices()
+                    key(rowId) {
+                        val draft=drafts[rowId]
+                        val reason=conflicts[rowId] ?: if (draft!=null&&draft.revision!=row.getInt("revision")) "stale" else null
+                        val locked=row.getBoolean("locked")
+                        val arrived=!row.isNull("confirmedArrivalAt")
+                        HorizontalDivider()
+                        Text(isolate(row.getString("displayName")),style=MaterialTheme.typography.titleMedium)
+                        Text(isolate(row.getString("studentNumber")))
+                        if(editable&&!locked&&!arrived){
+                            val selected=if(draft==null)row.status() else draft.status
+                            val choices: @Composable () -> Unit = { marks.forEach { (status,label) ->
+                                val requested=status.takeIf(String::isNotEmpty)
+                                FilterChip(selected==requested,enabled=!busy&&local.ready,onClick={select(row,requested)},
+                                    modifier=Modifier.heightIn(min=48.dp),label={Text(stringResource(label))})
+                            } }
+                            FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                choices()
+                            }
+                        }else Text(stringResource(marks.getValue(row.status().orEmpty())))
+                        if(state=="approved")TextButton(onClick={openHistory(rowId)}){Text(stringResource(R.string.history_detail))}
+                        if(locked)Text(stringResource(R.string.attendance_locked))
+                        if(arrived)Text(stringResource(R.string.attendance_arrival))
+                        if(locked||editable&&!arrived)key(rowId) {
+                            AttendanceRowDetails(model,rowId,editable,row.getInt("revision")) { changed ->
+                                discard(rowId)
+                                patch(listOf(changed))
+                                reload()
+                            }
                         }
-                    }else Text(stringResource(marks.getValue(row.status().orEmpty())))
-                    if(state=="approved")TextButton(onClick={openHistory(rowId)}){Text(stringResource(R.string.history_detail))}
-                    if(locked)Text(stringResource(R.string.attendance_locked))
-                    if(arrived)Text(stringResource(R.string.attendance_arrival))
-                    if(locked||editable&&!arrived)key(rowId) {
-                        AttendanceRowDetails(model,rowId,editable,row.getInt("revision")) { changed ->
-                            discard(rowId)
-                            patch(listOf(changed))
-                            reload()
-                        }
-                    }
-                    if(reason!=null){
-                        Text(stringResource(conflictLabels.getValue(reason))+" · "+stringResource(marks.getValue(row.status().orEmpty())))
-                        TextButton(enabled=!busy,onClick={discard(rowId)}) {Text(stringResource(R.string.attendance_use_server))}
-                        if(draft!=null&&editable&&!locked&&!arrived)TextButton(enabled=!busy,onClick={select(row,draft.status)}) {
-                            Text(stringResource(R.string.attendance_reapply))
+                        if(reason!=null){
+                            Text(stringResource(conflictLabels.getValue(reason))+" · "+stringResource(marks.getValue(row.status().orEmpty())))
+                            TextButton(enabled=!busy,onClick={discard(rowId)}) {Text(stringResource(R.string.attendance_use_server))}
+                            if(draft!=null&&editable&&!locked&&!arrived)TextButton(enabled=!busy,onClick={select(row,draft.status)}) {
+                                Text(stringResource(R.string.attendance_reapply))
+                            }
                         }
                     }
                 }

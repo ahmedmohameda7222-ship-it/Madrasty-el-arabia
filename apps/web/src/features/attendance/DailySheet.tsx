@@ -1,7 +1,7 @@
 "use client";
 
 import { AsyncRegion } from "@/ui/AsyncSurface";
-import { NativeButton } from "../../ui/NativeControls";
+import { NativeButton, NativeScopeSelect } from "../../ui/NativeControls";
 import {ActiveTask} from "@/ui/ScreenMode";
 import Link from "next/link";
 import {z} from "zod";
@@ -319,13 +319,13 @@ function Sheet({locale,classId,day,current,update}:{locale:Locale;classId:string
               <strong><bdi>{row.displayName}</bdi></strong> <small><bdi dir="ltr">{row.studentNumber}</bdi></small>
               {editable&&!row.locked&&!row.confirmedArrivalAt?<label>
                 <span className="screen-reader-only">{row.displayName}</span>
-                <select disabled={pending||!privateDraft.ready} value={(local?local.status:row.status)??""} onChange={(event)=>{
+                <NativeScopeSelect disabled={pending||!privateDraft.ready} value={(local?local.status:row.status)??""} onChange={(event)=>{
                   const status=event.target.value?attendanceStatus.parse(event.target.value):null;
                   draft(row,status);
                 }}>
                   <option value="">{text.unmarked}</option>
                   {attendanceStatus.options.map((status)=><option key={status} value={status}>{text[status]}</option>)}
-                </select>
+                </NativeScopeSelect>
               </label>:<p>{text[row.status??"unmarked"]}</p>}
               {value.state==="approved"&&<Link className="plain-button" href={`/${locale}/school/more/attendance/history?class=${classId}&row=${row.id}`}>
                 {locale==="ar"?"تفاصيل الاعتماد":"Bestätigung anzeigen"}

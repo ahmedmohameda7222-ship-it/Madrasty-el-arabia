@@ -33,7 +33,7 @@
   .teacher-attendance-controls {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
+    gap: 8px;
     padding: 16px;
   }
 
@@ -124,3 +124,5 @@
   .school-shell[data-persona="teacher"] .teacher-attendance-sheet[data-approval-ready="true"] .attendance-approval-actions > button { white-space: normal; overflow-wrap: anywhere; }
   .school-shell[data-persona="teacher"] .teacher-attendance-sheet .attendance-roster > li > .notice { border-radius: 18px; padding: 12px; }
 }
+
+.attendance-save-actions,.attendance-approval-actions {gap:12px;}

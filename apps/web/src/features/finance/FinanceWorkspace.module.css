@@ -165,6 +165,8 @@
 .financeNav a{display:flex;align-items:center;justify-content:center;flex:1;min-inline-size:0;min-block-size:44px;padding:.35rem .4rem;border-radius:10px;font-size:.82rem;font-weight:600;text-decoration:none;text-align:center;color:var(--ink);line-height:1.2;overflow-wrap:anywhere}
 .financeNav a[aria-current=page]{background:var(--primary);color:var(--on-primary,#fff)}
 .financeNav a.settingsNav{flex:0 0 44px}
+:global(.school-shell[data-platform="android"]) .financeNav a{min-block-size:48px;}
+:global(.school-shell[data-platform="android"]) .financeNav a.settingsNav{flex-basis:48px;}
 .financeNav a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .issueTotal{font-size:clamp(1.35rem,3vw,2rem);font-variant-numeric:tabular-nums}
 .workspace fieldset{margin:0;padding:0;border:0;min-inline-size:0}
@@ -233,17 +235,7 @@
   .workspace[data-finance-audience="guardian"] :global(.guardian-stop-months) dd { max-inline-size: 100%; text-align: start; }
 }
 
-/* Parent finance reference: flat segmented control, one grouped filter surface
-   and one grouped balance. Staff date fields and finance presentation untouched. */
-.workspace[data-finance-audience="guardian"] .financeNav {
-  background:var(--inset);border:0;border-radius:10px;padding:3px;gap:0;margin:0 0 1px;
-}
-.workspace[data-finance-audience="guardian"] .financeNav a {
-  border-radius:8px;font-size:14px;min-block-size:44px;font-weight:600;color:var(--ink);
-}
-.workspace[data-finance-audience="guardian"] .financeNav a[aria-current=page] {
-  background:var(--card);color:var(--ink);box-shadow:0 1px 5px #0002;
-}
+/* Shared finance navigation retains the same links and selected semantics for each audience. */
 .parentFilters,.filterOptions {
   background:var(--card);border-radius:13px;margin:0;padding:0;min-inline-size:0;list-style:none;
 }

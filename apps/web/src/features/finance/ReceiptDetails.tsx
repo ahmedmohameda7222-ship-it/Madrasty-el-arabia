@@ -1,5 +1,7 @@
 "use client";
 
+import { NativeActionGroup, NativeButton, NativeChoiceRow, NativeScopeSelect, NativeSurface } from "../../ui/NativeControls";
+import { ActiveTask } from "../../ui/ScreenMode";
 import { AsyncRegion } from "@/ui/AsyncSurface";
 import css from "./FinanceWorkspace.module.css";
 
@@ -29,7 +31,7 @@ export function ReceiptDetails({locale,id,staff,returnHref}:{locale:Locale;id:st
         <a className="plain-button" href={`/api/v1/finance/receipts/${item.id}/pdf?locale=${locale}`} download>{locale==="ar"?"تحميل إثبات السداد PDF":"Zahlungsbestätigung als PDF"}</a>
         <p>{text[item.method]} · <bdi>{item.receivedDate}</bdi></p>
         <ConfirmedAt locale={locale} value={item.recordedAt}/>
-        <div className={css.balance}><small>{text.total}</small><strong>{money(item.amountMinor)}</strong></div>
+        <NativeSurface variant="metric" className={css.balance}><small>{text.total}</small><strong>{money(item.amountMinor)}</strong></NativeSurface>
         {item.scope==="staff"&&<>
           <p>{text[item.state]} · <bdi>{item.externalReceiptRef}</bdi></p>
           <p>{text.active} · {money(item.activeMinor)}</p>
@@ -48,7 +50,7 @@ export function ReceiptDetails({locale,id,staff,returnHref}:{locale:Locale;id:st
         </li>)}</ul>
         {item.scope==="staff"&&<>
           {item.canPost&&item.activeMinor>0&&<RefundSection key={"refund:"+item.revision} locale={locale} item={item} refresh={(message)=>{setNotice(message);setVersion(n=>n+1);}}/>}
-          {item.canPost&&<details className={css.disclosure}><summary>{locale==="ar"?"تصحيح تسجيل السداد":"Zahlungsbuchung korrigieren"}</summary><ReceiptActions key={item.revision} locale={locale} item={item} refresh={(message)=>{setNotice(message);setVersion((n)=>n+1);}}/></details>}
+          {item.canPost&&<ReceiptCorrection key={item.revision} locale={locale} item={item} refresh={(message)=>{setNotice(message);setVersion((n)=>n+1);}}/>}
           <details className={css.disclosure}><summary>{text.history}</summary><ul className="group-list">{item.history.map((entry)=><li key={entry.revision}>
             <p>{entry.kind==="record"?text.recorded:entry.kind==="allocate"?text.allocateEvent:entry.kind==="unapply"?text.reversed:entry.kind==="refund"?text.refund:text.voidEvent}</p>
             <ConfirmedAt locale={locale} value={entry.postedAt}/>
@@ -58,6 +60,15 @@ export function ReceiptDetails({locale,id,staff,returnHref}:{locale:Locale;id:st
       </div>;
     }}</TimetableRead></AsyncRegion>
   </section>;
+}
+
+function ReceiptCorrection({locale,item,refresh}:{locale:Locale;item:ReceiptStaffDetail;refresh:(message:string)=>void}){
+  const [open,setOpen]=useState(false);
+  return <details className={css.disclosure} onToggle={event=>setOpen(event.currentTarget.open)}>
+    <summary>{locale==="ar"?"تصحيح تسجيل السداد":"Zahlungsbuchung korrigieren"}</summary>
+    {open&&<ActiveTask/>}
+    <ReceiptActions locale={locale} item={item} refresh={refresh}/>
+  </details>;
 }
 
 type AllocationInput=ReturnType<typeof receiptAllocationInput.parse>;
@@ -123,10 +134,10 @@ function ReceiptActions({locale,item,refresh}:{locale:Locale;item:ReceiptStaffDe
         <p>{text.remainder} · {money(preview.input.kind==="void_receipt"?0:item.remainderMinor+[...adjustment.values()].reduce((sum,one)=>sum+one.add,0))}</p>
         <p>{text.reverseHint}</p><p><bdi>{preview.input.reason}</bdi></p>
       </>}
-      <div className="header-actions">
-        <button type="button" className="primary-button" disabled={busy} onClick={()=>void confirm()}>{text.confirm}</button>
-        <button type="button" className="plain-button" disabled={busy} onClick={()=>setPreview(undefined)}>{text.edit}</button>
-      </div>
+      <NativeActionGroup>
+        <NativeButton variant="primary" busy={busy} busyLabel={locale==="ar"?"جارٍ الحفظ":"Wird gespeichert"} onClick={()=>void confirm()}>{text.confirm}</NativeButton>
+        <NativeButton disabled={busy} onClick={()=>setPreview(undefined)}>{text.edit}</NativeButton>
+      </NativeActionGroup>
     </div>:<>
       <div className="header-actions">
         {item.remainderMinor>0&&<button type="button" className="plain-button" aria-pressed={tab==="allocate"} onClick={()=>choose("allocate")}>{text.allocate}</button>}
@@ -142,10 +153,10 @@ function ReceiptActions({locale,item,refresh}:{locale:Locale;item:ReceiptStaffDe
             onChange={(event)=>setRows((list)=>list.map((one,i)=>i===index?{...one,amount:event.target.value}:one))}/></label>
           <button type="button" className="plain-button" onClick={()=>setRows((list)=>list.filter((_,i)=>i!==index))}>{text.remove}</button>
         </div>):<>
-          {tab==="unapply"&&active.map((one)=><label key={one.id}>
-            <input type="checkbox" checked={selected.includes(one.id)} onChange={(event)=>setSelected((list)=>event.target.checked?[...list,one.id]:list.filter((id)=>id!==one.id))}/>
+          {tab==="unapply"&&active.map((one)=><NativeChoiceRow key={one.id} checked={selected.includes(one.id)}
+            onChange={(event)=>setSelected((list)=>event.target.checked?[...list,one.id]:list.filter((id)=>id!==one.id))}>
             <bdi>{one.invoiceNumber}</bdi> · <bdi>{one.studentName}</bdi> · {money(one.amountMinor)}
-          </label>)}
+          </NativeChoiceRow>)}
           <label>{text.reason}<textarea value={reason} maxLength={500} minLength={3} required onChange={(event)=>setReason(event.target.value)}/></label>
           <p>{text.reverseHint}</p>
         </>}
@@ -185,12 +196,13 @@ function RefundForm({locale,item,today,refresh}:{locale:Locale;item:ReceiptStaff
     }finally{lock.current=false;setBusy(false);}
   }
   return <form className="auth-form" noValidate onSubmit={save}>
+    <ActiveTask/>
     <p>{ar?"سجل هذه العملية فقط بعد رد المبلغ بالفعل. الفاتورة المرتبطة ترجع مستحقة بقيمة المبلغ المرتجع.":"Nur nach tatsächlich erfolgter Rückzahlung erfassen. Der erstattete Betrag wird auf der zugehörigen Rechnung wieder offen."}</p>
     <p>{item.method==="cash"?(ar?"رد نقدي من الخزنة":"Barauszahlung aus der Kasse"):(ar?"رد بتحويل بنكي":"Bankerstattung")}</p>
-    {active.length>0&&<label>{ar?"الفاتورة":"Rechnung"}<select value={selected} disabled={busy} onChange={e=>{
+    {active.length>0&&<label>{ar?"الفاتورة":"Rechnung"}<NativeScopeSelect value={selected} disabled={busy} onChange={e=>{
       const id=e.target.value,a=active.find(x=>x.id===id);setSelected(id);setAmount(financeAmount(a?.amountMinor??item.remainderMinor,item.currency).split(" ")[0]);
     }}>{active.map(a=><option key={a.id} value={a.id}>{a.studentName} · {a.invoiceNumber} · {financeAmount(a.amountMinor,item.currency,locale)}</option>)}
-    {item.remainderMinor>0&&<option value="">{ar?"مبلغ غير مخصص":"Nicht zugeordneter Betrag"}</option>}</select></label>}
+    {item.remainderMinor>0&&<option value="">{ar?"مبلغ غير مخصص":"Nicht zugeordneter Betrag"}</option>}</NativeScopeSelect></label>}
     <label>{ar?"المبلغ المرتجع":"Erstattungsbetrag"}<input inputMode="decimal" dir="ltr" value={amount} disabled={busy} aria-invalid={attempted&&minor===null} onChange={e=>setAmount(e.target.value)}/></label>
     {attempted&&minor===null&&<p role="alert">{ar?"اكتب مبلغًا صحيحًا لا يتجاوز المبلغ المتاح.":"Gib einen gültigen Betrag bis zum verfügbaren Betrag ein."}</p>}
     <label>{ar?"تاريخ الاسترداد":"Erstattungsdatum"}<input type="date" min={item.receivedDate} max={today} value={date} disabled={busy} onChange={e=>setDate(e.target.value)}/></label>
@@ -199,6 +211,8 @@ function RefundForm({locale,item,today,refresh}:{locale:Locale;item:ReceiptStaff
     <label>{ar?"سبب الاسترداد":"Erstattungsgrund"}<textarea value={reason} maxLength={500} disabled={busy} onChange={e=>setReason(e.target.value)}/></label>
     {attempted&&!input.success&&minor!==null&&<p role="alert">{ar?"راجع التاريخ والسبب ومرجع التحويل.":"Prüfe Datum, Grund und Buchungsreferenz."}</p>}
     {error&&<p role="alert">{error}</p>}
-    <button className="primary-button" disabled={busy}>{busy?(ar?"جاري التسجيل…":"Wird gespeichert…"):(ar?"تأكيد رد المبلغ":"Erstattung bestätigen")}</button>
+    <NativeButton type="submit" variant="primary" busy={busy} busyLabel={ar?"جاري التسجيل…":"Wird gespeichert…"}>
+      {ar?"تأكيد رد المبلغ":"Erstattung bestätigen"}
+    </NativeButton>
   </form>;
 }

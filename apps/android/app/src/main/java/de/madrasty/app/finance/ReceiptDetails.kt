@@ -1,5 +1,7 @@
 package de.madrasty.app.finance
 
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.ui.SchoolSubmit
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -139,6 +141,7 @@ private fun ReceiptActions(model: IdentityViewModel, item: JSONObject, changed: 
     val active = item.financeRows("allocations").filter { it.isNull("reversedAt") }
     var action by remember { mutableStateOf<ReceiptAction?>(null) }
     val current = action
+    if(current!=null)ActiveTask()
     var proposal by remember { mutableStateOf<LedgerPreview?>(null) }
     var drafts by remember { mutableStateOf(listOf<ApplyRow>()) }
     var ids by remember(current) { mutableStateOf(emptySet<String>()) }
@@ -155,7 +158,7 @@ private fun ReceiptActions(model: IdentityViewModel, item: JSONObject, changed: 
         reviewed.input.optString("reason").takeIf { it.isNotEmpty() }?.let { Text(isolate(it)) }
         if (current != ReceiptAction.Allocate) Text(stringResource(R.string.receipt_no_external_refund))
         TextButton(onClick = { proposal = null }) { Text(stringResource(R.string.fee_edit)) }
-        Submit(true, R.string.receipt_confirm, success = null) {
+        SchoolSubmit(true, R.string.receipt_confirm, success = null) {
             try {
                 model.schoolCommand(attempts, "/finance/receipts/${item.getString("id")}/${current.endpoint}", "POST", reviewed.input)
                 changed(if (current == ReceiptAction.Allocate) R.string.receipt_allocated_event else R.string.receipt_corrected)
@@ -245,6 +248,7 @@ private fun ReceiptRefundPanel(model: IdentityViewModel, item: JSONObject, chang
     var expanded by remember { mutableStateOf(false) }
     TextButton(onClick = { expanded = !expanded }) { Text(stringResource(R.string.finance_refund_action)) }
     if (!expanded) return
+    ActiveTask()
     val options = academicRead("/finance/receipt-options", 0) { model.financeObject(it) }
     AsyncSurface(options) { setup ->
         val currency = item.getString("currency")
@@ -274,7 +278,7 @@ private fun ReceiptRefundPanel(model: IdentityViewModel, item: JSONObject, chang
         val minor = financeMinor(amount, currency, maximum)
         val ready = minor != null && minor > 0L && validFinanceDate(date) && date >= item.getString("receivedDate") && date <= today &&
             reason.trim().length >= 3 && reference.isNotEmpty() && reference.none { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }
-        Submit(ready, R.string.finance_refund_confirm, success = null) {
+        SchoolSubmit(ready, R.string.finance_refund_confirm, success = null) {
             val input = JSONObject().put("revision", item.getInt("revision")).put("amountMinor", minor)
                 .put("refundedDate", date).put("externalRefundRef", reference).put("reason", reason.trim()).put("verified", true)
             selection?.let { input.put("allocationId", it) }
