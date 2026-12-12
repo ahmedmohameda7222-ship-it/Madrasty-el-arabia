@@ -225,3 +225,19 @@ test('explicit Android-only replay markers never start duplicated Web shadow sui
   assert.match(jobs.matrix.steps.find(r=>r.id==='select').run,/full\).*node qa\/ci\/web-selection/);
   assert.match(jobs['trusted-voice'].if,/inputs\.mode == 'full'/);
 });
+
+test('dirty Gradebook uses the same roster/save-zero case and never reruns exam publication in its targeted pilot',async()=>{
+  const {parse}=await import('yaml');
+  const {readFileSync}=await import('node:fs');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8'));
+  const step=workflow.jobs.matrix.steps.find(job=>job.id==='select');
+  assert.match(step.run,/grade-dirty\).*grade-dirty-chromium.*grade-dirty-webkit.*length==2/);
+  for(const name of ['grade-dirty-chromium','grade-dirty-webkit']){
+    const rules=getWebLane(name).specs;
+    assert.equal(rules.length,1);
+    assert.match(rules[0].grep,/roster and save zero/);
+    assert.equal(rules[0].env.QA_V3_GRADE_DIRTY_BACK,'1');
+  }
+  assert.match(getWebLane('teacher-assessment').specs[0].grep,/reviewed publication/);
+  assert.doesNotMatch(getWebLane('teacher-assessment').specs[0].grep,/save zero/);
+});

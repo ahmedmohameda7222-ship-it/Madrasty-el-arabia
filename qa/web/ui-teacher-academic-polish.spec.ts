@@ -50,6 +50,42 @@ test("Teacher can open a homework roster and save zero without grading the secon
     }
     const first = page.locator("li").filter({ hasText: "MA-000001" }).getByRole("textbox", { name: /Punkte von 20/ });
     expect((await first.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    if(process.env.QA_V3_GRADE_DIRTY_BACK==="1"){
+      const rosterUrl=page.url();
+      const back=page.getByRole("button",{name:"Zurück zur Übersicht",exact:true});
+      const gradePath=`/api/v1/academics/homework/${work.id}/grades`;
+      let writes=0;
+      page.on("request",request=>{
+        const path=new URL(request.url()).pathname;
+        if(request.method()!=="GET"&&path.startsWith(gradePath))writes++;
+      });
+      await first.fill("7");
+      for(const keep of [true,false]){
+        await back.focus();
+        const pending=page.waitForEvent("dialog",{timeout:10_000});
+        const press=back.click();
+        const dialog=await pending;
+        expect(dialog.type()).toBe("confirm");
+        expect(dialog.message()).toBe("Nicht gespeicherte Änderungen verwerfen?");
+        if(keep)await dialog.dismiss();else await dialog.accept();
+        await press;
+        if(keep){
+          await expect(page).toHaveURL(rosterUrl);
+          await expect(first).toHaveValue("7");
+          await expect(back).toBeFocused();
+          mkdirSync("qa-artifacts/ui-after",{recursive:true});
+          await page.screenshot({path:`qa-artifacts/ui-after/grade-dirty-${browserName}-kept.png`});
+        }
+      }
+      const reopen=page.getByRole("button",{name:new RegExp(title)});
+      await expect(reopen).toBeVisible();
+      expect(writes).toBe(0);
+      const unchanged=(await fixtureApi(school,`/academics/homework/${work.id}/grades`,{token})).payload.data;
+      expect(unchanged.find((row:{studentId:string})=>row.studentId===ids.ahmed)?.score).toBeNull();
+      expect(unchanged.find((row:{studentId:string})=>row.studentId===ids.omar)?.score).toBeNull();
+      await reopen.click();
+      await expect(first).toHaveValue("");
+    }
     await first.fill("0");
     const save = page.getByRole("button", { name: /Ausgewählte Punkte speichern.*1/ });
     await expect(save).toBeEnabled();
