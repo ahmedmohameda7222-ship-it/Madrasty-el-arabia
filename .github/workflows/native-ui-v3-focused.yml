@@ -182,6 +182,8 @@ jobs:
             cp qa-artifacts/native-visual/instrumentation.txt qa-artifacts/native-visual/attendance-confirmation-back.txt
             bash qa/native/run-visual-shard.sh 'de.madrasty.app.school.NativePolishShellTest#uiT0501CalendarSubmitRetainsLabelAndGeometryWhilePending' '' 0
             cp qa-artifacts/native-visual/instrumentation.txt qa-artifacts/native-visual/calendar-busy.txt
+            bash qa/native/run-visual-shard.sh 'de.madrasty.app.school.NativePolishShellTest#uiT0405SystemBackDoesNotLeaveBankChangeWhileSaveIsPending' '' 0
+            cp qa-artifacts/native-visual/instrumentation.txt qa-artifacts/native-visual/bank-pending-back.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:

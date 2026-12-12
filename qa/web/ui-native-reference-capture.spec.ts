@@ -29,13 +29,18 @@ test("capture authenticated Kinder reference evidence",async({browser},info)=>{
             const brand=page.locator(".school-header a.brand");
             await expect(brand).toBeVisible();
             await expect(brand).toHaveAttribute("href",`/${locale}/school/home`);
-            await expect(page.locator(".guardian-child-identity")).toHaveCSS("border-radius","13px");
+            await expect(page.locator(".guardian-child-identity")).toHaveCSS("border-radius","20px");
             const list=page.locator(".guardian-child-group .group-list").first();
-            await expect(list).toHaveCSS("border-radius","13px");
+            await expect(list).toHaveCSS("border-radius","16px");
             await expect(list).toHaveCSS("border-top-width","0px");
-            await expect(list.locator(".guardian-child-action").first()).toHaveCSS("min-block-size","48px");
+            const firstRow=list.locator(".guardian-child-action").first();
+            expect((await firstRow.boundingBox())!.height).toBeGreaterThanOrEqual(52);
             await expect(page.locator(".guardian-child-group h3").first()).toHaveCSS("font-size","14px");
             await expect(page.locator(".school-nav")).toHaveCSS("border-radius","33px");
+            const pill=(await page.locator(".school-nav").boundingBox())!;
+            expect(pill.height).toBeGreaterThanOrEqual(64);
+            expect(pill.x).toBeGreaterThanOrEqual(12);
+            expect(width-pill.x-pill.width).toBeGreaterThanOrEqual(12);
             expect(await page.locator(".school-content").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
             // Long synthetic names and single-child accounts remain real; only
             // structural geometry is compared across nonidentical fixtures.

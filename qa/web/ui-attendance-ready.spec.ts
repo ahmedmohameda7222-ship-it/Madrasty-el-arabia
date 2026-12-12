@@ -36,6 +36,7 @@ test("UIX17 teacher attendance is READY in Arabic and German with a real synthet
         await expect(main.locator('[data-async-state="error"],[data-async-state="forbidden"]')).toHaveCount(0);
         const classes=main.getByRole("combobox",{name:classLabel});
         await expect(classes).toBeVisible();
+        expect((await classes.boundingBox())!.height,`${locale} ${width}px class picker target`).toBeGreaterThanOrEqual(48);
         await expect.poll(()=>classes.locator("option").count()).toBeGreaterThan(1);
         await classes.selectOption({index:1});
         await expect(main.getByRole("button",{name:openLabel})).toBeVisible();

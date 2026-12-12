@@ -1,6 +1,15 @@
 package de.madrasty.app.school
 
 import kotlinx.coroutines.CompletableDeferred
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.SoftwareKeyboardController
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.performScrollTo
+import de.madrasty.app.finance.BankSettings
+import org.json.JSONObject
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.assertIsNotEnabled
 import de.madrasty.app.ui.ScreenMode
@@ -112,13 +121,24 @@ class NativePolishShellTest {
             }
         }
         compose.onNodeWithText("QA attendance task").assertIsDisplayed()
-        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-        compose.runOnIdle { assertEquals(0, tabChanges) }
-        compose.onNodeWithText("QA attendance task").assertIsDisplayed()
-        compose.runOnIdle { pending.value=false }
-        compose.waitForIdle()
-        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-        compose.runOnIdle { assertEquals(1, tabChanges) }
+        val device=InstrumentationRegistry.getInstrumentation()
+        fun backInFocusedWindow() {
+            if (android.os.Build.VERSION.SDK_INT >= 29) compose.waitUntil(10_000) {
+                compose.runOnIdle { android.view.inspector.WindowInspector.getGlobalWindowViews().any { it.hasWindowFocus() } }
+            }
+            device.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            device.waitForIdleSync()
+        }
+        withWindowDiagnostics("attendance pending and released system Back") {
+            backInFocusedWindow()
+            compose.runOnIdle { assertEquals(0, tabChanges) }
+            compose.onNodeWithText("QA attendance task").assertIsDisplayed()
+            compose.runOnIdle { pending.value=false }
+            compose.waitForIdle()
+            backInFocusedWindow()
+            compose.waitUntil(5_000) { compose.runOnIdle { tabChanges==1 } }
+            compose.runOnIdle { assertEquals(1, tabChanges) }
+        }
     }
 
     @Test
@@ -138,6 +158,60 @@ class NativePolishShellTest {
             InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
             compose.runOnIdle { assertEquals(0, dismissals) }
         }
+    }
+
+    @Test
+    fun uiT0405SystemBackDoesNotLeaveBankChangeWhileSaveIsPending() {
+        val held = CompletableDeferred<Unit>()
+        var attempts = 0
+        var exits = 0
+        var keyboard: SoftwareKeyboardController? = null
+        var imeVisible = false
+        val proposal = JSONObject().put("beneficiary", "QA School Example")
+            .put("iban", "DE00000000000000000000").put("revision", 1)
+        compose.setContent {
+            InterfaceLanguageProvider("de", {}) {
+                SchoolTheme {
+                    val controller=LocalSoftwareKeyboardController.current
+                    val imeBottom=WindowInsets.ime.getBottom(LocalDensity.current)
+                    SideEffect { keyboard=controller; imeVisible=imeBottom>0 }
+                    BankSettings(close = { exits++ }, request = { path, _, method, _ ->
+                        when (path to method) {
+                            "/finance/bank" to "GET" -> JSONObject().put("revision", 1)
+                            "/finance/bank/preview" to "POST" -> proposal
+                            "/finance/bank/step-up" to "POST" -> JSONObject().put("stepUpProof", "isolated-qa-proof")
+                            "/finance/bank" to "PUT" -> {
+                                attempts++
+                                held.await()
+                                JSONObject().put("maskedIban", "DE••0000")
+                            }
+                            else -> error("Unexpected synthetic bank operation")
+                        }
+                    })
+                }
+            }
+        }
+        val fields = compose.onAllNodes(hasSetTextAction())
+        val review = compose.onNodeWithText("Daten prüfen", exact = true)
+        review.performScrollTo()
+        fields[0].performScrollTo().performTextInput("QA School Example")
+        fields[1].performScrollTo().performTextInput("DE00000000000000000000")
+        review.performScrollTo().performClick()
+        compose.onAllNodes(hasSetTextAction()).onFirst().performScrollTo()
+            .performTextInput("synthetic-demo-password")
+        compose.onNodeWithText("Zahlungskonto freigeben", exact = true).performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(1, attempts); keyboard?.hide() }
+        compose.waitUntil(5_000) { !imeVisible }
+        val back = compose.onNodeWithText("Zurück", exact = true)
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.runOnIdle { assertEquals(0, exits) }
+        back.assertIsNotEnabled()
+        held.complete(Unit)
+        compose.onNodeWithText("Zahlungskonto aktualisiert", substring = true).assertExists()
+        compose.runOnIdle { assertEquals(1, attempts) }
+        back.assertIsEnabled()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.runOnIdle { assertEquals(1, exits) }
     }
 
     @Test

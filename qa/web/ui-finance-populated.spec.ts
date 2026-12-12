@@ -180,6 +180,14 @@ test("populated finance: actual synthetic invoices, receipts, balance, PDF links
             await capture(page,prefix+"overview-expanded");
           }
           await go("invoices");
+          if(s.persona==="admin"){
+            // The approved root groups by family. Open its real flat-list
+            // action before looking for invoice detail links.
+            const all=page.getByRole("link",{name:s.locale==="ar"?"كل الفواتير":"Alle Rechnungen",exact:true});
+            await expect(all).toBeVisible();
+            await all.click();
+            await expect(page).toHaveURL(url=>url.pathname===root+"invoices"&&url.searchParams.get("view")==="all"&&url.searchParams.get("period")===clock.month);
+          }
           await expect(page.locator('a[href*="/invoices?invoice='+record.invoice.id+'"]')).toBeVisible();
           if(s.persona==="admin")for(const row of records)await expect(page.locator('a[href*="/invoices?invoice='+row.invoice.id+'"]')).toBeVisible();
           else {

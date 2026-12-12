@@ -47,7 +47,7 @@
 
 .guardian-child-group .group-list {
   border: 0;
-  border-radius: 13px;
+  border-radius: 16px;
   overflow: hidden;
 }
 
@@ -70,7 +70,7 @@
   display: grid;
   grid-template-columns: 21px minmax(0, 1fr) 13px;
   align-items: center;
-  min-block-size: 48px;
+  min-block-size: 52px;
   gap: 11px;
   padding: 11px 14px;
   font-size: 1rem;
@@ -249,8 +249,6 @@
   }
 
   .school-shell[data-platform="ios"] {
-    --reference-nav-bottom: 9px;
-    --reference-nav-side: 11px;
     --reference-nav-radius: 33px;
     --canvas: #f2f2f7;
     --card: #fff;
@@ -330,9 +328,9 @@
       position: relative;
       z-index: 1;
       align-self: end;
-      margin-block-end: max(var(--reference-nav-bottom,8px), env(safe-area-inset-bottom));
-      margin-left: max(var(--reference-nav-side,12px), env(safe-area-inset-left));
-      margin-right: max(var(--reference-nav-side,12px), env(safe-area-inset-right));
+      margin-block-end: calc(8px + env(safe-area-inset-bottom));
+      margin-left: calc(12px + env(safe-area-inset-left));
+      margin-right: calc(12px + env(safe-area-inset-right));
       padding: 4px;
       border: 1px solid var(--rule);
       border-radius: var(--reference-nav-radius,32px);
@@ -345,6 +343,7 @@
       border-radius: 26px;
       padding-inline: 2px;
     }
+    .school-nav:not([data-compact="true"]) { min-block-size:64px; }
 
     .school-nav > a[aria-current] {
       background: var(--selected-container);
@@ -568,7 +567,7 @@
 .guardian-child-options > button + button { border-block-start: 1px solid var(--rule); }
 .guardian-child-options > button[aria-pressed="true"] { font-weight: 650; color: var(--primary); }
 .guardian-child-options bdi { min-inline-size: 0; overflow-wrap: anywhere; }
-.guardian-child-identity { background: var(--card); border: 0; border-radius: 13px; padding: 11px 14px; margin-block: 0 23px; }
+.guardian-child-identity { background: var(--card); border: 0; border-radius: 20px; padding: 16px 20px; margin-block: 0 23px; }
 
 /* Approved compact Start updates and the new-conversation action. */
 .home-updates{display:grid;gap:8px;min-width:0;}

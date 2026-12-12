@@ -50,11 +50,15 @@ import java.util.UUID
 private const val bankPath="/finance/bank"
 
 @Composable
-internal fun BankSettings(model:IdentityViewModel,close:()->Unit){
+internal fun BankSettings(model:IdentityViewModel,close:()->Unit) =
+    BankSettings(close=close, request={path,body,method,key->model.bankObject(path,body,method,key)})
+
+@Composable
+internal fun BankSettings(close:()->Unit,request:suspend (String,JSONObject?,String,String?)->JSONObject){
     ActiveTask()
     var refresh by remember{mutableIntStateOf(0)}
     var state by remember{mutableStateOf<String?>(null)}
-    val read=academicRead(bankPath,refresh){model.bankObject(it)}
+    val read=academicRead(bankPath,refresh){request(it,null,"GET",null)}
     BackHandler(onBack=close)
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -63,14 +67,14 @@ internal fun BankSettings(model:IdentityViewModel,close:()->Unit){
         state?.let{Text(stringResource(R.string.finance_bank_saved)+" · "+isolate(it))}
         AsyncSurface(read,SkeletonShape.Settings){value->
             key(value.getInt("revision")){
-                BankEditor(model,value,refresh={refresh++},saved={state=it;refresh++})
+                BankEditor(request,value,refresh={refresh++},saved={state=it;refresh++})
             }
         }
     }
 }
 
 @Composable
-private fun BankEditor(model:IdentityViewModel,settings:JSONObject,refresh:()->Unit,saved:(String)->Unit){
+private fun BankEditor(request:suspend (String,JSONObject?,String,String?)->JSONObject,settings:JSONObject,refresh:()->Unit,saved:(String)->Unit){
     val current=settings.optJSONObject("active")
     var name by remember{mutableStateOf(current?.optString("beneficiary").orEmpty())}
     var iban by remember{mutableStateOf(current?.optString("iban").orEmpty())}
@@ -130,7 +134,7 @@ private fun BankEditor(model:IdentityViewModel,settings:JSONObject,refresh:()->U
             variant=SchoolButtonVariant.Primary,busy=pending,reserveBusy=true,onClick={
             run{
                 val input=JSONObject().put("beneficiary",name).put("iban",iban).put("revision",settings.getInt("revision"))
-                proposal=model.bankObject("$bankPath/preview",input,"POST")
+                proposal=request("$bankPath/preview",input,"POST",null)
                 resetVerification()
             }
         })
@@ -149,11 +153,11 @@ private fun BankEditor(model:IdentityViewModel,settings:JSONObject,refresh:()->U
                 val verified=proof?:kotlin.run {
                     val credentials=JSONObject(reviewed.toString()).put("currentPassword",password)
                     password=""
-                    model.bankObject("$bankPath/step-up",credentials,"POST").getString("stepUpProof").also{proof=it}
+                    request("$bankPath/step-up",credentials,"POST",null).getString("stepUpProof").also{proof=it}
                 }
                 val input=JSONObject(reviewed.toString()).put("stepUpProof",verified)
                 val id=commandId?:UUID.randomUUID().toString().also{commandId=it}
-                val response=model.bankObject(bankPath,input,"PUT",id)
+                val response=request(bankPath,input,"PUT",id)
                 proposal=null;resetVerification();saved(response.getString("maskedIban"))
             }
         },
