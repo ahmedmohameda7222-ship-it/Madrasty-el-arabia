@@ -217,11 +217,6 @@
   "exactGaps": [
     {
       "status": "known-missing-verification",
-      "id": "UI-T04-05",
-      "detail": "Three Web adapters pass the mapped pending writes, Calendar locale-only sheet and actual internal Profile/voice gallery. Native basic/review payment, held media and both Native pending own-Profile widths have qualified separately; authorized Native Calendar pending Save now passes at 320/390 (R225/R220). Actual Web signed voice expiry passes all three adapters (R227/R98); real Native signed audio expiry now passes both compact widths (R235/R125). Native ContactInfo modal behavior during a guarded voice upload is a separate actual uncovered path."
-    },
-    {
-      "status": "known-missing-verification",
       "id": "UI-T04-04",
       "detail": "R196 actual dual-role guarded Profile plus R200 clean root reselection passed WA/WI/WD. Both Native compact Profile/Gradebook passed IME-first guarded Back. N14 is mapped at actual clean root and authenticated Browse detail across WI/WA/WD and Native 320/390 (R200/R202/R207/R216/R217/R211). Exact Native alternate-role Profile also verified at both widths (R226/R221); distinct inherited dirty editor owners remain. All 97 inherited IDs classified without conflating routing with runtime."
     },
@@ -248,7 +243,7 @@
     {
       "status": "known-missing-verification",
       "id": "UI-T08-10",
-      "detail": "R186 authentic compact Web two engines pass cap, retreat, focused, and held dedupe; R189/R192 Native actual populated Inbox pause/cancel and one valid request at 320/390; R201 Home ordinary callback cancellation/commit passed. Native actual keyboard refresh regression was fixed and verified at both 320/390 (R209/R205); actual authenticated Home at 320/390 passed below/cancel, one summary GET and held overlap (R223/R218). R243/R239 prove compact Native dirty Profile exclusion; R238 proves authorized Web dirty task exclusion; R234 actual authorized Home excludes off-top and open overlay, with WD ordinary wheel. R244 proves populated WI/WA old row at same anchor with one held read. R245 reproduced an early indicator dismissal at actual WA Home; the R248 fix must be retested. Exact held task mutation and gate-wide compatibility remain separate."
+      "detail": "R186 authentic compact Web two engines pass cap, retreat, focused, and held dedupe; R189/R192 Native actual populated Inbox pause/cancel and one valid request at 320/390; R201 Home ordinary callback cancellation/commit passed. Native actual keyboard refresh regression was fixed and verified at both 320/390 (R209/R205); actual authenticated Home at 320/390 passed below/cancel, one summary GET and held overlap (R223/R218). R243/R239 prove compact Native dirty Profile exclusion; R238 proves authorized Web dirty task exclusion; R234 actual authorized Home excludes off-top and open overlay, with WD ordinary wheel. R244 proves populated WI/WA old row at same anchor with one held read. R245 reproduced an early indicator dismissal at actual WA Home; the R248 fix must be retested. R249 verified actual held Guardian task in both touch adapters; R253 WA Home and R255 WA More eventually pass, alongside R252 WI More. The separate Preferences pull on both Web and actual Android still needs verification."
     },
     {
       "status": "existing-pass-awaiting-mapping",

@@ -144,6 +144,12 @@ const lanes=Object.freeze({
       requiredPngs:[`qa-artifacts/ui-after/preferences-dirty-pull-${adapter}.png`],
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'admissions-draft-language-'+adapter,lane(engine,[{
+      ...run('ui-admissions-draft-language.spec.ts',undefined,{QA_V3_ADMISSION_LANGUAGE_ADAPTER:adapter},'off'),
+      requiredPngs:['admissions','import'].map(target=>`qa-artifacts/ui-after/${target}-draft-language-${adapter}.png`),
+    }],{trace:'off'}),
+  ])),
   'home-authorized-android-pull':lane('chromium',[{
     ...run('ui-home-authorized-pull-android.spec.ts',undefined,{},'off'),
     requiredPngs:['qa-artifacts/ui-after/home-authorized-android-pull-held.png'],

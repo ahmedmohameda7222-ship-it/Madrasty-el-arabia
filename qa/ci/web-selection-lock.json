@@ -487,6 +487,15 @@
   "preferences-draft-language-web": [
     "ff34d226e3c964a307035f86fd8072f908f28f48b270c734dccd16c9ff91e8fe"
   ],
+  "admissions-draft-language-android": [
+    "51a91735127d160a7f60b6b768cd0935dded8a968b823e622059d462ccaeddc4"
+  ],
+  "admissions-draft-language-ios": [
+    "505577f55929519819b68c9ed7d4879b429c5dedfffc72f0396e21b41bd0ed33"
+  ],
+  "admissions-draft-language-web": [
+    "51a91735127d160a7f60b6b768cd0935dded8a968b823e622059d462ccaeddc4"
+  ],
   "home-authorized-android-pull": [
     "1006ce270062876e61d72dc38e58a4e2e814ee51aa760d90ce3f76e35be7cf81"
   ]

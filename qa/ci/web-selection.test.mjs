@@ -692,3 +692,13 @@ test('Preferences language-only and clean-only pull are independent exact authen
     if(adapter!=='web')assert.equal(getWebLane('preferences-dirty-pull-'+adapter).specs[0].grep,'UI-T08-10');
   }
 });
+
+test('both permitted Admissions drafts use separate exact browser profiles and two visuals each',()=>{
+  for(const [adapter,engine] of [['android','chromium'],['ios','webkit'],['web','chromium']]){
+    const target=getWebLane('admissions-draft-language-'+adapter);
+    assert.equal(target.engine,engine);
+    assert.equal(target.specs.length,1);
+    assert.equal(target.specs[0].file,'ui-admissions-draft-language.spec.ts');
+    assert.equal(target.specs[0].requiredPngs.length,2);
+  }
+});
