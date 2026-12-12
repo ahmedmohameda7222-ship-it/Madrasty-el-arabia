@@ -1,6 +1,8 @@
 package de.madrasty.app.attendance
 
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.window.DialogProperties
+import de.madrasty.app.ui.ActiveTask
 import de.madrasty.app.ui.SchoolButton
 import de.madrasty.app.ui.SchoolButtonVariant
 import androidx.compose.foundation.ScrollState
@@ -197,7 +199,12 @@ private fun ActiveSheet(
         val updates=rows.filter{(patches[it.getString("id")]?.getInt("revision")?:0)<it.getInt("revision")}
         patches=patches+updates.associateBy{it.getString("id")}
     }
-    val opened=(sheet as? AsyncState.Ready)?.content?.takeIf{it.getString("state")=="open"}?.getString("id")
+    val openSheet=(sheet as? AsyncState.Ready)?.content?.takeIf{it.getString("state")=="open"}
+    val editTask=openSheet?.optBoolean("canMark")==true
+    if(editTask||busy||confirmation!=null||drafts.isNotEmpty()){
+        ActiveTask(preventBack=busy||drafts.isNotEmpty())
+    }
+    val opened=openSheet?.getString("id")
     WatchAttendance(model,path,opened,::patch,reload)
     LaunchedEffect(sheet is AsyncState.Forbidden) {
         if (sheet is AsyncState.Forbidden) { local.purge();patches=emptyMap();conflicts=emptyMap();confirmation=null }
@@ -292,7 +299,6 @@ private fun ActiveSheet(
             if (state!="unstarted") {
                 val id=value.getString("id")
                 val editable=state=="open"&&canMark
-                if (editable) de.madrasty.app.ui.ActiveTask()
                 Text(stringResource(if(state=="approved")R.string.attendance_approved else R.string.attendance_draft),style=MaterialTheme.typography.titleLarge)
                 if(!editable&&drafts.isNotEmpty())Text(stringResource(R.string.offline_closed_drafts))
                 if(local.failed)Text(stringResource(R.string.offline_storage_failed))
@@ -431,7 +437,8 @@ internal fun AttendanceConfirmationDialog(
     val label=stringResource(if(approval)R.string.attendance_confirm_approval else R.string.attendance_confirm_bulk)
     val cancel=stringResource(R.string.cancel)
     AlertDialog(
-        onDismissRequest=onDismiss,
+        onDismissRequest={if(!busy)onDismiss()},
+        properties=DialogProperties(dismissOnBackPress=!busy,dismissOnClickOutside=!busy),
         title={Text(label)},
         confirmButton={SchoolButton(label,onClick=onConfirm,variant=SchoolButtonVariant.Primary,busy=busy,reserveBusy=true)},
         dismissButton={TextButton(enabled=!busy,onClick=onDismiss){Text(cancel)}},

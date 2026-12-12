@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.VerticalDivider
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Scaffold
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -515,16 +517,21 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         val closeThread = { if (state.chatDrafts.canLeave(page.id)) state.back() }
         val openThreadReference: (ReportTarget) -> Unit = { if (state.chatDrafts.canLeave(page.id)) state.openReportSource(it) }
         CompositionLocalProvider(LocalScreenMode provides mode) {
-        if(LocalConfiguration.current.screenWidthDp>=840&&state.tab==SchoolTab.Messages){
-            Row(Modifier.fillMaxSize().safeDrawingPadding()){
-                Column(Modifier.weight(.35f).fillMaxSize().padding(12.dp)){
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(stringResource(R.string.comms_chats),style=MaterialTheme.typography.titleLarge);TextButton(onClick={if (state.chatDrafts.canLeave(page.id)) state.open(WorkspacePage.Directory)}){Text("+")}}
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()){
+            val split=state.tab==SchoolTab.Messages&&maxWidth>=704.dp
+            val listWidth=if(split)maxOf(320.dp,minOf(maxWidth*.35f,maxWidth-384.dp)) else 0.dp
+            Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(24.dp)){
+                if(split)Column(Modifier.width(listWidth).fillMaxHeight()){
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+                        Text(stringResource(R.string.comms_chats),style=MaterialTheme.typography.titleLarge)
+                        TextButton(onClick={if (state.chatDrafts.canLeave(page.id)) state.open(WorkspacePage.Directory)}){Text("+")}
+                    }
                     ThreadInbox(model,state.inbox,{if (state.chatDrafts.canLeave(page.id)) state.selectSplitThread(it)},ChatThreadCounts(model,state.inbox.countRevision).archivedThreads)
                 }
-                VerticalDivider()
-                Box(Modifier.weight(.65f).fillMaxSize()){key(page.id){ThreadScreen(model,page.id,state.chatDrafts,openThreadReference,closeThread)}}
+                // A single call site preserves the current thread's state when the list pane appears or disappears.
+                Box(Modifier.weight(1f).fillMaxHeight()){key(page.id){ThreadScreen(model,page.id,state.chatDrafts,openThreadReference,closeThread)}}
             }
-        }else key(page.id){ThreadScreen(model,page.id,state.chatDrafts,openThreadReference,closeThread)}
+        }
         }
         return
     }

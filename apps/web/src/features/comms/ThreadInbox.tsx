@@ -58,15 +58,23 @@ export function ThreadInbox({locale,thread,compose}:{locale:Locale;thread?:strin
   },[showingThread]);
   const [pulling,setPulling]=useState(false);
   const [search,setSearch]=useState(term);
+  const localQueryWrite=useRef<string|undefined>(undefined);
   // Avoid accepting edits before React has attached the search handlers.
   const [interactive,setInteractive]=useState(false);
   useEffect(()=>setInteractive(true),[]);
-  useEffect(()=>setSearch(term),[term]);
+  useEffect(()=>{
+    // Next publishes our replaceState asynchronously. Its echo must not overwrite
+    // characters typed after Clear (or after another local URL update).
+    if(localQueryWrite.current===term){localQueryWrite.current=undefined;return;}
+    setSearch(term);
+  },[term]);
   useEffect(()=>{
     if((thread&&!wide)||search.trim()===term)return;
     const timer=window.setTimeout(()=>{
-      const url=new URL(window.location.href);
-      url.search=writeInboxContext(url.searchParams,{search:search.trim()}).toString();
+      const url=new URL(window.location.href),query=search.trim();
+      if((url.searchParams.get("q")??"")===query)return;
+      localQueryWrite.current=query;
+      url.search=writeInboxContext(url.searchParams,{search:query}).toString();
       window.history.replaceState(null,"",url);
     },250);
     return ()=>window.clearTimeout(timer);
@@ -89,6 +97,7 @@ export function ThreadInbox({locale,thread,compose}:{locale:Locale;thread?:strin
   const backHref=backParams?`${root}?${backParams}`:root;
   const patch=(changes:Partial<InboxContext>)=>{
     const url=new URL(window.location.href);
+    if(changes.search!==undefined&&(url.searchParams.get("q")??"")!==changes.search.trim())localQueryWrite.current=changes.search.trim();
     url.search=writeInboxContext(url.searchParams,changes).toString();
     window.history.replaceState(null,"",url);
   };

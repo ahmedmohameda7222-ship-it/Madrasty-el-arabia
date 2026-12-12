@@ -9,21 +9,23 @@ internal enum class ScreenKind { Root, Browse, Account, Task, Thread, Media, Pub
 
 internal class ScreenMode(private val kind: ScreenKind) {
     private val editors = mutableIntStateOf(0)
+    private val backBarriers = mutableIntStateOf(0)
+    val blocksSystemBack get() = backBarriers.intValue > 0
     val editing get() = editors.intValue > 0
     val current get() = if (editing && (kind == ScreenKind.Root || kind == ScreenKind.Browse || kind == ScreenKind.Account)) ScreenKind.Task else kind
     val showsNavigation get() = current == ScreenKind.Root || current == ScreenKind.Browse
 
-    fun enter() { editors.intValue++ }
-    fun leave() { editors.intValue-- }
+    fun enter(preventBack:Boolean) { editors.intValue++; if(preventBack)backBarriers.intValue++ }
+    fun leave(preventBack:Boolean) { editors.intValue--; if(preventBack)backBarriers.intValue-- }
 }
 
 internal val LocalScreenMode = compositionLocalOf<ScreenMode?> { null }
 
 @Composable
-internal fun ActiveTask() {
+internal fun ActiveTask(preventBack:Boolean=false) {
     val mode = LocalScreenMode.current ?: return
-    DisposableEffect(mode) {
-        mode.enter()
-        onDispose { mode.leave() }
+    DisposableEffect(mode,preventBack) {
+        mode.enter(preventBack)
+        onDispose { mode.leave(preventBack) }
     }
 }

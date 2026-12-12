@@ -122,7 +122,11 @@ fun SchoolShell(
         val states = rememberSaveableStateHolder()
         val navigationScope = rememberCoroutineScope()
         var shellScroll by remember(active) { mutableStateOf<ScrollState?>(null) }
-        BackHandler(enabled = selected != SchoolTab.Home && !pickerVisible) { changeTab(SchoolTab.Home) }
+        val blockBack = LocalScreenMode.current?.blocksSystemBack == true
+        // Leave nested editors to their own Back handlers; never eject a registered task into Home.
+        BackHandler(enabled = !pickerVisible && (selected != SchoolTab.Home || blockBack)) {
+            if (!blockBack) changeTab(SchoolTab.Home)
+        }
 
         // Medium bars use the existing scroll owner; editor roots retain a compact bar.
         val showRootActions = LocalScreenMode.current?.showsNavigation != false

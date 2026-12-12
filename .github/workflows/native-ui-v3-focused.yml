@@ -50,3 +50,57 @@ jobs:
           qa_browser_start_server "$RUNNER_TEMP/native-ui-v3.log"
           pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-v2-contract.spec.ts --grep "UI-T01-01 dark New Chat semantic foreground"
           pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-v2-states.spec.ts --grep "UI-T06-04 inbox clear retains search focus and keyboard entry"
+          pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-v2-public.spec.ts --grep "D17 public sign-in"
+          if [[ "$QA_BROWSER_PROJECT" == "chromium" ]]; then
+            pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-v2-public.spec.ts --grep "D17 real offline connection"
+          fi
+  android-back:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: 'false'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: |
+          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+      - name: Build ordinary unsigned debug and test APKs
+        run: |
+          chmod +x apps/android/gradlew
+          ./apps/android/gradlew -p apps/android :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --build-cache --stacktrace
+          mkdir -p qa-native-apks
+          cp apps/android/app/build/outputs/apk/debug/app-debug.apk qa-native-apks/app.apk
+          cp apps/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk qa-native-apks/tests.apk
+      - name: Enable the isolated runner emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Exercise pending attendance Back guards
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: default
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            adb shell wm size 780x1688
+            adb shell wm density 320
+            bash qa/native/run-visual-shard.sh 'de.madrasty.app.school.NativePolishShellTest#uiT0405SystemBackDoesNotLeaveAnActiveAttendanceTask' '' 0
+            cp qa-artifacts/native-visual/instrumentation.txt qa-artifacts/native-visual/attendance-task-back.txt
+            bash qa/native/run-visual-shard.sh 'de.madrasty.app.school.NativePolishShellTest#uiT0405SystemBackDoesNotDismissBusyAttendanceConfirmation' '' 0
+            cp qa-artifacts/native-visual/instrumentation.txt qa-artifacts/native-visual/attendance-confirmation-back.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-ui-v3-back-evidence
+          path: qa-artifacts/native-visual

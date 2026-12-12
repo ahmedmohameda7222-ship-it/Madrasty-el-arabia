@@ -1,5 +1,11 @@
 package de.madrasty.app.school
 
+import de.madrasty.app.ui.ScreenMode
+import de.madrasty.app.ui.ScreenKind
+import de.madrasty.app.ui.LocalScreenMode
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.attendance.AttendanceConfirmationDialog
+import androidx.compose.runtime.CompositionLocalProvider
 import android.app.Application
 import android.content.ContentValues
 import android.graphics.Bitmap
@@ -65,6 +71,51 @@ import org.junit.Test
 
 class NativePolishShellTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun uiT0405SystemBackDoesNotLeaveAnActiveAttendanceTask() {
+        var tabChanges = 0
+        val pending = mutableStateOf(true)
+        compose.setContent {
+            val mode = remember { ScreenMode(ScreenKind.Root) }
+            CompositionLocalProvider(LocalScreenMode provides mode) {
+                SchoolTheme {
+                    SchoolShell(SchoolPartition("qa", "pending-attendance", Persona.Teacher),
+                        SchoolTab.Attendance, { tabChanges++ }) {
+                        ActiveTask(preventBack=pending.value)
+                        Text("QA attendance task")
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("QA attendance task").assertIsDisplayed()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.runOnIdle { assertEquals(0, tabChanges) }
+        compose.onNodeWithText("QA attendance task").assertIsDisplayed()
+        compose.runOnIdle { pending.value=false }
+        compose.waitForIdle()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.runOnIdle { assertEquals(1, tabChanges) }
+    }
+
+    @Test
+    fun uiT0405SystemBackDoesNotDismissBusyAttendanceConfirmation() {
+        var dismissals = 0
+        compose.setContent {
+            SchoolTheme {
+                AttendanceConfirmationDialog(approval = true, busy = true,
+                    onDismiss = { dismissals++ }, onConfirm = {})
+            }
+        }
+        compose.waitForIdle()
+        withWindowDiagnostics("pending attendance approval system Back") {
+            if (android.os.Build.VERSION.SDK_INT >= 29) compose.waitUntil(timeoutMillis = 10_000) {
+                compose.runOnIdle { android.view.inspector.WindowInspector.getGlobalWindowViews().any { it.hasWindowFocus() } }
+            }
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            compose.runOnIdle { assertEquals(0, dismissals) }
+        }
+    }
 
     @Test
     fun guardianChildMenuShowsOnlySelectedChildAndChangesContext() {
