@@ -6,7 +6,7 @@ import { NativeButton } from "../../ui/NativeControls";
 import {NativeOverlay} from "../../ui/NativeOverlays";
 import { NativeIconButton } from "@/ui/NativeControls";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { z } from "zod";
 import {
   dayExceptionSchema, daysSchema, schoolClassSchema, settingsSchema, yearChangeInput, yearInput, yearSchema,
@@ -191,6 +191,33 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
   const [draftTeaching, setDraftTeaching] = useState(false);
   const [draftReason, setDraftReason] = useState("");
   const [dayEditorTouched,setDayEditorTouched]=useState(false);
+  const dayActionTouch=useRef<{button:HTMLButtonElement|null;time:number;id:number}|null>(null);
+  function captureDayActionTouch(event:PointerEvent<HTMLFormElement>) {
+    if(event.pointerType!=="touch"||!event.isPrimary){
+      dayActionTouch.current=null;
+      return;
+    }
+    const hit=event.currentTarget.ownerDocument.elementFromPoint(event.clientX,event.clientY);
+    const button=hit?.closest<HTMLButtonElement>("button[data-calendar-day-write]");
+    dayActionTouch.current={button:button?.form===event.currentTarget?button:null,time:performance.now(),id:event.pointerId};
+  }
+  function captureDayActionEnd(event:PointerEvent<HTMLFormElement>) {
+    const current=dayActionTouch.current;
+    if(current?.id===event.pointerId)current.time=performance.now();
+  }
+  function guardDayActionClick(event:MouseEvent<HTMLFormElement>) {
+    const start=dayActionTouch.current;
+    dayActionTouch.current=null;
+    // Touch adjustment can synthesize a click on Save or Remove from their
+    // neutral gap. Preserve the actual hit, along with mouse and AT/keyboard.
+    if(!start||event.detail===0||performance.now()-start.time>1000)return;
+    const target=event.target;
+    const action=target instanceof Element?target.closest("button[data-calendar-day-write]"):null;
+    if(action&&action!==start.button){
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }
   const [modal, setModal] = useState<ModalName>(null);
   const modalOpener = useRef<HTMLElement|null>(null);
   const [dialogBusy, setDialogBusy] = useState(false);
@@ -525,7 +552,9 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
                       : selectedState.teaching ? t.regular : t.noTeaching}</strong>
                       {selectedState.exception && <span>{selectedState.exception.reason}</span>}</div>
                   </div>
-                  <form onSubmit={saveDay} className={styles.dayForm}>
+                  <form onSubmit={saveDay} className={styles.dayForm} onPointerDownCapture={captureDayActionTouch}
+                    onPointerUpCapture={captureDayActionEnd} onPointerCancelCapture={()=>{dayActionTouch.current=null;}}
+                    onClickCapture={guardDayActionClick}>
                     <label>{t.scope}<select className={styles.field} value={scope} disabled={!isEditable || submitBusy}
                       onChange={(event) => setScope(event.target.value)}>
                       <option value="">{t.school}</option>
@@ -544,8 +573,8 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
                         onChange={e => {setDraftReason(e.target.value);setDayEditorTouched(true);}} placeholder={t.reasonPlaceholder} disabled={submitBusy}/></label>
                       <NativeButton type="submit" variant="primary" busy={submitBusy}
                         busyLabel={locale==="ar"?"جارٍ الحفظ":"Wird gespeichert"} disabled={!draftReason.trim()}
-                        className={styles.saveButton}><Icon name="check"/>{t.saveChange}</NativeButton>
-                      {direct && <button type="button" className={styles.removeButton}
+                        className={styles.saveButton} data-calendar-day-write="save"><Icon name="check"/>{t.saveChange}</NativeButton>
+                      {direct && <button type="button" className={styles.removeButton} data-calendar-day-write="remove"
                         onClick={() => { setModalError(""); setModal("remove"); }}><Icon name="trash" size={15}/>{t.remove}</button>}
                       <p className={styles.softNote}><Icon name="info" size={14}/>{t.changeNote}</p>
                     </> : <p className={styles.softNote}>{t.readonly}</p>}

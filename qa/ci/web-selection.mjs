@@ -481,6 +481,12 @@ const lanes=Object.freeze({
     ...run('ui-receipt-partial-refund-held.spec.ts',undefined,{},'off'),
     requiredPngs:['closed','held','confirmed'].map(stage=>'qa-artifacts/ui-after/receipt-partial-refund-wa-'+stage+'.png'),
   }],{trace:'off'}),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium']].map(([adapter,engine])=>[
+    'bank-current-password-proof-'+adapter,lane(engine,[{
+      ...run('ui-bank-current-password-proof.spec.ts',undefined,{QA_V3_BANK_PASSWORD_ADAPTER:adapter},'off'),
+      requiredPngs:['review-inert','wrong-no-update','confirmed'].map(stage=>'qa-artifacts/ui-after/bank-password-'+adapter+'-'+stage+'.png'),
+    }],{trace:'off'}),
+  ])),
   'bank-current-password-proof-web':lane('chromium',[{
     ...run('ui-bank-current-password-proof.spec.ts',undefined,{},'off'),
     requiredPngs:['review-inert','wrong-no-update','confirmed'].map(stage=>'qa-artifacts/ui-after/desktop-bank-password-'+stage+'.png'),

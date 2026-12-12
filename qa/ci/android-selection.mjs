@@ -292,6 +292,7 @@ export function androidMatrix(kind){
   if(kind==='native-conversation-menu-edge')return {include:[320,390].map(width=>({width,journey:optionalNativeJourneys.conversationMenuEdge}))};
   if(kind==='native-homework-actual-only-390')return {include:nativeHomeworkCreateRetry};
   if(kind==='native-localized-profile-report-grade-retest')return {include:[...nativeProfileDiscardPriority,...reportRevocation,...individualGradeSaveRetry.filter(row=>row.width===390)]};
+  if(kind==='native-bank-password-proof')return {include:[320,390].map(width=>({width,journey:optionalNativeJourneys.bankPasswordProof}))};
   if(kind==='native-inbox-unread-exact')return {include:[320,390].map(width=>({width,journey:optionalNativeJourneys.inboxUnreadExact}))};
   if(kind==='native-refund-and-attendance-390')return {include:[
     {width:390,journey:optionalNativeJourneys.receiptPartialRefund},

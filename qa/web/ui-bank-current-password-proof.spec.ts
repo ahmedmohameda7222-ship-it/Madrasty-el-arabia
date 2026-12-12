@@ -7,12 +7,14 @@ import {fixtureApi} from "../support/api";
 import {browserOptionsFor} from "../support/editor-platform";
 import {localOrigin,performanceProduction} from "../support/target";
 
-const adapter="web";
+const adapter=process.env.QA_V3_BANK_PASSWORD_ADAPTER??"web";
+const evidencePrefix=adapter==="web"?"desktop-bank-password":"bank-password-"+adapter;
 const base="/finance/bank",api="/api/v1"+base;
 test.use({...browserOptionsFor(adapter),serviceWorkers:"block",trace:"off",video:"off",screenshot:"off"});
-test("UI-T06-09 signed desktop Bank review keeps readonly values and requires current password for one scoped update",async({page,context,browserName})=>{
+test("UI-T06-09 signed "+(adapter==="web"?"desktop":adapter)+" Bank review keeps readonly values and requires current password for one scoped update",async({page,context,browserName})=>{
   test.setTimeout(90_000);
-  expect(browserName).toBe("chromium");
+  expect(browserName).toBe(adapter==="ios"?"webkit":"chromium");
+  const activate=async(control:ReturnType<typeof page.getByRole>)=>adapter==="web"?await control.click():await control.tap();
   const school=schoolFixtures();
   try{
     await school.seed();
@@ -91,7 +93,7 @@ test("UI-T06-09 signed desktop Bank review keeps readonly values and requires cu
     expect(contrast).toBeGreaterThanOrEqual(4.5);
     await beneficiary.fill(proposed.beneficiary);
     const preview=responseFor("POST",api+"/preview");
-    await workspace.getByRole("button",{name:"Daten prüfen",exact:true}).click();
+    await activate(workspace.getByRole("button",{name:"Daten prüfen",exact:true}));
     const previewed=await preview;
     expect(previewed.status()).toBe(200);
     expect(bankProposal.parse((await previewed.json()).data)).toEqual(proposed);
@@ -106,13 +108,14 @@ test("UI-T06-09 signed desktop Bank review keeps readonly values and requires cu
     const box=(await apply.boundingBox())!;
     const point={x:box.x+box.width/2,y:box.y+box.height/2};
     expect(await apply.evaluate((e,p)=>e.contains(document.elementFromPoint(p.x,p.y)),point)).toBe(true);
-    await page.mouse.click(point.x,point.y);
+    if(adapter==="web")await page.mouse.click(point.x,point.y);
+    else await page.touchscreen.tap(point.x,point.y);
     await expect(apply).toBeDisabled();
     expect(requests).toEqual(["POST "+api+"/preview"]);
     expect(await read()).toEqual(before);
     const screenshots:{path:string;sha256:string}[]=[];
     const capture=async(tag:string)=>{
-      const filename=`qa-artifacts/ui-after/desktop-bank-password-${tag}.png`;
+      const filename=`qa-artifacts/ui-after/${evidencePrefix}-${tag}.png`;
       await mkdir("qa-artifacts/ui-after",{recursive:true});
       const b=await workspace.screenshot({path:filename,animations:"disabled",timeout:8000,
         mask:[workspace.locator("bdi").filter({hasText:/DE89/i}),password]});
@@ -122,7 +125,7 @@ test("UI-T06-09 signed desktop Bank review keeps readonly values and requires cu
 
     await password.fill("WrongSyntheticBankPassword-"+randomUUID());
     const wrong=responseFor("POST",api+"/step-up");
-    await apply.click();
+    await activate(apply);
     expect((await wrong).status()).toBe(401);
     await expect(workspace.getByRole("alert")).toHaveText("Das Passwort ist falsch.");
     await expect(password).toHaveValue("");
@@ -135,7 +138,7 @@ test("UI-T06-09 signed desktop Bank review keeps readonly values and requires cu
 
     await password.fill(school.password);
     const right=responseFor("POST",api+"/step-up"),updated=responseFor("PUT",api);
-    await apply.click();
+    await activate(apply);
     const accepted=await right;
     expect(accepted.status()).toBe(201);
     const issued=bankStepUpProof.safeParse((await accepted.json()).data);
@@ -163,7 +166,7 @@ test("UI-T06-09 signed desktop Bank review keeps readonly values and requires cu
     await expect(page).toHaveURL(new URL(path,localOrigin).href);
     await capture("confirmed");
     await mkdir("qa-artifacts/ui-manifests",{recursive:true});
-    await writeFile("qa-artifacts/ui-manifests/desktop-bank-password.json",JSON.stringify({
+    await writeFile("qa-artifacts/ui-manifests/"+evidencePrefix+".json",JSON.stringify({
       candidate:process.env.GITHUB_SHA??null,caseId:"UI-T06-09",owner:"WF-029",adapter,fixture:school.run,
       readonlyContrast:contrast,disabledInert:true,permissionDenials:3,stepUpStatuses:[401,201],
       bankUpdates:1,revisionIncrement:1,retainedOldUntilUpdate:true,maskedCaptures:true,screenshots,

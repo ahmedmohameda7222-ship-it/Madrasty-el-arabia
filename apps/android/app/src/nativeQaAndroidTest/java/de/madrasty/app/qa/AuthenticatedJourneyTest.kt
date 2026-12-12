@@ -2661,6 +2661,129 @@ class AuthenticatedJourneyTest {
         }
     }
 
+    @Test fun uiT0609NativeBankRequiresCurrentPasswordForExactChange(){
+        assertEquals("https://127.0.0.1:4301",BuildConfig.API_ORIGIN)
+        assertTrue(context.resources.configuration.screenWidthDp in setOf(320,390))
+        val planned=fixture.getJSONObject("bankPasswordProof")
+        val bank="/finance/bank"
+        val original=planned.getString("original")
+        val revised=planned.getString("revised")
+        val nav=SchoolNavigation()
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        var phase="setup"
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        fun authority()=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest(bank)).getJSONObject("data")}
+        fun named(value:String)=hasText(value,substring=false)
+        fun node(matcher:SemanticsMatcher):SemanticsNodeInteraction{
+            compose.waitUntil(25_000){compose.onAllNodes(matcher).fetchSemanticsNodes().size==1}
+            return compose.onNode(matcher)
+        }
+        fun visible(matcher:SemanticsMatcher)=node(matcher).let{if(!it.isDisplayed())it.performScrollTo();it.assertIsDisplayed()}
+        fun tap(label:String)=visible(named(label) and hasClickAction()).assertIsEnabled().performTouchInput{click()}
+        fun readonly(label:String):SemanticsNodeInteraction{
+            val value=SemanticsMatcher("exact rendered readonly synthetic Bank name"){n->
+                SemanticsProperties.Text in n.config&&n.config[SemanticsProperties.Text].any{
+                    it.text.replace(Regex("[\u061c\u200e\u200f\u2066-\u2069]"),"")==label
+                }&&SemanticsActions.SetText !in n.config
+            }
+            return visible(value)
+        }
+        val applyMatch=named("Zahlungskonto freigeben") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)
+        val passwordMatch=hasSetTextAction() and named("Aktuelles Passwort") and
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.Password)
+        val success=hasText("Zahlungskonto aktualisiert",substring=true)
+        fun enterPassword(value:String){
+            val field=visible(passwordMatch).assertIsEnabled()
+            field.performTouchInput{click()}
+            field.performTextReplacement(value)
+            // Do not assume the IME is visible on the hosted profile. If it
+            // owns Back, dismiss only that positively observed keyboard.
+            if(focusedImeVisible())dismissVisibleImeUsingSystemBack{
+                field.assertIsFocused()
+                compose.runOnIdle{assertEquals(WorkspacePage.Bank,nav.page)}
+            }
+        }
+        try{
+            compose.setContent{
+                InterfaceLanguageProvider("de",{}){SchoolTheme(darkMode=false){Surface{
+                    model.session?.takeIf{it.actor.persona==Persona.Admin}?.let{SchoolWorkspace(model,it,nav)}
+                }}}
+            }
+            instrumentation.runOnMainSync{model.signIn(email("admin"),password)}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure)
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Admin,actor.persona)
+            val access=decodeSchoolCapabilityAccess(runBlocking(Dispatchers.Main.immediate){model.schoolRequest("/auth/capabilities")})
+            assertTrue(access.keys.contains("bank.configure"))
+            val before=authority()
+            val old=before.getJSONObject("active")
+            assertEquals(planned.getInt("revision"),before.getInt("revision"))
+            assertTrue(old.getString("versionId")==planned.getString("version"))
+            assertTrue(old.getString("beneficiary")==original)
+            phase="actual-bank"
+            visible(hasClickAction() and named("Admin") and !hasTestTag("workspace-role-switch")).performTouchInput{click()}
+            tap("Einstellungen")
+            compose.waitUntil(25_000){nav.page==WorkspacePage.FeeSettings()}
+            tap("Zahlungskonto")
+            compose.waitUntil(25_000){nav.page==WorkspacePage.Bank}
+            val actualOld=readonly(original)
+            captureProfile("bank-de-password-old-readonly",region=actualOld)
+            val edit=visible(hasSetTextAction() and named("Name des Zahlungsempfängers"))
+            edit.performTouchInput{click()}
+            edit.performTextReplacement(revised)
+            if(focusedImeVisible())dismissVisibleImeUsingSystemBack{edit.assertIsFocused()}
+            tap("Daten prüfen")
+            phase="review-empty-inert"
+            val reviewValue=hasText("Name des Zahlungsempfängers",substring=true) and hasText(revised,substring=true)
+            visible(reviewValue)
+            readonly(original)
+            visible(passwordMatch)
+            val empty=visible(applyMatch).assertIsNotEnabled()
+            empty.performTouchInput{click()}
+            visible(applyMatch).assertIsNotEnabled()
+            compose.onAllNodes(success).assertCountEquals(0)
+            assertTrue("Empty password must not alter signed Bank authority",authority().toString()==before.toString())
+            captureProfile("bank-de-password-empty-inert",region=visible(applyMatch))
+            phase="real-wrong-password"
+            enterPassword("InvalidSyntheticBank-"+java.util.UUID.randomUUID())
+            visible(applyMatch).assertIsEnabled().performTouchInput{click()}
+            val rejection=visible(named("Das Passwort ist falsch."))
+            visible(applyMatch).assertIsNotEnabled()
+            readonly(original)
+            compose.onAllNodes(success).assertCountEquals(0)
+            assertTrue("Wrong password must not alter signed Bank authority",authority().toString()==before.toString())
+            captureProfile("bank-de-password-wrong-no-change",region=rejection.let{visible(named("Das Passwort ist falsch."))})
+            phase="real-correct-password"
+            enterPassword(password)
+            visible(applyMatch).assertIsEnabled().performTouchInput{click()}
+            visible(success)
+            val actualNew=readonly(revised)
+            compose.onAllNodes(applyMatch).assertCountEquals(0)
+            val after=authority()
+            val now=after.getJSONObject("active")
+            assertEquals(before.getInt("revision")+1,after.getInt("revision"))
+            assertTrue(now.getString("beneficiary")==revised&&now.getString("iban")==old.getString("iban"))
+            assertTrue(now.getString("versionId")!=old.getString("versionId"))
+            compose.runOnIdle{assertEquals(actor,model.session?.actor);assertEquals(WorkspacePage.Bank,nav.page)}
+            captureProfile("bank-de-password-confirmed",region=actualNew)
+        }catch(failure:Throwable){
+            val line=failure.stackTrace.firstOrNull{it.className.startsWith(AuthenticatedJourneyTest::class.java.name)}?.lineNumber?:-1
+            android.util.Log.e("MadrastyNativeQA","Native Bank password phase=$phase sourceLine=$line type=${failure.javaClass.simpleName}")
+            throw failure
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(30_000){!model.pending&&model.session==null}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
     @Test fun nativeAdminBankBeneficiaryDraftGuardsBackToFeeSettings(){
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel

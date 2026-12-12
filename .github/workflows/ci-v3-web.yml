@@ -156,6 +156,7 @@ jobs:
             case "$PUSH_MARKER" in
               V3_WEB_MATRIX_ROUTING_RECOVERY) MODE=mapped-web-routing-recovery ;;
               V3_CASE_UNREAD_BADGE_AND_RECEIPT) MODE=unread-badge-and-receipt ;;
+              V3_CASE_CALENDAR_TOUCH_AND_BANK_MOBILE) MODE=calendar-touch-and-bank-mobile ;;
               V3_WEB_CALENDAR_OPENER_AND_BANK_PROOF) MODE=calendar-opener-and-bank-proof ;;
               V3_WEB_CLASS_NEWS_AND_UNREAD_EXACT) MODE=class-news-and-unread-exact ;;
               V3_WEB_CALENDAR_REMOVE_AND_IMPORT_HIT_TARGETS) MODE=calendar-remove-and-import-hit-targets ;;
@@ -407,6 +408,7 @@ jobs:
             mapped-cramped-date) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^calendar-cramped-date-(ios|android|web)$"))]} | select(.include|length==3)') ;;
             mapped-profile-homework-retry) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(profile-confirmation-priority|homework-create-held-retry)-(ios|android|web)$"))]} | select(.include|length==6)') ;;
             mapped-profile-confirmation-priority) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^profile-confirmation-priority-(ios|android|web)$"))]} | select(.include|length==3)') ;;
+            calendar-touch-and-bank-mobile) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(calendar-remove-opener-(ios|android|web)|bank-current-password-proof-(ios|android))$"))]} | select(.include|length==5)') ;;
             calendar-opener-and-bank-proof) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(calendar-remove-opener-(ios|android|web)|bank-current-password-proof-web)$"))]} | select(.include|length==4)') ;;
             calendar-remove-and-import-hit-targets) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(calendar-remove-opener|import-choice-target)-(ios|android|web)$"))]} | select(.include|length==6)') ;;
             mapped-calendar-remove-shape) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^calendar-remove-dialog-(ios|android|web)$"))]} | select(.include|length==3)') ;;

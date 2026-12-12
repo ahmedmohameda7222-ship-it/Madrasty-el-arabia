@@ -44,9 +44,14 @@ test("UI-T02-11 signed Calendar day Remove opener and Save keep independent effe
           {name:"madrasty-ui-locale",value:locale,url:localOrigin},
         ]);
         let writes=0;
+        let phase="initial";
+        const attempted:{phase:string;method:string;dayCommand:boolean}[]=[];
         await ctx.route(url=>url.origin===localOrigin&&url.pathname.startsWith("/api/v1/school/"),async route=>{
           if(["GET","HEAD","OPTIONS"].includes(route.request().method()))return route.continue();
-          writes++; await route.abort("failed");
+          writes++;
+          attempted.push({phase,method:route.request().method(),
+            dayCommand:new URL(route.request().url()).pathname===("/api/v1"+collection+"/"+date)});
+          await route.abort("failed");
         });
         const page=await ctx.newPage(), t=labels[locale];
         await page.goto("/"+locale+"/school/more/calendar");
@@ -118,8 +123,9 @@ test("UI-T02-11 signed Calendar day Remove opener and Save keep independent effe
           expect.soft(a.border,detail).not.toBe(b.border);
           const interact=async([x,y]:number[])=>adapter==="web"?page.mouse.click(x,y):page.touchscreen.tap(x,y);
           if(gapIsNeutral){
+            phase="neutral-gap-"+scale;
             await interact(gapPoint);
-            await expect(dialog).toHaveCount(0);
+            await expect(dialog,"Neutral gap must not open Remove: "+detail).toHaveCount(0);
           }
           await opener.screenshot({path:png+"/calendar-remove-opener-"+adapter+"-"+locale+"-"+scale+".png",animations:"disabled"});
           await save.screenshot({path:png+"/calendar-remove-save-"+adapter+"-"+locale+"-"+scale+".png",animations:"disabled"});
@@ -127,13 +133,15 @@ test("UI-T02-11 signed Calendar day Remove opener and Save keep independent effe
           const edge=await geometry();
           // Use the physical edge facing Save, not the label/center.
           expect(edge.remove.hits[2],detail).toBe(true);
+          phase="remove-edge-"+scale;
           await interact(edge.remove.points[2]);
           await expect(dialog).toBeVisible();
           await expect(dialog.getByText(reason,{exact:false})).toBeVisible();
+          phase="cancel-dialog-"+scale;
           await activate(dialog.getByRole("button",{name:t.cancel,exact:true}));
           await expect(dialog).toHaveCount(0);
           await expect(opener).toBeFocused();
-          expect(writes).toBe(0);
+          expect(writes,"No school mutation attempts: "+JSON.stringify(attempted)).toBe(0);
           observations.push({locale,scale,...measured,nearEdgeActivatedRemove:true,cancelWrites:0});
         }
         expect(await read()).toEqual(baseline);

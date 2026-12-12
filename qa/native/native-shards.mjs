@@ -25,6 +25,7 @@ export const nativeJourneys=[
 export const optionalNativeJourneys=Object.freeze({
   g5Preflight:"nativeDenseGradebookTrace",
   bankDirty:"nativeAdminBankBeneficiaryDraftGuardsBackToFeeSettings",
+  bankPasswordProof:"uiT0609NativeBankRequiresCurrentPasswordForExactChange",
   directorySearch:"nativeGuardianDirectorySearchClearRetainsFocus",
   staffSearch:"nativeAdminStaffSearchClearResetsCommittedQuery",
   customInvoiceReviewEdit:"uiT0606NativeCustomInvoiceReviewEditRestoresDraft",
@@ -107,6 +108,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.gradeSaveRetry]: 3,
   [optionalNativeJourneys.receiptPartialRefund]: 3,
   [optionalNativeJourneys.nativeAttendanceSaveRetry]: 4,
+  [optionalNativeJourneys.bankPasswordProof]: 4,
   [optionalNativeJourneys.financeSummaryCold]: 2,
   [optionalNativeJourneys.financeSummaryStale]: 3,
   [optionalNativeJourneys.gradeNumeric]: 2,

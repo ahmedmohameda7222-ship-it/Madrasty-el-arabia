@@ -72,6 +72,28 @@ try{
   // This executes after the actual local web API and Auth proxy are healthy.
   const admin=await school.bearer("admin","admin");
   const {year,apple,berry,offering,command:calendarCommand}=await setUpCalendar(school,admin);
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0609NativeBankRequiresCurrentPasswordForExactChange"){
+    const path="/finance/bank";
+    const auth={token:admin,persona:"admin" as const};
+    const initial=(await fixtureApi(school,path,auth)).payload.data;
+    assert.equal(initial.active,null);
+    const original="QA Isolated Treasury Original",revised="QA Isolated Treasury Reviewed";
+    const proposal={beneficiary:original,iban:"DE89370400440532013000",revision:initial.revision};
+    const proof=(await fixtureApi(school,path+"/step-up",{...auth,method:"POST",status:201,
+      body:{...proposal,currentPassword:school.password}})).payload.data;
+    const saved=(await fixtureApi(school,path,{...auth,method:"PUT",key:randomUUID(),status:200,
+      body:{...proposal,stepUpProof:proof.stepUpProof}})).payload.data;
+    const verified=(await fixtureApi(school,path,auth)).payload.data;
+    assert.equal(verified.revision,initial.revision+1);
+    assert.ok(verified.active?.versionId===saved.versionId&&verified.active?.beneficiary===original);
+    const other={token:await school.bearer("guardian-ar","guardian"),persona:"guardian" as const};
+    await fixtureApi(school,path,{...other,status:403});
+    await fixtureApi(school,path+"/preview",{...other,method:"POST",body:{...proposal,revision:verified.revision},status:403});
+    await writeFile(output,JSON.stringify({emails,password:school.password,
+      bankPasswordProof:{original,revised,revision:verified.revision,version:saved.versionId}}),{flag:"wx",mode:0o600});
+    console.log("Seeded one synthetic Bank revision and verified the normal denied Guardian read and preview; no real banking.");
+    return;
+  }
   if(process.env.QA_NATIVE_JOURNEY==="uiT0503_nativeAttendanceSaveRejectsToDurableDraftAndRetriesOnce"){
     const teacher=await school.bearer("teacher","teacher");
     const day=schoolClock.day;

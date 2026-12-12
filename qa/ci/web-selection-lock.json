@@ -1057,5 +1057,11 @@
   ],
   "receipt-partial-refund-held-android": [
     "6e5fe192e2fed6bb39b6af82607c1ab828df0c2f64ded301c235da9cfe83a993"
+  ],
+  "bank-current-password-proof-ios": [
+    "bcad2ce50462e81e41b4a6ec3ed4b27b69de4f3cb309520e3969c3c02ba63a81"
+  ],
+  "bank-current-password-proof-android": [
+    "d657d545681c5268f25381113a3537af59c95eb05707648f7d3c2723f3221c9a"
   ]
 }
