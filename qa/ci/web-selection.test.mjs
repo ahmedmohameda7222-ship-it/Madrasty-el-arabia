@@ -727,3 +727,13 @@ test('actual selected pupil payer effective month remains separate from the tari
     assert.equal(lane.specs[0].requiredPngs.length,2);
   }
 });
+
+test('invoice correction insists on the exact staged and retained reason in each configured browser',()=>{
+  for(const [adapter,engine] of [['android','chromium'],['ios','webkit'],['web','chromium']]){
+    const lane=getWebLane('invoice-correction-dirty-exit-'+adapter);
+    assert.equal(lane.engine,engine);
+    assert.equal(lane.specs.length,1);
+    assert.equal(lane.specs[0].file,'ui-invoice-correction-dirty-exit.spec.ts');
+    assert.deepEqual(lane.specs[0].requiredPngs,['staged','kept'].map(stage=>`qa-artifacts/ui-after/invoice-correction-dirty-${adapter}-${stage}.png`));
+  }
+});

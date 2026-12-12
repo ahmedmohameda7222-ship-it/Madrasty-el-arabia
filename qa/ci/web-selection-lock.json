@@ -532,6 +532,15 @@
   "payer-dirty-exit-web": [
     "f91659f3a858fe24c2f714ca05b9623c7d40a3e89cf3fa63997d8ee8fcdcdc9d"
   ],
+  "invoice-correction-dirty-exit-android": [
+    "a6de48ef9f1d9df617140c6062cf4eae2136064c4d32f914cf1e18719c225013"
+  ],
+  "invoice-correction-dirty-exit-ios": [
+    "ed6ae10617b20d64586f544f9c21e49e690e457bec1332340c4b224f4a47d555"
+  ],
+  "invoice-correction-dirty-exit-web": [
+    "a6de48ef9f1d9df617140c6062cf4eae2136064c4d32f914cf1e18719c225013"
+  ],
   "home-authorized-android-pull": [
     "1006ce270062876e61d72dc38e58a4e2e814ee51aa760d90ce3f76e35be7cf81"
   ]

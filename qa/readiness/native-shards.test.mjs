@@ -2,16 +2,19 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {readFileSync} from "node:fs";
 import {parse} from "yaml";
-import {nativeJourneys,selectedJourneys,verifyNativeXml,verifyNativeInstrumentation,screenshotMinimums} from "../native/native-shards.mjs";
+import {nativeJourneys,optionalNativeJourneys,selectedJourneys,verifyNativeXml,verifyNativeInstrumentation,screenshotMinimums} from "../native/native-shards.mjs";
 const workflow=parse(readFileSync(".github/workflows/native-reference-parity.yml","utf8"));
 const source=readFileSync("apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/AuthenticatedJourneyTest.kt","utf8");
-test("all real native methods have their own job at both original widths",()=>{
+test("all real native methods are catalogued and historic jobs keep both original widths",()=>{
  const job=workflow.jobs["native-authenticated-journeys"];
  assert.equal(job["timeout-minutes"],5);
  assert.equal(job.strategy["fail-fast"],false);
  assert.deepEqual(job.strategy.matrix.width,[320,390]);
  assert.deepEqual(job.strategy.matrix.journey,nativeJourneys);
- assert.deepEqual([...source.matchAll(/@Test fun (\w+)\(/g)].map(m=>m[1]).sort(),[...nativeJourneys].sort());
+ const optional=Object.values(optionalNativeJourneys);
+ assert.ok(optional.every(name=>!nativeJourneys.includes(name)));
+ assert.deepEqual([...source.matchAll(/@Test fun (\w+)\(/g)].map(m=>m[1]).sort(),[...nativeJourneys,...optional].sort());
+ for(const name of optional)assert.deepEqual(selectedJourneys(name),[name]);
  assert.equal(new Set(nativeJourneys).size,20);
  assert.ok(Object.values(screenshotMinimums).reduce((a,b)=>a+b,0)>=85);
  assert.throws(()=>selectedJourneys("unknown"));

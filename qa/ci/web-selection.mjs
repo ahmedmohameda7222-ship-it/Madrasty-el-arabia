@@ -175,6 +175,12 @@ const lanes=Object.freeze({
       requiredPngs:['staged','kept'].map(stage=>`qa-artifacts/ui-after/payer-dirty-${adapter}-${stage}.png`),
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'invoice-correction-dirty-exit-'+adapter,lane(engine,[{
+      ...run('ui-invoice-correction-dirty-exit.spec.ts',undefined,{QA_V3_INVOICE_CORRECTION_DIRTY_ADAPTER:adapter},'off'),
+      requiredPngs:['staged','kept'].map(stage=>`qa-artifacts/ui-after/invoice-correction-dirty-${adapter}-${stage}.png`),
+    }],{trace:'off'}),
+  ])),
   'home-authorized-android-pull':lane('chromium',[{
     ...run('ui-home-authorized-pull-android.spec.ts',undefined,{},'off'),
     requiredPngs:['qa-artifacts/ui-after/home-authorized-android-pull-held.png'],
