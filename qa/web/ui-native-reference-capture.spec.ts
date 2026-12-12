@@ -1,6 +1,8 @@
 import {devices,expect,test} from "@playwright/test";
 import {schoolFixtures} from "../fixtures/school";
 import {ensureReferenceSchool} from "../fixtures/native-reference";
+import {setUpCalendar} from "../fixtures/calendar";
+import {fixtureApi} from "../support/api";
 import {localOrigin,performanceProduction} from "../support/target";
 import {writeFile} from "node:fs/promises";
 
@@ -82,8 +84,11 @@ test("capture authenticated parent root and academic states",async({browser},inf
   test.setTimeout(360_000);
   const school=schoolFixtures();
   try{
-    const ids=await school.seed();await ensureReferenceSchool(school);
+    const ids=await school.seed();
+    const {year}=await setUpCalendar(school,await school.bearer("admin","admin"));
     const token=await school.bearer("guardian-ar","guardian");
+    const years=(await fixtureApi(school,`/academics/reports/students/${ids.ahmed}/years`,{token,persona:"guardian"})).payload.data;
+    expect(years.some((option:{id:string})=>option.id===year.id)).toBe(true);
     for(const locale of ["de","ar"] as const)for(const colorScheme of ["light","dark"] as const){
       const context=await browser.newContext({...devices["iPhone 13"],viewport:{width:393,height:852},deviceScaleFactor:1,baseURL:localOrigin,locale:locale==="de"?"de-DE":"ar-EG",colorScheme});
       try{
@@ -92,7 +97,7 @@ test("capture authenticated parent root and academic states",async({browser},inf
           ["start","home",".role-hero[data-persona=guardian]","home"],
           ["settings","more",".reference-preferences","more"],
           ["calendar","calendar",".comms-month-picker","calendar"],
-          ["report","more/reports?child="+ids.ahmed,".reference-report-panel","children"],
+          ["report","more/reports?child="+ids.ahmed+"&returnChild="+ids.ahmed+"&yearId="+year.id,".reference-report-panel","children"],
           ["finance","more/finance-reports?returnChild="+ids.ahmed,"[data-parent-open-invoices]","children"],
           ["inbox","messages",".comms-hub-heading","messages"],
         ]){
@@ -101,6 +106,10 @@ test("capture authenticated parent root and academic states",async({browser},inf
           await page.goto("/"+locale+"/school/"+path,{timeout:30000});
           await expect(page.locator(selector).first()).toBeVisible({timeout:30000});
           if(name==="calendar")await expect(page.locator(".school-month-grid")).toHaveAttribute("data-calendar-ready","true",{timeout:30000});
+          if(name==="report"){
+            await expect(page.locator(".report-year-select")).toHaveValue(year.id);
+            await expect(page).toHaveURL(url=>url.searchParams.get("child")===ids.ahmed&&url.searchParams.get("yearId")===year.id);
+          }
           await expect(page.locator("#school-content [data-async-state=loading]")).toHaveCount(0,{timeout:30000});
           await page.evaluate(()=>document.fonts.ready);
           const nav=page.locator(".school-nav [aria-current=page]");
