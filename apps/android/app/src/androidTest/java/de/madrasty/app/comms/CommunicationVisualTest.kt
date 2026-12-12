@@ -18,10 +18,13 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -118,7 +121,8 @@ class CommunicationVisualTest {
     @Test fun nativeArchivedInboxRowKeepsLocalizedStatusAndExplicitRestore(){
         val locale=mutableStateOf("de")
         val archived=JSONObject().put("id","qa-archived").put("contactName","QA Archived")
-            .put("latestPreview","QA synthetic archived message").put("pinned",true).put("muted",true)
+            .put("latestPreview",("QA synthetic archived Nachricht مرحبا ".repeat(7)).trim().take(140))
+            .put("activityAt","2026-01-02T13:15:00Z").put("pinned",true).put("muted",true)
             .put("archived",true).put("unread",2)
         val active=JSONObject().put("id","qa-active").put("contactName","QA Active").put("archived",false)
         val writes=mutableListOf<Triple<String,String,Boolean>>()
@@ -141,6 +145,22 @@ class CommunicationVisualTest {
             val title=de.madrasty.app.ui.isolate("QA Archived")
             compose.onNode(hasClickAction() and hasText(title,substring=false))
                 .assertIsDisplayed().assertHeightIsAtLeast(80.dp)
+            compose.onNodeWithTag("thread-row-avatar-qa-archived",useUnmergedTree=true)
+                .assertIsDisplayed().assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp)
+            fun layout(tag:String):TextLayoutResult {
+                val results=mutableListOf<TextLayoutResult>()
+                compose.onNodeWithTag(tag,useUnmergedTree=true).assertIsDisplayed()
+                    .performSemanticsAction(SemanticsActions.GetTextLayoutResult){get->assertTrue(get(results))}
+                return results.single()
+            }
+            val preview=layout("thread-row-preview-qa-archived")
+            assertTrue(preview.layoutInput.maxLines==2 && preview.lineCount==2 && preview.isLineEllipsized(1))
+            assertTrue(layout("thread-row-time-qa-archived").layoutInput.style.fontSize==12.sp)
+            compose.onNodeWithText(de.madrasty.app.ui.isolate("QA Active"),useUnmergedTree=true).assertIsDisplayed()
+            val unread=if(labels[0]=="de")"Ungelesene Nachrichten 2" else "رسائل غير مقروءة 2"
+            compose.onNodeWithContentDescription(unread,useUnmergedTree=true).assertIsDisplayed()
+            compose.onAllNodesWithContentDescription(unread.substringBeforeLast(' '),substring=true,useUnmergedTree=true)
+                .assertCountEquals(1)
             val bounds=labels.subList(1,4).map{label->
                 compose.onNodeWithContentDescription(label,useUnmergedTree=true)
                     .assertIsDisplayed().assertWidthIsEqualTo(16.dp).assertHeightIsEqualTo(16.dp)

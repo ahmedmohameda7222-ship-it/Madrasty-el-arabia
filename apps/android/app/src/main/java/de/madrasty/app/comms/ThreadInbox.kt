@@ -230,8 +230,8 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
             }
             ListItem(modifier=Modifier.fillMaxWidth().heightIn(min=80.dp).graphicsLayer{translationX=if(menu&&swipedThread==threadId)towardStart*96.dp.toPx() else drag}.combinedClickable(onClick={open(thread.getString("id"))},onLongClickLabel=actionLabel,onLongClick=if(actions==null)null else {{swipedThread=null;actionThread=threadId}}),
                 headlineContent={Text(threadTitle(thread),maxLines=2,overflow=TextOverflow.Ellipsis)},
-                supportingContent={thread.string("latestPreview")?.let{Text(isolate(it),maxLines=2,overflow=TextOverflow.Ellipsis)}},
-                leadingContent={ThreadAvatar(thread)},
+                supportingContent={thread.string("latestPreview")?.let{Text(isolate(it),modifier=Modifier.testTag("thread-row-preview-$threadId"),maxLines=2,overflow=TextOverflow.Ellipsis)}},
+                leadingContent={Box(Modifier.testTag("thread-row-avatar-$threadId")){ThreadAvatar(thread)}},
                 trailingContent={
                     Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(4.dp)){
                         thread.string("activityAt")?.let{stamp->
@@ -239,7 +239,7 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
                             val date=runCatching{java.time.Instant.parse(stamp).atZone(java.time.ZoneId.systemDefault())}.getOrNull()
                             if(date!=null){
                                 val format=if(date.toLocalDate()==java.time.LocalDate.now())java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT) else java.time.format.DateTimeFormatter.ofPattern("d MMM",locale)
-                                Text(isolate(date.format(format.withLocale(locale))),style=MaterialTheme.typography.labelMedium)
+                                Text(isolate(date.format(format.withLocale(locale))),modifier=Modifier.testTag("thread-row-time-$threadId"),style=MaterialTheme.typography.labelMedium)
                             }
                         }
                         if(thread.optBoolean("pinned")||thread.optBoolean("muted")||thread.optBoolean("archived"))Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
