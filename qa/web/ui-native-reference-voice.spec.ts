@@ -14,11 +14,13 @@ async function signInForVoice(page:Page,school:ReturnType<typeof schoolFixtures>
   await expect(page).toHaveURL(/\/de\/school\/home(?:\?.*)?$/,{timeout:30000});
 }
 
-test("controlled microphone PCM preview pauses, resumes, plays and discards",async({browser},info)=>{
+const explicitUploadDiscard=process.env.QA_NATIVE_V3_UPLOAD_DISCARD==="1";
+test(explicitUploadDiscard?"explicitly discards an active signed voice upload without sending":"controlled microphone PCM preview pauses, resumes, plays and discards",async({browser},info)=>{
   test.setTimeout(180000);
   const httpsDelivery=!!process.env.QA_NATIVE_VOICE_BROWSER;
   const historyGuard=process.env.QA_NATIVE_V3_RECORDING_BACK==="1";
-  const heldUploadGuard=process.env.QA_NATIVE_V3_UPLOAD_BACK==="1";
+  const heldUploadGuard=process.env.QA_NATIVE_V3_UPLOAD_BACK==="1"&&!explicitUploadDiscard;
+  if(explicitUploadDiscard)expect(httpsDelivery).toBe(true);
   const profile=process.env.QA_NATIVE_VOICE_PROFILE||"";
   expect(["","android-web","desktop-web"]).toContain(profile);
   const platform=profile==="android-web"?"android":profile==="desktop-web"?"web":"ios";
@@ -168,6 +170,52 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
       try{await expect(recorder).toHaveAttribute("data-recording-state","recording",{timeout:30000});}catch(problem){console.error("VOICE_START_DIAGNOSTICS",await page.evaluate(()=>({trace:Reflect.get(window,"__qaVoiceTrace"),state:Reflect.get(window,"__qaControlledMic"),alert:document.querySelector(".comms-composer [role=alert]")?.textContent})));throw problem;}
       await expect(composer.locator("textarea")).toHaveCount(0);
       await expect.poll(()=>recorder.locator(".chat-voice-wave span").count()).toBeGreaterThan(0);
+      if(explicitUploadDiscard){
+        const before=chatMessage.array().parse((await fixtureApi(apiSchool,root+"/messages?mediaOnly=true&limit=100",{token,persona:"guardian"})).payload.data);
+        const objectUrl=(value:URL)=>value.origin==="https://127.0.0.1:55425"&&value.pathname.startsWith("/storage/v1/object/upload/sign/");
+        let attempts=0,release=()=>{};
+        const hold=new Promise<void>(resolve=>{release=resolve;});
+        await context.route(objectUrl,async route=>{
+          if(route.request().method()!=="PUT"){await route.continue();return;}
+          attempts++;
+          await hold;
+          // Negative path only: don't let bytes reach Storage, even if an
+          // assertion fails. Actual cancel and message history remain live.
+          await route.abort().catch(()=>undefined);
+        });
+        await page.evaluate(()=>{
+          let aborted=0;
+          const original=XMLHttpRequest.prototype.abort;
+          XMLHttpRequest.prototype.abort=function(){aborted++;return original.call(this);};
+          Object.defineProperty(window,"__qaVoiceUploadAbortCount",{value:()=>aborted});
+        });
+        try{
+          await page.waitForTimeout(1200); // capture a nonzero voice sample
+          await recorder.getByRole("button",{name:"Aufnahme senden",exact:true}).click();
+          await expect.poll(()=>attempts,{timeout:30000}).toBe(1);
+          const discard=composer.getByRole("button",{name:"Anhang aus Entwurf entfernen",exact:true});
+          await expect(discard).toBeEnabled();
+          await page.screenshot({path:info.outputPath("held-upload-discard.png")});
+          const cancelled=page.waitForResponse(response=>{
+            const request=response.request();
+            return new URL(response.url()).pathname.startsWith("/api/v1"+root+"/uploads/")&&request.method()==="POST"&&request.postDataJSON()?.action==="cancel";
+          },{timeout:30000});
+          await discard.click();
+          const response=await cancelled;
+          expect(response.ok()).toBe(true);
+          expect((await response.json()).data.state).toBe("cancelled");
+          await expect.poll(()=>page.evaluate(()=>Reflect.get(window,"__qaVoiceUploadAbortCount")())).toBe(1);
+          await expect(discard).toHaveCount(0);
+          await expect(mic).toBeEnabled();
+          await page.screenshot({path:info.outputPath("upload-discarded.png")});
+          const after=chatMessage.array().parse((await fixtureApi(apiSchool,root+"/messages?mediaOnly=true&limit=100",{token,persona:"guardian"})).payload.data);
+          expect(after.map(row=>row.id).sort()).toEqual(before.map(row=>row.id).sort());
+          expect(attempts).toBe(1);
+          await page.getByRole("link",{name:"Zurück zu den Chats",exact:true}).click();
+          await expect(page).toHaveURL(url=>!url.searchParams.has("thread"));
+        }finally{release();}
+        return;
+      }
       if(historyGuard){
         const opened=page.url();
         // A canceled history traversal does not produce a document load.

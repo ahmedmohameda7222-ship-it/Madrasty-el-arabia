@@ -257,3 +257,21 @@ test('CI 02 preserves all seven legacy sign-in tests and separately pilots held-
     assert.equal(expiry.artifacts,false);
   }
 });
+
+test('trusted voice preserves delivery and tests explicit signed-upload discard separately in all applicable Web profiles',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {parse}=await import('yaml');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8'));
+  const voice=workflow.jobs['trusted-voice'];
+  assert.match(voice.if,/V3_WEB_VOICE_DISCARD_PILOT/);
+  assert.match(workflow.jobs.matrix.if,/V3_WEB_VOICE_DISCARD_PILOT/);
+  assert.match(voice.strategy.matrix.include,/"variant":"discard"/);
+  assert.match(voice.strategy.matrix.include,/"profile":"android-web","variant":"discard"/);
+  assert.match(voice.strategy.matrix.include,/"profile":"desktop-web","variant":"discard"/);
+  assert.match(voice.strategy.matrix.include,/"browser":"webkit","profile":"","variant":"discard"/);
+  const step=voice.steps.find(step=>step.env?.QA_NATIVE_V3_UPLOAD_BACK);
+  assert.match(step.env.QA_NATIVE_V3_UPLOAD_DISCARD,/matrix.variant/);
+  const runner=readFileSync('qa/native/run-authenticated.mjs','utf8');
+  assert.match(runner,/held-upload-discard[.]png/);
+  assert.match(runner,/controlled microphone PCM preview pauses, resumes, plays and discards/);
+});
