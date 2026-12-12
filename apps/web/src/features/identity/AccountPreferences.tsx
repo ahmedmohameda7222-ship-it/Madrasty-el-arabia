@@ -47,6 +47,7 @@ export function AccountPreferences({ locale, initial, session, returnTo }: { loc
   },[locale]);
   const [pending, setPending] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const hasDraft=value.theme!==confirmed.current.theme||value.correspondenceLocale!==confirmed.current.correspondenceLocale;
   const [feedback, setFeedback] = useState<{ failed: boolean; message: string }>();
   const [stale, setStale] = useState(false);
   const command = useSchoolCommand(actor.persona);
@@ -92,7 +93,8 @@ export function AccountPreferences({ locale, initial, session, returnTo }: { loc
     }).finally(()=>setRefreshing(false));
   }
 
-  return <PullToRefresh locale={locale} refreshing={refreshing} onRefresh={refresh}>
+  return <PullToRefresh locale={locale} refreshing={refreshing} onRefresh={refresh}
+    disabled={!interactive||hasDraft||languagePending||(pending&&!refreshing)}>
     <h1>{labels.title}</h1>
     <div className="reference-preferences">
       <section>
