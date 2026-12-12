@@ -233,6 +233,40 @@ class NativeGradeSaveRetryTest {
                     throw problem
                 }
             }
+            fun touchSaveAfterSettledIme(stage:String){
+                var stable=0
+                var previous:Pair<Int,androidx.compose.ui.geometry.Rect>?=null
+                var boundary="prepare"
+                try{
+                    ensureImeHidden(stage,prepareTouch=true)
+                    boundary="scroll"
+                    // Re-align against the expanded viewport after the real IME Back.
+                    exact(save).performScrollTo()
+                    boundary="settle"
+                    compose.waitUntil(5_000){
+                        val node=compose.onAllNodes(save and isEnabled()).fetchSemanticsNodes().singleOrNull()
+                        val bounds=node?.boundsInWindow
+                        val current=if(node!=null&&bounds!=null&&bounds.width>0f&&bounds.height>0f&&
+                            compose.onNode(save).isDisplayed()&&imeWitness().visible==false) node.id to bounds else null
+                        stable=if(current!=null&&current==previous)stable+1 else 0
+                        previous=current
+                        stable>=2
+                    }
+                    boundary="draft"
+                    exactDraft()
+                    boundary="displayed"
+                    val action=exact(save).assertIsDisplayed()
+                    boundary="enabled"
+                    action.assertIsEnabled()
+                    boundary="inject"
+                    action.performTouchInput{click()}
+                }catch(problem:Throwable){
+                    Log.e("MadrastyNativeQA","grade-retry save-touch stage=$stage boundary=$boundary stable=$stable")
+                    runCatching{focusWitness(stage,imeWitness())}
+                    runCatching{capture("blocked-"+stage)}
+                    throw problem
+                }
+            }
             val saved=hasText("Gespeichert",substring=false)
             val rejected=hasText("Daten konnten nicht geladen werden",substring=false)
             val cancel=clickable("Abbrechen")
@@ -246,8 +280,7 @@ class NativeGradeSaveRetryTest {
                 compose.onAllNodes(saved).assertCountEquals(0)
                 compose.runOnIdle{assertEquals(actor,model.session?.actor)}
             }
-            ensureImeHidden("before-first-touch",prepareTouch=true)
-            tap(exact(save))
+            touchSaveAfterSettledIme("before-first-touch")
             focusWitness("immediately-after-first-touch",imeWitness())
             waitMark("held")
             assertFalse(marker("reject").exists())
@@ -273,8 +306,7 @@ class NativeGradeSaveRetryTest {
             exact(rejected).assertIsDisplayed()
             compose.onAllNodes(saved).assertCountEquals(0)
             mark("rejected-frame")
-            ensureImeHidden("before-retry-touch",prepareTouch=true)
-            tap(exact(save))
+            touchSaveAfterSettledIme("before-retry-touch")
             focusWitness("immediately-after-retry-touch",imeWitness())
             waitMark("retry-held")
             pending("retry-held")

@@ -141,6 +141,7 @@ export function androidMatrix(kind){
   if(kind==='individual-grade')return {include:individualGrade};
   const individualGradeSaveRetry=[320,390].map(width=>({width,journey:optionalNativeJourneys.gradeSaveRetry}));
   if(kind==='individual-grade-save-retry')return {include:individualGradeSaveRetry};
+  if(kind==='native-grade-retry-settled-390')return {include:individualGradeSaveRetry.filter(row=>row.width===390)};
   const financeSummaryRecovery=[320,390].flatMap(width=>
     [optionalNativeJourneys.financeSummaryCold,optionalNativeJourneys.financeSummaryStale].map(journey=>({width,journey})));
   if(kind==='finance-summary-recovery')return {include:financeSummaryRecovery};

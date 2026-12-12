@@ -107,6 +107,9 @@ const lanes=Object.freeze({
       requiredPngs:['held','rejected','confirmed'].map(stage=>`qa-artifacts/ui-after/homework-create-held-retry-${adapter}-${stage}.png`),
     }],{trace:'off'}),
   ])),
+  'calendar-desktop-press-feedback':lane('chromium',[
+    run('ui-calendar-desktop-press-feedback.spec.ts',undefined,{},'off'),
+  ],{trace:'off'}),
   'comms-ordinary-scroll-wi':lane('webkit',[{
     ...run('ui-comms-ordinary-scroll-wi.spec.ts',undefined,{},'off'),
     requiredPngs:['inbox','conversation'].map(owner=>`qa-artifacts/ui-after/comms-ordinary-scroll-wi-${owner}-menu.png`),
