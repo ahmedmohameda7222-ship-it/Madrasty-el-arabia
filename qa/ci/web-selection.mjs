@@ -44,6 +44,12 @@ const lanes=Object.freeze({
       requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/invoice-history-disclosure-${adapter}-${locale}.png`),
     }],{trace:'off'})],
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'finance-chart-d14-'+adapter,lane(engine,[{
+      ...run('ui-finance-overview-chart-d14.spec.ts',undefined,{QA_V3_FINANCE_CHART_D14_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['current','changed-period','reduced'].map(stage=>`qa-artifacts/ui-after/finance-overview-chart-d14-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'}),
+  ])),
   'comms-ordinary-scroll-wi':lane('webkit',[{
     ...run('ui-comms-ordinary-scroll-wi.spec.ts',undefined,{},'off'),
     requiredPngs:['inbox','conversation'].map(owner=>`qa-artifacts/ui-after/comms-ordinary-scroll-wi-${owner}-menu.png`),

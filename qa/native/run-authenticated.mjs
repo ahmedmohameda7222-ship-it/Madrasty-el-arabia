@@ -1002,7 +1002,7 @@ try{
           }
         }catch{/* preserve original test failure, no raw device data */}
         mkdirSync("qa-artifacts/native-account",{recursive:true});
-        for(const phase of ["diagnostic-before","diagnostic-pressed","before","pressed","released"]){
+        for(const phase of ["diagnostic-before","diagnostic-window-blocker","diagnostic-pressed","before","pressed","released"]){
           const png="guardian-de-material-nav-ripple-"+phase+".png";
           try{command("adb",["pull","/sdcard/Download/madrasty-account-qa/"+png,"qa-artifacts/native-account/"+png]);}catch{/* optional diagnostic */}
         }

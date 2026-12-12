@@ -1,4 +1,13 @@
 {
+  "finance-chart-d14-ios": [
+    "18ea6c39ce9cfda528af69595b3a4b51a0490368bed058fcc5f66970a38971bf"
+  ],
+  "finance-chart-d14-android": [
+    "e8ec66e68aeafac2543a5bc98c907d535671c5200746342d2bd53070c5f518c2"
+  ],
+  "finance-chart-d14-web": [
+    "e8ec66e68aeafac2543a5bc98c907d535671c5200746342d2bd53070c5f518c2"
+  ],
   "homework-disclosure-ios": [
     "639502753104c22cbf06b93fec0219aa9d324f226735e3fe4b94ddd3b2d93c67"
   ],

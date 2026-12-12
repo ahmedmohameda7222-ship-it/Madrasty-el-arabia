@@ -9,7 +9,7 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.view.InputDevice
 import android.view.MotionEvent
-import android.view.inspector.WindowInspector
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.test.core.app.ActivityScenario
@@ -121,16 +121,55 @@ class NativeGuardianNavigationRippleTest {
         val downs=ConcurrentLinkedQueue<DeliveredSample>()
         val ups=ConcurrentLinkedQueue<DeliveredSample>()
         val coordinates=AtomicReference<LayoutCoordinates?>(null)
-        fun windowOffset():Pair<Int,Int>{
-            val position=IntArray(2)
-            val local=IntArray(2)
+        val activityDecor=AtomicReference<View?>(null)
+        fun focusedActivityOrigin():Pair<Int,Int>?{
+            var result:Pair<Int,Int>?=null
             instrumentation.runOnMainSync{
-                val focused=WindowInspector.getGlobalWindowViews().filter{it.hasWindowFocus()&&it.isShown}
-                stage("window-origin","focusedWindows" to focused.size)
-                focused.single().getLocationOnScreen(position)
-                focused.single().getLocationInWindow(local)
+                val decor=activityDecor.get()
+                if(decor!=null&&decor.isAttachedToWindow&&decor.isShown&&decor.hasWindowFocus()&&
+                    decor.windowToken!=null&&coordinates.get()?.isAttached==true){
+                    val screen=IntArray(2)
+                    val local=IntArray(2)
+                    decor.getLocationOnScreen(screen)
+                    decor.getLocationInWindow(local)
+                    result=(screen[0]-local[0]) to (screen[1]-local[1])
+                }
             }
-            return position[0]-local[0] to position[1]-local[1]
+            return result
+        }
+        fun activeWindowCategory():Int{
+            val owner=runCatching{instrumentation.uiAutomation.rootInActiveWindow?.packageName?.toString()}.getOrNull()
+            return when(owner){
+                null -> 0
+                context.packageName -> 1
+                "com.android.permissioncontroller","com.google.android.permissioncontroller" -> 2
+                "com.android.systemui" -> 3
+                "com.android.launcher3","com.google.android.apps.nexuslauncher" -> 4
+                "android" -> 5
+                else -> 6 // Never emit an unexpected package name or a tree.
+            }
+        }
+        fun awaitFocusedActivityOrigin():Pair<Int,Int>{
+            var origin:Pair<Int,Int>?=null
+            try{
+                awaitWall(15_000){focusedActivityOrigin().also{origin=it}!=null}
+                return requireNotNull(origin)
+            }catch(problem:Throwable){
+                stage("window-origin","focusedWindows" to 0,"activeOwnerCategory" to activeWindowCategory())
+                runCatching{
+                    val image=frame()
+                    try{
+                        captureLowerDiagnostic(image)
+                        // A bounded center frame can distinguish a modal from
+                        // the navigation-only dim crop without exporting a tree.
+                        val top=(image.height*.27f).roundToInt()
+                        val bottom=(image.height*.70f).roundToInt()
+                        val center=Bitmap.createBitmap(image,0,top,image.width,bottom-top)
+                        try{save(center,"diagnostic-window-blocker")}finally{center.recycle()}
+                    }finally{image.recycle()}
+                }
+                throw problem
+            }
         }
         fun pixels(image:Bitmap,area:Rect,origin:Pair<Int,Int>):IntArray{
             val x=(area.left+origin.first).roundToInt()
@@ -179,7 +218,9 @@ class NativeGuardianNavigationRippleTest {
             // the device frame clock when the test only sleeps and captures.
             val scenario=ActivityScenario.launch(ComponentActivity::class.java)
             activity=scenario
-            scenario.onActivity{host->host.setContent{
+            scenario.onActivity{host->
+                activityDecor.set(host.window.decorView)
+                host.setContent{
                 InterfaceLanguageProvider("de",{}){
                     SchoolTheme(darkMode=false){
                         Surface {
@@ -230,13 +271,14 @@ class NativeGuardianNavigationRippleTest {
                 }
                 throw problem
             }
+            stage("window-origin")
+            val origin=awaitFocusedActivityOrigin()
             stage("settled-before")
             val initial=frame()
             before=initial
             // Preserve a bounded, already-authenticated lower viewport even
             // if window coordinates or the raster baseline assertion fail.
             captureLowerDiagnostic(initial)
-            val origin=windowOffset()
             val startArea=requireNotNull(liveTab(SchoolTab.Home,true))
             val neighbourArea=requireNotNull(liveTab(SchoolTab.Messages,false))
             assertEquals(1,items.values.count{it.selected})
@@ -263,6 +305,7 @@ class NativeGuardianNavigationRippleTest {
             val intended=Offset(x-origin.first,y-origin.second)
             assertTrue("Raster hit must remain within the actual selected Start tab",startArea.contains(intended))
             assertEquals(0xdeeee9,initial.getPixel(x.toInt(),y.toInt()) and 0xffffff)
+            assertEquals("Android input ownership and origin changed before actual touch",origin,awaitFocusedActivityOrigin())
             downs.clear();ups.clear()
             stage("trusted-down","pressX" to x.roundToInt(),"pressY" to y.roundToInt())
             val downTime=SystemClock.uptimeMillis()
