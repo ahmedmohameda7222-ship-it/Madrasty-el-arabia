@@ -4,6 +4,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {checkCandidateEvidence,verifyJobResults} from './final-evidence.mjs';
 import {closeCurrentScope} from './evidence-scope-closure.mjs';
 import {closeCurrentFinance} from './evidence-finance-closure.mjs';
+import {closeCurrentBackFallback} from './evidence-android-back-fallback.mjs';
 
 const read=(path)=>JSON.parse(readFileSync(path,'utf8'));
 const head=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
@@ -33,8 +34,9 @@ const webScope=process.env.QA_FINAL_SCOPE_WEB_FILE,nativeScope=process.env.QA_FI
 if(webScope||nativeScope){
   assert.equal(process.argv[2],'require','historical report mode cannot import live closure');
   assert.ok(webScope&&nativeScope,'both current scope proof artifacts are required');
-  const current=closeCurrentScope({candidate,runId:Number(process.env.GITHUB_RUN_ID),web:read(webScope),native:read(nativeScope)});
-  addCurrent(current);
+  const native=read(nativeScope),runId=Number(process.env.GITHUB_RUN_ID);
+  addCurrent(closeCurrentScope({candidate,runId,web:read(webScope),native}));
+  if(native.fallbackBack)addCurrent(closeCurrentBackFallback({candidate,runId,fallback:native.fallbackBack}));
 }
 const finance=process.env.QA_FINAL_FINANCE_FILE;
 if(finance){
