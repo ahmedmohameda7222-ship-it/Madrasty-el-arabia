@@ -161,6 +161,13 @@ button:disabled { cursor: default; }
 :is(.public-sign-in,.public-security-action) .brand img { inline-size:56px; block-size:56px; object-fit:contain; }
 .public-sign-in-actions { display:flex; flex-wrap:wrap; gap:12px; }
 .public-sign-in-actions>a { max-inline-size:100%; overflow-wrap:anywhere; white-space:normal; }
+/* Constrain the localized heading and submit label when the public form
+   reflows at high zoom; keep the existing font, button target, and busy slot. */
+.public-sign-in .auth-card > h1,
+.public-sign-in .auth-form > .native-button > span:last-child {
+  min-inline-size:0; overflow-wrap:anywhere; hyphens:auto;
+}
+.public-sign-in .auth-form > .native-button { min-inline-size:0; white-space:normal; }
 
 .school-shell { display: flex; flex-direction: column; block-size: 100vh; block-size: 100dvh; padding-block-start: env(safe-area-inset-top); background:var(--canvas); }
 .school-header, .sheet-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 12px; }

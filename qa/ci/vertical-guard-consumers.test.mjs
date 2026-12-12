@@ -37,3 +37,23 @@ test('the 12 pending-case inherited associations are mapped separately from dire
   assert.deepEqual(actual.map(([id])=>id).sort(),expected);
   assert.ok(actual.every(([,note])=>typeof note==='string'&&note.length>30));
 });
+
+test('all 25 inherited dirty-edit Web callers are mapped to actual owners, never passed by routing alone',()=>{
+  const plan=read('docs/superpowers/plans/native-ui-v3-task-registry.json');
+  const scope=read('docs/execution/v3-vertical-dirty-route-map.json');
+  assert.equal(scope.case,'UI-T04-04');
+  assert.equal(scope.mode,'inherited-web-caller-mapping-only');
+  assert.deepEqual(Object.keys(scope.groups),['runtime-mapped','read-only-in-scope','separate-held-observation','client-owner-mapping-needed']);
+  const expected=plan.consumer_bindings
+    .filter(x=>x.case_ids.includes(scope.case)&&!x.direct_case_ids.includes(scope.case)&&x.file_id.startsWith('WR-'));
+  const actual=Object.values(scope.groups).flatMap(Object.entries);
+  assert.equal(actual.length,25);
+  assert.deepEqual(actual.map(([id])=>id).sort(),expected.map(x=>x.file_id).sort());
+  for(const [id,note] of actual){
+    const row=expected.find(x=>x.file_id===id);
+    const source=readFileSync(row.path,'utf8');
+    assert.match(source,new RegExp('import[^\n]*\\b'+note.component+'\\b'));
+    assert.doesNotMatch(source,/^\s*["']use client["']/);
+    assert.ok(note.note.trim().length>30);
+  }
+});

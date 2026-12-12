@@ -327,5 +327,11 @@
   ],
   "grade-dirty-history-web": [
     "3d5dbe2a701c975ff614fe74cb39fc1c4bbfd7451e2ae164cbfec9b57ada8298"
+  ],
+  "public-sign-in-zoom-chromium": [
+    "c4b764c6736046a9c492ea6b621c5c5f9e470ed06480bd35192be2563f273f97"
+  ],
+  "public-sign-in-zoom-webkit": [
+    "d652f91e328cdcaab121676baa7c0acbad8abcdbc28c01f370daca7dc4922087"
   ]
 }

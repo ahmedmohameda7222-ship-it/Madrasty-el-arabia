@@ -159,6 +159,12 @@ const lanes=Object.freeze({
     run('ui-finance-populated.spec.ts','UI-T04-05 pending payment rejects same-document Back'),
     run('ui-native-reference-voice.spec.ts','controlled microphone PCM preview pauses, resumes, plays and discards',{QA_NATIVE_V3_RECORDING_BACK:'1'},'retain-on-failure')],{trace:'off'}),
   'core-webkit':lane('webkit',publicRules,{trace:'off'}),
+  ...Object.fromEntries(['chromium','webkit'].map(engine=>[
+    'public-sign-in-zoom-'+engine,lane(engine,[{
+      ...run('ui-public-sign-in-zoom.spec.ts',undefined,{QA_V3_PUBLIC_SIGN_IN_ZOOM_EVIDENCE:'1'},'off',1),
+      requiredPngs:['de','ar'].flatMap(locale=>[1,2].map(scale=>`qa-artifacts/ui-after/sign-in-${engine}-${locale}-zoom-${scale}.png`)),
+    }],{trace:'off'}),
+  ])),
   'payment-back-webkit':lane('webkit',[{
     ...run('ui-finance-populated.spec.ts','UI-T04-05 pending payment guards the explicit Back fallback in WebKit'),
     requiredPngs:['pending','confirmed'].map(state=>`qa-artifacts/ui-after/payment-back-webkit-${state}.png`),
