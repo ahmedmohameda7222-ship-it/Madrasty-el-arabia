@@ -1,4 +1,4 @@
-import {randomUUID} from "node:crypto";
+import {createHash,randomUUID} from "node:crypto";
 import {mkdir,writeFile} from "node:fs/promises";
 import {expect,test} from "@playwright/test";
 import {schoolFixtures} from "../fixtures/school";
@@ -111,11 +111,61 @@ test("UI-T06-06 signed Web Import edits saved mapping and resumes its exact revi
     expect(writes).toEqual(["POST "+api,"PUT "+api+"/"+job+"/mapping","PUT "+api+"/"+job+"/mapping"]);
     await mkdir("qa-artifacts/ui-after",{recursive:true});
     await mkdir("qa-artifacts/ui-manifests",{recursive:true});
-    await map.screenshot({
-      path:"qa-artifacts/ui-after/family-import-mapping-edit-"+adapter+".png",animations:"disabled"});
+
+    const prefix="qa-artifacts/ui-after/family-import-mapping-edit-"+adapter;
+    const screenshots:{path:string;sha256:string}[]=[];
+    const capture=async(tag:string,locator:typeof map)=>{
+      const png=await locator.screenshot({animations:"disabled",timeout:8000});
+      const path=prefix+tag+".png";
+      await writeFile(path,png);
+      screenshots.push({path,sha256:createHash("sha256").update(png).digest("hex")});
+    };
+    await capture("",map);
+    const finalReview=await bringReview("9");
+    expect(finalReview.revision).toBe(revised.data.revision);
+    await expect(workspace.getByText("QA Revised Parent",{exact:true})).toBeVisible();
+    await expect(workspace.getByText("QA Original Parent",{exact:true})).toHaveCount(0);
+    await expect(confirmation).not.toBeChecked();
+    const commit=workspace.getByRole("button",{name:"Zeilen übernehmen",exact:true});
+    await expect(commit).toBeDisabled();
+    await expect(page).toHaveURL(jobUrl);
+    const beforeCommit=["POST "+api,...Array.from({length:3},()=>"PUT "+api+"/"+job+"/mapping")];
+    expect(writes).toEqual(beforeCommit);
+    await fixtureApi(school,base+"/"+job+"/receipt",{...auth,status:409});
+    await capture("-review",workspace.locator("section").filter({has:workspace.getByRole("heading",{name:"Zeilen prüfen",exact:true})}));
+    await confirmation.check();
+    await expect(commit).toBeEnabled();
+    const committing=responseFor("POST",api+"/"+job+"/commit");
+    await commit.click();
+    const committed=await committing;
+    expect(committed.status()).toBe(200);
+    expect(committed.request().postDataJSON()).toEqual({reviewedRevision:finalReview.data.revision});
+    expect(committed.request().headers()["idempotency-key"]).toBeTruthy();
+    const receipt=(await committed.json()).data;
+    expect(receipt).toMatchObject({id:job,rowsCommitted:1,linksCreated:1,eligibleGuardians:1});
+    expect(receipt.revision).toBe(finalReview.data.revision+1);
+    const checkReceipt=async()=>{
+      await step(4,"Importergebnis");
+      await expect(page).toHaveURL(jobUrl);
+      await expect(workspace.locator(".family-import-receipt dd")).toHaveText(["1","1","1"]);
+    };
+    await checkReceipt();
+    const committedStatus=await fixtureApi(school,base+"/"+job,auth);
+    expect(committedStatus.payload.data).toMatchObject({id:job,state:"committed"});
+    const readback=await fixtureApi(school,base+"/"+job+"/receipt",auth);
+    expect(readback.payload.data).toEqual(receipt);
+    const reloading=responseFor("GET",api+"/"+job+"/receipt");
+    await page.reload({waitUntil:"domcontentloaded"});
+    expect((await reloading).status()).toBe(200);
+    await checkReceipt();
+    await capture("-receipt",workspace.locator(".family-import-receipt"));
+    expect(writes).toEqual([...beforeCommit,"POST "+api+"/"+job+"/commit"]);
     await writeFile("qa-artifacts/ui-manifests/family-import-mapping-edit-"+adapter+".json",JSON.stringify({
       caseId:"UI-T06-06",owner:"WF-068",adapter,fixture:"signed-isolated-revised-guardian-mapping",
-      stages:[2,3,2,3,3,2],total:4,priorColumn:6,revisedColumn:9,uploads:1,mappingWrites:2,commitWrites:0,revisionAdvanced:true,restoredReview:true,
+      stages:[2,3,2,3,3,2,3,4,4],total:4,priorColumn:6,revisedColumn:9,uploads:1,mappingWrites:3,
+      preConfirmCommitWrites:0,commitWrites:1,commitStatus:200,revisionAdvanced:true,restoredReview:true,
+      exactReviewedRevision:true,receiptCounts:[1,1,1],signedReceiptReadback:true,reloadedReceipt:true,
+      otherObservedSchoolWrites:0,screenshots,
     }));
   }finally{await school.close();}
 });

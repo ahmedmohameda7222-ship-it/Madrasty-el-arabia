@@ -1,7 +1,7 @@
 import {createHash,randomUUID} from "node:crypto";
 import {writeFile} from "node:fs/promises";
 import {expect,test} from "@playwright/test";
-import {chatMessage,threadReaderState} from "../../packages/contracts/src/comms/messages";
+import {chatMessage,deliveryAckInput,deliveryAckReceipt,threadReaderState} from "../../packages/contracts/src/comms/messages";
 import {mediaUploadGrant,mediaUploadState} from "../../packages/contracts/src/comms/chatMedia";
 import {setUpCalendar} from "../fixtures/calendar";
 import {schoolFixtures} from "../fixtures/school";
@@ -77,7 +77,14 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
       body:{clientMessageId:key,body:title,attachmentIds:[grant.uploadId]}})).payload.data);
     expect(sent.attachments).toHaveLength(1);
     expect(sent.attachments[0]).toMatchObject({id:grant.uploadId,kind:"voice",contentType:"audio/wav",durationMs:seconds*1000,bytes:raw.length});
-    const read=async()=>chatMessage.array().parse((await fixtureApi(school,thread+"/messages?limit=30&timeline=true",recipient)).payload.data);
+    const read=async(actor:typeof recipient|typeof sender=recipient)=>chatMessage.array().parse(
+      (await fixtureApi(school,thread+"/messages?limit=30&timeline=true",actor)).payload.data);
+    // Record the legitimate delivery acknowledgement through the real provider
+    // once before measuring playback. The app can repeat this idempotently for a
+    // freshly mounted incoming Timeline; it is not a content/media mutation.
+    const ack=deliveryAckReceipt.parse((await fixtureApi(school,thread+"/delivery-acks",{...recipient,method:"POST",
+      body:{messageIds:[sent.id]}})).payload.data);
+    expect(ack.accepted).toBe(1);
     // Seed existing authorized read-through once so playing need not emit a
     // chat-receipt PATCH; this is never accomplished by mocking a response.
     const reader=threadReaderState.parse((await fixtureApi(school,thread+"/state",{...recipient,method:"PATCH",
@@ -86,6 +93,10 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
     const baseline=await read();
     expect(baseline).toHaveLength(1);
     expect(baseline[0]).toMatchObject({id:sent.id,own:false,attachments:sent.attachments});
+    const senderBaseline=await read(sender);
+    expect(senderBaseline).toHaveLength(1);
+    expect(senderBaseline[0]).toMatchObject({id:sent.id,counterpartDelivered:true,counterpartRead:true});
+    const ackPath="/api/v1"+thread+"/delivery-acks";
     const mediaPath="/api/v1"+thread+"/media/"+grant.uploadId;
     const independent=await fetch(localOrigin+mediaPath,{headers:{authorization:"Bearer "+recipient.token,"x-school-persona":"teacher"},
       redirect:"error",signal:AbortSignal.timeout(12_000)});
@@ -98,21 +109,43 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
     const observations=[];
     for(const locale of ["de","ar"] as const){
       const ctx=await browser.newContext({...browserOptionsFor(adapter),baseURL:localOrigin,serviceWorkers:"block"});
-      let writes=0,successfulMediaReads=0;
+      let writes=0,successfulMediaReads=0,allowedAckRequests=0,successfulAcks=0,ackFailures=0;
+      const unexpectedWrites:string[]=[];
       try{
         await ctx.addCookies([{name:"madrasty-session",value:recipient.token,url:localOrigin,httpOnly:true,sameSite:"Lax"},
-          {name:"madrasty-ui-locale",value:locale,url:localOrigin}]);
+          {name:"madrasty-ui-locale",value:locale,url:localOrigin},
+          {name:"madrasty-csrf",value:randomUUID().replaceAll("-","").repeat(2),url:localOrigin,sameSite:"Lax"}]);
         await ctx.route(()=>true,async route=>{
           const request=route.request(),u=new URL(request.url());
           if(!["GET","HEAD","OPTIONS"].includes(request.method())&&
             ((u.origin===localOrigin&&u.pathname.startsWith("/api/v1/"))||u.pathname.startsWith("/storage/v1/"))){
+            let ackBody:unknown;
+            if(u.origin===localOrigin&&u.pathname===ackPath&&request.method()==="POST"){
+              try{ackBody=request.postDataJSON();}catch{/* Fail closed below. */}
+            }
+            const parsed=deliveryAckInput.safeParse(ackBody);
+            if(parsed.success&&parsed.data.messageIds.length===1&&parsed.data.messageIds[0]===sent.id&&
+              request.headers()["x-school-persona"]==="teacher"&&allowedAckRequests===0){
+              allowedAckRequests++;
+              await route.continue();
+              return;
+            }
+            const family=u.pathname===ackPath?"delivery-ack":u.pathname==="/api/v1/auth/session"?"session":
+              u.pathname===("/api/v1"+thread+"/state")?"thread-state":u.pathname.startsWith("/storage/v1/")?"storage":"other-api";
+            unexpectedWrites.push(request.method()+":"+family);
             writes++;await route.abort("failed");return;
           }
           await route.continue();
         });
         const page=await ctx.newPage();
-        page.on("response",response=>{
+        page.on("response",async response=>{
           const u=new URL(response.url());
+          if(u.origin===localOrigin&&u.pathname===ackPath&&response.request().method()==="POST"){
+            try{
+              const receipt=deliveryAckReceipt.parse((await response.json()).data);
+              if(response.status()===200&&receipt.accepted===1)successfulAcks++;else ackFailures++;
+            }catch{ackFailures++;}
+          }
           if(u.origin===localOrigin&&u.pathname===mediaPath&&[200,206].includes(response.status())&&response.request().method()==="GET")successfulMediaReads++;
         });
         await page.goto("/"+locale+"/school/messages?thread="+id,{waitUntil:"domcontentloaded"});
@@ -130,8 +163,22 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
         const audio=player.locator("audio");
         await expect(audio).toHaveCount(1);
         expect(await audio.evaluate((el,expectedPath)=>new URL((el as HTMLAudioElement).src).pathname===expectedPath,mediaPath)).toBe(true);
+        const readEvents=async()=>await page.evaluate(()=>
+          Reflect.get(window,"__qaSignedVoiceSeekEvents") as {inputs:number;trusted:number;last:number|null;seeking:number;seeked:number});
+        await player.evaluate(panel=>{
+          const input=panel.querySelector<HTMLInputElement>("input[type=range]")!;
+          const audio=panel.querySelector("audio")!;
+          const events={inputs:0,trusted:0,last:null as number|null,seeking:0,seeked:0};
+          input.addEventListener("input",event=>{
+            events.inputs++;
+            if(event.isTrusted){events.trusted++;events.last=input.valueAsNumber;}
+          });
+          audio.addEventListener("seeking",()=>{events.seeking++;});
+          audio.addEventListener("seeked",()=>{events.seeked++;});
+          Reflect.set(window,"__qaSignedVoiceSeekEvents",events);
+        });
         type Sample={t:number;actual:number;duration:number;position:number;max:number;said:string;label:string;
-          paused:boolean;seeking:boolean;bars:number;lit:number;muted:number;low:number;high:number;playedStyle:boolean};
+          paused:boolean;seeking:boolean;seekableEnd:number;bars:number;lit:number;muted:number;low:number;high:number;playedStyle:boolean};
         const sample=():Promise<Sample>=>player.evaluate(panel=>{
           const a=panel.querySelector("audio")!,r=panel.querySelector<HTMLInputElement>("input[type=range]")!;
           const bars=Array.from(panel.querySelectorAll<HTMLElement>(".chat-voice-wave span"));
@@ -139,7 +186,7 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
           const muted=bars.filter(bar=>bar.dataset.played==="false");
           return {t:performance.now(),actual:a.currentTime,duration:a.duration,position:r.valueAsNumber,max:Number(r.max),
             said:r.getAttribute("aria-valuetext")??"",label:panel.querySelector(".chat-voice-time")?.textContent??"",
-            paused:a.paused,seeking:a.seeking,bars:bars.length,lit:lit.length,muted:muted.length,
+            paused:a.paused,seeking:a.seeking,seekableEnd:a.seekable.length?a.seekable.end(a.seekable.length-1):0,bars:bars.length,lit:lit.length,muted:muted.length,
             low:bars.slice(4,16).reduce((sum,bar)=>sum+bar.getBoundingClientRect().height,0)/12,
             high:bars.slice(24,36).reduce((sum,bar)=>sum+bar.getBoundingClientRect().height,0)/12,
             playedStyle:!!lit[0]&&!!muted[0]&&getComputedStyle(lit[0]).opacity==="1"&&
@@ -152,20 +199,31 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
             s.said===time&&s.label===time&&s.bars===40&&Math.abs(s.lit-expected)<=1&&s.lit+s.muted===40&&
             s.high>s.low*3&&s.playedStyle;
         }
-        const readPhase=async(predicate:(s:Sample)=>boolean)=>{
+        const readPhase=async(phase:string,predicate:(s:Sample)=>boolean)=>{
           let result:Sample|undefined;
-          await expect.poll(async()=>{result=await sample();return agrees(result)&&predicate(result);},
-            {timeout:8_000,intervals:[50,100,150]}).toBe(true);
+          try{
+            await expect.poll(async()=>{result=await sample();return agrees(result)&&predicate(result);},
+              {timeout:8_000,intervals:[50,100,150]}).toBe(true);
+          }catch(error){
+            console.error("Signed voice phase "+locale+"/"+phase+": "+JSON.stringify({
+              state:result,events:await readEvents(),unexpectedWrites:unexpectedWrites.slice(0,5),allowedAckRequests,successfulAcks,ackFailures,
+            }));
+            throw error;
+          }
           return result!;
         };
+        // A final native timeupdate can arrive shortly after pause. Establish
+        // exact cursor/time/bin convergence before measuring a frozen period.
+        const fullyPaused=(s:Sample)=>s.paused&&!s.seeking&&Math.abs(s.actual-s.position)<.035&&
+          s.lit===Math.ceil(s.bars*s.actual/seconds);
         const activate=async(control:typeof play)=>adapter==="web"?await control.click():await control.tap();
         await activate(play);
-        const running=await readPhase(s=>!s.paused&&s.actual>=.7&&s.actual<2.8);
+        const running=await readPhase("playing",s=>!s.paused&&s.actual>=.7&&s.actual<2.8);
         await activate(pause);
-        const paused=await readPhase(s=>s.paused&&!s.seeking&&s.actual>=running.actual-.05&&s.actual<3);
+        const paused=await readPhase("settled-pause",s=>fullyPaused(s)&&s.actual>=running.actual-.05&&s.actual<3);
         // A measured wall-time observation, not an app-state synchronization sleep.
         await page.waitForTimeout(300);
-        const still=await readPhase(s=>s.paused&&!s.seeking);
+        const still=await readPhase("stable-pause",fullyPaused);
         expect(still.t-paused.t).toBeGreaterThanOrEqual(250);
         expect(Math.abs(still.actual-paused.actual)).toBeLessThan(.035);
         expect(still.lit).toBe(paused.lit);
@@ -173,27 +231,40 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
           path:info.outputPath("signed-voice-"+adapter+"-"+locale+"-"+stage+".png"),animations:"disabled",
         });
         await shot("paused");
+        await seek.scrollIntoViewIfNeeded();
+        const preSeek=await readEvents();
         const box=await seek.boundingBox();
         expect(box&&box.width>44).toBeTruthy();
         const position={x:box!.width*.66,y:box!.height/2};
         if(adapter==="web")await seek.click({position});else await seek.tap({position});
-        const sought=await readPhase(s=>s.paused&&!s.seeking&&s.actual>=4.5&&s.actual<=6.0);
+        const sought=await readPhase("seeked",s=>fullyPaused(s)&&s.actual>=4.5&&s.actual<=6.0);
+        const seekEvents=await readEvents();
+        expect(seekEvents.trusted).toBeGreaterThan(preSeek.trusted);
+        expect(seekEvents.seeking).toBeGreaterThan(preSeek.seeking);
+        expect(seekEvents.seeked).toBeGreaterThan(preSeek.seeked);
+        expect(Math.abs(seekEvents.last!-sought.actual)).toBeLessThan(.035);
         expect(sought.lit).toBeGreaterThan(still.lit+10);
         await shot("seeked");
         await activate(play);
-        const resumed=await readPhase(s=>!s.paused&&s.actual>sought.actual+.45&&s.lit>sought.lit);
+        const resumed=await readPhase("resumed",s=>!s.paused&&s.actual>sought.actual+.45&&s.lit>sought.lit);
         await activate(pause);
-        const stopped=await readPhase(s=>s.paused&&!s.seeking&&s.actual>=resumed.actual-.05);
+        const stopped=await readPhase("resumed-position",s=>fullyPaused(s)&&s.actual>=resumed.actual-.05);
         await shot("resumed-position");
         expect(successfulMediaReads).toBeGreaterThan(0);
+        await expect.poll(()=>successfulAcks).toBe(1);
+        expect(allowedAckRequests).toBe(1);
+        expect(ackFailures).toBe(0);
+        expect(unexpectedWrites.slice(0,5),"No writes apart from the exact idempotent recipient delivery ACK").toEqual([]);
         expect(writes).toBe(0);
         expect(await read()).toEqual(baseline);
+        expect(await read(sender)).toEqual(senderBaseline);
         const round=(n:number)=>Math.round(n*1000)/1000;
         const trace=[running,paused,still,sought,resumed,stopped].map(s=>({
           tMs:Math.round(s.t-running.t),actual:round(s.actual),position:round(s.position),duration:round(s.duration),
           bars:s.bars,lit:s.lit,paused:s.paused,playedStyle:s.playedStyle,
         }));
-        observations.push({locale,trace,successfulMediaReads,browserWrites:writes});
+        observations.push({locale,trace,successfulMediaReads,browserWrites:writes,
+          idempotentDeliveryAcks:successfulAcks,trustedSeek:true});
       }finally{await ctx.close();}
     }
     await writeFile(info.outputPath("signed-voice-"+adapter+".json"),JSON.stringify({

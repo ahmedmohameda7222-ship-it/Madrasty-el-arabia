@@ -1,6 +1,7 @@
 package de.madrasty.app.qa
 
 import android.app.Application
+import android.content.res.Configuration
 import android.os.Handler
 import android.os.HandlerThread
 import android.view.FrameMetrics
@@ -23,6 +24,7 @@ import de.madrasty.app.identity.WorkspacePage
 import de.madrasty.app.ui.InterfaceLanguageProvider
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.SchoolTheme
+import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -69,8 +71,15 @@ class NativeDenseGradebookTraceTest {
             fun count()=compose.onAllNodes(row).fetchSemanticsNodes().size
             fun waitCount(expected:Int)=compose.waitUntil(35_000){count()==expected}
             waitCount(35)
-            val more=hasClickAction() and hasText(compose.activity.getString(R.string.staff_more))
+            // The product localizes only the composition, not the underlying Activity.
+            val deConfig=Configuration(compose.activity.resources.configuration).apply{
+                setLocale(Locale.forLanguageTag("de"))
+            }
+            val moreLabel=compose.activity.createConfigurationContext(deConfig).getString(R.string.staff_more)
+            val more=hasClickAction() and hasText(moreLabel)
             for(expected in listOf(70,105,140)){
+                val present=compose.onAllNodes(more).fetchSemanticsNodes().size
+                assertEquals("G5_PAGINATION_CONTROL_"+expected,1,present)
                 compose.onNode(more).performScrollTo().performClick()
                 waitCount(expected)
             }

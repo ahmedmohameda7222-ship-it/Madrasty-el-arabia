@@ -132,7 +132,9 @@ export async function runG5InstalledPreflight({build,width,fixturePath,guard}){
     try{xml=verifyNativeInstrumentation(raw,g5Method);}
     catch{
       const sites=[...new Set(raw.match(/NativeDenseGradebookTraceTest[.]kt:[0-9]+/g)??[])].slice(0,8);
-      console.error("Native G5 diagnostic failure: "+trial+"; test lines="+sites.join(","));
+      const stages=[...new Set(raw.match(/\bG5_PAGINATION_CONTROL_(?:70|105|140)\b/g)??[])];
+      console.error("Native G5 diagnostic failure: "+trial+"; test lines="+sites.join(",")+
+        (stages.length?"; stage="+stages.join(","):""));
       throw Error("Exact Native G5 diagnostic instrumentation failed");
     }
     const traffic=guard.finish(trial);
