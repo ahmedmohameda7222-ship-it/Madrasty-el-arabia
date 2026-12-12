@@ -177,7 +177,7 @@ export function WeekRows({locale,week,edit,guardian=false}:{
   }
   const lang=locale==="ar"?"ar-EG":"de-DE";
   return <section className={css.compactWeek} aria-label={text.title}>
-    <div className={css.dayStrip} role="group" aria-label={locale==="ar"?"أيام الأسبوع":"Wochentage"}>
+    <div className={`${css.dayStrip} native-week-strip`} role="group" aria-label={locale==="ar"?"أيام الأسبوع":"Wochentage"}>
       {week.days.map(entry=><button type="button" key={entry.date} aria-label={dayLabel(entry.date,locale)} aria-pressed={day===entry.date}
         onClick={()=>selectDay(entry.date)}>
         <small>{new Intl.DateTimeFormat(lang,{weekday:"short",timeZone:"UTC"}).format(new Date(entry.date+"T12:00:00Z"))}</small>

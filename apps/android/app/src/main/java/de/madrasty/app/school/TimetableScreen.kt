@@ -1,5 +1,9 @@
 package de.madrasty.app.school
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -181,14 +185,19 @@ internal fun WeekRows(week: JSONObject, language: String, edit: ((String,String)
     val lessons = week.getJSONArray("slots").tableRows()
     val formatter = DateTimeFormatter.ofPattern("EEEE, d MMMM",Locale.forLanguageTag(language))
     var picked by remember(week.getString("weekOf")){mutableStateOf<String?>(null)}
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(2.dp)){
-        days.forEach{day->
-            val date=day.getString("date");val local=LocalDate.parse(date)
-            TextButton(onClick={picked=if(picked==date)null else date},modifier=Modifier.weight(1f),contentPadding=androidx.compose.foundation.layout.PaddingValues(0.dp)){
-                Column(horizontalAlignment=Alignment.CenterHorizontally){
-                    Text(local.dayOfWeek.getDisplayName(TextStyle.SHORT,Locale.forLanguageTag(language)),style=MaterialTheme.typography.labelSmall)
-                    Text(local.dayOfMonth.toString(),color=if(picked==date)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                    Text(if(lessons.any{it.getString("date")==date&&it.getBoolean("teaching")})"•" else " ",color=MaterialTheme.colorScheme.primary)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val scroll = maxWidth < 360.dp
+        val stripState = rememberScrollState()
+        Row(if(scroll)Modifier.horizontalScroll(stripState) else Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+            days.forEach{day->
+                val date=day.getString("date");val local=LocalDate.parse(date)
+                val width=if(scroll)Modifier.width(48.dp) else Modifier.weight(1f)
+                TextButton(onClick={picked=if(picked==date)null else date},modifier=width.heightIn(min=56.dp),contentPadding=androidx.compose.foundation.layout.PaddingValues(0.dp)){
+                    Column(horizontalAlignment=Alignment.CenterHorizontally){
+                        Text(local.dayOfWeek.getDisplayName(TextStyle.SHORT,Locale.forLanguageTag(language)),style=MaterialTheme.typography.labelSmall)
+                        Text(local.dayOfMonth.toString(),color=if(picked==date)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                        Text(if(lessons.any{it.getString("date")==date&&it.getBoolean("teaching")})"•" else " ",color=MaterialTheme.colorScheme.primary)
+                    }
                 }
             }
         }

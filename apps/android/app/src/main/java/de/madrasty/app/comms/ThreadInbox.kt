@@ -1,5 +1,15 @@
 package de.madrasty.app.comms
 
+import android.os.SystemClock
+import androidx.compose.foundation.background
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import de.madrasty.app.ui.releaseSchoolDrag
+import de.madrasty.app.ui.schoolInboxReveal
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -175,9 +185,33 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
         items(threads.distinctBy{it.getString("id")},key={it.getString("id")}){thread->
             val threadId=thread.getString("id")
             val menu=actionThread==threadId
-            val swipe=if(actions==null)Modifier else Modifier.pointerInput(thread.getString("id")){var distance=0f;detectHorizontalDragGestures(onDragStart={distance=0f},onDragEnd={if(kotlin.math.abs(distance)>64.dp.toPx())actionThread=threadId},onHorizontalDrag={change,amount->change.consume();distance+=amount})}
+            val towardStart=if(LocalLayoutDirection.current==LayoutDirection.Rtl)1 else -1
+            var drag by remember { mutableFloatStateOf(0f) }
+            val swipe=if(actions==null)Modifier else Modifier.pointerInput(threadId,towardStart){
+                var distance=0f
+                var lastMotion=0L
+                val velocity=VelocityTracker()
+                detectHorizontalDragGestures(
+                    onDragStart={distance=0f;lastMotion=0L;velocity.resetTracking()},
+                    onDragCancel={drag=0f},
+                    onDragEnd={
+                        val speed=if(SystemClock.uptimeMillis()-lastMotion in 0L..80L)velocity.calculateVelocity().x else 0f
+                        if(distance*towardStart>0&&releaseSchoolDrag(distance,48.dp.toPx(),10.dp.toPx(),speed,800.dp.toPx()))actionThread=threadId
+                        drag=0f
+                    },
+                    onHorizontalDrag={change,amount->
+                        change.consume();distance+=amount;lastMotion=change.uptimeMillis
+                        velocity.addPosition(change.uptimeMillis,change.position)
+                        drag=towardStart*schoolInboxReveal(distance*towardStart,96.dp.toPx(),24.dp.toPx())
+                    },
+                )
+            }
             val actionLabel=stringResource(R.string.chat_actions)
-            ListItem(modifier=Modifier.fillMaxWidth().heightIn(min=80.dp).then(swipe).combinedClickable(onClick={open(thread.getString("id"))},onLongClickLabel=actionLabel,onLongClick=if(actions==null)null else {{actionThread=threadId}}),
+            Box(Modifier.fillMaxWidth().clipToBounds().then(swipe)){
+            if(drag!=0f)Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.secondaryContainer),contentAlignment=Alignment.CenterEnd){
+                Box(Modifier.widthIn(min=96.dp),contentAlignment=Alignment.Center){Text("⋯",Modifier.clearAndSetSemantics{},color=MaterialTheme.colorScheme.onSecondaryContainer)}
+            }
+            ListItem(modifier=Modifier.fillMaxWidth().heightIn(min=80.dp).graphicsLayer{translationX=drag}.combinedClickable(onClick={open(thread.getString("id"))},onLongClickLabel=actionLabel,onLongClick=if(actions==null)null else {{actionThread=threadId}}),
                 headlineContent={Text(threadTitle(thread),maxLines=2,overflow=TextOverflow.Ellipsis)},
                 supportingContent={thread.string("latestPreview")?.let{Text(isolate(it),maxLines=2,overflow=TextOverflow.Ellipsis)}},
                 leadingContent={ThreadAvatar(thread)},
@@ -212,6 +246,7 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
                         }
                     }
                 })
+            }
             HorizontalDivider(Modifier.padding(start=68.dp))
         }
     }

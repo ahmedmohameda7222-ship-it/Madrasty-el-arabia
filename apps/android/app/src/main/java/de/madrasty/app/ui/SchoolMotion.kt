@@ -13,3 +13,13 @@ internal enum class SchoolMotion(val milliseconds: Int) {
 
 internal fun <T> SchoolMotion.spec(reducedMotion: Boolean): FiniteAnimationSpec<T> =
     if (reducedMotion) snap() else tween(milliseconds, easing = CubicBezierEasing(.2f, 0f, 0f, 1f))
+
+internal fun releaseSchoolDrag(deltaPx: Float, targetPx: Float, minFlingPx: Float, velocityPx: Float, flingPx: Float): Boolean =
+    kotlin.math.abs(deltaPx) >= targetPx ||
+        (kotlin.math.abs(deltaPx) >= minFlingPx && kotlin.math.abs(velocityPx) >= flingPx &&
+            (deltaPx > 0) == (velocityPx > 0))
+
+internal fun schoolInboxReveal(distancePx: Float, actionWidthPx: Float, extraCapPx: Float): Float {
+    val distance = distancePx.coerceAtLeast(0f)
+    return distance.coerceAtMost(actionWidthPx) + ((distance - actionWidthPx).coerceAtLeast(0f) * .2f).coerceAtMost(extraCapPx)
+}

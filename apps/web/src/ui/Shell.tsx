@@ -171,7 +171,8 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
   const [refreshRevision, setRefreshRevision] = useState(0);
-  const canPullRefresh = pathname === `${root}/home` || pathname === `${root}/more`;
+  const screenMode = useScreenMode();
+  const canPullRefresh = screenMode==="root" && (pathname === `${root}/home` || pathname === `${root}/more`);
   const refreshOffset = usePullToRefresh(main, {
     disabled: !canPullRefresh,
     refreshing,
@@ -191,7 +192,6 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   },[chatViewport]);
   const showMoreBack = pathname.startsWith(`${root}/more/`) ||
     pathname === `/${locale}/directory` || pathname === `/${locale}/account/preferences`;
-  const screenMode = useScreenMode();
   const showTabs = screenMode==="root" || screenMode==="browse";
   // Mirror the visible heading only for supported list roots, never an editor.
   // The actual heading remains accessible and the mirror is never persisted.
@@ -587,7 +587,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
           </>}
         </nav>}
         <span id="chat-nav-unread" className="chat-nav-screenreader">{unreadMessages>0?(locale==="ar"?`${unreadMessages} رسائل غير مقروءة`:`${unreadMessages} ungelesene Nachrichten`):""}</span>
-        <main id="school-content" ref={main} className="school-content" tabIndex={-1} inert={!!changingTo}>
+        <main id="school-content" ref={main} className="school-content" data-pull-refresh={canPullRefresh||undefined} tabIndex={-1} inert={!!changingTo}>
           {canPullRefresh && <PullRefreshIndicator locale={locale} offset={refreshOffset} refreshing={refreshing}/>}
           {switchError && <p role="alert">{locale === "ar" ? "تعذر تغيير الواجهة. حاول مرة أخرى." : "Die Ansicht konnte nicht gewechselt werden. Bitte erneut versuchen."}</p>}
           {showBack && (onProfile||onPreferences||noticeBack||invoiceBack?<div className={compactBack?"shell-context-back":undefined}>{(onProfile||onPreferences||noticeBack)?profileBack:invoiceBack}</div>:<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} className={compactBack ? "shell-context-back" : undefined} />)}

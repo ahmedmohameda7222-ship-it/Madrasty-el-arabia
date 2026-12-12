@@ -1,5 +1,8 @@
 package de.madrasty.app.comms
 
+import android.os.SystemClock
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import de.madrasty.app.ui.releaseSchoolDrag
 import android.net.Uri
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -482,7 +485,20 @@ internal fun ChatMessageItem(
     message.string("body")?.let{body->
         Text(isolate(body),modifier=Modifier.then(if(message.optBoolean("replyable")&&thread.optBoolean("canReply"))Modifier.pointerInput(message.getString("id")){
             var dx=0f
-            detectHorizontalDragGestures(onDragStart={dx=0f},onDragEnd={if(kotlin.math.abs(dx)>=64.dp.toPx())reply(message)},onHorizontalDrag={change,amount->change.consume();dx+=amount})
+            var lastMotion=0L
+            val velocity=VelocityTracker()
+            detectHorizontalDragGestures(
+                onDragStart={dx=0f;lastMotion=0L;velocity.resetTracking()},
+                onDragCancel={dx=0f},
+                onDragEnd={
+                    val speed=if(SystemClock.uptimeMillis()-lastMotion in 0L..80L)velocity.calculateVelocity().x else 0f
+                    if(releaseSchoolDrag(dx,64.dp.toPx(),32.dp.toPx(),speed,800.dp.toPx()))reply(message)
+                },
+                onHorizontalDrag={change,amount->
+                    change.consume();dx+=amount;lastMotion=change.uptimeMillis
+                    velocity.addPosition(change.uptimeMillis,change.position)
+                },
+            )
         }else Modifier).combinedClickable(onClick={},onLongClick={actions=true}))
     }
     if(message.string("broadcastId")!=null)Text(stringResource(R.string.chat_broadcast_marker),style=MaterialTheme.typography.labelSmall)

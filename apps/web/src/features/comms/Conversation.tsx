@@ -1,5 +1,6 @@
 "use client";
 
+import {gestureAxis,recentGestureSamples,releaseHorizontal,type GestureSample} from "../../ui/NativeMotion";
 import {NativeAnchoredMenu,NativeOverlay} from "../../ui/NativeOverlays";
 import { Fragment,useEffect,useRef,useState,type FormEvent,type PointerEvent,type ReactNode } from "react";
 import {
@@ -253,24 +254,49 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
   const [paging,setPaging]=useState(false);
   const [optimistic,setOptimistic]=useState<Record<string,typeof reactionEmoji.options[number]|null>>({});
   const reactionBusy=useRef(new Set<string>());
-  const swipe=useRef<{pointerId:number;x:number;y:number}|null>(null);
+  const swipe=useRef<{pointerId:number;x:number;y:number;axis?:ReturnType<typeof gestureAxis>;samples:GestureSample[];node:HTMLElement}|null>(null);
   const press=useRef<{pointerId:number;x:number;y:number;timer:number}|null>(null);
   const [clipboardNotice,setClipboardNotice]=useState<{id:string;ok:boolean}>();
   function cancelPress(){
     if(press.current){window.clearTimeout(press.current.timer);press.current=null;}
   }
-  useEffect(()=>()=>cancelPress(),[]);
+  function cancelGesture(){
+    swipe.current?.node.removeAttribute("data-reply-drag");
+    swipe.current=null;cancelPress();
+  }
+  useEffect(()=>{
+    window.addEventListener("blur",cancelGesture);
+    return()=>{window.removeEventListener("blur",cancelGesture);cancelGesture();};
+  },[]);
   function beginPress(event:PointerEvent<HTMLParagraphElement>,id:string){
-    if(!event.isPrimary||event.button!==0||(event.pointerType!=="touch"&&event.pointerType!=="pen"))return;
-    cancelPress();
-    swipe.current={pointerId:event.pointerId,x:event.clientX,y:event.clientY};
-    const origin=event.currentTarget;
-    const timer=window.setTimeout(()=>{swipe.current=null;if(origin.isConnected){pauseFollow();setActiveMenu(id);}},500);
+    cancelGesture();
+    if(!event.isPrimary||event.button!==0||(event.pointerType!=="touch"&&event.pointerType!=="pen")||
+      event.clientX<20||event.clientX>innerWidth-20)return;
+    const node=event.currentTarget;
+    swipe.current={pointerId:event.pointerId,x:event.clientX,y:event.clientY,node,samples:[{x:event.clientX,time:event.timeStamp}]};
+    const timer=window.setTimeout(()=>{cancelGesture();if(node.isConnected){pauseFollow();setActiveMenu(id);}},450);
     press.current={pointerId:event.pointerId,x:event.clientX,y:event.clientY,timer};
   }
-  function movePress(event:PointerEvent<HTMLParagraphElement>){
-    const active=press.current;
-    if(active&&active.pointerId===event.pointerId&&Math.hypot(event.clientX-active.x,event.clientY-active.y)>10)cancelPress();
+  function movePress(event:PointerEvent<HTMLParagraphElement>,eligible:boolean){
+    const from=swipe.current;
+    if(!from||from.pointerId!==event.pointerId)return;
+    const dx=event.clientX-from.x,dy=event.clientY-from.y;
+    if(Math.hypot(dx,dy)>=10)cancelPress();
+    from.axis??=gestureAxis(dx,dy);
+    if(from.axis==="vertical"){cancelGesture();return;}
+    if(from.axis!=="horizontal"||!eligible)return;
+    from.samples=recentGestureSamples(from.samples,{x:event.clientX,time:event.timeStamp});
+    from.node.setAttribute("data-reply-drag",dx<0?"left":"right");
+    if(!event.currentTarget.hasPointerCapture(event.pointerId)) {
+      try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* No capture for synthetic events. */ }
+    }
+  }
+  function finishPress(event:PointerEvent<HTMLParagraphElement>,message:ChatMessage){
+    const from=swipe.current;cancelGesture();
+    if(from?.pointerId!==event.pointerId||from.axis!=="horizontal"||!thread.canReply||!message.replyable)return;
+    const dx=event.clientX-from.x;
+    const samples=recentGestureSamples(from.samples,{x:event.clientX,time:event.timeStamp});
+    if(releaseHorizontal(dx,samples,64,32))reply(message);
   }
   async function copyBody(message:ChatMessage){
     if(!message.body)return;
@@ -407,9 +433,14 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
       }}><bdi>{message.reply.authorName??text.school}</bdi>{message.reply.preview&&<> · <bdi>{message.reply.preview}</bdi></>}</button>}
       {message.broadcastTitle&&<strong dir="auto">{message.broadcastTitle}</strong>}
       {message.body&&<p dir="auto" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}
-        onPointerDown={event=>beginPress(event,message.id)} onPointerMove={movePress} onPointerUp={event=>{const origin=swipe.current;swipe.current=null;cancelPress();if(origin?.pointerId===event.pointerId&&thread.canReply&&message.replyable){const dx=event.clientX-origin.x,dy=event.clientY-origin.y;if(Math.abs(dx)>=64&&Math.abs(dx)>Math.abs(dy)*1.5)reply(message);}}} onPointerCancel={()=>{swipe.current=null;cancelPress();}} onPointerLeave={()=>{swipe.current=null;cancelPress();}}
+        className="comms-gesture-message"
+        onPointerDown={event=>beginPress(event,message.id)}
+        onPointerMove={event=>movePress(event,thread.canReply&&message.replyable)}
+        onPointerUp={event=>finishPress(event,message)}
+        onPointerCancel={cancelGesture} onLostPointerCapture={cancelGesture}
+        onPointerLeave={event=>{if(!event.currentTarget.hasPointerCapture(event.pointerId))cancelGesture();}}
         onContextMenu={(event)=>{
-          event.preventDefault();cancelPress();swipe.current=null;
+          event.preventDefault();cancelGesture();
           pauseFollow();setActiveMenu(message.id);
         }}>{message.body}</p>}
       {message.broadcastId&&<small className="comms-broadcast-marker">{locale==="ar"?"رسالة جماعية":"Broadcast"}</small>}

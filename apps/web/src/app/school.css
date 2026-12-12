@@ -977,7 +977,9 @@ html[lang="de"] .route-loading-ar, html[lang="ar"] .route-loading-de { display: 
 
 .comms-inbox-actions { display:flex; align-items:center; gap:8px; }
 .comms-inbox-actions .comms-icon-button { min-inline-size:44px;min-block-size:44px; }
-.pull-refresh-indicator { display:grid;place-items:center;overflow:hidden;background:transparent; }
+.pull-refresh-surface, .school-content[data-pull-refresh] { position:relative; }
+.school-content[data-pull-refresh] {overscroll-behavior-y:contain;}
+.pull-refresh-indicator { position:absolute;z-index:2;inset-block-start:0;inset-inline:0;block-size:28px;display:grid;place-items:center;pointer-events:none;background:transparent; }
 .pull-refresh-indicator > span {
   width:20px;height:20px;border:2px solid var(--rule);border-block-start-color:var(--primary);border-radius:50%;
 }
@@ -1081,3 +1083,17 @@ select.native-scope-select,
 .role-hero-content {min-inline-size:0;overflow-wrap:anywhere;}
 .role-hero .hero-action {background:var(--card);color:var(--ink);}
 .confirmed-number {font-variant-numeric:tabular-nums;}
+
+.comms-swipe-row {position:relative;touch-action:pan-y pinch-zoom;}
+.comms-swipe-row > .comms-row-main {position:relative;}
+.comms-swipe-row[data-dragging] > .comms-row-main {background:var(--card);transition:none;}
+.comms-swipe-preview {display:none;pointer-events:none;position:absolute;inset-block:0;inset-inline-end:0;inline-size:96px;
+  place-items:center;background:var(--selected-container);color:var(--on-selected-container);}
+.comms-swipe-row[data-dragging] > .comms-swipe-preview {display:grid;}
+
+.comms-gesture-message {touch-action:pan-y pinch-zoom;}
+.comms-gesture-message[data-reply-drag=left] {box-shadow:inset -3px 0 var(--primary);}
+.comms-gesture-message[data-reply-drag=right] {box-shadow:inset 3px 0 var(--primary);}
+.school-content .native-week-strip {grid-template-columns:repeat(7,minmax(44px,1fr));gap:4px;overflow-x:auto;scroll-snap-type:x proximity;}
+.school-shell[data-platform="android"] .school-content .native-week-strip {grid-template-columns:repeat(7,minmax(48px,1fr));}
+.native-week-strip > button {scroll-snap-align:start;scroll-margin-inline:4px;}

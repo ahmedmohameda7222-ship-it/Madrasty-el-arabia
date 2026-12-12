@@ -64,3 +64,34 @@ export function playReadyDashboard(root: HTMLElement): () => void {
   reduced.addEventListener("change", stop);
   return () => { reduced.removeEventListener("change", stop); stop(); };
 }
+
+export function gestureAxis(dx: number, dy: number): "horizontal" | "vertical" | undefined {
+  const x = Math.abs(dx), y = Math.abs(dy);
+  if (x >= 10 && x >= 1.5 * y) return "horizontal";
+  if (y >= 10 && y >= 1.5 * x) return "vertical";
+}
+
+export function pullProgress(raw: number) {
+  return Math.min(120, Math.max(0, raw) * .5);
+}
+
+export type GestureSample = { x: number; time: number };
+
+export function recentGestureSamples(previous: GestureSample[], sample: GestureSample) {
+  return [...previous.filter(point => sample.time - point.time <= 80 && point.time < sample.time), sample];
+}
+
+export function releaseHorizontal(delta: number, samples: GestureSample[], target: number, minimumFling: number) {
+  if (Math.abs(delta) >= target) return true;
+  const first = samples[0], last = samples[samples.length - 1];
+  if (!first || !last || first === last || Math.abs(delta) < minimumFling) return false;
+  const elapsed = last.time - first.time;
+  if (elapsed < 8 || elapsed > 80) return false;
+  const velocity = (last.x - first.x) * 1000 / elapsed;
+  return Math.sign(velocity) === Math.sign(delta) && Math.abs(velocity) >= 800;
+}
+
+export function inboxReveal(delta: number, width: number) {
+  const trailing = Math.max(0, delta);
+  return Math.min(width, trailing) + Math.min(24, Math.max(0, trailing - width) * .2);
+}

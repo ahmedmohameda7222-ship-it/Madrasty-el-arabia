@@ -1,10 +1,11 @@
 "use client";
 
+import {gestureAxis,inboxReveal,recentGestureSamples,releaseHorizontal,type GestureSample} from "../../ui/NativeMotion";
 import {NativeAnchoredMenu,NativeOverlay} from "../../ui/NativeOverlays";
 import { NativeAvatar, NativeSearchField } from "@/ui/NativeControls";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useContext,useEffect,useRef,useState,type ReactNode,type TouchEvent } from "react";
+import { useContext,useEffect,useRef,useState,type ReactNode,type PointerEvent } from "react";
 import { ChatThreadCountsContext } from "./useChatUnreadCount";
 import {
   threadDetail,threadSummary,threadReaderState,type Locale,type ThreadSummary,type ThreadContact,
@@ -121,15 +122,58 @@ function ThreadRow({locale,item,current,href,changed,open,setOpen}:{locale:Local
   const text=copy[locale],actor=useAccountScope(),ar=locale==="ar";
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
   const menuOpener=useRef<HTMLButtonElement>(null);
-  const origin=useRef<{x:number;y:number}|null>(null),swiped=useRef(0),hold=useRef<number|undefined>(undefined);
+  const origin=useRef<{id:number;x:number;y:number;axis?:ReturnType<typeof gestureAxis>;samples:GestureSample[]}|null>(null);
+  const surface=useRef<HTMLLIElement>(null),foreground=useRef<HTMLDivElement>(null);
+  const swiped=useRef(0),hold=useRef<number|undefined>(undefined);
+  const actionWidth=96;
   function clearHold(){if(hold.current!==undefined){window.clearTimeout(hold.current);hold.current=undefined;}}
-  useEffect(()=>()=>{if(hold.current!==undefined)window.clearTimeout(hold.current);},[]);
-  function start(event:TouchEvent){clearHold();const point=event.touches[0];origin.current=point&&event.touches.length===1?{x:point.clientX,y:point.clientY}:null;if(origin.current)hold.current=window.setTimeout(()=>{swiped.current=Date.now();setOpen(true);},500);}
-  function move(event:TouchEvent){const p=event.touches[0],o=origin.current;if(!p||!o||Math.abs(p.clientX-o.x)>12||Math.abs(p.clientY-o.y)>12)clearHold();}
-  function end(event:TouchEvent){clearHold();const point=event.changedTouches[0],from=origin.current;origin.current=null;if(!point||!from)return;const x=point.clientX-from.x,y=point.clientY-from.y;if(Math.abs(x)>64&&Math.abs(x)>2*Math.abs(y)){swiped.current=Date.now();setOpen(true);}}
+  function reset(){
+    clearHold();origin.current=null;
+    foreground.current?.style.removeProperty("transform");
+    surface.current?.removeAttribute("data-dragging");
+  }
+  useEffect(()=>{
+    window.addEventListener("blur",reset);
+    return()=>{window.removeEventListener("blur",reset);reset();};
+  },[]);
+  function start(event:PointerEvent<HTMLLIElement>){
+    reset();
+    if(!event.isPrimary||event.button!==0||event.pointerType==="mouse"||open||busy||
+        event.clientX<20||event.clientX>innerWidth-20||
+        (event.target instanceof Element&&event.target.closest("button,input,textarea,select,[contenteditable=true]")))return;
+    const {pointerId:id,clientX:x,clientY:y,timeStamp}=event;
+    origin.current={id,x,y,samples:[{x,time:timeStamp}]};
+    hold.current=window.setTimeout(()=>{if(!origin.current)return;reset();swiped.current=Date.now();setOpen(true);},450);
+  }
+  function move(event:PointerEvent<HTMLLIElement>){
+    const from=origin.current;
+    if(!from||event.pointerId!==from.id)return;
+    const x=event.clientX-from.x,y=event.clientY-from.y;
+    if(Math.hypot(x,y)>=10)clearHold();
+    from.axis??=gestureAxis(x,y);
+    if(from.axis==="vertical"){reset();return;}
+    if(from.axis!=="horizontal")return;
+    from.samples=recentGestureSamples(from.samples,{x:event.clientX,time:event.timeStamp});
+    if(!event.currentTarget.hasPointerCapture(event.pointerId)) {
+      try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Browser did not provide an active pointer. */ }
+    }
+    surface.current?.setAttribute("data-dragging","true");
+    const dx=inboxReveal(ar?x:-x,actionWidth);
+    if(foreground.current)foreground.current.style.transform=`translateX(${ar?dx:-dx}px)`;
+  }
+  function end(event:PointerEvent<HTMLLIElement>){
+    const from=origin.current;
+    reset();
+    if(!from||event.pointerId!==from.id||from.axis!=="horizontal")return;
+    swiped.current=Date.now();
+    const x=event.clientX-from.x;
+    const final=recentGestureSamples(from.samples,{x:event.clientX,time:event.timeStamp});
+    if((ar?x:-x)>0&&releaseHorizontal(x,final,actionWidth/2,10))setOpen(true);
+  }
   async function change(field:"pinned"|"archived"|"muted",next:boolean){if(busy)return;setBusy(true);setError("");try{await requestApi(`/threads/${item.id}/state`,threadReaderState,{method:"PATCH",headers:webHeaders(actor.persona),body:JSON.stringify({[field]:next})});setOpen(false);menuOpener.current?.focus({preventScroll:true});changed();window.dispatchEvent(new Event("madrasty-notices-changed"));}catch(problem){setError(timetableError(locale,problem));if(problem instanceof ApiResponseError&&[401,403,404].includes(problem.status))changed();}finally{setBusy(false);}}
-  return <li className="comms-swipe-row" data-current={current} onTouchStart={start} onTouchMove={move} onTouchEnd={end} onTouchCancel={()=>{clearHold();origin.current=null;}} onContextMenu={event=>{event.preventDefault();clearHold();setOpen(true);}}>
-    <div className="comms-row-main"><Link className="comms-person-row comms-thread-row" href={href} aria-current={current?"page":undefined} onClick={event=>{if(Date.now()-swiped.current<650){event.preventDefault();swiped.current=0;}}}>
+  return <li ref={surface} className="comms-swipe-row" data-current={current} onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={reset} onLostPointerCapture={reset} onContextMenu={event=>{event.preventDefault();reset();setOpen(true);}}>
+    <div className="comms-swipe-preview" aria-hidden="true"><Icon name="more"/></div>
+    <div ref={foreground} className="comms-row-main"><Link className="comms-person-row comms-thread-row" href={href} aria-current={current?"page":undefined} onClick={event=>{if(Date.now()-swiped.current<650){event.preventDefault();swiped.current=0;}}}>
         <NativeAvatar name={title(locale,item)} locale={locale} size={48}/>
         <span className="comms-thread-info"><span className="comms-thread-copy"><strong><bdi>{title(locale,item)}</bdi></strong><small dir="auto">{item.latestPreview??(locale==="ar"?"محادثة":"Unterhaltung")}</small></span>
         <span className="comms-thread-meta">{(item.pinned||item.muted)&&<span className="comms-thread-indicators">{item.pinned&&<span role="img" aria-label={locale==="ar"?"مثبتة":"Angeheftet"}><Icon name="pin"/></span>}{item.muted&&<span role="img" aria-label={locale==="ar"?"مكتومة":"Stumm"}><Icon name="mute"/></span>}</span>}<small>{new Date(item.activityAt).toDateString()===new Date().toDateString()?new Date(item.activityAt).toLocaleTimeString(locale==="ar"?"ar":"de-DE",{hour:"2-digit",minute:"2-digit"}):new Date(item.activityAt).toLocaleDateString(locale==="ar"?"ar":"de-DE",{day:"numeric",month:"short"})}</small>{item.unread>0&&<span className="notice-count" role="img" aria-label={`${text.unread}: ${new Intl.NumberFormat(locale).format(item.unread)}`}>{item.unread>99?"99+":new Intl.NumberFormat(locale).format(item.unread)}</span>}</span></span>
