@@ -1087,7 +1087,8 @@ class AuthenticatedJourneyTest {
         val receiptId=mutableStateOf<String?>(null)
         val paymentExitCount=mutableStateOf(0)
         val paymentVariant=InstrumentationRegistry.getArguments().getString("paymentVariant")
-        val dirtyPayment=paymentVariant=="dirty-payment"
+        val dirtyReview=paymentVariant=="dirty-payment-review"
+        val dirtyPayment=paymentVariant=="dirty-payment"||dirtyReview
         val showInvoice=mutableStateOf(false)
         val guardianNav=SchoolNavigation()
         instrumentation.runOnMainSync{
@@ -1144,10 +1145,22 @@ class AuthenticatedJourneyTest {
             val amount=compose.onNode(hasSetTextAction() and hasText("Erhaltener Betrag",substring=false))
             if(dirtyPayment){
                 assertNull(InstrumentationRegistry.getArguments().getString("pendingExitGate"))
-                amount.performScrollTo().performClick()
-                amount.performTextReplacement("12,34")
-                amount.assertTextContains("12,34").assertIsFocused()
-                awaitFocusedImeHidden()
+                if(dirtyReview){
+                    // Actual advanced path from a clean invoice form. Review
+                    // is real local state, not an already submitted receipt.
+                    click("Mehrere Rechnungen oder Überzahlung")
+                    waitForText("Zuordnungsbetrag")
+                    val allocation=compose.onNode(hasSetTextAction() and hasText("Zuordnungsbetrag",substring=false))
+                    allocation.performScrollTo().performTextReplacement("20.00")
+                    click("Externen Geldeingang bestätigt")
+                    click("Vorschau")
+                    waitForText("Bestätigen")
+                }else{
+                    amount.performScrollTo().performClick()
+                    amount.performTextReplacement("12,34")
+                    amount.assertTextContains("12,34").assertIsFocused()
+                    awaitFocusedImeHidden()
+                }
                 val back=compose.onNode(hasClickAction() and hasText("Zurück",substring=false))
                 fun remainInDraft(){
                     compose.runOnIdle{assertEquals(0,paymentExitCount.value);assertNull(receiptId.value)}
@@ -1157,7 +1170,10 @@ class AuthenticatedJourneyTest {
                 captureProfile("finance-de-light-dirty-payment-exit-probe",fullWindow=true)
                 remainInDraft()
                 compose.onNode(hasClickAction() and hasText("Abbrechen",substring=false)).assertIsDisplayed().performClick()
-                amount.performScrollTo().assertTextContains("12,34")
+                if(dirtyReview){
+                    compose.onNode(hasClickAction() and hasText("Bestätigen",substring=false)).assertIsDisplayed().assertIsEnabled()
+                    compose.onAllNodesWithText("20.00",substring=true).assertCountEquals(1)
+                }else amount.performScrollTo().assertTextContains("12,34")
                 assertEquals(original,read(invoicePath).getLong("balanceMinor"))
                 captureProfile("finance-de-light-dirty-payment-kept",fullWindow=true)
                 instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)

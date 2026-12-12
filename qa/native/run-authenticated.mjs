@@ -39,8 +39,8 @@ const run=(file,args,env=process.env)=>new Promise((resolve,reject)=>{
 });
 const paymentVariant=process.env.QA_NATIVE_PAYMENT_VARIANT??"";
 const paymentJourney=direct&&pendingExitKind(process.env.QA_NATIVE_JOURNEY)==="payment";
-assert.ok(paymentVariant===""||(paymentJourney&&["advanced-payment","dirty-payment"].includes(paymentVariant)),"Unexpected isolated native payment variant");
-const dirtyPayment=paymentVariant==="dirty-payment";
+assert.ok(paymentVariant===""||(paymentJourney&&["advanced-payment","dirty-payment","dirty-payment-review"].includes(paymentVariant)),"Unexpected isolated native payment variant");
+const dirtyPayment=paymentVariant==="dirty-payment"||paymentVariant==="dirty-payment-review";
 const guardedOperation=direct&&!dirtyPayment?pendingExitKind(process.env.QA_NATIVE_JOURNEY):undefined;
 const voiceVariant=process.env.QA_NATIVE_VOICE_VARIANT??"";
 assert.ok(voiceVariant===""||(direct&&guardedOperation==="voice"&&["wide-voice","voice-discard","voice-expiry"].includes(voiceVariant)),"Unexpected isolated native voice variant");
