@@ -26,6 +26,7 @@ export const optionalNativeJourneys=Object.freeze({
   bankDirty:"nativeAdminBankBeneficiaryDraftGuardsBackToFeeSettings",
   directorySearch:"nativeGuardianDirectorySearchClearRetainsFocus",
   staffSearch:"nativeAdminStaffSearchClearResetsCommittedQuery",
+  familyWizardBackEdit:"nativeAdminFamilyWizardBackEditRetainsClassAndReturnsToStudents",
   staffCreationCancel:"nativeAdminStaffCreationCancelPreservesStaff",
   guardianCleanBrowse:"nativeGuardianCleanBrowseFiltersSurviveDifferentTabRoundTrip",
   guardianReportRevocation:"nativeGuardianReportRevocationDiscardsHeldAuthorizedRead",
@@ -41,6 +42,7 @@ export const optionalNativeJourneys=Object.freeze({
   releaseVersionMandatory:"uiT1205NativeMandatoryUpdateGatesActualLocalizedSignIn",
   distinctGuardianSwitch:"uiT0407_nativeDistinctGuardianSwitchDoesNotRestorePreviousPrivateScope",
   guardianBrowseAnchor:"uiT0402GuardianKinderKeepsActualAnchorAndKeyboardFocusAcrossCleanTabs",
+  savedImportResume:"uiT0606NativeSavedImportResumesWithoutWrites",
   guardianPersistentNav:"uiT0803GuardianMaterialNavigationStaysVisibleDuringActualScroll",
   guardianMaterialRipple:"uiT0803GuardianActualMaterialTabPaintsRippleAndReturnsToSelectedBaseline",
   guardianBrowseRevocation:"uiT0402GuardianCannotRestoreRevokedChildAttendanceAcrossTabs",
@@ -52,6 +54,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.directorySearch]: 2,
   [optionalNativeJourneys.staffSearch]: 2,
   [optionalNativeJourneys.staffCreationCancel]: 2,
+  [optionalNativeJourneys.familyWizardBackEdit]: 2,
   [optionalNativeJourneys.guardianCleanBrowse]: 6,
   [optionalNativeJourneys.guardianReportRevocation]: 3,
   [optionalNativeJourneys.canonicalExam]: 2,
@@ -66,6 +69,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.releaseVersionMandatory]: 2,
   [optionalNativeJourneys.distinctGuardianSwitch]: 4,
   [optionalNativeJourneys.guardianBrowseAnchor]: 2,
+  [optionalNativeJourneys.savedImportResume]: 2,
   [optionalNativeJourneys.guardianPersistentNav]: 2,
   [optionalNativeJourneys.guardianMaterialRipple]: 3,
   [optionalNativeJourneys.guardianBrowseRevocation]: 3,
@@ -98,6 +102,7 @@ export function nativeTestClass(name){
     return "de.madrasty.app.qa.NativeReleaseVersionGateTest";
   if(name===optionalNativeJourneys.distinctGuardianSwitch)return "de.madrasty.app.qa.NativeAccountSwitchIsolationTest";
   if(name===optionalNativeJourneys.guardianBrowseAnchor)return "de.madrasty.app.qa.NativeGuardianBrowseAnchorTest";
+  if(name===optionalNativeJourneys.savedImportResume)return "de.madrasty.app.qa.NativeSavedImportResumeTest";
   if(name===optionalNativeJourneys.guardianPersistentNav)return "de.madrasty.app.qa.NativeGuardianPersistentNavigationTest";
   if(name===optionalNativeJourneys.guardianMaterialRipple)return "de.madrasty.app.qa.NativeGuardianNavigationRippleTest";
   if(name===optionalNativeJourneys.guardianBrowseRevocation)return "de.madrasty.app.qa.NativeGuardianBrowseRevocationTest";

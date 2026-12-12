@@ -173,6 +173,110 @@ class AuthenticatedJourneyTest {
         bitmap.recycle()
     }
 
+    @Test fun nativeAdminFamilyWizardBackEditRetainsClassAndReturnsToStudents(){
+        val nav=SchoolNavigation()
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        val suffix=java.util.UUID.randomUUID().toString().take(8)
+        val family="QA Family $suffix"
+        val adult="QA Parent $suffix"
+        val beforeName="QA Child Before $suffix"
+        val afterName="QA Child After $suffix"
+        var phase="setup"
+        fun records(path:String)=runBlocking(Dispatchers.Main.immediate){array(model.schoolRequest(path))}
+            .let{rows->List(rows.length(),rows::getJSONObject)}
+        fun noCreatedFamily()=assertTrue("Synthetic draft reached authoritative family list",
+            records("/school/families?limit=100&query="+android.net.Uri.encode(family)).isEmpty())
+        fun click(m:SemanticsMatcher,scroll:Boolean=true){
+            compose.waitUntil(25_000){compose.onAllNodes(m).fetchSemanticsNodes().size==1}
+            val target=compose.onNode(m)
+            if(scroll)target.performScrollTo()
+            target.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+        }
+        fun action(s:String)=hasText(s,substring=false) and hasClickAction()
+        fun text(s:String)=compose.onNodeWithText(s,substring=false)
+        fun shown(s:String)=text(s).performScrollTo().assertIsDisplayed()
+        fun stage(s:String,n:Int)=shown("$s · $n / 5")
+        fun name()=compose.onNode(hasSetTextAction() and hasText("Name",substring=false)).performScrollTo().assertIsDisplayed()
+        fun next()=click(action("Weiter"))
+        fun previous()=click(hasTestTag("family-wizard-previous") and action("Zurück"))
+        fun choice(label:String,option:String){
+            click(action(label))
+            click(action(option) and hasAnyAncestor(isPopup()),scroll=false)
+        }
+        try{
+            compose.setContent{InterfaceLanguageProvider("de",{}){SchoolTheme(darkMode=false){Surface{
+                model.session?.takeIf{it.actor.persona==Persona.Admin}?.let{SchoolWorkspace(model,it,nav)}
+            }}}}
+            instrumentation.runOnMainSync{model.signIn(email("admin"),password)}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            assertNull(model.failure)
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Admin,actor.persona)
+            val classId=fixture.getJSONObject("attendance").getString("classId")
+            val (year,klass)=records("/school/years").filter{it.optString("state")!="closed"}.mapNotNull{y->
+                records("/school/classes?yearId=${y.getString("id")}&limit=100")
+                    .singleOrNull{it.getString("id")==classId}?.let{y to it}
+            }.single()
+            val yearLabel=year.getString("startsOn")+" – "+year.getString("endsExclusive")
+            val classLabel=de.madrasty.app.school.classLabel(klass,"de")
+            noCreatedFamily()
+            phase="open-students"
+            click(action("Schüler"),scroll=false)
+            compose.waitUntil(25_000){nav.tab==SchoolTab.Students&&nav.page==WorkspacePage.Tabs}
+            shown("Schüler und Familien")
+            click(action("+ Neue Familie"))
+            phase="forward-identity"
+            stage("Familie",1);name().performTextReplacement(family);next()
+            stage("Sorgeberechtigte",2);name().performTextReplacement(adult);next()
+            stage("Kinder",3);name().performTextReplacement(beforeName)
+            phase="forward-scope"
+            choice("Schuljahr · Ohne Zuordnung",yearLabel)
+            choice("Klasse · Ohne Klasse",classLabel);next()
+            stage("Zugriffsrechte",4)
+            choice("Verknüpfung · Nicht neu verknüpfen","Bestätigt")
+            choice("Beziehung · Nicht angegeben","Mutter");next()
+            stage("Prüfen",5);shown(de.madrasty.app.ui.isolate(beforeName))
+            text("Speichern").performScrollTo().assertIsNotEnabled()
+            phase="back-retained-grants"
+            previous();stage("Zugriffsrechte",4);shown(adult)
+            shown("Verknüpfung · Bestätigt");shown("Beziehung · Mutter")
+            phase="back-edit-child"
+            previous();stage("Kinder",3);name().assertTextContains(beforeName)
+            shown("Schuljahr · $yearLabel");shown("Klasse · $classLabel")
+            name().performTextReplacement(afterName);next()
+            phase="review-after-edit"
+            stage("Zugriffsrechte",4);shown(afterName);shown(adult)
+            shown("Verknüpfung · Bestätigt");shown("Beziehung · Mutter");next()
+            stage("Prüfen",5);shown(family);shown(de.madrasty.app.ui.isolate(afterName))
+            shown(de.madrasty.app.ui.isolate(adult)+" · Bestätigt")
+            text(de.madrasty.app.ui.isolate(beforeName)).assertDoesNotExist()
+            text("Speichern").performScrollTo().assertIsNotEnabled()
+            shown(de.madrasty.app.ui.isolate(afterName))
+            captureProfile("admin-de-family-wizard-review-edited",fullWindow=true)
+            phase="one-return-to-students"
+            click(hasTestTag("family-wizard-exit") and action("Zurück"))
+            compose.waitUntil(25_000){compose.onAllNodesWithText("Schüler und Familien",substring=false).fetchSemanticsNodes().size==1}
+            compose.runOnIdle{
+                assertEquals(SchoolTab.Students,nav.tab)
+                assertEquals(WorkspacePage.Tabs,nav.page)
+                assertEquals(actor,model.session?.actor)
+            }
+            text("Prüfen · 5 / 5").assertDoesNotExist()
+            shown("+ Neue Familie")
+            captureProfile("admin-de-family-wizard-returned",fullWindow=true)
+            noCreatedFamily()
+        }catch(failure:Throwable){
+            val line=failure.stackTrace.firstOrNull{it.className.startsWith(AuthenticatedJourneyTest::class.java.name)}?.lineNumber?:-1
+            android.util.Log.e("MadrastyNativeQA","FamilyWizardBackEdit phase=$phase sourceLine=$line type=${failure.javaClass.simpleName}")
+            throw failure
+        }finally{instrumentation.runOnMainSync{store.clear()}}
+    }
+
     @Test fun nativeGuardianDirectorySearchClearRetainsFocus(){
         val nav=SchoolNavigation()
         val store=ViewModelStore()

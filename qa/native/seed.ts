@@ -30,6 +30,34 @@ try{
   const admin=await school.bearer("admin","admin");
   const {apple,berry,offering,command:calendarCommand}=await setUpCalendar(school,admin);
   assert.match(apple.id,/^[0-9a-f-]{36}$/);
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0606NativeSavedImportResumesWithoutWrites"){
+    const base="/school/family-imports";
+    const fileName="qa-native-t0606-saved.csv";
+    const key="qa-"+school.run+"-native-t0606";
+    const familyName="QA T0606 Saved Import";
+    const childName="QA Saved Import Pupil",guardianName="QA Saved Import Guardian";
+    const csv=["familyKey,familyName,childKey,childName,guardianKey,guardianName,email,communicationLocale",
+      [key,familyName,key+"-child",childName,key+"-guardian",key+"@madrasty.invalid","de"].join(",")].join("\n");
+    const auth={token:admin,persona:"admin" as const};
+    const uploaded=(await fixtureApi(school,base,{...auth,method:"POST",key:key+".upload",status:201,
+      body:{fileName,mime:"text/csv",bytesBase64:Buffer.from(csv,"utf8").toString("base64")}})).payload.data;
+    const job=base+"/"+uploaded.id;
+    assert.match(uploaded.id,/^[a-f0-9-]{36}$/);
+    const mapped=(await fixtureApi(school,job+"/mapping",{...auth,method:"PUT",key:key+".mapping",
+      body:{revision:uploaded.revision,delimiter:",",columnMap:{familyKey:1,familyName:2,childKey:3,childName:4,
+        guardianKey:5,guardianName:6,email:7,communicationLocale:8}}})).payload.data;
+    assert.deepEqual(mapped.counts,{new:1,existing:0,duplicate:0,conflict:0,revoked:0,skipped:0});
+    assert.equal(mapped.rows[0].display.childName,childName);
+    const saved=(await fixtureApi(school,job+"/status",auth)).payload.data;
+    assert.equal(saved.state,"review");assert.equal(saved.revision,mapped.revision);
+    assert.deepEqual((await fixtureApi(school,"/school/families?query="+encodeURIComponent(familyName),auth)).payload.data,[]);
+    await writeFile(output,JSON.stringify({emails,password:school.password,savedImport:{
+      id:uploaded.id,fileName,familyName,childName,guardianName,revision:saved.revision,
+    }}),{flag:"wx",mode:0o600});
+    console.log("Seeded one authorized saved Import preview; no family or invitation committed.");
+    return;
+  }
+
   if(process.env.QA_NATIVE_JOURNEY==="nativeGuardianDirectorySearchClearRetainsFocus"){
     // Guardian DE has exactly one assigned synthetic teacher up to here.
     // Use the existing authorized Admin workflow to add an enabled support

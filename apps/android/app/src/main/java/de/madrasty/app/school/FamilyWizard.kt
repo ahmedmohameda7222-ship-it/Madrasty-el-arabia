@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
@@ -130,7 +131,7 @@ internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:Mutab
     }
     val valid=when(step){0->name.trim().length in 1..200;1->adults.all{it.name.trim().length in 1..200&&it.phone.length<=48&&it.address.length<=500&&validFamilyBirth(it.birth)&&(it.email.isBlank()||android.util.Patterns.EMAIL_ADDRESS.matcher(it.email.trim()).matches())}&&adults.map{it.email.trim().lowercase()}.filter{it.isNotBlank()}.let{it.distinct().size==it.size};2->children.all{it.name.trim().length in 1..200&&validFamilyBirth(it.birth)};3->children.all{c->c.links.values.any{it.first=="approved"}&&c.links.values.all{it.first=="none"||it.second!="unspecified"}};else->false}
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
-        if(step>0)OutlinedButton(onClick={step--;confirmed=false},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(fm("Zurück","عودة"))}
+        if(step>0)OutlinedButton(onClick={step--;confirmed=false},modifier=Modifier.weight(1f).heightIn(min=48.dp).testTag("family-wizard-previous")){Text(fm("Zurück","عودة"))}
         if(step<4)Button(enabled=valid,onClick={step++;confirmed=false},modifier=Modifier.weight(1.5f).heightIn(min=48.dp)){Text(fm("Weiter","التالي"))}
         if(step==4)Column(Modifier.weight(1.5f)){
             Submit(confirmed,label=R.string.school_save,success=null,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){

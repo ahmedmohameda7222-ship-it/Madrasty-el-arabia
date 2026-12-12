@@ -324,8 +324,45 @@ let confirmNativeDiscard,expireNativeSession,expiryConfirmed=false;
 const observeExpiryStatus=voiceExpiry?nativeExpiryDiagnostic(label=>{
   if(expiryConfirmed)console.log("Synthetic Android expiry stage "+label);
 }):undefined;
+const checkSavedImport=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.savedImportResume;
+let savedImportId;
+let savedImportWrites=0;
+const savedImportReads={history:0,status:0,inspection:0,preview:0};
+const savedImportGate=checkSavedImport?{
+  beforeForward({method,url}){
+    if(!savedImportId||["GET","HEAD","OPTIONS"].includes(method))return;
+    if(/^\/api\/v1\/(school\/(family-imports|families|invitations)(?:[/?]|$)|(?:auth\/)?invitations(?:[/?]|$))/.test(url)){
+      savedImportWrites++;
+      throw Error("Native saved Import resume attempted a write");
+    }
+  },
+  observeStatus({method,url,status}){
+    if(!savedImportId||method!=="GET"||status!==200)return;
+    const base="/api/v1/school/family-imports";
+    const job=base+"/"+savedImportId;
+    if(url===base)savedImportReads.history++;
+    if(url===job+"/status")savedImportReads.status++;
+    if(url===job)savedImportReads.inspection++;
+    if(url===job+"/preview")savedImportReads.preview++;
+  },
+  verifyCompleted(){
+    assert.equal(savedImportWrites,0,"Saved Import resume must be read-only");
+    // Two actual history opens/resumes, plus one explicit authority read
+    // of status and preview performed by the authenticated instrumentation.
+    assert.deepEqual(savedImportReads,{history:2,status:3,inspection:2,preview:3});
+    console.log("Verified two exact Native saved Import resumes and zero app import/family/invitation writes.");
+  },
+}:undefined;
 const staffCreationCancel=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.staffCreationCancel;
 const guardianCleanBrowse=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.guardianCleanBrowse;
+const familyWizardBackEdit=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.familyWizardBackEdit;
+let familyPostAttempts=0;
+const observeFamilyWizard=familyWizardBackEdit?({method,url})=>{
+  if(method==="POST"&&/^[/]api[/]v1[/]school[/](?:families|invitations)(?:[/?]|$)/.test(url)){
+    familyPostAttempts++;
+    throw Error("Isolated Family draft must not submit or invite");
+  }
+}:undefined;
 let staffProvisionRequests=0;
 const observeStaffProvision=staffCreationCancel?({method,url})=>{
   if(method==="POST"&&url==="/api/v1/staff/provision")staffProvisionRequests++;
@@ -480,8 +517,8 @@ try{
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
-    beforeForward:numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision),
-    observeStatus:(releaseVersionMode?observeReleaseStatus:undefined)??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeAppStatus??observeReportScope,
+    beforeForward:savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard),
+    observeStatus:(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeAppStatus??observeReportScope,
     beforeDelivery:paymentRetryGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery,
     observeDelivery:paymentRetryGate?.observeDelivery??reportRevokeGate?.observeDelivery,
     observeCompletedDelivery:scopeReadGate?.observeDelivery,
@@ -578,6 +615,10 @@ try{
         advanced:advancedPaymentRetry,
       });
     }
+    if(savedImportGate){
+      savedImportId=JSON.parse(readFileSync(fixturePath,"utf8")).savedImport?.id;
+      assert.match(savedImportId??"",/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
+    }
     if(numericGate)numericBinding=JSON.parse(readFileSync(fixturePath,"utf8")).numericFinance;
     console.log("QA APK assembly and real provider fixture seed finished");
   }else{
@@ -666,6 +707,12 @@ try{
     try{
       xml=verifyNativeInstrumentation(raw,selected[0]);
       pendingGate?.verifyCompleted();
+      savedImportGate?.verifyCompleted();
+      if(familyWizardBackEdit){
+        assert.equal(width,390,"exact Native Family draft is A390");
+        assert.equal(familyPostAttempts,0,"Family draft dispatched creation or invitation");
+        console.log("Verified exact isolated Native Family Back-edit and return dispatched no Family write.");
+      }
       if(staffCreationCancel){
         assert.equal(staffProvisionRequests,0,"Staff creation Cancel dispatched provisioning");
         console.log("Verified the exact isolated Staff creation Cancel dispatched no provisioning request.");
@@ -792,6 +839,8 @@ try{
         [optionalNativeJourneys.guardianBrowseRevocation]: ["guardian-de-browse-revocation-", ["authorized","returned","allowed-sibling"]],
         [optionalNativeJourneys.guardianPersistentNav]: ["guardian-de-material-nav-", ["kinder-scrolled","kontakt-selected"]],
         [optionalNativeJourneys.guardianMaterialRipple]: ["guardian-de-material-nav-ripple-", ["before","pressed","released"]],
+        [optionalNativeJourneys.savedImportResume]: ["admin-de-saved-import-",["review","mapping"]],
+        [optionalNativeJourneys.familyWizardBackEdit]: ["admin-de-family-wizard-",["review-edited","returned"]],
         [optionalNativeJourneys.financeNumeric]: ["finance-de-numeric-",["confirmed-zero","signed-cashbook"]],
       }[selected[0]]);
       if(exactStages){

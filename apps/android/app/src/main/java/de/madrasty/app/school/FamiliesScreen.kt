@@ -36,6 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -83,7 +84,7 @@ fun FamiliesScreen(model: IdentityViewModel, initialStudent: String? = null,
     val requests=remember{mutableMapOf<String,Pair<String,String>>()}
     fun back(){when{wizard->wizard=false;target!=null->target=null;group!=null->group=null;mode=="guardians"->{mode="families";forStudent=null}}}
     BackHandler(enabled=wizard||target!=null||group!=null||mode=="guardians"){back()}
-    if(wizard){TextButton(onClick={back()}){Text(stringResource(R.string.back))};FamilyWizard(model,openPayer!=null,requests){wizard=false;group=it;mode="families"};return}
+    if(wizard){TextButton(onClick={back()},modifier=Modifier.testTag("family-wizard-exit")){Text(stringResource(R.string.back))};FamilyWizard(model,openPayer!=null,requests){wizard=false;group=it;mode="families"};return}
     if(target!=null){
         TextButton(onClick={back()}){Text(stringResource(R.string.back))}
         val id=target!!

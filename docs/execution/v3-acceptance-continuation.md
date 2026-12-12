@@ -141,3 +141,6 @@ The unchanged inline Year keyboard witness on Android 320/390 reproduced loss of
 
 ### Candidate-bound T05-02 payment retry evidence intake
 The Final intake now requires the six exact Web held/rejected/confirmed lanes (simple and split allocations across WI/WA/WD) plus the four exact 320/390 Compose payment witnesses, all from the same qualification run/latest real attempts at the candidate. A bounded Web sidecar carries exact counters only; GitHub upload identity, archive digests, raster stages and selected test manifests are verified. No legacy or partial artifact is upgraded to qualified Final. Smoke only newly produced sidecar in one existing WI advanced lane.
+
+### Native Family and saved Import resume (UI-T06-06)
+Keep existing exact three Web Family Back/review witnesses. Test two distinct A390 methods in parallel: real Admin Students Family wizard Back/edit→review→same authorized Students root without POST (existing synthetic year/class and confirmed relation retained); independently saved signed synthetic CSV Import history→review→Back→same review→existing column mapping, with exact owned provider reads and no app writes. No fresh system picker, submit/receipt or full-case claim from the saved Import pilot alone.
