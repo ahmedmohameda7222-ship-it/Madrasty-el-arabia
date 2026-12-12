@@ -7,10 +7,11 @@ test('branch inventory reconciles every frozen ID without promoting any subset o
   assert.deepEqual(Object.fromEntries(Object.entries(report.groups).map(([group,value])=>[group,value.total])),{
     cases:130,bindings:276,scenes:250,regions:181,visual:16,gates:6,
   });
-  assert.equal(report.groups.cases.counts['branch-closed'],8);
+  assert.equal(report.groups.cases.counts['branch-closed'],9);
   assert.equal(report.groups.cases.rows.find(row=>row.id==='UI-T03-09')?.status,'branch-closed');
   assert.equal(report.groups.cases.rows.find(row=>row.id==='UI-T02-02')?.status,'branch-closed');
   assert.equal(report.groups.cases.rows.find(row=>row.id==='UI-T09-09')?.status,'branch-closed');
+  assert.equal(report.groups.cases.rows.find(row=>row.id==='UI-T11-01')?.status,'branch-closed');
   assert.equal(report.groups.cases.counts['owner-deferred'],2);
   assert.equal(report.groups.bindings.counts.partial,77);
   assert.equal(report.groups.scenes.counts.partial,56);
@@ -31,7 +32,7 @@ test('branch inventory reconciles every frozen ID without promoting any subset o
     assert.equal(report.groups.cases.rows.find(row=>row.id===id)?.status,'partial');
     assert.equal(report.exactGaps.find(row=>row.id===id)?.status,'known-missing-verification');
   }
-  assert.equal(report.groups.cases.counts.partial,47);
+  assert.equal(report.groups.cases.counts.partial,46);
   assert.equal(report.groups.cases.counts.unreconciled,73);
   assert.equal(report.observationOnly,true);
 });

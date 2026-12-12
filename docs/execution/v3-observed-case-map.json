@@ -16,7 +16,8 @@
     "mapped-calendar-modal-focus": "docs/execution/v3-vertical-closure.md#reused-actual-calendar-modal-focus-observations-t07-01",
     "android-system-back-fallback": "docs/execution/v3-vertical-closure.md#android-system-back-fallback-g1",
     "staff-cancel-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-staff-cancel-closure-t02-02",
-    "finance-network-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-finance-network-closure-t09-09"
+    "finance-network-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-finance-network-closure-t09-09",
+    "localized-inbox-row-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-archive-row-closure-t11-01"
   },
   "branchClosed": {
     "UI-T08-10": "mapped-pull-threshold",
@@ -25,7 +26,8 @@
     "UI-T06-05": "vertical-picker",
     "UI-T03-09": "finance-shell-caller",
     "UI-T02-02": "staff-cancel-five-profiles",
-    "UI-T09-09": "finance-network-five-profiles"
+    "UI-T09-09": "finance-network-five-profiles",
+    "UI-T11-01": "localized-inbox-row-five-profiles"
   },
   "partial": {
     "UI-T01-01": "legacy-r14",
@@ -62,7 +64,6 @@
     "UI-T08-09": "legacy-r14",
     "UI-T08-12": "legacy-r14",
     "UI-T09-11": "held-revoke",
-    "UI-T11-01": "legacy-r14",
     "UI-T11-02": "legacy-r14",
     "UI-T11-03": "legacy-r15-r20",
     "UI-T11-07": "legacy-r14",
