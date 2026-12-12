@@ -12,12 +12,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,37 +47,65 @@ internal fun RecordPayment(
 ) {
     ActiveTask()
     var pending by remember(invoiceId) { mutableStateOf(false) }
-    FinancePage(R.string.receipt_record, { if (!pending) close() }) {
-        if(invoiceId == null) TextButton(enabled = !pending, onClick = openQueue) { Text(stringResource(R.string.receipt_queue)) }
+    var dirty by remember(invoiceId) { mutableStateOf(false) }
+    var discard by remember(invoiceId) { mutableStateOf<(() -> Unit)?>(null) }
+    fun requestExit(action: () -> Unit) {
+        if(pending)return
+        if(dirty)discard=action else action()
+    }
+    FinancePage(R.string.receipt_record, { requestExit(close) }) {
+        if(invoiceId == null) TextButton(enabled = !pending, onClick = { requestExit(openQueue) }) { Text(stringResource(R.string.receipt_queue)) }
         var advanced by remember(invoiceId) { mutableStateOf(false) }
         val options = academicRead("/finance/receipt-options", 0) { model.financeObject(it) }
         AsyncSurface(options) { setup ->
-            if (invoiceId == null) PaymentForm(model, setup, null, openReceipt, pending) { pending = it }
+            if (invoiceId == null) PaymentForm(model,setup,null,openReceipt,pending,{pending=it},{dirty=it})
             else {
                 val invoice = academicRead("/finance/invoices/$invoiceId", 0) { model.financeObject(it) }
                 AsyncSurface(invoice) { selected ->
-                    if(advanced) PaymentForm(model,setup,selected,openReceipt,pending) { pending = it }
-                    else SimpleInvoicePayment(model,setup,selected,openReceipt,pending,{ pending = it }){advanced=true}
+                    if(advanced) PaymentForm(model,setup,selected,openReceipt,pending,{pending=it},{dirty=it})
+                    else SimpleInvoicePayment(model,setup,selected,openReceipt,pending,{pending=it},{dirty=it}){requestExit{advanced=true}}
                 }
             }
         }
+    }
+    discard?.let { action ->
+        // The separate Android dialog window must not override app language.
+        val prompt=stringResource(R.string.publish_unsaved_changes)
+        val confirm=stringResource(R.string.publish_discard_changes)
+        val cancel=stringResource(R.string.cancel)
+        AlertDialog(
+            onDismissRequest={discard=null},
+            text={Text(prompt)},
+            confirmButton={TextButton(enabled=!pending,onClick={
+                if(!pending){
+                    discard=null
+                    dirty=false
+                    action()
+                }
+            }){Text(confirm)}},
+            dismissButton={TextButton(onClick={discard=null}){Text(cancel)}},
+        )
     }
 }
 
 
 @Composable
-private fun SimpleInvoicePayment(model: IdentityViewModel, setup: JSONObject, initial: JSONObject, openReceipt: (String) -> Unit, pending: Boolean, onPending: (Boolean) -> Unit, openAdvanced: () -> Unit) {
+private fun SimpleInvoicePayment(model: IdentityViewModel, setup: JSONObject, initial: JSONObject, openReceipt: (String) -> Unit, pending: Boolean, onPending: (Boolean) -> Unit, onDirty: (Boolean) -> Unit, openAdvanced: () -> Unit) {
     val currency=initial.getString("currency")
     val today=setup.getString("schoolDate")
     val outstanding=initial.getLong("balanceMinor")
     val attempts=remember(initial.getString("id")){mutableMapOf<String,Pair<String,String>>()}
-    var method by remember {mutableStateOf(if(setup.getBoolean("cashEnabled")) "cash" else "bank")}
+    val initialMethod=if(setup.getBoolean("cashEnabled"))"cash" else "bank"
+    val initialAmount=financePlainAmount(outstanding,currency)
+    var method by remember {mutableStateOf(initialMethod)}
     var date by remember(today){mutableStateOf(today)}
     var reference by remember {mutableStateOf("")}
     val cashReference=remember(initial.getString("id")){"CASH-"+UUID.randomUUID()}
-    var amount by remember(initial.getString("id")){mutableStateOf(financePlainAmount(outstanding,currency))}
+    var amount by remember(initial.getString("id")){mutableStateOf(initialAmount)}
     var result by remember(initial.getString("id")){mutableStateOf<JSONObject?>(null)}
     val receipt=result
+    val unavailable=outstanding<=0L||initial.getString("state")=="cancelled"||currency!=setup.getString("currency")
+    SideEffect{onDirty(receipt==null&&!unavailable&&(amount!=initialAmount||date!=today||method!=initialMethod||reference.isNotEmpty()))}
     if(receipt!=null){
         Text(stringResource(R.string.receipt_recorded))
         val items=receipt.optJSONArray("items")
@@ -87,7 +117,7 @@ private fun SimpleInvoicePayment(model: IdentityViewModel, setup: JSONObject, in
         TextButton(onClick={openReceipt(receipt.getString("id"))}){Text(stringResource(R.string.receipt_open))}
         return
     }
-    if(outstanding<=0L||initial.getString("state")=="cancelled"||currency!=setup.getString("currency")){
+    if(unavailable){
         Text(stringResource(R.string.receipt_simple_unavailable))
         return
     }
@@ -127,16 +157,18 @@ private fun SimpleInvoicePayment(model: IdentityViewModel, setup: JSONObject, in
 }
 
 @Composable
-private fun PaymentForm(model: IdentityViewModel, setup: JSONObject, initial: JSONObject?, openReceipt: (String) -> Unit, pending: Boolean, onPending: (Boolean) -> Unit) {
+private fun PaymentForm(model: IdentityViewModel, setup: JSONObject, initial: JSONObject?, openReceipt: (String) -> Unit, pending: Boolean, onPending: (Boolean) -> Unit, onDirty: (Boolean) -> Unit) {
     val currency=setup.getString("currency")
     val today=setup.getString("schoolDate")
     val attempts=remember { mutableMapOf<String,Pair<String,String>>() }
-    var method by remember { mutableStateOf(if(setup.getBoolean("cashEnabled")) "cash" else "bank") }
+    val initialMethod=if(setup.getBoolean("cashEnabled"))"cash" else "bank"
+    val initialAmount=initial?.getLong("balanceMinor")?.takeIf{it>0L}?.let{financePlainAmount(it,currency)}?:""
+    var method by remember { mutableStateOf(initialMethod) }
     var date by remember(today) { mutableStateOf(today) }
     var reference by remember { mutableStateOf("") }
     var cashReference by remember { mutableStateOf("CASH-"+UUID.randomUUID()) }
     var rows by remember(initial) { mutableStateOf(initial?.takeIf{it.getLong("balanceMinor")>0L}?.let{listOf(it to financePlainAmount(it.getLong("balanceMinor"),currency))}?:emptyList()) }
-    var amount by remember(initial) { mutableStateOf(initial?.takeIf{it.getLong("balanceMinor")>0L}?.let{financePlainAmount(it.getLong("balanceMinor"),currency)}?:"") }
+    var amount by remember(initial) { mutableStateOf(initialAmount) }
     var amountEdited by remember(initial) { mutableStateOf(false) }
     var verified by remember { mutableStateOf(false) }
     var choose by remember { mutableStateOf(false) }
@@ -151,6 +183,10 @@ private fun PaymentForm(model: IdentityViewModel, setup: JSONObject, initial: JS
         }
     }
     val prepared=review
+    val initialAllocation=if(initialAmount.isEmpty())rows.isEmpty() else rows.size==1&&
+        rows[0].first.getString("id")==initial?.getString("id")&&rows[0].second==initialAmount
+    SideEffect{onDirty(result==null&&(prepared!=null||amount!=initialAmount||date!=today||method!=initialMethod||
+        reference.isNotEmpty()||verified||!initialAllocation))}
     result?.let { receipt ->
         Text(isolate(receipt.getString("receiptNumber"))+" · "+stringResource(receiptStateLabel(receipt.getString("state"))))
         TextButton(onClick={openReceipt(receipt.getString("id"))}) {Text(stringResource(R.string.receipt_open))}

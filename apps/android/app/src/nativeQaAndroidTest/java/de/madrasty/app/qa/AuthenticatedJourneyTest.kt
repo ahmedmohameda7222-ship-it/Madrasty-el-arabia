@@ -1171,6 +1171,7 @@ class AuthenticatedJourneyTest {
                 signOut()
                 return
             }
+            val pristineAmount=amount.fetchSemanticsNode().config[SemanticsProperties.EditableText].text
             amount.performScrollTo().performTextReplacement("0")
             compose.onNode(hasClickAction() and hasText("Zahlung bestätigen",substring=false)).assertIsNotEnabled()
             assertEquals(original,read(invoicePath).getLong("balanceMinor"))
@@ -1178,6 +1179,9 @@ class AuthenticatedJourneyTest {
             val advanced=paymentVariant=="advanced-payment"
             if(advanced){
                 assertEquals("payment",InstrumentationRegistry.getArguments().getString("pendingExitGate"))
+                // The invalid zero check above stays; start the distinct
+                // advanced pending test from the approved clean caller.
+                amount.performScrollTo().performTextReplacement(pristineAmount)
                 click("Mehrere Rechnungen oder Überzahlung")
                 waitForText("Zuordnungsbetrag")
                 val allocation=compose.onNode(hasSetTextAction() and hasText("Zuordnungsbetrag",substring=false))
