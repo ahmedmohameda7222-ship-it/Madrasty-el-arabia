@@ -60,7 +60,7 @@ class FamilyVisualTest {
                     }
                 }
             }
-            compose.onNodeWithText(if(ar)"الأسرة · 1/5" else "Familie · 1/5").assertIsDisplayed()
+            compose.onNodeWithText(if(ar)"الأسرة · 1 / 5" else "Familie · 1 / 5").assertIsDisplayed()
             val next=compose.onNodeWithText(if(ar)"التالي" else "Weiter")
             next.assertIsNotEnabled()
             val prefix="family-$language-${if(dark)"dark" else "light"}"
@@ -82,15 +82,15 @@ class FamilyVisualTest {
             save("family")
             compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput(if(ar)"أسرة تجريبية" else "QA Beispiel")
             next.assertIsEnabled().performClick()
-            compose.onNodeWithText(if(ar)"أولياء الأمور · 2/5" else "Sorgeberechtigte · 2/5").assertIsDisplayed()
+            compose.onNodeWithText(if(ar)"أولياء الأمور · 2 / 5" else "Sorgeberechtigte · 2 / 5").assertIsDisplayed()
             save("guardian")
             compose.onAllNodes(hasSetTextAction()).onFirst().performScrollTo().performTextInput("QA Parent")
             next.performScrollTo().assertIsEnabled().performClick()
-            compose.onNodeWithText(if(ar)"الأطفال · 3/5" else "Kinder · 3/5").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(if(ar)"الأطفال · 3 / 5" else "Kinder · 3 / 5").performScrollTo().assertIsDisplayed()
             compose.onAllNodes(hasSetTextAction()).onFirst().performScrollTo().performTextInput("QA Child")
             save("child")
             next.performScrollTo().assertIsEnabled().performClick()
-            compose.onNodeWithText(if(ar)"الصلاحيات · 4/5" else "Zugriffsrechte · 4/5").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(if(ar)"الصلاحيات · 4 / 5" else "Zugriffsrechte · 4 / 5").performScrollTo().assertIsDisplayed()
             next.assertIsNotEnabled()
             compose.onNodeWithText(if(ar)"الربط · عدم إنشاء رابط جديد" else "Verknüpfung · Nicht neu verknüpfen").performScrollTo().performClick()
             compose.onNodeWithText(if(ar)"معتمد" else "Bestätigt",substring=false).performClick()
@@ -98,7 +98,7 @@ class FamilyVisualTest {
             compose.onNodeWithText(if(ar)"الأب" else "Vater",substring=false).performClick()
             save("links")
             next.performScrollTo().assertIsEnabled().performClick()
-            compose.onNodeWithText(if(ar)"المراجعة · 5/5" else "Prüfen · 5/5").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(if(ar)"المراجعة · 5 / 5" else "Prüfen · 5 / 5").performScrollTo().assertIsDisplayed()
             save("review")
         }finally{instrumentation.runOnMainSync{store.clear()}}
     }

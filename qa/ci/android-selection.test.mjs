@@ -48,7 +48,7 @@ test('Android callable full execution retains credential-free compile, isolated 
   assert.match(JSON.stringify(jobs['authenticated-emulator'].steps),/qa\/native\/parallel-auth\.sh await/);
   assert.equal(jobs['private-media'].env.QA_FINAL_PARENT_MEDIA_ONLY,'1');
   assert.ok(!jobs['private-media'].needs.includes('authenticated-emulator'));
-  assert.deepEqual(jobs['complete'].needs,['ordinary-emulator','authenticated-emulator','private-media']);
+  assert.deepEqual(jobs['complete'].needs,['matrix','ordinary-emulator','authenticated-emulator','private-media']);
 });
 
 test('Android job-level env uses only contexts GitHub can evaluate before allocating a runner',async()=>{
@@ -116,4 +116,18 @@ test('native scope geometry uses imported Compose dp units in the actual Android
   const journey=readFileSync('apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/AuthenticatedJourneyTest.kt','utf8');
   assert.match(journey,/^import androidx\.compose\.ui\.unit\.dp$/m);
   assert.match(journey,/assertHeightIsAtLeast\(56\.dp\)/);
+});
+
+test('family capture replay selects only the failed 430dp Arabic ordinary job, not unrelated authenticated work',async()=>{
+  const {parse}=await import('yaml');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8'));
+  const jobs=workflow.jobs;
+  const step=jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(step.env.MODE,/V3_ANDROID_FAMILY_PILOT/);
+  assert.match(step.run,/family\).*430.*FamilyVisualTest#arabicDark.*length==1/);
+  assert.match(jobs['public-native-cache'].if,/outputs.mode != 'family'/);
+  assert.match(jobs['private-media'].if,/outputs.mode != 'family'/);
+  assert.match(jobs.complete.if,/outputs.mode != 'family'/);
+  assert.match(jobs['family-complete'].if,/outputs.mode == 'family'/);
+  assert.match(JSON.stringify(jobs['family-complete'].steps),/\$ORDINARY.*success/);
 });

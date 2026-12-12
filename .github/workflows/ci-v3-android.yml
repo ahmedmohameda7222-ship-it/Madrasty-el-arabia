@@ -13,6 +13,7 @@ on:
       - 'qa/native/native-shards.mjs'
       - 'qa/native/seed.ts'
       - 'apps/android/app/src/nativeQaAndroidTest/**'
+      - 'apps/android/app/src/androidTest/java/de/madrasty/app/school/FamilyVisualTest.kt'
 permissions:
   contents: read
 concurrency:
@@ -25,6 +26,7 @@ jobs:
     outputs:
       ordinary: ${{ steps.select.outputs.ordinary }}
       authenticated: ${{ steps.select.outputs.authenticated }}
+      mode: ${{ steps.select.outputs.mode }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,18 +36,20 @@ jobs:
           node-version: '24'
       - id: select
         env:
-          MODE: ${{ inputs.mode || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_ANDROID_SCOPE_PILOT') && 'scope' || 'shadow') }}
+          MODE: ${{ inputs.mode || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_ANDROID_SCOPE_PILOT') && 'scope' || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_ANDROID_FAMILY_PILOT') && 'family') || 'shadow') }}
         shell: bash
         run: |
           set -euo pipefail
           case "$MODE" in
             full) ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-full); authenticated=$(node qa/ci/android-selection.mjs matrix authenticated) ;;
+            family) ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-full | jq -ce '{include:[.include[] | select(.width==430 and (.journey|endswith(".FamilyVisualTest#arabicDark")))]} | select(.include|length==1)'); authenticated='{"include":[]}' ;;
             scope) ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-full | jq -ce '{include:[.include[] | select(.width==320 and (.journey|endswith("#guardianChildMenuShowsOnlySelectedChildAndChangesContext")))]} | select(.include|length==1)'); authenticated=$(node qa/ci/android-selection.mjs matrix authenticated | jq -ce '{include:[.include[] | select(.journey=="encryptedRestoreAndConcealedChildScope" or .journey=="teacherAndDualPersonaUseActualScopedSessions")]} | select(.include|length==4)') ;;
             shadow) ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-pilot); authenticated=$(node qa/ci/android-selection.mjs matrix authenticated | jq -ce '{include:[.include[] | select(.width==320 and (.journey=="nativeRoleProfileGuardianArabic" or .journey=="nativeCalendarDraftExitAndPublicationPersistAcrossRoles" or .journey=="encryptedRestoreAndConcealedChildScope" or .journey=="teacherAndDualPersonaUseActualScopedSessions"))]} | select(.include|length==4)') ;;
             *) exit 2 ;;
           esac
           echo "ordinary=$ordinary" >> "$GITHUB_OUTPUT"
           echo "authenticated=$authenticated" >> "$GITHUB_OUTPUT"
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
   ordinary-apks:
     runs-on: ubuntu-24.04
     timeout-minutes: 16
@@ -133,6 +137,8 @@ jobs:
           if-no-files-found: error
           retention-days: 7
   public-native-cache:
+    needs: matrix
+    if: needs.matrix.outputs.mode != 'family'
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     steps:
@@ -180,6 +186,7 @@ jobs:
           key: v3-native-public-v1-${{ runner.os }}-${{ github.sha }}
   authenticated-emulator:
     needs: [matrix, public-native-cache]
+    if: needs.matrix.outputs.mode != 'family'
     runs-on: ubuntu-24.04
     timeout-minutes: 14
     strategy:
@@ -248,6 +255,7 @@ jobs:
           retention-days: 7
   private-media:
     needs: [matrix]
+    if: needs.matrix.outputs.mode != 'family'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -272,8 +280,8 @@ jobs:
           if-no-files-found: error
           retention-days: 7
   complete:
-    needs: [ordinary-emulator, authenticated-emulator, private-media]
-    if: always()
+    needs: [matrix, ordinary-emulator, authenticated-emulator, private-media]
+    if: always() && needs.matrix.result == 'success' && needs.matrix.outputs.mode != 'family'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -284,3 +292,14 @@ jobs:
           MEDIA: ${{ needs.private-media.result }}
         shell: bash
         run: test "$ORDINARY" = success && test "$AUTHENTICATED" = success && test "$MEDIA" = success
+
+  family-complete:
+    name: Require 430dp Arabic family capture replay only
+    needs: [matrix, ordinary-emulator]
+    if: always() && needs.matrix.result == 'success' && needs.matrix.outputs.mode == 'family'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          ORDINARY: ${{ needs.ordinary-emulator.result }}
+        run: test "$ORDINARY" = success
