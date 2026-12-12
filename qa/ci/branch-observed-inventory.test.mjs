@@ -16,7 +16,8 @@ test('branch inventory reconciles every frozen ID without promoting any subset o
     assert.equal(report.groups[group].counts['branch-closed'],0);
     assert.equal(report.groups[group].counts.unreconciled+report.groups[group].counts.partial,report.groups[group].total);
   }
-  assert.equal(report.groups.gates.counts.partial,3);
+  assert.equal(report.groups.gates.counts.partial,4);
+  assert.equal(report.groups.cases.counts.partial,46);
   assert.equal(report.observationOnly,true);
 });
 test('unknown, repeated or mislabeled IDs cannot be silently included in observed evidence',()=>{

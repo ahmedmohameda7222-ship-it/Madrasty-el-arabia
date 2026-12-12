@@ -5,7 +5,8 @@
     "legacy-r15": "docs/execution/native-ui-v2-progress.md#r15-reuse-of-passing-android-qa-no-rerun-for-mapping",
     "legacy-r20": "docs/execution/native-ui-v2-progress.md#r15r20-observed-product-qa-no-ci-status-treated-as-acceptance-alone",
     "wide-voice": "docs/execution/v3-vertical-closure.md#next-vertical-group-guarded-busy-and-media-exit-t04-05",
-    "native-dirty": "docs/execution/v3-vertical-closure.md#next-observed-subgroup-to-reconcile-dirty-editor-t04-04"
+    "native-dirty": "docs/execution/v3-vertical-closure.md#next-observed-subgroup-to-reconcile-dirty-editor-t04-04",
+    "dense-g5": "docs/execution/v3-vertical-closure.md#verified-held-revocation-and-first-dense-roster-diagnostic"
   },
   "groups": {
     "bindings": {
@@ -178,6 +179,9 @@
         "G1",
         "G4",
         "G6"
+      ],
+      "dense-g5": [
+        "G5"
       ]
     }
   },
@@ -190,7 +194,7 @@
     {
       "status": "known-missing-verification",
       "id": "G5",
-      "detail": "Controlled long list focus/anchor and raw paired performance measurements; ordinary navigation timings are not this test."
+      "detail": "Candidate roster focus/anchor and raw frames are observed; like-for-like baseline and a second independent pair are not yet qualified."
     },
     {
       "status": "known-missing-verification",
@@ -203,9 +207,9 @@
       "detail": "Historical green performance jobs need exact sample, fixture and registry matching; these cannot pass every performance trace."
     },
     {
-      "status": "failed-retest-pending",
+      "status": "known-missing-verification",
       "id": "UI-T09-11",
-      "detail": "A now-forbidden explicitly requested route silently opened a different, still-authorized child. Narrow recovery fix pending delayed-response replay; the revoked record itself was not exposed in observed frames."
+      "detail": "Actual native and desktop matching forbidden/session response variants still need proof; WI/WA held revoke and explicit permitted recovery passed."
     }
   ]
 }

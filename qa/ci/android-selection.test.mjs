@@ -177,7 +177,7 @@ test('full Android preserves all authentic journeys and adds exactly both distin
   const advanced=androidMatrix('advanced-payment').include;
   assert.deepEqual(advanced.map(row=>row.width),[320,390]);
   assert.ok(advanced.every(row=>row.journey==='nativeFinancePaymentPersistsAndPayerReadsReceipt'&&row.variant==='advanced-payment'));
-  assert.deepEqual(androidMatrix('authenticated-full').include,[...androidMatrix('authenticated').include,...advanced,...androidMatrix('wide-voice').include,...androidMatrix('dirty-editors').include,...androidMatrix('voice-discard').include,...androidMatrix('voice-expiry').include]);
+  assert.deepEqual(androidMatrix('authenticated-full').include,[...androidMatrix('authenticated').include,...advanced,...androidMatrix('wide-voice').include,...androidMatrix('dirty-editors').include,...androidMatrix('voice-discard').include,...androidMatrix('voice-expiry').include,...androidMatrix('individual-grade').include]);
   const step=jobs.matrix.steps.find(job=>job.id==='select');
   assert.match(step.run,/full\).*authenticated-full/);
   assert.match(step.run,/advanced-payment\).*matrix advanced-payment.*length==2/);
@@ -276,4 +276,15 @@ test('native expiry executes only the existing validated fixture-role helper',()
   assert.match(runner,/sql`select qa\.expire_session\(/);
   assert.match(runner,/nativeExpiryIdentity\(checked\.QA_RUN_ID,sessionId\)/);
   assert.match(runner,/await expireNativeSession\(\)/);
+});
+
+test('the distinct native individual-grade owner has one extra exact pilot, not another full Attendance replay',async()=>{
+  const {parse}=await import('yaml');
+  const ids=androidMatrix('individual-grade').include;
+  assert.deepEqual(ids,[{width:390,journey:'nativeAttendanceExcuseAndApprovalPersistAcrossRoles',variant:'individual-grade'}]);
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  assert.match(jobs.matrix.steps.find(step=>step.id==='select').run,/individual-grade\).*matrix individual-grade.*length==1/);
+  const instrumentation=readFileSync('apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/AuthenticatedJourneyTest.kt','utf8');
+  assert.match(instrumentation,/val individualGrade=editorVariant=="individual-grade"/);
+  assert.match(instrumentation,/teacher-de-light-individual-grade-kept/);
 });

@@ -764,8 +764,9 @@ class AuthenticatedJourneyTest {
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
         val editorVariant=InstrumentationRegistry.getArguments().getString("editorVariant")
-        assertTrue(editorVariant==null||editorVariant=="dirty-editors")
-        val dirtyEditors=editorVariant=="dirty-editors"
+        assertTrue(editorVariant==null||editorVariant in listOf("dirty-editors","individual-grade"))
+        val individualGrade=editorVariant=="individual-grade"
+        val dirtyEditors=editorVariant=="dirty-editors"||individualGrade
         val editorNavigation=SchoolNavigation()
         val attendance=fixture.getJSONObject("attendance")
         val classroom=attendance.getString("classId")
@@ -881,6 +882,33 @@ class AuthenticatedJourneyTest {
                     editorNavigation.open(WorkspacePage.Gradebook(work))
                 }
                 waitForText("Bewertungsliste")
+                if(individualGrade){
+                    val launch=hasClickAction() and hasText("Einzelbewertung",substring=false)
+                    compose.waitUntil(25_000){compose.onAllNodes(launch).fetchSemanticsNodes().size==2}
+                    compose.onAllNodes(launch).onFirst().performScrollTo().assertIsEnabled().performClick()
+                    val editable=hasSetTextAction() and hasText("Rückmeldung",substring=false)
+                    compose.waitUntil(15_000){compose.onAllNodes(editable).fetchSemanticsNodes().size==1}
+                    val field=compose.onNode(editable)
+                    val staged="Keep synthetic individual feedback"
+                    field.performScrollTo().performClick()
+                    field.performTextInput(staged)
+                    field.assertTextContains(staged).assertIsFocused()
+                    awaitFocusedImeHidden()
+                    val back=compose.onNode(hasClickAction() and hasText("Zurück",substring=false))
+                    for(keep in listOf(true,false)){
+                        back.assertIsDisplayed().assertIsEnabled().performClick()
+                        waitForText("Ungespeicherte Änderungen verwerfen?")
+                        if(keep){
+                            click("Abbrechen",dialog=true)
+                            field.performScrollTo().assertTextContains(staged).assertIsFocused()
+                            captureProfile("teacher-de-light-individual-grade-kept")
+                        }else click("Änderungen verwerfen",dialog=true)
+                    }
+                    waitForText("Hausaufgaben korrigieren")
+                    assertTrue(gradeRows().all{it.isNull("feedback")&&it.isNull("score")})
+                    signOut()
+                    return
+                }
                 compose.waitUntil(25_000){compose.onAllNodes(scoreMatcher).fetchSemanticsNodes().size==1}
                 val score=compose.onNode(scoreMatcher)
                 score.performScrollTo().performClick()
