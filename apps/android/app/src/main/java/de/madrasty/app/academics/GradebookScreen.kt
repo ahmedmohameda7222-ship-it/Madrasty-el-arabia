@@ -78,6 +78,7 @@ fun GradebookScreen(model:IdentityViewModel,initial:String?,openHomework:(String
             }
         }
         else{
+            de.madrasty.app.ui.ActiveTask()
             val record=academicRead("/academics/homework/$id",version){model.timetableObject(it)}
             AsyncSurface(record){item->
                 key(id) {

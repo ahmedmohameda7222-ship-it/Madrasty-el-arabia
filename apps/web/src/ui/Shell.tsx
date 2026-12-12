@@ -30,7 +30,7 @@ import { NotificationLink } from "@/features/comms/NotificationCenter";
 const roleTab: Record<Persona, Destination> = { admin: "students", teacher: "attendance", guardian: "children" };
 const childScope = z.uuid();
 
-export function SchoolHeader({ locale, children, brandHref, notificationSettings, contextualBack, profileHref, settingsHref, roleAction, compactTitle }: { compactTitle?:string; roleAction?:ReactNode; locale: Locale; children?: ReactNode; alternateHref?: string; brandHref?: string; notificationSettings?: ReactNode; contextualBack?: ReactNode; profileHref?:string; settingsHref?:string }) {
+export function SchoolHeader({ locale, children, brandHref, notificationSettings, contextualBack, profileHref, settingsHref, roleAction, compactTitle, taskMode = false }: { taskMode?:boolean; compactTitle?:string; roleAction?:ReactNode; locale: Locale; children?: ReactNode; alternateHref?: string; brandHref?: string; notificationSettings?: ReactNode; contextualBack?: ReactNode; profileHref?:string; settingsHref?:string }) {
   const text = dictionary(locale);
   const account = useRef<HTMLDialogElement>(null);
   const profileLabel = locale==="ar"?"الملف الشخصي":"Profil";
@@ -41,20 +41,21 @@ export function SchoolHeader({ locale, children, brandHref, notificationSettings
   useLayoutEffect(()=>{account.current?.close();},[pathname]);
   return (
     <header className="school-header">
-      <Link className="brand" href={brandHref ?? `/${locale}`} aria-label={text.school} title={text.school}>
-        <Image src="/school-192.png" alt="" width={44} height={44} />
-        {compactTitle?<span className="shell-brand-labels"><span className="shell-brand-name">{text.school}</span><span className="shell-compact-title" aria-hidden="true" dir="auto">{compactTitle}</span></span>:<span>{text.school}</span>}
-      </Link>
+      {taskMode ? <span className="brand"><Image src="/school-192.png" alt="" width={44} height={44} /><span>{text.school}</span></span>
+        : <Link className="brand" href={brandHref ?? `/${locale}`} aria-label={text.school} title={text.school}>
+          <Image src="/school-192.png" alt="" width={44} height={44} />
+          {compactTitle?<span className="shell-brand-labels"><span className="shell-brand-name">{text.school}</span><span className="shell-compact-title" aria-hidden="true" dir="auto">{compactTitle}</span></span>:<span>{text.school}</span>}
+        </Link>}
       {contextualBack && <div className="school-header-context">{contextualBack}{compactTitle&&<span className="shell-context-title" aria-hidden="true" dir="auto">{compactTitle}</span>}</div>}
       <div className="header-actions">
         {children}
-        {profileHref ? accountMenu ? <button type="button" className="plain-button account-profile-action" aria-label={profileLabel}
+        {!taskMode && (profileHref ? accountMenu ? <button type="button" className="plain-button account-profile-action" aria-label={profileLabel}
           aria-haspopup="dialog" onClick={()=>account.current?.showModal()}><AccountIcon name="user"/></button>
           : <SchoolLink href={profileHref} className="plain-button account-profile-action" aria-label={profileLabel}><AccountIcon name="user"/></SchoolLink>
           : settingsHref ? <SchoolLink href={settingsHref} className="plain-button app-settings-trigger account-settings-action" aria-current={settingsCurrent?"page":undefined} aria-label={settingsLabel}><AccountIcon name="settings"/></SchoolLink>
-          : <AppSettingsSheet locale={locale}>{notificationSettings}</AppSettingsSheet>}
+          : <AppSettingsSheet locale={locale}>{notificationSettings}</AppSettingsSheet>)}
       </div>
-      {accountMenu && profileHref && <dialog ref={account} className="scope-sheet account-actions" aria-label={profileLabel}>
+      {!taskMode && accountMenu && profileHref && <dialog ref={account} className="scope-sheet account-actions" aria-label={profileLabel}>
         <div className="sheet-header">
           <button type="button" className="plain-button" onClick={()=>account.current?.close()}>{text.close}</button>
         </div>
@@ -443,7 +444,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
       }}>{roleName(role)}</button>)}
     </dialog>
   );
-  const header = <SchoolHeader compactTitle={collapsedHeading?.path===pathname&&collapseSelector?collapsedHeading.title:undefined} roleAction={roleAction} locale={locale} brandHref={`${root}/home`} profileHref={profileHref} settingsHref={settingsHref} contextualBack={compactBack ? (onProfile||onPreferences||noticeBack)?profileBack:invoiceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} compact/> : undefined}>{showTabs&&!onNotifications&&<NotificationLink locale={locale} returnTo={profileReturn(locale,pathname+(search?"?"+search:""))}/>}</SchoolHeader>;
+  const header = <SchoolHeader taskMode={screenMode==="task"} compactTitle={collapsedHeading?.path===pathname&&collapseSelector?collapsedHeading.title:undefined} roleAction={roleAction} locale={locale} brandHref={`${root}/home`} profileHref={profileHref} settingsHref={settingsHref} contextualBack={compactBack ? (onProfile||onPreferences||noticeBack)?profileBack:invoiceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} compact/> : undefined}>{showTabs&&!onNotifications&&<NotificationLink locale={locale} returnTo={profileReturn(locale,pathname+(search?"?"+search:""))}/>}</SchoolHeader>;
   return (
     <div ref={shell} className="school-shell" data-screen-mode={screenMode} data-tabs-visible={showTabs} data-theme={theme} data-persona={actor.persona} data-reference-kinder={guardian&&pathname===`${root}/children`?"true":undefined} data-reference-root={guardian&&([`${root}/home`,`${root}/children`,`${root}/calendar`,`${root}/more`,`${root}/more/reports`,`${root}/more/finance-reports`,`${root}/more/invoices`].includes(pathname)||(active==="children"&&!chatViewport)||onProfile||onNotifications||onPreferences||(pathname===`${root}/messages`&&!threadScreen))?"true":undefined} data-reference-start={guardian&&pathname===`${root}/home`?"true":undefined} data-reference-inbox={guardian&&pathname===`${root}/messages`&&!threadScreen?"true":undefined} data-contextual-back={compactBack ? "true" : undefined} data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>
       <a className="skip-link" href="#school-content">{text.skip}</a>
