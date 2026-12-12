@@ -61,7 +61,7 @@ test("UI-T06-10 signed Android Web cash refund can close unsubmitted and confirm
       {...origin,name:"madrasty-ui-locale",value:"de"},
     ]);
     const intent=barrier(),committed=barrier();
-    let status=0,requestMatches=false,outcomeRevision:number|undefined;
+    let status=0,requestMatches=false,outcome:ReturnType<typeof receiptRefundResult.parse>|undefined;
     const writes:string[]=[];
     const exact="/api/v1"+rPath+"/refunds";
     const reason="Synthetische Rückzahlung im isolierten Test";
@@ -81,7 +81,7 @@ test("UI-T06-10 signed Android Web cash refund can close unsubmitted and confirm
       status=response.status();
       if(status===201){
         const body=receiptRefundResult.safeParse((await response.json()).data);
-        if(body.success)outcomeRevision=body.data.revision;
+        if(body.success)outcome=body.data;
       }
       committed.proceed();
       await delivery.wait;
@@ -139,12 +139,26 @@ test("UI-T06-10 signed Android Web cash refund can close unsubmitted and confirm
     await committed.wait;
     await expect(button).toBeDisabled();
     await expect(success).toHaveCount(0);
-    expect(outcomeRevision).toBe(before.revision+1);
+    // One refund command atomically un-applies the full original allocation,
+    // re-allocates its unrefunded balance, and records the single refund.
+    const expectedRevision=before.revision+3;
+    expect(outcome?.revision).toBe(expectedRevision);
     const after=await readReceipt(),reopened=await readInvoice();
     if(after.scope!=="staff")throw Error("Expected unchanged authorized staff receipt scope");
-    expect(after).toMatchObject({revision:before.revision+1,activeMinor:4400,appliedMinor:4400,remainderMinor:0});
+    expect(after).toMatchObject({revision:expectedRevision,activeMinor:4400,appliedMinor:4400,remainderMinor:0});
+    expect(after.history.filter(entry=>entry.revision<=before.revision)).toEqual(before.history);
+    expect(after.history.filter(entry=>entry.revision>before.revision).sort((a,b)=>a.revision-b.revision)
+      .map(({revision,kind})=>({revision,kind}))).toEqual([
+        {revision:before.revision+1,kind:"unapply"},{revision:before.revision+2,kind:"allocate"},{revision:expectedRevision,kind:"refund"},
+      ]);
+    expect(after.allocations).toHaveLength(2);
+    const originalAllocation=after.allocations.find(entry=>entry.id===allocation.id);
+    expect(originalAllocation).toMatchObject({invoiceId,amountMinor:4500,reversedAt:expect.any(String)});
+    const activeAllocations=after.allocations.filter(entry=>entry.reversedAt===null);
+    expect(activeAllocations).toHaveLength(1);
+    expect(activeAllocations[0]).toMatchObject({invoiceId,amountMinor:4400});
     expect(after.refunds).toHaveLength(1);
-    expect(after.refunds?.[0]).toMatchObject({amountMinor:100,refundedDate:schoolClock.day});
+    expect(after.refunds?.[0]).toMatchObject({id:outcome?.id,amountMinor:100,refundedDate:schoolClock.day});
     expect(reopened).toMatchObject({studentId:paid.studentId,period:paid.period,balanceMinor:100,allocatedMinor:4400,state:"partial",receiptIds:[receipt.id]});
     delivery.proceed();
     await expect(success).toBeVisible();
@@ -156,7 +170,8 @@ test("UI-T06-10 signed Android Web cash refund can close unsubmitted and confirm
     await writeFile("qa-artifacts/ui-manifests/receipt-partial-refund-wa.json",JSON.stringify({
       candidate:process.env.GITHUB_SHA??null,caseId:"UI-T06-10",owner:"WF-040",adapter,fixture:school.run,
       closeWrites:0,mutations:1,exactPayload:true,upstreamStatus:201,amountMinor:100,invoiceBalanceMinor:100,
-      noSuccessBeforeDelivery:true,originalReceiptRetained:true,screenshots:files,
+      noSuccessBeforeDelivery:true,originalReceiptRetained:true,revisionIncrement:3,
+      atomicPostings:["unapply","allocate","refund"],screenshots:files,
     }));
   }finally{upstream.proceed();delivery.proceed();await school.close();}
 });

@@ -7,7 +7,7 @@ test('branch inventory reconciles every frozen ID without promoting any subset o
   assert.deepEqual(Object.fromEntries(Object.entries(report.groups).map(([group,value])=>[group,value.total])),{
     cases:130,bindings:276,scenes:250,regions:181,visual:16,gates:6,
   });
-  assert.equal(report.groups.cases.counts['branch-closed'],22);
+  assert.equal(report.groups.cases.counts['branch-closed'],23);
   assert.equal(report.groups.cases.rows.find(row=>row.id==='UI-T07-01')?.status,'branch-closed');
   assert.equal(report.groups.cases.rows.find(row=>row.id==='UI-T03-09')?.status,'branch-closed');
   assert.equal(report.groups.cases.rows.find(row=>row.id==='UI-T02-02')?.status,'branch-closed');
@@ -40,7 +40,7 @@ test('branch inventory reconciles every frozen ID without promoting any subset o
   for(const id of ['UI-T01-07','UI-T01-08','UI-T02-01','UI-T02-05','UI-T02-11','UI-T03-05','UI-T03-06','UI-T03-07']){
     assert.equal(report.groups.cases.rows.find(row=>row.id===id)?.status,'partial');
   }
-  assert.equal(report.groups.cases.counts.partial,45);
+  assert.equal(report.groups.cases.counts.partial,44);
   assert.equal(report.groups.cases.counts.unreconciled,61);
   assert.equal(report.observationOnly,true);
 });

@@ -82,6 +82,7 @@ class NativeReceiptPartialRefundTest {
                 resolver.update(uri,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)
             }finally{bitmap.recycle()}
         }
+        var phase="setup"
         try{
             compose.setContent{InterfaceLanguageProvider("de",{}){
                 SchoolTheme(darkMode=false){Surface{model.session?.let{SchoolWorkspace(model,it,navigation)}}}
@@ -106,12 +107,19 @@ class NativeReceiptPartialRefundTest {
             val success="Erstattung erfasst"
             val reason="Synthetische Teilrückzahlung"
             fun field(label:String)=hasSetTextAction() and text(label)
-            fun stage(){
+            fun stage(attempt:String){
+                phase="$attempt-open"
                 tap(open)
-                val submit=visible(action(confirm))
+                // Wait for this newly mounted real form, including its
+                // current provider date/options; success still cannot exist.
+                val submit=visible(text(confirm))
+                phase="$attempt-before-input"
                 submit.assertIsNotEnabled()
+                phase="$attempt-stage-amount"
                 visible(field("Betrag")).performTextReplacement("1.00")
+                phase="$attempt-stage-reason"
                 visible(field("Begründung")).performTextReplacement(reason)
+                phase="$attempt-staged-assertions"
                 // performTextReplacement invokes actual field semantics and doesn't require
                 // focusing an IME; use exact staged fields before a real control touch.
                 node(field("Betrag")).assertTextContains("1.00")
@@ -119,7 +127,8 @@ class NativeReceiptPartialRefundTest {
                 visible(action(confirm)).assertIsEnabled()
                 compose.onAllNodes(text(success)).assertCountEquals(0)
             }
-            stage()
+            stage("first")
+            phase="actual-disclosure-cancel"
             // The currently approved UI cancels by folding the same actual
             // refund disclosure; there is no separate Cancel dialog/action.
             tap(open)
@@ -127,10 +136,13 @@ class NativeReceiptPartialRefundTest {
             assertEquals(original.toString(),read(rpath).toString())
             assertEquals(initialInvoice.toString(),read(ipath).toString())
             capture("cancelled",action(open))
-            stage()
+            stage("second")
+            phase="arm-and-touch-confirm"
             mark("armed")
             tap(confirm)
+            phase="await-real-provider-held"
             compose.waitUntil(20_000){signal("held").isFile}
+            phase="real-accepted-response-held"
             val busy=visible(text(confirm))
             busy.assertIsNotEnabled()
             compose.onAllNodes(text(success)).assertCountEquals(0)
@@ -145,7 +157,24 @@ class NativeReceiptPartialRefundTest {
             val refund=refunds.getJSONObject(0)
             assertEquals(100,refund.getInt("amountMinor"))
             assertEquals(today,refund.getString("refundedDate"))
-            assertEquals(original.getInt("revision")+1,finalReceipt.getInt("revision"))
+            // One application command adds exactly three ledger postings:
+            // unapply original, reallocate retained balance, then refund.
+            val start=original.getInt("revision")
+            assertEquals(start+3,finalReceipt.getInt("revision"))
+            val appended=finalReceipt.getJSONArray("history").let{a->
+                (0 until a.length()).map(a::getJSONObject).filter{it.getInt("revision")>start}.sortedBy{it.getInt("revision")}
+            }
+            assertEquals(listOf(start+1,start+2,start+3),appended.map{it.getInt("revision")})
+            assertEquals(listOf("unapply","allocate","refund"),appended.map{it.getString("kind")})
+            val corrected=finalReceipt.getJSONArray("allocations").let{a->(0 until a.length()).map(a::getJSONObject)}
+            assertEquals(2,corrected.size)
+            val former=corrected.single{it.getString("id")==allocationId}
+            assertEquals(invoiceId,former.getString("invoiceId"))
+            assertEquals(4500,former.getInt("amountMinor"))
+            assertFalse(former.isNull("reversedAt"))
+            val replacement=corrected.single{it.isNull("reversedAt")}
+            assertEquals(invoiceId,replacement.getString("invoiceId"))
+            assertEquals(4400,replacement.getInt("amountMinor"))
             assertEquals(4400,finalReceipt.getInt("activeMinor"))
             assertEquals(4400,finalReceipt.getInt("appliedMinor"))
             assertEquals(0,finalReceipt.getInt("remainderMinor"))
@@ -158,6 +187,10 @@ class NativeReceiptPartialRefundTest {
             assertEquals(initialInvoice.getJSONArray("receiptIds").toString(),reopened.getJSONArray("receiptIds").toString())
             compose.runOnIdle{assertEquals(actor,model.session?.actor);assertEquals(WorkspacePage.Receipts(receiptId),navigation.page)}
             mark("verified")
+        }catch(failure:Throwable){
+            val line=failure.stackTrace.firstOrNull{it.className.startsWith(NativeReceiptPartialRefundTest::class.java.name)}?.lineNumber?:-1
+            android.util.Log.e("MadrastyNativeQA","Native refund stage=$phase sourceLine=$line type=${failure.javaClass.simpleName}")
+            throw failure
         }finally{store.clear()}
     }
 }

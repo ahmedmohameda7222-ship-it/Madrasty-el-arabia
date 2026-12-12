@@ -34,6 +34,7 @@
     "canonical-prefetch-and-back": "docs/execution/v3-acceptance-continuation.md#observed-canonical-prefetch-navigation-closure-t04-06",
     "forbidden-and-expiry-safe-recovery": "docs/execution/v3-acceptance-continuation.md#observed-forbidden-and-expiry-recovery-closure-t09-11",
     "localized-contextual-popup-origins": "docs/execution/v3-acceptance-continuation.md#observed-context-menu-origin-closure-t07-05",
+    "publication-actual-owners": "docs/execution/v3-acceptance-continuation.md#observed-publication-result-and-draft-closure-t05-04",
     "visual-existing-first-round": "docs/execution/v3-visual-layout-evidence-reuse.md#observed-visual-layout-evidence-reuse"
   },
   "externallyBlocked": {
@@ -61,7 +62,8 @@
     "UI-T06-04": "search-clear-signed-actual-owners",
     "UI-T04-06": "canonical-prefetch-and-back",
     "UI-T09-11": "forbidden-and-expiry-safe-recovery",
-    "UI-T07-05": "localized-contextual-popup-origins"
+    "UI-T07-05": "localized-contextual-popup-origins",
+    "UI-T05-04": "publication-actual-owners"
   },
   "partial": {
     "UI-T01-07": "visual-existing-first-round",
@@ -89,7 +91,6 @@
     "UI-T04-07": "legacy-r14",
     "UI-T05-01": "legacy-r14",
     "UI-T05-03": "legacy-r15",
-    "UI-T05-04": "legacy-r15",
     "UI-T06-02": "legacy-r14",
     "UI-T06-09": "legacy-r14",
     "UI-T06-10": "legacy-r14",

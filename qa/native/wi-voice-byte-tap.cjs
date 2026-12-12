@@ -7,7 +7,7 @@ const {readFileSync,appendFileSync}=require("node:fs");
 const target=process.env.QA_WI_AUDIO_WIRE_TARGET, log=process.env.QA_WI_AUDIO_WIRE_LOG;
 const uuid="[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}";
 const route=new RegExp("^/api/v1/threads/"+uuid+"/media/"+uuid+"$");
-const phases=new Set(["de-original","ar-original","de-controls","ar-controls","de-fresh-mouse","ar-fresh-mouse"]);
+const phases=new Set(["de-original","ar-original","de-controls","ar-controls","de-fresh-mouse","ar-fresh-mouse","de-direct-node","ar-direct-node","de-fresh-clone","ar-fresh-clone"]);
 const kind=v=>["audio","empty","video"].includes(v)?v:v?"other":"absent";
 const framing=v=>["chunked","identity"].includes(v)?v:v?"other":"absent";
 const sized=v=>/^\d{1,8}$/.test(String(v??""))?Number(v):null;

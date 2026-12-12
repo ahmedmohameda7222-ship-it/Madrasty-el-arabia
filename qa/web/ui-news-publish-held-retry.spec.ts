@@ -1,5 +1,5 @@
-import {randomUUID} from "node:crypto";
-import {mkdir} from "node:fs/promises";
+import {createHash,randomUUID} from "node:crypto";
+import {mkdir,writeFile} from "node:fs/promises";
 import {expect,test} from "@playwright/test";
 import {setUpCalendar} from "../fixtures/calendar";
 import {schoolFixtures} from "../fixtures/school";
@@ -152,9 +152,13 @@ test(teacherClass?"UI-T05-04 signed Teacher class News holds and confirms only o
       else await page.touchscreen.tap(x+width/2,y+height/2);
     };
     await mkdir("qa-artifacts/ui-after",{recursive:true});
-    const capture=(phase:string)=>preview.screenshot({
-      path:`qa-artifacts/ui-after/news-publish-held-retry-${teacherClass?"teacher-class-":""}${adapter}-${phase}.png`,animations:"disabled",timeout:8000,
-    });
+    const stem=`news-publish-held-retry-${teacherClass?"teacher-class-":""}${adapter}`;
+    const captures:{path:string;sha256:string}[]=[];
+    const capture=async(phase:string)=>{
+      const path=`qa-artifacts/ui-after/${stem}-${phase}.png`;
+      const image=await preview.screenshot({path,animations:"disabled",timeout:8000});
+      captures.push({path,sha256:createHash("sha256").update(image).digest("hex")});
+    };
     await activate(publish);
     await expect.poll(()=>attempts.length).toBe(1);
     expect(attempts[0].key).toMatch(/^[A-Za-z0-9._~-]{1,128}$/);
@@ -193,6 +197,13 @@ test(teacherClass?"UI-T05-04 signed Teacher class News holds and confirms only o
     await visibleTo(1);
     expect(attempts).toHaveLength(2);
     await capture("published");
+    await mkdir("qa-artifacts/ui-manifests",{recursive:true});
+    await writeFile(`qa-artifacts/ui-manifests/${stem}.json`,JSON.stringify({
+      caseId:"UI-T05-04",fixture:"signed-isolated-publication-retry",adapter,role:scope,
+      attempts:attempts.length,sameAttemptIdentity:attempts[0].key===attempts[1].key&&attempts[0].body===attempts[1].body,
+      firstRejectedBeforeProvider:true,savedDraftRetained:true,providerStatus,authoritativeBeforeDelivery:true,
+      confirmedOnlyAfterDelivery:true,scopedRecipientChecksPassed:true,screenshots:captures,
+    }));
   }finally{
     rejectFirst.release();
     deliverRetry.release();

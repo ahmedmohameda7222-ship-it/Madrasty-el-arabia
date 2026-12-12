@@ -126,7 +126,7 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
           return bytes.subarray(0,bytesRead).toString("utf8").split("\n").flatMap(row=>{
             try{
               const v=JSON.parse(row);
-              if(!["de-original","ar-original","de-controls","ar-controls","de-fresh-mouse","ar-fresh-mouse"].includes(v.phase)||
+              if(!["de-original","ar-original","de-controls","ar-controls","de-fresh-mouse","ar-fresh-mouse","de-direct-node","ar-direct-node","de-fresh-clone","ar-fresh-clone"].includes(v.phase)||
                 !["audio","empty","video","other","absent"].includes(v.type)||!["single","other","none"].includes(v.range)||
                 !["flushed-to-os","closed-before-finish"].includes(v.terminal)||!["chunked","identity","other","absent"].includes(v.transfer))return [];
               const numeric=(n:unknown)=>typeof n==="number"&&Number.isSafeInteger(n)&&n>=0?n:null;
@@ -154,7 +154,7 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
         root.dataset.qaWiAudioComparator="true";
         root.style.cssText="position:fixed;inset:10px auto auto 10px;z-index:2147483647;background:white;color:black;padding:8px";
         document.body.appendChild(root);
-        const events:{mode:string;event:string;t:number;duration:number;position:number;error:number|null;bytes?:number}[]=[];
+        const events:{mode:string;event:string;t:number;at:number;duration:number;position:number;error:number|null;bytes?:number}[]=[];
         const active:HTMLAudioElement[]=[];
         for(const mode of ["touch","mouse"] as const){
           const hidden=true,wave=true;
@@ -207,7 +207,7 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
     }
     const observations=[];
     let actualTouchPlayingFailed=false;
-    async function checkLocale(locale:"de"|"ar",inputDiagnostic?:"mouse"|"touch"){
+    async function checkLocale(locale:"de"|"ar",inputDiagnostic?:"mouse"|"touch"|"direct-node"|"fresh-clone"){
       const ctx=await browser.newContext({...browserOptionsFor(adapter),baseURL:localOrigin,serviceWorkers:"block"});
       let writes=0,successfulMediaReads=0,allowedAckRequests=0,successfulAcks=0,ackFailures=0;
       const unexpectedWrites:string[]=[];
@@ -266,7 +266,7 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
           });
           page.on("requestfinished",r=>add(r,"finish"));
           page.on("requestfailed",r=>add(r,"fail"));
-          await setWirePhase(locale+(inputDiagnostic?"-fresh-mouse":"-original"));
+          await setWirePhase(locale+(inputDiagnostic?(inputDiagnostic==="mouse"?"-fresh-mouse":inputDiagnostic==="touch"?"-original":"-"+inputDiagnostic):"-original"));
         }
 
         page.on("requestfailed",request=>{
@@ -309,6 +309,48 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
         const audio=player.locator("audio");
         await expect(audio).toHaveCount(1);
         expect(await audio.evaluate((el,expectedPath)=>new URL((el as HTMLAudioElement).src).pathname===expectedPath,mediaPath)).toBe(true);
+        if(inputDiagnostic==="direct-node"||inputDiagnostic==="fresh-clone"){
+          if(!wire||successfulMediaReads!==0)throw Error("Cold WI probe needs an untouched signed document");
+          await player.evaluate((panel,variant)=>{
+            const original=panel.querySelector("audio");
+            if(!original||!original.paused||original.readyState!==0)throw Error("Original cold media missing");
+            const candidate=variant==="direct-node"?original:original.cloneNode(false) as HTMLAudioElement;
+            if(candidate!==original)original.parentElement!.append(candidate);
+            const button=document.createElement("button");
+            button.type="button";button.textContent="WI cold diagnostic Play";
+            button.style.cssText="position:fixed;inset:10px auto auto 10px;z-index:2147483647";
+            document.body.append(button);
+            const events:object[]=[];
+            let trusted=false;
+            const trace=(kind:string)=>{
+              if(events.length>=30)return;
+              events.push({kind,at:Date.now(),duration:candidate.duration,time:candidate.currentTime,
+                ready:candidate.readyState,network:candidate.networkState,paused:candidate.paused,ended:candidate.ended,
+                error:candidate.error?.code??null});
+            };
+            for(const event of ["loadstart","durationchange","loadedmetadata","canplay","playing","timeupdate","seeked","pause","ended","stalled","error"])
+              candidate.addEventListener(event,()=>trace(event));
+            button.onclick=event=>{
+              trusted=event.isTrusted;
+              trace(trusted?"trusted-press":"untrusted-press");
+              void candidate.play().then(()=>trace("play-resolved"),()=>trace("play-rejected"));
+            };
+            Reflect.set(window,"__qaWiColdNode",()=>({events,trusted,same:candidate===original,
+              attached:candidate.isConnected&&original.isConnected,duration:candidate.duration,time:candidate.currentTime,
+              ended:candidate.ended,usable:candidate.readyState>=2}));
+          },inputDiagnostic);
+          try{
+            await page.getByRole("button",{name:"WI cold diagnostic Play",exact:true}).tap({timeout:3000});
+            await page.waitForFunction(()=>{const state=Reflect.get(window,"__qaWiColdNode")?.();return state?.ended||state?.time>=.8;},
+              null,{timeout:3500}).catch(()=>undefined);
+          }finally{
+            const node=await page.evaluate(()=>Reflect.get(window,"__qaWiColdNode")?.());
+            console.error("WI cold mounted-node observation: "+JSON.stringify({
+              locale,inputDiagnostic,node,browser:wireRows,server:await serverWire(),
+            }));
+          }
+          return; // diagnostics can never produce a passed locale or acceptance manifest
+        }
         const readEvents=async()=>await page.evaluate(()=>
           Reflect.get(window,"__qaSignedVoiceSeekEvents") as {inputs:number;trusted:number;last:number|null;seeking:number;seeked:number;loads:number;emptied:number;sameElement:boolean});
         await player.evaluate((panel,wi)=>{
@@ -494,6 +536,15 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
       try{await checkLocale(locale);}
       catch(originalFailure){
         if(adapter==="ios"&&actualTouchPlayingFailed){
+          if(wire){
+            // Distinct cold documents; neither direct node nor clone can
+            // substitute for the original first-party trusted control above.
+            for(const mode of ["direct-node","fresh-clone"] as const){
+              try{await checkLocale(locale,mode);}
+              catch(error){console.error("WI cold "+mode+" inconclusive: "+(error instanceof Error?error.name:"unknown"));}
+            }
+            throw originalFailure;
+          }
           // New context/document, identical protected source and routing, trusted
           // mouse only. Report observations but never replace WI touch evidence.
           let mouseReachedFullPlayback=false;

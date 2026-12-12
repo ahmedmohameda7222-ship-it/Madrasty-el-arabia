@@ -6,7 +6,7 @@ import { NativeButton } from "../../ui/NativeControls";
 import {NativeOverlay} from "../../ui/NativeOverlays";
 import { NativeIconButton } from "@/ui/NativeControls";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { z } from "zod";
 import {
   dayExceptionSchema, daysSchema, schoolClassSchema, settingsSchema, yearChangeInput, yearInput, yearSchema,
@@ -192,7 +192,7 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
   const [draftReason, setDraftReason] = useState("");
   const [dayEditorTouched,setDayEditorTouched]=useState(false);
   const dayActionTouch=useRef<{button:HTMLButtonElement|null;time:number;id:number}|null>(null);
-  function captureDayActionTouch(event:PointerEvent<HTMLFormElement>) {
+  function captureDayActionTouch(event:ReactPointerEvent<HTMLFormElement>) {
     if(event.pointerType!=="touch"||!event.isPrimary){
       dayActionTouch.current=null;
       return;
@@ -201,11 +201,11 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
     const button=hit?.closest<HTMLButtonElement>("button[data-calendar-day-write]");
     dayActionTouch.current={button:button?.form===event.currentTarget?button:null,time:performance.now(),id:event.pointerId};
   }
-  function captureDayActionEnd(event:PointerEvent<HTMLFormElement>) {
+  function captureDayActionEnd(event:ReactPointerEvent<HTMLFormElement>) {
     const current=dayActionTouch.current;
     if(current?.id===event.pointerId)current.time=performance.now();
   }
-  function guardDayActionClick(event:MouseEvent<HTMLFormElement>) {
+  function guardDayActionClick(event:ReactMouseEvent<HTMLFormElement>) {
     const start=dayActionTouch.current;
     dayActionTouch.current=null;
     // Touch adjustment can synthesize a click on Save or Remove from their
