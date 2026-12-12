@@ -80,3 +80,16 @@ sys.stdout.buffer.write(b.getvalue())`],{input:JSON.stringify(payload)});
     assert.throws(()=>verify({artifact:{...artifact,digest:'sha256:'+'c'.repeat(64)}}),/digest differs/);
   }
 });
+
+test('Staff Final reads only explicitly allowed branch and the exact joined producer run',async()=>{
+  const {collectStaffCancelCase,closeCurrentStaffCancel}=await import('./case-group-staff-cancel.mjs');
+  const candidate='a'.repeat(40);
+  await assert.rejects(collectStaffCancelCase({candidate,branch:'arbitrary',webRunId:1,androidRunId:1,read:{}}),/invalid Staff group branch/);
+  const fields={id:1,path:'.github/workflows/ci-v3-final.yml',head_sha:candidate,head_branch:'qa/native-ui-v3-acceptance-closure',
+    repository:{full_name:'ahmedmohameda7222-ship-it/Madrasty-el-arabia'},run_attempt:1};
+  const read={run:async()=>fields,runAttempt:async()=>fields,jobsAttempt:async()=>[],artifacts:async()=>[]};
+  const result=await collectStaffCancelCase({candidate,branch:fields.head_branch,webRunId:1,androidRunId:1,read});
+  assert.equal(result.verifiedCount,0);
+  assert.equal(result.completeCase,false);
+  await assert.rejects(closeCurrentStaffCancel({candidate,branch:fields.head_branch,runId:1,read}),/0\/5 exact producers/);
+});

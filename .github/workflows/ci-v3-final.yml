@@ -477,6 +477,9 @@ jobs:
     name: Require every applicable V3 gate
     if: always() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
     needs: [core, web, android, audit, migration-rehearsal, domain-regression, performance-completeness, scope-web-evidence, scope-native-evidence, reference-production, dense-roster-paired, finance-caller-evidence]
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -510,6 +513,8 @@ jobs:
             node qa/performance/verify-dense-roster-pairs.mjs "$RUNNER_TEMP/v3-current-g5-roster/v3-g5-dense-roster-paired-$GITHUB_SHA-$profile" 1821d9f47fffa7729badf8465ed875225d442163 "$GITHUB_SHA" "$profile"
           done
       - env:
+          GITHUB_TOKEN: ${{ github.token }}
+          QA_FINAL_CURRENT_STAFF_CANCEL: '1'
           QA_FINAL_JOB_RESULTS: ${{ toJSON(needs) }}
           QA_FINAL_SCOPE_WEB_FILE: ${{ runner.temp }}/v3-current-web-proof/v3-web-verified.json
           QA_FINAL_SCOPE_NATIVE_FILE: ${{ runner.temp }}/v3-current-native-proof/v3-native-verified.json

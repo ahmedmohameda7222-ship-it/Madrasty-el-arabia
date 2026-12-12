@@ -7,6 +7,7 @@ import {closeCurrentFinance} from './evidence-finance-closure.mjs';
 import {closeCurrentBackFallback} from './evidence-android-back-fallback.mjs';
 import {closeCurrentPendingExit} from './evidence-pending-closure.mjs';
 import {closeCurrentLanguage} from './evidence-language-closure.mjs';
+import {closeCurrentStaffCancel} from './case-group-staff-cancel.mjs';
 
 const read=(path)=>JSON.parse(readFileSync(path,'utf8'));
 const head=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
@@ -51,6 +52,11 @@ if(finance){
   addCurrent(closeCurrentPendingExit({
     candidate,runId,runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),web:read(webScope),native:read(nativeScope),compiled,
   }));
+}
+if(process.env.QA_FINAL_CURRENT_STAFF_CANCEL==='1'){
+  assert.equal(process.argv[2],'require','historical report cannot query current Staff proof');
+  addCurrent(await closeCurrentStaffCancel({candidate,branch:process.env.GITHUB_REF_NAME,
+    runId:Number(process.env.GITHUB_RUN_ID),token:process.env.GITHUB_TOKEN}));
 }
 const result=checkCandidateEvidence({candidate,inventory,records,
   hasVerifiedProof:item=>liveProofs.some(hasProof=>hasProof(item))});

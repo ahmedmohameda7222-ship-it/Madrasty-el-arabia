@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {actionsEvidenceReader} from './evidence-github-read.mjs';
 import {exactGroupArchive,groupStatus,latestGroupProducer} from './case-group-attempts.mjs';
@@ -6,14 +7,15 @@ import {staffCancelNativeSources,verifyStaffCancelNativeArtifact} from './eviden
 import {staffCancelWebSources,verifyStaffCancelWebArtifact} from './evidence-staff-cancel-web.mjs';
 
 const repository='ahmedmohameda7222-ship-it/Madrasty-el-arabia';
-const branch='feat/native-ui-v3-implementation-2026-12-12';
+const historicalBranch='feat/native-ui-v3-implementation-2026-12-12';
+const permittedBranches=new Set([historicalBranch,'qa/native-ui-v3-acceptance-closure']);
 const final='.github/workflows/ci-v3-final.yml';
 const webPilot='.github/workflows/ci-v3-web.yml',androidPilot='.github/workflows/ci-v3-android.yml';
 const scope='actual-staff-create-cancel-bounds-and-no-authoritative-write';
 const caseId='UI-T02-02';
 const validId=id=>Number.isSafeInteger(id)&&id>0;
 
-async function bundle(read,runId,permitted,candidate){
+async function bundle(read,runId,permitted,candidate,branch){
   const latest=await read.run(runId);
   assert.equal(latest.id,runId);
   assert.ok(permitted.includes(latest.path),'case group run is from another workflow');
@@ -38,11 +40,12 @@ async function bundle(read,runId,permitted,candidate){
   return {path:latest.path,attempts,artifacts};
 }
 
-export async function collectStaffCancelCase({read,candidate,webRunId,androidRunId}){
+export async function collectStaffCancelCase({read,candidate,webRunId,androidRunId,branch=historicalBranch}){
+  assert.ok(permittedBranches.has(branch),'invalid Staff group branch');
   assert.match(candidate,/^[a-f0-9]{40}$/);
   assert.ok(validId(webRunId)&&validId(androidRunId),'Staff group needs exact Actions runs');
-  const [web,android]=webRunId===androidRunId?await bundle(read,webRunId,[final],candidate).then(b=>[b,b]):
-    await Promise.all([bundle(read,webRunId,[webPilot],candidate),bundle(read,androidRunId,[androidPilot],candidate)]);
+  const [web,android]=webRunId===androidRunId?await bundle(read,webRunId,[final],candidate,branch).then(b=>[b,b]):
+    await Promise.all([bundle(read,webRunId,[webPilot],candidate,branch),bundle(read,androidRunId,[androidPilot],candidate,branch)]);
   const sources=[...staffCancelWebSources().map(source=>({source:{...source,job:(web.path===final?'web / ':'')+source.job},bundle:web,kind:'web'})),
     ...staffCancelNativeSources().filter(source=>source.workflow===android.path).map(source=>({source,bundle:android,kind:'android'}))];
   assert.equal(sources.length,5,'Staff Cancel requires three Web profiles and both Android widths');
@@ -66,10 +69,24 @@ export async function collectStaffCancelCase({read,candidate,webRunId,androidRun
   return groupStatus({caseId,candidate,scope,requiredKeys:sources.map(({source})=>source.key),rows});
 }
 
+// Final can call this only after verified producer jobs. A repository-owned
+// JSON record is not a trusted attestation.
+export async function closeCurrentStaffCancel({candidate,branch,runId,token,read=actionsEvidenceReader({repository,token})}){
+  assert.ok(branch,'Staff Final requires the exact current branch');
+  const group=await collectStaffCancelCase({read,candidate,branch,webRunId:runId,androidRunId:runId});
+  assert.ok(group.completeCase,`Current Staff Cancel evidence has ${group.verifiedCount}/5 exact producers`);
+  assert.ok(group.rows.every(row=>row.proof.runId===runId),'Staff Final observation from another run');
+  const producerSet=group.rows.map(({key,proof})=>[key,proof.jobId,proof.artifactId,proof.archiveDigest]).sort();
+  const ref='actions-staff-cancel:'+runId+':'+createHash('sha256').update(JSON.stringify(producerSet)).digest('hex');
+  const assertion='Staff creation on WA/WI/WD and Compose 320/390: separate ≥48 action targets and ≥12 gap, actual Cancel returns to caller and does not provision';
+  return {record:{group:'cases',id:caseId,status:'verified',evidence:[{sha:candidate,ref,assertion}]},
+    hasProof:item=>item.key==='cases:'+caseId&&item.candidate===candidate&&item.ref===ref&&item.assertion===assertion};
+}
+
 if(import.meta.url===pathToFileURL(process.argv[1]??'').href){
-  const [candidate,webId,nativeId]=process.argv.slice(2);
+  const [candidate,webId,nativeId,branch=historicalBranch]=process.argv.slice(2);
   const read=actionsEvidenceReader({repository,token:process.env.GITHUB_TOKEN});
-  collectStaffCancelCase({read,candidate,webRunId:Number(webId),androidRunId:Number(nativeId)}).then(report=>console.log(JSON.stringify(report))).catch(()=>{
+  collectStaffCancelCase({read,candidate,webRunId:Number(webId),androidRunId:Number(nativeId),branch}).then(report=>console.log(JSON.stringify(report))).catch(()=>{
     console.error('Cannot verify metadata for the exact Staff Cancel acceptance group.');
     process.exitCode=1;
   });
