@@ -89,3 +89,15 @@ test('shadow pilots lock an exact 320dp method and five 430dp Arabic dark family
     {width:430,target:'google_apis',count:5},
   ]);
 });
+
+test('ordinary emulator script lines parse under the action runner POSIX shell',async()=>{
+  const {parse}=await import('yaml');
+  const {spawnSync}=await import('node:child_process');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8'));
+  const emulator=workflow.jobs['ordinary-emulator'].steps.find(step=>step.uses?.includes('emulator-runner'));
+  for(const line of emulator.with.script.trim().split('\n')){
+    const checked=spawnSync('sh',['-n','-c',line],{encoding:'utf8'});
+    assert.equal(checked.status,0,checked.stderr||line);
+  }
+  assert.match(emulator.with.script,/case "\$WIDTH" in 320\|390\|430\)/);
+});

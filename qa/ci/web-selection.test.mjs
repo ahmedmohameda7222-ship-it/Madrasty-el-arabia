@@ -103,3 +103,27 @@ test('private recovery checks accepted sign-in and preferences, then verifies pe
   assert.match(spec,/await page\.request\.get\(/);
   assert.match(spec,/toHaveURL\(url=>url\.pathname===`\/\$\{preferred\}\/school\/home`/);
 });
+
+test('replacing one required named behavior with a different passing test does not satisfy evidence',async()=>{
+  const {checkWebResult,digestWebSelection}=await import('./web-result.mjs');
+  const required=digestWebSelection([['file.spec.ts','required A'],['file.spec.ts','required B']]);
+  assert.equal(required,digestWebSelection([['file.spec.ts','required B'],['file.spec.ts','required A']]));
+  assert.throws(()=>digestWebSelection([['file.spec.ts','required A'],['file.spec.ts','required A']]),/duplicate/i);
+  const outcome={selected:2,passed:2,failed:0,skipped:0,interrupted:0,status:'passed',selectionDigest:required,passDigest:required};
+  assert.deepEqual(checkWebResult(outcome,2,required),outcome);
+  const substitution=digestWebSelection([['file.spec.ts','required A'],['file.spec.ts','different C']]);
+  assert.throws(()=>checkWebResult({...outcome,selectionDigest:substitution,passDigest:substitution},2,required),/V3 web selection/);
+  assert.throws(()=>checkWebResult({...outcome,passDigest:substitution},2,required),/V3 web selection/);
+});
+
+test('all current Web invocations have a committed list-mode evidence fingerprint',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const lock=JSON.parse(readFileSync('qa/ci/web-selection-lock.json','utf8'));
+  const matrix=listWebMatrix();
+  assert.deepEqual(Object.keys(lock).sort(),matrix.map(x=>x.lane).sort());
+  for(const {lane} of matrix){
+    assert.equal(lock[lane].length,getWebLane(lane).specs.length,lane);
+    for(const digest of lock[lane])assert.match(digest,/^[a-f0-9]{64}$/);
+  }
+  assert.notDeepEqual(lock['compat-firefox'],lock['compat-webkit']);
+});

@@ -10,7 +10,9 @@ on:
     paths:
       - '.github/workflows/ci-v3-web.yml'
       - 'qa/ci/*web*.mjs'
+      - 'qa/ci/web-selection-lock.json'
       - 'qa/web/ui-native-reference-voice.spec.ts'
+      - 'qa/web/ui-native-v3-recovery.spec.ts'
 permissions:
   contents: read
 concurrency:

@@ -1,0 +1,128 @@
+{
+  "ios-finance-admin-de-320": [
+    "4a95529afac58e3adbce899a3bffc4b0179c215db54501702f23faae01c31e6a",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-admin-de-390": [
+    "4a95529afac58e3adbce899a3bffc4b0179c215db54501702f23faae01c31e6a",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-admin-de-430": [
+    "4a95529afac58e3adbce899a3bffc4b0179c215db54501702f23faae01c31e6a",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-admin-de-1280": [
+    "4a95529afac58e3adbce899a3bffc4b0179c215db54501702f23faae01c31e6a",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-admin-ar-320": [
+    "6fc91799b5e06fd9b9f9b0458e6e0b40c284654044a2a612003dbd1802a9a718",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-admin-ar-390": [
+    "6fc91799b5e06fd9b9f9b0458e6e0b40c284654044a2a612003dbd1802a9a718",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-admin-ar-430": [
+    "6fc91799b5e06fd9b9f9b0458e6e0b40c284654044a2a612003dbd1802a9a718",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-admin-ar-1280": [
+    "6fc91799b5e06fd9b9f9b0458e6e0b40c284654044a2a612003dbd1802a9a718",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-guardian-de-de-320": [
+    "d514e63d5e326c1e813e0c57c6a9ada550297c55de5784b95266d5bbee9c8f8d",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-guardian-de-de-390": [
+    "d514e63d5e326c1e813e0c57c6a9ada550297c55de5784b95266d5bbee9c8f8d",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-guardian-de-de-430": [
+    "d514e63d5e326c1e813e0c57c6a9ada550297c55de5784b95266d5bbee9c8f8d",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-guardian-de-de-1280": [
+    "d514e63d5e326c1e813e0c57c6a9ada550297c55de5784b95266d5bbee9c8f8d",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-guardian-ar-ar-320": [
+    "99af01a40c402051707369fea67a98acecafa01a1ec1afe7497d0508b5cddea7",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-guardian-ar-ar-390": [
+    "99af01a40c402051707369fea67a98acecafa01a1ec1afe7497d0508b5cddea7",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-guardian-ar-ar-430": [
+    "99af01a40c402051707369fea67a98acecafa01a1ec1afe7497d0508b5cddea7",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-guardian-ar-ar-1280": [
+    "99af01a40c402051707369fea67a98acecafa01a1ec1afe7497d0508b5cddea7",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "compat-firefox": [
+    "888e2fb5c49eca9eb22c9cd16d8e6a13ae41935df98eab8f15432b3ef4af370c"
+  ],
+  "compat-webkit": [
+    "404855e6664853d876878f22a3e835695e397f6e81eb5116687534fbd4d45338"
+  ],
+  "core-chromium": [
+    "756faa748ae69e73b54da13806e9e89dde1f8866e70a9f85636cdafb9ef844a0",
+    "7e4c1febd037905c7507c2bbe1e47ce6e1dabcea75fed541e09029874b4c0580",
+    "b0923eb897783ad3ee560fdb1291cab60d8adcbe88c01760106b8697ec41717a",
+    "2cc95c3afe85649545196b22ea6549b7d302a2850909a8f707ee052038207e1c",
+    "58528f890a981f8f8d66a6e4f23f1564c7148e7415ac042ae16101a0d4609a7d",
+    "e9011e391ef671b3ef7509f6c447744c2ee2059f0ea48dd482004f4f508ea217",
+    "0d799c072105d8f347259e95b405adbc941a40d360ca3767c59d305a3330437b",
+    "94dd9a7252b04bfb34f30c3e9790902622f0195277e6ca8b9c44802ec6b62055"
+  ],
+  "core-webkit": [
+    "d38df9ee1d05c54fbc45381442e6564c299f04c6ea26a5651dd0e1e3b8a7ad11",
+    "0baaf0095d5da32d6b0243ca86d2c1072ffbcf468a9ce50ea9b9eb3d122da1cc",
+    "97d8a26355d0d2fc3a59aefbab54aee81c24ea6484229edceba49f50815cc7dc",
+    "6974eb357455fa4411be3817ad5f60bbb5dc4b89f91b3693d5460a0d41c22b12",
+    "46cd6dd8a862aa92d0dfd9c2ad30105a46bc00667f764304580fb155f9056702"
+  ],
+  "guardian-reference": [
+    "67cebf1d203f2337ac3780e957e4c53d5c2b5290ba1253af133c48f4ca5a9c82"
+  ],
+  "teacher-attendance": [
+    "b00a83cca1f036e4311e18d14d5197c996930f9a4663e2cd157887931e4c06eb"
+  ],
+  "teacher-assessment": [
+    "a3fe17d5438b6df054f55ebbc3095da9516778caf25d6efae8b2a7226555a9b9"
+  ],
+  "finance-admin-de": [
+    "ae1e3fe7654b4e79502dad6cf96b1a7810782dd168a200e51d71f236867f861b"
+  ],
+  "finance-admin-ar": [
+    "ae1e3fe7654b4e79502dad6cf96b1a7810782dd168a200e51d71f236867f861b"
+  ],
+  "finance-guardian-de": [
+    "ae1e3fe7654b4e79502dad6cf96b1a7810782dd168a200e51d71f236867f861b"
+  ],
+  "finance-guardian-ar": [
+    "ae1e3fe7654b4e79502dad6cf96b1a7810782dd168a200e51d71f236867f861b"
+  ],
+  "guardian-navigation": [
+    "fff1385f901086cd51595858385d1a56afd48a9ad67a50a07d1781e0e7b7f4ac"
+  ],
+  "account-recovery": [
+    "5f09a8451a5257c6a376bd379aec2f57372dfe6e7ef44e88afe2c614ffb25e48"
+  ],
+  "inbox-gestures": [
+    "28fb5ccbc107abfeea7f16efb2cae2c6b75d74b76cab78d4f7198a0d2c0d56ba"
+  ],
+  "inventory-teacher": [
+    "7013bde27efed7a6ee68163f78183b6c2e69673aee6002aabbf9647cc0eed058"
+  ],
+  "inventory-guardian": [
+    "0d6b3feeacc7171b2daf011fec523fa28627ccdee62ec5e659be33f1c4fd0cba"
+  ],
+  "inventory-admin": [
+    "9f6fb0ad7cf8ffe5fd896eb90b869fff4cdfff26aa96d98fc1f1d22f76f86bb3"
+  ]
+}

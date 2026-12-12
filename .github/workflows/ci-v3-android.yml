@@ -114,7 +114,7 @@ jobs:
           profile: pixel_2
           disable-animations: true
           script: |
-            [[ "$WIDTH" =~ ^(320|390|430)$ ]]
+            case "$WIDTH" in 320|390|430) ;; *) exit 2 ;; esac
             adb shell wm size "$((WIDTH * 2))x1688"
             adb shell wm density 320
             bash qa/native/run-visual-shard.sh "$JOURNEY" "$FOLDER" "$PNG_COUNT"

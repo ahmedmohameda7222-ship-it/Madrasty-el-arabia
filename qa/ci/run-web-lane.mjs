@@ -9,6 +9,8 @@ import {checkWebResult} from './web-result.mjs';
 const id=process.argv[2];
 if(process.argv.length!==3)throw new Error('Usage: run-web-lane.mjs <lane>');
 const lane=getWebLane(id);
+const required=JSON.parse(readFileSync(new URL('./web-selection-lock.json',import.meta.url),'utf8'))[id];
+if(!Array.isArray(required)||required.length!==lane.specs.length||required.some(digest=>!(/^[a-f0-9]{64}$/).test(digest)))throw new Error('Missing complete approved Web selection lock');
 const evidence=resolve(process.env.RUNNER_TEMP??tmpdir(),'v3-web-output',id);
 const temporary=mkdtempSync(join(tmpdir(),'madrasty-v3-web-'));
 let selected=0;
@@ -26,7 +28,7 @@ try{
     if(child.error)throw new Error(`V3 web runner could not start for approved lane ${id}`);
     let summary;
     try{summary=JSON.parse(readFileSync(resultFile,'utf8'));}catch{/* missing evidence fails below */}
-    selected+=checkWebResult(summary,spec.expected).selected;
+    selected+=checkWebResult(summary,spec.expected,required[index]).selected;
     if(child.status!==0)throw new Error(`V3 web runtime failed for approved lane ${id}`);
     for(const path of spec.requiredPngs??[]){
       const bytes=readFileSync(path);
@@ -35,6 +37,6 @@ try{
     }
   }
   const candidate=process.env.GITHUB_SHA??'local';
-  if(lane.artifacts)writeFileSync(join(evidence,'evidence.json'),JSON.stringify({candidate,lane:id,engine:lane.engine,project:lane.project,selected,passed:selected,screenshots}));
+  if(lane.artifacts)writeFileSync(join(evidence,'evidence.json'),JSON.stringify({candidate,lane:id,engine:lane.engine,project:lane.project,selected,passed:selected,selectionDigests:required,screenshots}));
   console.log(`V3 web lane ${id}: ${selected} selected and passed, verified result count`);
 }finally{rmSync(temporary,{recursive:true,force:true});}

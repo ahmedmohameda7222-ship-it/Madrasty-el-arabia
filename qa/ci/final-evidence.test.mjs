@@ -47,3 +47,17 @@ test('current frozen catalog is audited without claiming acceptance',async()=>{
   assert.notEqual(full.status,0);
   assert.match(full.stderr,/final acceptance evidence remains open/);
 });
+
+test('full final is reachable before its workflow is on main, only by explicit opt-in on the approved branch',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {parse}=await import('yaml');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-final.yml','utf8'));
+  assert.ok(!Object.hasOwn(workflow.on,'pull_request_target'));
+  assert.deepEqual(workflow.on.push.branches,['feat/native-ui-v3-implementation-2026-12-12']);
+  assert.ok(workflow.on.push.paths.includes('qa/ci/final-*'));
+  const opt="github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'";
+  for(const name of ['core','web','android','migration-rehearsal','performance-completeness','require-final'])assert.ok(workflow.jobs[name].if.includes(opt),name);
+  assert.ok(workflow.jobs['domain-regression'].strategy.matrix.suite.includes(opt));
+  assert.ok(workflow.jobs['performance-plan'].steps.find(step=>step.id==='select').env.MODE.includes(opt));
+  assert.match(workflow.jobs['require-final'].if,/^always\(\) && \(/);
+});
