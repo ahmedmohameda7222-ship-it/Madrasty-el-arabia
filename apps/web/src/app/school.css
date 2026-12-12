@@ -5,15 +5,40 @@
 :root {
   color-scheme: light dark;
   --canvas: #f7f8fa;
-  --card: #fff;
-  --inset: #edf2f8;
-  --ink: #172c37;
-  --muted: #3c5664;
-  --rule: #e7edf3;
+  --card: #ffffff;
+  --inset: #edf2ef;
+  --ink: #151619;
+  --muted: #505c57;
+  --rule: #c9d3cd;
   --primary: #076e61;
-  --on-primary: #fff;
+  --on-primary: #ffffff;
+  --primary-pressed: #05584e;
+  --on-primary-pressed: #ffffff;
+  --selected-container: #deeee9;
+  --on-selected-container: #076e61;
+  --control-outline: #79827f;
+  --focus: #076e61;
+  --disabled-container: #e2e4e6;
+  --on-disabled: #62636c;
+  --success: #176b42;
+  --success-container: #e1f4e8;
+  --warning: #805500;
+  --warning-container: #fff0ce;
+  --error: #a4262c;
+  --error-container: #fde8e7;
+  --info: #1458a0;
+  --info-container: #e6f0fc;
+  --tonal-surface: #e8eeeb;
+  --skeleton-base: #e9e9ee;
+  --skeleton-highlight: #d8d8df;
+  --chat-canvas: #f2f2f7;
+  --chat-incoming: #ffffff;
+  --chat-outgoing: #deeee9;
+  --chat-text: #151619;
+  --chat-incoming-timestamp: #505c57;
+  --chat-outgoing-timestamp: #505c57;
   --coral: #f16f66;
-  --danger: #a52c36;
+  --danger: #a4262c;
   --yellow: #ffca56;
   --sky: #74c4fd;
   --violet: #a492f6;
@@ -28,28 +53,78 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
     --canvas: #121212;
-    --card: #1b2634;
-    --inset: #162131;
-    --ink: #f3f6fb;
-    --muted: #d4ddeb;
-    --rule: #354556;
+    --card: #1c1c1c;
+    --inset: #282828;
+    --ink: #f4f4f7;
+    --muted: #b8c6bf;
+    --rule: #3b3b3b;
     --primary: #8bdec0;
-    --on-primary: #10332a;
-    --danger: #ff9a9e;
+    --on-primary: #07382e;
+    --primary-pressed: #72c6a7;
+    --on-primary-pressed: #07382e;
+    --selected-container: #243b32;
+    --on-selected-container: #8bdec0;
+    --control-outline: #84848c;
+    --focus: #8bdec0;
+    --disabled-container: #303033;
+    --on-disabled: #a1a1aa;
+    --success: #a3e5b8;
+    --success-container: #173b29;
+    --warning: #ffd58a;
+    --warning-container: #443312;
+    --error: #ffb4ab;
+    --error-container: #481e22;
+    --info: #b5d6ff;
+    --info-container: #17334f;
+    --tonal-surface: #26312c;
+    --skeleton-base: #2c2c2e;
+    --skeleton-highlight: #38383a;
+    --chat-canvas: #111b18;
+    --chat-incoming: #252b29;
+    --chat-outgoing: #155747;
+    --chat-text: #f4f4f7;
+    --chat-incoming-timestamp: #a1a1aa;
+    --chat-outgoing-timestamp: #c5ded6;
+    --danger: #ffb4ab;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
     --canvas: #121212;
-    --card: #1b2634;
-    --inset: #162131;
-    --ink: #f3f6fb;
-    --muted: #d4ddeb;
-    --rule: #354556;
+    --card: #1c1c1c;
+    --inset: #282828;
+    --ink: #f4f4f7;
+    --muted: #b8c6bf;
+    --rule: #3b3b3b;
     --primary: #8bdec0;
-    --on-primary: #10332a;
-    --danger: #ff9a9e;
+    --on-primary: #07382e;
+    --primary-pressed: #72c6a7;
+    --on-primary-pressed: #07382e;
+    --selected-container: #243b32;
+    --on-selected-container: #8bdec0;
+    --control-outline: #84848c;
+    --focus: #8bdec0;
+    --disabled-container: #303033;
+    --on-disabled: #a1a1aa;
+    --success: #a3e5b8;
+    --success-container: #173b29;
+    --warning: #ffd58a;
+    --warning-container: #443312;
+    --error: #ffb4ab;
+    --error-container: #481e22;
+    --info: #b5d6ff;
+    --info-container: #17334f;
+    --tonal-surface: #26312c;
+    --skeleton-base: #2c2c2e;
+    --skeleton-highlight: #38383a;
+    --chat-canvas: #111b18;
+    --chat-incoming: #252b29;
+    --chat-outgoing: #155747;
+    --chat-text: #f4f4f7;
+    --chat-incoming-timestamp: #a1a1aa;
+    --chat-outgoing-timestamp: #c5ded6;
+    --danger: #ffb4ab;
   }
 }
 
@@ -65,7 +140,7 @@ a { color: var(--primary); }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; }
-:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 [dir=rtl] .mirrored { transform: scaleX(-1); }
 
 .screen-reader-only, .skip-link:not(:focus) {

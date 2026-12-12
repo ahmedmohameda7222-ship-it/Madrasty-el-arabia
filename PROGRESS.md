@@ -146,3 +146,6 @@ Record time, task/step reached, source revision or pending local files, evidence
 
 ## Native UI V3 — current owner execution checkpoint (2026-12-12)
 PR #50, B01-01 IN_PROGRESS. B00 superseded, not passed; old PR #49 closed unmerged. All original frozen design and acceptance requirements retained. See [current progress and ruling](docs/execution/native-ui-v2-progress.md). First focused browser test committed; results pending. No product edits or merge/deploy at this checkpoint.
+
+
+2026-12-12 latest owner directive (PR #50): implementation-first, B00 permanently superseded; no new tests or runtime verification during Classic ChatGPT implementation. B01-01 IN_PROGRESS: shared web/Android semantic palette and New Chat on-primary mapping committed with this entry. Remaining B01-01 consumers not complete; next CS-009 Calendar palette, staff/finance and shared state/boundary/theme consumers. See dedicated ledger for exact checkpoint. QA_PENDING_CODEX; no merge/deployment or acceptance claim.
