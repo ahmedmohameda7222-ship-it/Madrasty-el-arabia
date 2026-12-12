@@ -3950,20 +3950,37 @@
         "VR16"
       ],
       "baseline_capture": {
-        "run_id": 48896774950,
-        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
-        "job_id": 150379069934,
-        "status": "LEGACY_BASELINE_FAILED",
-        "artifact": null,
-        "failure": "ComposeTimeoutException at AuthenticatedJourneyTest.kt:206 (admin edit/save/cancel); no passed instrumentation or screenshots"
+        "run_id": 48899113029,
+        "git_sha": "776f7b3bd90eaf8dc508180108621c4501b92889",
+        "job_id": 150386946777,
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16582450555,
+          "sha256": "270bfcf6f06c369ed98f70d9c0b780e24e981be992335bf7ba33a0d5d7fe4c1f",
+          "files": [
+            "qa-artifacts/native-account/matrix-admin-de-light-read.png",
+            "qa-artifacts/native-account/matrix-admin-de-light-bottom.png"
+          ]
+        },
+        "instrumentation": {
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "method": "nativeRoleProfileAdminGerman"
+        },
+        "dimensions_px": [
+          780,
+          1688
+        ]
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Actual legacy native admin journey failed; diagnose exact IME condition, preserve assertions, no V3 acceptance.",
-      "status": "SOURCE_BOUND_RUNTIME_BLOCKED",
+      "source_NA_or_blocker_reason": "Admin passed. Guardian focus timeout on same SHA. V3 scenarios, OS, insets, font scale and independent review pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_REVIEW_PENDING",
       "prior_baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
@@ -3971,6 +3988,14 @@
         "artifact": null,
         "job_id": 150370319728,
         "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+      },
+      "failed_baseline_capture": {
+        "run_id": 48896774950,
+        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
+        "job_id": 150379069934,
+        "status": "LEGACY_BASELINE_FAILED",
+        "artifact": null,
+        "failure": "ComposeTimeoutException at AuthenticatedJourneyTest.kt:206 (admin edit/save/cancel); no passed instrumentation or screenshots"
       }
     },
     {
@@ -4045,20 +4070,36 @@
         "VR16"
       ],
       "baseline_capture": {
-        "run_id": 48896774950,
-        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
-        "job_id": 150379069934,
-        "status": "LEGACY_BASELINE_FAILED",
-        "artifact": null,
-        "failure": "ComposeTimeoutException at AuthenticatedJourneyTest.kt:206 (admin edit/save/cancel); no passed instrumentation or screenshots"
+        "run_id": 48899113029,
+        "git_sha": "776f7b3bd90eaf8dc508180108621c4501b92889",
+        "job_id": 150386946777,
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16582450555,
+          "sha256": "270bfcf6f06c369ed98f70d9c0b780e24e981be992335bf7ba33a0d5d7fe4c1f",
+          "files": [
+            "qa-artifacts/native-account/matrix-admin-de-light-edit.png"
+          ]
+        },
+        "instrumentation": {
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "method": "nativeRoleProfileAdminGerman"
+        },
+        "dimensions_px": [
+          780,
+          1688
+        ]
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Actual legacy native admin journey failed; diagnose exact IME condition, preserve assertions, no V3 acceptance.",
-      "status": "SOURCE_BOUND_RUNTIME_BLOCKED",
+      "source_NA_or_blocker_reason": "Admin passed. Guardian focus timeout on same SHA. V3 scenarios, OS, insets, font scale and independent review pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_REVIEW_PENDING",
       "prior_baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
@@ -4066,6 +4107,14 @@
         "artifact": null,
         "job_id": 150370319728,
         "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+      },
+      "failed_baseline_capture": {
+        "run_id": 48896774950,
+        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
+        "job_id": 150379069934,
+        "status": "LEGACY_BASELINE_FAILED",
+        "artifact": null,
+        "failure": "ComposeTimeoutException at AuthenticatedJourneyTest.kt:206 (admin edit/save/cancel); no passed instrumentation or screenshots"
       }
     },
     {
@@ -4135,20 +4184,37 @@
         "VR16"
       ],
       "baseline_capture": {
-        "run_id": 48896774950,
-        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
-        "job_id": 150379069934,
-        "status": "LEGACY_BASELINE_FAILED",
-        "artifact": null,
-        "failure": "ComposeTimeoutException at AuthenticatedJourneyTest.kt:206 (admin edit/save/cancel); no passed instrumentation or screenshots"
+        "run_id": 48899113029,
+        "git_sha": "776f7b3bd90eaf8dc508180108621c4501b92889",
+        "job_id": 150386946777,
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16582450555,
+          "sha256": "270bfcf6f06c369ed98f70d9c0b780e24e981be992335bf7ba33a0d5d7fe4c1f",
+          "files": [
+            "qa-artifacts/native-account/matrix-admin-de-light-settings.png",
+            "qa-artifacts/native-account/matrix-admin-de-light-settings-bottom.png"
+          ]
+        },
+        "instrumentation": {
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "method": "nativeRoleProfileAdminGerman"
+        },
+        "dimensions_px": [
+          780,
+          1688
+        ]
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Actual legacy native admin journey failed; diagnose exact IME condition, preserve assertions, no V3 acceptance.",
-      "status": "SOURCE_BOUND_RUNTIME_BLOCKED",
+      "source_NA_or_blocker_reason": "Admin passed. Guardian focus timeout on same SHA. V3 scenarios, OS, insets, font scale and independent review pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_REVIEW_PENDING",
       "prior_baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
@@ -4156,6 +4222,14 @@
         "artifact": null,
         "job_id": 150370319728,
         "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+      },
+      "failed_baseline_capture": {
+        "run_id": 48896774950,
+        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
+        "job_id": 150379069934,
+        "status": "LEGACY_BASELINE_FAILED",
+        "artifact": null,
+        "failure": "ComposeTimeoutException at AuthenticatedJourneyTest.kt:206 (admin edit/save/cancel); no passed instrumentation or screenshots"
       }
     },
     {
@@ -4232,20 +4306,37 @@
         "VR16"
       ],
       "baseline_capture": {
-        "run_id": 48896774950,
-        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
-        "job_id": 150379069934,
-        "status": "LEGACY_BASELINE_FAILED",
-        "artifact": null,
-        "failure": "ComposeTimeoutException at AuthenticatedJourneyTest.kt:206 (admin edit/save/cancel); no passed instrumentation or screenshots"
+        "run_id": 48899113029,
+        "git_sha": "776f7b3bd90eaf8dc508180108621c4501b92889",
+        "job_id": 150386946777,
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16582450555,
+          "sha256": "270bfcf6f06c369ed98f70d9c0b780e24e981be992335bf7ba33a0d5d7fe4c1f",
+          "files": [
+            "qa-artifacts/native-account/matrix-admin-de-dark-read.png",
+            "qa-artifacts/native-account/matrix-admin-de-dark-bottom.png"
+          ]
+        },
+        "instrumentation": {
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "method": "nativeRoleProfileAdminGerman"
+        },
+        "dimensions_px": [
+          780,
+          1688
+        ]
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Actual legacy native admin journey failed; diagnose exact IME condition, preserve assertions, no V3 acceptance.",
-      "status": "SOURCE_BOUND_RUNTIME_BLOCKED",
+      "source_NA_or_blocker_reason": "Admin passed. Guardian focus timeout on same SHA. V3 scenarios, OS, insets, font scale and independent review pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_REVIEW_PENDING",
       "prior_baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
@@ -4253,6 +4344,14 @@
         "artifact": null,
         "job_id": 150370319728,
         "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+      },
+      "failed_baseline_capture": {
+        "run_id": 48896774950,
+        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
+        "job_id": 150379069934,
+        "status": "LEGACY_BASELINE_FAILED",
+        "artifact": null,
+        "failure": "ComposeTimeoutException at AuthenticatedJourneyTest.kt:206 (admin edit/save/cancel); no passed instrumentation or screenshots"
       }
     },
     {
@@ -4327,20 +4426,36 @@
         "VR16"
       ],
       "baseline_capture": {
-        "run_id": 48896774950,
-        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
-        "job_id": 150379069934,
-        "status": "LEGACY_BASELINE_FAILED",
-        "artifact": null,
-        "failure": "ComposeTimeoutException at AuthenticatedJourneyTest.kt:206 (admin edit/save/cancel); no passed instrumentation or screenshots"
+        "run_id": 48899113029,
+        "git_sha": "776f7b3bd90eaf8dc508180108621c4501b92889",
+        "job_id": 150386946777,
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16582450555,
+          "sha256": "270bfcf6f06c369ed98f70d9c0b780e24e981be992335bf7ba33a0d5d7fe4c1f",
+          "files": [
+            "qa-artifacts/native-account/matrix-admin-de-dark-edit.png"
+          ]
+        },
+        "instrumentation": {
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "method": "nativeRoleProfileAdminGerman"
+        },
+        "dimensions_px": [
+          780,
+          1688
+        ]
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Actual legacy native admin journey failed; diagnose exact IME condition, preserve assertions, no V3 acceptance.",
-      "status": "SOURCE_BOUND_RUNTIME_BLOCKED",
+      "source_NA_or_blocker_reason": "Admin passed. Guardian focus timeout on same SHA. V3 scenarios, OS, insets, font scale and independent review pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_REVIEW_PENDING",
       "prior_baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
@@ -4348,6 +4463,14 @@
         "artifact": null,
         "job_id": 150370319728,
         "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+      },
+      "failed_baseline_capture": {
+        "run_id": 48896774950,
+        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
+        "job_id": 150379069934,
+        "status": "LEGACY_BASELINE_FAILED",
+        "artifact": null,
+        "failure": "ComposeTimeoutException at AuthenticatedJourneyTest.kt:206 (admin edit/save/cancel); no passed instrumentation or screenshots"
       }
     },
     {
@@ -4417,20 +4540,37 @@
         "VR16"
       ],
       "baseline_capture": {
-        "run_id": 48896774950,
-        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
-        "job_id": 150379069934,
-        "status": "LEGACY_BASELINE_FAILED",
-        "artifact": null,
-        "failure": "ComposeTimeoutException at AuthenticatedJourneyTest.kt:206 (admin edit/save/cancel); no passed instrumentation or screenshots"
+        "run_id": 48899113029,
+        "git_sha": "776f7b3bd90eaf8dc508180108621c4501b92889",
+        "job_id": 150386946777,
+        "status": "CAPTURED_LEGACY_BASELINE",
+        "artifact": {
+          "id": 16582450555,
+          "sha256": "270bfcf6f06c369ed98f70d9c0b780e24e981be992335bf7ba33a0d5d7fe4c1f",
+          "files": [
+            "qa-artifacts/native-account/matrix-admin-de-dark-settings.png",
+            "qa-artifacts/native-account/matrix-admin-de-dark-settings-bottom.png"
+          ]
+        },
+        "instrumentation": {
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "method": "nativeRoleProfileAdminGerman"
+        },
+        "dimensions_px": [
+          780,
+          1688
+        ]
       },
       "candidate_capture": null,
       "reviewer_and_disposition": {
         "reviewer": null,
         "status": "VISUAL_REVIEW_PENDING"
       },
-      "source_NA_or_blocker_reason": "Actual legacy native admin journey failed; diagnose exact IME condition, preserve assertions, no V3 acceptance.",
-      "status": "SOURCE_BOUND_RUNTIME_BLOCKED",
+      "source_NA_or_blocker_reason": "Admin passed. Guardian focus timeout on same SHA. V3 scenarios, OS, insets, font scale and independent review pending.",
+      "status": "LEGACY_BASELINE_CAPTURED_REVIEW_PENDING",
       "prior_baseline_capture": {
         "run_id": 48894713220,
         "git_sha": "db31bf93b16eb5c084514202740ce1b44d634001",
@@ -4438,6 +4578,14 @@
         "artifact": null,
         "job_id": 150370319728,
         "failure": "APK build succeeded; isolated loopback read timed out before Android instrumentation; no XML or PNG"
+      },
+      "failed_baseline_capture": {
+        "run_id": 48896774950,
+        "git_sha": "bb38b439709fa0ac8bb90ab639586ead0265793f",
+        "job_id": 150379069934,
+        "status": "LEGACY_BASELINE_FAILED",
+        "artifact": null,
+        "failure": "ComposeTimeoutException at AuthenticatedJourneyTest.kt:206 (admin edit/save/cancel); no passed instrumentation or screenshots"
       }
     }
   ],
@@ -7575,6 +7723,262 @@
       "failure": "Direct document navigation interrupted by navigation to /de/account/profile; cause not verified",
       "adapter": "Unverified; no explicit mobile UA; no WI/WA claim",
       "v3_acceptance": false
+    },
+    {
+      "run_id": 48900157485,
+      "sha": "bac730658d811265fc5f11257043a2e150feed1d",
+      "engine": "webkit",
+      "role": "admin",
+      "job_id": 150388960739,
+      "artifact_id": 16584630422,
+      "digest": "sha256:b8f88d4676385761f065527a8884bad905676e32d5cef4e359add3ea02e72127",
+      "png_count": 48,
+      "zip_crc_verified": true,
+      "exact_result_verified": true,
+      "tests": 1,
+      "retries": 0,
+      "exit": 0,
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING",
+      "variants": {
+        "widths": [
+          320,
+          390,
+          1280
+        ],
+        "locales": [
+          "de",
+          "ar"
+        ],
+        "themes": [
+          "light",
+          "dark"
+        ],
+        "screens": [
+          "profile",
+          "edit",
+          "email",
+          "password"
+        ]
+      },
+      "failure": null,
+      "adapter": "Unverified; no explicit mobile UA; no WI/WA claim",
+      "v3_acceptance": false,
+      "request_id": "B00-web-identity-repair-02",
+      "source_blob_sha": "64040c590c536d40bbd5534301718b17aa00604e"
+    },
+    {
+      "run_id": 48900157485,
+      "sha": "bac730658d811265fc5f11257043a2e150feed1d",
+      "engine": "chromium",
+      "role": "admin",
+      "job_id": 150388960872,
+      "artifact_id": 16584555429,
+      "digest": "sha256:dff1dcdcfb906c78a7a41e9016dea02aebeb920677b035920b05640f754c4c80",
+      "png_count": 48,
+      "zip_crc_verified": true,
+      "exact_result_verified": true,
+      "tests": 1,
+      "retries": 0,
+      "exit": 0,
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING",
+      "variants": {
+        "widths": [
+          320,
+          390,
+          1280
+        ],
+        "locales": [
+          "de",
+          "ar"
+        ],
+        "themes": [
+          "light",
+          "dark"
+        ],
+        "screens": [
+          "profile",
+          "edit",
+          "email",
+          "password"
+        ]
+      },
+      "failure": null,
+      "adapter": "Unverified; no explicit mobile UA; no WI/WA claim",
+      "v3_acceptance": false,
+      "request_id": "B00-web-identity-repair-02",
+      "source_blob_sha": "64040c590c536d40bbd5534301718b17aa00604e"
+    },
+    {
+      "run_id": 48900157485,
+      "sha": "bac730658d811265fc5f11257043a2e150feed1d",
+      "engine": "chromium",
+      "role": "guardian",
+      "job_id": 150388960894,
+      "artifact_id": 16584125367,
+      "digest": "sha256:bfd577068b6b45952856d714aba5d138866c1de4b86f162316f642fe3c33a8e9",
+      "png_count": 72,
+      "zip_crc_verified": true,
+      "exact_result_verified": true,
+      "tests": 1,
+      "retries": 0,
+      "exit": 0,
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING",
+      "variants": {
+        "widths": [
+          320,
+          390,
+          1280
+        ],
+        "locales": [
+          "de",
+          "ar"
+        ],
+        "themes": [
+          "light",
+          "dark"
+        ],
+        "screens": [
+          "profile",
+          "edit",
+          "email",
+          "password",
+          "child",
+          "settings"
+        ]
+      },
+      "failure": null,
+      "adapter": "Unverified; no explicit mobile UA; no WI/WA claim",
+      "v3_acceptance": false,
+      "request_id": "B00-web-identity-repair-02",
+      "source_blob_sha": "64040c590c536d40bbd5534301718b17aa00604e"
+    },
+    {
+      "run_id": 48900157485,
+      "sha": "bac730658d811265fc5f11257043a2e150feed1d",
+      "engine": "webkit",
+      "role": "teacher",
+      "job_id": 150388960823,
+      "artifact_id": 16583505937,
+      "digest": "sha256:4ed5f5eddd6a1171c7e5fcba4664289265741601cecd3423783b0d30fc2230f7",
+      "png_count": 48,
+      "zip_crc_verified": true,
+      "exact_result_verified": true,
+      "tests": 1,
+      "retries": 0,
+      "exit": 0,
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING",
+      "variants": {
+        "widths": [
+          320,
+          390,
+          1280
+        ],
+        "locales": [
+          "de",
+          "ar"
+        ],
+        "themes": [
+          "light",
+          "dark"
+        ],
+        "screens": [
+          "profile",
+          "edit",
+          "email",
+          "password"
+        ]
+      },
+      "failure": null,
+      "adapter": "Unverified; no explicit mobile UA; no WI/WA claim",
+      "v3_acceptance": false,
+      "request_id": "B00-web-identity-repair-02",
+      "source_blob_sha": "64040c590c536d40bbd5534301718b17aa00604e"
+    },
+    {
+      "run_id": 48900157485,
+      "sha": "bac730658d811265fc5f11257043a2e150feed1d",
+      "engine": "webkit",
+      "role": "guardian",
+      "job_id": 150388960793,
+      "artifact_id": 16583201661,
+      "digest": "sha256:d93bfa69b44fbb9085418f9344b172d562481557455b33c48e652b88a03c0eb3",
+      "png_count": 72,
+      "zip_crc_verified": true,
+      "exact_result_verified": true,
+      "tests": 1,
+      "retries": 0,
+      "exit": 0,
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING",
+      "variants": {
+        "widths": [
+          320,
+          390,
+          1280
+        ],
+        "locales": [
+          "de",
+          "ar"
+        ],
+        "themes": [
+          "light",
+          "dark"
+        ],
+        "screens": [
+          "profile",
+          "edit",
+          "email",
+          "password",
+          "child",
+          "settings"
+        ]
+      },
+      "failure": null,
+      "adapter": "Unverified; no explicit mobile UA; no WI/WA claim",
+      "v3_acceptance": false,
+      "request_id": "B00-web-identity-repair-02",
+      "source_blob_sha": "64040c590c536d40bbd5534301718b17aa00604e"
+    },
+    {
+      "run_id": 48900157485,
+      "sha": "bac730658d811265fc5f11257043a2e150feed1d",
+      "engine": "chromium",
+      "role": "teacher",
+      "job_id": 150388960795,
+      "artifact_id": 16582676732,
+      "digest": "sha256:20e3c70b8322718aeb76ffe151f1458d3589ab602006f902ecd35105ff7e6a09",
+      "png_count": 48,
+      "zip_crc_verified": true,
+      "exact_result_verified": true,
+      "tests": 1,
+      "retries": 0,
+      "exit": 0,
+      "status": "LEGACY_BASELINE_CAPTURED_V3_PENDING",
+      "variants": {
+        "widths": [
+          320,
+          390,
+          1280
+        ],
+        "locales": [
+          "de",
+          "ar"
+        ],
+        "themes": [
+          "light",
+          "dark"
+        ],
+        "screens": [
+          "profile",
+          "edit",
+          "email",
+          "password"
+        ]
+      },
+      "failure": null,
+      "adapter": "Unverified; no explicit mobile UA; no WI/WA claim",
+      "v3_acceptance": false,
+      "request_id": "B00-web-identity-repair-02",
+      "source_blob_sha": "64040c590c536d40bbd5534301718b17aa00604e"
     }
   ],
   "compatibility_browser_retry_evidence": {
