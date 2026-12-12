@@ -328,7 +328,9 @@ test('the frozen no-private-content after expiry is distinct from explicit media
   const voice=workflow.jobs['trusted-voice'];
   assert.match(voice.strategy.matrix.include,/V3_WEB_VOICE_EXPIRY_PILOT' && '\[{"browser":"webkit","profile":"","variant":"expiry"}\]'/);
   const lock=JSON.parse(readFileSync('qa/ci/trusted-voice-expiry-lock.json','utf8'));
-  assert.deepEqual(Object.keys(lock),['webkit']);
+  assert.deepEqual(Object.keys(lock),['webkit','chromium']);
+  assert.match(voice.strategy.matrix.include,/V3_WEB_VOICE_EXPIRY_ADAPTERS_PILOT' && '\[{"browser":"chromium","profile":"android-web","variant":"expiry"},{"browser":"chromium","profile":"desktop-web","variant":"expiry"}\]'/);
+  assert.match(lock.chromium,/^[a-f0-9]{64}$/);
   assert.match(lock.webkit,/^[a-f0-9]{64}$/);
   assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/expired-voice-sign-in[.]png/);
 });
