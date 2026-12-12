@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -206,6 +207,8 @@ internal fun workspaceTabOwner(page: WorkspacePage, persona: Persona, caller: Sc
         else -> caller
     }
 
+internal data class KinderBrowsePosition(val child:String,val scroll:Int,val focusedAction:Int?)
+
 @Stable
 internal class SchoolNavigation {
     var communicationSection by mutableStateOf("chat")
@@ -216,6 +219,12 @@ internal class SchoolNavigation {
         private set
     private val previous = mutableListOf<WorkspacePage>()
     private val tabBrowse = mutableMapOf<SchoolTab,WorkspacePage>()
+    // SchoolNavigation is replaced at the actor/session boundary.
+    private var kinderBrowsePosition:KinderBrowsePosition?=null
+    fun parkKinderBrowse(position:KinderBrowsePosition){kinderBrowsePosition=position}
+    fun clearKinderBrowse(){kinderBrowsePosition=null}
+    fun takeKinderBrowse(child:String):KinderBrowsePosition? =
+        kinderBrowsePosition?.takeIf{it.child==child}.also{clearKinderBrowse()}
     // Session-local typed snapshots only: no editor, API data, or draft is saved.
     private val financeMonths = mutableMapOf<WorkspacePage.FinanceReport,String>()
     private val attendanceFilters = mutableMapOf<WorkspacePage.AttendanceHistory,CommittedAttendanceHistory>()
@@ -248,6 +257,7 @@ internal class SchoolNavigation {
 
     fun open(next: WorkspacePage) {
         if(page==next)return
+        if(tab==SchoolTab.Children)clearKinderBrowse()
         discardBrowseFilters(next)
         previous.add(page)
         page = next
@@ -268,6 +278,8 @@ internal class SchoolNavigation {
     } == true
     fun activeTab(persona: Persona): SchoolTab = (previous + page).fold(tab) { caller, next -> workspaceTabOwner(next, persona, caller) }
     fun switchRoot(next: SchoolTab) {
+        // A deliberate Children root jump never resumes a parked viewport.
+        if (next == SchoolTab.Children) clearKinderBrowse()
         // Keep the existing behavior for other suspended tab families.
         (previous+page).forEach(::discardBrowseFilters)
         previous.clear()
@@ -721,7 +733,19 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
     var homeRefresh by remember(session.actor) { mutableStateOf(0) }
     var homeRefreshing by remember(session.actor) { mutableStateOf(false) }
     var attendanceReselection by remember(session.actor) { mutableStateOf(0) }
-    SchoolShell(session.actor,state.tab,{state.selectBrowseTab(it,session.actor.persona,rights::allows)},roleAction=roleAction,mayManageStudents=rights.students,scrollContent=!inboxActive && state.tab != SchoolTab.Attendance,unreadMessages=counts.unread,profileAction={state.open(WorkspacePage.Profile)},settingsAction={state.open(WorkspacePage.Account)},
+    val guardian=session.actor.persona==Persona.Guardian
+    val kinderScroll=remember(session.actor,state.tab){ScrollState(0)}
+    var readyChild by remember(session.actor,state.tab){mutableStateOf<String?>(null)}
+    var focusedAction by remember(session.actor,state.tab,state.child){mutableStateOf<Int?>(null)}
+    SchoolShell(session.actor,state.tab,{ next ->
+        val child=readyChild
+        if(guardian&&state.tab==SchoolTab.Children&&next!=SchoolTab.Children&&child!=null&&child==state.child){
+            state.parkKinderBrowse(KinderBrowsePosition(child,kinderScroll.value,focusedAction))
+        }
+        state.selectBrowseTab(next,session.actor.persona,rights::allows)
+    },roleAction=roleAction,mayManageStudents=rights.students,scrollContent=!inboxActive && state.tab != SchoolTab.Attendance,unreadMessages=counts.unread,profileAction={state.open(WorkspacePage.Profile)},settingsAction={state.open(WorkspacePage.Account)},
+        childrenRootScroll=kinderScroll.takeIf{guardian},
+        onChildrenRootReselected={state.clearKinderBrowse();focusedAction=null},
         reselectChildScroll={ tab ->
             when (tab) {
                 SchoolTab.Messages -> {
@@ -782,7 +806,12 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                 openStop={state.open(WorkspacePage.Stops(student=it))},
                 openNews={state.open(WorkspacePage.Publication(PublicationSection.News))},
                 openEvents={state.open(WorkspacePage.Publication(PublicationSection.Events))},
-                openOffline={state.open(WorkspacePage.OfflineAttendance)})
+                openOffline={state.open(WorkspacePage.OfflineAttendance)},
+                rootScroll=kinderScroll.takeIf{guardian},
+                takeBrowsePosition=state::takeKinderBrowse,
+                onChildReady={readyChild=it;if(it==null)state.clearKinderBrowse()},
+                onKeyboardActionFocus={focusedAction=it},
+                onScopeChanged={state.clearKinderBrowse();focusedAction=null;readyChild=null})
             SchoolTab.Students -> if(rights.students){
                 FamiliesScreen(model,openEnrollment={state.open(WorkspacePage.Enrollment(it))},openImport={state.open(WorkspacePage.Import())},openPayer=if(rights.billing)({state.open(WorkspacePage.FeeSettings(it))})else null,openInvoices=if(rights.invoiceViewer)({state.open(WorkspacePage.Invoices(student=it))})else null,openStops=if(rights.stopManager)({state.open(WorkspacePage.Stops(student=it))})else null)
             }

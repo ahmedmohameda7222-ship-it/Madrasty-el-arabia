@@ -111,6 +111,8 @@ fun SchoolShell(
     homeRefreshing: Boolean = false,
     refreshHome: (() -> Unit)? = null,
     reselectChildScroll: (SchoolTab) -> Unit = {},
+    childrenRootScroll: ScrollState? = null,
+    onChildrenRootReselected: () -> Unit = {},
     content: @Composable (SchoolTab) -> Unit,
 ) {
     key(actor.accountId, actor.sessionId, actor.persona) {
@@ -135,6 +137,7 @@ fun SchoolShell(
         val pickTab: (SchoolTab) -> Unit = { next ->
             if (next != active) changeTab(next)
             else {
+                if (active == SchoolTab.Children) onChildrenRootReselected()
                 val current = shellScroll
                 if (current != null) navigationScope.launch { current.scrollTo(0) }
                 else reselectChildScroll(next)
@@ -220,7 +223,8 @@ fun SchoolShell(
         ) { insets ->
             val body: @Composable () -> Unit = {
                 states.SaveableStateProvider(active.name) {
-                    val scroll=rememberScrollState()
+                    val scroll=if(active==SchoolTab.Children&&childrenRootScroll!=null)childrenRootScroll
+                        else rememberScrollState()
                     DisposableEffect(scroll, scrollContent) {
                         if (scrollContent) shellScroll = scroll
                         onDispose { if (shellScroll === scroll) shellScroll = null }

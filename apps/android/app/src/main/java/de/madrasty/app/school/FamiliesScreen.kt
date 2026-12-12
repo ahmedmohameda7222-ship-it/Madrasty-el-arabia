@@ -6,6 +6,7 @@ import de.madrasty.app.ui.SkeletonShape
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Button
 import androidx.compose.material3.ListItem
@@ -26,6 +27,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -33,6 +36,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
+import de.madrasty.app.identity.KinderBrowsePosition
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -340,10 +351,15 @@ private fun RelationshipEditor(model: IdentityViewModel, record: JSONObject,
 }
 
 @Composable
-fun ChildrenScreen(model: IdentityViewModel,
+internal fun ChildrenScreen(model: IdentityViewModel,
     openTimetable: (String) -> Unit, openExcuse: (String) -> Unit, openHistory: (String) -> Unit, openCurriculum:(String)->Unit, openActivities:(String)->Unit, openHomework:(String)->Unit, openEvaluations:(String)->Unit, openExams:(String)->Unit, openReport:(String)->Unit, openInvoices:(String)->Unit, openFinance:(String)->Unit, openStop:(String)->Unit,
     openNews:()->Unit, openEvents:()->Unit,
     openOffline:(()->Unit)?=null,
+    rootScroll:ScrollState?=null,
+    takeBrowsePosition:((String)->KinderBrowsePosition?)?=null,
+    onChildReady:(String?)->Unit={},
+    onKeyboardActionFocus:(Int)->Unit={},
+    onScopeChanged:()->Unit={},
 ) {
     var state by remember { mutableStateOf<AsyncState<List<JSONObject>>>(AsyncState.InitialLoading()) }
     var count by remember { mutableStateOf(0) }
@@ -377,12 +393,34 @@ fun ChildrenScreen(model: IdentityViewModel,
         }
         val choices = records.map { ScopeOption(it.getString("id"), it.getString("displayName")) }
         val selection = rememberAuthorizedGuardianChild(choices, null)
+        val activeChild=selection.id
+        var returnFocus by remember(activeChild){mutableStateOf<Int?>(null)}
+        LaunchedEffect(activeChild,rootScroll){
+            onChildReady(activeChild)
+            val position=activeChild?.let{takeBrowsePosition?.invoke(it)}
+            if(rootScroll!=null&&position!=null){
+                // The loading skeleton can temporarily clamp the shell scroll
+                // to zero. Wait for the actual authorized body to be laid out.
+                if(position.scroll>0){
+                    withTimeoutOrNull(1_000){
+                        snapshotFlow{rootScroll.maxValue}.first{it in 1 until Int.MAX_VALUE}
+                    }
+                    rootScroll.scrollTo(position.scroll.coerceAtMost(rootScroll.maxValue))
+                }
+                withFrameNanos{}
+                returnFocus=position.focusedAction
+            }
+        }
+        val onReturnFocused={returnFocus=null}
         records.firstOrNull { it.getString("id") == selection.id }?.let { child ->
                 val language = LocalConfiguration.current.locales[0].language
                 val id = child.getString("id")
                 PolishGroup {
                     Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        GuardianChildPicker(choices,id,child.getString("displayName"),selection.choose)
+                        GuardianChildPicker(choices,id,child.getString("displayName")){next->
+                            if(next!=id)onScopeChanged()
+                            selection.choose(next)
+                        }
                         Text(
                             "${stringResource(R.string.student_number)} · \u2066${child.getString("studentNumber")}\u2069",
                             style = MaterialTheme.typography.bodySmall,
@@ -400,19 +438,19 @@ fun ChildrenScreen(model: IdentityViewModel,
                     ChildAction(R.string.homework_title, R.drawable.ic_comms_compose) { openHomework(id) },
                     ChildAction(R.string.academic_activities, R.drawable.ic_people) { openActivities(id) },
                     ChildAction(R.string.curriculum_title, R.drawable.ic_home) { openCurriculum(id) },
-                ))
+                ),returnFocus,onKeyboardActionFocus,onReturnFocused)
                 ChildActionGroup(stringResource(R.string.nav_attendance), listOf(
                     ChildAction(R.string.history_title, R.drawable.ic_attendance) { openHistory(id) },
                     ChildAction(R.string.excuse_title, R.drawable.ic_comms_compose) { openExcuse(id) },
-                ))
+                ),returnFocus,onKeyboardActionFocus,onReturnFocused)
                 ChildActionGroup(fm("Zahlungen und Teilnahme", "الرسوم والقيد"), listOf(
                     ChildAction(R.string.parent_finance, R.drawable.ic_comms_compose) { openFinance(id) },
                     ChildAction(R.string.stop_title, R.drawable.ic_calendar) { openStop(id) },
-                ))
+                ),returnFocus,onKeyboardActionFocus,onReturnFocused)
                 ChildActionGroup(fm("Schule", "المدرسة"), listOf(
                     ChildAction(R.string.school_news, R.drawable.ic_messages, openNews),
                     ChildAction(R.string.school_events, R.drawable.ic_calendar, openEvents),
-                ))
+                ),returnFocus,onKeyboardActionFocus,onReturnFocused)
         }
     }
 }
@@ -425,16 +463,30 @@ internal fun GuardianChildDirectory(choices: List<ScopeOption>, selectedId: Stri
 private data class ChildAction(val title: Int, val icon: Int, val open: () -> Unit)
 
 @Composable
-private fun ChildActionGroup(title: String, actions: List<ChildAction>) {
+private fun ChildActionGroup(
+    title:String,actions:List<ChildAction>,returnFocus:Int?,
+    onKeyboardActionFocus:(Int)->Unit,onReturnFocused:()->Unit,
+) {
+    val inputMode=LocalInputModeManager.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         PolishGroup {
             actions.forEachIndexed { index, action ->
                 if (index > 0) HorizontalDivider(Modifier.padding(start = 52.dp, end = 16.dp))
+                val requester=remember(action.title){FocusRequester()}
+                LaunchedEffect(returnFocus,requester){
+                    if(returnFocus==action.title){
+                        if(inputMode.inputMode==InputMode.Keyboard)requester.requestFocus()
+                        onReturnFocused()
+                    }
+                }
                 PolishRow(
                     title = stringResource(action.title),
                     leading = { Icon(painterResource(action.icon), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary) },
                     trailing = { Icon(painterResource(R.drawable.ic_comms_back), null, Modifier.size(18.dp).rotate(180f)) },
+                    modifier = Modifier.focusRequester(requester).onFocusChanged{focus->
+                        if(focus.isFocused&&inputMode.inputMode==InputMode.Keyboard)onKeyboardActionFocus(action.title)
+                    },
                     onClick = action.open,
                 )
             }
