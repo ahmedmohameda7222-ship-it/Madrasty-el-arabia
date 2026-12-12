@@ -168,10 +168,14 @@ test("B00 workflow binds exact requests to fixtures, job outputs and persona mat
       return;
     }
     assert.equal(result.status,0,id+" "+result.stderr);
-    const expected=["baseline","native","compatibility","identity","motion","back","roster"].map(k=>k+"="+flags.includes(k));
+    const expected=["baseline","native","compatibility","identity","motion","back","back_fallback","roster"].map(k=>k+"="+flags.includes(k));
     assert.deepEqual(readFileSync(output,"utf8").trimEnd().split(/\r?\n/).sort(),
-      [...expected,"web_roles="+JSON.stringify(expectedRoles)].sort(),id);
+      [...expected,"back_apis="+JSON.stringify(flags.includes("back_fallback")?[35]:[32,35]),"web_roles="+JSON.stringify(expectedRoles)].sort(),id);
   }
+  check("native-back-fallback-01","native-back-fallback-fixture-01",["back","back_fallback"]);
+  check("native-back-fallback-01","native-back-fixture-01");
+  check("native-back-probe-01","native-back-fallback-fixture-01");
+  check("native-motion-probe-02","native-back-fallback-fixture-01");
   check("existing-baseline-01",existing,["baseline","native"]);
   check("native-cache-probe-01",existing,["native"]);
   check("native-admin-ime-01",existing,["native"]);
@@ -204,12 +208,13 @@ test("B00 workflow binds exact requests to fixtures, job outputs and persona mat
 
 // The emulator action starts a fresh sh -c for each nonempty script line.
 // Exercise real shell control flow with disposable adb and shard stand-ins.
-for(const [gate,api,method,trace] of [
+for(const [gate,api,method,trace,fallback=false] of [
   ["G3",35,"b00G3FrozenMotionRetargetAndExplicitReducedPath","motion"],
   ["G1",32,"b00G1SystemBackCompatibility","back"],
   ["G1",35,"b00G1SystemBackCompatibility","back"],
+  ["G1",35,"b00G1NormalBackFallback","back",true],
 ]){
-  test(`${gate} API ${api} retains trace and propagates probe failures across emulator commands`,t=>{
+  test(`${gate} API ${api} ${fallback?"fallback":"original"} retains trace and propagates probe failures across emulator commands`,t=>{
     const workflow=readFileSync(".github/workflows/native-ui-v3-qa.yml","utf8").replaceAll("\r","");
     const step=workflow.split("Run exact "+gate+" API spike")[1].split("\n      - name:")[0]
       .replaceAll("${{ matrix.api }}",String(api));
@@ -235,7 +240,7 @@ for(const [gate,api,method,trace] of [
       let result;
       for(const line of lines){
         result=spawnSync(shell,["-c",line],{cwd,encoding:"utf8",timeout:10000,
-          env:{...process.env,BASH_ENV:"./setup.sh",PROBE_SCRIPT:program}});
+          env:{...process.env,BASH_ENV:"./setup.sh",PROBE_SCRIPT:program,BACK_FALLBACK:String(fallback)}});
         assert.ifError(result.error);
         if(result.status!==0)break;
       }
