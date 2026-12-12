@@ -236,11 +236,6 @@
       "detail": "R121 completed two compatible same-runner roster pairs, p95 17.2ms baseline vs 17.1ms candidate in each and no missed frames. Other G5 workloads and exact final-candidate evidence remain open."
     },
     {
-      "status": "known-missing-verification",
-      "id": "UI-T08-10",
-      "detail": "R186 authentic compact Web two engines pass cap, retreat, focused, and held dedupe; R189/R192 Native actual populated Inbox pause/cancel and one valid request at 320/390; R201 Home ordinary callback cancellation/commit passed. Native actual keyboard refresh regression was fixed and verified at both 320/390 (R209/R205); actual authenticated Home at 320/390 passed below/cancel, one summary GET and held overlap (R223/R218). R243/R239 prove compact Native dirty Profile exclusion; R238 proves authorized Web dirty task exclusion; R234 actual authorized Home excludes off-top and open overlay, with WD ordinary wheel. R244 proves populated WI/WA old row at same anchor with one held read. R245 reproduced an early indicator dismissal at actual WA Home; the R248 fix must be retested. R249 verified actual held Guardian task in both touch adapters; R253 WA Home and R255 WA More eventually pass, alongside R252 WI More. R259 real Preferences succeeds in both Web touch adapters after fixing dirty pull; R257 actual Android clean also passed but dirty indicator reproduced, current Material fix awaits both emulator widths."
-    },
-    {
       "status": "existing-pass-awaiting-mapping",
       "id": "UI-T12-08",
       "detail": "Historical green performance jobs need exact sample, fixture and registry matching; these cannot pass every performance trace."

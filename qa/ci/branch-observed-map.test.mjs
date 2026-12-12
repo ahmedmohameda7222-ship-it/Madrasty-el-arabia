@@ -18,7 +18,7 @@ test('branch QA reconciliation separates actual mapped subsets and unknowns from
   assert.equal(report.rows.find(x=>x.id==='UI-T03-09').status,'branch-closed');
   assert.equal(report.rows.find(x=>x.id==='UI-T04-09').verificationMode,'frozen-fallback');
   assert.equal(report.rows.find(x=>x.id==='UI-T04-09').status,'branch-closed');
-  assert.equal(report.rows.find(x=>x.id==='UI-T08-10').status,'partial');
+  assert.equal(report.rows.find(x=>x.id==='UI-T08-10').status,'branch-closed');
   assert.equal(report.rows.find(x=>x.status==='unreconciled').reference,undefined);
   assert.equal(report.counts['owner-deferred'],2);
   assert.ok(!readFileSync('qa/ci/final-audit.mjs','utf8').includes('branch-observed-map'));

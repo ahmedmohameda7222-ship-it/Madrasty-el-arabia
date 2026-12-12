@@ -7,12 +7,13 @@
     "vertical-picker": "docs/execution/v3-vertical-closure.md#closed-group-child--assessment-scope-selection-t06-05",
     "vertical-pending": "docs/execution/v3-vertical-closure.md#closed-pending-payment-recording-and-upload-t04-05",
     "mapped-presentation-language": "docs/execution/v3-vertical-closure.md#closed-presentation-language-and-existing-drafts-t04-10",
-    "mapped-pull-threshold": "docs/execution/v3-vertical-closure.md#related-mapped-evidence-not-case-closure",
+    "mapped-pull-threshold": "docs/execution/v3-vertical-closure.md#closed-pull-refresh-threshold-and-request-count-t08-10",
     "held-revoke": "docs/execution/v3-vertical-closure.md#verified-held-revocation-and-first-dense-roster-diagnostic",
     "finance-shell-caller": "docs/execution/v3-vertical-closure.md#closed-finance-workspace-return-t03-09",
     "android-system-back-fallback": "docs/execution/v3-vertical-closure.md#android-system-back-fallback-g1"
   },
   "branchClosed": {
+    "UI-T08-10": "mapped-pull-threshold",
     "UI-T04-10": "mapped-presentation-language",
     "UI-T04-05": "vertical-pending",
     "UI-T06-05": "vertical-picker",
@@ -47,7 +48,6 @@
     "UI-T07-06": "legacy-r14",
     "UI-T08-04": "legacy-r14",
     "UI-T08-09": "legacy-r14",
-    "UI-T08-10": "mapped-pull-threshold",
     "UI-T08-12": "legacy-r14",
     "UI-T09-09": "legacy-r14",
     "UI-T09-11": "held-revoke",
