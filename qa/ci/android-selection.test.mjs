@@ -232,3 +232,9 @@ test('Android pilot cannot report a runtime failure when its upstream APK build 
   assert.match(step.run,/APK build did not complete successfully; instrumentation was not qualified/);
   assert.match(step.run,/test "\$AUTHENTICATED" = success/);
 });
+
+test('the native discard lane reaches the real action inside the existing scrollable composer',()=>{
+  const journey=readFileSync('apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/AuthenticatedJourneyTest.kt','utf8');
+  assert.match(journey,/val discard=textNode\("Anhang aus Entwurf entfernen"\)\s+discard.performScrollTo\(\).assertIsDisplayed\(\).assertIsEnabled\(\)/);
+  assert.match(journey,/native-qa-cancel-observed/);
+});
