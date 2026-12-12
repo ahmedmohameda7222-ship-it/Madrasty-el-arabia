@@ -65,7 +65,9 @@ test(adapter==="ios"?"UI-T04-04 Bank beneficiary keeps its draft on the supporte
     const discardTo=rawExit?new URL(rawExit,bankUrl).href:caller;
     async function leave(){
       if(useOrdinaryBack){await ordinaryBack.focus();await ordinaryBack.press("Enter");}
-      else await page.goBack();
+      // The exact traversal still occurs, but the app cancels it to expose
+      // the guard. Playwright goBack waits for a load that should not happen.
+      else await page.evaluate(()=>{window.setTimeout(()=>window.history.back(),0);});
     }
     expect(original).not.toBe(staged);
     await beneficiary.fill(staged);
