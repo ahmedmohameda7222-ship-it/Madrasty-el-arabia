@@ -164,6 +164,11 @@ for(const allDevices of [false,true]){
       await page.locator('input[name="password"]').fill(school.password);
       await page.getByRole("button",{name:"Anmelden",exact:true}).click();
       await expect(page).toHaveURL(/\/school\/home$/,{timeout:15000});
+      // Sign-in replaces the document. WebKit can expose the new URL before
+      // the authenticated Home shell has actually finished loading.
+      await page.waitForLoadState("domcontentloaded",{timeout:15_000});
+      await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","guardian");
+      await expect(page.getByRole("button",{name:"Profil",exact:true})).toBeEnabled();
       const token=(await context.cookies(localOrigin)).find(cookie=>cookie.name===(performanceProduction?"__Host-madrasty-session":"madrasty-session"))?.value;
       expect(token).toBeTruthy();
       await page.goto("/de/account/preferences");
