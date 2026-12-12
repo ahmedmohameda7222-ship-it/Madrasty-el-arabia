@@ -394,7 +394,7 @@ test("B00 G5 large roster baseline characterization",async({browser,browserName}
       await score.fill("0");
       await gradesPage.getByRole("button",{name:"Weitere anzeigen",exact:true}).click();
       await expect(scores).toHaveCount(62,{timeout:30_000});
-      await expect(edited.locator(".teacher-gradebook-pupil")).toHaveText(identity);
+      await expect(edited.locator(".teacher-gradebook-pupil")).toHaveText(identity,{useInnerText:true});
       await expect(score).toHaveValue("0");
       await score.focus();
       const scroll=await sampleRosterScroll(gradesPage);
@@ -413,5 +413,88 @@ test("B00 G5 large roster baseline characterization",async({browser,browserName}
   }finally{
     writeFileSync(directory+"/G5-measurements.json",JSON.stringify({scope:"B00 G5 partial real web roster characterization; no V3 or full gate acceptance",sha:process.env.EXPECTED_SHA??null,project:info.project.name,browser:browserName,browserVersion:browser.version(),buildClass:performanceProduction?"production":"development",physicalDevice:false,records:evidence},null,2));
     await context?.close();await school.close();
+  }
+});
+
+test("B00 G2 direct student navigation and scope replacement",async({page,context,browser},info)=>{
+  test.setTimeout(150_000);
+  const school=schoolFixtures(),directory="qa-artifacts/native-ui-v3/compatibility/"+info.project.name+"/g2";
+  mkdirSync(directory,{recursive:true});
+  const events:unknown[]=[];
+  let release!:()=>void;
+  const held=new Promise<void>(resolve=>{release=resolve;});
+  let intercepted=false;
+  const prefix="QA G2 "+randomUUID().slice(0,8);
+  const student=prefix+" Student",other=prefix+" Peer";
+  const frame=async(stage:string)=>{
+    const state=await page.evaluate(([student,other])=>({
+      api:typeof document.startViewTransition==="function",
+      active:document.getAnimations().some(a=>a.effect instanceof KeyframeEffect&&a.effect.pseudoElement?.startsWith("::view-transition")),
+      student:document.body.innerText.includes(student),other:document.body.innerText.includes(other),
+      adapter:document.querySelector(".school-shell")?.getAttribute("data-platform")
+    }),[student,other]);
+    events.push({stage,...state});
+    expect(state.active).toBe(false);
+    await page.screenshot({path:directory+"/"+stage+".png"});
+    return state;
+  };
+  try{
+    await school.seed();
+    const admin=await school.bearer("admin","admin");
+    const guardian=await school.bearer("guardian-de","guardian");
+    const created=(await fixtureApi(school,"/school/families",{token:admin,persona:"admin",method:"POST",status:201,key:randomUUID(),body:{
+      displayName:"QA G2 Family",situation:"unknown",guardians:[{displayName:"QA G2 Parent",contactEmail:null,contactPhone:null,correspondenceLocale:"de"}],
+      children:[student,other].map(displayName=>({displayName,guardianLinks:[{guardianIndex:0,relationship:"mother",approved:true}]}))
+    }})).payload.data;
+    const id=created.children.find((row:{displayName:string})=>row.displayName===student).id;
+    const session=(value:string)=>context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+    await context.route(url=>url.origin!==localOrigin,route=>route.abort());
+    // Delay only the selected real read before dispatch. Preserve the
+    // caller's AbortSignal and the browser's real response and session.
+    await page.exposeFunction("holdStudentRead",async()=>{
+      intercepted=true;
+      await held;
+    });
+    await page.addInitScript(path=>{
+      const original=window.fetch.bind(window);
+      window.fetch=async(input,init)=>{
+        const url=new URL(input instanceof Request?input.url:String(input),location.href);
+        if(url.origin===location.origin&&url.pathname===path){
+          await (window as Window & {holdStudentRead():Promise<void>}).holdStudentRead();
+        }
+        return original(input,init);
+      };
+    },"/api/v1/school/students/"+id);
+    await session(admin);
+    await page.setViewportSize({width:1280,height:900});
+    await page.goto("/de/school/students?studentQuery="+encodeURIComponent(prefix));
+    const row=(name:string)=>page.locator(".family-list-row").filter({hasText:name});
+    const heading=page.locator(".family-person-profile h1");
+    await expect(row(student)).toBeVisible({timeout:30_000});
+    expect(await frame("list")).toMatchObject({student:true,other:true});
+    await row(student).click();
+    await expect(heading).toBeVisible();
+    await expect.poll(()=>intercepted).toBe(true);
+    expect(await frame("held")).toMatchObject({student:false,other:false});
+    await page.goBack();
+    await expect(row(other)).toBeVisible({timeout:30_000});
+    await row(other).click();
+    await expect(heading).toHaveText(other,{timeout:30_000});
+    release();
+    await page.waitForLoadState("domcontentloaded");
+    expect(await frame("interrupted")).toMatchObject({student:false,other:true});
+    await page.goBack();
+    await row(student).click({timeout:30_000});
+    await expect(heading).toHaveText(student,{timeout:30_000});
+    expect(await frame("ready")).toMatchObject({student:true,other:false});
+    await session(guardian);
+    await page.goto("/de/school/home");
+    await expect(page.getByRole("link",{name:"Kind öffnen",exact:true})).toBeVisible({timeout:30_000});
+    expect(await frame("guardian")).toMatchObject({student:false,other:false});
+    await expect(page.locator(".family-person-profile")).toHaveCount(0);
+  }finally{
+    release();
+    writeFileSync(directory+"/trace.json",JSON.stringify({sha:process.env.EXPECTED_SHA,browser:browser.version(),events},null,2));
+    await school.close();
   }
 });
