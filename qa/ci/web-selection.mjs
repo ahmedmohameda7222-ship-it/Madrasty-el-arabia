@@ -217,6 +217,9 @@ const lanes=Object.freeze({
         `qa-artifacts/ui-after/calendar-localized-close-${adapter}-ar.png`],
     }],{trace:'off'})],
   ])),
+  'inbox-axis-lock-android':lane('chromium',[
+    run('ui-inbox-axis-lock-android.spec.ts',undefined,{},'off'),
+  ],{trace:'off'}),
   'home-authorized-android-pull':lane('chromium',[{
     ...run('ui-home-authorized-pull-android.spec.ts',undefined,{},'off'),
     requiredPngs:['qa-artifacts/ui-after/home-authorized-android-pull-held.png'],

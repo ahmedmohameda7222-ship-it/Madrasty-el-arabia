@@ -791,3 +791,11 @@ test('actual Directory search and bilingual Calendar Close use independent exact
     assert.equal(calendar.specs[0].requiredPngs.length,3);
   }
 });
+
+test('trusted WA Inbox competing touch is one exact authorized runtime, not a WebKit or Android OS credit',()=>{
+  const lane=getWebLane('inbox-axis-lock-android');
+  assert.equal(lane.engine,'chromium');
+  assert.equal(lane.trace,'off');
+  assert.equal(lane.artifacts,true);
+  assert.deepEqual(lane.specs.map(spec=>[spec.file,spec.expected]),[['ui-inbox-axis-lock-android.spec.ts',1]]);
+});
