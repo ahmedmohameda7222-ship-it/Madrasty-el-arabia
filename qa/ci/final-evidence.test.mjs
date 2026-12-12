@@ -8,9 +8,10 @@ const verified=(group,id,sha=candidate)=>({group,id,status:'verified',evidence:[
 const deferred=id=>({group:'cases',id,status:'owner-deferred',ownerMessage:'Sentinel_6ca6713910648191acddbb2cee8d158f'});
 const records=[deferred('UI-T03-08'),deferred('UI-T12-14'),verified('cases','UI-T04-05'),verified('scenes','S1'),verified('obligations','performance')];
 
-test('current immutable evidence and the two exact owner deferments are the only route to ready',()=>{
-  const checkedTransport=new Set(['cases:UI-T04-05','scenes:S1','obligations:performance']);
-  const check=(r=records)=>checkCandidateEvidence({candidate,inventory,records:r,hasVerifiedProof:({key,ref})=>checkedTransport.has(key)&&ref==="actions/jobs/123"});
+test('current immutable evidence, including both formerly deferred hardware cases, is required',()=>{
+  const checkedTransport=new Set(['cases:UI-T03-08','cases:UI-T12-14','cases:UI-T04-05','scenes:S1','obligations:performance']);
+  const complete=records.map(row=>row.status==='owner-deferred'?verified(row.group,row.id):row);
+  const check=(r=complete)=>checkCandidateEvidence({candidate,inventory,records:r,hasVerifiedProof:({key,ref})=>checkedTransport.has(key)&&ref==="actions/jobs/123"});
   assert.equal(checkCandidateEvidence({candidate,inventory,records}).ready,false,"a checkout-supplied evidence reference is not independently verified");
   assert.equal(check().ready,true);
   assert.equal(check(records.slice(0,-1)).ready,false);
@@ -18,6 +19,15 @@ test('current immutable evidence and the two exact owner deferments are the only
   assert.equal(check([...records.slice(0,-1),{group:'obligations',id:'performance',status:'partial'}]).ready,false);
   assert.throws(()=>check([...records,{...records[0]}]),/duplicate/i);
   assert.throws(()=>check([...records,{...deferred('UI-T04-05'),group:'scenes',id:'S1'}]),/defer|duplicate/i);
+});
+
+test('an earlier hardware deferment cannot satisfy the new all-130 release gate',()=>{
+  const result=checkCandidateEvidence({candidate,inventory,records,hasVerifiedProof:()=>true});
+  assert.equal(result.ready,false);
+  assert.deepEqual(result.gaps,[
+    {key:'cases:UI-T03-08',reason:'hardware-awaiting-proof'},
+    {key:'cases:UI-T12-14',reason:'hardware-awaiting-proof'},
+  ]);
 });
 
 test('no successful aggregate with a skipped, cancelled, failed or missing required job',()=>{
@@ -42,7 +52,7 @@ test('CI 04 shadow report cannot impersonate the callable full final decision',a
 test('current frozen catalog is audited without claiming acceptance',async()=>{
   const {execFileSync,spawnSync}=await import('node:child_process');
   const audited=execFileSync(process.execPath,['qa/ci/final-audit.mjs','report'],{encoding:'utf8'});
-  assert.match(audited,/2\/866 resolved/);
+  assert.match(audited,/0\/866 resolved/);
   assert.match(audited,/ready=false/);
   const scoped=JSON.stringify(Object.fromEntries(['core','web','android','audit','migration-rehearsal','domain-regression','performance-completeness','scope-web-evidence','scope-native-evidence','reference-production','dense-roster-paired','finance-caller-evidence'].map(id=>[id,{result:'success'}])));
   const full=spawnSync(process.execPath,['qa/ci/final-audit.mjs','require'],{env:{...process.env,QA_FINAL_JOB_RESULTS:scoped},encoding:'utf8'});

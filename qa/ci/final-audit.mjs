@@ -55,7 +55,7 @@ if(finance){
 const result=checkCandidateEvidence({candidate,inventory,records,
   hasVerifiedProof:item=>liveProofs.some(hasProof=>hasProof(item))});
 if(process.env.QA_FINAL_REPORT)writeFileSync(process.env.QA_FINAL_REPORT,JSON.stringify(result,null,2));
-console.log(`V3 final evidence: ${result.total-result.gaps.length}/${result.total} resolved (including approved device deferments), ${result.gaps.length} still open; ready=${result.ready}.`);
+console.log(`V3 final evidence: ${result.total-result.gaps.length}/${result.total} resolved, ${result.gaps.length} still open; ready=${result.ready}.`);
 if(process.argv[2]==='require'){
   const needs=JSON.parse(process.env.QA_FINAL_JOB_RESULTS??'{}');
   verifyJobResults(Object.fromEntries(Object.entries(needs).map(([id,value])=>[id,value?.result])),['core','web','android','audit','migration-rehearsal','domain-regression','performance-completeness','scope-web-evidence','scope-native-evidence','reference-production','dense-roster-paired','finance-caller-evidence']);

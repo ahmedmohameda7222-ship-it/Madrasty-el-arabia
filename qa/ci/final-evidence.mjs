@@ -33,6 +33,10 @@ export function checkCandidateEvidence({candidate,inventory,records,hasVerifiedP
     let counted=status;
     if(status==='owner-deferred'){
       assert.ok(group==='cases'&&physicalCases.has(id)&&ownerMessage===ownerDeferral,`invalid owner deferment ${key}`);
+      // The first production release tolerated these two outstanding
+      // physical checks. The new all-130 sign-off does not inherit that waiver.
+      counted='externally-blocked';
+      gaps.push({key,reason:'hardware-awaiting-proof'});
     }else if(status==='verified'){
       const proven=Array.isArray(evidence)&&evidence.length>0&&evidence.every(item=>
         item&&item.sha===candidate&&typeof item.ref==='string'&&item.ref.length>0&&
