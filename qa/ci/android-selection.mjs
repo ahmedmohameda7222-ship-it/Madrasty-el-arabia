@@ -1,4 +1,5 @@
 import {pathToFileURL} from 'node:url';
+import {readFileSync} from 'node:fs';
 import {nativeJourneys} from '../native/native-shards.mjs';
 
 const ordinary=Object.freeze({
@@ -11,8 +12,18 @@ export function getOrdinaryJourney(id){
   if(!Object.hasOwn(ordinary,id))throw new Error(`Unknown V3 ordinary Android journey: ${JSON.stringify(id)}`);
   return `de.madrasty.app.school.NativePolishShellTest#${ordinary[id]}`;
 }
+const legacyOrdinary=JSON.parse(readFileSync(new URL('./android-ordinary-legacy.json',import.meta.url),'utf8'));
 export function androidMatrix(kind){
-  if(kind==='ordinary')return {include:Object.keys(ordinary).map(id=>({id}))};
+  const shadow=()=>Object.keys(ordinary).map(id=>({id,width:390,target:'default',journey:getOrdinaryJourney(id),folder:'',count:0}));
+  if(kind==='ordinary')return {include:shadow()};
+  if(kind==='ordinary-full'||kind==='ordinary-pilot'){
+    const legacy=legacyOrdinary.map(({sources,...row},index)=>({id:`legacy-${row.width}-${String(index+1).padStart(3,'0')}`,...row}));
+    const pilot=legacy.filter(row=>
+      (row.width===320 && row.journey.endsWith('#nativeAttachmentActionsUseCompactMaterialMenu')) ||
+      (row.width===430 && row.journey.endsWith('.FamilyVisualTest#arabicDark')));
+    if(pilot.length!==2)throw new Error('Exactly two pilot profiles must be preserved');
+    return {include:[...shadow(),...(kind==='ordinary-full'?legacy:pilot)]};
+  }
   if(kind==='authenticated')return {include:[320,390].flatMap(width=>nativeJourneys.map(journey=>({width,journey})))};
   throw new Error(`Unknown Android V3 matrix: ${JSON.stringify(kind)}`);
 }

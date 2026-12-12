@@ -57,3 +57,35 @@ test('Android job-level env uses only contexts GitHub can evaluate before alloca
   for(const [id,job] of Object.entries(workflow.jobs))assert.doesNotMatch(JSON.stringify(job.env??{}),/\brunner\./,id);
   for(const id of ['authenticated-emulator','private-media'])assert.ok(workflow.jobs[id].steps.some(step=>(step.run??'').includes('LOCALAPPDATA=$RUNNER_TEMP')));
 });
+
+test('full ordinary matrix maps every legacy method, image target, viewport and screenshot contract',async()=>{
+  const {parse}=await import('yaml');
+  const source=(file)=>parse(readFileSync('.github/workflows/'+file+'.yml','utf8')).jobs;
+  const legacy=source('prelaunch-checks');
+  const expected=[];
+  for(const name of ['finance-native-visual','communication-native-visual','family-native-visual','language-native-regression']){
+    for(const row of legacy[name].strategy.matrix.include){
+      const target=row.width===320 && !['family-native-visual','language-native-regression'].includes(name)?'default':'google_apis';
+      expected.push({target,...row});
+    }
+  }
+  for(const row of source('final-parent-native-smoke')['compose-interactions'].strategy.matrix.include)expected.push({target:'default',...row});
+  expected.push({target:'default',width:390,journey:'de.madrasty.app.school.NativePolishShellTest#outlinedFieldsUseTheSharedMediumShapeForEveryPersona',folder:'',count:0});
+  assert.equal(expected.length,108);
+  const rows=androidMatrix('ordinary-full').include;
+  const key=({target,width,journey,folder,count})=>[target,width,journey,folder,count].join('|');
+  const actual=new Set(rows.map(key));
+  assert.equal(actual.size,rows.length);
+  assert.equal(new Set(rows.map(row=>row.id)).size,rows.length);
+  for(const row of expected)assert.ok(actual.has(key(row)),key(row));
+  assert.equal(rows.length,new Set(expected.map(key)).size+4);
+});
+
+test('shadow pilots lock an exact 320dp method and five 430dp Arabic dark family captures',()=>{
+  const {include}=androidMatrix('ordinary-pilot');
+  assert.equal(include.length,6);
+  assert.deepEqual(include.slice(4).map(({width,target,count})=>({width,target,count})),[
+    {width:320,target:'default',count:0},
+    {width:430,target:'google_apis',count:5},
+  ]);
+});
