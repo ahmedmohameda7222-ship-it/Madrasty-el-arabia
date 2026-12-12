@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
-import { devices, expect, test, type Page } from "@playwright/test";
+import { devices, expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { schoolFixtures, type FixtureSchool } from "../fixtures/school";
 import { setUpCalendar } from "../fixtures/calendar";
 import { schoolClock as clock } from "../fixtures/clock";
@@ -379,6 +379,17 @@ test("populated finance: actual synthetic invoices, receipts, balance, PDF links
 test("UI-T04-05 pending payment rejects same-document Back without a duplicate receipt", async ({ page, context, browserName }) => {
   test.skip(browserName !== "chromium", "Cancelable Navigation API traversal is verified in Chromium; fallback coverage remains separate.");
   test.setTimeout(120_000);
+  await verifyPendingPaymentExit(page,context,"history");
+});
+
+test("UI-T04-05 pending payment guards the explicit Back fallback in WebKit", async ({ page, context, browserName }) => {
+  test.skip(browserName !== "webkit", "This covers the explicit Back fallback, not Navigation API support.");
+  test.setTimeout(120_000);
+  await page.setViewportSize({width:390,height:844});
+  await verifyPendingPaymentExit(page,context,"explicit");
+});
+
+async function verifyPendingPaymentExit(page:Page,context:BrowserContext,exit:"history"|"explicit") {
   const school = schoolFixtures();
   let release = () => {};
   try {
@@ -404,15 +415,35 @@ test("UI-T04-05 pending payment rejects same-document Back without a duplicate r
     const payment=page.getByRole("button",{name:"Zahlung bestätigen",exact:true});
     await payment.click();
     await expect.poll(()=>attempts).toBe(1);
-    await page.goBack({timeout:2500}).catch(()=>undefined);
+    const back=page.getByRole("link",{name:"Zurück",exact:true});
+    if(exit==="history")await page.goBack({timeout:2500}).catch(()=>undefined);
+    else{
+      await expect(back).toHaveAttribute("aria-disabled","true");
+      // A focused anchor can still receive Enter even while marked aria-disabled.
+      await back.focus();
+      await page.keyboard.press("Enter");
+    }
     await expect(page).toHaveURL(paymentUrl);
     await expect(page.getByText("Warte auf den Abschluss der Zahlungserfassung, bevor du die Seite verlässt.")).toBeVisible();
     await expect(payment).toBeDisabled();
+    if(exit==="explicit"){
+      mkdirSync("qa-artifacts/ui-after",{recursive:true});
+      await page.screenshot({path:"qa-artifacts/ui-after/payment-back-webkit-pending.png"});
+    }
     const receipt=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/finance/receipts"&&response.request().method()==="POST");
     release();
     expect((await receipt).status()).toBe(201);
     const confirmed=(await fixtureApi(school,`/finance/invoices/${invoice.id}`,{token,persona:"admin"})).payload.data;
     expect(confirmed.balanceMinor).toBe(0);
+    if(exit==="explicit"){
+      await expect(page.getByRole("heading",{name:"Zahlung erfasst",exact:true})).toBeVisible();
+      await expect(back).toBeEnabled();
+      await page.screenshot({path:"qa-artifacts/ui-after/payment-back-webkit-confirmed.png"});
+      const href=await back.getAttribute("href");
+      expect(href).toMatch(/\/invoices/);
+      await back.click();
+      await expect(page).toHaveURL(new URL(href!,localOrigin).href);
+    }
     expect(attempts).toBe(1);
   } finally { release();await school.close(); }
-});
+}

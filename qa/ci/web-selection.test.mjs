@@ -178,3 +178,17 @@ test('both prior contact refresh engines use the existing exact browser suite',a
   const {readFileSync}=await import('node:fs');
   assert.match(readFileSync('qa/ci/run-domain.sh','utf8'),/unconfigured school/);
 });
+
+test('only the missing WebKit payment fallback runs in the branch pilot, with the original Chromium traversal preserved',async()=>{
+  const {parse}=await import('yaml');
+  const {readFileSync}=await import('node:fs');
+  const job=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix;
+  const step=job.steps.find(row=>row.id==='select');
+  assert.match(step.env.MODE,/V3_WEB_PAYMENT_BACK_PILOT/);
+  assert.match(step.run,/payment-back\).*payment-back-webkit.*length==1/);
+  const lane=getWebLane('payment-back-webkit');
+  assert.equal(lane.engine,'webkit');
+  assert.equal(lane.specs.length,1);
+  assert.equal(lane.specs[0].requiredPngs.length,2);
+  assert.match(getWebLane('core-chromium').specs.find(r=>r.file==='ui-finance-populated.spec.ts').grep,/same-document Back/);
+});

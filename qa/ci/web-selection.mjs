@@ -17,8 +17,7 @@ const financeIos=Object.fromEntries(['admin-de','admin-ar','guardian-de-de','gua
   return [`ios-finance-${scenario}-${width}`,{
     ...lane('iphone-webkit',[
       {...run('ui-finance-mobile-ux.spec.ts',undefined,binding),requiredPngs:names},
-      // The additional pending-payment test explicitly skips non-Chromium
-      // engines and remains in core-chromium with its guard unchanged.
+      // Held payment guards are isolated in their per-engine lanes.
       run('ui-finance-populated.spec.ts','populated finance: actual synthetic invoices',binding),
     ],{engine:'webkit',config:'ui-finance-ios.config.ts'}),
   }];
@@ -43,6 +42,10 @@ const lanes=Object.freeze({
     run('ui-finance-populated.spec.ts','UI-T04-05 pending payment rejects same-document Back'),
     run('ui-native-reference-voice.spec.ts','controlled microphone PCM preview pauses, resumes, plays and discards',{QA_NATIVE_V3_RECORDING_BACK:'1'},'retain-on-failure')],{trace:'off'}),
   'core-webkit':lane('webkit',publicRules,{trace:'off'}),
+  'payment-back-webkit':lane('webkit',[{
+    ...run('ui-finance-populated.spec.ts','UI-T04-05 pending payment guards the explicit Back fallback in WebKit'),
+    requiredPngs:['pending','confirmed'].map(state=>`qa-artifacts/ui-after/payment-back-webkit-${state}.png`),
+  }]),
   'guardian-reference':lane('webkit',[run('ui-native-reference-capture.spec.ts','capture authenticated Kinder reference evidence')]),
   'teacher-attendance':lane('chromium',[run('ui-attendance-ready.spec.ts')]),
   'teacher-scope-webkit':lane('webkit',[run('ui-teacher-academic-polish.spec.ts','Teacher offering selectors show the selected context at 320px')]),
