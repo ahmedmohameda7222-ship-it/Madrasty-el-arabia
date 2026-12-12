@@ -19,6 +19,9 @@ on:
       - 'qa/performance/frame-pair-budget*.mjs'
       - 'qa/performance/verify-dense-roster-pairs.mjs'
       - 'qa/ci/run-dense-roster-pairs.sh'
+      - 'qa/ci/run-wi-choice-press-pairs.sh'
+      - 'qa/performance/verify-wi-choice-press-pairs*.mjs'
+      - 'qa/web/ui-native-v3-wi-choice-press.spec.ts'
       - 'qa/fixtures/dense-roster.ts'
       - 'qa/web/ui-native-v3-dense-roster.spec.ts'
       - 'qa/web/ui-account-profile.spec.ts'
@@ -321,6 +324,47 @@ jobs:
         with:
           name: v3-g5-dense-roster-paired-${{ github.sha }}-${{ matrix.profile }}
           path: ${{ runner.temp }}/g5-paired-evidence/*.json
+          if-no-files-found: error
+          retention-days: 7
+
+  wi-choice-press-pair:
+    name: G5 same-runner WI authorized choice tap pilot
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_COMPILED_G5_WI_CHOICE_PILOT'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 1821d9f47fffa7729badf8465ed875225d442163
+          path: g5-baseline
+          persist-credentials: false
+      - uses: ./.github/actions/v3-node
+      - name: Install exact baseline dependencies before either measurement
+        run: pnpm --dir g5-baseline install --frozen-lockfile
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - name: Pin both measured revisions to the same WebKit browser and trusted shell
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash qa/readiness/install-browser.sh webkit
+          if ! command -v certutil >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y libnss3-tools
+          fi
+      - name: Measure both pairs on the same runner and four disposable fixtures
+        run: bash qa/ci/run-wi-choice-press-pairs.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v3-g5-wi-choice-press-paired-${{ github.sha }}
+          path: ${{ runner.temp }}/wi-choice-press-paired-evidence/*.json
           if-no-files-found: error
           retention-days: 7
 

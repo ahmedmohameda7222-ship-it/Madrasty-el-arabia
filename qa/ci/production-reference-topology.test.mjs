@@ -190,3 +190,16 @@ test('desktop Gradebook CR-10 uses its exact desktop pointer profile, never comp
   assert.match(profile,/event\.isTrusted/);
   assert.match(profile,/toHaveAttribute\("data-platform","web"\)/);
 });
+
+test('WI real child-choice warm pilot is isolated from mouse, synthetic drag, and final readiness',async()=>{
+  const {parse}=await import('yaml');
+  const {readFileSync}=await import('node:fs');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-final.yml','utf8'));
+  const pilot=workflow.jobs['wi-choice-press-pair'];
+  assert.match(pilot.if,/V3_COMPILED_G5_WI_CHOICE_PILOT/);
+  assert.doesNotMatch(pilot.if,/V3_FULL_ACCEPTANCE|workflow_dispatch/);
+  assert.ok(pilot.steps.some(step=>step.with?.ref==='1821d9f47fffa7729badf8465ed875225d442163'));
+  assert.ok(pilot.steps.some(step=>step.run?.includes('install-browser.sh webkit')));
+  assert.ok(pilot.steps.some(step=>step.run==='bash qa/ci/run-wi-choice-press-pairs.sh'));
+  assert.ok(!workflow.jobs['require-final'].needs.includes('wi-choice-press-pair'));
+});

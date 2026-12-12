@@ -171,6 +171,23 @@ try{
       verifyApplicationTls();
     }
     if(failures.length)throw new AggregateError(failures,"Unified roles production-build acceptance failed");
+  }else if(process.env.QA_NATIVE_REFERENCE_BATCH==="wi-choice-press"){
+    assert.equal(process.env.QA_ACCEPTANCE_BROWSER,"webkit");
+    const report=join(process.env.RUNNER_TEMP,"native-reference-production");
+    const selected=join(report,"wi-choice-press-selection.json");
+    mkdirSync(report,{recursive:true});
+    await run("pnpm",["qa:web","--project=webkit","--trace=off","--retries=0","--reporter=./qa/ci/web-evidence-reporter.mjs",
+      "ui-native-v3-wi-choice-press.spec.ts"],{...env,QA_V3_WI_CHOICE_PRESS:"1",QA_WI_CHOICE_REPORT_DIR:report,QA_WEB_RESULT_FILE:selected});
+    const {checkWebResult}=await import("../ci/web-result.mjs");
+    checkWebResult(JSON.parse(readFileSync(selected,"utf8")),1,"91ec2553256288fc859668525fca26edb4fd64d3438d772726140cc150cf7095");
+    const result=JSON.parse(readFileSync(join(report,"wi-choice-press-diagnostic.json"),"utf8"));
+    const approvedRevision=process.env.QA_WI_CHOICE_APP_SHA??process.env.GITHUB_SHA;
+    assert.ok([process.env.GITHUB_SHA,"1821d9f47fffa7729badf8465ed875225d442163"].includes(approvedRevision));
+    assert.equal(result.sha,approvedRevision);
+    const {verifyWiChoicePressRun}=await import("./verify-wi-choice-press-pairs.mjs");
+    verifyWiChoicePressRun(result);
+    verifyApplicationTls();
+    console.log("Verified 20 bounded WI authorized child-choice warm diagnostics; exact paired evidence remains required.");
   }else if(process.env.QA_NATIVE_REFERENCE_BATCH==="g5-dense-roster"){
     assert.equal(process.env.QA_ACCEPTANCE_BROWSER,"chromium");
     const report=join(process.env.RUNNER_TEMP,"native-reference-production");
