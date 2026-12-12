@@ -63,12 +63,17 @@ import java.util.Calendar
 
 @Composable
 private fun ProfileDiscardConfirmation(onDismiss:()->Unit,onConfirm:()->Unit,enabled:Boolean) {
+    // Dialog windows resolve their own Android resources. Capture the
+    // owning Profile interface strings before entering the dialog content.
+    val prompt=stringResource(R.string.profile_discard)
+    val cancelLabel=stringResource(R.string.cancel)
+    val discardLabel=stringResource(R.string.publish_discard_changes)
     val safeFocus=remember{FocusRequester()}
     AlertDialog(
         modifier=Modifier.testTag("profile-discard-dialog"),
         shape=RoundedCornerShape(24.dp),
         onDismissRequest={if(enabled)onDismiss()},
-        text={Text(stringResource(R.string.profile_discard))},
+        text={Text(prompt)},
         confirmButton={
             FlowRow(
                 horizontalArrangement=Arrangement.spacedBy(12.dp,Alignment.End),
@@ -76,13 +81,13 @@ private fun ProfileDiscardConfirmation(onDismiss:()->Unit,onConfirm:()->Unit,ena
             ) {
                 TextButton(onClick=onDismiss,enabled=enabled,
                     modifier=Modifier.focusRequester(safeFocus).testTag("profile-discard-cancel").heightIn(min=48.dp)) {
-                    Text(stringResource(R.string.cancel))
+                    Text(cancelLabel)
                 }
                 TextButton(onClick=onConfirm,enabled=enabled,
                     modifier=Modifier.testTag("profile-discard-confirm").heightIn(min=48.dp),
                     colors=ButtonDefaults.textButtonColors(containerColor=MaterialTheme.colorScheme.errorContainer,
                         contentColor=MaterialTheme.colorScheme.onErrorContainer)) {
-                    Text(stringResource(R.string.publish_discard_changes))
+                    Text(discardLabel)
                 }
             }
             LaunchedEffect(enabled){if(enabled)safeFocus.requestFocus()}

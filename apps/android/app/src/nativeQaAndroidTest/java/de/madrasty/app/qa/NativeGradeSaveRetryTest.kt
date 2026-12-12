@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.ContentValues
 import android.graphics.Bitmap
 import android.os.Environment
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.Log
 import android.view.KeyEvent
@@ -74,16 +75,17 @@ class NativeGradeSaveRetryTest {
         fun marker(stage:String)=context.filesDir.resolve("native-qa-grade-save-retry-$stage")
         fun mark(stage:String){check(marker(stage).createNewFile())}
         fun waitMark(stage:String){compose.waitUntil(20_000){marker(stage).isFile}}
-        data class ImeWitness(val shownRoots:Int,val focusedRoots:Int,val insetOwners:Int,val visible:Boolean?)
+        data class ImeWitness(val shownRoots:Int,val focusedRoots:Int,val insetOwners:Int,val visible:Boolean?,val bottomPx:Int)
         fun imeWitness():ImeWitness{
             // A missing active owner is diagnostic information, never hidden IME.
-            var result=ImeWitness(0,0,0,null)
+            var result=ImeWitness(0,0,0,null,0)
             instrumentation.runOnMainSync{
                 val shown=WindowInspector.getGlobalWindowViews().filter{it.isAttachedToWindow&&it.isShown}
                 val focused=shown.filter{it.hasWindowFocus()}
                 val owners=focused.mapNotNull{it.rootWindowInsets}
                 result=ImeWitness(shown.size,focused.size,owners.size,
-                    if(owners.isEmpty())null else owners.any{it.isVisible(WindowInsets.Type.ime())})
+                    if(owners.isEmpty())null else owners.any{it.isVisible(WindowInsets.Type.ime())},
+                    owners.maxOfOrNull{it.getInsets(WindowInsets.Type.ime()).bottom}?:0)
             }
             return result
         }
@@ -201,6 +203,28 @@ class NativeGradeSaveRetryTest {
                     "focused=${ime.focusedRoots} insetOwners=${ime.insetOwners} ime=${ime.visible} "+
                     "editableFocus=$editable saveFocus=$saveFocused")
             }
+            fun awaitStableIme(stage:String,expected:Boolean?=null):ImeWitness{
+                var candidate:ImeWitness?=null
+                var since=0L
+                compose.waitUntil(7_500){
+                    val witness=imeWitness()
+                    val now=SystemClock.elapsedRealtime()
+                    val valid=witness.focusedRoots==1&&witness.insetOwners==1&&
+                        (if(expected==null)witness.visible!=null else witness.visible==expected)
+                    val heightReady=(witness.visible==true&&witness.bottomPx>0)||
+                        (witness.visible==false&&witness.bottomPx==0)
+                    if(!valid||!heightReady){
+                        candidate=null
+                        false
+                    }else{
+                        if(candidate!=witness){candidate=witness;since=now}
+                        now-since>=180L
+                    }
+                }
+                val accepted=requireNotNull(candidate)
+                Log.e("MadrastyNativeQA","grade-retry IME settled stage=$stage visible=${accepted.visible} bottomPx=${accepted.bottomPx}")
+                return accepted
+            }
             fun exactDraft(){
                 editedScore.assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText,
                     androidx.compose.ui.text.AnnotatedString("7")))
@@ -213,12 +237,28 @@ class NativeGradeSaveRetryTest {
                         // Mobile keyboard Back is not a request to move edit focus.
                         // A focused multiline editor can consume hardware Tab and
                         // reopen the IME or insert a tab into the signed draft.
-                        compose.waitUntil(10_000){imeWitness().visible!=null}
-                        exact(save).performScrollTo()
-                        compose.waitUntil(5_000){imeWitness().visible!=null}
-                        if(imeWitness().visible==true){
-                            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-                            compose.waitUntil(10_000){imeWitness().visible==false}
+                        if(context.resources.configuration.screenWidthDp==390){
+                            // The foreground editor may be replacing the numeric IME
+                            // with the multiline IME. Neither an owned inset nor a
+                            // transient hidden gap authorizes skipping real Back.
+                            if(stage=="before-first-touch")feedback.assertIsFocused()
+                            exact(save).performScrollTo()
+                            val settled=awaitStableIme("$stage-before-back",
+                                expected=if(stage=="before-first-touch")true else null)
+                            if(settled.visible==true){
+                                Log.e("MadrastyNativeQA","grade-retry dispatching one real IME Back stage=$stage")
+                                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                            }
+                            awaitStableIme("$stage-after-alignment",expected=false)
+                        }else{
+                            // Keep the already-qualified narrow emulator path unchanged.
+                            compose.waitUntil(10_000){imeWitness().visible!=null}
+                            exact(save).performScrollTo()
+                            compose.waitUntil(5_000){imeWitness().visible!=null}
+                            if(imeWitness().visible==true){
+                                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                                compose.waitUntil(10_000){imeWitness().visible==false}
+                            }
                         }
                         exact(save).assertIsDisplayed().assertIsEnabled()
                         compose.onAllNodes(isDialog()).assertCountEquals(0)
@@ -254,6 +294,10 @@ class NativeGradeSaveRetryTest {
                     }
                     boundary="draft"
                     exactDraft()
+                    if(context.resources.configuration.screenWidthDp==390){
+                        boundary="ime-after-draft"
+                        awaitStableIme("$stage-before-save",expected=false)
+                    }
                     boundary="displayed"
                     val action=exact(save).assertIsDisplayed()
                     boundary="enabled"
