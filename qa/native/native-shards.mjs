@@ -46,6 +46,7 @@ export const optionalNativeJourneys=Object.freeze({
   calendarInlineFocus:"uiT0701_nativeCalendarWeekdaysUseInlineFocusAndReturnToAuthorizedCaller",
   conversationVerticalHold:"nativeConversationVerticalHoldNeverOpensActions",
   contactTextRetry:"nativeContactTextRetryAndReactionUsesOneClientId",
+  homeworkCreateRetry:"uiT0504NativeHomeworkSaveKeepsDraftAndRetriesOneConfirmedCreate",
   nativeClassNewsRetry:"uiT0504_nativeTeacherClassNewsPublishRejectsAndRetriesOnce",
   gradeSaveRetry:"uiT0503_nativeIndividualGradeSaveRejectsThenRetriesOnce",
   financeSummaryCold:"uiT0909_nativeFinanceSummaryColdFailureOffersOneRetry",
@@ -90,6 +91,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.calendarInlineFocus]: 2,
   [optionalNativeJourneys.contactTextRetry]: 3,
   [optionalNativeJourneys.conversationVerticalHold]: 2,
+  [optionalNativeJourneys.homeworkCreateRetry]: 3,
   [optionalNativeJourneys.nativeClassNewsRetry]: 3,
   [optionalNativeJourneys.gradeSaveRetry]: 3,
   [optionalNativeJourneys.financeSummaryCold]: 2,
@@ -136,6 +138,7 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.inboxSearchClear)return "de.madrasty.app.qa.NativeInboxSearchClearTest";
   if(name===optionalNativeJourneys.inboxRootReselect)return "de.madrasty.app.qa.NativeInboxReselectionTest";
   if(name===optionalNativeJourneys.calendarInlineFocus)return "de.madrasty.app.qa.NativeCalendarInlineFocusTest";
+  if(name===optionalNativeJourneys.homeworkCreateRetry)return "de.madrasty.app.qa.NativeHomeworkCreateRetryTest";
   if(name===optionalNativeJourneys.nativeClassNewsRetry)return "de.madrasty.app.qa.NativeNewsPublicationRetryTest";
   if(name===optionalNativeJourneys.gradeSaveRetry)return "de.madrasty.app.qa.NativeGradeSaveRetryTest";
   if(name===optionalNativeJourneys.gradeNumeric)return "de.madrasty.app.qa.NativeGradebookNumericPresentationTest";

@@ -16,7 +16,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import de.madrasty.app.ui.PolishConfirmation
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -55,6 +60,35 @@ import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.delay
 import java.util.Calendar
+
+@Composable
+private fun ProfileDiscardConfirmation(onDismiss:()->Unit,onConfirm:()->Unit,enabled:Boolean) {
+    val safeFocus=remember{FocusRequester()}
+    AlertDialog(
+        modifier=Modifier.testTag("profile-discard-dialog"),
+        shape=RoundedCornerShape(24.dp),
+        onDismissRequest={if(enabled)onDismiss()},
+        text={Text(stringResource(R.string.profile_discard))},
+        confirmButton={
+            FlowRow(
+                horizontalArrangement=Arrangement.spacedBy(12.dp,Alignment.End),
+                verticalArrangement=Arrangement.spacedBy(12.dp),
+            ) {
+                TextButton(onClick=onDismiss,enabled=enabled,
+                    modifier=Modifier.focusRequester(safeFocus).testTag("profile-discard-cancel").heightIn(min=48.dp)) {
+                    Text(stringResource(R.string.cancel))
+                }
+                TextButton(onClick=onConfirm,enabled=enabled,
+                    modifier=Modifier.testTag("profile-discard-confirm").heightIn(min=48.dp),
+                    colors=ButtonDefaults.textButtonColors(containerColor=MaterialTheme.colorScheme.errorContainer,
+                        contentColor=MaterialTheme.colorScheme.onErrorContainer)) {
+                    Text(stringResource(R.string.publish_discard_changes))
+                }
+            }
+            LaunchedEffect(enabled){if(enabled)safeFocus.requestFocus()}
+        },
+    )
+}
 
 internal suspend fun IdentityViewModel.readOwnProfile(summary:Boolean=false) =
     decodeData(schoolRequest(if(summary) "/account/profile?summary=1" else "/account/profile")) { it as JSONObject }.data
@@ -219,15 +253,11 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
         if(!editing)TextButton(onClick={reload++}){Text(stringResource(R.string.profile_reload))}
         }
         if(discard){
-            val prompt=stringResource(R.string.profile_discard)
-            val confirmLabel=stringResource(R.string.confirm)
-            val cancelLabel=stringResource(R.string.cancel)
-            PolishConfirmation(prompt,confirmLabel,cancelLabel,
+            ProfileDiscardConfirmation(
                 onDismiss={discard=false},
                 onConfirm={if(!saving){discard=false;dirty=false;editing=false}},
                 enabled=!saving,
-                confirmModifier=Modifier.testTag("profile-discard-confirm"),
-                cancelModifier=Modifier.testTag("profile-discard-cancel"))
+            )
 
         }
     }

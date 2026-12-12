@@ -335,19 +335,9 @@
       "detail": "WI/WA/WD exact held forbidden read-revocation and permitted pickers passed; Native real expiry during held media upload passed its narrower scope. Same pending-data revocation/authority path and other actual session surfaces not conflated."
     },
     {
-      "id": "UI-T06-04",
-      "status": "known-missing-verification",
-      "detail": "Legacy generic browser no-match search, and R283/R288 real authorized Inbox matching/default/no-submit/visible Clear/dimensions/focus passed across WA/WI/WD. Native Directory, committed Staff queries, Native Inbox and other independent owners still need evidence. Do not equate exact Inbox completion with the whole case."
-    },
-    {
       "id": "UI-T01-01",
       "status": "known-missing-verification",
       "detail": "Actual new-chat pressed contrast red both WD themes (~1.13), scoped semantic pair repaired. WA/WD at 3d1916e both passed rest, keyboard focus, true held pointer and cancel, six verified images each. Other semantic control callers, locales and Native still not closed."
-    },
-    {
-      "id": "UI-T08-03",
-      "status": "failed-retest-pending",
-      "detail": "Real A320 persistent Material tab and selected semantics are observed. Exact A390 real pointer delivered at observed Material indicator center 91/1535, raster stayed identical (49025660854/150798472813/16639555260). Need real Material PressInteraction and frame diagnosis, no threshold relaxation."
     },
     {
       "id": "UI-T12-13",

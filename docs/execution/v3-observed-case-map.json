@@ -28,7 +28,9 @@
     "same-tab-roots-and-owned-details": "docs/execution/v3-acceptance-continuation.md#observed-owning-tab-closure-t04-03",
     "dialog-priority-calendar-remove": "docs/execution/v3-acceptance-continuation.md#actual-calendar-confirmation-passes-profile-owner-remains",
     "class-homework-history-disclosures": "docs/execution/v3-acceptance-continuation.md#observed-disclosure-closure-t02-03",
-    "wizard-stage-edit-and-resume": "docs/execution/v3-acceptance-continuation.md#observed-existing-wizard-closure-t06-06"
+    "wizard-stage-edit-and-resume": "docs/execution/v3-acceptance-continuation.md#observed-existing-wizard-closure-t06-06",
+    "native-navigation-timed-scroll-and-ripple": "docs/execution/v3-acceptance-continuation.md#observed-material-scroll-and-ripple-closure-t08-03",
+    "search-clear-signed-actual-owners": "docs/execution/v3-acceptance-continuation.md#observed-search-clear-and-query-closure-t06-04"
   },
   "externallyBlocked": {
     "UI-T03-08": "docs/execution/v3-physical-device-checklist.md",
@@ -50,7 +52,9 @@
     "UI-T11-03": "message-hold-and-ordinary-fallback",
     "UI-T04-03": "same-tab-roots-and-owned-details",
     "UI-T02-03": "class-homework-history-disclosures",
-    "UI-T06-06": "wizard-stage-edit-and-resume"
+    "UI-T06-06": "wizard-stage-edit-and-resume",
+    "UI-T08-03": "native-navigation-timed-scroll-and-ripple",
+    "UI-T06-04": "search-clear-signed-actual-owners"
   },
   "partial": {
     "UI-T01-01": "legacy-r14",
@@ -73,12 +77,10 @@
     "UI-T05-03": "legacy-r15",
     "UI-T05-04": "legacy-r15",
     "UI-T06-02": "legacy-r14",
-    "UI-T06-04": "legacy-r14",
     "UI-T06-09": "legacy-r14",
     "UI-T06-10": "legacy-r14",
     "UI-T07-05": "legacy-r14",
     "UI-T07-06": "legacy-r14",
-    "UI-T08-03": "scoped-material-nav-chart",
     "UI-T08-04": "legacy-r14",
     "UI-T08-09": "legacy-r14",
     "UI-T08-12": "legacy-r14",
