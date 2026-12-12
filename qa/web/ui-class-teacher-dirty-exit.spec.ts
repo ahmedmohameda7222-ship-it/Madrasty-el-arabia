@@ -55,7 +55,7 @@ test("UI-T04-04 class teacher assignment draft guards the real advanced assignme
     const extras=owner.locator("summary").filter({hasText:/^Erweiterte Einstellungen$/});
     const start=owner.getByLabel("Beginn",{exact:true});
     const end=owner.getByLabel("Ende",{exact:true});
-    const form=owner.locator("form").filter({has:teacher});
+    const form=owner.locator("form").filter({has:page.getByRole("combobox",{name:"Lehrkraft",exact:true})});
     const dialog=page.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true});
     async function openAssignment(){
       await expect(page).toHaveURL(caller);
@@ -92,6 +92,7 @@ test("UI-T04-04 class teacher assignment draft guards the real advanced assignme
     const capture=(state:string)=>form.screenshot({
       path:"qa-artifacts/ui-after/class-teacher-dirty-"+adapter+"-"+state+".png",
       animations:"disabled",
+      timeout:8000,
     });
     await capture("staged");
     try{
