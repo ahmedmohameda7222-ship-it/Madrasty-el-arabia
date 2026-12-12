@@ -109,15 +109,16 @@ class NativeNewsPublicationRetryTest {
             val options=data("/school/publishing-options") as JSONObject
             val option=if(schoolWide){
                 assertTrue(options.getBoolean("schoolWide"))
-                tap(control("Alle ansehen"))
-                compose.waitUntil(20_000){nav.page==WorkspacePage.Publication(PublicationSection.News)}
-                tap(control("Neuer Beitrag"))
                 control("Ganze Schule")
             }else{
-            val classes=options.getJSONArray("classes")
-            val target=(0 until classes.length()).map(classes::getJSONObject).single{it.getString("id")==classId}
-            assertTrue(target.getBoolean("canWrite"))
-            val classOption=hasClickAction() and hasText(target.getString("code"),substring=true) and hasText(target.getString("nameDe"),substring=true)
+                val classes=options.getJSONArray("classes")
+                val target=(0 until classes.length()).map(classes::getJSONObject).single{it.getString("id")==classId}
+                assertTrue(target.getBoolean("canWrite"))
+                hasClickAction() and hasText(target.getString("code"),substring=true) and hasText(target.getString("nameDe"),substring=true)
+            }
+            // Admin Home uses its ordinary Communications Updates caller too.
+            // Keep the genuine shared New action, but assert and use only the
+            // independently authorized schoolwide audience in the Admin case.
             tap(control("Alle ansehen"))
             compose.waitUntil(20_000){nav.page==WorkspacePage.Updates}
             val manage=hasClickAction() and hasContentDescription("Veröffentlichen und verwalten",substring=false)
@@ -151,8 +152,6 @@ class NativeNewsPublicationRetryTest {
                 android.util.Log.e("MadrastyNativeQA","Native News editor entry failed: phase=$menuPhase $diagnostic")
                 runCatching{capture("blocked-"+menuPhase,schoolWide)}
                 throw problem
-            }
-                classOption
             }
             tap(option)
             exact(option).assertIsSelected()

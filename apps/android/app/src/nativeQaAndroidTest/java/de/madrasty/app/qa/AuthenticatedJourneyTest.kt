@@ -4958,7 +4958,7 @@ class AuthenticatedJourneyTest {
                     previewBoundary="ready"
                     waitForText("Bereit zur Ausstellung")
                 }catch(problem:Throwable){
-                    Log.e("MadrastyNativeQA","Native revised invoice first preview boundary: $previewBoundary")
+                    android.util.Log.e("MadrastyNativeQA","Native revised invoice first preview boundary: $previewBoundary")
                     runCatching{captureProfile("finance-custom-review-edit-first-preview-diagnostic",fullWindow=true)}
                     throw problem
                 }
