@@ -176,7 +176,7 @@ test('full Android preserves all authentic journeys and adds exactly both distin
   const advanced=androidMatrix('advanced-payment').include;
   assert.deepEqual(advanced.map(row=>row.width),[320,390]);
   assert.ok(advanced.every(row=>row.journey==='nativeFinancePaymentPersistsAndPayerReadsReceipt'&&row.variant==='advanced-payment'));
-  assert.deepEqual(androidMatrix('authenticated-full').include,[...androidMatrix('authenticated').include,...advanced,...androidMatrix('wide-voice').include]);
+  assert.deepEqual(androidMatrix('authenticated-full').include,[...androidMatrix('authenticated').include,...advanced,...androidMatrix('wide-voice').include,...androidMatrix('dirty-editors').include]);
   const step=jobs.matrix.steps.find(job=>job.id==='select');
   assert.match(step.run,/full\).*authenticated-full/);
   assert.match(step.run,/advanced-payment\).*matrix advanced-payment.*length==2/);
@@ -204,4 +204,19 @@ test('only the exact provider-backed wide chat variant adds an 840dp emulator ro
   const select=jobs.matrix.steps.find(job=>job.id==='select');
   assert.match(select.run,/wide-voice\).*matrix wide-voice.*length==1/);
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_VOICE_VARIANT,/matrix\.variant.*wide-voice/);
+});
+
+test('dirty editors add two actual Compose variant rows without redefining historical journeys',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  const rows=androidMatrix('dirty-editors').include;
+  assert.deepEqual(rows.map(row=>row.width),[320,390]);
+  assert.ok(rows.every(row=>row.journey==='nativeAttendanceExcuseAndApprovalPersistAcrossRoles'&&row.variant==='dirty-editors'));
+  assert.ok(!androidMatrix('authenticated').include.some(row=>row.variant==='dirty-editors'));
+  const step=jobs.matrix.steps.find(job=>job.id==='select');
+  assert.match(step.run,/dirty-editors\).*matrix dirty-editors.*length==2/);
+  assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_EDITOR_VARIANT,/matrix\.variant.*dirty-editors/);
+  const source=readFileSync('qa/native/run-authenticated.mjs','utf8');
+  assert.match(source,/teacher-de-light-gradebook-dirty-kept/);
+  assert.match(source,/teacher-de-light-attendance-dirty-kept/);
 });

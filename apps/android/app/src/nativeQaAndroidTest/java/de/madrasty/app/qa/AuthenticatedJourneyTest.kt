@@ -763,6 +763,10 @@ class AuthenticatedJourneyTest {
     @Test fun nativeAttendanceExcuseAndApprovalPersistAcrossRoles(){
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
+        val editorVariant=InstrumentationRegistry.getArguments().getString("editorVariant")
+        assertTrue(editorVariant==null||editorVariant=="dirty-editors")
+        val dirtyEditors=editorVariant=="dirty-editors"
+        val editorNavigation=SchoolNavigation()
         val attendance=fixture.getJSONObject("attendance")
         val classroom=attendance.getString("classId")
         val date=attendance.getString("date")
@@ -838,7 +842,8 @@ class AuthenticatedJourneyTest {
                     SchoolTheme(darkMode=false) {
                         Surface {
                             when(model.session?.actor?.persona){
-                                Persona.Teacher -> DailySheetScreen(model,initialClass=classroom,initialDate=date,openHistory={_,_->})
+                                Persona.Teacher -> if(dirtyEditors)model.session?.let{SchoolWorkspace(model,it,editorNavigation)}
+                                else DailySheetScreen(model,initialClass=classroom,initialDate=date,openHistory={_,_->})
                                 Persona.Guardian -> if(showHistory.value) AttendanceHistoryScreen(model,child,null,null,{_,_->},{},{})
                                     else FamilyExcuseScreen(model,child,date,{})
                                 else -> Unit
@@ -848,6 +853,76 @@ class AuthenticatedJourneyTest {
                 }
             }
             signIn("teacher",Persona.Teacher)
+            if(dirtyEditors){
+                val offerings=runBlocking{array(model.schoolRequest("/academics/offerings"))}
+                val offering=(0 until offerings.length()).map(offerings::getJSONObject).first{
+                    it.getString("classId")==classroom&&it.optBoolean("canGrade")
+                }
+                val title="Native QA dirty gradebook"
+                val posted=runBlocking{
+                    JSONObject(model.schoolRequest("/academics/homework",
+                        JSONObject().put("offeringId",offering.getString("id")).put("title",title)
+                            .put("instructions","Synthetic local grade guard").put("lessonId",JSONObject.NULL)
+                            .put("issuedOn",date).put("dueOn",date),"POST",java.util.UUID.randomUUID().toString())).getJSONObject("data")
+                }
+                val work=posted.getString("id")
+                val gradePath="/academics/homework/$work/grades"
+                fun gradeRows():List<JSONObject>{
+                    val rows=runBlocking{array(model.schoolRequest(gradePath))}
+                    return (0 until rows.length()).map(rows::getJSONObject)
+                }
+                val ungraded=gradeRows()
+                assertEquals(2,ungraded.size)
+                assertTrue(ungraded.all{it.isNull("score")})
+                val targetNumber=ungraded.single{it.getString("studentId")==child}.getString("studentNumber")
+                val scoreMatcher=hasSetTextAction() and hasContentDescription(de.madrasty.app.ui.isolate(targetNumber),substring=false)
+                instrumentation.runOnMainSync{
+                    editorNavigation.choose(SchoolTab.More)
+                    editorNavigation.open(WorkspacePage.Gradebook(work))
+                }
+                waitForText("Bewertungsliste")
+                compose.waitUntil(25_000){compose.onAllNodes(scoreMatcher).fetchSemanticsNodes().size==1}
+                val score=compose.onNode(scoreMatcher)
+                score.performScrollTo().performTextReplacement("7").assertTextContains("7")
+                if(android.os.Build.VERSION.SDK_INT>=30){
+                    compose.runOnIdle{android.view.inspector.WindowInspector.getGlobalWindowViews()
+                        .firstOrNull{it.hasWindowFocus()}?.windowInsetsController?.hide(android.view.WindowInsets.Type.ime())}
+                }
+                val gradeBack=compose.onNode(hasClickAction() and hasText("Zurück",substring=false))
+                gradeBack.assertIsDisplayed().performClick()
+                waitForText("Ungespeicherte Änderungen verwerfen?")
+                click("Abbrechen",dialog=true)
+                score.performScrollTo().assertTextContains("7")
+                captureProfile("teacher-de-light-gradebook-dirty-kept")
+                gradeBack.assertIsDisplayed().performClick()
+                waitForText("Ungespeicherte Änderungen verwerfen?")
+                click("Änderungen verwerfen",dialog=true)
+                waitForText("Hausaufgaben korrigieren")
+                assertTrue(gradeRows().all{it.isNull("score")})
+
+                instrumentation.runOnMainSync{
+                    editorNavigation.switchRoot(SchoolTab.Attendance)
+                    editorNavigation.attendanceClass=classroom
+                    editorNavigation.attendanceDate=date
+                }
+                click("Anwesenheitsliste öffnen")
+                waitForText("Anwesenheitsentwurf")
+                val mark=hasClickAction() and hasText("Anwesend",substring=false) and isEnabled()
+                compose.waitUntil(25_000){compose.onAllNodes(mark).fetchSemanticsNodes().size==2}
+                val selected=compose.onAllNodes(mark).onFirst()
+                selected.performScrollTo().performClick().assertIsSelected()
+                compose.onNode(hasClickAction() and hasText("Entwurf speichern",substring=false)).assertIsEnabled()
+                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                compose.runOnIdle{
+                    assertEquals(WorkspacePage.Tabs,editorNavigation.page)
+                    assertEquals(SchoolTab.Attendance,editorNavigation.tab)
+                }
+                selected.assertIsSelected()
+                assertEquals(2,read(path).getJSONObject("counts").getInt("unmarked"))
+                captureProfile("teacher-de-light-attendance-dirty-kept")
+                signOut()
+                return
+            }
             click("Anwesenheitsliste öffnen")
             waitForText("Anwesenheitsentwurf")
             val opened=read(path)

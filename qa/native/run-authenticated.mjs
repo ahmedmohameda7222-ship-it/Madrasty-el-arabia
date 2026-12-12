@@ -41,6 +41,8 @@ const paymentVariant=process.env.QA_NATIVE_PAYMENT_VARIANT??"";
 assert.ok(paymentVariant===""||(direct&&guardedOperation==="payment"&&paymentVariant==="advanced-payment"),"Unexpected isolated native payment variant");
 const voiceVariant=process.env.QA_NATIVE_VOICE_VARIANT??"";
 assert.ok(voiceVariant===""||(direct&&guardedOperation==="voice"&&voiceVariant==="wide-voice"),"Unexpected isolated native voice variant");
+const editorVariant=process.env.QA_NATIVE_EDITOR_VARIANT??"";
+assert.ok(editorVariant===""||(direct&&process.env.QA_NATIVE_JOURNEY==="nativeAttendanceExcuseAndApprovalPersistAcrossRoles"&&editorVariant==="dirty-editors"),"Unexpected isolated native editor variant");
 const qaShell=(script)=>new Promise((resolve,reject)=>{
   execFile("adb",["shell","-T","run-as de.madrasty.app.nativeqa sh -c '"+script+"'"],{timeout:3000},(error)=>error?reject(error):resolve());
 });
@@ -54,7 +56,7 @@ const pendingGate=guardedOperation?createPendingExitGate(guardedOperation,async(
   throw Error("Isolated Android pending-exit acknowledgement timed out");
 }):undefined;
 const instrument=(selector)=>new Promise((resolve,reject)=>{
-  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
+  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
   let output="",overflow=false;
   child.stdout.setEncoding("utf8");
   child.stdout.on("data",chunk=>{
@@ -285,11 +287,15 @@ try{
   if(broadcastPumpError)instrumentationFailure=new AggregateError([instrumentationFailure,broadcastPumpError].filter(Boolean),"Native broadcast worker or instrumentation failed");
   // Preserve partial PNG evidence on failure; never count a failed run as passed.
   try {
-    const minimum=selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
+    const minimum=editorVariant?2:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
     if(minimum>0){
       mkdirSync("qa-artifacts/native-account",{recursive:true});
       command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
       assert.ok(readdirSync("qa-artifacts/native-account").filter(name=>name.endsWith(".png")).length>=minimum,"Expected real screenshots for every selected visual journey");
+      if(editorVariant)for(const name of ["teacher-de-light-gradebook-dirty-kept","teacher-de-light-attendance-dirty-kept"]){
+        const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
+        assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact dirty-editor capture");
+      }
       if(pendingGate){
         const name=guardedOperation==="voice"?(voiceVariant?"guardian-de-dark-voice-wide-upload-exit-held":"guardian-de-dark-voice-upload-exit-held"):
           paymentVariant?"finance-de-light-advanced-payment-exit-held":"finance-de-light-payment-exit-held";
