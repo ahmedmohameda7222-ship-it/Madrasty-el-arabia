@@ -6,7 +6,7 @@ on:
         type: string
         default: full
   push:
-    branches: [feat/native-ui-v3-implementation-2026-12-12]
+    branches: [feat/native-ui-v3-implementation-2026-12-12, qa/native-ui-v3-acceptance-closure]
     paths:
       - '.github/workflows/ci-v3-android.yml'
       - 'qa/ci/android-*.mjs'

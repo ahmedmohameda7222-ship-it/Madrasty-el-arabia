@@ -39,7 +39,7 @@ test('CI 02 keeps the shadow separate and makes private lanes ineligible for art
   assert.deepEqual(workflow.permissions,{contents:'read'});
   assert.ok(Object.hasOwn(workflow.on,'workflow_call'));
   assert.equal(workflow.on.workflow_call.inputs.mode.default,'full');
-  assert.deepEqual(workflow.on.push.branches,['feat/native-ui-v3-implementation-2026-12-12']);
+  assert.deepEqual(workflow.on.push.branches,['feat/native-ui-v3-implementation-2026-12-12','qa/native-ui-v3-acceptance-closure']);
   assert.equal(workflow.concurrency['cancel-in-progress'],false);
   assert.equal(workflow.jobs.browser.needs,'matrix');
   const steps=workflow.jobs.browser.steps;

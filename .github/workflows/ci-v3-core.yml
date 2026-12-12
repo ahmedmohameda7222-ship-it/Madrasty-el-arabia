@@ -6,7 +6,7 @@ on:
         type: boolean
         default: true
   push:
-    branches: [feat/native-ui-v3-implementation-2026-12-12]
+    branches: [feat/native-ui-v3-implementation-2026-12-12, qa/native-ui-v3-acceptance-closure]
     paths:
       - '.github/actions/v3-node/**'
       - '.github/workflows/ci-v3-core.yml'

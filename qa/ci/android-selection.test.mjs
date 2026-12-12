@@ -29,7 +29,7 @@ test('Android shadow compiles ordinary APKs once and verifies exact emulator met
   const {parse}=await import('yaml');
   const workflow=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8'));
   assert.deepEqual(workflow.permissions,{contents:'read'});
-  assert.deepEqual(workflow.on.push.branches,['feat/native-ui-v3-implementation-2026-12-12']);
+  assert.deepEqual(workflow.on.push.branches,['feat/native-ui-v3-implementation-2026-12-12','qa/native-ui-v3-acceptance-closure']);
   assert.equal(workflow.concurrency['cancel-in-progress'],false);
   const jobs=workflow.jobs;
   assert.ok(jobs['ordinary-emulator'].needs.includes('ordinary-apks'));

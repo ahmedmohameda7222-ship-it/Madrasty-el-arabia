@@ -10,7 +10,7 @@ test('CI 01 has a non-cancelling shadow trigger and can be called for the same S
   const workflow=read('.github/workflows/ci-v3-core.yml');
   assert.deepEqual(workflow.permissions,{contents:'read'});
   assert.ok(Object.hasOwn(workflow.on,'workflow_call'));
-  assert.deepEqual(workflow.on.push.branches,['feat/native-ui-v3-implementation-2026-12-12']);
+  assert.deepEqual(workflow.on.push.branches,['feat/native-ui-v3-implementation-2026-12-12','qa/native-ui-v3-acceptance-closure']);
   assert.equal(workflow.concurrency['cancel-in-progress'],false);
   const steps=workflow.jobs.core.steps;
   assert.equal(steps.find(step=>step.uses==='actions/checkout@v4')?.with?.['persist-credentials'],false);
