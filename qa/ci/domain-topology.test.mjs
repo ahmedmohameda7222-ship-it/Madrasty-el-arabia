@@ -16,3 +16,11 @@ test('final CI preserves all seven independent domain suites on isolated fixture
   assert.match(run,/qa\/ops\/dispatch.test.ts/);
   assert.doesNotMatch(run,/qa:all|release\.test/);
 });
+
+test('migration review can exercise exactly the five long domain suites not yet shadowed',()=>{
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-final.yml','utf8'));
+  const suite=workflow.jobs['domain-regression'].strategy.matrix.suite;
+  assert.match(suite,/V3_DOMAIN_REHEARSAL_PILOT.*\["school","academics","communication","finance","dispatch"\]/);
+  assert.match(workflow.jobs['performance-plan'].if,/V3_DOMAIN_REHEARSAL_PILOT/);
+  assert.doesNotMatch(workflow.jobs['require-final'].if,/V3_DOMAIN_REHEARSAL_PILOT/);
+});
