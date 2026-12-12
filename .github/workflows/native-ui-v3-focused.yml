@@ -55,11 +55,18 @@ jobs:
           pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-v2-public.spec.ts --grep "VR07 public settings keeps keyboard focus"
           pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-v2-public.spec.ts --grep "D17 public recovery|VR07 public settings uses"
           pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-controls.spec.ts
+          pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 --output "$RUNNER_TEMP/native-v3-public" ui-native-v3-public-sweep.spec.ts
           if [[ "$QA_BROWSER_PROJECT" == "chromium" ]]; then
             pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-v2-public.spec.ts --grep "D17 real offline connection"
             pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-finance-populated.spec.ts --grep "UI-T04-05 pending payment rejects same-document Back"
             QA_NATIVE_V3_RECORDING_BACK=1 pnpm qa:web --project="$QA_BROWSER_PROJECT" --trace retain-on-failure --output "$RUNNER_TEMP/native-v3-recording" ui-native-reference-voice.spec.ts --grep "controlled microphone PCM preview pauses, resumes, plays and discards"
           fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-ui-v3-public-${{ matrix.project }}
+          path: ${{ runner.temp }}/native-v3-public/
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         if: always() && matrix.project == 'chromium'
         with:
@@ -79,13 +86,25 @@ jobs:
             project: chromium
           - lane: teacher-assessment
             project: webkit
-          - lane: admin-finance
+          - lane: finance-admin-de
+            project: chromium
+          - lane: finance-admin-ar
+            project: chromium
+          - lane: finance-guardian-de
+            project: chromium
+          - lane: finance-guardian-ar
             project: chromium
           - lane: guardian-navigation
             project: chromium
           - lane: account-recovery
             project: chromium
           - lane: inbox-gestures
+            project: chromium
+          - lane: inventory-teacher
+            project: chromium
+          - lane: inventory-guardian
+            project: chromium
+          - lane: inventory-admin
             project: chromium
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
@@ -126,10 +145,16 @@ jobs:
             guardian-reference) args=(ui-native-reference-capture.spec.ts --grep "capture authenticated Kinder reference evidence");;
             teacher-attendance) args=(ui-attendance-ready.spec.ts);;
             teacher-assessment) args=(ui-teacher-academic-polish.spec.ts --grep "Teacher can open a homework roster and save zero without grading the second pupil|Teacher exam editing and reviewed publication remain separate from Parent result visibility");;
-            admin-finance) args=(ui-finance-populated.spec.ts --grep "populated finance: actual synthetic invoices");;
+            finance-admin-de) export QA_FINANCE_SCENARIO=admin-de; args=(ui-finance-populated.spec.ts --grep "populated finance: actual synthetic invoices");;
+            finance-admin-ar) export QA_FINANCE_SCENARIO=admin-ar; args=(ui-finance-populated.spec.ts --grep "populated finance: actual synthetic invoices");;
+            finance-guardian-de) export QA_FINANCE_SCENARIO=guardian-de-de; args=(ui-finance-populated.spec.ts --grep "populated finance: actual synthetic invoices");;
+            finance-guardian-ar) export QA_FINANCE_SCENARIO=guardian-ar-ar; args=(ui-finance-populated.spec.ts --grep "populated finance: actual synthetic invoices");;
             guardian-navigation) args=(ui-native-reference-overlay.spec.ts);;
             account-recovery) args=(ui-native-v3-recovery.spec.ts); trace_args=(--trace off);;
             inbox-gestures) args=(ui-native-v3-gestures.spec.ts);;
+            inventory-teacher) export QA_NATIVE_V3_ROUTE_DISCOVERY=1 QA_ROUTE_AUDIT_CASE=teacher:teacher:de; args=(ui-readiness-routes.spec.ts);;
+            inventory-guardian) export QA_NATIVE_V3_ROUTE_DISCOVERY=1 QA_ROUTE_AUDIT_CASE=guardian-ar:guardian:de; args=(ui-readiness-routes.spec.ts);;
+            inventory-admin) export QA_NATIVE_V3_ROUTE_DISCOVERY=1 QA_ROUTE_AUDIT_CASE=admin:admin:ar; args=(ui-readiness-routes.spec.ts);;
             *) exit 1;;
           esac
           pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 "${trace_args[@]}" --output "$RUNNER_TEMP/native-v3-journey" "${args[@]}"
@@ -142,6 +167,7 @@ jobs:
             ${{ runner.temp }}/native-v3-journey.log
             qa-artifacts/ui-after/
             qa-artifacts/ui-manifests/
+            qa-artifacts/readiness/routes-*.json
           if-no-files-found: warn
   android-back:
     runs-on: ubuntu-24.04

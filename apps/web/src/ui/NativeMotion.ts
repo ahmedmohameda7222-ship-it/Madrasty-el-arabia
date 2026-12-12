@@ -86,7 +86,7 @@ export function releaseHorizontal(delta: number, samples: GestureSample[], targe
   const first = samples[0], last = samples[samples.length - 1];
   if (!first || !last || first === last || Math.abs(delta) < minimumFling) return false;
   const elapsed = last.time - first.time;
-  if (elapsed < 8 || elapsed > 80) return false;
+  if (!Number.isFinite(elapsed) || elapsed <= 0 || elapsed > 80) return false;
   const velocity = (last.x - first.x) * 1000 / elapsed;
   return Math.sign(velocity) === Math.sign(delta) && Math.abs(velocity) >= 800;
 }

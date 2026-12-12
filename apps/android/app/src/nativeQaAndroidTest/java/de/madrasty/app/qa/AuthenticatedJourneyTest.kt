@@ -89,22 +89,35 @@ class AuthenticatedJourneyTest {
         compose.waitUntil(30_000){compose.onAllNodesWithText(label,substring=false).fetchSemanticsNodes().isNotEmpty()}
     }
 
+    private fun openAccountMenu(){
+        val opener=hasClickAction() and hasContentDescription("Profil",substring=false)
+        compose.waitUntil(30_000){compose.onAllNodes(opener).fetchSemanticsNodes().size==1}
+        compose.onNode(opener).assertIsEnabled().performClick()
+    }
+
+    private fun openProfileFromAccountMenu(){
+        openAccountMenu()
+        val entry=hasClickAction() and hasText("Profil",substring=false) and hasAnyAncestor(isPopup())
+        compose.waitUntil(30_000){compose.onAllNodes(entry).fetchSemanticsNodes().size==1}
+        compose.onNode(entry).assertIsDisplayed().assertIsEnabled().performClick()
+    }
+
     // Dialogs and localized CompositionLocals can replace the original
     // Compose root. Resolve the real focused window on every poll instead of
     // retaining a view captured before the dialog was opened.
     private fun awaitFocusedImeHidden(){
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
         if(android.os.Build.VERSION.SDK_INT<30){
-            androidx.test.espresso.Espresso.closeSoftKeyboard()
             return
         }
         compose.waitUntil(15_000){
             var ready=false
             instrumentation.runOnMainSync{
-                val focused=android.view.inspector.WindowInspector.getGlobalWindowViews().firstOrNull{it.hasWindowFocus()}
-                if(focused!=null){
-                    ready=focused.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime())==false
-                    if(!ready)focused.windowInsetsController?.hide(android.view.WindowInsets.Type.ime())
-                }
+                val ime=android.view.WindowInsets.Type.ime()
+                val focused=android.view.inspector.WindowInspector.getGlobalWindowViews().filter{it.hasWindowFocus()}
+                val owners=focused.filter{it.rootWindowInsets!=null}
+                ready=owners.isNotEmpty()&&owners.none{it.rootWindowInsets?.isVisible(ime)==true}
+                if(!ready)focused.forEach{it.windowInsetsController?.hide(ime)}
             }
             ready
         }
@@ -178,7 +191,7 @@ class AuthenticatedJourneyTest {
                 compose.waitUntil(45_000){!model.pending&&model.session!=null}
                 assertEquals(persona,model.session?.actor?.persona)
                 phase="$principal edit/save/cancel"
-                compose.onNodeWithContentDescription("Profil").performClick()
+                openProfileFromAccountMenu()
                 waitForText("Meine Daten")
                 val before=read()
                 val section=if(persona==Persona.Guardian)"guardian" else "staff"
@@ -476,7 +489,7 @@ class AuthenticatedJourneyTest {
             compose.onNodeWithText("Zurück",substring=false).performClick()
             waitForText("Lernbericht")
             compose.onNodeWithText("Lernbericht",substring=false).performScrollTo().assertIsDisplayed()
-            compose.onNodeWithContentDescription("Profil").performClick()
+            openProfileFromAccountMenu()
             waitForText("Bearbeiten")
             captureProfile("guardian-de-light-profile")
             val original=runBlocking{JSONObject(model.schoolRequest("/account/profile")).getJSONObject("data").getJSONObject("guardian").let{if(it.isNull("phone"))"" else it.getString("phone")}}
@@ -1548,8 +1561,19 @@ class AuthenticatedJourneyTest {
             assertNull(model.failure)
             val searchLabel="Familie, Schüler oder Erziehungsberechtigte suchen"
             waitForText("Familienrechnungen")
-            val monthLabel="Abrechnungsmonat (YYYY-MM)"
-            fill(monthLabel,nextMonth)
+            fun chooseBillingMonth(from:String,to:String){
+                val current=java.time.YearMonth.parse(from)
+                val desired=java.time.YearMonth.parse(to)
+                val picker="finance-month-open"
+                clickWorkflowControl(picker,"Monat auswählen",scroll=true)
+                val years=desired.year-current.year
+                repeat(kotlin.math.abs(years)){click(if(years>0)"+" else "−")}
+                val short=desired.month.getDisplayName(java.time.format.TextStyle.SHORT,java.util.Locale.GERMAN)
+                clickWorkflowControl("finance-month-choice-"+desired.monthValue,short,scroll=true)
+                val label=desired.format(java.time.format.DateTimeFormatter.ofPattern("LLLL yyyy",java.util.Locale.GERMAN))
+                compose.onNodeWithTag(picker).assertTextContains(label)
+            }
+            chooseBillingMonth(month,nextMonth)
             fill(searchLabel,familyName)
             click("Suchen")
             captureWorkflowMatrix("admin-family-list",language,dark,"Familienrechnungen","فواتير العائلات","finance-family-$family",true)
@@ -1558,9 +1582,10 @@ class AuthenticatedJourneyTest {
             assertEquals(nextMonth,(nav.value.page as WorkspacePage.Invoices).period)
             click("Zurück")
             compose.waitUntil(30_000){compose.onAllNodes(hasSetTextAction() and hasText(searchLabel,substring=false)).fetchSemanticsNodes().size==1}
-            field(monthLabel).assertTextContains(nextMonth,substring=true)
+            val retainedPeriod=java.time.YearMonth.parse(nextMonth).format(java.time.format.DateTimeFormatter.ofPattern("LLLL yyyy",java.util.Locale.GERMAN))
+            compose.onNodeWithTag("finance-month-open").assertTextContains(retainedPeriod)
             field(searchLabel).assertTextContains(familyName,substring=true)
-            fill(monthLabel,month)
+            chooseBillingMonth(nextMonth,month)
             clickWorkflowControl("finance-family-$family",familyName,scroll=true)
             compose.waitUntil(30_000){nav.value.page is WorkspacePage.Invoices&&(nav.value.page as WorkspacePage.Invoices).family==family}
             assertEquals(month,(nav.value.page as WorkspacePage.Invoices).period)
@@ -1828,7 +1853,8 @@ class AuthenticatedJourneyTest {
             assertTrue(checkNotNull(model.session).personas.contains(Persona.Admin))
             click("Mehr")
             waitForText("Fächer und Unterricht")
-            clickWorkflowControl("workspace-role-switch","Ansicht wechseln",description=true)
+            openAccountMenu()
+            clickWorkflowControl("workspace-role-switch","Ansicht wechseln",popup=true)
             compose.waitUntil(45_000){!model.pending&&model.session?.actor?.persona==Persona.Admin}
             assertEquals(teacherActor.accountId,model.session?.actor?.accountId)
             assertEquals(teacherActor.sessionId,model.session?.actor?.sessionId)
@@ -1872,7 +1898,8 @@ class AuthenticatedJourneyTest {
             assertFalse(created.isNull("accountId"))
             click("Zurück")
             waitForText("Rechnungen")
-            clickWorkflowControl("workspace-role-switch","Ansicht wechseln",description=true)
+            openAccountMenu()
+            clickWorkflowControl("workspace-role-switch","Ansicht wechseln",popup=true)
             compose.waitUntil(45_000){!model.pending&&model.session?.actor?.persona==Persona.Teacher}
             assertEquals(teacherActor,model.session?.actor)
             waitForText("Fächer und Unterricht")

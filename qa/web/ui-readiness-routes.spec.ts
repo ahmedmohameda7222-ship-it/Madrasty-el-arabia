@@ -12,6 +12,7 @@ import {localOrigin} from "../support/target";
 // observed destination, including failures, without guessing action coverage.
 type RouteCase={actor:Principal;persona:Persona;locale:"ar"|"de";batch:string;navCount:number;children?:number};
 const roles=routeCasesForSelection(process.env.QA_ROUTE_AUDIT_BATCH,process.env.QA_ROUTE_AUDIT_CASE) as readonly RouteCase[];
+const frozenV3=process.env.QA_NATIVE_V3_ROUTE_DISCOVERY==="1";
 type Target={href:string;source:string};
 type Observation={
   role:string; locale:string; href:string; source:string; finalUrl?:string; routeKey?:string;
@@ -64,16 +65,27 @@ for(const role of roles){
       const targets:Target[]=[];
       try{
         await discovery.setViewportSize({width:390,height:844});
-        await discovery.goto(root+"/more");
-        if(role.persona==="guardian")await expect(discovery.getByRole("heading",{name:role.locale==="ar"?"الإعدادات":"Einstellungen",exact:true})).toBeVisible({timeout:30_000});
-        else await expect(discovery.locator(".more-index")).toBeVisible({timeout:30_000});
+        await discovery.goto(root+(frozenV3&&role.persona==="guardian"?"/home":"/more"));
+        if(role.persona==="guardian"){
+          if(frozenV3)await expect(discovery.locator(".school-nav > a").first()).toBeVisible({timeout:30_000});
+          else await expect(discovery.getByRole("heading",{name:role.locale==="ar"?"الإعدادات":"Einstellungen",exact:true})).toBeVisible({timeout:30_000});
+        }else await expect(discovery.locator(".more-index")).toBeVisible({timeout:30_000});
         await expect(discovery.locator(".school-shell")).toHaveAttribute("data-persona",role.persona);
         targets.push(...await linkTargets(discovery,".school-nav > a","primary navigation"));
         targets.push(...await linkTargets(discovery,".more-index a.more-row","More menu"));
         targets.push(...await linkTargets(discovery,".school-secondary a[href]","secondary navigation"));
         targets.push(...await linkTargets(discovery,".school-header a.notice-link","notification header"));
-        expect(targets.filter(x=>x.source==="primary navigation")).toHaveLength(role.navCount);
-        targets.push(...await linkTargets(discovery,".school-header a.account-profile-action","profile header"));
+        expect(targets.filter(x=>x.source==="primary navigation")).toHaveLength(frozenV3&&role.persona==="guardian"?4:role.navCount);
+        if(frozenV3){
+          const account=discovery.locator(".school-header button.account-profile-action");
+          await expect(account).toBeEnabled();
+          await account.click();
+          const menu=".school-header dialog.account-actions[open]";
+          await expect(discovery.locator(menu)).toBeVisible();
+          const settings=await linkTargets(discovery,menu+' a[href*="/account/preferences"]',"settings header");
+          expect(settings).toHaveLength(1);
+          targets.push(...settings,...await linkTargets(discovery,menu+' a[href*="/account/profile"]',"profile header"));
+        }else targets.push(...await linkTargets(discovery,".school-header a.account-profile-action","profile header"));
         expect(targets.some(x=>x.source==="More menu")).toBe(role.persona!=="guardian");
         expect(targets.filter(x=>x.source==="profile header")).toHaveLength(1);
         if(role.persona==="guardian"){
