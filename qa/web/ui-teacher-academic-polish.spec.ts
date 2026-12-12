@@ -184,7 +184,7 @@ test("Teacher offering selectors show the selected context at 320px", async ({ b
                 await expect(fullValue).toBeVisible();
                 expect(await fullValue.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
               }
-              expect((await select.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+              expect((await select.boundingBox())!.height).toBeGreaterThanOrEqual(device.adapter==="web"?52:44);
             }
             await expectRenderedSelection();
             if(route==="academics"){

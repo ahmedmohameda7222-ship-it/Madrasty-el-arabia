@@ -94,6 +94,13 @@
   display: none;
 }
 
+@media (min-width: 960px) {
+  /* Native desktop scope controls stay visible, with the frozen row target. */
+  .school-shell[data-platform="web"][data-persona="teacher"] .academic-course-scope > select {
+    min-block-size: 52px;
+  }
+}
+
 @media (max-width: 959px) {
   .school-shell[data-persona="guardian"] .assessment-child-scope,
   .school-shell:is([data-persona="guardian"], [data-persona="teacher"]) .academic-course-scope {
