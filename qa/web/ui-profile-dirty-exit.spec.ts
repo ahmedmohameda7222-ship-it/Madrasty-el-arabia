@@ -17,11 +17,12 @@ test("UI-T04-04 own Profile guards supported exits with no persisted edit",async
   await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
   const read=async()=> (await fixtureApi(school,"/account/profile",{token,persona:"guardian"})).payload.data;
   const before=await read();
-  await page.goto("/de/school/home");
-  await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
-  await page.locator(".school-header").getByRole("button",{name:"Profil",exact:true}).click();
-  await page.getByRole("dialog",{name:"Profil",exact:true}).getByRole("link",{name:"Profil",exact:true}).click();
+  // R117 already proved a single Profile menu tap on this exact adapter
+  // over compiled Next. Start at its verified href to isolate dirty exit
+  // without racing an unrelated cold dev route compilation.
+  await page.goto("/de/account/profile?returnTo=%2Fde%2Fschool%2Fhome",{timeout:25_000});
   await expect(page).toHaveURL(/\/account\/profile\?/);
+  await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
   const old=page.url();
   const main=page.locator("#school-content");
   const protectedUnload=()=>page.evaluate(()=>{
@@ -43,9 +44,9 @@ test("UI-T04-04 own Profile guards supported exits with no persisted edit",async
       await value.dismiss();
       return kind;
     });
-    await page.close({runBeforeUnload:true});
+    await page.evaluate(()=>window.setTimeout(()=>window.location.reload(),0));
     expect(await prompt).toBe("beforeunload");
-    expect(page.isClosed()).toBe(false);
+    await expect(page).toHaveURL(old);
     await expect(phone).toBeFocused();
     await expect(phone).toHaveValue(staged);
   }

@@ -419,6 +419,7 @@ test('Profile exit selects only missing Web checks on the real applicable adapte
   const {parse}=await import('yaml');
   const selector=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
   assert.match(selector.run,/profile-dirty-exit\).*profile-dirty-exit-.*length==3/);
+  assert.match(selector.run,/profile-dirty-exit-mobile\).*profile-dirty-exit-ios.*profile-dirty-exit-android.*length==2/);
   for(const [adapter,engine] of [['ios','webkit'],['android','chromium'],['web','chromium']]){
     const lane=getWebLane('profile-dirty-exit-'+adapter);
     assert.equal(lane.project,engine);
