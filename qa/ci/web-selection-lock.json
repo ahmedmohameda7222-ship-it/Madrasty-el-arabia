@@ -652,5 +652,41 @@
   ],
   "news-publish-held-retry-web": [
     "980414da31d19214bcb06e5db93d718bfd7c9c9230ddbeb9b49fdd52df7d5a97"
+  ],
+  "finance-summary-retry-ios": [
+    "8f02ddf836705453be3a4488139486562bea20b09bc7b19c9d49d7fe9dc15046"
+  ],
+  "finance-summary-retry-android": [
+    "9f32d7e0716166a17df9fe14c702869c3ea3be61c4965fb19fdf792dcc6bac76"
+  ],
+  "finance-summary-retry-web": [
+    "9f32d7e0716166a17df9fe14c702869c3ea3be61c4965fb19fdf792dcc6bac76"
+  ],
+  "payment-held-retry-ios": [
+    "31139ab9448f8b8071f21df805787b2d3a1615a5c89a7b62e9d7cc00e8e615a5"
+  ],
+  "payment-held-retry-android": [
+    "98bf91e357948f9838c5f39432049ca89e8e89cdf02317549e098426399b729c"
+  ],
+  "payment-held-retry-web": [
+    "98bf91e357948f9838c5f39432049ca89e8e89cdf02317549e098426399b729c"
+  ],
+  "inbox-archive-ios": [
+    "944682c7209fb460d1077f68ab096f393dc42320aefe53482706d37ea2046bfc"
+  ],
+  "inbox-archive-android": [
+    "1e4befa9ee052bb5c2511539a6e880b02da341d0df3e3fa937a4bfcb54c6a61e"
+  ],
+  "inbox-archive-web": [
+    "1e4befa9ee052bb5c2511539a6e880b02da341d0df3e3fa937a4bfcb54c6a61e"
+  ],
+  "inbox-menu-edge-ios": [
+    "fbe97d64dd83a99dc58a22df631250f0519d8ad13c2fa2b1b72ebaf842a60358"
+  ],
+  "inbox-menu-edge-android": [
+    "09411ac67fc6b91c654bca5a8ece64bd8053f753f852dbe8d59483921b105214"
+  ],
+  "inbox-menu-edge-web": [
+    "09411ac67fc6b91c654bca5a8ece64bd8053f753f852dbe8d59483921b105214"
   ]
 }

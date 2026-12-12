@@ -123,3 +123,14 @@ test('rejects altered locks, unsafe PNG selections, wrong-candidate manifests an
   }});
   assert.equal(corrupt.children[1].stage,'child-evidence');
 });
+
+test('finance pair reuses one synthetic setup per profile in a safe order with exact individual retries',()=>{
+  const matrix=cohortMatrix('finance-recovery');
+  assert.equal(matrix.include.length,3);
+  assert.throws(()=>cohortMatrix('unexpected'));
+  for(const {lane} of matrix.include){
+    const row=resolveCohort('run',lane);
+    assert.deepEqual(row.children,['finance-summary-retry-'+row.profile,'payment-held-retry-'+row.profile]);
+    assert.deepEqual(resolveCohort('retry',row.children[1]).selected,[row.children[1]]);
+  }
+});

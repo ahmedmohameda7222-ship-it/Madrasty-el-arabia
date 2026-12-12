@@ -10,35 +10,46 @@ import {safeFailureSites} from './web-result.mjs';
 import {verifyReferenceRaster} from './compiled-reference-image-evidence.mjs';
 
 const profiles=Object.freeze({android:'chromium',ios:'webkit',web:'chromium'});
-const cases=Object.freeze([
-  {prefix:'calendar-modal-focus-loop',file:'ui-calendar-modal-focus-loop.spec.ts',binding:'QA_V3_CALENDAR_MODAL_FOCUS_ADAPTER',crops:['de','ar']},
-  {prefix:'clean-tab-context',file:'ui-clean-tab-context.spec.ts',binding:'QA_V3_CLEAN_TAB_CONTEXT_ADAPTER',crops:['kinder','attendance']},
-]);
+const cohorts=Object.freeze({
+  'calendar-navigation':[
+    {prefix:'calendar-modal-focus-loop',file:'ui-calendar-modal-focus-loop.spec.ts',binding:'QA_V3_CALENDAR_MODAL_FOCUS_ADAPTER',crops:['de','ar']},
+    {prefix:'clean-tab-context',file:'ui-clean-tab-context.spec.ts',binding:'QA_V3_CLEAN_TAB_CONTEXT_ADAPTER',crops:['kinder','attendance']},
+  ],
+  'finance-recovery':[
+    // The exact single-invoice Summary must run before the other child adds
+    // its independently addressed synthetic payment invoice.
+    {prefix:'finance-summary-retry',file:'ui-finance-summary-network-retry.spec.ts',binding:'QA_V3_FINANCE_RETRY_ADAPTER',crops:['cold','stale','recovered']},
+    {prefix:'payment-held-retry',file:'ui-payment-held-retry.spec.ts',binding:'QA_V3_PAYMENT_RETRY_ADAPTER',crops:['held','rejected','confirmed']},
+  ],
+});
 const hex64=/^[a-f0-9]{64}$/;
 const png=Buffer.from('89504e470d0a1a0a','hex');
 function hash(bytes){return createHash('sha256').update(bytes).digest('hex');}
-function childrenFor(profile){return cases.map(({prefix})=>prefix+'-'+profile);}
+function rulesFor(selection){
+  const family=selection.cohort.slice(0,-selection.profile.length-1);
+  return cohorts[family];
+}
 
-export function cohortMatrix(){
-  return {include:Object.entries(profiles).map(([profile,engine])=>({lane:'calendar-navigation-'+profile,project:engine,engine,artifacts:true}))};
+export function cohortMatrix(family='calendar-navigation'){
+  if(!Object.hasOwn(cohorts,family))throw Error('Unknown approved case cohort');
+  return {include:Object.entries(profiles).map(([profile,engine])=>({lane:family+'-'+profile,project:engine,engine,artifacts:true}))};
 }
 
 export function resolveCohort(mode,id){
-  for(const [profile,engine] of Object.entries(profiles)){
-    const cohort='calendar-navigation-'+profile;
-    const children=childrenFor(profile);
-    if((mode==='run'&&id===cohort)||(mode==='retry'&&children.includes(id))){
+  for(const [family,rules] of Object.entries(cohorts))for(const [profile,engine] of Object.entries(profiles)){
+    const cohort=family+'-'+profile;
+    const children=rules.map(({prefix})=>prefix+'-'+profile);
+    if((mode==='run'&&id===cohort)||(mode==='retry'&&children.includes(id)))
       return {cohort,profile,engine,children,selected:mode==='run'?children:[id]};
-    }
   }
-  throw Error('Expected an approved calendar-navigation cohort or exact child lane');
+  throw Error('Expected an approved calendar-navigation or finance-recovery cohort or exact child lane');
 }
 
 function declaredPaths(profile,{prefix,crops}){
   return crops.map(crop=>`qa-artifacts/ui-after/${prefix}-${profile}-${crop}.png`);
 }
 function approvedLane(selection,index,getLane,locks){
-  const child=selection.children[index],rule=cases[index];
+  const child=selection.children[index],rule=rulesFor(selection)[index];
   const lane=getLane(child);
   const spec=lane.specs?.[0],paths=declaredPaths(selection.profile,rule);
   const actualPaths=spec?.requiredPngs;
@@ -136,7 +147,7 @@ export function runCohort(selection,{root=process.cwd(),env=process.env,getLane=
       // Neither is case proof; raw child logs never leave this process.
       rmSync(join(destination,'children',child),{recursive:true,force:true});
       const sites=safeFailureSites(String(result?.stdout??'')+'\n'+String(result?.stderr??''))
-        .filter(site=>site.startsWith(cases[index].file+':')).slice(0,6);
+        .filter(site=>site.startsWith(rulesFor(selection)[index].file+':')).slice(0,6);
       const diagnostics=[];
       if(rule&&stage==='child-execution')for(const path of rule.paths){
         try{
@@ -159,7 +170,7 @@ export function runCohort(selection,{root=process.cwd(),env=process.env,getLane=
 
 if(import.meta.url===pathToFileURL(process.argv[1]??'').href){
   const [mode,id,...rest]=process.argv.slice(2);
-  if(mode==='matrix'&&id===undefined)console.log(JSON.stringify(cohortMatrix()));
+  if(mode==='matrix'&&rest.length===0)console.log(JSON.stringify(cohortMatrix(id)));
   else if((mode==='run'||mode==='retry')&&id&&rest.length===0){
     const report=runCohort(resolveCohort(mode,id));
     for(const row of report.children)console.log(`${row.lane}: ${row.status}${row.stage?' ('+row.stage+')':''}${row.failureSites?' at '+row.failureSites.join(', '):''}`);

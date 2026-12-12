@@ -108,7 +108,7 @@ test("native calendar Back and broadcast use the current focused Android window,
  const calendar=source.split("@Test fun nativeCalendarDraftExitAndPublicationPersistAcrossRoles(){")[1].split("@Test fun ")[0];
  const broadcast=source.split("@Test fun nativeAdminContactBroadcastBothCohorts(){")[1].split("@Test fun ")[0];
  assert.match(calendar,/awaitFocusedImeHidden\(\)\n\s*click\("Zurück"\)/);
- assert.match(calendar,/awaitFocusedImeHidden\(\)\n\s*phase="system Back draft guard"\n\s*androidx\.test\.espresso\.Espresso\.pressBack\(\)/);
+ assert.match(calendar,/awaitFocusedImeHidden\(\)\n\s*phase="system Back draft guard"\n\s*assertFalse\(focusedImeVisible\(\)\)\n\s*instrumentation\.sendKeyDownUpSync\(android\.view\.KeyEvent\.KEYCODE_BACK\)/);
  assert.match(calendar,/waitForText\("Ungespeicherte Änderungen verwerfen\?"\)/);
  assert.match(broadcast,/awaitFocusedImeHidden\(\)/);
  assert.doesNotMatch(calendar,/contentView\.hasWindowFocus/);

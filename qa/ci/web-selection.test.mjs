@@ -6,7 +6,7 @@ import {getWebLane,listWebMatrix} from './web-selection.mjs';
 test('current V3 browser lanes use exact engines and retain four finance and three role inventory slices',()=>{
   const matrix=listWebMatrix();
   assert.equal(new Set(matrix.map(row=>row.lane)).size,matrix.length);
-  assert.deepEqual(matrix.filter(row=>row.lane.startsWith('finance-')).map(row=>row.lane).sort(),['finance-admin-ar','finance-admin-de','finance-guardian-ar','finance-guardian-de']);
+  assert.deepEqual(matrix.filter(row=>row.lane.startsWith('finance-')&&!row.lane.startsWith('finance-summary-retry-')).map(row=>row.lane).sort(),['finance-admin-ar','finance-admin-de','finance-guardian-ar','finance-guardian-de']);
   assert.deepEqual(matrix.filter(row=>row.lane.startsWith('inventory-')).map(row=>row.lane).sort(),['inventory-admin','inventory-guardian','inventory-teacher']);
   for(const row of matrix){
     const lane=getWebLane(row.lane);

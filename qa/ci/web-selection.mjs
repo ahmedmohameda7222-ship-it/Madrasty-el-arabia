@@ -56,6 +56,24 @@ const lanes=Object.freeze({
       requiredPngs:['held','rejected','published'].map(stage=>`qa-artifacts/ui-after/news-publish-held-retry-${adapter}-${stage}.png`),
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
+    ['finance-summary-retry-'+adapter,lane(engine,[{
+      ...run('ui-finance-summary-network-retry.spec.ts',undefined,{QA_V3_FINANCE_RETRY_ADAPTER:adapter},'off'),
+      requiredPngs:['cold','stale','recovered'].map(stage=>`qa-artifacts/ui-after/finance-summary-retry-${adapter}-${stage}.png`),
+    }],{trace:'off'})],
+    ['payment-held-retry-'+adapter,lane(engine,[{
+      ...run('ui-payment-held-retry.spec.ts',undefined,{QA_V3_PAYMENT_RETRY_ADAPTER:adapter},'off'),
+      requiredPngs:['held','rejected','confirmed'].map(stage=>`qa-artifacts/ui-after/payment-held-retry-${adapter}-${stage}.png`),
+    }],{trace:'off'})],
+    ['inbox-archive-'+adapter,lane(engine,[{
+      ...run('ui-inbox-archive-semantics.spec.ts',undefined,{QA_V3_INBOX_ARCHIVE_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/inbox-archive-${adapter}-${locale}.png`),
+    }],{trace:'off'})],
+    ['inbox-menu-edge-'+adapter,lane(engine,[{
+      ...run('ui-inbox-context-menu-edge-profiles.spec.ts',undefined,{QA_V3_INBOX_MENU_EDGE_ADAPTER:adapter},'off',2),
+      requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/inbox-menu-edge-${adapter}-${locale}.png`),
+    }],{trace:'off'})],
+  ])),
   'advanced-payment-chromium':advancedPayment('chromium'),
   'advanced-payment-webkit':advancedPayment('webkit'),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([profile,engine])=>[

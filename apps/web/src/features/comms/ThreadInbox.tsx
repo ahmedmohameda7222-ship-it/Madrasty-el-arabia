@@ -209,7 +209,15 @@ function ThreadRow({locale,item,current,href,changed,open,setOpen}:{locale:Local
     <div ref={foreground} className="comms-row-main"><Link className="comms-person-row comms-thread-row" href={href} aria-current={current?"page":undefined} onClick={event=>{if(Date.now()-swiped.current<650){event.preventDefault();swiped.current=0;}}}>
         <NativeAvatar name={title(locale,item)} locale={locale} size={48}/>
         <span className="comms-thread-info"><span className="comms-thread-copy"><strong><bdi>{title(locale,item)}</bdi></strong><small dir="auto">{item.latestPreview??(locale==="ar"?"محادثة":"Unterhaltung")}</small></span>
-        <span className="comms-thread-meta">{(item.pinned||item.muted)&&<span className="comms-thread-indicators">{item.pinned&&<span role="img" aria-label={locale==="ar"?"مثبتة":"Angeheftet"}><Icon name="pin"/></span>}{item.muted&&<span role="img" aria-label={locale==="ar"?"مكتومة":"Stumm"}><Icon name="mute"/></span>}</span>}<time dateTime={item.activityAt} aria-label={activityLabel}>{shortActivity}</time>{item.unread>0&&<span className="notice-count" role="img" aria-label={`${text.unread}: ${new Intl.NumberFormat(locale).format(item.unread)}`}>{item.unread>99?"99+":new Intl.NumberFormat(locale).format(item.unread)}</span>}</span></span>
+        <span className="comms-thread-meta">
+          {(item.pinned||item.muted||item.archived)&&<span className="comms-thread-indicators">
+            {item.pinned&&<span role="img" aria-label={ar?"مثبتة":"Angeheftet"}><Icon name="pin"/></span>}
+            {item.muted&&<span role="img" aria-label={ar?"مكتومة":"Stumm"}><Icon name="mute"/></span>}
+            {item.archived&&<span role="img" aria-label={ar?"مؤرشفة لديك":"Für dich archiviert"}><Icon name="archive"/></span>}
+          </span>}
+          <time dateTime={item.activityAt} aria-label={activityLabel}>{shortActivity}</time>
+          {item.unread>0&&<span className="notice-count" role="img" aria-label={`${text.unread}: ${new Intl.NumberFormat(locale).format(item.unread)}`}>{item.unread>99?"99+":new Intl.NumberFormat(locale).format(item.unread)}</span>}
+        </span></span>
 
     </Link><button type="button" ref={menuOpener} className="comms-icon-button comms-row-menu" aria-label={ar?"خيارات المحادثة":"Chat-Aktionen"} aria-expanded={open} onClick={()=>{setSwipeOpened(false);setOpen(!open);}}><Icon name="more"/></button></div>
     <NativeAnchoredMenu opener={menuOpener} open={open} onDismiss={closeActions} label={ar?"خيارات المحادثة":"Chat-Aktionen"}>

@@ -83,7 +83,7 @@ test('full ordinary matrix maps every legacy method, image target, viewport and 
   for(const row of androidMatrix('sign-in-font').include)assert.ok(actual.has(key(row)),key(row));
   for(const row of androidMatrix('home-pull').include)assert.ok(actual.has(key(row)),key(row));
   for(const row of androidMatrix('back-gesture').include)assert.ok(actual.has(key(row)),key(row));
-  assert.equal(rows.length,new Set(expected.map(key)).size+4+2+2+1+1);
+  assert.equal(rows.length,new Set(expected.map(key)).size+4+2+2+1+1+2);
 });
 
 test('shadow pilots lock two exact 320dp methods and five 430dp Arabic dark family captures',()=>{

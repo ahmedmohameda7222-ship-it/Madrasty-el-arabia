@@ -245,9 +245,10 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
                                 Text(isolate(date.format(format.withLocale(locale))),style=MaterialTheme.typography.labelMedium)
                             }
                         }
-                        if(thread.optBoolean("pinned")||thread.optBoolean("muted"))Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                        if(thread.optBoolean("pinned")||thread.optBoolean("muted")||thread.optBoolean("archived"))Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
                             if(thread.optBoolean("pinned"))Icon(painterResource(R.drawable.ic_comms_pin),contentDescription=stringResource(R.string.chat_pinned),modifier=Modifier.size(16.dp))
                             if(thread.optBoolean("muted"))Icon(painterResource(R.drawable.ic_comms_mute),contentDescription=stringResource(R.string.chat_muted),modifier=Modifier.size(16.dp))
+                            if(thread.optBoolean("archived"))Icon(painterResource(R.drawable.ic_comms_archive),contentDescription=stringResource(R.string.chat_archived),modifier=Modifier.size(16.dp))
                         }
                         val unread=thread.optInt("unread")
                         if(unread>0){

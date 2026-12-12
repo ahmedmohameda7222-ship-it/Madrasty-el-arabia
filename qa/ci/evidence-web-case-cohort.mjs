@@ -24,12 +24,15 @@ const failedStages=new Set(['locked-selection','child-execution','child-evidence
 const suffixRules={
   'calendar-modal-focus-loop':{caseId:'UI-T07-01',scope:'web-calendar-weekdays-modal-keyboard-and-background-isolation'},
   'clean-tab-context':{caseId:'UI-T04-02',scope:'web-guardian-kinder-attendance-clean-cross-tab-context'},
+  'finance-summary-retry':{caseId:'UI-T09-09',scope:'web-finance-summary-cold-and-stale-retry'},
+  'payment-held-retry':{caseId:'UI-T05-02',scope:'web-payment-held-rejected-same-command-authoritative-confirmation'},
 };
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 
-export function webCaseCohortSources(){
-  return cohortMatrix().include.map(({lane,engine,project})=>({
-    profile:lane.slice('calendar-navigation-'.length),lane,engine,project,
+export function webCaseCohortSources(family='calendar-navigation'){
+  return cohortMatrix(family).include.map(({lane,engine,project})=>({
+    profile:lane.slice(family.length+1),lane,engine,project,
+    marker:family==='finance-recovery'?'V3_CASE_PARTIAL_BATCH':firstWebCaseCohort.marker,
     job:`browser (${lane}, ${project}, ${engine}, true)`,artifact:'v3-web-'+lane,
   }));
 }
@@ -39,7 +42,7 @@ function realizedRows(log,step,expected){
   assert.ok(Number.isFinite(start)&&Number.isFinite(end)&&start<=end,'invalid execution time bounds');
   const result=[];
   for(const line of log.split(/\r?\n/)){
-    const match=line.match(/^(\S+) ((?:calendar-modal-focus-loop|clean-tab-context)-(?:android|ios|web)): (verified|failed|not-selected)(?: \((locked-selection|child-execution|child-evidence)\))?(?: at (.+))?\s*$/);
+    const match=line.match(/^(\S+) ((?:calendar-modal-focus-loop|clean-tab-context|finance-summary-retry|payment-held-retry)-(?:android|ios|web)): (verified|failed|not-selected)(?: \((locked-selection|child-execution|child-evidence)\))?(?: at (.+))?\s*$/);
     if(!match)continue;
     const [,time,lane,status,stage,sites]=match,stamp=Date.parse(time);
     if(stamp>=start&&stamp<end+1000)result.push({lane,status,
@@ -77,7 +80,7 @@ function verifyTransport({source,candidate,repository,branch,expectedRunId,expec
   assert.equal(run.run_attempt,expectedRunAttempt,'wrong first cohort attempt');
   assert.equal(run.path,firstWebCaseCohort.workflow,'wrong cohort workflow');
   assert.equal(run.event,'push');
-  assert.equal(run.head_commit?.message,firstWebCaseCohort.marker,'wrong first cohort launch marker');
+  assert.equal(run.head_commit?.message,source.marker,'wrong first cohort launch marker');
   assert.equal(run.head_sha,candidate);
   assert.equal(run.head_branch,branch);
   assert.equal(run.repository?.full_name,repository);
@@ -121,8 +124,8 @@ function verifyTransport({source,candidate,repository,branch,expectedRunId,expec
 }
 
 /** All metadata, job log and archive bytes must come from the trusted GitHub relay. */
-export function verifyWebCaseCohort({profile,candidate,repository,branch,expectedRunId,expectedRunAttempt,run,job,artifact,log,bytes}){
-  const source=webCaseCohortSources().find(item=>item.profile===profile);
+export function verifyWebCaseCohort({family='calendar-navigation',profile,candidate,repository,branch,expectedRunId,expectedRunAttempt,run,job,artifact,log,bytes}){
+  const source=webCaseCohortSources(family).find(item=>item.profile===profile);
   assert.ok(source,'unknown first cohort browser profile');
   const {execution,proof}=verifyTransport({source,candidate,repository,branch,expectedRunId,expectedRunAttempt,run,job,artifact,log,bytes});
   const declared=resolveCohort('run',source.lane).children;
