@@ -412,19 +412,38 @@ const microphoneOsDenialGate=checkMicrophoneOsDenial?{
     console.log("Verified real Native microphone denial with zero thread writes.");
   },
 }:undefined;
-const checkSavedImport=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.savedImportResume;
+const savedImportEditCommit=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.savedImportEditCommit;
+const checkSavedImport=savedImportEditCommit||direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.savedImportResume;
+const savedImportCommands=[],savedImportCommandStatus=[];
 let savedImportId;
 let savedImportWrites=0;
 const savedImportReads={history:0,status:0,inspection:0,preview:0};
 const savedImportGate=checkSavedImport?{
   beforeForward({method,url}){
     if(!savedImportId||["GET","HEAD","OPTIONS"].includes(method))return;
+    if(savedImportEditCommit){
+      // Exactly one mapping followed by one commit of the same owned job.
+      // Instrumentation independently checks provider revision/body and real UI.
+      const job="/api/v1/school/family-imports/"+savedImportId;
+      const expected=[["PUT",job+"/mapping"],["POST",job+"/commit"]][savedImportCommands.length];
+      if(!expected||expected[0]!==method||expected[1]!==url){
+        savedImportWrites++;
+        throw Error("Unexpected Native Import edit/commit write");
+      }
+      savedImportCommands.push(method);
+      return;
+    }
     if(/^\/api\/v1\/(school\/(family-imports|families|invitations)(?:[/?]|$)|(?:auth\/)?invitations(?:[/?]|$))/.test(url)){
       savedImportWrites++;
       throw Error("Native saved Import resume attempted a write");
     }
   },
   observeStatus({method,url,status}){
+    if(savedImportEditCommit&&savedImportId){
+      const job="/api/v1/school/family-imports/"+savedImportId;
+      if((method==="PUT"&&url===job+"/mapping")||(method==="POST"&&url===job+"/commit"))
+        savedImportCommandStatus.push(status);
+    }
     if(!savedImportId||method!=="GET"||status!==200)return;
     const base="/api/v1/school/family-imports";
     const job=base+"/"+savedImportId;
@@ -434,6 +453,13 @@ const savedImportGate=checkSavedImport?{
     if(url===job+"/preview")savedImportReads.preview++;
   },
   verifyCompleted(){
+    if(savedImportEditCommit){
+      assert.equal(savedImportWrites,0,"Native Import edit/commit must issue no collateral application write");
+      assert.deepEqual(savedImportCommands,["PUT","POST"]);
+      assert.deepEqual(savedImportCommandStatus,[200,200]);
+      console.log("Verified one exact Native Import remap and one commit with no collateral application writes.");
+      return;
+    }
     assert.equal(savedImportWrites,0,"Saved Import resume must be read-only");
     // Two actual history opens/resumes, plus one explicit authority read
     // of status and preview performed by the authenticated instrumentation.
@@ -443,6 +469,17 @@ const savedImportGate=checkSavedImport?{
 }:undefined;
 const staffCreationCancel=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.staffCreationCancel;
 const guardianCleanBrowse=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.guardianCleanBrowse;
+const ownedDetail=direct&&(process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.nativeDirectoryDetailReselect?"directory":
+  process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.nativeAttendanceDetailReselect?"attendance":undefined);
+let ownedDetailWrites=0;
+const observeOwnedDetail=ownedDetail?({method,url})=>{
+  const scope=ownedDetail==="directory"?/^[/]api[/]v1[/](?:directory|threads|media)(?:[/?]|$)/:
+    /^[/]api[/]v1[/]attendance(?:[/?]|$)/;
+  if(scope.test(url)&&!["GET","HEAD","OPTIONS"].includes(method)){
+    ownedDetailWrites++;
+    throw Error("Read-only Native detail reselection attempted a domain write");
+  }
+}:undefined;
 const familyWizardBackEdit=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.familyWizardBackEdit;
 let familyPostAttempts=0;
 const observeFamilyWizard=familyWizardBackEdit?({method,url})=>{
@@ -639,7 +676,7 @@ try{
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
-    beforeForward:newsGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
+    beforeForward:observeOwnedDetail??newsGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
     observeStatus:newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeInvoiceHistory??observeAppStatus??observeReportScope,
     beforeDelivery:paymentRetryGate?.beforeDelivery??gradeSaveGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery??newsGate?.beforeDelivery,
     observeDelivery:paymentRetryGate?.observeDelivery??gradeSaveGate?.observeDelivery??reportRevokeGate?.observeDelivery,
@@ -908,6 +945,10 @@ try{
         console.log("Verified real Native timeline moved during a held finger past SDK timeout, no popup/reply/thread write.");
         await qaShell("rm -f "+conversationPanFile);
       }
+      if(ownedDetail){
+        assert.equal(ownedDetailWrites,0,"Exact Native detail reselection dispatched a domain write");
+        console.log("Verified exact Native "+ownedDetail+" owning-tab reselection dispatched zero domain writes.");
+      }
       if(familyWizardBackEdit){
         assert.equal(width,390,"exact Native Family draft is A390");
         assert.equal(familyPostAttempts,0,"Family draft dispatched creation or invitation");
@@ -994,7 +1035,7 @@ try{
       if(dirtyPayment)console.log("Verified synthetic dirty native payment retains its draft on cancel without a receipt.");
     }
     catch(error){
-      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeMicrophonePermissionDenialTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeHomeworkDisclosureTest|NativeNewsPublicationRetryTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
+      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeImportMappingCommitTest|NativeMicrophonePermissionDenialTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeHomeworkDisclosureTest|NativeNewsPublicationRetryTest|NativeOwnedDetailReselectionTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
       if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
       if(invoiceHistoryDisclosure){
         // Bounded numeric/status evidence only: no URL, statement row, pupil or invoice.
@@ -1071,7 +1112,10 @@ try{
         [optionalNativeJourneys.guardianPersistentNav]: ["guardian-de-material-nav-", ["kinder-scrolled","kontakt-selected"]],
         [optionalNativeJourneys.guardianMaterialRipple]: ["guardian-de-material-nav-ripple-", ["before","pressed","released"]],
         [optionalNativeJourneys.microphoneOsDenial]: ["guardian-de-mic-denial-",["system","recovered"]],
+        [optionalNativeJourneys.savedImportEditCommit]: ["admin-de-import-edit-",["review","receipt"]],
         [optionalNativeJourneys.savedImportResume]: ["admin-de-saved-import-",["review","mapping"]],
+        [optionalNativeJourneys.nativeDirectoryDetailReselect]: ["guardian-de-directory-reselect-",["detail","root"]],
+        [optionalNativeJourneys.nativeAttendanceDetailReselect]: ["teacher-de-attendance-history-reselect-",["detail","root"]],
         [optionalNativeJourneys.teacherAttendanceReselect]: ["teacher-de-attendance-clean-reselect-",["scrolled","reset"]],
         [optionalNativeJourneys.conversationVerticalHold]: ["guardian-de-timeline-pan-",["before","moved"]],
         [optionalNativeJourneys.familyWizardBackEdit]: ["admin-de-family-wizard-",["review-edited","returned"]],

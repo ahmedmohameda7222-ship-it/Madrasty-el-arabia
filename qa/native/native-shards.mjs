@@ -35,6 +35,8 @@ export const optionalNativeJourneys=Object.freeze({
   homeworkDisclosure:"uiF15_nativeGuardianHomeworkSubjectDisclosureUsesWholeRow",
   invoiceHistoryDisclosure:"uiT0203NativeInvoiceHistoryDisclosureUsesOneRealAction",
   classDisclosureTarget:"uiT0203_nativeClassSettingsWholeRowOpensForTouchAndKeyboard",
+  nativeDirectoryDetailReselect:"uiT0403_nativeCleanDirectoryReselectionPopsToItsAuthorizedInbox",
+  nativeAttendanceDetailReselect:"uiT0403_nativeApprovedAttendanceHistoryReselectionPopsToItsOwnRoster",
   teacherAttendanceReselect:"uiT0403TeacherApprovedAttendanceReselectionResetsItsOwnRosterViewport",
   inboxRootReselect:"uiT0403_nativeCleanInboxReselectionScrollsItsOwnLiveList",
   calendarInlineFocus:"uiT0701_nativeCalendarWeekdaysUseInlineFocusAndReturnToAuthorizedCaller",
@@ -50,6 +52,7 @@ export const optionalNativeJourneys=Object.freeze({
   distinctGuardianSwitch:"uiT0407_nativeDistinctGuardianSwitchDoesNotRestorePreviousPrivateScope",
   guardianBrowseAnchor:"uiT0402GuardianKinderKeepsActualAnchorAndKeyboardFocusAcrossCleanTabs",
   microphoneOsDenial:"uiT1109NativeOsDeniesMicrophoneWithoutVoiceDraft",
+  savedImportEditCommit:"uiT0606NativeImportMappingEditCommitsExactReviewedRevision",
   savedImportResume:"uiT0606NativeSavedImportResumesWithoutWrites",
   guardianPersistentNav:"uiT0803GuardianMaterialNavigationStaysVisibleDuringActualScroll",
   guardianMaterialRipple:"uiT0803GuardianActualMaterialTabPaintsRippleAndReturnsToSelectedBaseline",
@@ -68,6 +71,8 @@ export const screenshotMinimums={
   [optionalNativeJourneys.guardianReportRevocation]: 3,
   [optionalNativeJourneys.canonicalExam]: 2,
   [optionalNativeJourneys.inboxRootReselect]: 2,
+  [optionalNativeJourneys.nativeDirectoryDetailReselect]: 2,
+  [optionalNativeJourneys.nativeAttendanceDetailReselect]: 2,
   [optionalNativeJourneys.teacherAttendanceReselect]: 2,
   [optionalNativeJourneys.classDisclosureTarget]: 2,
   [optionalNativeJourneys.homeworkDisclosure]: 4,
@@ -84,6 +89,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.distinctGuardianSwitch]: 4,
   [optionalNativeJourneys.guardianBrowseAnchor]: 2,
   [optionalNativeJourneys.microphoneOsDenial]: 2,
+  [optionalNativeJourneys.savedImportEditCommit]: 2,
   [optionalNativeJourneys.savedImportResume]: 2,
   [optionalNativeJourneys.guardianPersistentNav]: 2,
   [optionalNativeJourneys.guardianMaterialRipple]: 3,
@@ -110,6 +116,7 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.homeworkDisclosure)return "de.madrasty.app.qa.NativeHomeworkDisclosureTest";
   if(name===optionalNativeJourneys.invoiceHistoryDisclosure)return "de.madrasty.app.qa.NativeInvoiceHistoryDisclosureTest";
   if(name===optionalNativeJourneys.classDisclosureTarget)return "de.madrasty.app.qa.NativeClassDisclosureTargetTest";
+  if([optionalNativeJourneys.nativeDirectoryDetailReselect,optionalNativeJourneys.nativeAttendanceDetailReselect].includes(name))return "de.madrasty.app.qa.NativeOwnedDetailReselectionTest";
   if(name===optionalNativeJourneys.teacherAttendanceReselect)return "de.madrasty.app.qa.NativeTeacherAttendanceReselectionTest";
   if(name===optionalNativeJourneys.inboxRootReselect)return "de.madrasty.app.qa.NativeInboxReselectionTest";
   if(name===optionalNativeJourneys.calendarInlineFocus)return "de.madrasty.app.qa.NativeCalendarInlineFocusTest";
@@ -123,6 +130,7 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.distinctGuardianSwitch)return "de.madrasty.app.qa.NativeAccountSwitchIsolationTest";
   if(name===optionalNativeJourneys.guardianBrowseAnchor)return "de.madrasty.app.qa.NativeGuardianBrowseAnchorTest";
   if(name===optionalNativeJourneys.microphoneOsDenial)return "de.madrasty.app.qa.NativeMicrophonePermissionDenialTest";
+  if(name===optionalNativeJourneys.savedImportEditCommit)return "de.madrasty.app.qa.NativeImportMappingCommitTest";
   if(name===optionalNativeJourneys.savedImportResume)return "de.madrasty.app.qa.NativeSavedImportResumeTest";
   if(name===optionalNativeJourneys.guardianPersistentNav)return "de.madrasty.app.qa.NativeGuardianPersistentNavigationTest";
   if(name===optionalNativeJourneys.guardianMaterialRipple)return "de.madrasty.app.qa.NativeGuardianNavigationRippleTest";

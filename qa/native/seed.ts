@@ -143,14 +143,16 @@ try{
     console.log("Seeded 12 distinct real authorized Guardian Inbox rows at full-screen fixture scope.");
     return;
   }
-  if(process.env.QA_NATIVE_JOURNEY==="uiT0606NativeSavedImportResumesWithoutWrites"){
+  const editSavedImport=process.env.QA_NATIVE_JOURNEY==="uiT0606NativeImportMappingEditCommitsExactReviewedRevision";
+  if(editSavedImport||process.env.QA_NATIVE_JOURNEY==="uiT0606NativeSavedImportResumesWithoutWrites"){
     const base="/school/family-imports";
-    const fileName="qa-native-t0606-saved.csv";
+    const fileName=editSavedImport?"qa-native-t0606-edit.csv":"qa-native-t0606-saved.csv";
     const key=randomUUID();
     const familyName="QA T0606 Saved Import";
     const childName="QA Saved Import Pupil",guardianName="QA Saved Import Guardian";
-    const csv=["familyKey,familyName,childKey,childName,guardianKey,guardianName,email,communicationLocale,payerCandidate",
-      [key,familyName,key+"-child",childName,key+"-guardian",guardianName,key+"@madrasty.invalid","de","yes"].join(",")].join("\n");
+    const revisedGuardianName="QA Revised Import Guardian";
+    const csv=["familyKey,familyName,childKey,childName,guardianKey,guardianName,email,communicationLocale,payerCandidate"+(editSavedImport?",guardianNameAlternate":""),
+      [key,familyName,key+"-child",childName,key+"-guardian",guardianName,key+"@madrasty.invalid","de","yes",...(editSavedImport?[revisedGuardianName]:[])].join(",")].join("\n");
     const auth={token:admin,persona:"admin" as const};
     const uploaded=(await fixtureApi(school,base,{...auth,method:"POST",key:key+".upload",status:201,
       body:{fileName,mime:"text/csv",bytesBase64:Buffer.from(csv,"utf8").toString("base64")}})).payload.data;
@@ -185,7 +187,7 @@ try{
     assert.equal(saved.state,"review");assert.equal(saved.revision,mapped.revision);
     assert.deepEqual((await fixtureApi(school,"/school/families?query="+encodeURIComponent(familyName),auth)).payload.data,[]);
     await writeFile(output,JSON.stringify({emails,password:school.password,savedImport:{
-      id:uploaded.id,fileName,familyName,childName,guardianName,revision:saved.revision,
+      id:uploaded.id,fileName,familyName,childName,guardianName,revision:saved.revision,...(editSavedImport?{revisedGuardianName}:{}),
     }}),{flag:"wx",mode:0o600});
     console.log("Seeded one authorized saved Import preview; no family or invitation committed.");
     return;
