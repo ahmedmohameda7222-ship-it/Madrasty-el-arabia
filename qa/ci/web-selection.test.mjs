@@ -591,3 +591,18 @@ test('Guardian excuse retains its own existing device-draft contract and narrow 
     assert.equal(target.specs[0].env.QA_V3_EXCUSE_DIRTY_ADAPTER,adapter);
   }
 });
+
+
+test('exact unsigned publishing pre-save Back is independent from signed publication lifecycle',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs;
+  assert.match(jobs.matrix.steps.find(step=>step.id==='select').run,/publishing-dirty\).*publishing-dirty-web.*length==1/);
+  for(const [adapter,engine] of [['ios','webkit'],['android','chromium'],['web','chromium']]){
+    const target=getWebLane('publishing-dirty-'+adapter);
+    assert.equal(target.engine,engine);
+    assert.equal(target.specs.length,1);
+    assert.equal(target.specs[0].file,'ui-publishing-draft-exit.spec.ts');
+    assert.equal(target.specs[0].env.QA_V3_PUBLISH_DIRTY_ADAPTER,adapter);
+  }
+});

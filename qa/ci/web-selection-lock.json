@@ -423,5 +423,14 @@
   ],
   "excuse-dirty-return-web": [
     "7e563d8b9a7953fc9347e9d816a3610209d449752bce29f1a7a9ccef8866c510"
+  ],
+  "publishing-dirty-ios": [
+    "bea3f6aea924f7617f9bf417b78b360bc97d8259756579d729732320c3b41d6c"
+  ],
+  "publishing-dirty-android": [
+    "8a9a1773f6246d6b9aadf009a4c0a257aeabfc6684b3626d4bb10c676a49e1b1"
+  ],
+  "publishing-dirty-web": [
+    "8a9a1773f6246d6b9aadf009a4c0a257aeabfc6684b3626d4bb10c676a49e1b1"
   ]
 }
