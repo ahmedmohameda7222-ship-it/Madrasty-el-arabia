@@ -12,6 +12,7 @@
     "finance-shell-caller": "docs/execution/v3-vertical-closure.md#closed-finance-workspace-return-t03-09",
     "mapped-clean-tab-context": "docs/execution/v3-vertical-closure.md#reused-actual-clean-picker-and-context-exit-t04-02",
     "mapped-tab-reselection": "docs/execution/v3-vertical-closure.md#reused-actual-tab-reselection-observations-t04-03",
+    "mapped-family-wizard-steps": "docs/execution/v3-vertical-closure.md#reused-family-wizard-forward-and-import-resume-t06-06",
     "mapped-calendar-modal-focus": "docs/execution/v3-vertical-closure.md#reused-actual-calendar-modal-focus-observations-t07-01",
     "android-system-back-fallback": "docs/execution/v3-vertical-closure.md#android-system-back-fallback-g1"
   },
@@ -47,6 +48,7 @@
     "UI-T05-04": "legacy-r15",
     "UI-T06-02": "legacy-r14",
     "UI-T06-04": "legacy-r14",
+    "UI-T06-06": "mapped-family-wizard-steps",
     "UI-T06-09": "legacy-r14",
     "UI-T06-10": "legacy-r14",
     "UI-T07-01": "mapped-calendar-modal-focus",

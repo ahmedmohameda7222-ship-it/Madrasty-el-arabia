@@ -300,6 +300,11 @@
   },
   "exactGaps": [
     {
+      "id": "UI-T06-06",
+      "status": "known-missing-verification",
+      "detail": "The real Native five-family-step traversal and prior Web Import map/preview/reload/receipt already ran. Exact edited earlier value after true Back and restore for applicable workflow variants, including Native import, remain separate."
+    },
+    {
       "id": "UI-T04-02",
       "status": "known-missing-verification",
       "detail": "Existing actual contextual Back and child-picker proofs are mapped; clean cross-tab A–B–A with scope/filter/detail/row-anchor/focus and denied stale context is not yet demonstrated."

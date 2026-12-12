@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
+import {crc32,deflateSync} from 'node:zlib';
 import {readFileSync} from 'node:fs';
 import {getWebLane} from './web-selection.mjs';
 import {firstWebCaseCohort,verifyWebCaseCohort,webCaseCohortSources} from './evidence-web-case-cohort.mjs';
@@ -13,7 +14,14 @@ const runId=49005505944,attempt=2,repositoryId=567,artifactId=111;
 const source=webCaseCohortSources().find(item=>item.profile==='ios');
 const calendar='calendar-modal-focus-loop-ios',tab='clean-tab-context-ios';
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
-const png=Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),Buffer.alloc(32)]);
+function pngChunk(type,data){
+  const prefix=Buffer.alloc(8);prefix.writeUInt32BE(data.length);prefix.write(type,4);
+  const suffix=Buffer.alloc(4);suffix.writeUInt32BE(crc32(Buffer.concat([Buffer.from(type),data])));
+  return Buffer.concat([prefix,data,suffix]);
+}
+const header=Buffer.alloc(13);header.writeUInt32BE(10,0);header.writeUInt32BE(10,4);header[8]=8;header[9]=2;
+const png=Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),pngChunk('IHDR',header),
+  pngChunk('IDAT',deflateSync(Buffer.alloc(31*10))),pngChunk('IEND',Buffer.alloc(0))]);
 const json=value=>Buffer.from(JSON.stringify(value));
 function zip(members){
   const script=`
@@ -30,10 +38,20 @@ sys.stdout.buffer.write(output.getvalue())
   assert.equal(result.status,0);
   return result.stdout;
 }
-function make({both=false,failFirst=false,edit=()=>{},editMembers=()=>{},editPayload=()=>{}}={}){
+function make({both=false,failFirst=false,diagnoses=false,edit=()=>{},editMembers=()=>{},editPayload=()=>{}}={}){
   const children=[],members=[];
   for(const [index,lane] of [calendar,tab].entries()){
-    if(!both&&index===(failFirst?0:1)){children.push({lane,status:'failed',stage:'child-execution'});continue;}
+    if(!both&&index===(failFirst?0:1)){
+      const failed={lane,status:'failed',stage:'child-execution'};
+      if(diagnoses){
+        const [spec]=getWebLane(lane).specs;
+        const path='diagnostics/'+lane+'/'+spec.requiredPngs[0];
+        failed.failureSites=[spec.file+':91:7',spec.file+':104:18'];
+        failed.diagnostics=[{path,sha256:sha(png)}];
+        members.push([path,png]);
+      }
+      children.push(failed);continue;
+    }
     const evidence=`children/${lane}/evidence.json`;
     const paths=getWebLane(lane).specs[0].requiredPngs;
     const payload={candidate,lane,engine:source.engine,project:source.project,selected:1,passed:1,
@@ -60,7 +78,7 @@ function make({both=false,failFirst=false,edit=()=>{},editMembers=()=>{},editPay
   const artifact={id:artifactId,name:source.artifact,expired:false,size_in_bytes:bytes.length,digest:'sha256:'+sha(bytes),workflow_run:{
     id:runId,head_branch:branch,head_sha:candidate,repository_id:repositoryId,head_repository_id:repositoryId,
   }};
-  const log=[...children.map((row,index)=>date('02:10.'+(index+1))+' '+row.lane+': '+row.status+(row.stage?' ('+row.stage+')':'')),
+  const log=[...children.map((row,index)=>date('02:10.'+(index+1))+' '+row.lane+': '+row.status+(row.stage?' ('+row.stage+')':'')+(row.failureSites?' at '+row.failureSites.join(', '):'')),
     date('02:14.2')+` Artifact ${artifact.name} has been successfully uploaded! Final size is ${bytes.length} bytes. Artifact ID is ${artifactId}`].join('\n');
   return {profile:'ios',candidate,repository,branch,expectedRunId:runId,expectedRunAttempt:attempt,run,job,artifact,log,bytes};
 }
@@ -118,4 +136,27 @@ test('no duplicate or extra zip member, forged manifests, new screenshot or modi
     {editPayload:p=>{p.screenshots[0].path='qa-artifacts/ui-after/other.png';}},
     {editMembers:m=>{m[1][1]=Buffer.concat([png,Buffer.from('modified')]);}},
   ])assert.throws(()=>verifyWebCaseCohort(make(options)));
+});
+
+
+test('accepts only original bounded failed screenshots and exact safe execution sites without promoting them',()=>{
+  const base=make({diagnoses:true,failFirst:true});
+  const result=verifyWebCaseCohort(base);
+  assert.equal(result.jobConclusion,'failure');
+  assert.equal(result.children[0].status,'failed');
+  assert.equal(result.children[0].screenshots,undefined);
+  assert.equal(result.children[0].observationOnly,undefined);
+  assert.equal(result.children[0].failureSites.length,2);
+  assert.equal(result.children[0].diagnostics.length,1);
+  assert.equal(result.children[1].status,'verified');
+  assert.throws(()=>verifyWebCaseCohort({...base,log:base.log.replace(':91:7',':92:7')}),/exact execution child rows/);
+  assert.throws(()=>verifyWebCaseCohort(make({diagnoses:true,edit:m=>{m.children[1].failureSites=[calendar+'.spec.ts:3:4'];}})));
+  assert.throws(()=>verifyWebCaseCohort(make({diagnoses:true,edit:m=>{m.children[1].diagnostics[0].path='diagnostics/other/private.png';}})));
+  assert.throws(()=>verifyWebCaseCohort(make({diagnoses:true,edit:m=>{m.children[1].diagnostics[0].sha256='c'.repeat(64);}})));
+  assert.throws(()=>verifyWebCaseCohort(make({diagnoses:true,editMembers:m=>m.push(m.find(([name])=>name.startsWith('diagnostics/')))})));
+  assert.throws(()=>verifyWebCaseCohort(make({diagnoses:true,editMembers:m=>m.push(['diagnostics/'+tab+'/qa-artifacts/ui-after/clean-tab-context-ios-attendance.png',png])})));
+  const invalid=Buffer.from(png);invalid[20]=127;
+  assert.throws(()=>verifyWebCaseCohort(make({diagnoses:true,
+    edit:m=>{m.children[1].diagnostics[0].sha256=sha(invalid);},
+    editMembers:m=>{m.find(([name])=>name.startsWith('diagnostics/'))[1]=invalid;}})),/unsupported cohort PNG dimensions/);
 });

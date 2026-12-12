@@ -616,3 +616,12 @@ test('Native compact clipboard recovery reruns only the failed exact legacy meth
   assert.equal(row.journey,'de.madrasty.app.comms.CommunicationVisualTest#nativeLongPressOpensActionsAndCopiesMessage');
   assert.ok(androidMatrix('ordinary-full').include.some(x=>x.width===320&&x.journey===row.journey));
 });
+
+test('two failed compact ordinary checks share one emulator and allow exact singleton retries',()=>{
+  const all=androidMatrix('ordinary-320-cohort').include;
+  assert.deepEqual(all.map(({width,target,cohort})=>({width,target,cohort})),[{width:320,target:'default',cohort:'both'}]);
+  for(const name of ['outline','attendance'])assert.equal(androidMatrix('ordinary-320-'+name).include[0].cohort,name);
+  assert.throws(()=>androidMatrix('ordinary-320-other'));
+  const source=readFileSync('apps/android/app/src/androidTest/java/de/madrasty/app/school/NativePolishShellTest.kt','utf8');
+  assert.match(source,/@Test\s+fun outlinedFieldsUseTheMediumShapeForParentAndTeacherAndKeepTheAdminDefault\(\) =\s+outlinedFieldsUseTheSharedMediumShapeForEveryPersona\(\)/);
+});

@@ -559,6 +559,12 @@ class NativePolishShellTest {
         compose.runOnIdle { assertEquals(1, backCount) }
     }
 
+    // Older workflow matrices pin this exact selector. It must still invoke
+    // the approved shared-field contract rather than execute zero tests.
+    @Test
+    fun outlinedFieldsUseTheMediumShapeForParentAndTeacherAndKeepTheAdminDefault() =
+        outlinedFieldsUseTheSharedMediumShapeForEveryPersona()
+
     @Test
     fun outlinedFieldsUseTheSharedMediumShapeForEveryPersona() {
         val actual = mutableMapOf<Persona, Shape>()

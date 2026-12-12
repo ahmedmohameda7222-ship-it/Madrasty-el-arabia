@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
@@ -38,7 +39,10 @@ class LanguageStateTest {
         compose.setContent {
             InterfaceLanguageProvider(language.value,{language.value=it}){
                 SchoolTheme(darkMode=false){
-                    AttendanceConfirmationDialog(approval.value,busy.value,{dismissed++},{confirmed++})
+                    AttendanceConfirmationDialog(approval.value,busy.value,{dismissed++},{
+                        confirmed++
+                        if(language.value=="ar")busy.value=true
+                    })
                 }
             }
         }
@@ -48,10 +52,17 @@ class LanguageStateTest {
         compose.runOnIdle{org.junit.Assert.assertEquals(1,dismissed);org.junit.Assert.assertEquals(0,confirmed);approval.value=true}
         action("Endgültige Anwesenheit bestätigen").performClick()
         compose.runOnIdle{org.junit.Assert.assertEquals(1,confirmed);language.value="ar";approval.value=false}
-        action("تأكيد التسجيل الجماعي").assertIsDisplayed().assertIsEnabled()
-        compose.runOnIdle{busy.value=true}
-        compose.onNode(hasClickAction() and hasAnyAncestor(isDialog()) and hasText("تأكيد التسجيل الجماعي")).assertDoesNotExist()
-        compose.runOnIdle{org.junit.Assert.assertEquals(1,confirmed)}
+        val arabicConfirm=action("تأكيد التسجيل الجماعي").assertIsDisplayed().assertIsEnabled()
+        val readyBounds=arabicConfirm.fetchSemanticsNode().boundsInRoot
+        arabicConfirm.performTouchInput{click()}
+        compose.runOnIdle{org.junit.Assert.assertEquals(2,confirmed)}
+        val pending=action("تأكيد التسجيل الجماعي").assertIsDisplayed().assertIsNotEnabled()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,"جارٍ الحفظ"))
+        org.junit.Assert.assertEquals("Busy confirmation must keep its full action bounds",readyBounds,pending.fetchSemanticsNode().boundsInRoot)
+        pending.performTouchInput{click()}
+        action("إلغاء").assertIsDisplayed().assertIsNotEnabled().performTouchInput{click()}
+        pending.assertIsDisplayed().assertIsNotEnabled()
+        compose.runOnIdle{org.junit.Assert.assertEquals(1,dismissed);org.junit.Assert.assertEquals(2,confirmed)}
     }
 
     @Test

@@ -7,6 +7,7 @@ import {artifactIdFromUploadLog} from './evidence-provenance.mjs';
 import {verifyWebEvidencePayload} from './evidence-web-payload.mjs';
 import {cohortMatrix,resolveCohort} from './run-web-case-cohort.mjs';
 import {getWebLane} from './web-selection.mjs';
+import {verifyReferenceRaster} from './compiled-reference-image-evidence.mjs';
 
 export const firstWebCaseCohort=Object.freeze({
   repository:'ahmedmohameda7222-ship-it/Madrasty-el-arabia',
@@ -38,12 +39,21 @@ function realizedRows(log,step,expected){
   assert.ok(Number.isFinite(start)&&Number.isFinite(end)&&start<=end,'invalid execution time bounds');
   const result=[];
   for(const line of log.split(/\r?\n/)){
-    const match=line.match(/^(\S+) ((?:calendar-modal-focus-loop|clean-tab-context)-(?:android|ios|web)): (verified|failed|not-selected)(?: \((locked-selection|child-execution|child-evidence)\))?\s*$/);
+    const match=line.match(/^(\S+) ((?:calendar-modal-focus-loop|clean-tab-context)-(?:android|ios|web)): (verified|failed|not-selected)(?: \((locked-selection|child-execution|child-evidence)\))?(?: at (.+))?\s*$/);
     if(!match)continue;
-    const [,time,lane,status,stage]=match,stamp=Date.parse(time);
-    if(stamp>=start&&stamp<end+1000)result.push(stage===undefined?{lane,status}:{lane,status,stage});
+    const [,time,lane,status,stage,sites]=match,stamp=Date.parse(time);
+    if(stamp>=start&&stamp<end+1000)result.push({lane,status,
+      ...(stage===undefined?{}:{stage}),...(sites===undefined?{}:{failureSites:sites.split(', ')})});
   }
   assert.deepEqual(result,expected,'exact execution child rows are missing, ambiguous or different');
+}
+function readVerifiedRaster(archive,path){
+  const bytes=readBoundedEvidenceEntry(archive,path,5*1024*1024);
+  assert.ok(bytes.length>=33&&bytes.subarray(0,8).equals(Buffer.from('89504e470d0a1a0a','hex')),'invalid cohort PNG signature');
+  const width=bytes.readUInt32BE(16),height=bytes.readUInt32BE(20);
+  assert.ok(width>=1&&width<=2500&&height>=1&&height<=3000,'unsupported cohort PNG dimensions');
+  verifyReferenceRaster(bytes,width,height,path);
+  return bytes;
 }
 function requireArchiveInventory(bytes,paths){
   const script=`
@@ -128,10 +138,36 @@ export function verifyWebCaseCohort({profile,candidate,repository,branch,expecte
     const {lane,status}=row;
     const {caseId,scope}=suffixRules[lane.slice(0,-profile.length-1)];
     if(status==='failed'){
-      assert.deepEqual(Object.keys(row).sort(),['lane','stage','status']);
+      const hasSites=Object.hasOwn(row,'failureSites'),hasDiagnostics=Object.hasOwn(row,'diagnostics');
+      assert.deepEqual(Object.keys(row).sort(),['lane','stage','status',...(hasSites?['failureSites']:[]),
+        ...(hasDiagnostics?['diagnostics']:[])].sort());
       assert.ok(failedStages.has(row.stage),'unknown failed child stage');
-      actualRows.push({lane,status,stage:row.stage});
-      return Object.freeze({lane,caseId,scope,status,stage:row.stage});
+      const [spec]=getWebLane(lane).specs;
+      if(hasSites){
+        assert.notEqual(row.stage,'locked-selection','locked selection did not execute a child browser');
+        assert.ok(Array.isArray(row.failureSites)&&row.failureSites.length>=1&&row.failureSites.length<=6&&
+          new Set(row.failureSites).size===row.failureSites.length,'invalid failed child source coordinates');
+        const prefix=spec.file+':';
+        for(const site of row.failureSites)assert.ok(typeof site==='string'&&site.startsWith(prefix)&&
+          /^\d{1,5}:\d{1,3}$/.test(site.slice(prefix.length)),'failed child site must belong to its own exact spec');
+      }
+      if(hasDiagnostics){
+        assert.equal(row.stage,'child-execution','unexpected diagnostics for a child outside browser execution');
+        const approved=spec.requiredPngs.map(path=>'diagnostics/'+lane+'/'+path);
+        assert.ok(Array.isArray(row.diagnostics)&&row.diagnostics.length>=1&&row.diagnostics.length<=approved.length&&
+          new Set(row.diagnostics.map(item=>item.path)).size===row.diagnostics.length,'invalid failed child diagnoses');
+        for(const entry of row.diagnostics){
+          assert.deepEqual(Object.keys(entry).sort(),['path','sha256']);
+          assert.ok(approved.includes(entry.path),'unexpected failed child diagnostic member');
+          assert.match(entry.sha256,hex);
+          assert.equal(sha(readVerifiedRaster(bytes,entry.path)),entry.sha256,'diagnostic screenshot hash differs');
+          members.push(entry.path);
+        }
+      }
+      actualRows.push({lane,status,stage:row.stage,...(hasSites?{failureSites:row.failureSites}:{})});
+      return Object.freeze({lane,caseId,scope,status,stage:row.stage,
+        ...(hasSites?{failureSites:Object.freeze([...row.failureSites])}:{}),
+        ...(hasDiagnostics?{diagnostics:Object.freeze(row.diagnostics.map(item=>Object.freeze({...item})))}:{})});
     }
     assert.equal(status,'verified','first cohort child was not independently verified or failed');
     assert.deepEqual(Object.keys(row).sort(),['evidence','evidenceSha256','lane','status']);
@@ -151,7 +187,7 @@ export function verifyWebCaseCohort({profile,candidate,repository,branch,expecte
     assert.equal(expected.project,source.project);
     assert.equal(expected.artifacts,true);
     assert.equal(spec.trace??expected.trace,'off');
-    verifyWebEvidencePayload({payload,proof,readPng:path=>readBoundedEvidenceEntry(bytes,prefix+path,5*1024*1024),
+    verifyWebEvidencePayload({payload,proof,readPng:path=>readVerifiedRaster(bytes,prefix+path),
       locked:{lane,engine:expected.engine,project:expected.project,requiredCount:1,
         requiredPngs:spec.requiredPngs,selectionDigests:lock[lane]}});
     members.push(row.evidence,...spec.requiredPngs.map(path=>prefix+path));
