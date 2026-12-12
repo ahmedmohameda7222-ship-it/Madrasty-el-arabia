@@ -512,6 +512,24 @@
   "grade-busy-android": [
     "3d5dbe2a701c975ff614fe74cb39fc1c4bbfd7451e2ae164cbfec9b57ada8298"
   ],
+  "calendar-remove-opener-android": [
+    "7e7bd290885f83d0457b5941260eead99b934a28c5d9943777c7b380a8a1d297"
+  ],
+  "calendar-remove-opener-ios": [
+    "4805136571f5c907c3a1402da22a71caf7efa37ea28d60621389721604f20a60"
+  ],
+  "calendar-remove-opener-web": [
+    "7e7bd290885f83d0457b5941260eead99b934a28c5d9943777c7b380a8a1d297"
+  ],
+  "import-choice-target-android": [
+    "9414f19f3f04ff99e5194c21eb15f4f02fee367a44b5b160394ba80fcb4981b3"
+  ],
+  "import-choice-target-ios": [
+    "5fa8aee900f20f2bcb9f6c6cf25d9a80376561ae559bd320e49e434d111439b7"
+  ],
+  "import-choice-target-web": [
+    "9414f19f3f04ff99e5194c21eb15f4f02fee367a44b5b160394ba80fcb4981b3"
+  ],
   "grade-individual-save-retry-android": [
     "0a506ae74e3df55f2071eda58923e4ba172652bb1a5e87ff30b2c149b55e4bc7"
   ],

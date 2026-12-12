@@ -507,6 +507,19 @@ const lanes=Object.freeze({
       requiredPngs:['held','rejected','committed-held','confirmed'].map(stage=>`qa-artifacts/ui-after/grade-individual-retry-${adapter}-${stage}.png`),
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
+    ['calendar-remove-opener-'+adapter,lane(engine,[{
+      ...run('ui-calendar-remove-opener-geometry.spec.ts',undefined,{QA_V3_CALENDAR_REMOVE_OPENER_ADAPTER:adapter},'off'),
+      requiredPngs:['opener','save'].flatMap(stage=>['de','ar'].flatMap(locale=>['100','200'].map(scale=>
+        `qa-artifacts/ui-after/calendar-remove-${stage}-${adapter}-${locale}-${scale}.png`))),
+    }],{trace:'off'})],
+    ['import-choice-target-'+adapter,lane(engine,[{
+      ...run('ui-family-import-choice-target.spec.ts',undefined,{QA_V3_IMPORT_CHOICE_TARGET_ADAPTER:adapter},'off'),
+      expected:2,
+      requiredPngs:['de','ar'].flatMap(locale=>['label-checked','glyph-unchecked'].map(stage=>
+        `qa-artifacts/ui-after/import-choice-target-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'})],
+  ])),
   'grade-individual-busy-desktop':lane('chromium',[{
     ...run('ui-teacher-academic-polish.spec.ts','Teacher can open a homework roster and save zero without grading the second pupil',{QA_V3_EDITOR_WEB_PROFILE:'web',QA_V3_GRADE_PENDING_INDIVIDUAL:'1'},'off'),
     requiredPngs:['qa-artifacts/ui-after/grade-individual-save-held-desktop.png'],
