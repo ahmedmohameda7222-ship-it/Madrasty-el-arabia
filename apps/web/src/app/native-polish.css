@@ -597,7 +597,8 @@
 .school-shell[data-view="thread"] .draft-language-action{display:none;}
 
 .homework-subject-group{background:transparent;border-radius:0;}
-.homework-subject-group>summary{padding:8px 0;min-height:44px;font-size:19px;font-weight:700;cursor:pointer;overflow-wrap:anywhere;}
+.homework-subject-group>summary{padding:8px 0;min-block-size:52px;align-content:center;font-size:19px;font-weight:700;cursor:pointer;overflow-wrap:anywhere;}
+.school-shell[data-platform="android"] .homework-subject-group>summary{min-block-size:56px;}
 .homework-subject-group .group-row,.calendar-agenda-row{min-height:48px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;text-align:start;padding:12px 16px;}
 .calendar-agenda-row>span{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere;}
 .calendar-agenda-groups h3{margin-block:12px 8px;}

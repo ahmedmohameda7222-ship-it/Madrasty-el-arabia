@@ -1,4 +1,22 @@
 {
+  "homework-disclosure-ios": [
+    "639502753104c22cbf06b93fec0219aa9d324f226735e3fe4b94ddd3b2d93c67"
+  ],
+  "homework-disclosure-android": [
+    "98790f1fd1506d61344e1196a5b04c50157ba1e830885324b142c81ee14b26ed"
+  ],
+  "homework-disclosure-web": [
+    "98790f1fd1506d61344e1196a5b04c50157ba1e830885324b142c81ee14b26ed"
+  ],
+  "invoice-history-disclosure-ios": [
+    "9ac07e4c0b7dcc0ac295cad90aa4f367c1176a22b9d1a0f2712a785abea9c3e3"
+  ],
+  "invoice-history-disclosure-android": [
+    "ff4eb402ce7df63f0a8bbafe46c04a4576dd4c79bf2d8cbc5d57f1becf56b8ce"
+  ],
+  "invoice-history-disclosure-web": [
+    "ff4eb402ce7df63f0a8bbafe46c04a4576dd4c79bf2d8cbc5d57f1becf56b8ce"
+  ],
   "comms-ordinary-scroll-wi": [
     "319bcdb130cfadd2efe162592ef73bc11413c2d5fde904ea4a7ea3b4e78089eb"
   ],

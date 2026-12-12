@@ -1021,3 +1021,20 @@ test('actual Admin Finance chart uses only the three isolated adapters and four 
     assert.equal(lane.specs[0].requiredPngs.length,4);
   }
 });
+
+test('F15 Web runs only two independently locked owners across three profiles plus the red WI scroll',async()=>{
+  const {parse}=await import('yaml');
+  const matrix=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(matrix.env.MODE,/V3_CASE_F15_WEB_AND_NATIVE_INBOX_EVIDENCE/);
+  const selector=matrix.run.split('\n').find(line=>line.includes('f15-web-and-wi-scroll)'));
+  assert.ok(selector?.includes('length==7'));
+  assert.ok(selector.includes('comms-ordinary-scroll-wi'));
+  for(const [adapter,engine] of [['ios','webkit'],['android','chromium'],['web','chromium']]){
+    const homework=getWebLane('homework-disclosure-'+adapter);
+    const history=getWebLane('invoice-history-disclosure-'+adapter);
+    assert.equal(homework.project,engine);
+    assert.equal(history.project,engine);
+    assert.equal(homework.specs[0].requiredPngs.length,4);
+    assert.equal(history.specs[0].requiredPngs.length,2);
+  }
+});

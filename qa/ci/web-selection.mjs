@@ -34,6 +34,16 @@ const advancedPayment=(engine)=>lane(engine,[{
   requiredPngs:['pending','confirmed'].map(state=>`qa-artifacts/ui-after/payment-back-advanced-${engine}-${state}.png`),
 }]);
 const lanes=Object.freeze({
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
+    ['homework-disclosure-'+adapter,lane(engine,[{
+      ...run('ui-homework-disclosure-target.spec.ts',undefined,{QA_V3_HOMEWORK_DISCLOSURE_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['expanded','collapsed'].map(stage=>`qa-artifacts/ui-after/homework-disclosure-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'})],
+    ['invoice-history-disclosure-'+adapter,lane(engine,[{
+      ...run('ui-invoice-history-disclosure.spec.ts',undefined,{QA_V3_INVOICE_HISTORY_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/invoice-history-disclosure-${adapter}-${locale}.png`),
+    }],{trace:'off'})],
+  ])),
   'comms-ordinary-scroll-wi':lane('webkit',[{
     ...run('ui-comms-ordinary-scroll-wi.spec.ts',undefined,{},'off'),
     requiredPngs:['inbox','conversation'].map(owner=>`qa-artifacts/ui-after/comms-ordinary-scroll-wi-${owner}-menu.png`),

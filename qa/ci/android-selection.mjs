@@ -216,6 +216,7 @@ export function androidMatrix(kind){
   const newsRetry=[320,390].map(width=>({width,journey:'uiT0504_nativeTeacherClassNewsPublishRejectsAndRetriesOnce'}));
   if(kind==='native-class-news-retry')return {include:newsRetry};
   if(kind==='native-held-scope-corrections')return {include:[...contactTextRetry,...individualGradeSaveRetry,...customInvoiceReviewEdit]};
+  if(kind==='native-inbox-clean-capture-390')return {include:inboxRootReselect.filter(row=>row.width===390)};
   if(kind==='native-inbox-import-metric-retest')return {include:[...inboxRootReselect,familyResume[1],...financeNumeric]};
   if(kind==='conversation-grade-calendar-writes')return {include:[...conversationVertical,...individualGradeSaveRetry,...publicationRetry]};
   const authHomePull=systemProfileBack.map(row=>({...row,variant:'home-pull-authenticated'}));

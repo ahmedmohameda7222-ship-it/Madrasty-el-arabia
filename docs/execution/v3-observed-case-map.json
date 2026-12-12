@@ -22,7 +22,7 @@
     "clean-tab-authorized-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-clean-tab-context-closure-t04-02",
     "payment-authoritative-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-authoritative-payment-closure-t05-02",
     "calendar-natural-focus-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-calendar-natural-caller-closure-t07-01",
-    "numeric-presentation-real-owners": "docs/execution/v3-acceptance-continuation.md#observed-numeric-presentation-closure-t12-13"
+    "numeric-presentation-real-owners": "docs/execution/v3-acceptance-continuation.md#scoped-numeric-presentation-t12-13"
   },
   "externallyBlocked": {
     "UI-T03-08": "docs/execution/v3-physical-device-checklist.md",
@@ -39,8 +39,7 @@
     "UI-T11-01": "localized-inbox-row-five-profiles",
     "UI-T04-02": "clean-tab-authorized-five-profiles",
     "UI-T05-02": "payment-authoritative-five-profiles",
-    "UI-T07-01": "calendar-natural-focus-five-profiles",
-    "UI-T12-13": "numeric-presentation-real-owners"
+    "UI-T07-01": "calendar-natural-focus-five-profiles"
   },
   "partial": {
     "UI-T01-01": "legacy-r14",
@@ -86,7 +85,8 @@
     "UI-T12-05": "legacy-r14",
     "UI-T12-06": "legacy-r14",
     "UI-T12-08": "legacy-r14",
-    "UI-T12-09": "legacy-r14"
+    "UI-T12-09": "legacy-r14",
+    "UI-T12-13": "numeric-presentation-real-owners"
   },
   "branchFallback": {
     "UI-T04-09": {

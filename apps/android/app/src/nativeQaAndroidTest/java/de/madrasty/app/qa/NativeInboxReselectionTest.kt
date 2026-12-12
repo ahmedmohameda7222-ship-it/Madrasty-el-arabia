@@ -54,10 +54,24 @@ class NativeInboxReselectionTest {
         )
     }
 
+    private fun appOwnsActiveWindow():Boolean {
+        var focused=false
+        instrumentation.runOnMainSync{
+            focused=android.view.inspector.WindowInspector.getGlobalWindowViews().any{it.hasWindowFocus()}
+        }
+        val owner=instrumentation.uiAutomation.rootInActiveWindow?.packageName?.toString()
+        return focused&&owner==context.packageName
+    }
+
     private fun capture(stage:String){
         compose.waitForIdle()
         instrumentation.waitForIdleSync()
+        compose.waitUntil(8_000){appOwnsActiveWindow()}
         val bitmap=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+        if(!appOwnsActiveWindow()){
+            bitmap.recycle()
+            error("Unexpected external window obscured Native Inbox capture")
+        }
         val resolver=context.contentResolver
         val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
             put(MediaStore.Downloads.DISPLAY_NAME,"guardian-de-light-inbox-clean-reselect-$stage.png")

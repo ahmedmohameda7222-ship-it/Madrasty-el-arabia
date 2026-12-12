@@ -55,6 +55,8 @@
 .disclosure>summary{cursor:pointer;padding-block:.8rem;font-weight:600;line-height:1.4}
 .disclosure[open]>summary{border-block-end:1px solid var(--rule);margin-block-end:.8rem}
 .disclosure[open]{padding-block-end:1rem}
+.disclosure[data-parent-finance-history]>summary{min-block-size:52px}
+:global([data-platform="android"]) .disclosure[data-parent-finance-history]>summary{min-block-size:56px}
 .search{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:.5rem}
 .tabs{display:flex;gap:.35rem;background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:.25rem}
 .tabs>a,.tabs>button{flex:1;min-inline-size:0;text-align:center;white-space:normal}

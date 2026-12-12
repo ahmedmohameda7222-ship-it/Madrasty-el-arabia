@@ -943,3 +943,10 @@ test('Native Class News retry selects only the two exact Android profiles',()=>{
   assert.deepEqual(androidMatrix('native-class-news-retry').include,[{width:320,journey},{width:390,journey}]);
   assert.deepEqual(androidMatrix('authenticated-full').include.filter(row=>row.journey===journey),[{width:320,journey},{width:390,journey}]);
 });
+
+test('Native Inbox visual evidence retries only covered A390, not healthy A320 or saved Import',()=>{
+  const journey='uiT0403_nativeCleanInboxReselectionScrollsItsOwnLiveList';
+  assert.deepEqual(androidMatrix('native-inbox-clean-capture-390').include,[{width:390,journey}]);
+  const source=readFileSync('apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/NativeInboxReselectionTest.kt','utf8');
+  assert.match(source,/compose\.waitUntil\(8_000\)\{appOwnsActiveWindow\(\)\}[\s\S]*takeScreenshot\(\)[\s\S]*if\(!appOwnsActiveWindow\(\)\)/);
+});
