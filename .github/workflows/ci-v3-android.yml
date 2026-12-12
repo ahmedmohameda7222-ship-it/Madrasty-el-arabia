@@ -50,12 +50,14 @@ jobs:
               V3_ANDROID_FAMILY_PILOT) MODE=family ;;
               V3_ANDROID_RECORDING_BACK_PILOT) MODE=recording ;;
               V3_ANDROID_GUARDED_EXIT_PILOT) MODE=guarded-exits ;;
+              V3_ANDROID_PAYMENT_EXIT_PILOT) MODE=payment-exits ;;
               *) MODE=shadow ;;
             esac
           fi
           case "$MODE" in
             full) ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-full); authenticated=$(node qa/ci/android-selection.mjs matrix authenticated) ;;
             family) ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-full | jq -ce '{include:[.include[] | select(.width==430 and (.journey|endswith(".FamilyVisualTest#arabicDark")))]} | select(.include|length==1)'); authenticated='{"include":[]}' ;;
+            payment-exits) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix authenticated | jq -ce '{include:[.include[] | select(.journey=="nativeFinancePaymentPersistsAndPayerReadsReceipt")]} | select(.include|length==2)') ;;
             guarded-exits) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix authenticated | jq -ce '{include:[.include[] | select(.journey=="nativeContactVoiceDeliveryAndRecipientPlayback" or .journey=="nativeFinancePaymentPersistsAndPayerReadsReceipt")]} | select(.include|length==4)') ;;
             recording) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix authenticated | jq -ce '{include:[.include[] | select(.journey=="nativeContactVoiceDeliveryAndRecipientPlayback")]} | select(.include|length==2)') ;;
             scope) ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-full | jq -ce '{include:[.include[] | select(.width==320 and (.journey|endswith("#guardianChildMenuShowsOnlySelectedChildAndChangesContext")))]} | select(.include|length==1)'); authenticated=$(node qa/ci/android-selection.mjs matrix authenticated | jq -ce '{include:[.include[] | select(.journey=="encryptedRestoreAndConcealedChildScope" or .journey=="teacherAndDualPersonaUseActualScopedSessions")]} | select(.include|length==4)') ;;
@@ -67,7 +69,7 @@ jobs:
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
   ordinary-apks:
     needs: matrix
-    if: needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits'
+    if: needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits'
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     steps:
@@ -282,7 +284,7 @@ jobs:
           retention-days: 7
   private-media:
     needs: [matrix]
-    if: needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits'
+    if: needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -308,7 +310,7 @@ jobs:
           retention-days: 7
   complete:
     needs: [matrix, ordinary-emulator, authenticated-emulator, private-media]
-    if: always() && needs.matrix.result == 'success' && needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits'
+    if: always() && needs.matrix.result == 'success' && needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -332,7 +334,7 @@ jobs:
         run: test "$ORDINARY" = success
   recording-checkpoint:
     needs: [matrix, authenticated-emulator]
-    if: always() && needs.matrix.result == 'success' && (needs.matrix.outputs.mode == 'recording' || needs.matrix.outputs.mode == 'guarded-exits')
+    if: always() && needs.matrix.result == 'success' && (needs.matrix.outputs.mode == 'recording' || needs.matrix.outputs.mode == 'guarded-exits' || needs.matrix.outputs.mode == 'payment-exits')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

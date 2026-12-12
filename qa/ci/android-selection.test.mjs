@@ -158,3 +158,14 @@ test('the held exit replay selects only real payment and voice journeys, at both
   assert.match(mode.run,/guarded-exits\).*nativeContactVoiceDeliveryAndRecipientPlayback.*nativeFinancePaymentPersistsAndPayerReadsReceipt.*length==4/);
   assert.match(mode.run,/full\).*matrix ordinary-full.*matrix authenticated/);
 });
+
+test('payment-only replay keeps both native widths without repeating already verified voice',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  const step=jobs.matrix.steps.find(job=>job.id==='select');
+  const row=step.run.split('\n').find(line=>line.trimStart().startsWith('payment-exits)'));
+  assert.match(row,/nativeFinancePaymentPersistsAndPayerReadsReceipt.*length==2/);
+  assert.doesNotMatch(row,/nativeContactVoice/);
+  assert.match(jobs['recording-checkpoint'].if,/outputs.mode == 'payment-exits'/);
+  assert.match(jobs.complete.if,/outputs.mode != 'payment-exits'/);
+});
