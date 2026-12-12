@@ -1,3 +1,4 @@
+import {mkdir,writeFile} from "node:fs/promises";
 import {expect,test,type Locator} from "@playwright/test";
 import {setUpCalendar} from "../fixtures/calendar";
 import {schoolClock} from "../fixtures/clock";
@@ -10,11 +11,16 @@ test.use({...browserOptionsFor("android"),reducedMotion:"no-preference",serviceW
 type InputMark={type:string;who:string;stamp:number;trusted:boolean;pointer:string};
 type Frame={stamp:number;scale:number;active:boolean;duration:number;outerWidth:number;outerHeight:number};
 
-test("UI-T08-04 actual Calendar shared Save press paints promptly, cancels and lets the next action through",async({page,context,browserName},info)=>{
+test("UI-T08-04 actual Calendar shared Save press paints promptly, cancels and lets the next action through",async({page,context,browserName})=>{
   test.skip(browserName!=="chromium","This is the actual Android Web Chromium CDP touch path only.");
   test.setTimeout(75_000);
   const school=schoolFixtures();
   const observations:unknown[]=[];
+  const record=(phase:string,sample:{inputs:InputMark[];frames:Frame[]})=>{
+    const minimum=sample.frames.reduce<Frame|undefined>((min,frame)=>!min||frame.scale<min.scale?frame:min,undefined);
+    observations.push({phase,inputs:sample.inputs.slice(0,20),frameCount:sample.frames.length,
+      firstFrames:sample.frames.slice(0,10),lastFrame:sample.frames.at(-1),minimum});
+  };
   const writes:string[]=[];
   const cdp=await context.newCDPSession(page);
   try{
@@ -106,7 +112,7 @@ test("UI-T08-04 actual Calendar shared Save press paints promptly, cancels and l
         const sample=await trace();
         expect(sample.frames.length).toBeGreaterThan(2);
         expect(sample.frames.every(frame=>Math.abs(frame.scale-1)<.001)).toBe(true);
-        observations.push({phase:"disabled",...sample});
+        record("disabled",sample);
       }finally{await send("touchEnd");await stop();}
       await expect(save).toBeDisabled();
       expect(writes).toEqual([]);
@@ -122,18 +128,25 @@ test("UI-T08-04 actual Calendar shared Save press paints promptly, cancels and l
       await start();
       await send("touchStart",a);
       try{
-        await expect.poll(async()=>(await trace()).frames.some(frame=>frame.active&&Math.abs(frame.scale-.98)<.0008)).toBe(true);
+        // The computed, painted transform is the acceptance signal.
+        // Chromium has returned false from el.matches(":active") while
+        // applying the active selector; keep that bit only as diagnostics.
+        await expect.poll(async()=>(await trace()).frames.some(frame=>Math.abs(frame.scale-.98)<.0008),
+          {message:"while the real WA contact is held, the label must reach the frozen .98 scale"}).toBe(true);
         const held=await trace();
         const down=held.inputs.find(event=>event.type==="pointerdown"&&event.who==="save");
         expect(down?.trusted).toBe(true);
         expect(down?.pointer).toBe("touch");
-        const first=held.frames.find(frame=>frame.stamp>=down!.stamp&&frame.active&&frame.scale<.999);
+        const first=held.frames.find(frame=>frame.stamp>=down!.stamp&&frame.scale<.999);
         expect(first,"a visible transform was sampled while actually active").toBeTruthy();
         expect(first!.stamp-down!.stamp).toBeLessThanOrEqual(100);
         expect(first!.duration).toBe(90);
         const initially=held.frames[0]!;
         expect(Math.abs(first!.outerWidth-initially.outerWidth)).toBeLessThanOrEqual(1);
         expect(Math.abs(first!.outerHeight-initially.outerHeight)).toBeLessThanOrEqual(1);
+      }catch(error){
+        record("normal-held-failed",await trace());
+        throw error;
       }finally{await send("touchCancel");}
       // Issue the independent second interaction immediately, not after
       // waiting for the first control's 140 ms release animation to finish.
@@ -141,15 +154,15 @@ test("UI-T08-04 actual Calendar shared Save press paints promptly, cancels and l
       await send("touchEnd");
       await expect(free).toHaveAttribute("aria-pressed","true");
       await expect(reason).toHaveValue(draft);
-      await expect.poll(async()=>(await trace()).frames.some(frame=>!frame.active&&frame.duration===140)).toBe(true);
       const handoff=await trace();
       const cancel=handoff.inputs.find(event=>event.type==="pointercancel"&&event.who==="save");
       const next=handoff.inputs.find(event=>event.type==="pointerdown"&&event.who.includes("Unterricht fällt aus"));
       expect(cancel?.trusted).toBe(true);
       expect(next?.trusted).toBe(true);
       expect(next!.stamp-cancel!.stamp).toBeLessThanOrEqual(140);
+      await expect.poll(async()=>(await trace()).frames.some(frame=>frame.stamp>=cancel!.stamp&&frame.duration===140)).toBe(true);
       await expect.poll(async()=>(await trace()).frames.at(-1)?.scale).toBe(1);
-      observations.push({phase:"normal-cancel-and-next",...await trace()});
+      record("normal-cancel-and-next",await trace());
       await stop();
       expect(writes).toEqual([]);
     });
@@ -160,17 +173,22 @@ test("UI-T08-04 actual Calendar shared Save press paints promptly, cancels and l
       await start();
       await send("touchStart",a);
       try{
-        await expect.poll(async()=>(await trace()).frames.some(frame=>frame.active)).toBe(true);
         await page.waitForTimeout(140);
         const sample=await trace();
-        expect(sample.inputs.some(event=>event.type==="pointerdown"&&event.who==="save"&&event.trusted)).toBe(true);
-        expect(sample.frames.filter(frame=>frame.active).every(frame=>frame.scale===1&&frame.duration===0)).toBe(true);
+        const down=sample.inputs.find(event=>event.type==="pointerdown"&&event.who==="save"&&event.trusted);
+        expect(down?.pointer).toBe("touch");
+        const frames=sample.frames.filter(frame=>frame.stamp>=down!.stamp);
+        expect(frames.length).toBeGreaterThan(2);
+        expect(frames.every(frame=>frame.scale===1&&frame.duration===0)).toBe(true);
+      }catch(error){
+        record("reduced-held-failed",await trace());
+        throw error;
       }finally{await send("touchCancel");}
       await send("touchStart",b);
       await send("touchEnd");
       await expect(teaching).toHaveAttribute("aria-pressed","true");
       await expect(reason).toHaveValue(draft);
-      observations.push({phase:"reduced-cancel-and-next",...await trace()});
+      record("reduced-cancel-and-next",await trace());
       await stop();
     });
 
@@ -178,10 +196,12 @@ test("UI-T08-04 actual Calendar shared Save press paints promptly, cancels and l
     expect(writes).toEqual([]);
     expect((await fixtureApi(school,dayPath,auth)).payload.data).toEqual(before);
   }finally{
-    await info.attach("calendar-native-press-evidence",{
-      body:JSON.stringify({candidate:process.env.GITHUB_SHA??null,fixture:school.run,adapter:"android",observations,writes},null,2),
-      contentType:"application/json",
-    });
-    await school.close();
+    try{
+      const evidence=JSON.stringify({candidate:process.env.GITHUB_SHA??null,fixture:school.run,
+        adapter:"android",observations,writeAttempts:writes.length});
+      if(Buffer.byteLength(evidence)>12*1024)throw Error("Calendar press evidence exceeded its safe bound");
+      await mkdir("qa-artifacts/ui-manifests",{recursive:true});
+      await writeFile("qa-artifacts/ui-manifests/calendar-native-press-android.json",evidence);
+    }finally{await school.close();}
   }
 });

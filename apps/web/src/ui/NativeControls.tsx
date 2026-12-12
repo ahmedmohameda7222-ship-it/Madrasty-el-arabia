@@ -1,6 +1,6 @@
 "use client";
 
-import {useRef} from "react";
+import {useEffect,useRef} from "react";
 import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, DialogHTMLAttributes, Ref, TextareaHTMLAttributes } from "react";
 import { AccountIcon } from "./AccountIcon";
 import { Icon } from "./Icon";
@@ -14,9 +14,37 @@ type NativeButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 /** Presentation only: callers own validation, decisions and pending operations. */
 export function NativeButton({ variant = "secondary", disabled, busy = false, busyLabel, children, className, type = "button", ...props }: NativeButtonProps) {
   const visual = variant === "primary" ? "primary-button" : "plain-button";
+  const touch=useRef<{id:number;x:number;y:number;button:HTMLButtonElement}|null>(null);
+  function clearTouch(id?:number) {
+    const current=touch.current;
+    if(!current||(id!==undefined&&id!==current.id))return;
+    current.button.removeAttribute("data-touch-pressed");
+    touch.current=null;
+  }
+  useEffect(()=>{
+    if(disabled||busy)clearTouch();
+  },[disabled,busy]);
   return <>
     <button {...props} type={type} className={`${visual} native-button${className ? " " + className : ""}`}
-      data-variant={variant} aria-busy={busy || undefined} disabled={disabled || busy}>
+      data-variant={variant} aria-busy={busy || undefined} disabled={disabled || busy}
+      onPointerDown={event=>{
+        props.onPointerDown?.(event);
+        if(event.pointerType!=="touch"||event.currentTarget.disabled||event.defaultPrevented)return;
+        if(!event.isPrimary){clearTouch();return;}
+        clearTouch();
+        touch.current={id:event.pointerId,x:event.clientX,y:event.clientY,button:event.currentTarget};
+        event.currentTarget.setAttribute("data-touch-pressed","");
+      }}
+      onPointerMove={event=>{
+        props.onPointerMove?.(event);
+        const current=touch.current;
+        if(current&&event.pointerId===current.id&&Math.hypot(event.clientX-current.x,event.clientY-current.y)>10)clearTouch(current.id);
+      }}
+      onPointerLeave={event=>{props.onPointerLeave?.(event);clearTouch(event.pointerId);}}
+      onPointerUp={event=>{props.onPointerUp?.(event);clearTouch(event.pointerId);}}
+      onPointerCancel={event=>{props.onPointerCancel?.(event);clearTouch(event.pointerId);}}
+      onLostPointerCapture={event=>{props.onLostPointerCapture?.(event);clearTouch(event.pointerId);}}
+      onBlur={event=>{props.onBlur?.(event);clearTouch();}}>
       {busyLabel && <span className="native-button-indicator" data-pending={busy || undefined} aria-hidden="true"/>}
       <span>{children}</span>
     </button>

@@ -219,7 +219,7 @@ button, a, [role="button"] { touch-action: manipulation; }
   .native-button > span:last-child {
     transition:transform var(--native-press-out,140ms) var(--native-ease-standard,cubic-bezier(.2,0,0,1));
   }
-  .native-button:not(:disabled):not(:focus-visible):active > span:last-child {
+  .native-button:not(:disabled):is(:not(:focus-visible):active,[data-touch-pressed]) > span:last-child {
     transform:scale(var(--native-press-scale,.98));
     transition-duration:var(--native-press-in,90ms);
   }
