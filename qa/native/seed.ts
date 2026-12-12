@@ -30,6 +30,24 @@ try{
   const admin=await school.bearer("admin","admin");
   const {apple,berry,offering,command:calendarCommand}=await setUpCalendar(school,admin);
   assert.match(apple.id,/^[0-9a-f-]{36}$/);
+  if(process.env.QA_NATIVE_JOURNEY==="nativeGuardianDirectorySearchClearRetainsFocus"){
+    // Guardian DE has exactly one assigned synthetic teacher up to here.
+    // Use the existing authorized Admin workflow to add an enabled support
+    // teacher only for this exact test, not a bypass or a new relationship rule.
+    const staff=(await fixtureApi(school,"/school/staff",{token:admin,persona:"admin"})).payload.data as {id:string;accountId:string;role:string;disabled:boolean}[];
+    const support=staff.find(item=>item.accountId===ids.substitute&&item.role==="teacher"&&!item.disabled);
+    const primary=staff.find(item=>item.accountId===ids.teacher&&item.role==="teacher"&&!item.disabled);
+    assert.ok(support&&primary,"Directory synthetic teachers must actually be enabled");
+    await calendarCommand(`/school/classes/${apple.id}/assignments`,"native-directory-assigned-support",{
+      staffId:support.id,kind:"support",subjectId:null,from:schoolClock.startsOn,untilExclusive:schoolClock.endsExclusive,
+      capabilities:["comms.class"],
+    });
+    const guardianDe=await school.bearer("guardian-de","guardian");
+    const directory=(await fixtureApi(school,"/directory?limit=30&view=all",{token:guardianDe,persona:"guardian"})).payload.data as
+      {id:string;target:{kind:string;id:string}}[];
+    assert.ok(directory.some(entry=>entry.target.kind==="person"&&entry.target.id===primary.id));
+    assert.ok(directory.some(entry=>entry.target.kind==="person"&&entry.target.id===support.id));
+  }
   // A separate day leaves the live teacher/guardian mutation journey untouched.
   const day=schoolClock.holiday;
   const teacher=await school.bearer("teacher","teacher"),otherTeacher=await school.bearer("teacher-other","teacher");
