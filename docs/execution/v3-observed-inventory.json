@@ -12,7 +12,8 @@
     "verified-settings-and-admissions": "docs/execution/v3-vertical-closure.md#mapped-settings-and-admissions-instances",
     "verified-invoice-correction": "docs/execution/v3-vertical-closure.md#mapped-invoice-correction-exit",
     "verified-roster-transfer": "docs/execution/v3-vertical-closure.md#mapped-roster-transfer-exit",
-    "verified-class-teacher-exit": "docs/execution/v3-vertical-closure.md#mapped-class-teacher-advanced-link"
+    "verified-class-teacher-exit": "docs/execution/v3-vertical-closure.md#mapped-class-teacher-advanced-link",
+    "verified-directory-and-notice": "docs/execution/v3-vertical-closure.md#mapped-directory-and-notice-observations"
   },
   "groups": {
     "bindings": {
@@ -103,6 +104,13 @@
       "verified-class-teacher-exit": [
         "WR-021",
         "WF-062"
+      ],
+      "verified-directory-and-notice": [
+        "WR-006",
+        "WF-051",
+        "AK-056",
+        "WR-041",
+        "WF-021"
       ]
     },
     "scenes": {
@@ -177,6 +185,12 @@
       ],
       "verified-class-teacher-exit": [
         "W-021-staff-assignment-editor"
+      ],
+      "verified-directory-and-notice": [
+        "W-006-directory-list",
+        "A-006-directory-list",
+        "W-041-notification-list",
+        "W-041-notice-detail"
       ]
     },
     "regions": {
@@ -249,6 +263,11 @@
       ],
       "verified-class-teacher-exit": [
         "WF-062"
+      ],
+      "verified-directory-and-notice": [
+        "WF-051",
+        "AK-056",
+        "WF-021"
       ]
     },
     "visual": {
@@ -298,7 +317,7 @@
     {
       "status": "known-missing-verification",
       "id": "G5",
-      "detail": "R121 exact two paired runs are generic 390px Chromium mouse only: p95 17.2ms baseline vs 17.1ms candidate and zero misses. R280 independent 1280×900 desktop real Gradebook pairs passed p95 17.1→17.3ms and 17.2→17.1ms, zero misses. Exact WA touch runs separately; WI and native, additional frozen workloads and Final all remain open."
+      "detail": "R121 generic compact wheel, R280 exact WD paired, and R297 WA trusted movement paired all prove only Gradebook. WA p95 deliberate move→scroll 33.5ms in four runs, zero missed, persistent raw down-to-frame reported independently. WI trusted touch and actual native counterparts, other frozen workloads and Final remain open."
     },
     {
       "status": "existing-pass-awaiting-mapping",
