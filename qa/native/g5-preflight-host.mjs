@@ -163,7 +163,7 @@ export async function runG5InstalledPreflight({build,width,fixturePath,guard}){
     catch{
       const sites=[...new Set(raw.match(/NativeDenseGradebookTraceTest[.]kt:[0-9]+/g)??[])].slice(0,8);
       const stages=[...new Set(raw.match(/\bG5_PAGINATION_CONTROL_(?:70|105|140)\b/g)??[])];
-      const ime=[...new Set(raw.match(/\bG5_IME_DIAGNOSTIC attached=[01] focused=[01] inset=[01] visible=(?:-1|0|1) bottom=\d{1,5} roots=\d{1,2}\b/g)??[])];
+      const ime=[...new Set(raw.match(/\bG5_IME_DIAGNOSTIC attached=[01] focused=[01] inset=[01] visible=(?:-1|0|1) bottom=\d{1,5} roots=\d{1,2}(?: phase=(?:before-hide|after-hide|unconstrained) hideIssued=[01])?\b/g)??[])];
       console.error("Native G5 diagnostic failure: "+trial+"; test lines="+sites.join(",")+
         (stages.length?"; stage="+stages.join(","):"")+(ime.length===1?"; "+ime[0]:""));
       throw Error("Exact Native G5 diagnostic instrumentation failed");

@@ -168,10 +168,13 @@ class NativeDenseGradebookTraceTest {
             // window outside every performance sample; Espresso's independent
             // idling keyboard helper stopped before measurement on both widths.
             val gradeWindow=compose.activity.window
+            val narrowRawImePreparation=expectedWidth==320&&!probe
+            var hideIssued=false
             fun stableKeyboard(expected:Boolean?=null):Boolean{
                 var last:Pair<Boolean,Int>?=null
                 var since=0L
-                val scoped=expectedWidth==320&&!probe
+                val scoped=narrowRawImePreparation
+                val phase=if(expected==true)"before-hide" else if(expected==false)"after-hide" else "unconstrained"
                 var diagnostic="G5_IME_DIAGNOSTIC attached=0 focused=0 inset=0 visible=-1 bottom=0 roots=0"
                 try{
                     compose.waitUntil(7_500){
@@ -201,12 +204,28 @@ class NativeDenseGradebookTraceTest {
                         }
                     }
                 }catch(problem:Throwable){
-                    if(scoped)throw AssertionError(diagnostic,problem)
+                    if(scoped)throw AssertionError("$diagnostic phase=$phase hideIssued=${if(hideIssued)1 else 0}",problem)
                     throw problem
                 }
                 return checkNotNull(last).first
             }
-            if(stableKeyboard())instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            if(narrowRawImePreparation){
+                edit.assertIsFocused().assertTextContains("4")
+                stableKeyboard(expected=true)
+                // This is workload setup, not an assertion about Back. Ask
+                // the one actually focused Android window to hide its real
+                // IME, without changing focus or touching editable text.
+                instrumentation.runOnMainSync{
+                    val decor=gradeWindow.decorView
+                    val ime=WindowInsets.Type.ime()
+                    check(decor.isAttachedToWindow&&decor.hasWindowFocus()&&decor.rootWindowInsets?.isVisible(ime)==true){
+                        "G5_IME_BOUNDARY_LOST"
+                    }
+                    val controller=checkNotNull(decor.windowInsetsController){"G5_IME_CONTROLLER_UNAVAILABLE"}
+                    controller.hide(ime)
+                    hideIssued=true
+                }
+            }else if(stableKeyboard())instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
             stableKeyboard(expected=false)
             edit.assertIsFocused().assertTextContains("4")
             val scroller=compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
