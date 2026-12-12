@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -65,12 +66,12 @@ fun SecurityScreen(model: IdentityViewModel, action:String?=null, close: () -> U
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         if (action!="password") {
             if(action!="email")Text(stringResource(R.string.email_change), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-            OutlinedTextField(email, { email = it }, modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.new_email)) }, singleLine = true,
+            OutlinedTextField(email, { email = it }, modifier = Modifier.fillMaxWidth().heightIn(min=56.dp),
+                label = { Text(stringResource(R.string.new_email)) }, singleLine = true,enabled=!model.pending,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
             PasswordField(password,{password=it},R.string.password_current,!model.pending)
             Button(onClick = { model.requestEmailChange(email, password, locale); password = "" },
-                enabled = !model.pending && email.isNotBlank() && password.isNotEmpty()) {
+                enabled = !model.pending && email.isNotBlank() && password.isNotEmpty(),modifier=Modifier.heightIn(min=50.dp)) {
                 Text(stringResource(R.string.send_link))
             }
             Text(stringResource(R.string.email_change_notice),style=MaterialTheme.typography.bodySmall)
@@ -85,7 +86,7 @@ fun SecurityScreen(model: IdentityViewModel, action:String?=null, close: () -> U
             Text(stringResource(R.string.password_change_notice),style=MaterialTheme.typography.bodySmall)
             Button(onClick={confirmPasswordChange=true},
                 enabled=!model.pending&&current.isNotEmpty()&&meetsNewPasswordRequirements(next)&&next==repeated&&next!=current,
-                modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.password_change))}
+                modifier=Modifier.fillMaxWidth().heightIn(min=50.dp)){Text(stringResource(R.string.password_change))}
         }
         if(confirmPasswordChange) {
             val notice=stringResource(R.string.password_change_notice)

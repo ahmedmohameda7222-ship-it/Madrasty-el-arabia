@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import {SchoolLink} from "@/ui/SchoolLink";
 import type { Locale } from "@madrasty/contracts";
 
 export function OptionalInstallLink({locale}:{locale:Locale}) {
@@ -14,5 +14,5 @@ export function OptionalInstallLink({locale}:{locale:Locale}) {
     return ()=>mode.removeEventListener("change",update);
   },[]);
   if(standalone)return null;
-  return <Link className="plain-button optional-install-link" href={`/${locale}/install`}>{locale==="ar"?"تثبيت مدرستي العربية":"App installieren"}</Link>;
+  return <SchoolLink className="plain-button optional-install-link" href={`/${locale}/install`}>{locale==="ar"?"تثبيت مدرستي العربية":"App installieren"}</SchoolLink>;
 }

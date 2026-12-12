@@ -37,6 +37,7 @@ const title=node("h1"),description=node("p"),retryControl=button("",reconnect);
 let renderedLocale=offlineLocale(document.cookie,location.pathname);
 const homeControl=button("",()=>leave(()=>location.replace(offlineHome(renderedLocale))));
 const content=node("div");
+content.className="offline-action-content";
 const actions=node("div");
 actions.className="offline-actions";
 actions.append(retryControl,homeControl);
@@ -141,6 +142,7 @@ async function render(){
       if(record.readonly)panel.append(node("p",text.readonly));
       const pending=node("p",text.unsent+" · "+new Intl.NumberFormat(locale).format(Object.keys(record.drafts).length));
       pending.className="offline-pending-count";
+      pending.setAttribute("role","status");
       panel.append(pending);
       for(const row of record.rows){
         const item=node("article");

@@ -1,5 +1,9 @@
 package de.madrasty.app.identity
 
+import de.madrasty.app.ui.PolishGroup
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.heightIn
+import de.madrasty.app.ui.ActiveTask
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -66,18 +70,21 @@ internal fun ExistingAdminAccount(model:IdentityViewModel,cancel:()->Unit,saved:
         cursor=page.nextCursor
     }
     LaunchedEffect(Unit){action{list(null)}}
+    ActiveTask()
     Column {
         Text(stringResource(R.string.staff_existing_account), style=MaterialTheme.typography.titleLarge)
-        OutlinedTextField(query,{query=it.take(120)},enabled=!pending,singleLine=true,label={Text(stringResource(R.string.admin_membership_search))},modifier=Modifier.fillMaxWidth())
+        OutlinedTextField(query,{query=it.take(120)},enabled=!pending,singleLine=true,label={Text(stringResource(R.string.admin_membership_search))},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp))
         TextButton(enabled=!pending,onClick={
             search=query.trim();selected=null;targets=emptyList()
             coroutine.launch{action{list(null)}}
         }){Text(stringResource(R.string.admin_membership_find))}
         if(targets.isEmpty()&&!pending)Text(stringResource(R.string.admin_membership_empty))
+        if(targets.isNotEmpty())PolishGroup {
         targets.forEach{person->
-            TextButton(enabled=!pending,onClick={selected=person;status=null}){
+            TextButton(enabled=!pending,onClick={selected=person;status=null},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
                 Column{Text(isolate(person.name));Text(isolate(person.email),style=MaterialTheme.typography.bodySmall)}
             }
+        }
         }
         cursor?.let{after->TextButton(enabled=!pending,onClick={coroutine.launch{action{list(after)}}}){Text(stringResource(R.string.staff_more))}}
         selected?.let{person->

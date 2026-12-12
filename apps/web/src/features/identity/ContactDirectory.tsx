@@ -1,5 +1,6 @@
 "use client";
 
+import {ActiveTask} from "@/ui/ScreenMode";
 import { NativeAvatar, NativeSearchField } from "@/ui/NativeControls";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -175,6 +176,7 @@ export function ContactDirectory({ locale, contact }: { locale: Locale; contact?
     {openError&&<p role="alert">{openError}</p>}
   </section>;
   if(draft)return <section className="comms-directory" data-compose="true">
+    <ActiveTask/>
     <header className="comms-first-contact-toolbar">
       <button className="comms-icon-button" type="button" aria-label={text.back} disabled={!!opening} onClick={()=>{setDraft(undefined);setOpenError("");}}><Icon name="back"/></button>
       <div className="comms-first-contact"><NativeAvatar name={draft.displayName??label(draft,locale)} locale={locale}/><div><h1><bdi>{draft.displayName??label(draft,locale)}</bdi></h1><p>{label(draft,locale)}</p></div></div>
