@@ -184,7 +184,8 @@ class AuthenticatedJourneyTest {
         val editorVariant=InstrumentationRegistry.getArguments().getString("editorVariant")
         val systemProfileBack=editorVariant=="system-profile-back"
         val profilePending=editorVariant=="profile-pending"
-        assertTrue(editorVariant==null||((systemProfileBack||profilePending)&&selectedPrincipal=="guardian-de"&&selectedLanguage=="de"))
+        val rootReselect=editorVariant=="root-reselect"
+        assertTrue(editorVariant==null||((systemProfileBack||profilePending||rootReselect)&&selectedPrincipal=="guardian-de"&&selectedLanguage=="de"))
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
         instrumentation.runOnMainSync{
@@ -228,6 +229,36 @@ class AuthenticatedJourneyTest {
                 compose.runOnIdle{model.signIn(email(principal),password)}
                 compose.waitUntil(45_000){!model.pending&&model.session!=null}
                 assertEquals(persona,model.session?.actor?.persona)
+                if(rootReselect){
+                    phase="$principal clean Kinder root reselection"
+                    val actor=requireNotNull(model.session).actor
+                    val ids=runBlocking(Dispatchers.Main.immediate){childIds(model.schoolRequest("/me/children?limit=100"))}
+                    assertEquals(setOf(id("ahmed")),ids)
+                    val tab=compose.onNode(hasClickAction() and hasText("Kinder",substring=false))
+                    tab.assertIsDisplayed().performTouchInput{click()}
+                    waitForText("Lernbericht")
+                    tab.assertIsDisplayed().assertIsSelected()
+                    val original=nav.value
+                    compose.waitUntil(20_000){original.child==id("ahmed")}
+                    val scroll=compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+                    fun offset()=scroll.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+                    assertTrue(offset()<=1f)
+                    scroll.performTouchInput{swipeUp()}
+                    compose.waitUntil(10_000){offset()>35f}
+                    captureProfile("guardian-de-light-clean-root-reselect-before",fullWindow=true)
+                    tab.assertIsDisplayed().assertIsSelected().performTouchInput{click()}
+                    compose.waitUntil(10_000){offset()<=1f}
+                    tab.assertIsSelected()
+                    compose.runOnIdle{
+                        assertTrue(nav.value===original)
+                        assertEquals(WorkspacePage.Tabs,original.page)
+                        assertEquals(SchoolTab.Children,original.tab)
+                        assertEquals(id("ahmed"),original.child)
+                        assertEquals(actor,model.session?.actor)
+                    }
+                    captureProfile("guardian-de-light-clean-root-reselect-after",fullWindow=true)
+                    return
+                }
                 phase="$principal edit/save/cancel"
                 openProfileFromAccountMenu()
                 waitForText("Meine Daten")
