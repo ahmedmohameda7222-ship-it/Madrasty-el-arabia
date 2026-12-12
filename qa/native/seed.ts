@@ -9,6 +9,8 @@ import {threadCount,threadDetail,threadReceipt,threadSummary} from "../../packag
 import {chatMessage} from "../../packages/contracts/src/comms/messages";
 import {writeFile} from "node:fs/promises";
 import {resolve,relative} from "node:path";
+import {noticeRecord} from "../../packages/contracts/src/comms/notifications";
+import {headerNoticeCountFixture} from "../fixtures/header-notice-count";
 import {schoolFixtures} from "../fixtures/school";
 import {setUpCalendar} from "../fixtures/calendar";
 import {createDenseRoster,denseRosterRecords} from "../fixtures/dense-roster";
@@ -71,6 +73,17 @@ try{
   // Configure the calendar using the normal authorized application commands.
   // This executes after the actual local web API and Auth proxy are healthy.
   const admin=await school.bearer("admin","admin");
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0108NativeHeaderBellExposesExactNotificationUnreadCounts"){
+    const fixture=await headerNoticeCountFixture(school);
+    await fixture.advance(100);
+    const rows=noticeRecord.array().parse((await fixtureApi(school,"/notifications?limit=100&unread=true",fixture.viewer)).payload.data);
+    const headerNoticeIds=rows.map(row=>row.id);
+    assert.equal(headerNoticeIds.length,100);
+    assert.equal(new Set(headerNoticeIds).size,100);
+    await writeFile(output,JSON.stringify({emails,password:school.password,headerNoticeIds}),{flag:"wx",mode:0o600});
+    console.log("Seeded 100 distinct scoped signed header notification projections; no unread chat or unauthorized records.");
+    return;
+  }
   const {year,apple,berry,offering,command:calendarCommand}=await setUpCalendar(school,admin);
   if(process.env.QA_NATIVE_JOURNEY==="uiT0609NativeBankRequiresCurrentPasswordForExactChange"){
     const path="/finance/bank";
@@ -561,7 +574,8 @@ try{
   const invoiceId=batch.issuedIds[0];
   const invoice=(await fixtureApi(school,"/finance/invoices/"+invoiceId,{token:admin,persona:"admin"})).payload.data;
   assert.equal(invoice.balanceMinor,4500);assert.equal(invoice.state,"unpaid");assert.equal(invoice.receiptIds.length,0);
-  if(process.env.QA_NATIVE_JOURNEY==="uiT0610_nativeReceiptPartialRefundCancelThenConfirm"){
+  if(["uiT0610_nativeReceiptPartialRefundCancelThenConfirm","uiT0610NativeReceiptUnapplyReturnsFromReviewThenCommitsOnce"].includes(process.env.QA_NATIVE_JOURNEY??"")){
+    const unapply=process.env.QA_NATIVE_JOURNEY==="uiT0610NativeReceiptUnapplyReturnsFromReviewThenCommitsOnce";
     const receipt=await financeCommand("/finance/receipts","native-refund-synthetic-cash-settlement",{
       externalReceiptRef:school.run+"-V3-NATIVE-REFUND-FIXTURE",method:"cash",receivedDate:schoolClock.day,currency:"EUR",
       amountMinor:4500,verified:true,allocations:[{invoiceId,invoiceRevision:invoice.revision,amountMinor:4500}],
@@ -573,8 +587,9 @@ try{
     assert.equal(stored.allocations[0].invoiceId,invoiceId);assert.equal(stored.refunds?.length??0,0);
     const paid=(await fixtureApi(school,"/finance/invoices/"+invoiceId,{token:admin,persona:"admin"})).payload.data;
     assert.equal(paid.balanceMinor,0);assert.equal(paid.allocatedMinor,4500);
-    await writeFile(output,JSON.stringify({emails,password:school.password,receiptPartialRefund:{
+    await writeFile(output,JSON.stringify({emails,password:school.password,[unapply?"receiptUnapply":"receiptPartialRefund"]:{
       receiptId:receipt.id,invoiceId,allocationId:stored.allocations[0].id,date:schoolClock.day,
+      ...(unapply?{revision:stored.revision}:{}),
     }}),{flag:"wx",mode:0o600});
     console.log("Seeded one scoped synthetic cash receipt before Android instrumentation.");
     return;

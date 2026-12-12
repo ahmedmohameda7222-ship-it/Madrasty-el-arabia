@@ -501,6 +501,20 @@ const lanes=Object.freeze({
       requiredPngs:['de','ar'].flatMap(locale=>['cancelled','withdrawn'].map(stage=>`qa-artifacts/ui-after/news-withdraw-confirm-${adapter}-${locale}-${stage}.png`)),
     }],{trace:'off'})],
   ])),
+  'receipt-reversal-unapply-web':lane('chromium',[{
+    ...run('ui-receipt-reversal-unapply.spec.ts',undefined,{},'off'),
+    requiredPngs:['returned','held','confirmed'].map(stage=>'qa-artifacts/ui-after/receipt-unapply-wd-'+stage+'.png'),
+  }],{trace:'off'}),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
+    ['header-notice-count-exact-'+adapter,lane(engine,[{
+      ...run('ui-header-notification-unread-exact.spec.ts',undefined,{QA_V3_HEADER_NOTICE_COUNT_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>[0,100].map(count=>`qa-artifacts/ui-after/header-notice-${adapter}-${locale}-${count}.png`)),
+    }],{trace:'off'})],
+    ['staff-assignment-choice-target-'+adapter,lane(engine,[{
+      ...run('ui-staff-assignment-choice-target.spec.ts',undefined,{QA_V3_STAFF_ASSIGNMENT_CHOICE_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['label-checked','glyph-unchecked'].map(stage=>`qa-artifacts/ui-after/staff-assignment-choice-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'})],
+  ])),
   'receipt-partial-refund-held-android':lane('chromium',[{
     ...run('ui-receipt-partial-refund-held.spec.ts',undefined,{},'off'),
     requiredPngs:['closed','held','confirmed'].map(stage=>'qa-artifacts/ui-after/receipt-partial-refund-wa-'+stage+'.png'),

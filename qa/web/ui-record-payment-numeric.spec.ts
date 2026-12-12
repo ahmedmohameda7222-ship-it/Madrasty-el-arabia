@@ -92,8 +92,11 @@ test("UI-T12-13 signed Record Payment keeps confirmed balance and direct exact l
         await expect.poll(()=>held>0||invalid,{timeout:15_000}).toBe(true);
         expect(invalid).toBe(false);
         const main=page.locator("#school-content");
-        const amount=main.getByRole("textbox",{name:new RegExp("^"+t.amount)});
-        const form=main.locator("form").filter({has:amount});
+        // The inner has selector is resolved relative to each form; do not
+        // put the ancestor #school-content in its own descendant search.
+        const amountName=new RegExp("^"+t.amount);
+        const form=main.locator("form").filter({has:page.getByRole("textbox",{name:amountName})});
+        const amount=form.getByRole("textbox",{name:amountName});
         await expect(form).toHaveCount(0);
         await expect(main.getByText(t.balance,{exact:true})).toHaveCount(0);
         await expect(main.getByText(t.preview,{exact:false})).toHaveCount(0);
@@ -136,6 +139,11 @@ test("UI-T12-13 signed Record Payment keeps confirmed balance and direct exact l
           const frames=await page.evaluate(()=>(window as unknown as {__v3RecordPaymentNumeric:{values:{text:string|null;motions:number}[]}}).__v3RecordPaymentNumeric.values);
           expect(frames.length).toBeGreaterThanOrEqual(4);
           expect(frames.every(frame=>frame.text===expected&&frame.motions===0)).toBe(true);
+          await amount.blur();
+          await expect(amount).not.toBeFocused();
+          await expect(amount).toHaveValue(entry);
+          if(expected===null)await expect(preview).toHaveCount(0);
+          else await expect(preview).toHaveText(expected);
           await expect(balance).toHaveText(await currency(5100));
           if(minor===3866){
             const measured=await preview.evaluate(el=>{

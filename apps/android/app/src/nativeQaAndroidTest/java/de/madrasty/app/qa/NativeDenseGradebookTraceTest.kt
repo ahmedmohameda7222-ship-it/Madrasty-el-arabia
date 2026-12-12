@@ -15,6 +15,9 @@ import android.view.WindowInsets
 import android.view.inspector.WindowInspector
 import android.view.Window
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -285,7 +288,9 @@ class NativeDenseGradebookTraceTest {
                     val touches=delivered.toList()
                     assertEquals(listOf(1,2,3),touches.map{it.kind})
                     assertEquals(1,touches.map{it.pointer}.toSet().size)
-                    val [down,eligible,up]=touches
+                    val down=touches[0]
+                    val eligible=touches[1]
+                    val up=touches[2]
                     assertTrue("Gesture must be wall-paced and dispatched onscreen",up.inputUptimeMs-down.inputUptimeMs in 400L..600L)
                     assertTrue(down.inputUptimeMs<eligible.inputUptimeMs&&eligible.inputUptimeMs<up.inputUptimeMs)
                     pacedEvidence.put(JSONObject().put("index",index)

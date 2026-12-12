@@ -151,10 +151,11 @@ const homeworkGate=homeworkCreate?createHomeworkCreateRetryGate({
     throw Error("Native Homework held stage expired: "+ready);
   },
 }):undefined;
+const receiptUnapply=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.receiptUnapply;
 const receiptRefundStages=["armed","held","release","verified"];
 const receiptRefundFile=stage=>{
   assert.ok(receiptRefundStages.includes(stage));
-  return "files/native-qa-receipt-refund-"+stage;
+  return "files/native-qa-receipt-"+(receiptUnapply?"unapply-":"refund-")+stage;
 };
 const receiptRefundMarked=stage=>qaShell("test -f "+receiptRefundFile(stage)).then(()=>true,()=>false);
 const bankPasswordGate=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.bankPasswordProof?(()=>{
@@ -211,8 +212,8 @@ const bankPasswordGate=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJou
     },
   };
 })():undefined;
-const receiptRefundGate=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.receiptPartialRefund?
-  createReceiptPartialRefundGate({
+const receiptRefundGate=receiptUnapply||direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.receiptPartialRefund?
+  createReceiptPartialRefundGate({unapply:receiptUnapply,
     async assertArmed(){assert.ok(await receiptRefundMarked("armed")&&!(await receiptRefundMarked("release")),"Synthetic refund must be explicitly confirmed before delivery");},
     async holdAccepted(){
       const deadline=performance.now()+20_000;
@@ -908,7 +909,7 @@ const browserVoiceGate=browserDiscard?createPendingExitGate("voice",async()=>{
   throw Error("Browser did not acknowledge the isolated voice discard");
 },{discard:true}):undefined;
 const instrument=(selector)=>new Promise((resolve,reject)=>{
-  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),...(financeSummaryGate?["-e","financeSummaryRecoveryGate",financeSummaryMode]:[]),...(numericGate?["-e","financeNumericGate","numeric-cold"]:[]),...(attendanceNumericGate?["-e","attendanceNumericGate","attendance-numeric-read"]:[]),...(attendanceSaveGate?["-e","attendanceSaveRetryGate","attendance-save-retry"]:[]),...(receiptRefundGate?["-e","receiptRefundGate","receipt-partial-refund"]:[]),...(gradeSaveGate?["-e","gradeSaveRetryGate",gradeBulkRetry?"grade-bulk-retry":"grade-save-retry"]:[]),...(newsGate?["-e","newsRetryGate",newsMode]:[]),...(homeworkGate?["-e","homeworkCreateRetryGate","homework-create-retry"]:[]),...(contactTextGate?["-e","contactTextRetryGate","contact-text-retry"]:[]),...(paymentRetryGate?["-e","paymentRetryGate","payment-retry"]:[]),...(publicationRetryGate?["-e","publicationRetryGate","publication-retry"]:[]),...(scopeVariant?["-e","scopeVariant",scopeVariant]:[]),...(inboxVariant?["-e","inboxVariant",inboxVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
+  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),...(financeSummaryGate?["-e","financeSummaryRecoveryGate",financeSummaryMode]:[]),...(numericGate?["-e","financeNumericGate","numeric-cold"]:[]),...(attendanceNumericGate?["-e","attendanceNumericGate","attendance-numeric-read"]:[]),...(attendanceSaveGate?["-e","attendanceSaveRetryGate","attendance-save-retry"]:[]),...(receiptRefundGate?["-e","receiptRefundGate",receiptUnapply?"receipt-unapply":"receipt-partial-refund"]:[]),...(gradeSaveGate?["-e","gradeSaveRetryGate",gradeBulkRetry?"grade-bulk-retry":"grade-save-retry"]:[]),...(newsGate?["-e","newsRetryGate",newsMode]:[]),...(homeworkGate?["-e","homeworkCreateRetryGate","homework-create-retry"]:[]),...(contactTextGate?["-e","contactTextRetryGate","contact-text-retry"]:[]),...(paymentRetryGate?["-e","paymentRetryGate","payment-retry"]:[]),...(publicationRetryGate?["-e","publicationRetryGate","publication-retry"]:[]),...(scopeVariant?["-e","scopeVariant",scopeVariant]:[]),...(inboxVariant?["-e","inboxVariant",inboxVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
   let output="",overflow=false;
   child.stdout.setEncoding("utf8");
   child.stdout.on("data",chunk=>{
@@ -1036,6 +1037,7 @@ try{
     isolatedHomeworkIdentity:homeworkGate,
     isolatedAttendanceRowsIdentity:attendanceSaveGate,
     isolatedGradeBulkIdentity:gradeBulkRetry?gradeSaveGate:undefined,
+    isolatedReceiptUnapplyIdentity:receiptUnapply?receiptRefundGate:undefined,
     observeReceiptIdentity:paymentRetryGate?.observeIdentity});
   await listen(webProxy,4301);
   let ready=false;
@@ -1216,7 +1218,7 @@ try{
       gradeNumericWork=JSON.parse(readFileSync(fixturePath,"utf8")).gradeNumeric?.work;
       assert.match(gradeNumericWork??"",/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
     }
-    if(receiptRefundGate)receiptRefundGate.bind(JSON.parse(readFileSync(fixturePath,"utf8")).receiptPartialRefund);
+    if(receiptRefundGate)receiptRefundGate.bind(JSON.parse(readFileSync(fixturePath,"utf8"))[receiptUnapply?"receiptUnapply":"receiptPartialRefund"]);
     if(attendanceSaveGate){
       attendanceSaveBinding=JSON.parse(readFileSync(fixturePath,"utf8")).attendanceSaveRetry;
       attendanceSaveAuthority=await independentAttendanceSaveAuthority({
@@ -1727,6 +1729,7 @@ try{
         [optionalNativeJourneys.invoiceHistoryDisclosure]: ["guardian-de-invoice-history-",["collapsed","expanded"]],
         [optionalNativeJourneys.monitorClassClear]: ["admin-de-monitor-class-clear-",["no-match","restored"]],
         [optionalNativeJourneys.inboxUnreadExact]: ["guardian-inbox-unread-",["de-100","ar-100","de-99","ar-99","de-1","ar-1","de-0","ar-0"]],
+        [optionalNativeJourneys.headerNoticeExact]: ["guardian-header-notice-",["de-100","ar-100","de-99","ar-99","de-1","ar-1","de-0","ar-0"]],
         [optionalNativeJourneys.inboxSearchClear]: ["guardian-de-inbox-search-clear-",["no-match","restored"]],
         [optionalNativeJourneys.savedImportResume]: ["admin-de-saved-import-",["review","mapping"]],
         [optionalNativeJourneys.importChoiceTarget]: ["admin-de-import-choice-target-",["label-checked","glyph-unchecked"]],
@@ -1781,8 +1784,8 @@ try{
       }
       if(receiptRefundGate&&!instrumentationFailure){
         const digests=new Set();
-        for(const stage of ["cancelled","held","confirmed"]){
-          const png=readFileSync(join("qa-artifacts/native-account","admin-de-receipt-partial-refund-"+stage+".png"));
+        for(const stage of [receiptUnapply?"returned":"cancelled","held","confirmed"]){
+          const png=readFileSync(join("qa-artifacts/native-account",(receiptUnapply?"admin-de-receipt-unapply-":"admin-de-receipt-partial-refund-")+stage+".png"));
           assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)>0&&png.readUInt32BE(16)<=width*2&&png.readUInt32BE(20)>0&&png.readUInt32BE(20)<=1688,"Expected bounded exact synthetic refund crop");
           digests.add(createHash("sha256").update(png).digest("hex"));
         }

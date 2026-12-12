@@ -303,6 +303,10 @@ export function androidMatrix(kind){
     {width:320,journey:optionalNativeJourneys.nativeAttendanceSaveRetry},
     {width:320,journey:optionalNativeJourneys.familyWizardBackEdit},
   ]};
+  if(kind==='native-header-and-receipt-correction')return {include:[
+    ...[320,390].flatMap(width=>[optionalNativeJourneys.headerNoticeExact,optionalNativeJourneys.receiptUnapply].map(journey=>({width,journey}))),
+    {width:320,journey:optionalNativeJourneys.receiptPartialRefund},
+  ]};
   if(kind==='native-receipt-refund-only')return {include:[{width:390,journey:optionalNativeJourneys.receiptPartialRefund}]};
   if(kind==='native-refund-and-attendance-390')return {include:[
     {width:390,journey:optionalNativeJourneys.receiptPartialRefund},

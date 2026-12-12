@@ -1108,5 +1108,26 @@
   ],
   "news-withdraw-browser-confirm-web": [
     "105799dee43db4ccba07a9d5143a2c9a0e592a68bbe116be5f4be9400f9b29ac"
+  ],
+  "header-notice-count-exact-ios": [
+    "f51da5737133f6ef4751b92c2399bfb630b36b44484747d4798bd9820cbb206e"
+  ],
+  "header-notice-count-exact-android": [
+    "ddb342a8032c63158e3abfa9bcd11d7bd90f359da2ea3815363c27ec4c1a2803"
+  ],
+  "header-notice-count-exact-web": [
+    "ddb342a8032c63158e3abfa9bcd11d7bd90f359da2ea3815363c27ec4c1a2803"
+  ],
+  "staff-assignment-choice-target-ios": [
+    "dd3077df060d9d6b24407e17d7dd7faa13cc27980ad08912c28c5437cb9c77c5"
+  ],
+  "staff-assignment-choice-target-android": [
+    "183c3af509f7b5bfe2e249374cdbda48a2ba5d616806813501dd94ac7a0f1297"
+  ],
+  "staff-assignment-choice-target-web": [
+    "183c3af509f7b5bfe2e249374cdbda48a2ba5d616806813501dd94ac7a0f1297"
+  ],
+  "receipt-reversal-unapply-web": [
+    "57df9060ff82b73a8baf128d6b02e0f2db9d0d24f45faaa41cfe4d2cd2819c65"
   ]
 }
