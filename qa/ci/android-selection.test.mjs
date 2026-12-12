@@ -73,13 +73,14 @@ test('full ordinary matrix maps every legacy method, image target, viewport and 
   expected.push({target:'default',width:390,journey:'de.madrasty.app.school.NativePolishShellTest#outlinedFieldsUseTheSharedMediumShapeForEveryPersona',folder:'',count:0});
   assert.equal(expected.length,108);
   const rows=androidMatrix('ordinary-full').include;
-  const key=({api=35,target,width,journey,folder,count})=>[api,target,width,journey,folder,count].join('|');
+  const key=({api=35,target,width,journey,folder,count,fontScale='default'})=>[api,target,width,journey,folder,count,fontScale].join('|');
   const actual=new Set(rows.map(key));
   assert.equal(actual.size,rows.length);
   assert.equal(new Set(rows.map(row=>row.id)).size,rows.length);
   for(const row of expected)assert.ok(actual.has(key(row)),key(row));
   for(const row of androidMatrix('back-fallback').include)assert.ok(actual.has(key(row)),key(row));
-  assert.equal(rows.length,new Set(expected.map(key)).size+4+2);
+  for(const row of androidMatrix('sign-in-font').include)assert.ok(actual.has(key(row)),key(row));
+  assert.equal(rows.length,new Set(expected.map(key)).size+4+2+2);
 });
 
 test('shadow pilots lock two exact 320dp methods and five 430dp Arabic dark family captures',()=>{
@@ -370,4 +371,15 @@ test('Compose Inbox ends one isolated gesture lane without replacing the origina
   const runner=readFileSync('qa/native/run-authenticated.mjs','utf8');
   assert.match(runner,/beforeDelivery:scopeReadGate\?\.beforeDelivery\?\?inboxProbe\?\.beforeDelivery/);
   assert.match(runner,/inboxProbe\?\.verifyCompleted\(\)/);
+});
+
+test('Native G4 probe runs the actual system scales on the same compact profile with exact public screenshots',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  const rows=androidMatrix('sign-in-font').include;
+  assert.deepEqual(rows.map(x=>[x.width,x.api,x.fontScale,x.count]),[[320,35,'1.0',4],[320,35,'2.0',4]]);
+  const step=jobs['ordinary-emulator'].steps.find(s=>s.name==='Run the exact existing ordinary instrumentation method');
+  assert.match(step.with.script,/settings put system font_scale "\$FONT_SCALE"/);
+  assert.match(step.with.script,/settings get system font_scale/);
+  assert.match(jobs['authenticated-emulator'].if,/mode != 'sign-in-font'/);
 });

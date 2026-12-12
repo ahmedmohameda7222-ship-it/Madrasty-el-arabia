@@ -7,6 +7,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelProvider
+import de.madrasty.app.identity.IdentityScreen
+import android.provider.Settings
 import androidx.compose.ui.test.performScrollTo
 import de.madrasty.app.finance.BankSettings
 import org.json.JSONObject
@@ -46,6 +54,8 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
@@ -107,6 +117,80 @@ class NativePolishShellTest {
         assertEquals(idle,button.getUnclippedBoundsInRoot())
         held.complete(Unit)
         button.assertIsDisplayed()
+    }
+
+    @Test
+    fun uiT1201PublicSignInPreservesArabicAndGermanAtSystemFontScale() {
+        val device=InstrumentationRegistry.getInstrumentation()
+        val context=device.targetContext
+        val systemScale=Settings.System.getFloat(context.contentResolver,Settings.System.FONT_SCALE,1f)
+        assertTrue(systemScale==1f||systemScale==2f)
+        val locale=mutableStateOf("de")
+        val realizedScale=java.util.concurrent.atomic.AtomicReference<Float>(0f)
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        device.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        try {
+            compose.setContent {
+                val scale=LocalDensity.current.fontScale
+                SideEffect{realizedScale.set(scale)}
+                InterfaceLanguageProvider(locale.value,{}) {
+                    SchoolTheme { IdentityScreen(model,null){} }
+                }
+            }
+            compose.waitUntil(20_000){!model.pending&&realizedScale.get()==systemScale}
+            val profiles=listOf(
+                listOf("de","Madrasty El Arabia","Anmelden","E-Mail-Adresse","Passwort"),
+                listOf("ar","مدرستي العربية","تسجيل الدخول","البريد الإلكتروني","كلمة السر"),
+            )
+            fun capture(language:String,part:String){
+                compose.waitForIdle()
+                val bitmap=requireNotNull(device.uiAutomation.takeScreenshot())
+                val resolver=context.contentResolver
+                val shot=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
+                    put(MediaStore.MediaColumns.DISPLAY_NAME,"signin-"+language+"-"+systemScale.toInt()+"x-"+part+".png")
+                    put(MediaStore.MediaColumns.MIME_TYPE,"image/png")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH,"${Environment.DIRECTORY_DOWNLOADS}/madrasty-font-qa")
+                    put(MediaStore.MediaColumns.IS_PENDING,1)
+                }))
+                requireNotNull(resolver.openOutputStream(shot)).use{assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}
+                resolver.update(shot,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)
+                bitmap.recycle()
+            }
+            for((language,brand,signIn,email,password) in profiles){
+                compose.runOnIdle{locale.value=language}
+                val brandNode=compose.onNodeWithText(brand,substring=false)
+                if(!brandNode.isDisplayed())brandNode.performScrollTo()
+                brandNode.assertIsDisplayed()
+                capture(language,"identity")
+                for(label in listOf(email,password)){
+                    val field=compose.onNode(hasSetTextAction() and hasText(label,substring=false))
+                    if(!field.isDisplayed())field.performScrollTo()
+                    field.assertIsDisplayed()
+                }
+                val action=compose.onNode(hasClickAction() and hasText(signIn,substring=false))
+                if(!action.isDisplayed())action.performScrollTo()
+                action.assertIsDisplayed().assertIsNotEnabled().assertHeightIsAtLeast(48.dp)
+                val layout=SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
+                for(label in listOf(brand,signIn)){
+                    val nodes=compose.onAllNodes(hasText(label,substring=false) and layout,useUnmergedTree=true)
+                    nodes.assertCountEquals(if(label==brand)1 else 2)
+                    for(index in nodes.fetchSemanticsNodes().indices){
+                        val results=mutableListOf<TextLayoutResult>()
+                        nodes[index].performSemanticsAction(SemanticsActions.GetTextLayoutResult){get->assertTrue(get(results))}
+                        assertEquals(1,results.size)
+                        val text=results.single()
+                        assertTrue(!text.hasVisualOverflow)
+                        for(line in 0 until text.lineCount)assertTrue(!text.isLineEllipsized(line))
+                    }
+                }
+                compose.runOnIdle{assertEquals(null,model.session)}
+                capture(language,"action")
+            }
+        }finally{device.runOnMainSync{store.clear()}}
     }
 
     @Test
