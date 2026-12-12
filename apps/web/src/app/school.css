@@ -233,12 +233,16 @@ button, a, [role="button"] { touch-action: manipulation; }
 .school-shell[data-platform="android"] .editor-action-area > :is(.primary-button,.plain-button) { min-inline-size:48px; }
 .editor-action-area > .primary-button { min-block-size:50px; }
 .editor-action-area > .plain-button { min-block-size:48px; }
-.native-button { display:inline-grid; place-items:center; min-block-size:48px; }
+.native-button { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding-inline:16px; min-block-size:48px; }
 .native-button.primary-button { min-block-size:50px; }
 .school-shell[data-platform="android"] :is(.native-button,.native-icon-button) { min-inline-size:48px; }
 .school-shell[data-platform="android"] .native-button.primary-button { min-block-size:48px; }
-.native-button-label,.native-button-busy { grid-area:1/1; }
-.native-button-label[data-invisible=true] { visibility:hidden; }
+.native-button-indicator { inline-size:20px; block-size:20px; flex:none; }
+.native-button-indicator[data-pending=true] { border-radius:50%; border:2px solid currentColor; border-inline-end-color:transparent; }
+.native-button-status { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+@media (prefers-reduced-motion:no-preference) {
+  .native-button-indicator[data-pending=true] { animation:pull-refresh-spin .8s linear infinite; }
+}
 .native-button[data-variant="destructive"]:not(:disabled) { background:var(--error-container); color:var(--error); }
 .native-icon-button { min-inline-size:44px; min-block-size:44px; padding:0; }
 .school-shell[data-platform="android"] .native-icon-button { min-block-size:48px; }

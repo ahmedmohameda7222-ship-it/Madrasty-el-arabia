@@ -11,12 +11,14 @@ type NativeButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 /** Presentation only: callers own validation, decisions and pending operations. */
 export function NativeButton({ variant = "secondary", disabled, busy = false, busyLabel, children, className, type = "button", ...props }: NativeButtonProps) {
   const visual = variant === "primary" ? "primary-button" : "plain-button";
-  const replaceLabel = busy && !!busyLabel;
-  return <button {...props} type={type} className={`${visual} native-button${className ? " " + className : ""}`}
-    data-variant={variant} aria-busy={busy || undefined} disabled={disabled || busy}>
-    <span className="native-button-label" aria-hidden={replaceLabel || undefined} data-invisible={replaceLabel || undefined}>{children}</span>
-    {replaceLabel && <span className="native-button-busy">{busyLabel}</span>}
-  </button>;
+  return <>
+    <button {...props} type={type} className={`${visual} native-button${className ? " " + className : ""}`}
+      data-variant={variant} aria-busy={busy || undefined} disabled={disabled || busy}>
+      {busyLabel && <span className="native-button-indicator" data-pending={busy || undefined} aria-hidden="true"/>}
+      <span>{children}</span>
+    </button>
+    {busyLabel && <span className="native-button-status" role="status">{busy ? busyLabel : ""}</span>}
+  </>;
 }
 
 export function NativeIconButton({ className, type = "button", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { "aria-label": string }) {
