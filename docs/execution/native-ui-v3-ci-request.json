@@ -1,7 +1,7 @@
 {
-  "request_id": "B00-web-roster-probe-01",
   "batch": "B00",
   "mode": "phase",
   "case_ids": [],
-  "fixture_manifest_revision": "B00-web-roster-fixture-01"
+  "request_id": "B00-native-motion-probe-02",
+  "fixture_manifest_revision": "B00-native-motion-fixture-01"
 }
