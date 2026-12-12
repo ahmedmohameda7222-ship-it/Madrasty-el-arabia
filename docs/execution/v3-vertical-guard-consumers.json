@@ -22,6 +22,7 @@
         "WF-020": "R90/R94 real supported discard and R98 actual WebKit session expiry during held signed PUT.",
         "WF-042": "R111/R115 exact simple/advanced held payment on all three adapters, and R88 real Web expired pending receipt.",
         "AK-025": "R97 actual wide sibling and Back protected while recording/upload, then one authoritative send.",
+        "AK-027": "R100 explicit discard and R125 real expired authority during held signed PUT, sign-in capture and unchanged history.",
         "AK-049": "R64/R68 real basic and advanced pending payment both emulator widths with one authoritative completion."
       },
       "open": {
@@ -29,8 +30,7 @@
         "WU-013": "R102 role menu and WI/WA/WD busy exits scoped; exact per-consumer and variant map remains.",
         "WF-007": "Distinct already-started eligible grade Save update and exit not established by unsaved Gradebook checks.",
         "WF-056": "Existing profile mutation guard source is known; exact held write and supported Back or close are not evidenced.",
-        "WF-061": "Calendar busy modal close policy exists in source; actual held mutation/close and no duplicate completion need reconciliation.",
-        "AK-027": "R100 explicit discard proven. R119 definitive expiry failed UI retirement, R125 actual fix retest pending.",
+        "WF-061": "Historical standard Calendar add/remove is not equivalent to held update. R131 exact authorized weekdays PATCH and actual unchanged state while blocked, desktop pilot; no green claimed yet.",
         "AK-064": "Pending native workspace Back proved in the exact task slices only. Relevant hook and authority reset remain unqualified until real expiry and other applicability match."
       }
     }

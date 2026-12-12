@@ -60,6 +60,10 @@ const lanes=Object.freeze({
       requiredPngs:[`qa-artifacts/ui-after/payment-dirty-${adapter}-kept.png`],
     }],{trace:'off'})];
   })),
+  'calendar-busy-desktop':lane('chromium',[{
+    ...run('ui-calendar-preview.spec.ts','UI-T04-05 pending regular calendar update cannot dismiss its real modal',{},'off'),
+    requiredPngs:['qa-artifacts/ui-after/calendar-weekdays-held-desktop.png'],
+  }],{trace:'off'}),
   'guided-scope-chromium':guidedScope('chromium'),
   'guided-scope-webkit':guidedScope('webkit'),
   ...Object.fromEntries([['chromium','android'],['chromium','web'],['webkit','ios']].map(([engine,profile])=>[

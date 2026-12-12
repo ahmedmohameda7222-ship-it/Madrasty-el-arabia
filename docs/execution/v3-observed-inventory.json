@@ -191,9 +191,9 @@
   },
   "exactGaps": [
     {
-      "status": "failed-retest-pending",
+      "status": "known-missing-verification",
       "id": "UI-T04-05",
-      "detail": "R112 native 390 synthetic expiry received actual 401 authority rejection while a signed voice request was held; the old session did not retire in the required UI deadline. Diagnostic retest pending. Proven payment, desktop sibling, explicit discard and Web expiry are separate."
+      "detail": "R125 closed the native held session-expiry defect. Other exact live pending Calendar/Profile/Gradebook consumers and shell applicability remain distinct from proven payment/voice/discard/expiry."
     },
     {
       "status": "known-missing-verification",
