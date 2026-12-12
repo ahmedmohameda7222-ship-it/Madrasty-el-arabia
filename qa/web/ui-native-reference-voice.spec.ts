@@ -19,7 +19,7 @@ async function signInForVoice(page:Page,school:ReturnType<typeof schoolFixtures>
 const explicitUploadDiscard=process.env.QA_NATIVE_V3_UPLOAD_DISCARD==="1";
 const heldUploadExpiry=process.env.QA_NATIVE_V3_UPLOAD_EXPIRY==="1";
 const interruptedUpload=explicitUploadDiscard||heldUploadExpiry;
-test(heldUploadExpiry?"expired session hides active voice upload before release":explicitUploadDiscard?"explicitly discards an active signed voice upload without sending":"controlled microphone PCM preview pauses, resumes, plays and discards",async({browser},info)=>{
+test(heldUploadExpiry?"expired session hides active voice upload before release":explicitUploadDiscard?"explicitly discards an active signed voice upload without sending":"controlled microphone PCM preview pauses, resumes, plays and discards",async({browser,browserName},info)=>{
   test.setTimeout(180000);
   const httpsDelivery=!!process.env.QA_NATIVE_VOICE_BROWSER;
   const historyGuard=process.env.QA_NATIVE_V3_RECORDING_BACK==="1";
@@ -27,7 +27,8 @@ test(heldUploadExpiry?"expired session hides active voice upload before release"
   if(interruptedUpload)expect(httpsDelivery).toBe(true);
   const profile=process.env.QA_NATIVE_VOICE_PROFILE||"";
   expect(["","android-web","desktop-web"]).toContain(profile);
-  const guardThreadOptions=heldUploadGuard&&profile==="desktop-web";
+  const optionCaptureProfile=profile==="desktop-web"?"desktop":profile==="android-web"?"android":browserName==="webkit"?"ios":undefined;
+  const guardThreadOptions=heldUploadGuard&&!!optionCaptureProfile;
   const platform=profile==="android-web"?"android":profile==="desktop-web"?"web":"ios";
   const browserProfile=profile==="android-web"
     ?{viewport:{width:390,height:844},hasTouch:true,isMobile:true,userAgent:"Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36"}
@@ -363,7 +364,7 @@ test(heldUploadExpiry?"expired session hides active voice upload before release"
               const gallery=page.getByRole("dialog",{name:"Geteilte Medien",exact:true});
               await expect(gallery).toBeVisible();
               await expect(page).toHaveURL(url=>url.searchParams.get("thread")===id);
-              await page.screenshot({path:info.outputPath("desktop-media-overlay-upload-held.png")});
+              await page.screenshot({path:info.outputPath(`${optionCaptureProfile}-media-overlay-upload-held.png`)});
               await gallery.getByRole("button",{name:"Schließen",exact:true}).click();
               if(await options.isVisible())await options.getByRole("button",{name:"Schließen",exact:true}).click();
               await expect(composer).toBeVisible();

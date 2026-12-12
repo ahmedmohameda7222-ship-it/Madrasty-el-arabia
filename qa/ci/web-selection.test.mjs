@@ -441,3 +441,17 @@ test('dirty payment rechecks all adapters and independently measures affected re
     assert.equal(lane.specs[0].env.QA_V3_PAYMENT_PROFILE,adapter);
   }
 });
+
+test('actual compact voice-options checks keep exact Android Chromium and iPhone WebKit transport, not another desktop run',async()=>{
+  const {parse}=await import('yaml');
+  const {readFileSync}=await import('node:fs');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs;
+  const step=jobs['trusted-voice'];
+  assert.match(step.if,/V3_WEB_VOICE_OPTIONS_COMPACT_PILOT/);
+  assert.match(jobs.matrix.if,/V3_WEB_VOICE_OPTIONS_COMPACT_PILOT/);
+  assert.match(step.strategy.matrix.include,/V3_WEB_VOICE_OPTIONS_COMPACT_PILOT' && '\[\{"browser":"webkit","profile":""\},\{"browser":"chromium","profile":"android-web"\}\]'/);
+  const journey=readFileSync('qa/web/ui-native-reference-voice.spec.ts','utf8');
+  assert.match(journey,/getByRole\("link",\{name:"Profil",exact:true\}\).click\(\)/);
+  assert.match(journey,/getByRole\("dialog",\{name:"Geteilte Medien",exact:true\}\)/);
+  assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/optionCapture.*media-overlay-upload-held/);
+});
