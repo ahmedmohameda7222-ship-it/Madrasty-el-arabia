@@ -11,6 +11,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import java.text.BreakIterator
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -23,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -94,5 +100,28 @@ internal fun SchoolAvatar(name: String?, size: Dp = 40.dp) {
             if (initial == null) Icon(painterResource(R.drawable.ic_profile), contentDescription = null)
             else Text(isolate(initial), style = if (size >= 80.dp) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium)
         }
+    }
+}
+
+@Composable
+internal fun SchoolSearchField(label: Int, value: String, onChange: (String) -> Unit, onSearch: (() -> Unit)? = null) {
+    OutlinedTextField(
+        value=value, onValueChange=onChange, singleLine=true,
+        modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),
+        label={Text(stringResource(label))},
+        keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
+        keyboardActions=if(onSearch==null)KeyboardActions.Default else KeyboardActions(onSearch={onSearch()}),
+        leadingIcon={Icon(painterResource(R.drawable.ic_comms_search), contentDescription=null)},
+        trailingIcon=if(value.isEmpty())null else ({
+            TextButtonLikeClear(onClick={onChange("")})
+        }),
+    )
+}
+
+@Composable
+private fun TextButtonLikeClear(onClick: () -> Unit) {
+    val label=stringResource(R.string.profile_clear)
+    SchoolIconButton(onClick, modifier=Modifier.semantics { contentDescription=label }) {
+        Text("×", modifier=Modifier.clearAndSetSemantics { })
     }
 }

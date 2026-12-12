@@ -1016,3 +1016,10 @@ html[lang="de"] .route-loading-ar, html[lang="ar"] .route-loading-de { display: 
 .school-shell[data-platform="android"] :is(.auth-form input:not([type=checkbox],[type=radio],[type=hidden]),input.native-field) { min-block-size:56px; }
 input.native-field { padding-inline:14px; }
 .school-shell[data-platform="android"] input.native-field { padding-inline:16px; }
+
+.native-search-field { display:flex; align-items:center; gap:8px; min-inline-size:0; inline-size:100%; min-block-size:48px; padding-inline:12px 4px; background:var(--canvas); border:1px solid var(--control-outline); border-radius:12px; }
+.native-search-field > svg { flex:none; inline-size:20px; block-size:20px; }
+.native-search-field > input[type=search] { flex:1; min-inline-size:0; min-block-size:48px; border:0; background:transparent; color:var(--ink); padding:0; }
+.native-search-field > input::-webkit-search-cancel-button { display:none; }
+.native-search-field:focus-within { outline:2px solid var(--focus); outline-offset:2px; }
+.school-shell[data-platform="android"] .native-search-field > input { min-block-size:56px; }

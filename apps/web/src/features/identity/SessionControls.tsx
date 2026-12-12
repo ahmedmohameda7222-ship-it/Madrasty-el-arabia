@@ -103,7 +103,7 @@ export function SignInForm({ locale, destination, refreshable }: { locale: Local
       <h1>{text.signIn}</h1>
       <form className="auth-form" method="post" onSubmit={submit} aria-busy={!hydrated || pending}>
         <label htmlFor="email">{text.email}</label>
-        <input id="email" name="email" dir="ltr" inputMode="email" type="email" autoComplete="username" required maxLength={254} />
+        <input id="email" name="email" dir="ltr" inputMode="email" type="email" autoCapitalize="none" spellCheck={false} autoComplete="username" required maxLength={254} />
         <label htmlFor="password">{text.password}</label>
         <PasswordField locale={locale} id="password" name="password" autoComplete="current-password" required maxLength={1024} aria-describedby={failure ? "sign-in-error" : undefined}/>
         {failure && <p id="sign-in-error" role="alert">{failure}</p>}

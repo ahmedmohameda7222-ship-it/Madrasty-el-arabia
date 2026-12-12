@@ -1,6 +1,6 @@
 "use client";
 
-import { NativeAvatar } from "@/ui/NativeControls";
+import { NativeAvatar, NativeSearchField } from "@/ui/NativeControls";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { directoryEntrySchema, threadReceipt, type DirectoryEntry, type Locale } from "@madrasty/contracts";
@@ -200,7 +200,7 @@ export function ContactDirectory({ locale, contact }: { locale: Locale; contact?
   return <section className="comms-directory">
     <h1>{text.title}</h1>
     {selected?<button type="button" className="plain-button" onClick={back}>{text.back}</button>:<>
-      <input className="comms-search" type="search" aria-label={text.query} placeholder={text.query} maxLength={120} disabled={!interactive} value={query} onChange={event=>setQuery(event.target.value)}/>
+      <NativeSearchField locale={locale} label={text.query} placeholder={text.query} maxLength={120} disabled={!interactive} value={query} onValueChange={setQuery}/>
       <div className="comms-segments" role="group" aria-label={text.title}>
         {(["mine","all"] as const).map(key=><button key={key} type="button" disabled={!interactive} aria-pressed={mode===key} onClick={()=>setMode(key)}>{text[key]}</button>)}
       </div>

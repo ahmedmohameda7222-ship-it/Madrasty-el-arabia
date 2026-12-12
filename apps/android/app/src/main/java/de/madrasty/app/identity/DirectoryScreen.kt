@@ -1,5 +1,6 @@
 package de.madrasty.app.identity
 
+import de.madrasty.app.ui.SchoolSearchField
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -98,7 +99,7 @@ fun DirectoryScreen(model: IdentityViewModel, openThread: (String) -> Unit, open
         } else {
         TextButton(onClick=close){Text(stringResource(R.string.back))}
         Text(stringResource(R.string.comms_new_message), style = MaterialTheme.typography.headlineMedium)
-        Field(R.string.directory_query, search) { search = it.take(120) }
+        SchoolSearchField(R.string.directory_query, search, { search = it.take(120) })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(view == "mine", onClick = { view = "mine" }, label = { Text(stringResource(R.string.comms_my_contacts)) })
             FilterChip(view == "all", onClick = { view = "all" }, label = { Text(stringResource(R.string.comms_all_people)) })

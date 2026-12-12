@@ -1,6 +1,6 @@
 "use client";
 
-import { NativeAvatar } from "@/ui/NativeControls";
+import { NativeAvatar, NativeSearchField } from "@/ui/NativeControls";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useContext,useEffect,useRef,useState,type ReactNode,type TouchEvent } from "react";
@@ -89,8 +89,9 @@ export function ThreadInbox({locale,thread,compose}:{locale:Locale;thread?:strin
   </>:null;
   const inbox=<section className="auth-card auth-form inbox-panel">
     <div className="comms-inbox-searchbar"><form className="auth-form inbox-search" role="search" onSubmit={(event)=>{event.preventDefault();patch({search});}}>
-      <Icon name="search"/>
-      <input aria-label={text.search} placeholder={locale==="ar"?"ابحث عن محادثة":"Chats suchen"} type="search" disabled={!interactive} value={search} maxLength={120} onChange={(event)=>setSearch(event.target.value)}/>
+      <NativeSearchField locale={locale} label={text.search} placeholder={locale==="ar"?"ابحث عن محادثة":"Chats suchen"}
+        disabled={!interactive} value={search} maxLength={120} onValueChange={setSearch}
+        clear={()=>{setSearch("");patch({search:""});}}/>
     </form></div>
     {actor.persona==="admin"&&<div className="comms-segments" role="group" aria-label={locale==="ar"?"نوع المحادثة":"Unterhaltungstyp"}>
       {(["all","office","direct"] as const).map(key=><button type="button" className="plain-button" key={key} aria-pressed={mode===key} onClick={()=>setMode(key)}>{key==="all"?text.all:key==="office"?(locale==="ar"?"المدرسة":"Schule"):text.direct}</button>)}

@@ -105,7 +105,7 @@ export function EmailAction({ locale, action, token }: {
         </div>
       ) : (token || requesting) ? (
         <form className="auth-form" method="post" onSubmit={submit} aria-busy={pending}>
-          {requesting && <label>{text.email}<input name="email" type="email" autoComplete="email" required /></label>}
+          {requesting && <label>{text.email}<input name="email" type="email" dir="ltr" autoCapitalize="none" spellCheck={false} autoComplete="email" required /></label>}
           {token && action !== "email" && <><div className="account-preference-field"><label htmlFor="recovery-new-password">{text.newPassword}</label><PasswordField locale={locale} id="recovery-new-password" name="password" aria-describedby="recovery-password-hint" autoComplete="new-password" minLength={newPasswordMinimum} maxLength={newPasswordMaximum} disabled={pending} required /></div>
           <p id="recovery-password-hint">{dictionary(locale)["password.requirements"]}</p>
           <div className="account-preference-field"><label htmlFor="recovery-confirm-password">{text.repeat}</label><PasswordField locale={locale} id="recovery-confirm-password" name="confirmPassword" autoComplete="new-password" minLength={newPasswordMinimum} maxLength={newPasswordMaximum} disabled={pending} required /></div></>}
@@ -190,7 +190,7 @@ export function AccountSecurity({ locale, persona, action, backHref }: { locale:
       {!heading&&<h1>{title}</h1>}
       {action!=="password" && <form className="auth-form" method="post" onSubmit={changeEmail}>
         {action!=="email"&&<h2>{text.address}</h2>}
-        <label>{text.newEmail}<input name="email" type="email" dir="ltr" autoComplete="email" required /></label>
+        <label>{text.newEmail}<input name="email" type="email" dir="ltr" autoCapitalize="none" spellCheck={false} autoComplete="email" required /></label>
         <div className="account-preference-field"><label htmlFor="email-current-password">{text.currentPassword}</label><PasswordField locale={locale} id="email-current-password" name="password" autoComplete="current-password" disabled={pending} required maxLength={1024}/></div>
         <p>{text.emailNotice}</p>
         <button className="primary-button" disabled={pending || sent}>{text.send}</button>

@@ -2,6 +2,7 @@
 
 import type { ButtonHTMLAttributes, HTMLAttributes } from "react";
 import { AccountIcon } from "./AccountIcon";
+import { Icon } from "./Icon";
 
 type NativeButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "secondary" | "destructive";
@@ -44,4 +45,18 @@ export function NativeAvatar({ name, locale, size = 40 }: { name?:string | null;
   return <span className="native-avatar" data-size={size} aria-hidden="true">
     {initial?<bdi>{initial}</bdi>:<AccountIcon name="user"/>}
   </span>;
+}
+
+export function NativeSearchField({ locale, label, value, onValueChange, clear, disabled, placeholder, maxLength }: {
+  locale:"ar"|"de"; label:string; value:string; onValueChange:(value:string)=>void; clear?:()=>void;
+  disabled?:boolean; placeholder?:string; maxLength?:number;
+}) {
+  return <div className="native-search-field">
+    <Icon name="search"/>
+    <input type="search" dir="auto" aria-label={label} value={value}
+      placeholder={placeholder} disabled={disabled} maxLength={maxLength}
+      onChange={event=>onValueChange(event.target.value)} />
+    {value&&<NativeIconButton aria-label={locale==="ar"?"مسح البحث":"Suche leeren"} disabled={disabled}
+      onClick={()=>{if(clear)clear();else onValueChange("");}}><Icon name="close"/></NativeIconButton>}
+  </div>;
 }
