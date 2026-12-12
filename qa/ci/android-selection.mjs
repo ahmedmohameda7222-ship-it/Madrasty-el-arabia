@@ -36,6 +36,8 @@ export function androidMatrix(kind){
   if(kind==='dirty-payment')return {include:dirtyPayment};
   const dirtyReview=[{width:390,journey:'nativeFinancePaymentPersistsAndPayerReadsReceipt',variant:'dirty-payment-review'}];
   if(kind==='dirty-payment-review')return {include:dirtyReview};
+  const financeTaskShell=[320,390].map(width=>({width,journey:'nativeFinancePaymentPersistsAndPayerReadsReceipt',variant:'finance-task-shell'}));
+  if(kind==='finance-task-shell')return {include:financeTaskShell};
   const wideVoice=[{width:840,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'wide-voice'}];
   if(kind==='wide-voice')return {include:wideVoice};
   const voiceDiscard=[{width:390,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'voice-discard'}];
@@ -54,7 +56,7 @@ export function androidMatrix(kind){
   if(kind==='system-grade-back')return {include:systemGradeBack};
   const systemProfileBack=[320,390].map(width=>({width,journey:'nativeRoleProfileGuardianGerman',variant:'system-profile-back'}));
   if(kind==='system-profile-back')return {include:systemProfileBack};
-  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...individualGrade,...dirtyPayment,...dirtyReview,...systemGradeBack,...systemProfileBack]};
+  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...individualGrade,...dirtyPayment,...dirtyReview,...systemGradeBack,...systemProfileBack,...financeTaskShell]};
   throw new Error(`Unknown Android V3 matrix: ${JSON.stringify(kind)}`);
 }
 if(import.meta.url===pathToFileURL(process.argv[1]??'').href){

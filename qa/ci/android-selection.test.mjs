@@ -177,7 +177,7 @@ test('full Android preserves all authentic journeys and adds exactly both distin
   const advanced=androidMatrix('advanced-payment').include;
   assert.deepEqual(advanced.map(row=>row.width),[320,390]);
   assert.ok(advanced.every(row=>row.journey==='nativeFinancePaymentPersistsAndPayerReadsReceipt'&&row.variant==='advanced-payment'));
-  assert.deepEqual(androidMatrix('authenticated-full').include,[...androidMatrix('authenticated').include,...advanced,...androidMatrix('wide-voice').include,...androidMatrix('dirty-editors').include,...androidMatrix('voice-discard').include,...androidMatrix('voice-expiry').include,...androidMatrix('individual-grade').include,...androidMatrix('dirty-payment').include,...androidMatrix('dirty-payment-review').include,...androidMatrix('system-grade-back').include,...androidMatrix('system-profile-back').include]);
+  assert.deepEqual(androidMatrix('authenticated-full').include,[...androidMatrix('authenticated').include,...advanced,...androidMatrix('wide-voice').include,...androidMatrix('dirty-editors').include,...androidMatrix('voice-discard').include,...androidMatrix('voice-expiry').include,...androidMatrix('individual-grade').include,...androidMatrix('dirty-payment').include,...androidMatrix('dirty-payment-review').include,...androidMatrix('system-grade-back').include,...androidMatrix('system-profile-back').include,...androidMatrix('finance-task-shell').include]);
   const step=jobs.matrix.steps.find(job=>job.id==='select');
   assert.match(step.run,/full\).*authenticated-full/);
   assert.match(step.run,/advanced-payment\).*matrix advanced-payment.*length==2/);
@@ -316,4 +316,14 @@ test('system Profile Back keeps both original profile suites and runs only the m
   assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/system-profile-back\).*matrix system-profile-back.*length==2/);
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_EDITOR_VARIANT,/matrix\.variant.*system-profile-back/);
   assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/guardian-de-light-profile-system-back-caller/);
+});
+
+test('Finance task shell isolates the first full caller probe and keeps both device widths in Full',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  const rows=androidMatrix('finance-task-shell').include;
+  assert.deepEqual(rows,[320,390].map(width=>({width,journey:'nativeFinancePaymentPersistsAndPayerReadsReceipt',variant:'finance-task-shell'})));
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/finance-task-shell\).*matrix finance-task-shell.*width==390.*length==1/);
+  assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_PAYMENT_VARIANT,/matrix\.variant.*finance-task-shell/);
+  assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/finance-de-light-shell-period-restored/);
 });

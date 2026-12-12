@@ -1170,9 +1170,11 @@ class AuthenticatedJourneyTest {
         val paymentExitCount=mutableStateOf(0)
         val paymentVariant=InstrumentationRegistry.getArguments().getString("paymentVariant")
         val dirtyReview=paymentVariant=="dirty-payment-review"
+        val financeTaskShell=paymentVariant=="finance-task-shell"
         val dirtyPayment=paymentVariant=="dirty-payment"||dirtyReview
         val showInvoice=mutableStateOf(false)
         val guardianNav=SchoolNavigation()
+        val financeNav=SchoolNavigation()
         instrumentation.runOnMainSync{
             val app=context.applicationContext as Application
             model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
@@ -1202,7 +1204,8 @@ class AuthenticatedJourneyTest {
                             val receipt=receiptId.value
                             if(session?.actor?.persona==Persona.Admin ||
                                 session?.actor?.persona==Persona.Guardian){
-                                if(session.actor.persona==Persona.Guardian&&showInvoice.value)SchoolWorkspace(model,session,guardianNav)
+                                if(session.actor.persona==Persona.Admin&&financeTaskShell)SchoolWorkspace(model,session,financeNav)
+                                else if(session.actor.persona==Persona.Guardian&&showInvoice.value)SchoolWorkspace(model,session,guardianNav)
                                 else if(showInvoice.value) InvoiceDetails(model,invoiceId,null,null,{}, {},{receiptId.value=it;showInvoice.value=false},null,{})
                                 else if(receipt!=null) ReceiptDetails(model,receipt,{showInvoice.value=true},{showInvoice.value=true})
                                 else if(session?.actor?.persona==Persona.Admin) RecordPayment(model,invoiceId,{receiptId.value=it},{},{
@@ -1223,6 +1226,70 @@ class AuthenticatedJourneyTest {
             val initial=read(invoicePath)
             assertEquals(original,initial.getLong("balanceMinor"))
             assertEquals(0,initial.getJSONArray("receiptIds").length())
+            if(financeTaskShell){
+                assertNull(InstrumentationRegistry.getArguments().getString("pendingExitGate"))
+                val actor=requireNotNull(model.session).actor
+                val browseTab=hasClickAction() and hasText("Admin",substring=false)
+                val period=initial.getString("period")
+                val number=initial.getString("invoiceNumber")
+                val month=hasSetTextAction() and hasText("Abrechnungsmonat (YYYY-MM)",substring=false)
+                val invoiceRow=hasClickAction() and hasText(number,substring=true)
+                val pay=hasClickAction() and hasText("Zahlung erfassen",substring=false)
+                val input=compose.onNode(hasSetTextAction() and hasText("Erhaltener Betrag",substring=false))
+                fun assertCaller(){
+                    compose.waitUntil(25_000){compose.onAllNodes(pay).fetchSemanticsNodes().size==1}
+                    compose.onNode(browseTab).assertIsDisplayed().assertIsSelected()
+                    compose.runOnIdle{
+                        assertEquals(WorkspacePage.Invoices(id=invoiceId),financeNav.page)
+                        assertEquals(actor,model.session?.actor)
+                    }
+                    assertEquals(original,read(invoicePath).getLong("balanceMinor"))
+                    assertEquals(0,read(invoicePath).getJSONArray("receiptIds").length())
+                }
+                fun openPayment(){
+                    compose.onNode(pay).performScrollTo().assertIsDisplayed().performClick()
+                    waitForText("Erhaltener Betrag")
+                    compose.runOnIdle{assertEquals(WorkspacePage.Payment(invoiceId),financeNav.page)}
+                    compose.onNode(browseTab).assertDoesNotExist()
+                    compose.onAllNodes(hasText("Zurück",substring=false) and hasClickAction()).assertCountEquals(1)
+                    compose.onNode(hasClickAction() and hasText("Finanzübersicht",substring=false)).assertDoesNotExist()
+                }
+                click("Admin")
+                click("Rechnungen")
+                compose.waitUntil(25_000){compose.onAllNodes(month).fetchSemanticsNodes().size==1}
+                compose.onNode(month).performScrollTo().performTextReplacement(period)
+                awaitFocusedImeHidden()
+                compose.waitUntil(25_000){compose.onAllNodes(invoiceRow).fetchSemanticsNodes().size==1}
+                compose.onNode(invoiceRow).performScrollTo().assertIsDisplayed().performClick()
+                assertCaller()
+                openPayment()
+                click("Zurück")
+                assertCaller()
+                openPayment()
+                input.performScrollTo().performClick().performTextReplacement("12,34")
+                awaitFocusedImeHidden()
+                click("Zurück")
+                waitForText("Ungespeicherte Änderungen verwerfen?")
+                captureProfile("finance-de-light-shell-task-discard",fullWindow=true)
+                click("Abbrechen")
+                input.assertTextContains("12,34")
+                compose.onNode(browseTab).assertDoesNotExist()
+                click("Zurück")
+                waitForText("Ungespeicherte Änderungen verwerfen?")
+                click("Änderungen verwerfen")
+                assertCaller()
+                captureProfile("finance-de-light-shell-invoice-restored")
+                click("Zurück")
+                compose.waitUntil(25_000){compose.onAllNodes(month).fetchSemanticsNodes().size==1}
+                // Verify the exact selected Finance caller as well as the
+                // invoice page; an empty input loses the applied period.
+                runCatching{captureProfile("finance-de-light-shell-period-restored")}
+                compose.onNode(month).assertTextContains(period)
+                compose.onNode(invoiceRow).assertExists()
+                assertEquals(0,read(invoicePath).getJSONArray("receiptIds").length())
+                signOut()
+                return
+            }
             waitForText("Erhaltener Betrag")
             val amount=compose.onNode(hasSetTextAction() and hasText("Erhaltener Betrag",substring=false))
             if(dirtyPayment){

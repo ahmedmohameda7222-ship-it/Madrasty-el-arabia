@@ -39,9 +39,10 @@ const run=(file,args,env=process.env)=>new Promise((resolve,reject)=>{
 });
 const paymentVariant=process.env.QA_NATIVE_PAYMENT_VARIANT??"";
 const paymentJourney=direct&&pendingExitKind(process.env.QA_NATIVE_JOURNEY)==="payment";
-assert.ok(paymentVariant===""||(paymentJourney&&["advanced-payment","dirty-payment","dirty-payment-review"].includes(paymentVariant)),"Unexpected isolated native payment variant");
+assert.ok(paymentVariant===""||(paymentJourney&&["advanced-payment","dirty-payment","dirty-payment-review","finance-task-shell"].includes(paymentVariant)),"Unexpected isolated native payment variant");
 const dirtyPayment=paymentVariant==="dirty-payment"||paymentVariant==="dirty-payment-review";
-const guardedOperation=direct&&!dirtyPayment?pendingExitKind(process.env.QA_NATIVE_JOURNEY):undefined;
+const financeTaskShell=paymentVariant==="finance-task-shell";
+const guardedOperation=direct&&!dirtyPayment&&!financeTaskShell?pendingExitKind(process.env.QA_NATIVE_JOURNEY):undefined;
 const voiceVariant=process.env.QA_NATIVE_VOICE_VARIANT??"";
 assert.ok(voiceVariant===""||(direct&&guardedOperation==="voice"&&["wide-voice","voice-discard","voice-expiry"].includes(voiceVariant)),"Unexpected isolated native voice variant");
 const voiceDiscard=voiceVariant==="voice-discard";
@@ -374,7 +375,7 @@ try{
   if(broadcastPumpError)instrumentationFailure=new AggregateError([instrumentationFailure,broadcastPumpError].filter(Boolean),"Native broadcast worker or instrumentation failed");
   // Preserve partial PNG evidence on failure; never count a failed run as passed.
   try {
-    const minimum=dirtyPayment||systemProfileBack?2:individualGrade?1:editorVariant?3:voiceDiscard?2:voiceExpiry?1:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
+    const minimum=financeTaskShell?3:dirtyPayment||systemProfileBack?2:individualGrade?1:editorVariant?3:voiceDiscard?2:voiceExpiry?1:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
     if(minimum>0){
       mkdirSync("qa-artifacts/native-account",{recursive:true});
       command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
@@ -383,6 +384,10 @@ try{
         ["teacher-de-light-gradebook-dirty-dialog","teacher-de-light-gradebook-dirty-kept",systemGradeBack?"teacher-de-light-gradebook-system-back-caller":"teacher-de-light-attendance-dirty-kept"]){
         const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact dirty-editor capture");
+      }
+      if(financeTaskShell)for(const name of ["finance-de-light-shell-task-discard","finance-de-light-shell-invoice-restored","finance-de-light-shell-period-restored"]){
+        const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
+        assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact native Finance shell capture");
       }
       if(dirtyPayment)for(const name of ["finance-de-light-dirty-payment-exit-probe","finance-de-light-dirty-payment-kept"]){
         const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
