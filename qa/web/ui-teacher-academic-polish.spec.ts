@@ -64,14 +64,16 @@ test("Teacher can open a homework roster and save zero without grading the secon
       });
       const opened=page.url();
       const staged="Synthetic feedback while the authorized write waits";
+      // The title rail is only the row's heading, not the action/form owner.
+      const individual=page.locator(".teacher-gradebook ul.group-list > li").filter({hasText:"MA-000001"});
       const back=page.getByRole("button",{name:"Zurück zur Übersicht",exact:true});
-      await pupilRow.getByRole("button",{name:"Einzelbewertung",exact:true}).click();
-      const feedback=pupilRow.getByRole("textbox",{name:"Rückmeldung",exact:true});
+      await individual.getByRole("button",{name:"Einzelbewertung",exact:true}).click({timeout:25_000});
+      const feedback=individual.getByRole("textbox",{name:"Rückmeldung",exact:true});
       await feedback.fill(staged);
       const started=page.waitForRequest(request=>new URL(request.url()).pathname===requestPath&&request.method()==="PATCH");
-      await pupilRow.getByRole("button",{name:"Speichern",exact:true}).click();
+      await individual.getByRole("button",{name:"Speichern",exact:true}).click();
       await started;
-      await expect(pupilRow.getByRole("button",{name:"Abbrechen",exact:true})).toBeDisabled();
+      await expect(individual.getByRole("button",{name:"Abbrechen",exact:true})).toBeDisabled();
       await back.click();
       await expect(page).toHaveURL(opened);
       await page.getByRole("link",{name:"Aufgabe ansehen",exact:true}).click();
@@ -85,7 +87,7 @@ test("Teacher can open a homework roster and save zero without grading the secon
       releaseGrade();
       expect((await completed).ok()).toBe(true);
       await expect(feedback).toHaveCount(0);
-      await expect(pupilRow.getByText(staged,{exact:true})).toBeVisible();
+      await expect(individual.getByText(staged,{exact:true})).toBeVisible();
       const after=await read();
       expect(after.find((row:{studentId:string})=>row.studentId===ids.ahmed)).toMatchObject({feedback:staged,score:null});
       expect(after.find((row:{studentId:string})=>row.studentId===ids.omar)).toEqual(before.find((row:{studentId:string})=>row.studentId===ids.omar));

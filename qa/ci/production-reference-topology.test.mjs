@@ -108,3 +108,12 @@ test('paired runs avoid reusing generated owner-readable cloud fixture bindings'
   assert.match(driver,/rm -- "\$bindings"\s+stop_fixture/);
   assert.doesNotMatch(driver,/chmod.+bindings/);
 });
+
+test('the verified iPhone held Profile Save runs once over compiled TLS in Full',()=>{
+  const workflow=parse(read('.github/workflows/ci-v3-final.yml','utf8'));
+  const web=parse(read('.github/workflows/ci-v3-web.yml','utf8'));
+  assert.match(workflow.jobs['reference-production'].strategy.matrix.include,/"browser":"webkit","phase":"profile-busy"/);
+  const selector=web.jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(selector.run,/full.*\.lane!="profile-busy-ios"/);
+  assert.match(selector.run,/busy-compact-editors.*calendar\|profile/);
+});
