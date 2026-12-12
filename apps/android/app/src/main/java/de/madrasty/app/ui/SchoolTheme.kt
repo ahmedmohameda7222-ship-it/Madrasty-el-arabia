@@ -12,25 +12,37 @@ import androidx.compose.ui.unit.sp
 
 private val light = lightColorScheme(
     primary = Color(0xFF076E61), onPrimary = Color.White,
+    secondary = Color(0xFF076E61), onSecondary = Color.White,
+    tertiary = Color(0xFF1458A0), onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFE6F0FC), onTertiaryContainer = Color(0xFF1458A0),
     primaryContainer = Color(0xFFDEEEE9), onPrimaryContainer = Color(0xFF076E61),
     secondaryContainer = Color(0xFFDEEEE9), onSecondaryContainer = Color(0xFF076E61),
     background = Color(0xFFF7F8FA), onBackground = Color(0xFF151619),
     surface = Color.White, onSurface = Color(0xFF151619),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color.White,
+    surfaceContainer = Color(0xFFE8EEEB), surfaceContainerHigh = Color(0xFFEDF2EF), surfaceContainerHighest = Color(0xFFEDF2EF),
+    inverseSurface = Color(0xFF1C1C1C), inverseOnSurface = Color(0xFFF4F4F7), inversePrimary = Color(0xFF8BDEC0),
     surfaceVariant = Color(0xFFEDF2EF), onSurfaceVariant = Color(0xFF505C57),
     outline = Color(0xFF79827F), outlineVariant = Color(0xFFC9D3CD),
-    error = Color(0xFFA4262C),
+    error = Color(0xFFA4262C), onError = Color.White,
     errorContainer = Color(0xFFFDE8E7), onErrorContainer = Color(0xFFA4262C),
 )
 
 private val dark = darkColorScheme(
     primary = Color(0xFF8BDEC0), onPrimary = Color(0xFF07382E),
+    secondary = Color(0xFF8BDEC0), onSecondary = Color(0xFF07382E),
+    tertiary = Color(0xFFB5D6FF), onTertiary = Color(0xFF17334F),
+    tertiaryContainer = Color(0xFF17334F), onTertiaryContainer = Color(0xFFB5D6FF),
     primaryContainer = Color(0xFF243B32), onPrimaryContainer = Color(0xFF8BDEC0),
     secondaryContainer = Color(0xFF243B32), onSecondaryContainer = Color(0xFF8BDEC0),
     background = Color(0xFF121212), onBackground = Color(0xFFF4F4F7),
     surface = Color(0xFF1C1C1C), onSurface = Color(0xFFF4F4F7),
+    surfaceContainerLowest = Color(0xFF121212), surfaceContainerLow = Color(0xFF1C1C1C),
+    surfaceContainer = Color(0xFF26312C), surfaceContainerHigh = Color(0xFF282828), surfaceContainerHighest = Color(0xFF282828),
+    inverseSurface = Color.White, inverseOnSurface = Color(0xFF151619), inversePrimary = Color(0xFF076E61),
     surfaceVariant = Color(0xFF282828), onSurfaceVariant = Color(0xFFB8C6BF),
     outline = Color(0xFF84848C), outlineVariant = Color(0xFF3B3B3B),
-    error = Color(0xFFFFB4AB),
+    error = Color(0xFFFFB4AB), onError = Color(0xFF481E22),
     errorContainer = Color(0xFF481E22), onErrorContainer = Color(0xFFFFB4AB),
 )
 

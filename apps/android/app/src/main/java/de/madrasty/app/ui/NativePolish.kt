@@ -19,6 +19,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -84,15 +85,29 @@ internal fun PolishRow(
         else Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
     // Keep text, selection and click semantics on the same ListItem node.
     // Nesting a selectable Surface around ListItem creates two merging boundaries.
-    val selectedContent = if (selected == true) MaterialTheme.colorScheme.onSecondaryContainer else Color.Unspecified
+    val scheme = MaterialTheme.colorScheme
+    val selectedContent = if (selected == true) scheme.onSecondaryContainer else scheme.onSurface
+    val secondaryContent = if (selected == true) scheme.onSecondaryContainer else scheme.onSurfaceVariant
     ListItem(
-        headlineContent = { Text(title, color = selectedContent) },
+        headlineContent = { Text(title) },
         modifier = interaction.heightIn(min = 56.dp),
-        supportingContent = subtitle?.let { { Text(it, color = selectedContent) } },
+        supportingContent = subtitle?.let { { Text(it) } },
         leadingContent = leading,
-        trailingContent = trailing,
-        colors = ListItemDefaults.colors(containerColor =
-            if (selected == true) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent),
+        trailingContent = if (selected == null) trailing else {
+            {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    trailing?.invoke()
+                    RadioButton(selected = selected, onClick = null)
+                }
+            }
+        },
+        colors = ListItemDefaults.colors(
+            containerColor = if (selected == true) scheme.secondaryContainer else Color.Transparent,
+            headlineColor = selectedContent,
+            supportingColor = secondaryContent,
+            leadingIconColor = secondaryContent,
+            trailingIconColor = secondaryContent,
+        ),
     )
 }
 

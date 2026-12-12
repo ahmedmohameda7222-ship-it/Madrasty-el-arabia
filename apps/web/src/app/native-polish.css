@@ -267,7 +267,6 @@
     --muted: #62636c;
     --rule: #d8d8df;
     --primary: #076e61;
-    --reference-selected: #deeee9;
     --reference-glass: rgba(255,255,255,.86);
   }
   :root:is([data-theme="dark"], :not([data-theme]):has(.school-shell[data-theme="dark"])) .school-shell[data-platform="ios"] {
@@ -278,7 +277,6 @@
     --muted: #a1a1aa;
     --rule: #38383a;
     --primary: #8bdec0;
-    --reference-selected: #243b32;
     --reference-glass: rgba(28,28,30,.88);
   }
   @media (prefers-color-scheme: dark) {
@@ -290,7 +288,6 @@
       --muted: #a1a1aa;
       --rule: #38383a;
       --primary: #8bdec0;
-      --reference-selected: #243b32;
       --reference-glass: rgba(28,28,30,.88);
     }
   }
@@ -354,7 +351,7 @@
     }
 
     .school-nav > a[aria-current] {
-      background: var(--reference-selected,color-mix(in srgb, var(--primary) 12%, var(--card)));
+      background: var(--selected-container);
     }
 
     .school-nav > a {
@@ -624,7 +621,7 @@
    in-flow and keep the real accessible select as the full-row touch target. */
 .attendance-period-row>.attendance-select-value{flex:1 1 0;min-inline-size:0;white-space:normal;overflow-wrap:anywhere;text-align:end;color:var(--muted)}
 .school-shell[data-persona="guardian"] .school-content .attendance-period-row select:not([multiple]){position:absolute;inset:0;inline-size:100%;block-size:100%;min-block-size:44px;max-inline-size:none;margin:0;padding:0;border:0;opacity:0;cursor:pointer;z-index:1}
-.attendance-period-row:focus-within{outline:2px solid var(--primary);outline-offset:2px}
+.attendance-period-row:focus-within{outline:2px solid var(--focus);outline-offset:2px}
 .school-shell .attendance-period-row select{min-width:0;max-width:60%;width:auto;min-height:44px;margin:0;padding:4px 0;border:0;background:transparent;color:var(--muted);font:inherit;text-align:end;appearance:none}
 .attendance-period-row>svg{width:20px;height:20px;flex:none;color:var(--primary)}
 .attendance-period-row>svg:last-child{width:14px;height:14px;color:var(--muted);pointer-events:none}
@@ -679,7 +676,7 @@
 .chat-voice-track{position:relative;flex:1;min-inline-size:0;display:grid;align-items:center;min-block-size:44px}
 .chat-voice-track>.chat-voice-wave{height:33px;grid-area:1/1;pointer-events:none}
 .chat-voice-track>input{grid-area:1/1;inline-size:100%;margin:0;min-block-size:44px;opacity:.01;cursor:pointer}
-.chat-voice-track:focus-within{outline:2px solid var(--primary);outline-offset:2px;border-radius:6px}
+.chat-voice-track:focus-within{outline:2px solid var(--focus);outline-offset:2px;border-radius:6px}
 .chat-voice-time{flex:none;font-variant-numeric:tabular-nums}
 .chat-voice-preview audio[hidden]{display:none}
 

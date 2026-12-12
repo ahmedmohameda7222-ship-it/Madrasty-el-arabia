@@ -25,10 +25,12 @@
   border: 1px solid var(--control-outline); border-radius: 10px; min-height: 42px; display: inline-flex;
   align-items: center; justify-content: center; gap: 8px; padding: 8px 13px; font-weight: 700; text-decoration: none; }
 .primary,.saveButton { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
-.primary:not(:disabled):hover,.saveButton:not(:disabled):hover,
 .primary:not(:disabled):active,.saveButton:not(:disabled):active { background: var(--primary-pressed); color: var(--on-primary-pressed); }
-.secondary:hover,.smallButton:hover,.arrowButton:hover,.yearChoice:hover { background: var(--inset); }
-.root button:disabled { background: var(--disabled-container); color: var(--on-disabled); border-color: transparent; opacity: 1; cursor: not-allowed; }
+@media (hover: hover) and (pointer: fine) {
+  .primary:not(:disabled):hover,.saveButton:not(:disabled):hover { background: var(--primary-pressed); color: var(--on-primary-pressed); }
+  .secondary:not(:disabled):hover,.smallButton:not(:disabled):hover,.arrowButton:not(:disabled):hover,.yearChoice:not(:disabled):hover { background: var(--selected-container); color: var(--on-selected-container); }
+}
+.root button:disabled,.field:disabled { background: var(--disabled-container); color: var(--on-disabled); border-color: transparent; opacity: 1; cursor: not-allowed; }
 .summary { display: grid; grid-template-columns: minmax(290px,2.25fr) repeat(3,minmax(115px,1fr)); gap: 12px; margin: 0 0 16px; }
 .yearCard,.statCard,.card,.calendarCard,.dayPanel,.upcomingPanel { border: 1px solid var(--rule); background: var(--card);
   border-radius: 16px; box-shadow: var(--c-shadow); }
@@ -66,7 +68,7 @@
 .weekHead span { text-align: center; color: var(--muted); font-size: .73rem; font-weight: 700; padding: 9px 0; }
 .emptyDay { display: block; min-height: 86px; }
 .day { display: flex; flex-direction: column; justify-content: space-between; align-items: stretch;
-  border: 1px solid var(--rule); border-radius: 10px; text-align: start; background: var(--card);
+  border: 1px solid var(--control-outline); border-radius: 10px; text-align: start; background: var(--card);
   color: var(--ink); min-width: 0; min-height: 86px; padding: 9px; position: relative; }
 .day:disabled { cursor: default; }
 .day:not(:disabled):hover { border-color: var(--primary); background: var(--inset); }
