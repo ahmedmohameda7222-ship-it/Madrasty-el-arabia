@@ -61,9 +61,9 @@ function useAction(locale: Locale) {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
-  return { pending, message, failed, run: async (action: () => Promise<void>) => {
+  return { pending, message, failed, run: async (action: () => Promise<void>, { announceSuccess = true } = {}) => {
     setPending(true); setMessage(""); setFailed(false);
-    try { await action(); setMessage(dictionary(locale).saved); }
+    try { await action(); if(announceSuccess)setMessage(dictionary(locale).saved); }
     catch (error) { setMessage(requestProblem(locale, error)); setFailed(true); }
     finally { setPending(false); }
   } };
@@ -405,7 +405,7 @@ function Rollover({ locale, source, years, classes, confirmable, exitState, onCo
   function chooseTarget(id: string) {
     setTarget(id); setMapping({}); setExceptions([]); setPreview(undefined); setDirty(true);
     if (!id) { setTargetClasses([]); return; }
-    void action.run(async () => setTargetClasses((await requestApi(`/school/classes?yearId=${id}&limit=100`, classesSchema)).data));
+    void action.run(async () => setTargetClasses((await requestApi(`/school/classes?yearId=${id}&limit=100`, classesSchema)).data),{announceSuccess:false});
   }
   function modifyException(studentId: string, choice: "repeat" | "withdraw" | "skip" | "target" | "default", targetClass?: string) {
     const filtered = exceptions.filter((row) => row.studentId !== studentId);

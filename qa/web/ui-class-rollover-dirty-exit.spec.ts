@@ -106,6 +106,8 @@ test("UI-T04-04 class rollover mapping guards the local School Year Rollover tog
     await mapping.selectOption(to.id);
     await expect(mapping).toHaveValue(to.id);
     await expect(preview).toBeEnabled();
+    // Selecting a target loads authorized choices; no preview or save ran.
+    await expect(panel.getByText("Gespeichert",{exact:true})).toHaveCount(0);
     mkdirSync("qa-artifacts/ui-after",{recursive:true});
     const capture=(state:string)=>panel.screenshot({
       path:"qa-artifacts/ui-after/class-rollover-dirty-"+adapter+"-"+state+".png",
@@ -121,6 +123,7 @@ test("UI-T04-04 class rollover mapping guards the local School Year Rollover tog
       await expect(toggle).toBeFocused();
       await expect(targetChoice).toHaveValue(target.id);
       await expect(mapping).toHaveValue(to.id);
+      await expect(panel.getByText("Gespeichert",{exact:true})).toHaveCount(0);
       await capture("kept");
       await toggle.press("Enter");
       await dialog.getByRole("button",{name:"Änderungen verwerfen",exact:true}).click();
