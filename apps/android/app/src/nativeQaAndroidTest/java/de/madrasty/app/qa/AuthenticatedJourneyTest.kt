@@ -352,6 +352,93 @@ class AuthenticatedJourneyTest {
         }
     }
 
+    @Test fun nativeAdminStaffCreationCancelPreservesStaff(){
+        val nav=SchoolNavigation()
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        fun staff(query:String):Map<String,String>{
+            val suffix=android.net.Uri.encode(query)
+            val rows=runBlocking(Dispatchers.Main.immediate){array(model.schoolRequest("/school/staff?limit=100&query=$suffix"))}
+            return (0 until rows.length()).map(rows::getJSONObject).associate{it.getString("id") to it.toString()}
+        }
+        val suffix=java.util.UUID.randomUUID().toString().replace("-","").take(12)
+        val draft="QA Native Cancel $suffix"
+        fun fill(label:String,value:String){
+            val field=hasSetTextAction() and hasText(label,substring=false)
+            compose.waitUntil(20_000){compose.onAllNodes(field).fetchSemanticsNodes().size==1}
+            compose.onNode(field).performScrollTo().performTextReplacement(value)
+            androidx.test.espresso.Espresso.closeSoftKeyboard()
+        }
+        try{
+            compose.setContent {
+                InterfaceLanguageProvider("de",{}) {
+                    SchoolTheme(darkMode=false) {
+                        Surface {
+                            model.session?.takeIf{it.actor.persona==Persona.Admin}?.let{SchoolWorkspace(model,it,nav)}
+                        }
+                    }
+                }
+            }
+            instrumentation.runOnMainSync{model.signIn(email("admin"),password)}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure)
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Admin,actor.persona)
+            val baseline=staff("")
+            assertTrue(baseline.isNotEmpty())
+            assertTrue(staff(draft).isEmpty())
+
+            val admin=hasClickAction() and hasText("Admin",substring=false) and isEnabled() and !hasTestTag("workspace-role-switch")
+            compose.waitUntil(25_000){compose.onAllNodes(admin).fetchSemanticsNodes().size==1}
+            compose.onNode(admin).assertIsDisplayed().performTouchInput{click()}
+            val link=hasClickAction() and hasText("Lehrkräfte und Verwaltung",substring=false)
+            compose.waitUntil(25_000){compose.onAllNodes(link).fetchSemanticsNodes().size==1}
+            compose.onNode(link).performScrollTo().assertIsDisplayed().performTouchInput{click()}
+            compose.waitUntil(25_000){nav.page==WorkspacePage.Assignments()}
+            val staffTab=compose.onNodeWithText("Mitarbeitende",substring=false)
+            val add=hasClickAction() and hasText("Lehrkraft hinzufügen",substring=false)
+            compose.waitUntil(25_000){compose.onAllNodes(add).fetchSemanticsNodes().size==1}
+            staffTab.assertIsSelected()
+            compose.onNode(add).performScrollTo().assertIsDisplayed().performTouchInput{click()}
+            fill("Dienstlicher Name",draft)
+            fill("Dienstliche E-Mail","qa-native-cancel-$suffix@madrasty.invalid")
+            fill("Passwort",password)
+            fill("Neues Passwort bestätigen",password)
+
+            val primary=compose.onNodeWithTag("staff-create-submit")
+            val cancel=compose.onNode(hasClickAction() and hasText("Abbrechen",substring=false))
+            cancel.performScrollTo().assertIsDisplayed().assertIsEnabled()
+            primary.assertIsDisplayed().assertIsEnabled()
+            val primaryBounds=primary.fetchSemanticsNode().boundsInRoot
+            val cancelBounds=cancel.fetchSemanticsNode().boundsInRoot
+            val density=context.resources.displayMetrics.density
+            val gap=(cancelBounds.top-primaryBounds.bottom)/density
+            val height=cancelBounds.height/density
+            // Crop to the secondary control so no fixture form fields or passwords appear.
+            captureProfile("admin-de-staff-create-cancel-secondary",region=cancel)
+            cancel.performTouchInput{click()}
+            compose.waitUntil(25_000){compose.onAllNodesWithTag("staff-create-submit").fetchSemanticsNodes().isEmpty()}
+            staffTab.performScrollTo().assertIsDisplayed().assertIsSelected()
+            compose.onNode(add).performScrollTo().assertIsDisplayed().assertIsEnabled()
+            compose.runOnIdle{assertEquals(actor,model.session?.actor);assertEquals(WorkspacePage.Assignments(),nav.page)}
+            assertEquals(baseline,staff(""))
+            assertTrue("Cancel must not provision the exact staged employee",staff(draft).isEmpty())
+            captureProfile("admin-de-staff-create-cancel-returned",region=compose.onNode(add))
+            assertTrue("Staff creation Cancel hit height is ${height}dp; expected at least 48dp",height>=48f)
+            assertTrue("Staff creation hit-region gap is ${gap}dp; expected at least 12dp",gap>=12f)
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(45_000){!model.pending}
+            }
+            store.clear()
+        }
+    }
+
     @Test fun nativeRoleProfileLoginMatrix()=runRoleProfileVisualMatrix(null,null)
     @Test fun nativeRoleProfileGuardianGerman()=runRoleProfileVisualMatrix("guardian-de","de")
     @Test fun nativeRoleProfileGuardianArabic()=runRoleProfileVisualMatrix("guardian-de","ar")

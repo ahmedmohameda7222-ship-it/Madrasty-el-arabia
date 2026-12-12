@@ -34,6 +34,12 @@ const advancedPayment=(engine)=>lane(engine,[{
   requiredPngs:['pending','confirmed'].map(state=>`qa-artifacts/ui-after/payment-back-advanced-${engine}-${state}.png`),
 }]);
 const lanes=Object.freeze({
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'staff-cancel-geometry-'+adapter,lane(engine,[{
+      ...run('ui-staff-cancel-geometry.spec.ts',undefined,{QA_V3_STAFF_CANCEL_ADAPTER:adapter},'off'),
+      requiredPngs:[`qa-artifacts/ui-after/staff-cancel-${adapter}.png`],
+    }],{trace:'off'}),
+  ])),
   'advanced-payment-chromium':advancedPayment('chromium'),
   'advanced-payment-webkit':advancedPayment('webkit'),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([profile,engine])=>[

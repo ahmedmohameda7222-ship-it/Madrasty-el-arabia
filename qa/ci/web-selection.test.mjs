@@ -822,3 +822,17 @@ test('trusted focus claim hard-requires headed browser focus and does not replay
   const runner=readFileSync('qa/ci/run-web-lane.mjs','utf8');
   assert.match(runner,/spec\.headed===true\?'xvfb-run':'pnpm'/);
 });
+
+
+test('Staff creation Cancel isolates all three Web adapters and the synthetic credential-free evidence',async()=>{
+  const {parse}=await import('yaml');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8'));
+  const step=workflow.jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(step.env.MODE,/V3_STAFF_CANCEL_GEOMETRY_PILOT/);
+  assert.match(step.run,/staff-cancel-geometry\).*length==3/);
+  for(const [adapter,engine] of [['ios','webkit'],['android','chromium'],['web','chromium']]){
+    const lane=getWebLane('staff-cancel-geometry-'+adapter);
+    assert.equal(lane.engine,engine);
+    assert.deepEqual(lane.specs.map(spec=>[spec.file,spec.trace,spec.expected]),[['ui-staff-cancel-geometry.spec.ts','off',1]]);
+  }
+});

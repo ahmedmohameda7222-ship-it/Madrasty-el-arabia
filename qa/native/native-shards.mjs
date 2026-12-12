@@ -26,6 +26,7 @@ export const optionalNativeJourneys=Object.freeze({
   bankDirty:"nativeAdminBankBeneficiaryDraftGuardsBackToFeeSettings",
   directorySearch:"nativeGuardianDirectorySearchClearRetainsFocus",
   staffSearch:"nativeAdminStaffSearchClearResetsCommittedQuery",
+  staffCreationCancel:"nativeAdminStaffCreationCancelPreservesStaff",
   canonicalExam:"nativeGuardianCanonicalExamLinkReturnsToRealCaller",
 });
 const acceptedNativeJourney=name=>nativeJourneys.includes(name)||Object.values(optionalNativeJourneys).includes(name);
@@ -34,6 +35,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.bankDirty]: 3,
   [optionalNativeJourneys.directorySearch]: 2,
   [optionalNativeJourneys.staffSearch]: 2,
+  [optionalNativeJourneys.staffCreationCancel]: 2,
   [optionalNativeJourneys.canonicalExam]: 2,
   "nativeRoleProfileGuardianGerman": 16,
   "nativeRoleProfileGuardianArabic": 16,

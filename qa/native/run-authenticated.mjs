@@ -138,6 +138,11 @@ let confirmNativeDiscard,expireNativeSession,expiryConfirmed=false;
 const observeExpiryStatus=voiceExpiry?nativeExpiryDiagnostic(label=>{
   if(expiryConfirmed)console.log("Synthetic Android expiry stage "+label);
 }):undefined;
+const staffCreationCancel=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.staffCreationCancel;
+let staffProvisionRequests=0;
+const observeStaffProvision=staffCreationCancel?({method,url})=>{
+  if(method==="POST"&&url==="/api/v1/staff/provision")staffProvisionRequests++;
+}:undefined;
 const profileStatuses=[];
 const publicationStatuses=[];
 const observeAppStatus=(profilePending||publicationPending)?({method,url,status})=>{
@@ -276,7 +281,7 @@ try{
   await listen(authProxy,55425);
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
-  webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,beforeForward:guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward,observeStatus:observeAppStatus,beforeDelivery:scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery});
+  webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,beforeForward:guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision,observeStatus:observeAppStatus,beforeDelivery:scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery});
   await listen(webProxy,4301);
   let ready=false;
   for(let attempt=0;attempt<30&&!ready;attempt++){
@@ -428,6 +433,10 @@ try{
     try{
       xml=verifyNativeInstrumentation(raw,selected[0]);
       pendingGate?.verifyCompleted();
+      if(staffCreationCancel){
+        assert.equal(staffProvisionRequests,0,"Staff creation Cancel dispatched provisioning");
+        console.log("Verified the exact isolated Staff creation Cancel dispatched no provisioning request.");
+      }
       if(profilePending)assert.deepEqual(profileStatuses,[200],"Expected exactly one successful native Profile PATCH after release");
       if(publicationPending)assert.deepEqual(publicationStatuses,[201],"Expected exactly one successful native calendar draft POST after release");
       scopeReadGate?.verifyCompleted();
@@ -449,6 +458,14 @@ try{
     catch(error){
       const sites=[...new Set([...raw.matchAll(/AuthenticatedJourneyTest\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
       if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
+      if(staffCreationCancel){
+        mkdirSync("qa-artifacts/native-account",{recursive:true});
+        // Only these credential-free cropped controls may be exported on red.
+        for(const stem of ["secondary","returned"]){
+          const name="admin-de-staff-create-cancel-"+stem+".png";
+          try{command("adb",["pull","/sdcard/Download/madrasty-account-qa/"+name,"qa-artifacts/native-account/"+name]);}catch{/* preserve original test failure */}
+        }
+      }
       throw error;
     }
     mkdirSync(reports,{recursive:true});
