@@ -1513,13 +1513,28 @@ class AuthenticatedJourneyTest {
             waitForText("Bearbeiten")
             assertEquals("+491700000043",runBlocking{JSONObject(model.schoolRequest("/account/profile")).getJSONObject("data").getJSONObject("guardian").getString("phone")})
             compose.onNodeWithText("Bearbeiten",substring=false).performScrollTo().performClick()
-            phone.performScrollTo().performTextReplacement(original)
+            phone.performScrollTo().assertIsDisplayed()
+            assertTrue("Reopened Profile editor must contain the confirmed update",
+                phone.fetchSemanticsNode().config[SemanticsProperties.EditableText].text=="+491700000043")
+            phone.performTextReplacement(original)
+            assertTrue("Original phone must be staged before restoring Profile",
+                phone.fetchSemanticsNode().config[SemanticsProperties.EditableText].text==original)
             awaitFocusedImeHidden()
-            compose.onNodeWithText("Speichern",substring=false).let{save->
-                if(!save.isDisplayed())save.performScrollTo()
-                save.assertIsDisplayed().assertIsEnabled().performClick()
-            }
+            val restoreAction=hasClickAction() and hasText("Speichern",substring=false)
+            compose.onAllNodes(restoreAction).assertCountEquals(1)
+            val restore=compose.onNode(restoreAction)
+            if(!restore.isDisplayed())restore.performScrollTo()
+            restore.assertIsDisplayed()
+            restore.assertIsEnabled()
+            val actionBounds=restore.fetchSemanticsNode().boundsInRoot
+            val rootBounds=compose.onRoot().fetchSemanticsNode().boundsInRoot
+            assertTrue("Restoring Profile needs a real on-screen touch target",
+                actionBounds.width>0f&&actionBounds.height>0f&&rootBounds.contains(actionBounds.center))
+            restore.performTouchInput{click()}
             waitForText("Bearbeiten")
+            val restored=runBlocking{JSONObject(model.schoolRequest("/account/profile")).getJSONObject("data").getJSONObject("guardian")}
+            assertTrue("Authoritative Profile must contain the restored original phone",
+                (if(restored.isNull("phone"))"" else restored.getString("phone"))==original)
             compose.onNodeWithText("Passwort ändern",substring=false).performScrollTo().performClick()
             waitForText("Aktuelles Passwort")
             captureProfile("guardian-de-light-password")
@@ -2131,9 +2146,14 @@ class AuthenticatedJourneyTest {
                 }
                 waitForText("Bewertungsliste")
                 if(systemGradeBack){
-                    // Negative control: the same actual system key must reach
-                    // this Activity and pop exactly one clean roster first.
-                    androidx.test.espresso.Espresso.pressBack()
+                    // The title can precede the real roster. Establish the
+                    // exact loaded grade row and actual focused, IME-hidden
+                    // Activity before sending one system key (no nav shortcut).
+                    compose.waitUntil(25_000){compose.onAllNodes(scoreMatcher).fetchSemanticsNodes().size==1}
+                    compose.onNode(scoreMatcher).performScrollTo().assertIsDisplayed()
+                    awaitFocusedImeHidden()
+                    assertFalse(focusedImeVisible())
+                    instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
                     waitForText("Hausaufgaben korrigieren")
                     val callerRow=hasClickAction() and hasText(title,substring=true)
                     compose.waitUntil(20_000){compose.onAllNodes(callerRow).fetchSemanticsNodes().size==1}
@@ -2841,7 +2861,8 @@ class AuthenticatedJourneyTest {
                 phase="wait for focused window and IME"
                 awaitFocusedImeHidden()
                 phase="system Back draft guard"
-                androidx.test.espresso.Espresso.pressBack()
+                assertFalse(focusedImeVisible())
+                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
                 waitForText("Ungespeicherte Änderungen verwerfen?")
                 click("Änderungen verwerfen",dialog=true)
                 waitForText("Neue Veranstaltung")

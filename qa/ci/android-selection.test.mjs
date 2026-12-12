@@ -673,3 +673,12 @@ test('actual Calendar Publish retry shares the case group while permitting one w
   assert.match(step.run,/--argjson width "\$width".*\.width==\$width/);
   assert.match(workflow.jobs['authenticated-emulator'].env.QA_NATIVE_EDITOR_VARIANT,/matrix\.variant == 'publication-retry'/);
 });
+
+test('latest three authenticated failures can rerun without starting any successful sibling',()=>{
+  const keys=['auth-red-profile-320','auth-red-grade-390','auth-red-calendar-390'];
+  const retried=keys.map(key=>androidMatrix(key).include);
+  assert.deepEqual(retried.map(rows=>rows.length),[1,1,1]);
+  assert.deepEqual(androidMatrix('auth-red-retest').include,retried.flat());
+  const full=androidMatrix('authenticated-full').include;
+  for(const entry of retried.flat())assert.equal(full.filter(row=>JSON.stringify(row)===JSON.stringify(entry)).length,1);
+});

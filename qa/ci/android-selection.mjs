@@ -97,6 +97,13 @@ export function androidMatrix(kind){
   if(kind==='individual-grade')return {include:individualGrade};
   const systemGradeBack=[320,390].map(width=>({width,journey:'nativeAttendanceExcuseAndApprovalPersistAcrossRoles',variant:'system-grade-back'}));
   if(kind==='system-grade-back')return {include:systemGradeBack};
+  const authRed=Object.freeze({
+    'auth-red-profile-320':{width:320,journey:'germanLoginChildReportBackAndLogoutUseRealApis'},
+    'auth-red-grade-390':systemGradeBack.find(row=>row.width===390),
+    'auth-red-calendar-390':{width:390,journey:'nativeCalendarDraftExitAndPublicationPersistAcrossRoles'},
+  });
+  if(kind==='auth-red-retest')return {include:Object.values(authRed)};
+  if(Object.hasOwn(authRed,kind))return {include:[authRed[kind]]};
   const systemProfileBack=[320,390].map(width=>({width,journey:'nativeRoleProfileGuardianGerman',variant:'system-profile-back'}));
   if(kind==='system-profile-back')return {include:systemProfileBack};
   const profilePending=systemProfileBack.map(row=>({...row,variant:'profile-pending'}));
