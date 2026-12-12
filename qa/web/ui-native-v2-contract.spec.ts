@@ -132,6 +132,139 @@ test("B00 G4 G6 browser characterization",async({browser,browserName},info)=>{
   }
 });
 
+
+test("B00 G4 web font fallback comparison",async({browser,browserName},info)=>{
+  test.setTimeout(240_000);
+  const school=schoolFixtures();
+  const directory="qa-artifacts/native-ui-v3/compatibility/"+info.project.name+"/font-fallback";
+  mkdirSync(directory,{recursive:true});
+  const evidence:unknown[]=[];
+  const profiles=browserName==="webkit"?[{id:"WI",adapter:"ios",width:390,height:844,mobile:true,ua:"Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1"}]:[
+    {id:"WA",adapter:"android",width:390,height:844,mobile:true,ua:"Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"},
+    {id:"WD",adapter:"web",width:1280,height:900,mobile:false,ua:undefined}
+  ];
+  try{
+    expect(["chromium","webkit"]).toContain(browserName);
+    await school.seed();
+    await setUpCalendar(school,await school.bearer("admin","admin"));
+    for(const locale of ["de","ar"] as const){
+      const token=await school.bearer(locale==="de"?"guardian-de":"guardian-ar","guardian");
+      const samples=locale==="ar"?["التَّقْيِيمَاتُ الدَّوْرِيَّةُ","مُحَمَّدٌ عَبْدُ الرَّحْمَنِ – QA MA-000001"]:["Regelmäßige Beurteilungen","Johanna Marie Sophie von Hohenlohe-Langenburg – MA-000001"];
+      for(const profile of profiles){
+        const context=await browser.newContext({baseURL:localOrigin,viewport:{width:profile.width,height:profile.height},deviceScaleFactor:1,hasTouch:profile.mobile,isMobile:profile.mobile,userAgent:profile.ua,locale:locale==="ar"?"ar-EG":"de-DE",colorScheme:locale==="ar"?"dark":"light",reducedMotion:"reduce"});
+        try{
+          await context.route(url=>url.origin!==localOrigin,route=>route.abort());
+          await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+          const page=await context.newPage();
+          await page.goto("/"+locale+"/school/home");
+          await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",profile.adapter,{timeout:30000});
+          const openChild=page.getByRole("link",{name:locale==="ar"?"افتح بيانات الطفل":"Kind öffnen",exact:true});
+          await expect(openChild).toBeVisible({timeout:30000});
+          await openChild.click();
+          await expect(page.locator(".guardian-child-identity h2")).toBeVisible({timeout:30000});
+          await expect(page.locator(".guardian-child-panel a")).toHaveCount(13,{timeout:30000});
+          await expect(page.locator("html")).toHaveAttribute("dir",locale==="ar"?"rtl":"ltr");
+          const base=parseFloat((await measure(page)).rootFontSize);
+          expect(base).toBeGreaterThan(0);
+          for(const scale of [100,200]){
+            await page.evaluate(size=>{document.documentElement.style.fontSize=size+"px";},base*scale/100);
+            const actual=await measure(page);
+            expect(parseFloat(actual.rootFontSize)).toBeCloseTo(base*scale/100,2);
+            expect(actual.adapter).toBe(profile.adapter);
+            const metrics=await page.evaluate(async({locale,samples})=>{
+              const main=document.querySelector<HTMLElement>(".school-content")!;
+              const heading=document.querySelector<HTMLElement>(".guardian-child-identity h2")!;
+              const styles=[heading,document.body].map(node=>{
+                const s=getComputedStyle(node);
+                return {family:s.fontFamily,size:s.fontSize,weight:s.fontWeight,lineHeight:s.lineHeight,color:s.color};
+              });
+              document.getElementById("qa-v3-font-comparison")?.remove();
+              const panel=document.createElement("section");
+              panel.id="qa-v3-font-comparison";
+              panel.lang=locale;
+              panel.dir=locale==="ar"?"rtl":"ltr";
+              Object.assign(panel.style,{boxSizing:"border-box",width:"100%",maxWidth:Math.floor(main.clientWidth)+"px",padding:"12px",background:getComputedStyle(document.body).backgroundColor,overflow:"visible"});
+              main.prepend(panel);
+              const records=[];
+              const canvas=document.createElement("canvas").getContext("2d")!;
+              for(const variant of ["current","fallback"]){
+                const card=document.createElement("div");
+                card.id="qa-v3-font-"+variant;
+                Object.assign(card.style,{padding:"8px",border:"1px solid "+styles[1].color,marginBottom:"8px",overflow:"visible"});
+                const label=document.createElement("div");
+                label.textContent=variant;
+                card.append(label);
+                panel.append(card);
+                for(const [index,role] of ["heading","body"].entries()){
+                  const style=styles[index];
+                  const family=variant==="current"||locale==="de"?style.family:"system-ui, Tahoma, sans-serif";
+                  const el=document.createElement("div");
+                  el.id="qa-v3-font-"+variant+"-"+role;
+                  el.textContent=samples[index];
+                  Object.assign(el.style,{fontFamily:family,fontSize:style.size,fontWeight:style.weight,lineHeight:style.lineHeight,color:style.color,whiteSpace:"normal",overflowWrap:"anywhere",overflow:"visible"});
+                  card.append(el);
+                  const font=style.weight+" "+style.size+" "+family;
+                  const loaded=await document.fonts.load(font,samples[index]);
+                  await document.fonts.ready;
+                  const s=getComputedStyle(el),range=document.createRange();
+                  range.selectNodeContents(el);
+                  const rect=(r:DOMRect)=>({x:r.x,y:r.y,width:r.width,height:r.height});
+                  canvas.font=font;
+                  const m=canvas.measureText(samples[index]);
+                  records.push({variant,role,text:samples[index],family:s.fontFamily,size:s.fontSize,weight:s.fontWeight,lineHeight:s.lineHeight,loadedFaces:loaded.map(f=>({family:f.family,status:f.status,weight:f.weight})),fontCheck:document.fonts.check(font,samples[index]),bounds:rect(el.getBoundingClientRect()),textBounds:rect(range.getBoundingClientRect()),lines:Array.from(range.getClientRects(),rect),overflowX:el.scrollWidth>el.clientWidth,overflowY:el.scrollHeight>el.clientHeight,canvas:{width:m.width,ascent:m.actualBoundingBoxAscent,descent:m.actualBoundingBoxDescent}});
+                }
+              }
+              return {sourceStyles:styles,records};
+            },{locale,samples});
+            expect(metrics.records).toHaveLength(4);
+            for(const row of metrics.records){
+              expect(row.fontCheck).toBe(true);
+              expect(row.bounds.width).toBeGreaterThan(0);
+              expect(row.canvas.width).toBeGreaterThan(0);
+              expect(row.lines.length).toBeGreaterThan(0);
+              if(locale==="ar"&&row.variant==="current"){
+                expect(row.family).toContain("IBM Plex Sans Arabic");
+                expect(row.loadedFaces.some(f=>f.family.includes("IBM Plex Sans Arabic")&&f.status==="loaded")).toBe(true);
+              }
+            }
+            const platformFonts:unknown[]=[];
+            let platformFontLimit="WebKit: actual font face loading, text geometry and rendered captures only; no CDP glyph attribution";
+            if(browserName==="chromium"){
+              const session=await context.newCDPSession(page);
+              try{
+                await session.send("DOM.enable");
+                await session.send("CSS.enable");
+                const {root}=await session.send("DOM.getDocument");
+                for(const row of metrics.records){
+                  const selector="#qa-v3-font-"+row.variant+"-"+row.role;
+                  const {nodeId}=await session.send("DOM.querySelector",{nodeId:root.nodeId,selector});
+                  expect(nodeId).toBeGreaterThan(0);
+                  const {fonts}=await session.send("CSS.getPlatformFontsForNode",{nodeId});
+                  expect(fonts.length).toBeGreaterThan(0);
+                  platformFonts.push({selector,fonts});
+                }
+                platformFontLimit="Chromium CDP actual platform-font glyph counts; not per-character attribution or physical-device evidence";
+              }finally{await session.detach();}
+            }
+            const images:string[]=[];
+            for(const variant of ["current","fallback"]){
+              const image=profile.id+"-"+locale+"-"+scale+"-"+variant+".png";
+              await page.locator("#qa-v3-font-"+variant).screenshot({path:directory+"/"+image,animations:"disabled"});
+              images.push(image);
+            }
+            evidence.push({gate:"G4",profile:profile.id,locale,scale,scaleMethod:"CSS root font size; not OS text scale",actual,metrics,platformFonts,platformFontLimit,images});
+            await page.locator("#qa-v3-font-comparison").evaluate(el=>el.remove());
+          }
+          await page.evaluate(()=>document.documentElement.style.removeProperty("font-size"));
+        }finally{await context.close();}
+      }
+    }
+  }finally{
+    writeFileSync(directory+"/measurements.json",JSON.stringify({scope:"B00 partial G4 current/fallback comparison only",sha:process.env.EXPECTED_SHA??null,project:info.project.name,browser:browserName,browserVersion:browser.version(),physicalDevice:false,records:evidence},null,2));
+    await school.close();
+  }
+});
+
 type RosterRow = {studentId:string;displayName:string;status:string|null;studentNumber:string};
 const percentile=(values:number[],p:number)=>{
   const sorted=[...values].sort((a,b)=>a-b);

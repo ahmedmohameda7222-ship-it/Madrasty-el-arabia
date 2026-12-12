@@ -57,7 +57,8 @@ jobs:
           const nativeV3=request.request_id==="B00-native-auth-probe-01";
           const native=nativeV3||baseline||request.request_id==="B00-native-cache-probe-01"||request.request_id==="B00-native-admin-ime-01";
           const gradebookRoster=request.request_id==="B00-web-roster-probe-01";
-          const compatibility=request.request_id==="B00-web-compatibility-01"||gradebookRoster;
+          const webFont=request.request_id==="B00-web-font-probe-01";
+          const compatibility=request.request_id==="B00-web-compatibility-01"||gradebookRoster||webFont;
           const identityRepair=["B00-web-identity-repair-01","B00-web-identity-repair-02"].includes(request.request_id);
           const identity=request.request_id==="B00-web-identity-baseline-01"||identityRepair;
           const motion=["B00-native-motion-probe-01","B00-native-motion-probe-02"].includes(request.request_id);
@@ -89,6 +90,9 @@ jobs:
           }else if(identity){
             assert.equal(request.fixture_manifest_revision,"B00-web-identity-fixture-01");
             assert.ok(readFileSync("docs/execution/native-ui-v3-fixtures.md","utf8").includes("B00-web-identity-fixture-01"));
+          }else if(webFont){
+            assert.equal(request.fixture_manifest_revision,"B00-web-font-fixture-01");
+            assert.ok(readFileSync("docs/execution/native-ui-v3-fixtures.md","utf8").includes("B00-web-font-fixture-01"));
           }else if(native||compatibility){
             assert.equal(request.fixture_manifest_revision,"B00-existing-fixture-01");
             assert.ok(readFileSync("docs/execution/native-ui-v3-fixtures.md","utf8").includes("B00-existing-fixture-01"));
@@ -283,7 +287,7 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           spec=ui-native-v2-contract.spec.ts
-          title=$(node -p 'JSON.parse(require("fs").readFileSync("docs/execution/native-ui-v3-ci-request.json","utf8")).request_id==="B00-web-roster-probe-01"?"B00 G5 large roster baseline characterization":"B00 G4 G6 browser characterization"')
+          title=$(node -p 'JSON.parse(require("fs").readFileSync("docs/execution/native-ui-v3-ci-request.json","utf8")) .request_id==="B00-web-font-probe-01"?"B00 G4 web font fallback comparison":JSON.parse(require("fs").readFileSync("docs/execution/native-ui-v3-ci-request.json","utf8")).request_id==="B00-web-roster-probe-01"?"B00 G5 large roster baseline characterization":"B00 G4 G6 browser characterization"')
           export BASELINE_TITLE="$title"
           source qa/readiness/browser-dev-server.sh
           trap 'qa_browser_stop_server || true' EXIT
@@ -311,7 +315,7 @@ jobs:
           const r=JSON.parse(readFileSync(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE,"utf8"));
           const specs=s=>(s.specs??[]).concat((s.suites??[]).flatMap(specs));
           const selected=specs(r).flatMap(s=>s.tests.map(t=>({title:s.title,project:t.projectName,expected:t.expectedStatus,status:t.status,attempts:t.results.map(x=>({status:x.status,retry:x.retry}))})));
-          const record={sha:process.env.EXPECTED_SHA,role:process.env.BASELINE_ROLE,project:process.env.QA_BROWSER_PROJECT,exit:Number(process.env.BASELINE_EXIT),selected,scope:process.env.BASELINE_TITLE==="B00 G5 large roster baseline characterization"?"partial G5 web roster characterization only":"partial G4/G6 browser characterization only"};
+          const record={sha:process.env.EXPECTED_SHA,role:process.env.BASELINE_ROLE,project:process.env.QA_BROWSER_PROJECT,exit:Number(process.env.BASELINE_EXIT),selected,scope:process.env.BASELINE_TITLE==="B00 G4 web font fallback comparison"?"partial G4 web current/fallback comparison only":process.env.BASELINE_TITLE==="B00 G5 large roster baseline characterization"?"partial G5 web roster characterization only":"partial G4/G6 browser characterization only"};
           writeFileSync("qa-artifacts/native-ui-v3/baseline-result.json",JSON.stringify(record,null,2));
           console.log(JSON.stringify(record));
           assert.equal(selected.length,1);
