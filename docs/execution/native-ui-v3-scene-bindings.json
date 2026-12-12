@@ -12319,4 +12319,746 @@
       }
     ]
   }
+,
+  "monitor_consumer_bindings": {
+    "inspection_sha": "551df27b3d6614d7c68f04fe2b58fe0b5ebfce07",
+    "baseline_sha": "1821d9f47fffa7729badf8465ed875225d442163",
+    "source_blobs": {
+      "apps/web/src/app/[locale]/school/more/oversight/page.tsx": "aa5756254fd0cb345ba659a0cb1e443abd0669cd",
+      "apps/web/src/features/school/AdminClassMonitor.tsx": "15987eac5fd044e7edf2789eda90391e4c60a255",
+      "apps/web/src/features/school/AdminTeachingOverview.tsx": "5573e54759cf3fcb3059efb742fffa8e0ba4aa9e",
+      "apps/web/src/features/school/AdminTeachingOverview.module.css": "09b48d99de6a634593e1d39fee2f1182893bcf8b",
+      "apps/web/src/features/school/timetable/shared.tsx": "8655a1ff3c6746ab0d4ea5f0d31252e4a6d931ef",
+      "apps/web/src/features/school/monitor-context.ts": "a24e354aceb3d014422545844eb2a964a7d9a06c",
+      "qa/fixtures/calendar.ts": "d54853558d0f2812392ae32270c4b7524e82efef",
+      "qa/web/ui-admin-oversight.spec.ts": "031e9cd9a98a30e38ed93b1868ce060c452005ae"
+    },
+    "fixture_id": "F-W-MONITOR-01",
+    "route": "/{locale}/school/more/oversight",
+    "route_guard": "OversightPage requires webSchoolSession, activePersona admin, both attendance.supervise and academics.supervise; signed-out redirects to sign-in; non-admin or missing capability notFound. No permission inferred from fixture name.",
+    "actual_dispatch": "WR-042 -> WF-059 AdminClassMonitor; query year/class/student/date; monitorNavigation preserves date, uses pushState; popstate restores ids, valid date selects attendance. Class section switches via setSection, no separate route or request.",
+    "unreachable_candidate": {
+      "file_ids": [
+        "WF-060",
+        "CS-008"
+      ],
+      "reason": "Actual WR-042 imports and renders AdminClassMonitor; WF-060 declares separate old GET /school/oversight component, CS-008 is its style import. Prior complete source index found no caller. Do not invent route or migrate legacy code; exhaustive caller proof/owner disposition still pending, no N/A or acceptance.",
+      "status": "UNREACHABLE_CANDIDATE_PENDING"
+    },
+    "legacy_baseline": {
+      "run_id": 48907899510,
+      "job_id": 150415470908,
+      "pr_head": "551df27b3d6614d7c68f04fe2b58fe0b5ebfce07",
+      "tested_merge_sha": "80fdad90adc45d341b8cc152fdc98b7356d8b89c",
+      "command": "playwright test --config qa/playwright.config.ts --project=webkit --timeout=120000 --trace retain-on-failure --output <isolated runner path> ui-admin-oversight.spec.ts",
+      "tests": 5,
+      "passed": 5,
+      "observed_summary": "5 passed (50.0s)",
+      "status": "LEGACY_BASELINE_PASS_LOG_VERIFIED",
+      "no_credit": "No V3 acceptance, exact adapter, screenshot evidence, variant coverage or independent review."
+    },
+    "records": [
+      {
+        "id": "MON-list-ready",
+        "fixture_id": "F-W-MONITOR-01",
+        "seed_id": "W-042-class-monitor",
+        "consumer_file_id": "WF-059",
+        "state": "list-ready",
+        "role": "admin",
+        "required_capabilities": [
+          "attendance.supervise",
+          "academics.supervise"
+        ],
+        "platform_profiles": [
+          "WI",
+          "WA",
+          "WD",
+          "I"
+        ],
+        "selector": "heading Klassen / button QA_A · Klasse ansehen",
+        "expected": "QA_A and QA_B; no Klassenübersicht heading; no unauthorized edit actions",
+        "endpoint": "/school/monitor/classes?yearId=<year.id>",
+        "render_predicate": "!classId, yearId selected, classList ready",
+        "case_ids": [
+          "UI-T04-06",
+          "UI-T09-13"
+        ],
+        "status": "SOURCE_AND_EXISTING_FIXTURE_BOUND_RUNTIME_VARIANT_PENDING"
+      },
+      {
+        "id": "MON-list-filter-empty",
+        "fixture_id": "F-W-MONITOR-01",
+        "seed_id": "W-042-class-monitor",
+        "consumer_file_id": "WF-059",
+        "state": "list-filtered-empty",
+        "role": "admin",
+        "required_capabilities": [
+          "attendance.supervise",
+          "academics.supervise"
+        ],
+        "platform_profiles": [
+          "WI",
+          "WA",
+          "WD",
+          "I"
+        ],
+        "selector": "searchbox Klasse suchen",
+        "expected": "QA_B query retains only QA_B; ZZ-QA-NO-MATCH -> Keine passende Klasse; clearing restores both without a new list read",
+        "endpoint": "/school/monitor/classes?yearId=<year.id>",
+        "render_predicate": "!classId, populated classList, nonempty query with no matching row",
+        "case_ids": [
+          "UI-T06-04",
+          "UI-T09-08"
+        ],
+        "status": "SOURCE_AND_EXISTING_FIXTURE_BOUND_RUNTIME_VARIANT_PENDING"
+      },
+      {
+        "id": "MON-list-empty",
+        "fixture_id": "F-W-MONITOR-01",
+        "seed_id": "W-042-class-monitor",
+        "consumer_file_id": "WF-059",
+        "state": "list-true-empty",
+        "role": "admin",
+        "required_capabilities": [
+          "attendance.supervise",
+          "academics.supervise"
+        ],
+        "platform_profiles": [
+          "WI",
+          "WA",
+          "WD",
+          "I"
+        ],
+        "selector": "heading Klassen / Keine Klassen in diesem Schuljahr",
+        "expected": "Keine Klassen in diesem Schuljahr; no new create action",
+        "endpoint": "/school/monitor/classes?yearId=<year.id>",
+        "render_predicate": "!classId, classList data [], empty query",
+        "case_ids": [
+          "UI-T09-08"
+        ],
+        "status": "SOURCE_AND_EXISTING_FIXTURE_BOUND_RUNTIME_VARIANT_PENDING",
+        "fixture_status": "REQUIRES_VERIFIED_EMPTY_YEAR_SETUP"
+      },
+      {
+        "id": "MON-list-pending",
+        "fixture_id": "F-W-MONITOR-01",
+        "seed_id": "W-042-class-monitor",
+        "consumer_file_id": "WF-059",
+        "state": "list-pending",
+        "role": "admin",
+        "required_capabilities": [
+          "attendance.supervise",
+          "academics.supervise"
+        ],
+        "platform_profiles": [
+          "WI",
+          "WA",
+          "WD",
+          "I"
+        ],
+        "selector": "hold actual GET /school/monitor/classes?yearId=<year.id>",
+        "expected": "One class-list contextual skeleton, existing year/search controls remain; release same real read -> QA_A/QA_B",
+        "endpoint": "/school/monitor/classes?yearId=<year.id>",
+        "render_predicate": "!classId, yearId, classList.value undefined",
+        "case_ids": [
+          "UI-T09-03",
+          "UI-T09-13"
+        ],
+        "status": "SOURCE_AND_EXISTING_FIXTURE_BOUND_RUNTIME_VARIANT_PENDING"
+      },
+      {
+        "id": "MON-list-year-pending",
+        "fixture_id": "F-W-MONITOR-01",
+        "seed_id": "W-042-class-monitor",
+        "consumer_file_id": "WF-059",
+        "state": "list-year-pending",
+        "role": "admin",
+        "required_capabilities": [
+          "attendance.supervise",
+          "academics.supervise"
+        ],
+        "platform_profiles": [
+          "WI",
+          "WA",
+          "WD",
+          "I"
+        ],
+        "selector": "hold actual GET /school/years",
+        "expected": "Existing list frame; no class list request until yearId exists; no invented request",
+        "endpoint": "/school/years",
+        "render_predicate": "!classId, no selected year, years.value undefined",
+        "case_ids": [
+          "UI-T09-13"
+        ],
+        "status": "SOURCE_AND_EXISTING_FIXTURE_BOUND_RUNTIME_VARIANT_PENDING"
+      },
+      {
+        "id": "MON-class-ready",
+        "fixture_id": "F-W-MONITOR-01",
+        "seed_id": "W-042-class-detail",
+        "consumer_file_id": "WF-059",
+        "state": "class-ready",
+        "role": "admin",
+        "required_capabilities": [
+          "attendance.supervise",
+          "academics.supervise"
+        ],
+        "platform_profiles": [
+          "WI",
+          "WA",
+          "WD",
+          "I"
+        ],
+        "selector": "button QA_A · Klasse ansehen -> heading Klassenübersicht",
+        "expected": "Nur ansehen; no Prüfung hinzufügen; query class=<apple.id>; back Zurück zu Klassen",
+        "endpoint": "/school/monitor/classes/<class.id>",
+        "render_predicate": "classId && !studentId && classRead ready",
+        "case_ids": [
+          "UI-T04-06",
+          "UI-T09-13"
+        ],
+        "status": "SOURCE_AND_EXISTING_FIXTURE_BOUND_RUNTIME_VARIANT_PENDING"
+      },
+      {
+        "id": "MON-class-roster",
+        "fixture_id": "F-W-MONITOR-01",
+        "seed_id": "W-042-class-detail",
+        "consumer_file_id": "WF-059",
+        "state": "class-students",
+        "role": "admin",
+        "required_capabilities": [
+          "attendance.supervise",
+          "academics.supervise"
+        ],
+        "platform_profiles": [
+          "WI",
+          "WA",
+          "WD",
+          "I"
+        ],
+        "selector": "section Schüler / searchbox / Schülerprofil ansehen",
+        "expected": "Two enrolled students, search by name or number; no grade/edit mutation",
+        "endpoint": "/school/monitor/classes/<class.id>",
+        "render_predicate": "section=students and report.students contains two fixture enrollments",
+        "case_ids": [
+          "UI-T06-04",
+          "UI-T09-13"
+        ],
+        "status": "SOURCE_AND_EXISTING_FIXTURE_BOUND_RUNTIME_VARIANT_PENDING"
+      },
+      {
+        "id": "MON-class-attendance",
+        "fixture_id": "F-W-MONITOR-01",
+        "seed_id": "W-042-class-detail",
+        "consumer_file_id": "WF-059",
+        "state": "class-attendance",
+        "role": "admin",
+        "required_capabilities": [
+          "attendance.supervise",
+          "academics.supervise"
+        ],
+        "platform_profiles": [
+          "WI",
+          "WA",
+          "WD",
+          "I"
+        ],
+        "selector": "section Anwesenheit / Alle Tage",
+        "expected": "Existing date shortcut retains next-month day 11 through reload and return; two rows for day 11, zero for day 12 until Alle Tage",
+        "endpoint": "/school/monitor/classes/<class.id>",
+        "render_predicate": "section=attendance and valid date param, actual teacher-approved attendance",
+        "case_ids": [
+          "UI-T04-06",
+          "UI-T09-13"
+        ],
+        "status": "SOURCE_AND_EXISTING_FIXTURE_BOUND_RUNTIME_VARIANT_PENDING",
+        "fixture_variant": "existing legacy attendance shortcut test"
+      },
+      {
+        "id": "MON-class-exams",
+        "fixture_id": "F-W-MONITOR-01",
+        "seed_id": "W-042-class-detail",
+        "consumer_file_id": "WF-059",
+        "state": "class-exams",
+        "role": "admin",
+        "required_capabilities": [
+          "attendance.supervise",
+          "academics.supervise"
+        ],
+        "platform_profiles": [
+          "WI",
+          "WA",
+          "WD",
+          "I"
+        ],
+        "selector": "section Prüfungen und Noten",
+        "expected": "BERRY CLASS PUBLIC EXAM visible for QA_B; APPLE CLASS PUBLIC EXAM and PRIVATE BERRY DRAFT EXAM absent; no Prüfung hinzufügen",
+        "endpoint": "/school/monitor/classes/<class.id>",
+        "render_predicate": "section=exams, real announced and draft exams created by existing teacher fixture",
+        "case_ids": [
+          "UI-T09-13"
+        ],
+        "status": "SOURCE_AND_EXISTING_FIXTURE_BOUND_RUNTIME_VARIANT_PENDING",
+        "fixture_variant": "existing legacy class scope exam test"
+      },
+      {
+        "id": "MON-class-homework",
+        "fixture_id": "F-W-MONITOR-01",
+        "seed_id": "W-042-class-detail",
+        "consumer_file_id": "WF-059",
+        "state": "class-homework",
+        "role": "admin",
+        "required_capabilities": [
+          "attendance.supervise",
+          "academics.supervise"
+        ],
+        "platform_profiles": [
+          "WI",
+          "WA",
+          "WD",
+          "I"
+        ],
+        "selector": "Hausaufgaben",
+        "expected": "Existing localized empty Noch nichts veröffentlicht when report.homework is empty; if populated retain published rows and actual existing detail action, no invented edit",
+        "endpoint": "/school/monitor/classes/<class.id>",
+        "render_predicate": "section=homework; report.homework length selects current empty/ready branch",
+        "case_ids": [
+          "UI-T09-13"
+        ],
+        "status": "SOURCE_AND_EXISTING_FIXTURE_BOUND_RUNTIME_VARIANT_PENDING",
+        "fixture_status": "POPULATED_VARIANT_REQUIRES_VERIFIED_REAL_RECORD_SETUP"
+      },
+      {
+        "id": "MON-class-activities",
+        "fixture_id": "F-W-MONITOR-01",
+        "seed_id": "W-042-class-detail",
+        "consumer_file_id": "WF-059",
+        "state": "class-activities",
+        "role": "admin",
+        "required_capabilities": [
+          "attendance.supervise",
+          "academics.supervise"
+        ],
+        "platform_profiles": [
+          "WI",
+          "WA",
+          "WD",
+          "I"
+        ],
+        "selector": "Aktivitäten",
+        "expected": "Existing localized empty Noch nichts veröffentlicht when report.activities is empty; if populated retain published rows and actual existing detail action, no invented edit",
+        "endpoint": "/school/monitor/classes/<class.id>",
+        "render_predicate": "section=activities; report.activities length selects current empty/ready branch",
+        "case_ids": [
+          "UI-T09-13"
+        ],
+        "status": "SOURCE_AND_EXISTING_FIXTURE_BOUND_RUNTIME_VARIANT_PENDING",
+        "fixture_status": "POPULATED_VARIANT_REQUIRES_VERIFIED_REAL_RECORD_SETUP"
+      },
+      {
+        "id": "MON-class-evaluations",
+        "fixture_id": "F-W-MONITOR-01",
+        "seed_id": "W-042-class-detail",
+        "consumer_file_id": "WF-059",
+        "state": "class-evaluations",
+        "role": "admin",
+        "required_capabilities": [
+          "attendance.supervise",
+          "academics.supervise"
+        ],
+        "platform_profiles": [
+          "WI",
+          "WA",
+          "WD",
+          "I"
+        ],
+        "selector": "Beurteilungen",
+        "expected": "Existing localized empty Noch nichts veröffentlicht when report.evaluations is empty; if populated retain published rows and actual existing detail action, no invented edit",
+        "endpoint": "/school/monitor/classes/<class.id>",
+        "render_predicate": "section=evaluations; report.evaluations length selects current empty/ready branch",
+        "case_ids": [
+          "UI-T09-13"
+        ],
+        "status": "SOURCE_AND_EXISTING_FIXTURE_BOUND_RUNTIME_VARIANT_PENDING",
+        "fixture_status": "POPULATED_VARIANT_REQUIRES_VERIFIED_REAL_RECORD_SETUP"
+      },
+      {
+        "id": "MON-class-teaching",
+        "fixture_id": "F-W-MONITOR-01",
+        "seed_id": "W-042-class-detail",
+        "consumer_file_id": "WF-059",
+        "state": "class-teaching",
+        "role": "admin",
+        "required_capabilities": [
+          "attendance.supervise",
+          "academics.supervise"
+        ],
+        "platform_profiles": [
+          "WI",
+          "WA",
+          "WD",
+          "I"
+        ],
+        "selector": "Unterrichtsverlauf",
+        "expected": "Existing localized empty Noch nichts veröffentlicht when report.teaching is empty; if populated retain published rows and actual existing detail action, no invented edit",
+        "endpoint": "/school/monitor/classes/<class.id>",
+        "render_predicate": "section=teaching; report.teaching length selects current empty/ready branch",
+        "case_ids": [
+          "UI-T09-13"
+        ],
+        "status": "SOURCE_AND_EXISTING_FIXTURE_BOUND_RUNTIME_VARIANT_PENDING",
+        "fixture_status": "POPULATED_VARIANT_REQUIRES_VERIFIED_REAL_RECORD_SETUP"
+      },
+      {
+        "id": "MON-class-results",
+        "fixture_id": "F-W-MONITOR-01",
+        "seed_id": "W-042-class-detail",
+        "consumer_file_id": "WF-059",
+        "state": "class-published-results",
+        "role": "admin",
+        "required_capabilities": [
+          "attendance.supervise",
+          "academics.supervise"
+        ],
+        "platform_profiles": [
+          "WI",
+          "WA",
+          "WD",
+          "I"
+        ],
+        "selector": "details summary Details · Ergebnisse veröffentlicht",
+        "expected": "Preserve actual published result count, expandable list, score zero vs null, open selected student ID",
+        "endpoint": "/school/monitor/classes/<class.id>",
+        "render_predicate": "section=exams/homework/activities and existing PublishedResults; rows length selects ready/empty",
+        "case_ids": [
+          "UI-T09-13"
+        ],
+        "status": "SOURCE_AND_EXISTING_FIXTURE_BOUND_RUNTIME_VARIANT_PENDING",
+        "fixture_status": "REQUIRES_VERIFIED_PUBLISHED_RESULT_FIXTURE"
+      },
+      {
+        "id": "MON-class-pending",
+        "fixture_id": "F-W-MONITOR-01",
+        "seed_id": "W-042-class-detail",
+        "consumer_file_id": "WF-059",
+        "state": "class-pending",
+        "role": "admin",
+        "required_capabilities": [
+          "attendance.supervise",
+          "academics.supervise"
+        ],
+        "platform_profiles": [
+          "WI",
+          "WA",
+          "WD",
+          "I"
+        ],
+        "selector": "hold actual GET /school/monitor/classes/<class.id>",
+        "expected": "One detail contextual pending region; release same request, preserve selected class identity",
+        "endpoint": "/school/monitor/classes/<class.id>",
+        "render_predicate": "classId && !studentId && classRead.value undefined",
+        "case_ids": [
+          "UI-T09-13"
+        ],
+        "status": "SOURCE_AND_EXISTING_FIXTURE_BOUND_RUNTIME_VARIANT_PENDING"
+      },
+      {
+        "id": "MON-student-ready",
+        "fixture_id": "F-W-MONITOR-01",
+        "seed_id": "W-042-student-detail",
+        "consumer_file_id": "WF-059",
+        "state": "student-ready",
+        "role": "admin",
+        "required_capabilities": [
+          "attendance.supervise",
+          "academics.supervise"
+        ],
+        "platform_profiles": [
+          "WI",
+          "WA",
+          "WD",
+          "I"
+        ],
+        "selector": "Schülerprofil ansehen -> heading Schülerprofil",
+        "expected": "Noch kein veröffentlichtes Ergebnis in original ungraded fixture; Zurück zur Klasse restores same class; no edit action",
+        "endpoint": "/school/monitor/classes/<class.id>/students/<student.id>",
+        "render_predicate": "classId && studentId && studentRead ready",
+        "case_ids": [
+          "UI-T04-06",
+          "UI-T09-13"
+        ],
+        "status": "SOURCE_AND_EXISTING_FIXTURE_BOUND_RUNTIME_VARIANT_PENDING"
+      },
+      {
+        "id": "MON-student-pending",
+        "fixture_id": "F-W-MONITOR-01",
+        "seed_id": "W-042-student-detail",
+        "consumer_file_id": "WF-059",
+        "state": "student-pending",
+        "role": "admin",
+        "required_capabilities": [
+          "attendance.supervise",
+          "academics.supervise"
+        ],
+        "platform_profiles": [
+          "WI",
+          "WA",
+          "WD",
+          "I"
+        ],
+        "selector": "hold actual GET /school/monitor/classes/<class.id>/students/<student.id>",
+        "expected": "One student-detail contextual pending region; no prior student's identity; release same real request",
+        "endpoint": "/school/monitor/classes/<class.id>/students/<student.id>",
+        "render_predicate": "classId && studentId && studentRead.value undefined",
+        "case_ids": [
+          "UI-T09-13"
+        ],
+        "status": "SOURCE_AND_EXISTING_FIXTURE_BOUND_RUNTIME_VARIANT_PENDING"
+      },
+      {
+        "id": "MON-list-forbidden",
+        "fixture_id": "F-W-MONITOR-01",
+        "seed_id": "W-042-class-monitor",
+        "consumer_file_id": "WF-059",
+        "state": "list-forbidden",
+        "role": "admin",
+        "required_capabilities": [
+          "attendance.supervise",
+          "academics.supervise"
+        ],
+        "platform_profiles": [
+          "WI",
+          "WA",
+          "WD",
+          "I"
+        ],
+        "selector": "TimetableRead / AsyncSurface",
+        "expected": "401/403/404 -> forbidden, never show previous data",
+        "endpoint": "/school/monitor/classes?yearId=<year.id>",
+        "render_predicate": "TimetableRead maps error/data/confirmedAt to forbidden",
+        "case_ids": [
+          "UI-T09-13"
+        ],
+        "status": "SOURCE_AND_EXISTING_FIXTURE_BOUND_RUNTIME_VARIANT_PENDING",
+        "fixture_status": "REQUIRES_VERIFIED_ISOLATED_FAILURE_TRIGGER; NO MOCK UI OR FAKE PRODUCT REQUEST"
+      },
+      {
+        "id": "MON-list-error",
+        "fixture_id": "F-W-MONITOR-01",
+        "seed_id": "W-042-class-monitor",
+        "consumer_file_id": "WF-059",
+        "state": "list-error",
+        "role": "admin",
+        "required_capabilities": [
+          "attendance.supervise",
+          "academics.supervise"
+        ],
+        "platform_profiles": [
+          "WI",
+          "WA",
+          "WD",
+          "I"
+        ],
+        "selector": "TimetableRead / AsyncSurface",
+        "expected": "Existing localized error and retry; no fabricated records",
+        "endpoint": "/school/monitor/classes?yearId=<year.id>",
+        "render_predicate": "TimetableRead maps error/data/confirmedAt to error",
+        "case_ids": [
+          "UI-T09-13"
+        ],
+        "status": "SOURCE_AND_EXISTING_FIXTURE_BOUND_RUNTIME_VARIANT_PENDING",
+        "fixture_status": "REQUIRES_VERIFIED_ISOLATED_FAILURE_TRIGGER; NO MOCK UI OR FAKE PRODUCT REQUEST"
+      },
+      {
+        "id": "MON-list-stale",
+        "fixture_id": "F-W-MONITOR-01",
+        "seed_id": "W-042-class-monitor",
+        "consumer_file_id": "WF-059",
+        "state": "list-stale",
+        "role": "admin",
+        "required_capabilities": [
+          "attendance.supervise",
+          "academics.supervise"
+        ],
+        "platform_profiles": [
+          "WI",
+          "WA",
+          "WD",
+          "I"
+        ],
+        "selector": "TimetableRead / AsyncSurface",
+        "expected": "Existing same-scope confirmed content retained only for transient error; actual retry; lastConfirmed retained",
+        "endpoint": "/school/monitor/classes?yearId=<year.id>",
+        "render_predicate": "TimetableRead maps error/data/confirmedAt to stale",
+        "case_ids": [
+          "UI-T09-13"
+        ],
+        "status": "SOURCE_AND_EXISTING_FIXTURE_BOUND_RUNTIME_VARIANT_PENDING",
+        "fixture_status": "REQUIRES_VERIFIED_ISOLATED_FAILURE_TRIGGER; NO MOCK UI OR FAKE PRODUCT REQUEST"
+      },
+      {
+        "id": "MON-class-forbidden",
+        "fixture_id": "F-W-MONITOR-01",
+        "seed_id": "W-042-class-detail",
+        "consumer_file_id": "WF-059",
+        "state": "class-forbidden",
+        "role": "admin",
+        "required_capabilities": [
+          "attendance.supervise",
+          "academics.supervise"
+        ],
+        "platform_profiles": [
+          "WI",
+          "WA",
+          "WD",
+          "I"
+        ],
+        "selector": "TimetableRead / AsyncSurface",
+        "expected": "401/403/404 -> forbidden, never show previous data",
+        "endpoint": "/school/monitor/classes/<class.id>",
+        "render_predicate": "TimetableRead maps error/data/confirmedAt to forbidden",
+        "case_ids": [
+          "UI-T09-13"
+        ],
+        "status": "SOURCE_AND_EXISTING_FIXTURE_BOUND_RUNTIME_VARIANT_PENDING",
+        "fixture_status": "REQUIRES_VERIFIED_ISOLATED_FAILURE_TRIGGER; NO MOCK UI OR FAKE PRODUCT REQUEST"
+      },
+      {
+        "id": "MON-class-error",
+        "fixture_id": "F-W-MONITOR-01",
+        "seed_id": "W-042-class-detail",
+        "consumer_file_id": "WF-059",
+        "state": "class-error",
+        "role": "admin",
+        "required_capabilities": [
+          "attendance.supervise",
+          "academics.supervise"
+        ],
+        "platform_profiles": [
+          "WI",
+          "WA",
+          "WD",
+          "I"
+        ],
+        "selector": "TimetableRead / AsyncSurface",
+        "expected": "Existing localized error and retry; no fabricated records",
+        "endpoint": "/school/monitor/classes/<class.id>",
+        "render_predicate": "TimetableRead maps error/data/confirmedAt to error",
+        "case_ids": [
+          "UI-T09-13"
+        ],
+        "status": "SOURCE_AND_EXISTING_FIXTURE_BOUND_RUNTIME_VARIANT_PENDING",
+        "fixture_status": "REQUIRES_VERIFIED_ISOLATED_FAILURE_TRIGGER; NO MOCK UI OR FAKE PRODUCT REQUEST"
+      },
+      {
+        "id": "MON-class-stale",
+        "fixture_id": "F-W-MONITOR-01",
+        "seed_id": "W-042-class-detail",
+        "consumer_file_id": "WF-059",
+        "state": "class-stale",
+        "role": "admin",
+        "required_capabilities": [
+          "attendance.supervise",
+          "academics.supervise"
+        ],
+        "platform_profiles": [
+          "WI",
+          "WA",
+          "WD",
+          "I"
+        ],
+        "selector": "TimetableRead / AsyncSurface",
+        "expected": "Existing same-scope confirmed content retained only for transient error; actual retry; lastConfirmed retained",
+        "endpoint": "/school/monitor/classes/<class.id>",
+        "render_predicate": "TimetableRead maps error/data/confirmedAt to stale",
+        "case_ids": [
+          "UI-T09-13"
+        ],
+        "status": "SOURCE_AND_EXISTING_FIXTURE_BOUND_RUNTIME_VARIANT_PENDING",
+        "fixture_status": "REQUIRES_VERIFIED_ISOLATED_FAILURE_TRIGGER; NO MOCK UI OR FAKE PRODUCT REQUEST"
+      },
+      {
+        "id": "MON-student-forbidden",
+        "fixture_id": "F-W-MONITOR-01",
+        "seed_id": "W-042-student-detail",
+        "consumer_file_id": "WF-059",
+        "state": "student-forbidden",
+        "role": "admin",
+        "required_capabilities": [
+          "attendance.supervise",
+          "academics.supervise"
+        ],
+        "platform_profiles": [
+          "WI",
+          "WA",
+          "WD",
+          "I"
+        ],
+        "selector": "TimetableRead / AsyncSurface",
+        "expected": "401/403/404 -> forbidden, never show previous data",
+        "endpoint": "/school/monitor/classes/<class.id>/students/<student.id>",
+        "render_predicate": "TimetableRead maps error/data/confirmedAt to forbidden",
+        "case_ids": [
+          "UI-T09-13"
+        ],
+        "status": "SOURCE_AND_EXISTING_FIXTURE_BOUND_RUNTIME_VARIANT_PENDING",
+        "fixture_status": "REQUIRES_VERIFIED_ISOLATED_FAILURE_TRIGGER; NO MOCK UI OR FAKE PRODUCT REQUEST"
+      },
+      {
+        "id": "MON-student-error",
+        "fixture_id": "F-W-MONITOR-01",
+        "seed_id": "W-042-student-detail",
+        "consumer_file_id": "WF-059",
+        "state": "student-error",
+        "role": "admin",
+        "required_capabilities": [
+          "attendance.supervise",
+          "academics.supervise"
+        ],
+        "platform_profiles": [
+          "WI",
+          "WA",
+          "WD",
+          "I"
+        ],
+        "selector": "TimetableRead / AsyncSurface",
+        "expected": "Existing localized error and retry; no fabricated records",
+        "endpoint": "/school/monitor/classes/<class.id>/students/<student.id>",
+        "render_predicate": "TimetableRead maps error/data/confirmedAt to error",
+        "case_ids": [
+          "UI-T09-13"
+        ],
+        "status": "SOURCE_AND_EXISTING_FIXTURE_BOUND_RUNTIME_VARIANT_PENDING",
+        "fixture_status": "REQUIRES_VERIFIED_ISOLATED_FAILURE_TRIGGER; NO MOCK UI OR FAKE PRODUCT REQUEST"
+      },
+      {
+        "id": "MON-student-stale",
+        "fixture_id": "F-W-MONITOR-01",
+        "seed_id": "W-042-student-detail",
+        "consumer_file_id": "WF-059",
+        "state": "student-stale",
+        "role": "admin",
+        "required_capabilities": [
+          "attendance.supervise",
+          "academics.supervise"
+        ],
+        "platform_profiles": [
+          "WI",
+          "WA",
+          "WD",
+          "I"
+        ],
+        "selector": "TimetableRead / AsyncSurface",
+        "expected": "Existing same-scope confirmed content retained only for transient error; actual retry; lastConfirmed retained",
+        "endpoint": "/school/monitor/classes/<class.id>/students/<student.id>",
+        "render_predicate": "TimetableRead maps error/data/confirmedAt to stale",
+        "case_ids": [
+          "UI-T09-13"
+        ],
+        "status": "SOURCE_AND_EXISTING_FIXTURE_BOUND_RUNTIME_VARIANT_PENDING",
+        "fixture_status": "REQUIRES_VERIFIED_ISOLATED_FAILURE_TRIGGER; NO MOCK UI OR FAKE PRODUCT REQUEST"
+      }
+    ],
+    "remaining": "Actual exact V3 named methods/tests, variant-specific run/fixtures, capture and device metadata pending. Physical I remains blocked. Never interpret these binding records as passing tests or count them as distinct scene seeds."
+  }
 }
