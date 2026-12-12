@@ -199,7 +199,7 @@ try{
     const verified=[];
     assert.ok(!selectedBrowser||["chromium","webkit"].includes(selectedBrowser),"Unknown browser");
     const profileAdapter=batch?.match(/^profile-own-(ios|android|web)$/)?.[1];
-    assert.ok(batch===undefined||/^[0-4]$/.test(batch)||batch==="session-current"||batch==="profile-own"||batch==="nav-parent-finance"||profileAdapter,"Unknown native reference phase");
+    assert.ok(batch===undefined||/^[0-4]$/.test(batch)||batch==="session-current"||batch==="profile-own"||batch==="nav-parent-finance"||batch==="nav-parent-capture"||profileAdapter,"Unknown native reference phase");
     if(batch==="profile-own"||profileAdapter){
       assert.ok(selectedBrowser&&checkIdentity,"Exact compiled profile identity required");
       if(profileAdapter)assert.equal(selectedBrowser,profileAdapter==="ios"?"webkit":"chromium");
@@ -214,14 +214,15 @@ try{
       checkWebResult(proof,3,lock[selectedBrowser]);
       verified.push({browser:selectedBrowser,batch,selected:proof.selected,digest:proof.selectionDigest});
       verifyApplicationTls();
-    }else if(batch==="nav-parent-finance"){
-      assert.ok(selectedBrowser&&checkIdentity,"Exact compiled parent finance identity required");
-      const result=join(dir,"compiled-nav-parent-finance-"+selectedBrowser+".json");
+    }else if(batch==="nav-parent-finance"||batch==="nav-parent-capture"){
+      assert.ok(selectedBrowser&&checkIdentity,"Exact compiled parent continuity identity required");
+      const finance=batch==="nav-parent-finance";
+      const result=join(dir,"compiled-"+batch+"-"+selectedBrowser+".json");
       await run("pnpm",["qa:web","--project="+selectedBrowser,"--trace=off","--retries=0",
-        "--reporter=line,./qa/ci/web-evidence-reporter.mjs","ui-final-parent-finance.spec.ts",
-        "--grep","guardian Kinder opens the single two-tab finance workspace$"],{...env,QA_WEB_RESULT_FILE:result});
+        "--reporter=line,./qa/ci/web-evidence-reporter.mjs",finance?"ui-final-parent-finance.spec.ts":"ui-native-reference-capture.spec.ts",
+        "--grep",finance?"guardian Kinder opens the single two-tab finance workspace$":"capture authenticated parent root and academic states$"],{...env,QA_WEB_RESULT_FILE:result});
       const proof=JSON.parse(readFileSync(result,"utf8"));
-      const lock=referenceLock["parent-finance"][selectedBrowser];
+      const lock=referenceLock[finance?"parent-finance":"parent-capture"][selectedBrowser];
       assert.match(lock,/^[a-f0-9]{64}$/);
       checkWebResult(proof,1,lock);
       verified.push({browser:selectedBrowser,batch,selected:proof.selected,digest:proof.selectionDigest});

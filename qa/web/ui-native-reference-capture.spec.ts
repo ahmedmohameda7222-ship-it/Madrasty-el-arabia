@@ -104,8 +104,18 @@ test("capture authenticated parent root and academic states",async({browser},inf
           await expect(page.locator("#school-content [data-async-state=loading]")).toHaveCount(0,{timeout:30000});
           await page.evaluate(()=>document.fonts.ready);
           const nav=page.locator(".school-nav [aria-current=page]");
-          await expect(nav).toHaveCount(1);
-          await expect(nav).toHaveAttribute("href",new RegExp("/school/"+owner+"(?:\\?|$)"));
+          if(name==="settings"){
+            // Guardian More now forwards to standalone App Settings. The
+            // settings capture still requires its own document and Back.
+            await expect(page).toHaveURL("/"+locale+"/account/preferences");
+            await expect(page.locator(".school-nav")).toHaveCount(0);
+            const back=page.locator("a.more-back-link:visible");
+            await expect(back).toHaveCount(1);
+            await expect(back).toHaveAttribute("href","/"+locale+"/school/home");
+          }else{
+            await expect(nav).toHaveCount(1);
+            await expect(nav).toHaveAttribute("href",new RegExp("/school/"+owner+"(?:\\?|$)"));
+          }
           expect(await page.locator(".school-content").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
           const stem=name+"-"+locale+"-"+colorScheme+"-393";
           await page.screenshot({path:info.outputPath(stem+".png"),animations:"disabled"});

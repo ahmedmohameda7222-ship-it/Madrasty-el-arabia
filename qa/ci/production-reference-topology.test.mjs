@@ -18,7 +18,7 @@ test('Final full retains the two archived compiled reference engines and all fiv
   assert.match(runner,/referenceExpected=\[4,1,2,1,3\]/);
   assert.match(runner,/checkWebResult\(proof,referenceExpected\[index\],referenceLock\[browser\]\[index\]\)/);
   const lock=JSON.parse(read('qa/ci/compiled-reference-navigation-lock.json','utf8'));
-  assert.deepEqual(Object.keys(lock).sort(),['chromium','parent-finance','webkit']);
+  assert.deepEqual(Object.keys(lock).sort(),['chromium','parent-capture','parent-finance','webkit']);
   for(const rows of [lock.chromium,lock.webkit]) {
     assert.equal(rows.length,5);
     assert.ok(rows.every(value=>/^[a-f0-9]{64}$/.test(value)));
@@ -26,7 +26,7 @@ test('Final full retains the two archived compiled reference engines and all fiv
   assert.match(job.strategy.matrix.phase,/V3_COMPILED_NAV_PARITY_PILOT' && '\[0\]'/);
   assert.match(job.strategy.matrix.phase,/V3_COMPILED_NAV_REMAINDER_PILOT' && '\[2,3,4\]'/);
   assert.match(job.strategy.matrix.phase,/V3_COMPILED_PARENT_FINANCE_PILOT' && '\["nav-parent-finance"\]'/);
-  for(const digest of Object.values(lock['parent-finance']))assert.match(digest,/^[a-f0-9]{64}$/);
+  for(const kind of ['parent-finance','parent-capture'])for(const digest of Object.values(lock[kind]))assert.match(digest,/^[a-f0-9]{64}$/);
   assert.match(job.strategy.matrix.include,/V3_COMPILED_NAV_PARITY_PILOT' && '\[\{"browser":"chromium","phase":1\}\]'/);
 });
 

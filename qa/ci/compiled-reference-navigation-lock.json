@@ -16,5 +16,9 @@
   "parent-finance": {
     "chromium": "c857aaf7109c27cce577c2c257ae81e96cc9861c63abe080a9658b9a95d18501",
     "webkit": "5eaac2e2ff17d0c515717c8ea2b0a73d9e35fd885a3e016541ac836b18abd0bd"
+  },
+  "parent-capture": {
+    "chromium": "7ca906d2278028a28c60ead56b415aa39fece22c6ca7a13d7e15b8f41f699cdc",
+    "webkit": "fc6522ccc7fd04c11537e9b12a61e08af9d6e4eb0c43bb1d7a95b603e1abdc30"
   }
 }
