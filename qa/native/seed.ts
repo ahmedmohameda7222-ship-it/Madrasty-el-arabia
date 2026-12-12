@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import {randomUUID} from "node:crypto";
+import {importPreviewSchema} from "../../packages/contracts/src/school/imports";
 import {writeFile} from "node:fs/promises";
 import {resolve,relative} from "node:path";
 import {schoolFixtures} from "../fixtures/school";
@@ -33,21 +35,41 @@ try{
   if(process.env.QA_NATIVE_JOURNEY==="uiT0606NativeSavedImportResumesWithoutWrites"){
     const base="/school/family-imports";
     const fileName="qa-native-t0606-saved.csv";
-    const key="qa-"+school.run+"-native-t0606";
+    const key=randomUUID();
     const familyName="QA T0606 Saved Import";
     const childName="QA Saved Import Pupil",guardianName="QA Saved Import Guardian";
-    const csv=["familyKey,familyName,childKey,childName,guardianKey,guardianName,email,communicationLocale",
-      [key,familyName,key+"-child",childName,key+"-guardian",key+"@madrasty.invalid","de"].join(",")].join("\n");
+    const csv=["familyKey,familyName,childKey,childName,guardianKey,guardianName,email,communicationLocale,payerCandidate",
+      [key,familyName,key+"-child",childName,key+"-guardian",key+"@madrasty.invalid","de","yes"].join(",")].join("\n");
     const auth={token:admin,persona:"admin" as const};
     const uploaded=(await fixtureApi(school,base,{...auth,method:"POST",key:key+".upload",status:201,
       body:{fileName,mime:"text/csv",bytesBase64:Buffer.from(csv,"utf8").toString("base64")}})).payload.data;
     const job=base+"/"+uploaded.id;
     assert.match(uploaded.id,/^[a-f0-9-]{36}$/);
-    const mapped=(await fixtureApi(school,job+"/mapping",{...auth,method:"PUT",key:key+".mapping",
+    const result=(await fixtureApi(school,job+"/mapping",{...auth,method:"PUT",key:key+".mapping",
       body:{revision:uploaded.revision,delimiter:",",columnMap:{familyKey:1,familyName:2,childKey:3,childName:4,
-        guardianKey:5,guardianName:6,email:7,communicationLocale:8}}})).payload.data;
+        guardianKey:5,guardianName:6,email:7,communicationLocale:8,payerCandidate:9}}})).payload.data;
+    const validated=importPreviewSchema.safeParse(result);
+    if(!validated.success)console.log("Native saved Import fixture stage=map-envelope schemaValid=0");
+    assert.ok(validated.success,"Expected the existing Import preview wire contract");
+    const mapped=validated.data;
+    const row=mapped.rows[0];
+    const column=row?.column??null;
+    // The full returned preview has fixture identities, never log it.
+    // Counts, contract enums and assertion booleans alone identify the stage.
+    console.log("Native saved Import fixture "+JSON.stringify({
+      stage:"mapped-review",rows:mapped.rows.length,counts:mapped.counts,
+      firstDisposition:row?.disposition??null,firstReason:row?.reason??null,
+      firstColumn:column===null||Object.hasOwn({familyKey:1,familyName:1,childKey:1,studentNumber:1,childName:1,guardianKey:1,
+        guardianName:1,email:1,communicationLocale:1,payerCandidate:1},column)?column:"other",
+      childMatches:row?.display?.childName===childName,guardianMatches:row?.display?.guardianName===guardianName,
+      hasSinglePayer:row?.display?.payerCandidate===true,
+    }));
+    assert.equal(mapped.id,uploaded.id);
     assert.deepEqual(mapped.counts,{new:1,existing:0,duplicate:0,conflict:0,revoked:0,skipped:0});
-    assert.equal(mapped.rows[0].display.childName,childName);
+    assert.equal(mapped.rows.length,1);
+    assert.equal(row?.display?.childName,childName);
+    assert.equal(row?.display?.guardianName,guardianName);
+    assert.equal(row?.display?.payerCandidate,true);
     const saved=(await fixtureApi(school,job+"/status",auth)).payload.data;
     assert.equal(saved.state,"review");assert.equal(saved.revision,mapped.revision);
     assert.deepEqual((await fixtureApi(school,"/school/families?query="+encodeURIComponent(familyName),auth)).payload.data,[]);

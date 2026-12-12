@@ -859,3 +859,8 @@ test('Calendar ownership and anchored Inbox replays remain the four exact method
   assert.deepEqual(androidMatrix('calendar-and-inbox-reselect').include,
     [...androidMatrix('calendar-inline').include,...androidMatrix('partial-auth-inbox-both').include]);
 });
+
+test('Saved Import fixture recovery does not repeat the already-passing Family wizard',()=>{
+  assert.deepEqual(androidMatrix('saved-import-resume-390').include,
+    androidMatrix('family-resume-two').include.filter(row=>row.journey==='uiT0606NativeSavedImportResumesWithoutWrites'));
+});

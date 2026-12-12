@@ -588,6 +588,10 @@
 .home-updates-list article+article{border-block-start:1px solid var(--rule);}
 .home-updates-list p{margin:4px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
 .comms-hub .final-new-chat{border-radius:50%;background:var(--primary);color:var(--on-primary);}
+/* Keep the semantic pair throughout press; generic icon inset is not its background. */
+.comms-hub .comms-icon-button.final-new-chat:is(:active,[data-touch-pressed="true"]){
+  background:var(--primary);box-shadow:inset 0 0 0 2px var(--on-primary);
+}
 
 .comms-empty-thread{text-align:center;color:var(--muted);font-size:.875rem;padding:1rem;}
 .school-shell[data-view="thread"] .draft-language-action{display:none;}

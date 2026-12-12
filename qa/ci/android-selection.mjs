@@ -189,6 +189,7 @@ export function androidMatrix(kind){
   const familyResume=[{width:390,journey:optionalNativeJourneys.familyWizardBackEdit},
     {width:390,journey:optionalNativeJourneys.savedImportResume}];
   if(kind==='family-resume-two')return {include:familyResume};
+  if(kind==='saved-import-resume-390')return {include:[familyResume[1]]};
   const calendarInline=[320,390].map(width=>({width,journey:optionalNativeJourneys.calendarInlineFocus}));
   if(kind==='calendar-inline')return {include:calendarInline};
   if(kind==='calendar-and-inbox-reselect')return {include:[...calendarInline,...inboxRootReselect]};

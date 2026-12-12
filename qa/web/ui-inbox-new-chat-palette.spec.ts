@@ -43,7 +43,7 @@ async function paint(action:Locator){
     return {glyph:glyph.slice(0,3),control:control.slice(0,3),adjacent:adjacent.slice(0,3),
       ratio:contrast(glyph,control),focusRatio:focusPixel?contrast(focusPixel,adjacent):null,
       focusWidth:focused?Number.parseFloat(style.outlineWidth):0,focusStyle:style.outlineStyle,
-      focusOffset:focused?Number.parseFloat(style.outlineOffset):0,active:el.matches(":active")};
+      focusOffset:focused?Number.parseFloat(style.outlineOffset):0,edge:style.boxShadow,active:el.matches(":active,[data-touch-pressed=true]")};
   });
 }
 
@@ -120,11 +120,20 @@ test("UI-T01-01 signed Inbox retains scope through Appearance and paints New Cha
       expect(box).toBeTruthy();
       const x=Math.floor(box!.x+box!.width/2),y=Math.floor(box!.y+box!.height/2);
       const cdp=adapter==="android"?await context.newCDPSession(page):null;
+      await action.evaluate(target=>{
+        target.removeAttribute("data-qa-trusted-press");
+        target.addEventListener("pointerdown",event=>{
+          const pointer=event as PointerEvent;
+          if(pointer.isTrusted&&pointer.isPrimary)target.setAttribute("data-qa-trusted-press",pointer.pointerType);
+        },{once:true});
+      });
       try{
         if(cdp)await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x,y,id:1}]});
         else{await page.mouse.move(x,y);await page.mouse.down();}
         await expect.poll(async()=> (await paint(action)).active).toBe(true);
+        await expect(action).toHaveAttribute("data-qa-trusted-press",cdp?"touch":"mouse");
         const pressed=await paint(action);
+        expect(pressed.edge,"Visible press feedback, independent of focus").toContain("inset");
         await page.locator(".comms-hub-heading").screenshot({
           path:`qa-artifacts/ui-after/inbox-new-chat-${adapter}-${theme}-pressed.png`,animations:"disabled",
         });
@@ -133,6 +142,7 @@ test("UI-T01-01 signed Inbox retains scope through Appearance and paints New Cha
         if(cdp){await cdp.send("Input.dispatchTouchEvent",{type:"touchCancel",touchPoints:[]});await cdp.detach();}
         else{await page.mouse.move(1,1);await page.mouse.up();}
       }
+      await expect.poll(async()=> (await paint(action)).active).toBe(false);
       await expect(page).toHaveURL(new URL(inbox,localOrigin).href);
     }
   }finally{await school.close();}
