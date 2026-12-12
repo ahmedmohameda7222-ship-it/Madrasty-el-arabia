@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -111,13 +112,13 @@ fun CalendarScreen(model: IdentityViewModel, close: () -> Unit) {
         Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        TextButton(onClick = close) { Text(stringResource(R.string.back)) }
+        TextButton(onClick = close, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.back)) }
         Text(stringResource(R.string.school_calendar), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
         AsyncSurface(state) { calendar ->
             SettingsForm(calendar.settings, command = { model.schoolCommand(requests, "/school/settings", "PATCH", it) })
             HorizontalDivider()
             Text(stringResource(R.string.school_years), style = MaterialTheme.typography.titleLarge)
-            TextButton(onClick = { selected = null }) { Text(stringResource(R.string.school_new_year)) }
+            TextButton(onClick = { selected = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.school_new_year)) }
             calendar.years.forEach { year ->
                 TextButton(onClick = { selected = year.id }) {
                     Text("${formatSchoolDate(year.start, locale)} – ${formatSchoolDate(year.end, locale)}")

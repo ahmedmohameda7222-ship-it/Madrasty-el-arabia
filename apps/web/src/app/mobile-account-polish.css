@@ -79,3 +79,6 @@
 .password-field > .password-eye:not(:disabled):active { transform:translateY(-50%) scale(.97); }
 .password-field > .password-eye:focus-visible:active { transform:translateY(-50%); }
 @media (prefers-reduced-motion: reduce) { .password-field > .password-eye:active { transform:translateY(-50%); transition:none; } }
+
+.profile-section-title > .plain-button { min-inline-size:44px; }
+.school-shell[data-platform="android"] .profile-section-title > .plain-button { min-inline-size:48px; min-block-size:48px; }

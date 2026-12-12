@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -88,7 +89,7 @@ fun EnrollmentScreen(model: IdentityViewModel, manageClasses: Boolean, manageEnr
                         introducing = false
                     }, label = { Text(classLabel(item, locale)) })
                 }
-                if (manageClasses && editable) TextButton(onClick = { introducing = true; selectedClass = "" }) {
+                if (manageClasses && editable) TextButton(onClick = { introducing = true; selectedClass = "" }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.new_class))
                 }
                 if (manageClasses && editable && (introducing || current != null)) key(selectedClass) {

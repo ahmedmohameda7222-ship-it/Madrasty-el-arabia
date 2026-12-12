@@ -11,6 +11,7 @@ import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
@@ -74,8 +75,8 @@ fun FamiliesScreen(model: IdentityViewModel, initialStudent: String? = null,
         val id=target!!
         key(mode,id){FamilyRecord(model,mode,id,requests,initialLink,forStudent,openEnrollment,pickGuardian={forStudent=id;mode="guardians";target=null;group=null},openGroup={group=it;target=null;mode="families"},openGuardian={mode="guardians";target=it}){target=it}}
         if(mode=="students"&&openPayer!=null)TextButton(onClick={openPayer(id)}){Text(fm("Zahlungspflichtige Person","مسؤول السداد"))}
-        if(mode=="students"&&openInvoices!=null)TextButton(onClick={openInvoices(id)}){Text(stringResource(R.string.fee_invoices))}
-        if(mode=="students"&&openStops!=null)TextButton(onClick={openStops(id)}){Text(stringResource(R.string.stop_title))}
+        if(mode=="students"&&openInvoices!=null)TextButton(onClick={openInvoices(id)},modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.fee_invoices))}
+        if(mode=="students"&&openStops!=null)TextButton(onClick={openStops(id)},modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.stop_title))}
         return
     }
     if(group!=null){

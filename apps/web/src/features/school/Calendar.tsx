@@ -396,6 +396,15 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
                     onClick={() => setView(v => shiftMonth(v.y, v.m, 1))}>›</NativeIconButton>
                 </div>
               </div>
+              <label className={styles.calendarDateFallback}>{t.selectedDay}
+                <input className={styles.field} type="date" dir="ltr" min={chosen.startsOn} max={chosen.endsOn} value={selectedDate}
+                  onChange={event => {
+                    const value = event.target.value;
+                    if (!value || !withinCalendarYear(value, chosen)) return;
+                    setView({ y: Number(value.slice(0, 4)), m: Number(value.slice(5, 7)) });
+                    pickDay(value);
+                  }}/>
+              </label>
               <div className={styles.weekHead}>{t.mon.map((label, index) => <span key={index}>{label}</span>)}</div>
               <div className={styles.calendarGrid}>
                 {monthDays.map((date, index) => {

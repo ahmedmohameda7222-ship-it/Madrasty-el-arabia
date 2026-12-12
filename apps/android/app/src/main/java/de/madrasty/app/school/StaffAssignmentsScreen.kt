@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -120,7 +121,7 @@ fun StaffAssignmentsScreen(model: IdentityViewModel, initial: SchoolWorkTarget.C
                     "choose" -> {
                         TextButton(onClick = { newStaff = "existing" }) { Text(stringResource(R.string.staff_existing_account)) }
                         TextButton(onClick = { newStaff = "admin" }) { Text(stringResource(R.string.staff_new_account)) }
-                        TextButton(onClick = clearForm) { Text(stringResource(R.string.cancel)) }
+                        TextButton(onClick = clearForm, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.cancel)) }
                     }
                     "existing" -> ExistingAdminAccount(model, clearForm, saved)
                     "teacher", "admin" -> newStaff?.let { role -> key(role) {
@@ -324,7 +325,7 @@ private fun DirectStaffAccountForm(model: IdentityViewModel, role: String,
             saved()
         } finally { saving = false }
     }
-    cancel?.let { TextButton(onClick = it, enabled = !saving) { Text(stringResource(R.string.cancel)) } }
+    cancel?.let { TextButton(onClick = it, enabled = !saving, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.cancel)) } }
 }
 
 @Composable

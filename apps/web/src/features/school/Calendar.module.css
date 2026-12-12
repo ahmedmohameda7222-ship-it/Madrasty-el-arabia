@@ -56,14 +56,15 @@
   background: var(--selected-container); color: var(--primary); }
 .iconRed { background: var(--error-container); color: var(--error); }
 .columns { display: grid; grid-template-columns: minmax(0,1.8fr) minmax(300px,1fr); gap: 16px; align-items: start; }
-.calendarCard { padding: 20px; min-width: 0; }
+.calendarCard { padding: 20px; min-width: 0; container: school-calendar / inline-size; }
+.calendarDateFallback { display:none; }
 .monthHead { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
 .monthHead h2 { font-size: 1.19rem; font-weight: 770; }
 .monthHead p { color: var(--muted); font-size: .75rem; margin-top: 4px; }
 .monthActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .smallButton,.arrowButton { min-block-size: 44px; padding: 5px 10px; font-size: .77rem; }
 .arrowButton { min-inline-size: 44px; inline-size: 44px; padding: 0; font-size: 1.3rem; }
-.weekHead,.calendarGrid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 5px; }
+.weekHead,.calendarGrid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; }
 .weekHead { margin-bottom: 7px; }
 .weekHead span { text-align: center; color: var(--muted); font-size: .73rem; font-weight: 700; padding: 9px 0; }
 .emptyDay { display: block; min-height: 86px; }
@@ -210,4 +211,26 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .day,.primary,.secondary,.saveButton { transition: background-color 130ms ease,border-color 130ms ease; }
+}
+
+@container school-calendar (inline-size < 332px) {
+  .calendarDateFallback { display:grid; gap:8px; margin-block-end:12px; }
+  .calendarDateFallback input { min-block-size:48px; }
+  .weekHead,.calendarGrid { gap:3px; }
+}
+@container school-calendar (inline-size < 242px) {
+  .weekHead,.calendarGrid,.legend,.hint { display:none; }
+}
+:global(.school-shell[data-platform="android"]) .calendarDateFallback input { min-block-size:56px; }
+@container school-calendar (inline-size < 360px) {
+  :global(.school-shell[data-platform="android"]) .calendarDateFallback { display:grid; gap:8px; margin-block-end:12px; }
+}
+@supports not (container-type: inline-size) {
+  @media (max-width:390px) {
+    .calendarDateFallback { display:grid; gap:8px; margin-block-end:12px; }
+    .calendarDateFallback input { min-block-size:48px; }
+  }
+  @media (max-width:300px) {
+    .weekHead,.calendarGrid,.legend,.hint { display:none; }
+  }
 }
