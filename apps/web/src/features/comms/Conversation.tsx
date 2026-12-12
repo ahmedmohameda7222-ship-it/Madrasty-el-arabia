@@ -64,7 +64,7 @@ export function Conversation({locale,thread,changed,toolbar,context}:{locale:Loc
     const track=()=>{followTail.current=area.scrollHeight-area.scrollTop-area.clientHeight<80;setAway(!followTail.current);};
     const update=()=>{if(followTail.current&&!area.querySelector(".comms-message-actions[open]"))area.scrollTop=area.scrollHeight;setAway(area.scrollHeight-area.scrollTop-area.clientHeight>=80);};
     area.addEventListener("scroll",track,{passive:true});
-    const observer=new ResizeObserver(update);
+    const observer=new ResizeObserver(update);observer.observe(area);
     const timeline=area.querySelector(".comms-timeline");if(timeline)observer.observe(timeline);
     const mutations=new MutationObserver(()=>{const target=area.querySelector(".comms-timeline");if(target)observer.observe(target);update();});
     mutations.observe(area,{childList:true,subtree:true});
@@ -207,7 +207,7 @@ export function Conversation({locale,thread,changed,toolbar,context}:{locale:Loc
     </div>
     {away&&!term&&<button type="button" className="comms-tail-action" onClick={jumpToLatest}>{locale==="ar"?"أحدث الرسائل ↓":"Neueste Nachrichten ↓"}</button>}
     {thread.canReply?<form className="comms-composer auth-form" onSubmit={compose}>
-      {quote&&<div className="notice">
+      {quote&&<div className="notice comms-reply-draft">
         <span>{text.reply} · <bdi>{quote.authorName??text.school}</bdi></span>
         {quote.body&&<p dir="auto">{quote.body.slice(0,140)}</p>}
         <button className="plain-button" type="button" disabled={attempt?.pending} onClick={()=>{setQuote(undefined);chatDrafts.write(actor,thread.id,{body});setAttempt(undefined);}}>{text.cancelReply}</button>
@@ -224,6 +224,21 @@ export function Conversation({locale,thread,changed,toolbar,context}:{locale:Loc
       </div>
     </form>:<p>{text.closed}</p>}
   </section></>;
+}
+
+function sameMessageGroup(first:ChatMessage|undefined,second:ChatMessage|undefined,direct:boolean) {
+  // A shared inbox does not expose a stable sender identifier for inbound messages.
+  return Boolean(first&&second&&first.source==="human"&&second.source==="human"&&
+    first.own===second.own&&(first.own||direct)&&
+    new Date(first.createdAt).toDateString()===new Date(second.createdAt).toDateString());
+}
+
+function isShortEmojiMessage(body:string) {
+  if(typeof Intl.Segmenter!=="function")return false;
+  const clusters=Array.from(new Intl.Segmenter(undefined,{granularity:"grapheme"}).segment(body.trim()),part=>part.segment).filter(part=>part.trim());
+  return clusters.length>0&&clusters.length<=3&&clusters.every(part=>
+    /^(?:\p{Emoji_Presentation}|\p{Regional_Indicator})/u.test(part)||
+    /^\p{Extended_Pictographic}\uFE0F/u.test(part)||/^[#*0-9]\uFE0F?\u20E3$/u.test(part));
 }
 
 function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pauseFollow,activeMenu,setActiveMenu}:{locale:Locale;thread:ThreadSummary;term:string;ack?:ChatMessage;
@@ -426,14 +441,17 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
     {cursor&&<button type="button" className="plain-button" onClick={()=>void older()} disabled={paging}>{text.older}</button>}
     {failure&&<p role="alert">{failure}</p>}
     {!rows.length&&<p className="comms-empty-thread" role="status">{term?(locale==="ar"?"لا توجد رسائل مطابقة":"Keine passenden Nachrichten"):(locale==="ar"?"لا توجد رسائل بعد":"Noch keine Nachrichten")}</p> }
-    <ol className="comms-timeline">{timeline.map((original,index)=>{const pending=Object.prototype.hasOwnProperty.call(optimistic,original.id);const message=pending?{...original,reactions:projectReaction(original.reactions,optimistic[original.id]??null)}:original;const date=new Date(message.createdAt);const stamp=date.toLocaleTimeString(locale==="ar"?"ar":"de-DE",{hour:"2-digit",minute:"2-digit"});const delivered=message.counterpartDelivered===true||message.counterpartRead===true;const status=message.own?(delivered?text.delivered:text.sent):"";const newDay=index===0||new Date(timeline[index-1]!.createdAt).toDateString()!==date.toDateString();return <Fragment key={message.id}>{newDay&&<li className="comms-day-divider">{date.toLocaleDateString(locale==="ar"?"ar":"de-DE",{day:"numeric",month:"long",year:"numeric"})}</li>}<li id={`message-${message.id}`} tabIndex={-1} data-own={message.own} data-highlight={highlight===message.id} className="comms-message">
+    <ol className="comms-timeline">{timeline.map((original,index)=>{const pending=Object.prototype.hasOwnProperty.call(optimistic,original.id);const message=pending?{...original,reactions:projectReaction(original.reactions,optimistic[original.id]??null)}:original;const date=new Date(message.createdAt);const stamp=date.toLocaleTimeString(locale==="ar"?"ar":"de-DE",{hour:"2-digit",minute:"2-digit"});const delivered=message.counterpartDelivered===true||message.counterpartRead===true;const status=message.own?(delivered?text.delivered:text.sent):"";const newDay=index===0||new Date(timeline[index-1]!.createdAt).toDateString()!==date.toDateString();return <Fragment key={message.id}>{newDay&&<li className="comms-day-divider">{date.toLocaleDateString(locale==="ar"?"ar":"de-DE",{day:"numeric",month:"long",year:"numeric"})}</li>}<li id={`message-${message.id}`} tabIndex={-1} data-own={message.own}
+      data-previous-same={sameMessageGroup(timeline[index-1],message,thread.kind==="direct")}
+      data-next-same={sameMessageGroup(message,timeline[index+1],thread.kind==="direct")}
+      data-media={message.attachments.length>0} data-highlight={highlight===message.id} className="comms-message">
       {!message.own&&(thread.kind!=="direct"||message.source==="system")&&<strong className="comms-message-author"><bdi>{message.authorName??text.school}</bdi></strong>}
-      {message.reply&&<button type="button" className="plain-button" aria-label={text.target} onClick={()=>{
+      {message.reply&&<button type="button" className="plain-button comms-message-quote" aria-label={text.target} onClick={()=>{
         if(message.reply)void jump(message.reply);
-      }}><bdi>{message.reply.authorName??text.school}</bdi>{message.reply.preview&&<> · <bdi>{message.reply.preview}</bdi></>}</button>}
+      }}><bdi>{message.reply.authorName??text.school}</bdi>{message.reply.preview&&<bdi className="comms-quote-preview">{message.reply.preview}</bdi>}</button>}
       {message.broadcastTitle&&<strong dir="auto">{message.broadcastTitle}</strong>}
       {message.body&&<p dir="auto" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}
-        className="comms-gesture-message"
+        className="comms-gesture-message" data-short-emoji={!message.attachments.length&&isShortEmojiMessage(message.body)}
         onPointerDown={event=>beginPress(event,message.id)}
         onPointerMove={event=>movePress(event,thread.canReply&&message.replyable)}
         onPointerUp={event=>finishPress(event,message)}

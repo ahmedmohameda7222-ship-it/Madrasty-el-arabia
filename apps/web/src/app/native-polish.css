@@ -706,11 +706,7 @@
   .school-shell[data-view="thread"] .comms-message-area:has(.comms-timeline){display:flex;flex-direction:column;align-items:stretch}
   .school-shell[data-view="thread"] .comms-message-area:has(.comms-timeline)>*{flex:none}
   .school-shell[data-view="thread"] .comms-message-area:has(.comms-timeline)>:first-child{margin-block-start:auto}
-  .school-shell[data-view="thread"] .comms-message{width:fit-content;max-inline-size:84%;border:0;border-radius:12px 12px 12px 3px;padding:8px 10px 5px;background:var(--chat-incoming);color:var(--chat-text);box-shadow:0 1px 1px #0001;line-height:1.35}
-  .school-shell[data-view="thread"] .comms-message[data-own=true]{border-radius:12px 12px 3px 12px;background:var(--chat-outgoing)}
-  [dir=rtl] .school-shell[data-view="thread"] .comms-message{border-radius:12px 12px 3px 12px}
-  [dir=rtl] .school-shell[data-view="thread"] .comms-message[data-own=true]{border-radius:12px 12px 12px 3px}
-  .school-shell[data-view="thread"] .comms-timeline{gap:5px}
+  .school-shell[data-view="thread"] .comms-message{width:fit-content;border:0;box-shadow:0 1px 1px #0001;line-height:1.35}
   .school-shell[data-view="thread"] .comms-day-divider{border-radius:9px;font-size:12px}
   .school-shell[data-view="thread"] .comms-message-time{font-size:12px}
   .school-shell[data-view="thread"] .comms-message:has(.comms-message-actions[open]:not([data-anchored-actions])){inline-size:min(100%,24rem);max-inline-size:100%}
