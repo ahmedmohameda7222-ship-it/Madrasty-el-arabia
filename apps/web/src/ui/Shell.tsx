@@ -348,7 +348,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   if (actor.persona !== "admin" || mayManageStudents) destinations.splice(1,0,roleTab[actor.persona]);
   const visibleDestinations = guardian ? destinations.filter(tab => tab !== "more") : destinations;
   const commSection=pathname===`/${locale}/directory`?"chat":pathname===`${root}/more/updates`?"home":[`${root}/more/news`,`${root}/more/broadcasts`].includes(pathname)?"feed":undefined;
-  const showBack = pathname!==root+"/more/record-payment" && (onProfile || showMoreBack || Boolean(returnChild && (pathname.startsWith(`${root}/children/`) || pathname===`${root}/calendar`)));
+  const showBack = pathname!==root+"/more/record-payment" && !(pathname===root+"/more/grading" && screenMode==="task") && (onProfile || showMoreBack || Boolean(returnChild && (pathname.startsWith(`${root}/children/`) || pathname===`${root}/calendar`)));
   const compactBack = pathname !== `/${locale}/directory` && showBack;
   const callerSection=noticeCaller?.pathname===`/${locale}/directory`?"chat":noticeCaller?.pathname===root+"/more/updates"?"home":noticeCaller&&[root+"/more/news",root+"/more/broadcasts"].includes(noticeCaller.pathname)?"feed":undefined;
   const active = resolveSchoolTab({persona:actor.persona,pathname:noticeCaller?.pathname??pathname,root,destinations,commSection:noticeCaller?callerSection:commSection,returnChild:noticeCaller?childScope.safeParse(noticeCaller.searchParams.get("returnChild")).data:returnChild,overlayCaller:guardian&&(onProfile||onPreferences)?returnTo:undefined});

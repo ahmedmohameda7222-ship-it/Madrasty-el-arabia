@@ -3,7 +3,7 @@
 import Link from "next/link";
 import {useSearchParams} from "next/navigation";
 import {z} from "zod";
-import { useEffect,useState,type FormEvent } from "react";
+import { useEffect,useLayoutEffect,useRef,useState,type FormEvent } from "react";
 import {
   curriculumOffering,homeworkEntry,homeworkGradeBulkInput,homeworkGradeBulkReceipt,homeworkGradeCorrection,homeworkGradeInput,
   homeworkGradeReceipt,homeworkGradeRow,homeworkGradingItem,homeworkScore,
@@ -14,6 +14,7 @@ import { useSchoolCommand } from "@/api/commands";
 import { dictionary,localizedError } from "@/i18n";
 import { TimetableRead,timetableError,useTimetableRead } from "@/features/school/timetable/shared";
 import { useAccountScope } from "@/ui/AccountScope";
+import { ActiveTask } from "@/ui/ScreenMode";
 import { AcademicPageItems, AcademicScopeValue,offeringText,useAcademicPage } from "./shared";
 import {readGradebookContext,writeGradebookContext,type GradebookContext} from "./gradebook-context";
 
@@ -30,17 +31,44 @@ const copy={
     rebase:"Aktuelle Punktzahl prüfen und Änderung übernehmen",before:"Vorheriger Wert",after:"Aktueller Wert",emptyFeedback:"Ohne Rückmeldung"},
 } as const;
 const offerings=curriculumOffering.array(),homework=homeworkGradingItem.array(),roster=homeworkGradeRow.array(),history=homeworkGradeCorrection.array();
+type GradeExit = Map<string,{dirty:boolean;pending:boolean}>;
+function useGradeExitState(exit:GradeExit,key:string,dirty:boolean,pending:boolean){
+  useLayoutEffect(()=>{
+    if(!dirty&&!pending)return;
+    const unload=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};
+    exit.set(key,{dirty,pending});
+    window.addEventListener("beforeunload",unload);
+    return ()=>{exit.delete(key);window.removeEventListener("beforeunload",unload);};
+  },[exit,key,dirty,pending]);
+}
+
 
 export function Gradebook({locale,initial}:{locale:Locale;initial?:string}){
   const text=copy[locale];
   const routeParams=useSearchParams();
   const [id,setId]=useState(initial);
   const [classId,setClassId]=useState(()=>readGradebookContext(routeParams).classId);
+  const exit=useRef<GradeExit>(new Map()).current;
+  const lastRosterUrl=useRef<string>(undefined);
+  const approvedExit=useRef(false);
+  const allowExit=()=>{
+    const active=[...exit.values()];
+    return !active.some(state=>state.pending)&&(!active.some(state=>state.dirty)||window.confirm(
+      locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?"
+    ));
+  };
   useEffect(()=>{
     const restored=readGradebookContext(routeParams);
+    const nextId=z.uuid().safeParse(restored.workId).data;
+    if(id&&nextId!==id&&lastRosterUrl.current&&!approvedExit.current&&!allowExit()){
+      window.history.replaceState(null,"",lastRosterUrl.current);
+      return;
+    }
+    approvedExit.current=false;
     setClassId(restored.classId);
-    setId(z.uuid().safeParse(restored.workId).data);
-  },[routeParams]);
+    setId(nextId);
+    lastRosterUrl.current=nextId?window.location.href:undefined;
+  },[routeParams]); // Only an actual URL change may replace the active selection.
   function navigate(patch:Partial<GradebookContext>,push=false){
     const next=writeGradebookContext(new URLSearchParams(routeParams.toString()),patch);
     const url=window.location.pathname+(next.size?`?${next}`:"")+window.location.hash;
@@ -57,9 +85,10 @@ export function Gradebook({locale,initial}:{locale:Locale;initial?:string}){
   const page=useAcademicPage(id?null:`/academics/grading?limit=25${classId?`&classId=${classId}`:""}`,homework,version);
   const item=useTimetableRead(id?`/academics/homework/${id}`:null,homeworkEntry,version);
   if(id)return <>
+    <ActiveTask/>
     <h1>{text.roster}</h1>
-    <button type="button" className="plain-button" onClick={()=>{setId(undefined);navigate({workId:""});setVersion((n)=>n+1);}}>{text.back}</button>
-    <TimetableRead locale={locale} result={item}>{(value)=><GradeSheet key={id} locale={locale} item={value} version={version}/>}</TimetableRead>
+    <button type="button" className="plain-button" onClick={()=>{if(!allowExit())return;approvedExit.current=true;setId(undefined);navigate({workId:""});setVersion((n)=>n+1);}}>{text.back}</button>
+    <TimetableRead locale={locale} result={item}>{(value)=><GradeSheet key={id} locale={locale} item={value} version={version} exit={exit} allowExit={allowExit}/>}</TimetableRead>
   </>;
   return <>
     <h1>{text.title}</h1>
@@ -104,7 +133,7 @@ function scoreText(locale:Locale,score:number|null){
   return `${fmt.format(score)} / ${fmt.format(20)}`;
 }
 
-function GradeSheet({locale,item,version}:{locale:Locale;item:HomeworkEntry;version:number}){
+function GradeSheet({locale,item,version,exit,allowExit}:{locale:Locale;item:HomeworkEntry;version:number;exit:GradeExit;allowExit:()=>boolean}){
   const text=copy[locale],{persona}=useAccountScope(),command=useSchoolCommand(persona);
   const [updated,setUpdated]=useState(0);
   const [drafts,setDrafts]=useState<Record<string,ScoreDraft>>({});
@@ -115,6 +144,7 @@ function GradeSheet({locale,item,version}:{locale:Locale;item:HomeworkEntry;vers
   const path=`/academics/homework/${item.id}/grades` as const;
   const page=useAcademicPage(`${path}?limit=35`,roster,version+updated);
   const changed=Object.keys(drafts).length;
+  useGradeExitState(exit,"bulk",changed>0,busy);
 
   function setDraft(row:HomeworkGradeRow,draft?:ScoreDraft){
     setDrafts((old)=>{
@@ -164,7 +194,7 @@ function GradeSheet({locale,item,version}:{locale:Locale;item:HomeworkEntry;vers
     <h2 dir="auto">{item.title}</h2>
     <p><bdi>{item.classCode} · {locale==="ar"?item.subjectNameAr:item.subjectNameDe}</bdi></p>
     <div className="header-actions">
-      <Link className="plain-button" href={`/${locale}/school/more/homework?work=${item.id}`}>{text.details}</Link>
+      <Link className="plain-button" href={`/${locale}/school/more/homework?work=${item.id}`} onNavigate={event=>{if(!allowExit())event.preventDefault();}}>{text.details}</Link>
       <button type="button" className="plain-button" disabled={busy} onClick={refresh}>{text.refresh}</button>
     </div>
     {item.canGrade&&changed>0&&<button type="button" className="primary-button teacher-gradebook-save" disabled={busy||!page.visible?.items||!!page.visible.error}
@@ -188,21 +218,23 @@ function GradeSheet({locale,item,version}:{locale:Locale;item:HomeworkEntry;vers
         {draft&&draft.revision!==row.revision&&<button type="button" className="plain-button" disabled={busy}
           onClick={()=>setDraft(row,{...draftOf(row),raw:draft.raw,reason:draft.reason})}>{text.rebase}</button>}
         {errors[row.studentId]&&<p role="alert">{errors[row.studentId]}</p>}
-        <IndividualGrade locale={locale} item={item} row={row} disabled={busy} refresh={refresh}
+        <IndividualGrade locale={locale} item={item} row={row} disabled={busy} refresh={refresh} exit={exit}
           saved={()=>{setDraft(row);refresh();}}/>
       </li>;
     })}</ul>}</AcademicPageItems>
   </section>;
 }
 
-function IndividualGrade({locale,item,row,disabled,saved,refresh}:{
-  locale:Locale;item:HomeworkEntry;row:HomeworkGradeRow;disabled:boolean;saved:()=>void;refresh:()=>void;
+function IndividualGrade({locale,item,row,disabled,saved,refresh,exit}:{
+  locale:Locale;item:HomeworkEntry;row:HomeworkGradeRow;disabled:boolean;saved:()=>void;refresh:()=>void;exit:GradeExit;
 }){
   const text=copy[locale],{persona}=useAccountScope(),command=useSchoolCommand(persona);
   const [editor,setEditor]=useState<ScoreDraft&{feedback:string;beforeFeedback:string|null}>();
   const [displayHistory,setDisplayHistory]=useState(false),[saving,setSaving]=useState(false),[notice,setNotice]=useState<string>();
   const path=`/academics/homework/${item.id}/grades/${row.studentId}` as const;
   const entries=useTimetableRead(displayHistory?path:null,history,row.revision);
+  useGradeExitState(exit,path,Boolean(editor&&(decimal(editor.raw)!==editor.previous||
+    (editor.feedback.trim()||null)!==editor.beforeFeedback||editor.reason.trim())),saving);
   async function save(event:FormEvent){
     event.preventDefault();
     if(!editor)return;
