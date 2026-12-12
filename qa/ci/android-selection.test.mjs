@@ -884,3 +884,9 @@ test('Class geometry and Native primary metric/device-clock observations remain 
   assert.deepEqual(androidMatrix('class-metrics-and-device-clock').include,desired);
   assert.equal(desired.length,4);
 });
+
+test('Import fixture and composer readiness replay only three red lanes',()=>{
+  const desired=[...androidMatrix('saved-import-resume-390').include,...androidMatrix('late-auth-contact-text-both').include];
+  assert.deepEqual(androidMatrix('import-and-contact-retry').include,desired);
+  assert.equal(desired.length,3);
+});

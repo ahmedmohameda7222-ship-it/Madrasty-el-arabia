@@ -39,7 +39,7 @@ try{
     const familyName="QA T0606 Saved Import";
     const childName="QA Saved Import Pupil",guardianName="QA Saved Import Guardian";
     const csv=["familyKey,familyName,childKey,childName,guardianKey,guardianName,email,communicationLocale,payerCandidate",
-      [key,familyName,key+"-child",childName,key+"-guardian",key+"@madrasty.invalid","de","yes"].join(",")].join("\n");
+      [key,familyName,key+"-child",childName,key+"-guardian",guardianName,key+"@madrasty.invalid","de","yes"].join(",")].join("\n");
     const auth={token:admin,persona:"admin" as const};
     const uploaded=(await fixtureApi(school,base,{...auth,method:"POST",key:key+".upload",status:201,
       body:{fileName,mime:"text/csv",bytesBase64:Buffer.from(csv,"utf8").toString("base64")}})).payload.data;

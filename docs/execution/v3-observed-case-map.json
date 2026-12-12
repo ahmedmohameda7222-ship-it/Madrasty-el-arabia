@@ -20,7 +20,8 @@
     "localized-inbox-row-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-archive-row-closure-t11-01",
     "scoped-material-nav-chart": "docs/execution/v3-acceptance-continuation.md#scoped-motion-t08-03-and-chart-t12-13-results",
     "clean-tab-authorized-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-clean-tab-context-closure-t04-02",
-    "payment-authoritative-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-authoritative-payment-closure-t05-02"
+    "payment-authoritative-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-authoritative-payment-closure-t05-02",
+    "calendar-natural-focus-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-calendar-natural-caller-closure-t07-01"
   },
   "externallyBlocked": {
     "UI-T03-08": "docs/execution/v3-physical-device-checklist.md",
@@ -36,7 +37,8 @@
     "UI-T09-09": "finance-network-five-profiles",
     "UI-T11-01": "localized-inbox-row-five-profiles",
     "UI-T04-02": "clean-tab-authorized-five-profiles",
-    "UI-T05-02": "payment-authoritative-five-profiles"
+    "UI-T05-02": "payment-authoritative-five-profiles",
+    "UI-T07-01": "calendar-natural-focus-five-profiles"
   },
   "partial": {
     "UI-T01-01": "legacy-r14",
@@ -64,7 +66,6 @@
     "UI-T06-06": "mapped-family-wizard-steps",
     "UI-T06-09": "legacy-r14",
     "UI-T06-10": "legacy-r14",
-    "UI-T07-01": "mapped-calendar-modal-focus",
     "UI-T07-05": "legacy-r14",
     "UI-T07-06": "legacy-r14",
     "UI-T08-03": "scoped-material-nav-chart",

@@ -3531,8 +3531,38 @@ class AuthenticatedJourneyTest {
             val send=compose.onNodeWithTag("chat-send-action")
             val pendingLabel=compose.onNodeWithText("Wird gesendet",substring=false)
             val failureLabel=compose.onNodeWithText("Nachricht konnte nicht gesendet werden. Der Entwurf ist hier verfügbar.",substring=false)
-            input.assertIsDisplayed().performTextReplacement(text)
-            awaitFocusedImeHidden()
+            val live=runBlocking(Dispatchers.Main.immediate){
+                JSONObject(model.schoolRequest("/threads/$thread")).getJSONObject("data")
+            }
+            assertEquals(thread,live.getString("id"))
+            assertTrue("The synthetic actor must have real reply authority",live.getBoolean("canReply"))
+            val renderedGreeting=hasAnyAncestor(hasTestTag("chat-timeline-viewport")) and hasText(greeting,substring=true)
+            val editable=hasTestTag("chat-input") and hasSetTextAction() and isEnabled()
+            var inputPhase="wait-live-renderer"
+            try{
+                compose.waitUntil(25_000){
+                    compose.onAllNodes(renderedGreeting).fetchSemanticsNodes().size==1&&
+                        compose.onAllNodes(editable).fetchSemanticsNodes().size==1&&compose.onNode(editable).isDisplayed()
+                }
+                compose.onNode(renderedGreeting).assertIsDisplayed()
+                inputPhase="enter-text"
+                val emptyDraft=input.assertIsDisplayed().assertIsEnabled().fetchSemanticsNode().config[SemanticsProperties.EditableText]
+                assertTrue("Retry starts with a blank composer",emptyDraft.text.isEmpty())
+                input.performTextInput(text)
+                input.assertTextContains(text)
+                compose.runOnIdle{assertEquals(text,nav.chatDrafts.read(thread)?.body)}
+                inputPhase="focused-ime-hidden"
+                awaitFocusedImeHidden()
+            }catch(problem:Throwable){
+                val diagnostic=runCatching{
+                    val messages=compose.onAllNodes(renderedGreeting).fetchSemanticsNodes().size
+                    val editors=compose.onAllNodes(editable).fetchSemanticsNodes().size
+                    val visible=editors==1&&compose.onNode(editable).isDisplayed()
+                    "greeting="+messages+" editors="+editors+" visible="+(if(visible)1 else 0)
+                }.getOrDefault("bounded-observation-unavailable")
+                android.util.Log.e("MadrastyNativeQA","Contact text input failed phase=$inputPhase $diagnostic")
+                throw problem
+            }
             assertTrue(marker("armed").createNewFile())
             send.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
             compose.waitUntil(25_000){marker("held").isFile}
