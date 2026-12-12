@@ -50,6 +50,12 @@ const lanes=Object.freeze({
       requiredPngs:['de','ar'].flatMap(locale=>['current','changed-period','reduced'].map(stage=>`qa-artifacts/ui-after/finance-overview-chart-d14-${adapter}-${locale}-${stage}.png`)),
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'browser-microphone-denial-'+adapter,lane(engine,[{
+      ...run('ui-browser-microphone-denial.spec.ts',undefined,{QA_V3_MIC_PERMISSION_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['denied','text-fallback'].map(stage=>`qa-artifacts/ui-after/browser-mic-denied-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'}),
+  ])),
   'comms-ordinary-scroll-wi':lane('webkit',[{
     ...run('ui-comms-ordinary-scroll-wi.spec.ts',undefined,{},'off'),
     requiredPngs:['inbox','conversation'].map(owner=>`qa-artifacts/ui-after/comms-ordinary-scroll-wi-${owner}-menu.png`),

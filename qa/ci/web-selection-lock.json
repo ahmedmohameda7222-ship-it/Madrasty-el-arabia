@@ -1,4 +1,13 @@
 {
+  "browser-microphone-denial-ios": [
+    "5f38f9c8f9d58cc00da3d4c5f488f1e0a43654ae65520b124ad1e595918d4ff4"
+  ],
+  "browser-microphone-denial-android": [
+    "43224a496d267ab5b41943a6b2071b7c199c94d6e59f42ba1dd305d71ce02d4f"
+  ],
+  "browser-microphone-denial-web": [
+    "43224a496d267ab5b41943a6b2071b7c199c94d6e59f42ba1dd305d71ce02d4f"
+  ],
   "finance-chart-d14-ios": [
     "18ea6c39ce9cfda528af69595b3a4b51a0490368bed058fcc5f66970a38971bf"
   ],

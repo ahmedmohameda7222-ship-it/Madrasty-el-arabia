@@ -5,6 +5,9 @@ import android.content.ContentValues
 import android.graphics.Bitmap
 import android.os.Environment
 import android.provider.MediaStore
+import android.view.KeyEvent
+import android.view.WindowInsets
+import android.view.inspector.WindowInspector
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -70,6 +73,16 @@ class NativeGradeSaveRetryTest {
         fun marker(stage:String)=context.filesDir.resolve("native-qa-grade-save-retry-$stage")
         fun mark(stage:String){check(marker(stage).createNewFile())}
         fun waitMark(stage:String){compose.waitUntil(20_000){marker(stage).isFile}}
+        fun focusedImeVisible():Boolean?{
+            // The real input owner can be briefly absent during Activity
+            // transitions; missing ownership must not count as a hidden IME.
+            var result:Boolean?=null
+            instrumentation.runOnMainSync{
+                val owners=WindowInspector.getGlobalWindowViews().filter{it.hasWindowFocus()&&it.isShown&&it.rootWindowInsets!=null}
+                if(owners.isNotEmpty())result=owners.any{it.rootWindowInsets!!.isVisible(WindowInsets.Type.ime())}
+            }
+            return result
+        }
         fun rows(path:String):List<JSONObject>{
             val data=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest(path)).getJSONArray("data")}
             return (0 until data.length()).map(data::getJSONObject)
@@ -173,6 +186,19 @@ class NativeGradeSaveRetryTest {
             editedScore.assertTextContains("7")
             tap(feedback,scroll=true)
             feedback.performTextInput(staged)
+            feedback.assertTextContains(staged).assertIsFocused()
+            // The old A390 held frame retained Android's keyboard over the
+            // actual action strip. Model a real user closing only the IME,
+            // not an app Back, discard or a synthetic insets mutation.
+            compose.waitUntil(10_000){focusedImeVisible()!=null}
+            if(focusedImeVisible()==true){
+                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                compose.waitUntil(10_000){focusedImeVisible()==false}
+            }
+            assertEquals("A real focused Gradebook window must have its IME hidden",false,focusedImeVisible())
+            compose.onAllNodes(isDialog()).assertCountEquals(0)
+            compose.runOnIdle{assertEquals(WorkspacePage.Gradebook(),navigation.page);assertEquals(actor,model.session?.actor)}
+            editedScore.assertTextContains("7")
             feedback.assertTextContains(staged)
             val save=clickable("Speichern")
             val saved=hasText("Gespeichert",substring=false)
@@ -180,6 +206,7 @@ class NativeGradeSaveRetryTest {
             val cancel=clickable("Abbrechen")
             marker("armed").writeText("$work/$pupil")
             fun pending(){
+                assertEquals("The device keyboard must not cover pending Gradebook actions",false,focusedImeVisible())
                 val action=exact(hasText("Speichern",substring=false))
                 action.assertIsDisplayed().assertIsNotEnabled()
                 exact(hasText("Abbrechen",substring=false)).assertIsNotEnabled()
@@ -192,15 +219,24 @@ class NativeGradeSaveRetryTest {
             pending()
             exact(hasText("Speichern",substring=false)).performTouchInput{click()}
             // The outside signed Teacher already verified provider rows before the held marker.
+            pending()
             capture("held")
+            pending()
+            mark("held-frame")
             mark("reject")
-            exact(rejected).assertIsDisplayed()
+            // Rejection text can mount outside the viewport. Bring the real
+            // mounted error into view before requiring its rendered state.
+            exact(rejected).performScrollTo().assertIsDisplayed()
             compose.onAllNodes(saved).assertCountEquals(0)
             feedback.performScrollTo().assertTextContains(staged)
             editedScore.performScrollTo().assertTextContains("7")
             unchanged()
-            exact(rejected).performScrollTo()
+            assertEquals(false,focusedImeVisible())
+            exact(rejected).performScrollTo().assertIsDisplayed()
             capture("rejected")
+            exact(rejected).assertIsDisplayed()
+            compose.onAllNodes(saved).assertCountEquals(0)
+            mark("rejected-frame")
             tap(exact(save),scroll=true)
             waitMark("retry-held")
             pending()

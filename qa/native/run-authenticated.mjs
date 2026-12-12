@@ -169,7 +169,7 @@ const financeSummaryGate=financeSummaryMode?createFinanceSummaryRecoveryGate({
     throw Error("Isolated Finance Summary failure phase was not acknowledged");
   },
 }):undefined;
-const gradeStages=["armed","held","reject","retry-held","submit","finished"];
+const gradeStages=["armed","held","held-frame","reject","rejected-frame","retry-held","submit","finished"];
 const gradeFile=stage=>{
   assert.ok(gradeStages.includes(stage));
   return "files/native-qa-grade-save-retry-"+stage;
@@ -183,6 +183,8 @@ async function gradeBarrier(ready,release,deadline,verifyAuthority){
   await qaShell("umask 077; touch "+gradeFile(ready));
   do{
     if(await hasGradeMark(release)){
+      assert.ok(await hasGradeMark(ready==="held"?"held-frame":"rejected-frame"),
+        "Gradebook phase release preceded the actual rendered capture");
       assert.ok(performance.now()<deadline,"Gradebook release arrived after its held deadline");
       return;
     }
@@ -994,6 +996,13 @@ try{
     catch(error){
       const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeMicrophonePermissionDenialTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeHomeworkDisclosureTest|NativeNewsPublicationRetryTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
       if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
+      if(invoiceHistoryDisclosure){
+        // Bounded numeric/status evidence only: no URL, statement row, pupil or invoice.
+        console.error("Native invoice history observation: "+JSON.stringify({
+          attempts:statementObservations.length,writes:disclosureWrites,
+          responses:statementObservations.slice(0,4),
+        }));
+      }
       if(selected.includes(optionalNativeJourneys.guardianMaterialRipple)){
         try{
           const ripple=command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat","files/native-qa-material-ripple-stage"]).trim();
@@ -1135,9 +1144,14 @@ try{
         }
         assert.equal(digests.size,3,"Native News publication outcome rasters must all be distinct");
       }
-      if(gradeSaveGate)for(const stage of ["held","rejected","confirmed"]){
-        const png=readFileSync(join("qa-artifacts/native-account","teacher-de-grade-save-retry-"+stage+".png"));
-        assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact Native Gradebook retry capture");
+      if(gradeSaveGate){
+        const digests=new Set();
+        for(const stage of ["held","rejected","confirmed"]){
+          const png=readFileSync(join("qa-artifacts/native-account","teacher-de-grade-save-retry-"+stage+".png"));
+          assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact Native Gradebook retry capture");
+          digests.add(createHash("sha256").update(png).digest("hex"));
+        }
+        assert.equal(digests.size,3,"Native Gradebook pending, rejected and confirmed rasters must all be distinct");
       }
       if(selected.includes(optionalNativeJourneys.guardianBrowseAnchor))for(const stage of ["before","after"]){
         const png=readFileSync(join("qa-artifacts/native-account","guardian-de-browse-anchor-"+stage+".png"));

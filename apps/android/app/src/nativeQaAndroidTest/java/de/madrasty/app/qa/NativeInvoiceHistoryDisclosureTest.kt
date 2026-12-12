@@ -60,12 +60,15 @@ class NativeInvoiceHistoryDisclosureTest {
         val button=hasText(label,substring=false) and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button) and hasClickAction()
         val collapsed=locale.getString(R.string.school_section_collapsed)
         val expanded=locale.getString(R.string.school_section_expanded)
-        val line=SemanticsMatcher("exact invoice history amount row"){node->
-            if(SemanticsProperties.Text !in node.config)false else node.config[SemanticsProperties.Text].any{
-                it.text.replace(Regex("[\\u061c\\u200e\\u200f\\u2066-\\u2069]"),"")=="Rechnung · 45.00 EUR"
-            }
-        }
+        val closed=button and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,collapsed)
+        val openedButton=button and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,expanded)
+        fun normalize(text:String)=text.replace(Regex("[\\u061c\\u200e\\u200f\\u2066-\\u2069]"),"")
         var stage="mount"
+        var widthPx=0
+        var heightPx=0
+        var touchX=-1
+        var touchY=-1
+        var expandedObserved=false
         try{
             compose.setContent {
                 InterfaceLanguageProvider("de",{}) {
@@ -82,16 +85,26 @@ class NativeInvoiceHistoryDisclosureTest {
             val period=original.getString("period")
             assertEquals(4500L,original.getLong("totalMinor"))
             assertEquals(4500L,original.getLong("balanceMinor"))
+            assertEquals("EUR",original.getString("currency"))
+            val invoiceKind=locale.getString(R.string.finance_report_invoice)
+            val amount="45.00 EUR" // independent literal from 4500 minor-unit fixture
+            val line=SemanticsMatcher("exact localized authorized invoice history amount"){node->
+                if(SemanticsProperties.Text !in node.config)false else node.config[SemanticsProperties.Text].any{
+                    normalize(it.text)=="$invoiceKind · $amount"
+                }
+            }
             val owner=WorkspacePage.FinanceReport(student,period)
             compose.runOnIdle{nav.open(owner)}
-            val states=mutableListOf<Pair<String?,String?>>()
             for(action in listOf("label","center","keyboard")){
                 stage="$action-collapsed"
-                val row=unique(button).performScrollTo().assertIsDisplayed().assertIsEnabled()
+                expandedObserved=false
+                touchX=-1
+                touchY=-1
+                val row=unique(closed).performScrollTo().assertIsDisplayed().assertIsEnabled()
                 val base=row.fetchSemanticsNode()
-                val closedState=if(SemanticsProperties.StateDescription in base.config)
-                    base.config[SemanticsProperties.StateDescription] else null
                 val bounds=base.boundsInWindow
+                widthPx=bounds.width.toInt()
+                heightPx=bounds.height.toInt()
                 row.assertHeightIsAtLeast(56.dp).assertWidthIsAtLeast(56.dp)
                 compose.onAllNodes(line).assertCountEquals(0)
                 stage="$action-activation"
@@ -100,9 +113,15 @@ class NativeInvoiceHistoryDisclosureTest {
                         val text=unique(hasText(label,substring=false),unmerged=true).fetchSemanticsNode().boundsInWindow
                         val local=text.center-bounds.topLeft
                         assertTrue(local.x in 0f..bounds.width&&local.y in 0f..bounds.height)
+                        touchX=local.x.toInt()
+                        touchY=local.y.toInt()
                         row.performTouchInput{click(local)}
                     }
-                    "center"->row.performTouchInput{click(center)}
+                    "center"->row.performTouchInput{
+                        touchX=center.x.toInt()
+                        touchY=center.y.toInt()
+                        click(center)
+                    }
                     "keyboard"->{
                         var tabs=0
                         while(compose.onAllNodes(button and isFocused()).fetchSemanticsNodes().isEmpty()&&tabs<48){
@@ -114,32 +133,29 @@ class NativeInvoiceHistoryDisclosureTest {
                         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
                     }
                 }
+                stage="$action-expanded"
+                val opened=unique(openedButton)
+                assertEquals(base.id,opened.fetchSemanticsNode().id)
+                expandedObserved=true
                 stage="$action-statement"
-                val opened=unique(button)
                 val body=unique(line)
                 if(!body.isDisplayed())body.performScrollTo()
                 body.assertIsDisplayed()
-                val current=opened.fetchSemanticsNode()
-                assertEquals(base.id,current.id)
-                val openState=if(SemanticsProperties.StateDescription in current.config)
-                    current.config[SemanticsProperties.StateDescription] else null
-                states+=closedState to openState
                 if(action=="keyboard")opened.assertIsFocused()
                 assertEquals(owner,nav.page)
                 assertEquals(actor,model.session?.actor)
                 stage="$action-reset"
                 opened.performScrollTo().assertIsDisplayed().performTouchInput{click()}
                 compose.waitUntil(20_000){compose.onAllNodes(line).fetchSemanticsNodes().isEmpty()}
-                assertEquals(base.id,unique(button).fetchSemanticsNode().id)
+                assertEquals(base.id,unique(closed).fetchSemanticsNode().id)
             }
             stage="authority"
             val after=authority()
             assertEquals(original.getInt("revision"),after.getInt("revision"))
             assertEquals(4500L,after.getLong("balanceMinor"))
-            stage="disclosure-semantics"
-            assertEquals("Each real toggle must expose localized collapsed/expanded state",List(3){collapsed to expanded},states)
         }catch(error:Throwable){
-            android.util.Log.e("MadrastyNativeQA","Native invoice history stage="+stage+" failure="+error.javaClass.simpleName)
+            android.util.Log.e("MadrastyNativeQA",
+                "Native invoice history stage=$stage failure=${error.javaClass.simpleName} expanded=$expandedObserved rowWidth=$widthPx rowHeight=$heightPx touchX=$touchX touchY=$touchY")
             throw error
         }finally{
             if(model.session!=null){

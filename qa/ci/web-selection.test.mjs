@@ -1038,3 +1038,17 @@ test('F15 Web runs only two independently locked owners across three profiles pl
     assert.equal(history.specs[0].requiredPngs.length,2);
   }
 });
+
+test('actual microphone policy trials use isolated exact WI, WA and WD lanes',async()=>{
+  const {parse}=await import('yaml');
+  const matrix=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(matrix.env.MODE,/V3_CASE_MICROPHONE_AND_GRADE_RETRY/);
+  const selector=matrix.run.split('\n').find(line=>line.includes('browser-microphone-denial)'));
+  assert.ok(selector?.includes('length==3'));
+  for(const [adapter,project] of [['ios','webkit'],['android','chromium'],['web','chromium']]){
+    const lane=getWebLane('browser-microphone-denial-'+adapter);
+    assert.equal(lane.project,project);
+    assert.deepEqual(lane.specs[0].env,{QA_V3_MIC_PERMISSION_ADAPTER:adapter});
+    assert.equal(lane.specs[0].requiredPngs.length,4);
+  }
+});

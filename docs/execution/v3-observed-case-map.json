@@ -22,7 +22,8 @@
     "clean-tab-authorized-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-clean-tab-context-closure-t04-02",
     "payment-authoritative-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-authoritative-payment-closure-t05-02",
     "calendar-natural-focus-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-calendar-natural-caller-closure-t07-01",
-    "numeric-presentation-real-owners": "docs/execution/v3-acceptance-continuation.md#scoped-numeric-presentation-t12-13"
+    "numeric-presentation-real-owners": "docs/execution/v3-acceptance-continuation.md#scoped-numeric-presentation-t12-13",
+    "message-retry-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-message-lifecycle-closure-t11-08"
   },
   "externallyBlocked": {
     "UI-T03-08": "docs/execution/v3-physical-device-checklist.md",
@@ -39,7 +40,8 @@
     "UI-T11-01": "localized-inbox-row-five-profiles",
     "UI-T04-02": "clean-tab-authorized-five-profiles",
     "UI-T05-02": "payment-authoritative-five-profiles",
-    "UI-T07-01": "calendar-natural-focus-five-profiles"
+    "UI-T07-01": "calendar-natural-focus-five-profiles",
+    "UI-T11-08": "message-retry-five-profiles"
   },
   "partial": {
     "UI-T01-01": "legacy-r14",
@@ -77,7 +79,6 @@
     "UI-T11-02": "legacy-r14",
     "UI-T11-03": "legacy-r15-r20",
     "UI-T11-07": "legacy-r14",
-    "UI-T11-08": "legacy-r15-r20",
     "UI-T11-09": "legacy-r14",
     "UI-T12-01": "legacy-r14",
     "UI-T12-02": "legacy-r14",

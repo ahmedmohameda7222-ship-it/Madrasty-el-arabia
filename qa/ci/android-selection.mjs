@@ -207,6 +207,7 @@ export function androidMatrix(kind){
   if(kind==='microphone-os-denial-390')return {include:microphoneOsDenial};
   const homeworkDisclosure=[320,390].map(width=>({width,journey:optionalNativeJourneys.homeworkDisclosure}));
   const invoiceHistoryDisclosure=[{width:390,journey:optionalNativeJourneys.invoiceHistoryDisclosure}];
+  if(kind==='native-grade-and-invoice-history-retry')return {include:[...individualGradeSaveRetry,...invoiceHistoryDisclosure]};
   if(kind==='native-disclosures-two-owners')return {include:[...homeworkDisclosure,...invoiceHistoryDisclosure]};
   if(kind==='disclosure-mic-ripple-replay')return {include:[...homeworkDisclosure,...invoiceHistoryDisclosure,...microphoneOsDenial,...guardianMaterialRipple]};
   const customInvoiceReviewEdit=[{width:390,journey:optionalNativeJourneys.customInvoiceReviewEdit}];
