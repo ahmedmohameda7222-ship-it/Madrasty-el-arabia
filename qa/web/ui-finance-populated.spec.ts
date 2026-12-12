@@ -537,58 +537,68 @@ test("UI-T04-04 staged payment amount requires explicit discard before returning
     ]);
     const read=async()=>invoiceDetail.parse((await fixtureApi(school,"/finance/invoices/"+invoice.id,{token,persona:"admin"})).payload.data);
     const before=await read();
-    const page=await context.newPage();
-    let receipts=0;
-    page.on("request",request=>{
-      if(request.method()==="POST"&&new URL(request.url()).pathname==="/api/v1/finance/receipts")receipts++;
-    });
     const paymentUrl="/de/school/more/record-payment?invoice="+invoice.id;
-    const back=page.getByRole("link",{name:"Zurück",exact:true});
-    const dialog=page.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true});
-    const amount=page.getByRole("textbox",{name:/^Erhaltener Betrag/});
+    let receipts=0;
+    async function openPayment(){
+      const document=await context.newPage();
+      document.on("request",request=>{
+        if(request.method()==="POST"&&new URL(request.url()).pathname==="/api/v1/finance/receipts")receipts++;
+      });
+      await document.goto(paymentUrl);
+      if(paymentProfile)await expect(document.locator(".school-shell")).toHaveAttribute("data-platform",paymentProfile);
+      return document;
+    }
+    let page=await openPayment();
+    const back=()=>page.getByRole("link",{name:"Zurück",exact:true});
+    const dialog=()=>page.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true});
+    const amount=()=>page.getByRole("textbox",{name:/^Erhaltener Betrag/});
     const isInvoice=(url:URL)=>url.pathname.endsWith("/invoices")&&url.searchParams.get("invoice")===invoice.id;
-    await page.goto(paymentUrl);
-    if(paymentProfile)await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",paymentProfile);
-    await expect(amount).toBeVisible({timeout:25_000});
-    const original=await amount.inputValue();
-    await back.click();
+    await expect(amount()).toBeVisible({timeout:25_000});
+    const original=await amount().inputValue();
+    await back().click();
     await expect(page).toHaveURL(isInvoice,{timeout:20_000});
-    await page.goto(paymentUrl);
-    await expect(amount).toHaveValue(original,{timeout:25_000});
+    // Give each draft condition a fresh document. A cold WebKit development
+    // invoice navigation can still commit after Next has published its URL.
+    await page.close();
+    page=await openPayment();
+    await expect(amount()).toHaveValue(original,{timeout:25_000});
     const staged="12,34";
-    await amount.fill(staged);
-    await back.click();
-    await expect(dialog).toBeVisible();
+    await amount().fill(staged);
+    await back().click();
+    await expect(dialog()).toBeVisible();
     await expect(page).toHaveURL(url=>url.pathname.endsWith("/record-payment")&&url.searchParams.get("invoice")===invoice.id);
-    await dialog.getByRole("button",{name:"Abbrechen",exact:true}).click();
-    await expect(back).toBeFocused();
-    await expect(amount).toHaveValue(staged);
+    await dialog().getByRole("button",{name:"Abbrechen",exact:true}).click();
+    await expect(back()).toBeFocused();
+    await expect(amount()).toHaveValue(staged);
     expect(await read()).toEqual(before);
     mkdirSync("qa-artifacts/ui-after",{recursive:true});
     await page.screenshot({path:`qa-artifacts/ui-after/payment-dirty-${paymentProfile||"default"}-kept.png`,animations:"disabled"});
-    await back.click();
-    await dialog.getByRole("button",{name:"Änderungen verwerfen",exact:true}).click();
+    await back().click();
+    await dialog().getByRole("button",{name:"Änderungen verwerfen",exact:true}).click();
     await expect(page).toHaveURL(isInvoice,{timeout:20_000});
     expect(await read()).toEqual(before);
     // Exercise the same protected Back for a genuinely reviewed but
     // unsubmitted advanced draft, without re-seeding or writing a receipt.
-    await page.goto(paymentUrl);
+    // Give each draft condition a fresh document. A cold WebKit development
+    // invoice navigation can still commit after Next has published its URL.
+    await page.close();
+    page=await openPayment();
     await page.getByText("Weitere Optionen",{exact:true}).click();
     await page.getByRole("link",{name:"Mehrere Rechnungen oder Überzahlung",exact:true}).click();
     await expect(page).toHaveURL(url=>url.searchParams.get("advanced")==="1"&&url.searchParams.get("invoice")===invoice.id,{timeout:20_000});
-    await amount.fill("57,00");
+    await amount().fill("57,00");
     await page.getByRole("checkbox",{name:"Ich habe den externen Geldeingang bestätigt",exact:true}).check();
     await page.getByRole("button",{name:"Prüfen",exact:true}).click();
     const confirm=page.getByRole("button",{name:"Bestätigen",exact:true});
     await expect(confirm).toBeVisible();
-    await back.click();
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole("button",{name:"Abbrechen",exact:true}).click();
-    await expect(back).toBeFocused();
+    await back().click();
+    await expect(dialog()).toBeVisible();
+    await dialog().getByRole("button",{name:"Abbrechen",exact:true}).click();
+    await expect(back()).toBeFocused();
     await expect(page.getByText(/57,00.*€/)).toBeVisible();
     await expect(confirm).toBeEnabled();
-    await back.click();
-    await dialog.getByRole("button",{name:"Änderungen verwerfen",exact:true}).click();
+    await back().click();
+    await dialog().getByRole("button",{name:"Änderungen verwerfen",exact:true}).click();
     await expect(page).toHaveURL(isInvoice,{timeout:20_000});
     expect(await read()).toEqual(before);
     expect(receipts).toBe(0);
