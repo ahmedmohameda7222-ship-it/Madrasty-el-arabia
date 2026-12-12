@@ -1,5 +1,7 @@
 "use client";
 
+import {ActiveTask} from "@/ui/ScreenMode";
+import {NativeAvatar,NativeSearchField} from "@/ui/NativeControls";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
@@ -150,11 +152,11 @@ function RecordPicker({locale,mode,select,persistSearch=false,ungrouped=false}:{
  async function more(){if(!state.next||busy)return;pending.current?.abort();const ctrl=new AbortController();pending.current=ctrl;setBusy(true);setMoreError("");try{const result=await requestApi(`${path}&cursor=${encodeURIComponent(state.next)}`,studentReader,{signal:ctrl.signal});if(!ctrl.signal.aborted)setState(old=>({rows:[...(old.rows??[]),...result.data],next:result.meta?.nextCursor}));}catch(error){if(!ctrl.signal.aborted)setMoreError(errorText(locale,error));}finally{if(!ctrl.signal.aborted)setBusy(false);}}
  const hint=mode==="students"?text.query:text.guardianQuery;
  return <div className="family-directory-list">
-   <div className="family-search"><input type="search" value={query} aria-label={hint} placeholder={hint} maxLength={120} onChange={e=>setQuery(e.target.value)}/>
+   <div className="family-search"><NativeSearchField locale={locale} label={hint} placeholder={hint} value={query} maxLength={120} onValueChange={setQuery}/>
    {mode==="students"&&<button type="button" className="plain-button" aria-expanded={showFilters} onClick={()=>setShowFilters(v=>!v)}>{ar?"تصفية":"Filter"}</button>}</div>
    {mode==="students"&&showFilters&&<div className="family-filter-panel auth-form"><label>{text.state}<select value={stateFilter} onChange={e=>setFilterValue("studentState",e.target.value)}><option value="">{ar?"الكل":"Alle"}</option><option value="active">{text.active}</option><option value="inactive">{text.inactive}</option></select></label>
      <label>{ar?"الفصل":"Klasse"}<select value={classFilter} onChange={e=>setFilterValue("studentClass",e.target.value)}><option value="">{ar?"الكل":"Alle"}</option><option value="none">{ar?"بدون فصل":"Ohne Klasse"}</option>{classes.data?.map(c=><option key={c.id} value={c.id}>{c.code} · {ar?c.nameAr:c.nameDe}</option>)}</select></label>{classes.error!=null&&<button className="plain-button" type="button" onClick={classes.retry}>{ar?"إعادة تحميل الفصول":"Klassen neu laden"}</button>}</div>}
-   <AsyncSurface locale={locale} state={state.error?{kind:"error",retry,message:errorText(locale,state.error)}:state.rows?state.rows.length?{kind:"ready",content:<ul className="group-list family-list">{state.rows.map(row=><li key={row.id}><button type="button" className="family-list-row" data-lines={"studentNumber" in row ? 3 : 2} onClick={()=>select(row.id)}><span className="family-avatar"><bdi>{row.displayName.slice(0,1)}</bdi></span><span className="family-row-label"><strong><bdi>{row.displayName}</bdi></strong>{"studentNumber" in row?<><small><bdi>{row.studentNumber}</bdi> · {row.currentClass?(ar?row.currentClass.nameAr:row.currentClass.nameDe):(ar?"بدون فصل":"Ohne Klasse")}</small><small>{text[row.state]}</small></>:<small>{row.linkedAccount?text.attached:(ar?"لا يوجد حساب مفعّل":"Kein aktives Konto")}</small>}</span><Icon name="chevron"/></button></li>)}</ul>}:{kind:"empty",filtered:Boolean(filter||stateFilter||classFilter),message:filter||stateFilter||classFilter?undefined:ar?"لا توجد سجلات.":"Keine Einträge vorhanden."}:{kind:"initialLoading",shape:"directory"}}/>
+   <AsyncSurface locale={locale} state={state.error?{kind:"error",retry,message:errorText(locale,state.error)}:state.rows?state.rows.length?{kind:"ready",content:<ul className="group-list family-list">{state.rows.map(row=><li key={row.id}><button type="button" className="family-list-row" data-lines={"studentNumber" in row ? 3 : 2} onClick={()=>select(row.id)}><NativeAvatar name={row.displayName} locale={locale}/><span className="family-row-label"><strong><bdi>{row.displayName}</bdi></strong>{"studentNumber" in row?<><small><bdi>{row.studentNumber}</bdi> · {row.currentClass?(ar?row.currentClass.nameAr:row.currentClass.nameDe):(ar?"بدون فصل":"Ohne Klasse")}</small><small>{text[row.state]}</small></>:<small>{row.linkedAccount?text.attached:(ar?"لا يوجد حساب مفعّل":"Kein aktives Konto")}</small>}</span><Icon name="chevron"/></button></li>)}</ul>}:{kind:"empty",filtered:Boolean(filter||stateFilter||classFilter),message:filter||stateFilter||classFilter?undefined:ar?"لا توجد سجلات.":"Keine Einträge vorhanden."}:{kind:"initialLoading",shape:"directory"}}/>
    {moreError&&<p role="alert">{moreError}</p>}{state.next&&<button className="plain-button" type="button" disabled={busy} onClick={()=>void more()}>{text.moreRows}</button>}
  </div>;
 }
@@ -237,6 +239,7 @@ function ProfileForm({ locale, mode, record, saved }: {
   }
   return (
     <form className="auth-form" onSubmit={submit} aria-busy={pending}>
+      <ActiveTask/>
       {child && <p>{text.number} <bdi dir="ltr">{child.studentNumber}</bdi></p>}
       {adult?.linkedAccount && <p>{text.attached}. {text.emailHelp}</p>}
       <label>{text.name}<input name="name" defaultValue={record?.displayName} required maxLength={200} /></label>

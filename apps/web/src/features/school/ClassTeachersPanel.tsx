@@ -1,4 +1,6 @@
 "use client";
+import {AsyncSurface} from "@/ui/AsyncSurface";
+import {ActiveTask} from "@/ui/ScreenMode";
 import {useEffect,useState,type FormEvent} from "react";
 import type {z} from "zod";
 import Link from "next/link";
@@ -89,7 +91,7 @@ export function ClassTeachersPanel({locale,schoolClass,year,canManage=true}:{
     {canManage&&!loading&&year.state!=="closed"&&assignable.length>0&&<button type="button" className={css.primary}
       onClick={()=>{setOpen(current=>!current);setError("");}}>{t.add}</button>}
   </div>
-  {loading?<p role="status" className={css.muted}>{t.waiting}</p>:<div className={css.assignmentList}>
+  {loading?<AsyncSurface locale={locale} state={{kind:"initialLoading",shape:"roster"}}/>:<div className={css.assignmentList}>
     {visibleTeachers.length===0&&<p className={css.muted}>{t.empty}</p>}
     {visibleTeachers.map(a=><div key={a.id} className={css.assignmentRow}>
       <div className={css.assignmentIdentity}>
@@ -99,6 +101,7 @@ export function ClassTeachersPanel({locale,schoolClass,year,canManage=true}:{
     </div>)}
   </div>}
   {open&&<form className={css.stack} onSubmit={onSubmit}>
+    <ActiveTask/>
     <hr className={css.rule}/>
     <label className={css.field}>{t.name}<select className={css.select} required value={teacherId} onChange={e=>chooseTeacher(e.target.value)}>
       <option value="">{t.choose}</option>{assignable.map(p=><option key={p.id} value={p.id}>{p.displayName}</option>)}

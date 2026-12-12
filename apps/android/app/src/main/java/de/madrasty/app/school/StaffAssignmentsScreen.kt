@@ -1,5 +1,6 @@
 package de.madrasty.app.school
 
+import de.madrasty.app.ui.ActiveTask
 import de.madrasty.app.ui.SchoolSearchField
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -246,6 +247,7 @@ private suspend fun staffPage(model: IdentityViewModel, query: String, cursor: S
 @Composable
 private fun DirectStaffAccountForm(model: IdentityViewModel, role: String,
     canAssignClass: Boolean, cancel: (() -> Unit)? = null, saved: () -> Unit) {
+    ActiveTask()
     val language = if (LocalConfiguration.current.locales[0].language == "de") "de" else "ar"
     var saving by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
@@ -331,6 +333,7 @@ private fun DirectStaffAccountForm(model: IdentityViewModel, role: String,
 
 @Composable
 private fun StaffProfileForm(model: IdentityViewModel, commands: SchoolCommandAttempts, item: JSONObject, canManageRole: Boolean, saved: (JSONObject) -> Unit) {
+    ActiveTask()
     var name by remember { mutableStateOf(item.present("displayName")) }
     var role by remember { mutableStateOf(item.getString("role")) }
     var ar by remember { mutableStateOf(item.present("titleAr")) }
@@ -478,6 +481,7 @@ private fun DatedAssignmentForm(
     people: List<JSONObject>, subjects: List<JSONObject>, de: Boolean, actions: Set<String>, mode: String,
     save: suspend (JSONObject) -> Unit,
 ) {
+    ActiveTask()
     var staff by remember { mutableStateOf("") }
     var kind by remember { mutableStateOf("primary") }
     var subject by remember { mutableStateOf("") }

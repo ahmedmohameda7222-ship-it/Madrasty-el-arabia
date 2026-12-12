@@ -1,5 +1,6 @@
 "use client";
 
+import { NativeSearchField } from "@/ui/NativeControls";
 import {useEffect,useMemo,useState,type ReactNode} from "react";
 import {useSearchParams} from "next/navigation";
 import {monitorNavigation,monitorAttendanceRows,monitorDefaultYear} from "./monitor-context";
@@ -300,8 +301,7 @@ export function AdminClassMonitor({locale}:{locale:Locale}){
     {t.year}<select value={yearId} onChange={e=>navigate(e.target.value)}>
      {items.map(y=><option key={y.id} value={y.id}>{y.startsOn} – {y.endsExclusive}</option>)}
     </select></label>}</TimetableRead>
-   <label className={styles.field}>{t.search}<input type="search" placeholder={t.search}
-    value={query} onChange={e=>setQuery(e.target.value)}/></label>
+   <NativeSearchField locale={locale} label={t.search} placeholder={t.search} value={query} onValueChange={setQuery}/>
    {yearId&&<TimetableRead locale={locale} result={classList}>{()=>{
     if(!visible?.length)return <Empty message={query?t.noSearch:t.noClasses}/>;
     return <div className={styles.classList}>{visible.map(row=><button type="button" key={row.classId}

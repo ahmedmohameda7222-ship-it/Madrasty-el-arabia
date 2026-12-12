@@ -1,5 +1,6 @@
 package de.madrasty.app.school
 
+import de.madrasty.app.ui.ActiveTask
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +49,7 @@ fun EnrollmentScreen(model: IdentityViewModel, manageClasses: Boolean, manageEnr
     var classes by remember { mutableStateOf<AsyncState<List<JSONObject>>>(AsyncState.InitialLoading()) }
     var selectedClass by remember { mutableStateOf("") }
     var introducing by remember { mutableStateOf(false) }
+    var editingClass by remember(selectedClass) { mutableStateOf(false) }
     var rollover by remember { mutableStateOf(false) }
     val locale = if (LocalConfiguration.current.locales[0].language == "de") "de" else "ar"
     BackHandler(onBack = close)
@@ -92,7 +94,12 @@ fun EnrollmentScreen(model: IdentityViewModel, manageClasses: Boolean, manageEnr
                 if (manageClasses && editable) TextButton(onClick = { introducing = true; selectedClass = "" }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.new_class))
                 }
-                if (manageClasses && editable && (introducing || current != null)) key(selectedClass) {
+                if(manageClasses&&editable&&current!=null)TextButton(onClick={editingClass=!editingClass},
+                    modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+                    Text(if(editingClass)stringResource(R.string.close) else if(locale=="de")"Klassendaten bearbeiten" else "تعديل بيانات الفصل")
+                }
+                if (manageClasses && editable && (introducing || editingClass)) key(selectedClass) {
+                    ActiveTask()
                     ClassForm(current, selectedYear) { input ->
                         val saved = model.schoolCommand(requests,
                             current?.let { "/school/classes/${it.getString("id")}" } ?: "/school/classes",
@@ -101,6 +108,7 @@ fun EnrollmentScreen(model: IdentityViewModel, manageClasses: Boolean, manageEnr
                         classes = AsyncState.Ready(listOf(saved) + available.filter { it.getString("id") != id })
                         selectedClass = id
                         introducing = false
+                        editingClass = false
                     }
                 }
                 if (manageEnrollment && current != null) key(selectedClass) {
@@ -111,6 +119,7 @@ fun EnrollmentScreen(model: IdentityViewModel, manageClasses: Boolean, manageEnr
                     Text(stringResource(R.string.year_rollover))
                 }
                 if (rollover) key(selectedYear) {
+                    ActiveTask()
                     RolloverEditor(model, requests, year, schoolYears, available, locale, manageClasses) { generation++ }
                 }
             }
@@ -200,6 +209,7 @@ private fun ClassRoster(model: IdentityViewModel, requests: SchoolCommandAttempt
         Text("${row.getString("effectiveFrom")} – ${row.getString("effectiveUntil")} · ${row.optString("endingReason").takeUnless { it == "null" }.orEmpty()}")
     }
     entry?.let { (record, operation) -> key(record.getString("id"), operation) {
+        ActiveTask()
         TransferForm(classes.filter { it.getString("id") != id }, locale, operation == "transfer",
             close = { entry = null }) { payload ->
             payload.put("revision", record.getInt("revision"))

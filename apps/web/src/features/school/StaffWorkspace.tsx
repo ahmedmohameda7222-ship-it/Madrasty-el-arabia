@@ -1,5 +1,6 @@
 "use client";
 import { AsyncSurface } from "@/ui/AsyncSurface";
+import { NativeAvatar,NativeSearchField } from "@/ui/NativeControls";
 import { ActiveTask } from "@/ui/ScreenMode";
 import {useEffect,useState,type FormEvent} from "react";
 import Link from "next/link";
@@ -137,15 +138,14 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
   <div className={css.grid}>
     <section className={css.card}>
       <div className={css.cardHeader}><h2 className={css.cardTitle}>{t.list}</h2></div>
-      <label className={css.field}>{t.search}
-        <input className={css.input} value={query} onChange={e=>{setAction(undefined);setEditing(false);setQuery(e.target.value.slice(0,120));}} type="search" aria-label={t.search}/>
-      </label>
+      <NativeSearchField locale={locale} label={t.search} value={query} maxLength={120}
+        onValueChange={value=>{setAction(undefined);setEditing(false);setQuery(value.slice(0,120));}}/>
       {readStatus==="reading"&&!hasConfirmed&&<AsyncSurface locale={locale} state={{kind:"initialLoading",shape:"directory"}}/>}
       {readStatus==="error"&&<AsyncSurface locale={locale} state={{kind:"error",message:readError,retry:()=>setReload(n=>n+1)}}/>}
       <ul className={css.list}>{people.map(person=><li key={person.id}>
         <button type="button" className={css.person} aria-pressed={selected===person.id}
           onClick={()=>{setSelected(person.id);setEditing(false);setAction(undefined);setFeedback("");setProblem("");setSafeLink(false);}}>
-          <span className={css.avatar} aria-hidden="true">{initials(person.displayName)}</span>
+          <NativeAvatar name={person.displayName} locale={locale}/>
           <span className={css.personInfo}>
             <bdi className={css.personName}>{person.displayName}</bdi>
             <span className={css.personMeta}>{person.workEmail??person.membership?.email??(person.accountId?"":t.notLinked)}</span>

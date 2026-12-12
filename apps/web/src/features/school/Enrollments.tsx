@@ -1,5 +1,7 @@
 "use client";
 
+import {ActiveTask} from "@/ui/ScreenMode";
+import {NativeActionGroup,NativeButton,NativeChoiceRow} from "@/ui/NativeControls";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
@@ -107,6 +109,7 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
       });
     return () => request.abort();
   }, [yearId, reload]);
+  const [editingClass,setEditingClass]=useState<string>();
   const year = years?.find((row) => row.id === yearId);
   const current = classes?.find((row) => row.id === classId);
   let content: ReactNode = null;
@@ -122,14 +125,15 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
           <option value="">{manageClasses && year.state !== "closed" ? text.newClass : text.classes}</option>
           {classes.map((row) => <option value={row.id} key={row.id}>{name(row, locale)}</option>)}
         </select></label>
-        {manageClasses && year.state !== "closed" && <details className="class-settings-toggle" open={!current}>
+        {manageClasses && year.state !== "closed" && <details key={current?.id??"new"} className="class-settings-toggle" open={!current||editingClass===current.id}
+          onToggle={event=>{const open=event.currentTarget.open;if(current)setEditingClass(id=>open?current.id:id===current.id?undefined:id);}}>
           <summary>{current ? (locale === "ar" ? "تعديل بيانات الفصل" : "Klassendaten bearbeiten")
             : (locale === "ar" ? "إنشاء فصل جديد" : "Neue Klasse hinzufügen")}</summary>
-          <ClassForm key={current?.id ?? "new"} locale={locale} initial={current} yearId={year.id}
+          {(!current||editingClass===current.id)&&<><ActiveTask/><ClassForm key={current?.id ?? "new"} locale={locale} initial={current} yearId={year.id}
             saved={(value) => {
-              choose(yearId,value.id);
+              setEditingClass(undefined);choose(yearId,value.id);
               setClasses((rows) => [value, ...(rows ?? []).filter((row) => row.id !== value.id)]);
-            }} />
+            }} /></>}
         </details>}
         {manageEnrollment && year.state !== "closed" && <button className="plain-button" onClick={() => showRollover(!rollover)}>{text.rollover}</button>}
         
@@ -144,8 +148,8 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
     {current && year && manageTeachers && <ClassTeachersPanel locale={locale} schoolClass={current} year={year}/>}
     {current && classes && manageEnrollment && <Roster key={`${current.id}:${student ?? ""}`} locale={locale} schoolClass={current} classes={classes}
       editable={year?.state !== "closed"} student={student} />}
-    {rollover && year && classes && <Rollover key={year.id} locale={locale} source={year} years={years}
-      classes={classes} confirmable={manageClasses} onConfirmed={() => setReload(reload + 1)} />}
+    {rollover && year && classes && <><ActiveTask/><Rollover key={year.id} locale={locale} source={year} years={years}
+      classes={classes} confirmable={manageClasses} onConfirmed={() => setReload(reload + 1)} /></>}
   </>;
   return <>
     <h1>{text.title}</h1>
@@ -249,6 +253,7 @@ function Roster({ locale, schoolClass, classes, editable, student }: {
       setMove(undefined);
       if (roster) await load(roster.date);
     })}>
+      <ActiveTask/>
       <h3>{move.action === "transfer" ? text.move : text.withdraw}</h3>
       <label>{text.from}<input name="date" type="date" required /></label>
       {move.action === "transfer" && <label>{text.destination}<select name="class" required>
@@ -256,8 +261,8 @@ function Roster({ locale, schoolClass, classes, editable, student }: {
           <option value={value.id} key={value.id}>{name(value, locale)}</option>)}
       </select></label>}
       <label>{text.reason}<input name="reason" required maxLength={400} /></label>
-      <button className="primary-button" disabled={action.pending}>{text.save}</button>
-      <button type="button" className="plain-button" onClick={() => setMove(undefined)}>{dictionary(locale).close}</button>
+      <NativeActionGroup><NativeButton type="submit" variant="primary" busy={action.pending} busyLabel={dictionary(locale).pending}>{text.save}</NativeButton>
+      <NativeButton disabled={action.pending} onClick={() => setMove(undefined)}>{dictionary(locale).close}</NativeButton></NativeActionGroup>
     </form>}
     {editable && <>
       <h3>{text.place}</h3>
@@ -268,10 +273,9 @@ function Roster({ locale, schoolClass, classes, editable, student }: {
         <label>{text.query}<input value={query} onChange={(event) => setQuery(event.target.value)} /></label>
         <button className="plain-button" disabled={action.pending}>{text.search}</button>
       </form>
-      {students.filter((row) => row.state === "active").map((row) => <label className="access-check" key={row.id}>
-        <input type="checkbox" checked={picked.includes(row.id)} onChange={(event) => setPicked(event.target.checked ? [...picked, row.id] : picked.filter((id) => id !== row.id))} />
+      {students.filter((row) => row.state === "active").map((row) => <NativeChoiceRow className="access-check" key={row.id} checked={picked.includes(row.id)} onChange={(event) => setPicked(event.target.checked ? [...picked, row.id] : picked.filter((id) => id !== row.id))}>
         <bdi>{row.displayName}</bdi> · <bdi dir="ltr">{row.studentNumber}</bdi>
-      </label>)}
+      </NativeChoiceRow>)}
       <form className="auth-form" onSubmit={(event) => runSubmit(event, async (form) => {
         await command(`/school/classes/${schoolClass.id}/enrollments`, "POST", {
           studentIds: picked, from: form.get("from"), revision: schoolClass.revision,

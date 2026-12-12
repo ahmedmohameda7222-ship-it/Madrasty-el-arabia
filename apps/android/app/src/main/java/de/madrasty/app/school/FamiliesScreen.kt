@@ -1,5 +1,6 @@
 package de.madrasty.app.school
 
+import de.madrasty.app.ui.ActiveTask
 import de.madrasty.app.ui.SkeletonShape
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -211,6 +212,7 @@ private fun FamilyRecord(model: IdentityViewModel, mode: String, id: String,
 
 @Composable
 private fun ProfileForm(record: JSONObject, student: Boolean, new: Boolean, command: suspend (JSONObject) -> Unit) {
+    ActiveTask()
     val uiLocale = if (LocalConfiguration.current.locales[0].language == "de") "de" else "ar"
     var name by remember { mutableStateOf(record.optString("displayName")) }
     var state by remember { mutableStateOf(record.optString("state", "active")) }

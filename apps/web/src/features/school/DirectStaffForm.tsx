@@ -1,4 +1,6 @@
 "use client";
+import {ActiveTask} from "@/ui/ScreenMode";
+import {NativeActionGroup,NativeButton} from "@/ui/NativeControls";
 import { useEffect, useState, type FormEvent } from "react";
 import { z } from "zod";
 import {
@@ -89,9 +91,10 @@ export function DirectStaffForm({locale,role,canCreateAdmin,canAssignClasses=tru
   };
   return <section className={styles.card} aria-label={role==="teacher"?t.teacher:t.admin}>
     <div className={styles.cardHeader}><h2 className={styles.cardTitle}>{role==="teacher"?t.teacher:t.admin}</h2>
-      <button className={styles.secondary} type="button" onClick={cancel}>{t.cancel}</button>
+      <NativeButton className={styles.secondary} onClick={cancel}>{t.cancel}</NativeButton>
     </div>
     <form className={styles.stack} method="post" onSubmit={submit}>
+      <ActiveTask/>
       <label className={styles.field}>{t.name}<input className={styles.input} name="displayName" maxLength={200} required/></label>
       <label className={styles.field}>{t.email}<input className={styles.input} name="email" type="email" dir="ltr" required autoComplete="off"/></label>
       <div className={styles.field}><label htmlFor="staff-account-password">{t.password}</label><PasswordField locale={locale} className={styles.input} id="staff-account-password" name="password" aria-describedby="staff-password-requirements" minLength={newPasswordMinimum} maxLength={newPasswordMaximum} autoComplete="new-password" required/></div>
@@ -124,10 +127,10 @@ export function DirectStaffForm({locale,role,canCreateAdmin,canAssignClasses=tru
         <ul>{adminOperationalCapabilities.map(key=><li key={key}>{grants[key][locale==="ar"?0:1]}</li>)}</ul>
       </fieldset>}
       {problem&&<p className={styles.error} role="alert">{problem}</p>}
-      <div className={styles.actions}>
-        <button className={styles.primary} disabled={busy}>{t.save}</button>
-        <button className={styles.secondary} type="button" disabled={busy} onClick={cancel}>{t.cancel}</button>
-      </div>
+      <NativeActionGroup className={styles.actions}>
+        <NativeButton className={styles.primary} type="submit" variant="primary" busy={busy} busyLabel={dictionary(locale).pending}>{t.save}</NativeButton>
+        <NativeButton className={styles.secondary} disabled={busy} onClick={cancel}>{t.cancel}</NativeButton>
+      </NativeActionGroup>
     </form>
   </section>;
 }
