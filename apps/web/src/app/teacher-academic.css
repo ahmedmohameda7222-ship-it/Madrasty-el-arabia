@@ -139,3 +139,9 @@
 
 .teacher-gradebook > .header-actions {gap:12px;}
 .teacher-gradebook .teacher-gradebook-entry input {min-block-size:48px;}
+
+.teacher-gradebook .teacher-gradebook-entry{min-block-size:56px;padding-block:8px;gap:8px 12px}
+.teacher-gradebook .teacher-gradebook-pupil{min-inline-size:min(100%,128px);overflow-wrap:anywhere}
+.teacher-gradebook .teacher-gradebook-entry>label{min-inline-size:min(100%,72px)}
+.teacher-gradebook .teacher-gradebook-entry input{min-block-size:48px;text-align:end;font-variant-numeric:tabular-nums}
+@media (max-height:430px){.teacher-gradebook-save{position:static}}

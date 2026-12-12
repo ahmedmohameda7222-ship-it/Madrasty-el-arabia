@@ -262,7 +262,7 @@ private fun GradeRoster(
 @Composable
 internal fun TeacherGradeIdentity(name:String,number:String,scoreText:String,raw:String,editable:Boolean,change:(String)->Unit){
     PolishGroup {
-        Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        Column(Modifier.fillMaxWidth().heightIn(min=56.dp).padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             Text(isolate(name),Modifier.fillMaxWidth(),style=MaterialTheme.typography.titleMedium)
             Text(isolate(number),style=MaterialTheme.typography.bodySmall)
             Text(scoreText,style=MaterialTheme.typography.bodyMedium)

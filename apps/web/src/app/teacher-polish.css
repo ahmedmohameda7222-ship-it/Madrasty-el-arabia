@@ -126,3 +126,8 @@
 }
 
 .attendance-save-actions,.attendance-approval-actions {gap:12px;}
+
+.teacher-attendance-links>.plain-button,.attendance-approval-actions>.plain-button{min-block-size:48px;white-space:normal;overflow-wrap:anywhere}
+.attendance-approval-actions{column-gap:12px;row-gap:8px}
+@media (max-width:359px){.teacher-attendance-links{grid-template-columns:minmax(0,1fr)}}
+@media (max-height:430px){.teacher-attendance-sheet .attendance-save-actions{position:static}}

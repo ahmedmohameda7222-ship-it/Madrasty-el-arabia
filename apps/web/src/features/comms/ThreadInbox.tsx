@@ -41,8 +41,21 @@ export function ThreadInbox({locale,thread,compose}:{locale:Locale;thread?:strin
   const routeParams=useSearchParams();
   const {filter:selected,search:term,archived}=readInboxContext(routeParams,filters);
   const [version,setVersion]=useState(0);
-  const [wide,setWide]=useState(false);
-  useEffect(()=>{const media=window.matchMedia("(min-width:1024px)"),sync=()=>setWide(media.matches);sync();media.addEventListener("change",sync);return()=>media.removeEventListener("change",sync);},[]);
+  const [wide,setWide]=useState(false),split=useRef<HTMLDivElement>(null);
+  const showingThread=!!thread;
+  useEffect(()=>{
+    const pane=split.current;
+    if(!showingThread||!pane){setWide(false);return;}
+    const measure=()=>setWide(pane.getBoundingClientRect().width>=704);
+    measure();
+    if(typeof ResizeObserver!=="function"){
+      window.addEventListener("resize",measure);
+      return ()=>window.removeEventListener("resize",measure);
+    }
+    const observer=new ResizeObserver(([entry])=>setWide((entry?.contentRect.width??0)>=704));
+    observer.observe(pane);
+    return ()=>observer.disconnect();
+  },[showingThread]);
   const [pulling,setPulling]=useState(false);
   const [search,setSearch]=useState(term);
   // Avoid accepting edits before React has attached the search handlers.
@@ -106,7 +119,7 @@ export function ThreadInbox({locale,thread,compose}:{locale:Locale;thread?:strin
     </div>
     <AsyncRegion shape="inbox"><AcademicPageItems locale={locale} page={list} emptyMessage={term ? undefined : archived ? (locale==="ar"?"لا توجد محادثات في الأرشيف.":"Keine archivierten Unterhaltungen.") : (locale==="ar"?"لا توجد محادثات هنا. افتح دليل التواصل لبدء محادثة.":"Keine Unterhaltungen hier. Öffnen Sie das Kontaktverzeichnis, um eine zu beginnen.")}>{(rows)=><ul className="group-list">{rows.map(item=><ThreadRow key={item.id} locale={locale} item={item} current={thread===item.id} open={openActions===item.id} setOpen={value=>setOpenActions(old=>value?item.id:old===item.id?undefined:old)} href={`${root}?${withInboxThread(routeParams,item.id).toString()}`} changed={reload}/>)}</ul>}</AcademicPageItems></AsyncRegion>
   </section>;
-  return thread?<div className="comms-split" data-wide={wide}>{wide&&<aside className="comms-split-sidebar"><div className="comms-hub-heading"><h2>{locale==="ar"?"المحادثات":"Chats"}</h2><Link className="comms-icon-button" href={`/${locale}/directory`} aria-label={text.directory}><Icon name="compose"/></Link></div>{inbox}</aside>}<div className="comms-split-thread">{screen}</div></div>:<PullToRefresh locale={locale} refreshing={pulling} onRefresh={()=>{setPulling(true);reload();}}>
+  return thread?<div className="comms-split" ref={split} data-wide={wide}>{wide&&<aside className="comms-split-sidebar"><div className="comms-hub-heading"><h2>{locale==="ar"?"المحادثات":"Chats"}</h2><Link className="comms-icon-button" href={`/${locale}/directory`} aria-label={text.directory}><Icon name="compose"/></Link></div>{inbox}</aside>}<div className="comms-split-thread">{screen}</div></div>:<PullToRefresh locale={locale} refreshing={pulling} onRefresh={()=>{setPulling(true);reload();}}>
     <header className="comms-hub-heading">
       <h1>{locale==="ar"?"التواصل":"Kontakt"}</h1>
       <div className="comms-inbox-actions">{compose}

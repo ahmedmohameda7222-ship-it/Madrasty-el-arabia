@@ -223,9 +223,9 @@ private fun InvoiceSectionHeading(label:Int){
 
 @Composable
 private fun InvoiceValueRow(label:String,value:String,total:Boolean=false){
-    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).padding(horizontal=14.dp,vertical=10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
+    Row(Modifier.fillMaxWidth().heightIn(min=56.dp).padding(horizontal=12.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
         Text(label,Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
-        Text(value,style=if(total)MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodySmall,textAlign=TextAlign.End,color=if(total)MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value,Modifier.weight(.8f),style=if(total)MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,textAlign=TextAlign.End,color=if(total)MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

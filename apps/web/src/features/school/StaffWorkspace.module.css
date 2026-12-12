@@ -13,7 +13,7 @@
 .primary:disabled,.secondary:disabled,.smallButton:disabled {background:var(--disabled-container);color:var(--on-disabled);border-color:transparent;opacity:1;cursor:wait}
 .smallButton {background:var(--card);color:var(--primary);border-color:var(--control-outline);font-size:.86rem;min-block-size:48px;min-inline-size:44px;padding:6px 11px;}
 .search {display:flex;align-items:center;gap:10px;min-width:min(100%,260px);flex:1;max-width:550px;}
-.input,.select {width:100%;min-height:46px;border:1px solid var(--control-outline);background:var(--canvas);color:var(--ink);padding:10px 13px;border-radius:12px;font:inherit; }
+.input,.select {width:100%;min-height:48px;border:1px solid var(--control-outline);background:var(--canvas);color:var(--ink);padding:10px 13px;border-radius:12px;font:inherit; }
 .input:focus-visible,.select:focus-visible,.primary:focus-visible,.secondary:focus-visible,.smallButton:focus-visible {outline:2px solid var(--focus);outline-offset:2px}
 .grid {display:grid;grid-template-columns:minmax(0,1.45fr) minmax(270px,.8fr);gap:18px;align-items:start}
 .card {background:var(--card);border:1px solid var(--rule);border-radius:19px;padding:20px;min-width:0;}
@@ -29,8 +29,8 @@
 .avatar {flex:none;display:grid;place-items:center;width:39px;height:39px;border-radius:12px;background:var(--selected-container);border:1px solid var(--rule);color:var(--on-selected-container);font-weight:700;overflow:hidden;}
 .personInfo {display:grid;gap:3px;min-width:0;flex:1;}
 .personName {font-weight:670;overflow-wrap:anywhere;}
-.personMeta {font-size:.82rem;color:var(--muted)}
-.role {display:inline-flex;border:1px solid var(--rule);padding:5px 9px;border-radius:20px;color:var(--muted);font-size:.77rem;white-space:nowrap}
+.personMeta {font-size:.82rem;color:var(--muted);overflow-wrap:anywhere}
+.role {display:inline-flex;border:1px solid var(--rule);padding:5px 9px;border-radius:20px;color:var(--muted);font-size:max(12px,.77rem);white-space:normal;overflow-wrap:anywhere}
 .empty {padding:30px 8px;color:var(--muted);text-align:center}
 .info {display:grid;gap:13px}
 .muted {color:var(--muted);font-size:.875rem;line-height:1.6;margin:0}

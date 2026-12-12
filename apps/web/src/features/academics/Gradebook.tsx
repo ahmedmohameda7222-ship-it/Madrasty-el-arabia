@@ -211,7 +211,7 @@ function GradeSheet({locale,item,version,exit,allowExit}:{locale:Locale;item:Hom
             <strong><bdi>{row.studentName}</bdi></strong>
             <p><bdi dir="ltr">{row.studentNumber}</bdi> · <bdi>{scoreText(locale,row.score)}</bdi></p>
           </div>
-          {row.canEdit&&<label>{text.score}<input aria-label={`${row.studentName} · ${text.score}`} inputMode="decimal" maxLength={24}
+          {row.canEdit&&<label>{text.score}<input aria-label={`${row.studentName} · ${text.score}`} dir="ltr" inputMode="decimal" maxLength={24}
             value={draft?.raw??(row.score===null?"":String(row.score))} disabled={busy}
             onChange={(event)=>setDraft(row,{...(draft??draftOf(row)),raw:event.target.value})}/></label>}
         </div>

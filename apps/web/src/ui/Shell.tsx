@@ -129,7 +129,6 @@ function ScopedShell(props:Parameters<typeof SchoolShell>[0]) {
   const task = ["/more/record-payment","/more/issue-invoices","/more/bank","/students/import"].includes(route)
     || (route==="/students" && ["family","guardian","student"].includes(query.get("add")??""))
     || (route==="/calendar" && query.get("add")==="1")
-    || (route==="/messages" && query.get("section")==="broadcast-compose" && props.actor.persona==="admin")
     || (route==="/more/grading" && childScope.safeParse(query.get("work")).success)
     || /^\/children\/[^/]+\/excuse$/.test(route);
   const mode = path.startsWith(`/${props.locale}/account/`) ? "account"

@@ -17,12 +17,12 @@
 .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
   flex-wrap: wrap; padding-bottom: 22px; }
 .headline { flex: 1 1 22rem; min-width: 0; }
-.eyebrow { color: var(--primary); font-weight: 800; letter-spacing: .12em; font-size: .69rem; margin: 0 0 10px; }
+.eyebrow { color: var(--primary); font-weight: 800; letter-spacing: .12em; font-size: max(12px,.75rem); margin: 0 0 10px; }
 .head h1 { font-size: clamp(1.65rem,2.5vw,2.15rem); font-weight: 750; letter-spacing: -.035em; margin: 0; line-height: 1.17; }
 .headline > p { margin: 9px 0 0; color: var(--muted); font-size: .82rem; line-height: 1.5; }
 .headActions { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
 .secondary,.primary,.smallButton,.arrowButton,.iconButton,.dangerButton { background: var(--card); color: var(--ink);
-  border: 1px solid var(--control-outline); border-radius: 10px; min-height: 42px; display: inline-flex;
+  border: 1px solid var(--control-outline); border-radius: 10px; min-block-size: 44px; min-inline-size: 44px; display: inline-flex;
   align-items: center; justify-content: center; gap: 8px; padding: 8px 13px; font-weight: 700; text-decoration: none; }
 .primary,.saveButton { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
 .primary:not(:disabled):active,.saveButton:not(:disabled):active { background: var(--primary-pressed); color: var(--on-primary-pressed); }
@@ -250,3 +250,5 @@
   @media (max-width:390px) { .publicationMonth > .publicationDateFallback {display:grid;gap:8px;} }
   @media (max-width:300px) { .publicationMonth > .publicationGrid {display:none;} }
 }
+
+:global(.school-shell[data-platform="android"]) :is(.smallButton,.arrowButton,.iconButton,.dangerButton){min-block-size:48px;min-inline-size:48px}

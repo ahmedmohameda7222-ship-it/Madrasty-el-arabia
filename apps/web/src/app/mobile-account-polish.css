@@ -59,7 +59,7 @@
 .profile-data-row:last-child { border:0; }
 .profile-data-row dt { font-size:.82rem; color:var(--muted); }
 .profile-data-row dd { margin:0; overflow-wrap:anywhere; }
-.profile-security-links { display:grid; gap:4px; margin-block-start:12px; }
+.profile-security-links { display:grid; gap:8px; margin-block-start:12px; }
 .profile-security-links .group-row,.profile-child-row { display:flex; align-items:center; justify-content:space-between; min-block-size:48px; }
 .profile-child-row small { display:block; color:var(--muted); }
 .school-nav[data-columns="5"] a { min-inline-size:0; }
@@ -70,9 +70,9 @@
 
 /* Keep the title/action in one row even at 320px and align the LTR password
    padding with the logical trailing eye in Arabic. */
-.profile-card .profile-section-title { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; }
+.profile-card .profile-section-title { display:grid; grid-template-columns:minmax(0,1fr) minmax(44px,auto); align-items:center; gap:8px; }
 .profile-card .profile-section-title h2 { margin:0; min-inline-size:0; overflow-wrap:anywhere; }
-.profile-card .profile-section-title .plain-button { inline-size:auto; min-inline-size:0; padding-inline:10px; white-space:nowrap; font-size:.875rem; }
+.profile-card .profile-section-title .plain-button { inline-size:auto; min-inline-size:44px; min-block-size:44px; max-inline-size:100%; padding-inline:10px; white-space:normal; overflow-wrap:anywhere; font-size:.875rem; }
 .password-field:dir(rtl)>input { padding-left:52px; padding-right:12px; }
 
 /* The positioned eye retains immediate native press feedback without losing centering. */
@@ -82,3 +82,6 @@
 
 .profile-section-title > .plain-button { min-inline-size:44px; }
 .school-shell[data-platform="android"] .profile-section-title > .plain-button { min-inline-size:48px; min-block-size:48px; }
+
+@media (max-width:359px){.profile-card .profile-section-title{grid-template-columns:minmax(0,1fr)}.profile-card .profile-section-title .plain-button{justify-self:start}}
+[data-platform=android] .profile-card .profile-section-title .plain-button{min-inline-size:48px;min-block-size:48px}

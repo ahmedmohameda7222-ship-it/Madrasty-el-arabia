@@ -1,11 +1,11 @@
 "use client";
 
 import { AsyncSurface } from "@/ui/AsyncSurface";
-import {NativeOverlaySurface} from "../../ui/NativeOverlays";
+import {NativeOverlay} from "../../ui/NativeOverlays";
 import {ActiveTask} from "@/ui/ScreenMode";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import Link from "next/link";
-import {useSearchParams} from "next/navigation";
+import {useRouter,useSearchParams} from "next/navigation";
 import {profileReturn} from "@/ui/contextual-back";
 import {z} from "zod";
 import {accountProfilePatch,accountProfileSchema,profileSavedSchema,childSummarySchema,teachingViewSchema,type AccountProfile,type AccountProfilePatch,type Locale} from "@madrasty/contracts";
@@ -24,6 +24,7 @@ type Child=AccountProfile["children"][number];
 const optional=(f:FormData,key:string)=>String(f.get(key)??"").trim()||null;
 export function ProfileEditor({locale,initial}:{locale:Locale;initial:AccountProfile}){
  const t=copy[locale],actor=useAccountScope(),command=useSchoolCommand(actor.persona);
+ const router=useRouter();
  const returnTo=encodeURIComponent(profileReturn(locale,useSearchParams().get("returnTo")));
  const [profile,setProfile]=useState(initial),[busy,setBusy]=useState(false),[edit,setEdit]=useState<{target:string;revision:number}|null>(null),[selected,setSelected]=useState<string|null>(null),[refreshKey,setRefreshKey]=useState(0);
  const editing=edit?.target??null;
@@ -33,8 +34,8 @@ export function ProfileEditor({locale,initial}:{locale:Locale;initial:AccountPro
  const [assignments,setAssignments]=useState<z.infer<typeof teachingViewSchema>[]|null>(null);
  const [assignmentError,setAssignmentError]=useState(false);
  const [dirty,setDirty]=useState(false);
- const discardDialog=useRef<HTMLDialogElement>(null);
- const [discardAction,setDiscardAction]=useState<"cancel"|"reload">();
+ const discardTrigger=useRef<HTMLElement>(null);
+ const [discardAction,setDiscardAction]=useState<"cancel"|"reload"|{href:string}>();
  // The read-only server-rendered profile is immediately visible. Do not expose
  // inert edit/select buttons until their client event handlers are mounted.
  const [hydrated,setHydrated]=useState(false);
@@ -46,15 +47,24 @@ export function ProfileEditor({locale,initial}:{locale:Locale;initial:AccountPro
  function requestDiscard(action:"cancel"|"reload"){
   if(busy)return;
   if(!dirty){finishDiscard(action);return;}
+  discardTrigger.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
   setDiscardAction(action);
-  const dialog=discardDialog.current;
-  if(dialog&&!dialog.open)dialog.showModal();
  }
  function cancel(){requestDiscard("cancel")}
  useEffect(()=>{
   if(!dirty&&!busy)return;
   const unload=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue=""};
-  const link=(event:MouseEvent)=>{if(!(event.target instanceof Element)||!event.target.closest("a[href]"))return;if(busy||!window.confirm(t.discard)){event.preventDefault();event.stopPropagation()}else{window.removeEventListener("beforeunload",unload);setDirty(false)}};
+  const link=(event:MouseEvent)=>{
+    if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||!(event.target instanceof Element))return;
+    const anchor=event.target.closest<HTMLAnchorElement>("a[href]");
+    if(!anchor||anchor.target&&anchor.target!=="_self"||anchor.hasAttribute("download"))return;
+    const target=new URL(anchor.href);
+    if(target.origin!==window.location.origin)return;
+    event.preventDefault();event.stopPropagation();
+    if(busy)return;
+    discardTrigger.current=anchor;
+    setDiscardAction({href:target.pathname+target.search+target.hash});
+  };
   window.addEventListener("beforeunload",unload);document.addEventListener("click",link,true);
   return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",link,true)};
  },[dirty,busy,t.discard]);
@@ -121,15 +131,17 @@ export function ProfileEditor({locale,initial}:{locale:Locale;initial:AccountPro
 </>}
   {feedback&&<p role={feedback.error?"alert":"status"}>{feedback.message}</p>}
   {feedback?.error&&<button type="button" className="plain-button" disabled={busy} onClick={()=>requestDiscard("reload")}>{t.reload}</button>}
-  <NativeOverlaySurface refTarget={discardDialog} className="scope-sheet" aria-label={t.discard} onClose={()=>setDiscardAction(undefined)}>
+  <NativeOverlay open={!!discardAction} trigger={discardTrigger} className="scope-sheet" aria-label={t.discard} onDismiss={()=>setDiscardAction(undefined)}>
     <h2>{t.discard}</h2>
     <NativeActionGroup>
-      <NativeButton autoFocus onClick={()=>discardDialog.current?.close()}>{t.cancel}</NativeButton>
+      <NativeButton autoFocus onClick={()=>setDiscardAction(undefined)}>{t.cancel}</NativeButton>
       <NativeButton variant="destructive" disabled={busy} onClick={()=>{
         if(!discardAction||busy)return;
-        discardDialog.current?.close();finishDiscard(discardAction);
+        setDiscardAction(undefined);
+        if(typeof discardAction==="string")finishDiscard(discardAction);
+        else{finishDiscard("cancel");router.push(discardAction.href);}
       }}>{locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton>
     </NativeActionGroup>
-  </NativeOverlaySurface>
+  </NativeOverlay>
  </div>
 }

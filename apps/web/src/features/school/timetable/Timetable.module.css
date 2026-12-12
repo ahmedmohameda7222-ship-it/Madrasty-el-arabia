@@ -132,9 +132,11 @@
 .previousArrow,.nextArrow{font-size:1.55rem}
 :global([dir="rtl"]) .previousArrow,:global([dir="rtl"]) .nextArrow{display:inline-block;transform:scaleX(-1)}
 .weekDates input{min-width:0;max-width:60%;min-height:44px;color:inherit;background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:8px}
-.dayStrip{display:grid;grid-template-columns:repeat(7,minmax(44px,1fr));gap:4px;overflow-x:auto;scroll-snap-type:x proximity}
+.dayStrip{display:grid;grid-template-columns:repeat(7,minmax(44px,1fr));gap:4px;min-inline-size:0;max-inline-size:100%;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding-inline:4px}
+:global(.school-shell[data-platform="android"]) .dayStrip{grid-template-columns:repeat(7,minmax(48px,1fr))}
+.dayStrip>button{scroll-snap-align:start}
 .dayStrip button{display:grid;place-items:center;gap:4px;min-width:0;min-height:56px;padding:6px 0;border:1px solid transparent;border-radius:12px;background:var(--card);color:var(--ink);font:inherit}
-.dayStrip button small{font-size:.72rem}
+.dayStrip button small{font-size:max(12px,.75rem)}
 .dayStrip button[aria-pressed="true"]{border-color:var(--primary);color:var(--primary);background:var(--inset)}
 .lessonIndicator{width:5px;height:5px;border-radius:50%;background:transparent}
 .lessonIndicator[data-teaching="true"]{background:var(--primary)}

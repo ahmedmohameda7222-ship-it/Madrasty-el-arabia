@@ -5,6 +5,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -28,6 +30,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -51,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -109,6 +114,7 @@ fun SchoolShell(
     content: @Composable (SchoolTab) -> Unit,
 ) {
     key(actor.accountId, actor.sessionId, actor.persona) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
         val tabs = tabsFor(actor.persona).filter { it != SchoolTab.Students || mayManageStudents }
         val active = selected.takeIf { it in tabs } ?: SchoolTab.Home
         var pickerVisible by rememberSaveable { mutableStateOf(false) }
@@ -120,6 +126,21 @@ fun SchoolShell(
 
         // Medium bars use the existing scroll owner; editor roots retain a compact bar.
         val showRootActions = LocalScreenMode.current?.showsNavigation != false
+        val useRail = showRootActions && maxWidth >= 600.dp &&
+            maxHeight >= (112 + tabs.size * 76).dp && LocalDensity.current.fontScale <= 1.5f
+        val pickTab: (SchoolTab) -> Unit = { next ->
+            if (next != active) changeTab(next)
+            else {
+                val current = shellScroll
+                if (current != null) navigationScope.launch { current.scrollTo(0) }
+                else reselectChildScroll(next)
+            }
+        }
+        val outerPadding=when {
+            maxWidth>=840.dp -> 32.dp
+            maxWidth>=600.dp -> 24.dp
+            else ->16.dp
+        }
         val mediumRoot = showRootActions && active in setOf(SchoolTab.Home, SchoolTab.Students, SchoolTab.Messages, SchoolTab.More)
         val scrollBehavior = key(active) { TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState()) }
         val headerActions: @Composable RowScope.() -> Unit = {
@@ -183,16 +204,7 @@ fun SchoolShell(
                 }
             },
             bottomBar = {
-                if (showRootActions) SchoolNavigationBar(
-                    actor.persona, active, { next ->
-                        if (next != active) changeTab(next)
-                        else {
-                            val scroll = shellScroll
-                            if (scroll != null) navigationScope.launch { scroll.scrollTo(0) }
-                            else reselectChildScroll(next)
-                        }
-                    }, unreadMessages, mayManageStudents,
-                )
+                if (showRootActions && !useRail) SchoolNavigationBar(actor.persona, active, pickTab, unreadMessages, mayManageStudents)
             },
         ) { insets ->
             val body: @Composable () -> Unit = {
@@ -202,7 +214,7 @@ fun SchoolShell(
                         if (scrollContent) shellScroll = scroll
                         onDispose { if (shellScroll === scroll) shellScroll = null }
                     }
-                    Column(Modifier.fillMaxSize().then(if(scrollContent)Modifier.verticalScroll(scroll) else Modifier).padding(16.dp),
+                    Column(Modifier.fillMaxSize().then(if(scrollContent)Modifier.verticalScroll(scroll) else Modifier).padding(outerPadding),
                         verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         if (choices.isNotEmpty()) {
                             FilledTonalButton(onClick = { pickerVisible = true }, modifier = Modifier.fillMaxWidth()) {
@@ -215,17 +227,18 @@ fun SchoolShell(
                 }
             }
             val area = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding()
-            if (active == SchoolTab.Home && refreshHome != null) {
-                PullToRefreshBox(isRefreshing = homeRefreshing, onRefresh = refreshHome, modifier = area) {
-                    body()
-                }
-            } else {
-                Box(area) { body() }
+            Row(area) {
+                if(useRail)SchoolTabRail(actor.persona,tabs,active,pickTab,unreadMessages)
+                val pageArea=Modifier.weight(1f).fillMaxHeight()
+                if (active == SchoolTab.Home && refreshHome != null && showRootActions) {
+                    PullToRefreshBox(isRefreshing = homeRefreshing, onRefresh = refreshHome, modifier = pageArea) { body() }
+                } else Box(pageArea) { body() }
             }
         }
 
         if (pickerVisible) {
             PolishScopeSheet(choices, selectedScope?.id, onDismiss = { pickerVisible = false }, onSelect = selectScope)
+        }
         }
     }
 }
@@ -233,6 +246,29 @@ fun SchoolShell(
 @Composable
 private fun SchoolIcon(icon: Int) {
     androidx.compose.material3.Icon(painterResource(icon), null, Modifier.size(24.dp))
+}
+
+@Composable
+private fun SchoolTabRail(persona:Persona,tabs:List<SchoolTab>,active:SchoolTab,select:(SchoolTab)->Unit,unread:Int) {
+    NavigationRail(containerColor=MaterialTheme.colorScheme.surfaceVariant) {
+        tabs.forEach { tab ->
+            val label=stringResource(if(persona==Persona.Admin&&tab==SchoolTab.More)R.string.nav_admin else tab.label)
+            NavigationRailItem(
+                selected=active==tab,onClick={select(tab)},label={Text(label)},
+                icon={SchoolTabIcon(tab,unread)},
+            )
+        }
+    }
+}
+
+@Composable
+private fun SchoolTabIcon(tab:SchoolTab,unread:Int) {
+    if(tab==SchoolTab.Messages&&unread>0){
+        val label=stringResource(R.string.comms_unread_badge,unread)
+        BadgedBox(badge={Badge(Modifier.clearAndSetSemantics{contentDescription=label}){Text(if(unread>99)"99+" else unread.toString())}}){
+            SchoolIcon(tab.icon)
+        }
+    }else SchoolIcon(tab.icon)
 }
 
 @Composable
@@ -249,12 +285,7 @@ internal fun SchoolNavigationBar(persona: Persona, active: SchoolTab, changeTab:
                 selected = active == tab,
                 modifier = if (abbreviated) Modifier.semantics { contentDescription = fullLabel } else Modifier,
                 onClick = { changeTab(tab) },
-                icon = {
-                    if(tab==SchoolTab.Messages&&unreadMessages>0){
-                        val unreadLabel=stringResource(R.string.comms_unread_badge,unreadMessages)
-                        BadgedBox(badge={Badge(Modifier.clearAndSetSemantics{contentDescription=unreadLabel}){Text(if(unreadMessages>99)"99+" else unreadMessages.toString())}}){SchoolIcon(tab.icon)}
-                    }else SchoolIcon(tab.icon)
-                },
+                icon = { SchoolTabIcon(tab,unreadMessages) },
                 label = {
                     Text(visibleLabel, style = MaterialTheme.typography.labelMedium, modifier = if (abbreviated) Modifier.clearAndSetSemantics {} else Modifier)
                 },
