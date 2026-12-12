@@ -825,7 +825,15 @@
     display:block; font-size:17px; line-height:23px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
     opacity:var(--shell-title-progress,0); transform:translateY(calc(4px * (1 - var(--shell-title-progress,0))));
   }
-  .school-shell[data-platform="ios"] .school-content [data-shell-large-title] { font-size:34px; line-height:41px; opacity:calc(1 - var(--shell-title-progress,0)); }
+  .school-shell[data-platform="ios"] :is(
+    .school-content[data-shell-title-kind="home"] > h1.home-timed-greeting,
+    .school-content[data-shell-title-kind="students"] .family-workspace-heading h1,
+    .school-content[data-shell-title-kind="messages"] .comms-hub-heading h1,
+    .school-content[data-shell-title-kind="more"] > h1,
+    .school-content[data-shell-title-kind="notifications"] .comms-notifications h1,
+    .school-content[data-shell-title-kind="finance"] [data-finance-audience] h1,
+    .school-content[data-shell-title-kind="finance"] section.auth-form > h1
+  ) { font-size:34px; line-height:41px; opacity:calc(1 - var(--shell-title-progress,0)); }
 }
 @media (prefers-reduced-motion:reduce) {
   .school-shell .shell-compact-title { transform:none!important; }

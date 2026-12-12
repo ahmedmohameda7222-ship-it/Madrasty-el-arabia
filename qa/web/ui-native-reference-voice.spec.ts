@@ -36,6 +36,10 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
     const context=await browser.newContext({...devices["iPhone 13"],viewport:{width:393,height:852},deviceScaleFactor:1,baseURL:origin,colorScheme:"light"});
     try{
       const page=await context.newPage();
+      let titleHydrationWarnings=0;
+      page.on("console",message=>{
+        if(message.type()==="error"&&/hydrat/i.test(message.text())&&/data-shell-large-title|data-shell-title-kind/.test(message.text()))titleHydrationWarnings++;
+      });
       if(httpsDelivery)await signInForVoice(page,school,"guardian-ar");
       else await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:origin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
       let recipientToken:string|undefined;
@@ -169,6 +173,7 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
       await recorder.getByRole("button",{name:"Pause",exact:true}).click();
       await expect(recorder).toHaveAttribute("data-recording-state","paused");
       await expect.poll(async()=>(await pcm()).duration).toBeGreaterThan(first.duration);
+      expect(titleHydrationWarnings,"Shell must not mutate a streamed heading before hydration").toBe(0);
       await recorder.getByRole("button",{name:"Aufnahme verwerfen",exact:true}).click();
       await expect(mic).toBeEnabled();
       await expect(composer.locator("textarea")).toBeVisible();

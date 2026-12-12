@@ -197,14 +197,18 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   // Mirror the visible heading only for supported list roots, never an editor.
   // The actual heading remains accessible and the mirror is never persisted.
   const [collapsedHeading,setCollapsedHeading]=useState<{path:string;title:string}>();
-  const collapseSelector=screenMode==="root"
-    ? pathname===root+"/home" ? ":scope > h1.home-timed-greeting"
-    : pathname===root+"/students" ? ".family-workspace-heading h1"
-    : pathname===root+"/messages" ? ".comms-hub-heading h1"
-    : pathname===root+"/more" ? ":scope > h1" : undefined
-    : (screenMode==="browse"||screenMode==="account")&&pathname===root+"/more/notifications"&&!routeParams.has("notice") ? ".comms-notifications h1"
-    : screenMode==="browse"&&pathname===root+"/more/finance-reports" ? "[data-finance-audience] h1, section.auth-form > h1"
+  const collapseKind=screenMode==="root"
+    ? pathname===root+"/home" ? "home"
+    : pathname===root+"/students" ? "students"
+    : pathname===root+"/messages" ? "messages"
+    : pathname===root+"/more" ? "more" : undefined
+    : (screenMode==="browse"||screenMode==="account")&&pathname===root+"/more/notifications"&&!routeParams.has("notice") ? "notifications"
+    : screenMode==="browse"&&pathname===root+"/more/finance-reports" ? "finance"
     : undefined;
+  const collapseSelector=collapseKind?{
+    home:":scope > h1.home-timed-greeting",students:".family-workspace-heading h1",messages:".comms-hub-heading h1",more:":scope > h1",
+    notifications:".comms-notifications h1",finance:"[data-finance-audience] h1, section.auth-form > h1",
+  }[collapseKind]:undefined;
   useLayoutEffect(()=>{
     const area=main.current,node=shell.current;
     if(!area||!node||!collapseSelector||node.dataset.platform!=="ios"){setCollapsedHeading(undefined);return;}
@@ -216,8 +220,9 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
       node.style.setProperty("--shell-title-progress",String(value));
     };
     const identify=()=>{
-      const next=area.querySelector<HTMLElement>(collapseSelector);
-      if(heading!==next){heading?.removeAttribute("data-shell-large-title");heading=next;heading?.setAttribute("data-shell-large-title","true");}
+      // Streamed children may not have hydrated yet. Read their text, but
+      // apply styling only through the React-owned main marker.
+      heading=area.querySelector<HTMLElement>(collapseSelector);
       const title=heading?.textContent?.trim()??"";
       setCollapsedHeading(previous=>title?(previous?.path===pathname&&previous.title===title?previous:{path:pathname,title}):undefined);
       if(!heading)node.style.removeProperty("--shell-title-progress");else update();
@@ -227,7 +232,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
     observer.observe(area,{childList:true,subtree:true,characterData:true});
     area.addEventListener("scroll",update,{passive:true});
     media.addEventListener("change",update);
-    return ()=>{observer.disconnect();area.removeEventListener("scroll",update);media.removeEventListener("change",update);heading?.removeAttribute("data-shell-large-title");node.style.removeProperty("--shell-title-progress");};
+    return ()=>{observer.disconnect();area.removeEventListener("scroll",update);media.removeEventListener("change",update);node.style.removeProperty("--shell-title-progress");};
   },[collapseSelector,pathname,search,actor.accountId,actor.sessionId,actor.persona]);
   const onProfile=pathname===`/${locale}/account/profile`;
   const onPreferences=pathname===`/${locale}/account/preferences`;
@@ -588,7 +593,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
           </>}
         </nav>}
         <span id="chat-nav-unread" className="chat-nav-screenreader">{unreadMessages>0?(locale==="ar"?`${unreadMessages} رسائل غير مقروءة`:`${unreadMessages} ungelesene Nachrichten`):""}</span>
-        <main id="school-content" ref={main} className="school-content" data-pull-refresh={canPullRefresh||undefined} tabIndex={-1} inert={!!changingTo}>
+        <main id="school-content" ref={main} className="school-content" data-pull-refresh={canPullRefresh||undefined} data-shell-title-kind={collapseKind} tabIndex={-1} inert={!!changingTo}>
           {canPullRefresh && <PullRefreshIndicator locale={locale} offset={refreshOffset} refreshing={refreshing}/>}
           {switchError && <p role="alert">{locale === "ar" ? "تعذر تغيير الواجهة. حاول مرة أخرى." : "Die Ansicht konnte nicht gewechselt werden. Bitte erneut versuchen."}</p>}
           {showBack && (onProfile||onPreferences||noticeBack||invoiceBack?<div className={compactBack?"shell-context-back":undefined}>{(onProfile||onPreferences||noticeBack)?profileBack:invoiceBack}</div>:<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} className={compactBack ? "shell-context-back" : undefined} />)}

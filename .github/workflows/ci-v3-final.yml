@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/ci-v3-final.yml'
       - 'qa/ci/final-*'
+      - 'qa/ci/*upgrade*'
+      - 'qa/ci/migration-topology.test.mjs'
 permissions:
   contents: read
 concurrency:
@@ -25,6 +27,37 @@ jobs:
     uses: ./.github/workflows/ci-v3-android.yml
     with:
       mode: full
+  migration-rehearsal:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [exam-room, notification, admin-workflows]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/v3-node
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - name: Rehearse this exact populated upgrade on loopback only
+        env:
+          KIND: ${{ matrix.kind }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$KIND" in
+            exam-room) bash qa/ci/exam-room-upgrade.sh ;;
+            notification) bash qa/ops/notification-upgrade.sh ;;
+            admin-workflows) bash qa/ops/notification-upgrade.sh --admin-workflows ;;
+            *) exit 2 ;;
+          esac
   audit:
     name: Audit inventory (not final readiness)
     runs-on: ubuntu-24.04
@@ -50,7 +83,7 @@ jobs:
   require-final:
     name: Require every applicable V3 gate
     if: always() && github.event_name == 'workflow_dispatch'
-    needs: [core, web, android, audit]
+    needs: [core, web, android, audit, migration-rehearsal]
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
