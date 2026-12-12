@@ -386,14 +386,18 @@ test('busy payment runs the same two exact live operations separately on real We
   const {readFileSync}=await import('node:fs');
   const {parse}=await import('yaml');
   const selector=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
-  assert.match(selector.run,/payment-profiles\).*startswith\("payment-profile-"\).*length==3/);
+  assert.match(selector.run,/payment-profiles\).*payment-profile-.*length==3/);
+  assert.match(selector.run,/payment-adv-profiles\).*startswith\("payment-profile-adv-"\).*length==3/);
   for(const [profile,engine] of [['ios','webkit'],['android','chromium'],['web','chromium']]){
     const lane=getWebLane('payment-profile-'+profile);
     assert.equal(lane.project,engine);
-    assert.equal(lane.specs.length,2);
-    assert.ok(lane.specs.every(spec=>spec.env.QA_V3_PAYMENT_PROFILE===profile&&spec.expected===1));
+    const advanced=getWebLane('payment-profile-adv-'+profile);
+    assert.equal(advanced.project,engine);
+    assert.equal(lane.specs.length,1);
+    assert.equal(advanced.specs.length,1);
+    assert.ok([...lane.specs,...advanced.specs].every(spec=>spec.env.QA_V3_PAYMENT_PROFILE===profile&&spec.expected===1));
     assert.match(lane.specs[0].grep,engine==='webkit'?/explicit Back/:/same-document Back/);
-    assert.match(lane.specs[1].grep,/advanced receipt/);
+    assert.match(advanced.specs[0].grep,/advanced receipt/);
   }
 });
 
