@@ -188,9 +188,18 @@ class NativePolishShellTest {
                         assertEquals(1,results.size)
                         val text=results.single()
                         val owner=if(label==brand)"brand" else "sign-in-label"
-                        val diagnostic="scale=$systemScale language=$language owner=$owner index=$index size=${text.size} paragraph=${text.multiParagraph.width}x${text.multiParagraph.height} lines=${text.lineCount} overflowW=${text.didOverflowWidth} overflowH=${text.didOverflowHeight}"
-                        assertTrue(diagnostic,!text.hasVisualOverflow)
-                        for(line in 0 until text.lineCount)assertTrue(diagnostic,!text.isLineEllipsized(line))
+                        // MultiParagraph.width can be the width constraint of
+                        // the surrounding column even when visible glyphs fit a
+                        // smaller measured Text node. Measure the drawn lines.
+                        val lines=0 until text.lineCount
+                        assertTrue(!lines.isEmpty())
+                        val widths=lines.map{line->text.getLineRight(line)-text.getLineLeft(line)}
+                        val height=text.getLineBottom(lines.last)-text.getLineTop(0)
+                        val diagnostic="scale=$systemScale language=$language owner=$owner index=$index size=${text.size} widths=$widths drawnHeight=$height"
+                        assertTrue(diagnostic,widths.all{it>=0f&&it<=text.size.width+1f})
+                        assertTrue(diagnostic,height<=text.size.height+1f)
+                        assertTrue(diagnostic,text.getLineEnd(lines.last,visibleEnd=true)==label.trimEnd().length)
+                        for(line in lines)assertTrue(diagnostic,!text.isLineEllipsized(line))
                     }
                 }
                 compose.runOnIdle{assertEquals(null,model.session)}

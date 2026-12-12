@@ -3,9 +3,9 @@
   "mode": "inherited-associations-only",
   "groups": {
     "mapped-caller": {
-      "WR-002": "R132/R137/R141 mounted the real authenticated Profile route for held Profile PATCH. The Thread options' link to that route is a distinct exit; see pending internal Profile probe.",
+      "WR-002": "R132/R137/R141 mounted the real authenticated Profile route for held Profile PATCH. The Thread options' link to that route is a distinct exit; see actual R160/R163 internal Profile route protection in the separate scope.",
       "WR-006": "R118 real desktop directory/sibling exit from a live thread, covered under Conversation and ThreadInbox source ownership, not a held create-thread operation.",
-      "WR-026": "R153 real authenticated calendar caller (role scoped) ran both modal weekdays and nonmodal day holds; locale-only sheet verified only partially by the later R156 red.",
+      "WR-026": "R153 real authenticated calendar caller (role scoped) ran both modal weekdays and nonmodal day holds; R159 later verified the exact locale-only change with real authorized day save and Arabic completion in WI/WA/WD.",
       "WR-035": "R134/R139/R144 and R145/R148 mounted the role-scoped Gradebook caller with an actual class/work and proved two distinct held writes.",
       "WR-044": "R111/R115 mounted the exact route with authorized simple and advanced invoice pending tests, three Web adapters."
     },

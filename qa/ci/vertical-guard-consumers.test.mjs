@@ -71,3 +71,18 @@ test('Finance shell closure maps the exact 11 direct and 13 inherited associatio
   }
   assert.ok(scope.genuinelyRemaining.some(note=>note.includes('quick')));
 });
+
+test('all non-route inherited T04-04 associations map to distinct owners without qualifying runtime',()=>{
+  const plan=read('docs/superpowers/plans/native-ui-v3-task-registry.json');
+  const scope=read('docs/execution/v3-vertical-dirty-inherited.json');
+  assert.equal(scope.case,'UI-T04-04');
+  assert.equal(scope.mode,'associate-nonroute-owners-without-qualification');
+  const relevant=plan.consumer_bindings.filter(row=>row.case_ids.includes(scope.case)&&
+    !row.direct_case_ids.includes(scope.case)&&!row.file_id.startsWith('WR-'));
+  const listed=Object.values(scope.groups).flatMap(group=>group.ids);
+  assert.equal(listed.length,72);
+  assert.equal(new Set(listed).size,72);
+  assert.deepEqual(listed.sort(),relevant.map(row=>row.file_id).sort());
+  assert.deepEqual(scope.groups['exact-existing-selected-slice'].ids,['AK-049','AK-062']);
+  assert.ok(Object.values(scope.groups).every(group=>group.note.length>50));
+});
