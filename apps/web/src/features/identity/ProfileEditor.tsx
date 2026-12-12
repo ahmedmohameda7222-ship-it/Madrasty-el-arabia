@@ -2,6 +2,7 @@
 
 import { AsyncSurface } from "@/ui/AsyncSurface";
 import {NativeOverlay} from "../../ui/NativeOverlays";
+import styles from "./ProfileEditor.module.css";
 import {ActiveTask} from "@/ui/ScreenMode";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import Link from "next/link";
@@ -131,7 +132,7 @@ export function ProfileEditor({locale,initial}:{locale:Locale;initial:AccountPro
 </>}
   {feedback&&<p role={feedback.error?"alert":"status"}>{feedback.message}</p>}
   {feedback?.error&&<button type="button" className="plain-button" disabled={busy} onClick={()=>requestDiscard("reload")}>{t.reload}</button>}
-  <NativeOverlay open={!!discardAction} trigger={discardTrigger} className="scope-sheet" aria-label={t.discard} onDismiss={()=>setDiscardAction(undefined)}>
+  <NativeOverlay open={!!discardAction} trigger={discardTrigger} className={styles.discardConfirmation} aria-label={t.discard} onDismiss={()=>setDiscardAction(undefined)}>
     <h2>{t.discard}</h2>
     <NativeActionGroup>
       <NativeButton autoFocus onClick={()=>setDiscardAction(undefined)}>{t.cancel}</NativeButton>

@@ -15,6 +15,7 @@ import {closeCurrentMessageRetry} from './evidence-message-retry-final.mjs';
 import {closeCurrentCalendarFocus} from './evidence-calendar-focus-final.mjs';
 import {closeCurrentCleanTabContext} from './evidence-clean-tab-context-final.mjs';
 import {closeCurrentTabReselection} from './evidence-tab-reselection-final.mjs';
+import {closeCurrentDisclosureTargets} from './evidence-disclosure-targets-final.mjs';
 import {closeCurrentCommsIntent} from './evidence-comms-intent-final.mjs';
 import {closeCurrentMaterialNav} from './evidence-material-nav-final.mjs';
 
@@ -90,6 +91,11 @@ if(process.env.QA_FINAL_CURRENT_CLEAN_TAB_CONTEXT==='1'){
 if(process.env.QA_FINAL_CURRENT_TAB_RESELECTION==='1'){
   assert.equal(process.argv[2],'require','historical report cannot query current active-tab reselection proof');
   addCurrent(await closeCurrentTabReselection({candidate,branch:process.env.GITHUB_REF_NAME,
+    runId:Number(process.env.GITHUB_RUN_ID),runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),token:process.env.GITHUB_TOKEN}));
+}
+if(process.env.QA_FINAL_CURRENT_DISCLOSURES==='1'){
+  assert.equal(process.argv[2],'require','historical report cannot query current disclosure proof');
+  addCurrent(await closeCurrentDisclosureTargets({candidate,branch:process.env.GITHUB_REF_NAME,
     runId:Number(process.env.GITHUB_RUN_ID),runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),token:process.env.GITHUB_TOKEN}));
 }
 if(process.env.QA_FINAL_CURRENT_COMMS_INTENT==='1'){

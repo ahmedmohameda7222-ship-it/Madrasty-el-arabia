@@ -1,4 +1,13 @@
 {
+  "homework-create-held-retry-ios": [
+    "3b3b2ff601d0f8ef294a373f30940e32e170104054854e5760cbdb085c6bddc9"
+  ],
+  "homework-create-held-retry-android": [
+    "53fc7a2270ace5301967312ae487921f601034fb591a852542212122288343e8"
+  ],
+  "homework-create-held-retry-web": [
+    "53fc7a2270ace5301967312ae487921f601034fb591a852542212122288343e8"
+  ],
   "profile-confirmation-priority-ios": [
     "325bb93311cfd54236cf0129d1845aabe40b5bb4b327a9a00db6f1fd954f2a18"
   ],
