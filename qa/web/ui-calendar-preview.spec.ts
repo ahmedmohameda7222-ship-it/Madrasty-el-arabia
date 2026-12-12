@@ -132,3 +132,66 @@ test("UI-T04-05 pending regular calendar update cannot dismiss its real modal",a
     expect(writes).toBe(1);
   }finally{release();await context.close();await school.close();}
 });
+
+test("UI-T04-05 pending calendar day exception retains its staged edit during Back",async({browser})=>{
+  test.setTimeout(100_000);
+  const school=schoolFixtures();
+  const context=await browser.newContext({baseURL:localOrigin,viewport:{width:1280,height:900},locale:"de-DE",serviceWorkers:"block"});
+  let release=()=>{};
+  try{
+    await school.seed();
+    const admin=await school.bearer("admin","admin");
+    const {year}=await setUpCalendar(school,admin);
+    const dayPath="/school/years/"+year.id+"/days";
+    const readDay=async()=>((await fixtureApi(school,dayPath,{token:admin,persona:"admin"})).payload.data as {schoolDate:string;classId:string|null;teaching:boolean;reason:string}[]).filter(row=>row.schoolDate===clock.holiday&&row.classId===null);
+    expect(await readDay()).toEqual([]);
+    await context.addCookies([
+      {name:"madrasty-session",value:admin,url:localOrigin,httpOnly:true,sameSite:"Lax"},
+      {name:"madrasty-csrf",value:"a".repeat(64),url:localOrigin,sameSite:"Lax"},
+    ]);
+    const held=new Promise<void>(resolve=>{release=resolve;});
+    let writes=0,observeRealWrite=()=>{};
+    const intercepted=new Promise<void>(resolve=>{observeRealWrite=resolve;});
+    const path="/api/v1"+dayPath+"/"+clock.holiday;
+    await context.route(localOrigin+path,async route=>{
+      if(route.request().method()==="PUT"){writes++;observeRealWrite();await held;}
+      await route.continue();
+    });
+    const page=await context.newPage();
+    await page.goto("/de/school/more/calendar");
+    await expect(page.locator(".school-shell")).toHaveAttribute("data-platform","web");
+    if(clock.holiday.slice(0,7)!==clock.day.slice(0,7)){
+      await page.getByRole("button",{name:"Nächster Monat"}).click();
+    }
+    const label=new Intl.DateTimeFormat("de-DE",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"})
+      .format(new Date(clock.holiday+"T12:00:00Z"));
+    await page.getByRole("button",{name:new RegExp("^"+label)}).click({timeout:25_000});
+    await page.getByRole("button",{name:"Unterricht fällt aus"}).click();
+    const reason=page.getByRole("textbox",{name:"Grund / Notiz"});
+    const staged="Synthetic QA school day exception";
+    await reason.fill(staged);
+    await page.getByRole("button",{name:"Änderung speichern",exact:true}).click();
+    await intercepted;
+    await expect(reason).toBeDisabled();
+    await expect(page.locator(".school-shell")).toHaveAttribute("data-screen-mode","task");
+    const old=page.url();
+    const back=page.getByRole("link",{name:/^Zurück.*Mehr/});
+    await expect(back).toBeVisible();
+    mkdirSync("qa-artifacts/ui-after",{recursive:true});
+    await page.screenshot({path:"qa-artifacts/ui-after/calendar-day-held-desktop.png",animations:"disabled"});
+    expect(await readDay()).toEqual([]);
+    await back.click();
+    await expect(page).toHaveURL(old);
+    await expect(reason).toHaveValue(staged);
+    expect(await readDay()).toEqual([]);
+    expect(writes).toBe(1);
+    const completed=page.waitForResponse(response=>new URL(response.url()).pathname===path&&response.request().method()==="PUT");
+    release();
+    expect((await completed).ok()).toBe(true);
+    await expect(page.getByRole("status").filter({hasText:"Änderung gespeichert"})).toBeVisible();
+    expect(await readDay()).toMatchObject([{schoolDate:clock.holiday,classId:null,reason:staged,teaching:false}]);
+    expect(writes).toBe(1);
+    await back.click();
+    await expect(page).toHaveURL("/de/school/more");
+  }finally{release();await context.close();await school.close();}
+});

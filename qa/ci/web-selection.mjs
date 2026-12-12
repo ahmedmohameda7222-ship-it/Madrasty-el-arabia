@@ -110,6 +110,10 @@ const lanes=Object.freeze({
       requiredPngs:[`qa-artifacts/ui-after/attendance-pending-${adapter}-guarded.png`],
     }],{trace:'off'}),
   ])),
+  'calendar-day-busy-desktop':lane('chromium',[{
+    ...run('ui-calendar-preview.spec.ts','UI-T04-05 pending calendar day exception retains its staged edit during Back',{},'off'),
+    requiredPngs:['qa-artifacts/ui-after/calendar-day-held-desktop.png'],
+  }],{trace:'off'}),
   'guided-scope-chromium':guidedScope('chromium'),
   'guided-scope-webkit':guidedScope('webkit'),
   ...Object.fromEntries([['chromium','android'],['chromium','web'],['webkit','ios']].map(([engine,profile])=>[
