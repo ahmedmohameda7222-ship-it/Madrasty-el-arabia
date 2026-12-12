@@ -6,11 +6,11 @@ import {ScreenModeProvider, useScreenMode} from "./ScreenMode";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { z } from "zod";
 import { dictionary } from "@/i18n";
 import { displayPath } from "@/i18n/presentation";
-import { PullRefreshIndicator, SchoolRefreshRevision, usePullToRefresh } from "./PullToRefresh";
+import { PullRefreshIndicator, SchoolRefreshRevision, StartSchoolRefreshRead, usePullToRefresh } from "./PullToRefresh";
 import { AppSettingsSheet } from "./AppSettingsSheet";
 import { sessionSchema } from "@madrasty/contracts";
 import { ApiResponseError, requestApi } from "@/api/client";
@@ -170,10 +170,21 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   },[actor.accountId,actor.sessionId,actor.persona]);
   const root = `/${locale}/school`;
   const router = useRouter();
-  const [refreshing, startRefresh] = useTransition();
+  const [routeRefreshing, startRefresh] = useTransition();
   const [refreshRevision, setRefreshRevision] = useState(0);
+  const [rootRefreshReads, setRootRefreshReads] = useState(0);
+  const startRootRefreshRead = useCallback(() => {
+    setRootRefreshReads(count => count + 1);
+    let active = true;
+    return () => {
+      if (!active) return;
+      active = false;
+      setRootRefreshReads(count => count - 1);
+    };
+  }, []);
   const screenMode = useScreenMode();
   const canPullRefresh = screenMode==="root" && (pathname === `${root}/home` || pathname === `${root}/more`);
+  const refreshing=routeRefreshing||rootRefreshReads>0;
   const refreshOffset = usePullToRefresh(main, {
     disabled: !canPullRefresh,
     refreshing,
@@ -600,7 +611,9 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
           {scopePicker && <div className="shell-scope-row">{scopePicker}</div>}
           {selectedScope && <p className="scope-label"><bdi>{selectedScope.label}</bdi>{selectedScope.detail && <> · <bdi>{selectedScope.detail}</bdi></>}</p>}
           {preserveDraftLanguage&&<div className="draft-language-action"><AppSettingsSheet locale={locale} languageOnly/></div>}
-          <ChatThreadCountsContext.Provider value={threadCounts}><SchoolRefreshRevision.Provider value={refreshRevision}>{children}</SchoolRefreshRevision.Provider></ChatThreadCountsContext.Provider>
+          <ChatThreadCountsContext.Provider value={threadCounts}><SchoolRefreshRevision.Provider value={refreshRevision}>
+            <StartSchoolRefreshRead.Provider value={canPullRefresh&&pathname===`${root}/home`?startRootRefreshRead:null}>{children}</StartSchoolRefreshRead.Provider>
+          </SchoolRefreshRevision.Provider></ChatThreadCountsContext.Provider>
         </main>
       </div>
     </div>

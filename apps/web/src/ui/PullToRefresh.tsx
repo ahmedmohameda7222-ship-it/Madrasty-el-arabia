@@ -5,6 +5,7 @@ import {createContext,useEffect,useRef,useState,type ReactNode,type RefObject} f
 import type {Locale} from "@madrasty/contracts";
 
 export const SchoolRefreshRevision = createContext(0);
+export const StartSchoolRefreshRead = createContext<(() => () => void)|null>(null);
 
 const refreshThreshold = 72;
 

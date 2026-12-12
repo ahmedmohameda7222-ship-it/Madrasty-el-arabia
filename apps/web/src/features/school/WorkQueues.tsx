@@ -48,7 +48,7 @@ const dashboardCopy={
 const dateLabel=(day:string,locale:Locale)=>new Intl.DateTimeFormat(locale,{dateStyle:"long",timeZone:"UTC"}).format(new Date(day+"T12:00:00Z"));
 function SchoolUpdates({locale,today,version}:{locale:Locale;today:string;version:number}) {
   const t=dashboardCopy[locale],base=`/${locale}/school/more`;
-  const events=useTimetableRead(`/events?month=${today.slice(0,7)}&limit=60`,publications,version);
+  const events=useTimetableRead(`/events?month=${today.slice(0,7)}&limit=60`,publications,version,undefined,true);
   const upcoming=events.value?.data?.filter(item=>item.kind==="event"&&(item.timing.end?.date??item.timing.start.date)>=today)
     .sort((a,b)=>(a.kind==="event"?a.timing.start.date:"").localeCompare(b.kind==="event"?b.timing.start.date:"")).slice(0,2)??[];
   const loading=!events.value;
@@ -75,7 +75,7 @@ export function AdminWork({locale,initialDay,tasksOnly=false}:{locale:Locale;ini
   const [asOf,setAsOf]=useState(initialDay);
   const [localVersion,setVersion]=useState(0);
   const version=localVersion+useContext(SchoolRefreshRevision);
-  const result=useTimetableRead(`/school/work-queues${query(asOf)}`,workQueuesSchema,version);
+  const result=useTimetableRead(`/school/work-queues${query(asOf)}`,workQueuesSchema,version,undefined,!tasksOnly);
   const dashboard=useRef<HTMLDivElement>(null);
   const appeared=useRef(false);
   const ready=!tasksOnly&&!!result.value?.data&&!result.value.data.setupRequired&&!result.value.error;

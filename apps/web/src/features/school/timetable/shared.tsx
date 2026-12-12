@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Locale } from "@madrasty/contracts";
 import type { ZodType } from "zod";
 import { ApiResponseError, requestApi, requestScopedRead } from "@/api/client";
 import { dictionary, localizedError } from "@/i18n";
 import { useAccountScope } from "@/ui/AccountScope";
 import { AsyncSurface, type AsyncShape } from "@/ui/AsyncSurface";
+import { SchoolRefreshRevision,StartSchoolRefreshRead } from "@/ui/PullToRefresh";
 
 export const timetableWords = {
   ar: {
@@ -42,14 +43,20 @@ export function timetableError(locale: Locale, error: unknown) {
 }
 
 type ReadPage<T>=(path:`/${string}`)=>ReturnType<typeof requestApi<T>>;
-export function useTimetableRead<T>(path: `/${string}` | null, schema: ZodType<T>, refresh=0, load?:(path:`/${string}`,read:ReadPage<T>)=>Promise<T>) {
+export function useTimetableRead<T>(path: `/${string}` | null, schema: ZodType<T>, refresh=0, load?:(path:`/${string}`,read:ReadPage<T>)=>Promise<T>, homeRefresh=false) {
   const { accountId,sessionId,persona }=useAccountScope();
   const scope=JSON.stringify([accountId,sessionId,persona,path]);
+  const rootRevision=useContext(SchoolRefreshRevision),startRootRead=useContext(StartSchoolRefreshRead);
+  const settledRoot=useRef<{scope:string;revision:number}|undefined>(undefined);
   const [value,setValue]=useState<{ scope: string; data?:T; confirmedAt?:string; error?:unknown }>();
   const [attempt,setAttempt]=useState(0);
   useEffect(()=>{
     if(!path)return;
     const abort=new AbortController();
+    // The route transition can finish before Home's existing client reads.
+    // An unsettled pull revision is still busy; focus-only reads don't start a pull.
+    const track=homeRefresh&&rootRevision>0&&(settledRoot.current?.scope!==scope||settledRoot.current.revision!==rootRevision);
+    const finish=track?startRootRead?.():undefined;
     const readPage:ReadPage<T>=path=>requestScopedRead(scope,path,schema,persona,abort.signal,refresh===0&&attempt===0);
     const read=load?load(path,readPage):readPage(path).then(({data})=>data);
     read.then(
@@ -59,9 +66,12 @@ export function useTimetableRead<T>(path: `/${string}` | null, schema: ZodType<T
         const transient = !(error instanceof ApiResponseError) || error.status >= 500;
         setValue(previous=>transient && previous?.scope===scope ? {...previous,error} : {scope,error});
       },
-    );
-    return ()=>abort.abort();
-  },[attempt,path,persona,refresh,schema,scope,load]);
+    ).finally(()=>{
+      if(track&&!abort.signal.aborted)settledRoot.current={scope,revision:rootRevision};
+      finish?.();
+    });
+    return ()=>{abort.abort();finish?.();};
+  },[attempt,path,persona,refresh,schema,scope,load,homeRefresh,homeRefresh?rootRevision:0,homeRefresh?startRootRead:null]);
   return {value:value?.scope===scope?value:undefined,retry:()=>setAttempt((count)=>count+1)};
 }
 

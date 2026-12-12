@@ -52,7 +52,7 @@ function useHomeRefresh(){
 
 function TeacherHome({locale}:{locale:Locale}){
   const text=copy[locale], refresh=useHomeRefresh(), base=`/${locale}/school`;
-  const assignments=useTimetableRead("/me/teaching",myTeaching,refresh);
+  const assignments=useTimetableRead("/me/teaching",myTeaching,refresh,undefined,true);
 
   return <>
     <TodayLessons locale={locale} refresh={refresh} attendanceClasses={assignments.value?.data
@@ -76,7 +76,7 @@ function TeacherHome({locale}:{locale:Locale}){
 function GuardianHome({locale}:{locale:Locale}){
   const text=copy[locale],refresh=useHomeRefresh(),base=`/${locale}/school`;
   const { ready, childId, rememberChild } = useGuardianSelection();
-  const children=useTimetableRead("/me/children?limit=100",myChildren,refresh,collectChildPages);
+  const children=useTimetableRead("/me/children?limit=100",myChildren,refresh,collectChildPages,true);
   const authorized = children.value?.error ? undefined : children.value?.data;
   const selected = authorized?.find(row => row.id === childId) ?? authorized?.[0];
   useEffect(() => {
@@ -101,7 +101,7 @@ function GuardianHome({locale}:{locale:Locale}){
 
 function TodayLessons({locale,refresh,child,attendanceClasses}:{locale:Locale;refresh:number;child?:string;attendanceClasses?:string[]}){
   const text=copy[locale], suffix=child?`?child=${child}`:"";
-  const result=useTimetableRead(`/school/timetable?view=today${child?`&childId=${child}`:""}`,timetableTodaySchema,refresh);
+  const result=useTimetableRead(`/school/timetable?view=today${child?`&childId=${child}`:""}`,timetableTodaySchema,refresh,undefined,true);
   return <AsyncRegion shape="calendar"><TimetableRead locale={locale} result={result}>{(week)=>{
     const day=week.date;
     if(!day||!week.timezone)return <p>{locale==="ar"?"هيظهر الجدول بعد ما إدارة المدرسة تكمّل الإعدادات.":"Der Stundenplan erscheint nach der Schuleinrichtung."}</p>;
