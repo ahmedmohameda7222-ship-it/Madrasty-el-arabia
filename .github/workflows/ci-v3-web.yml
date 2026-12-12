@@ -1,0 +1,92 @@
+name: CI 02 - V3 Web and PWA Acceptance
+on:
+  workflow_call:
+    inputs:
+      mode:
+        type: string
+        default: full
+  push:
+    branches: [feat/native-ui-v3-implementation-2026-12-12]
+    paths:
+      - '.github/workflows/ci-v3-web.yml'
+      - 'qa/ci/*web*.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: v3-web-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  matrix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      lanes: ${{ steps.select.outputs.lanes }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - id: select
+        env:
+          MODE: ${{ inputs.mode || 'shadow' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$MODE" in
+            full) lanes=$(node qa/ci/web-selection.mjs matrix) ;;
+            shadow) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="core-chromium" or .lane=="core-webkit" or .lane=="account-recovery")]} | select(.include|length==3)') ;;
+            *) exit 2 ;;
+          esac
+          echo "lanes=$lanes" >> "$GITHUB_OUTPUT"
+  browser:
+    needs: matrix
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.lanes) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/v3-node
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - name: Start this lane's disposable synthetic stack and browser
+        env:
+          ENGINE: ${{ matrix.project }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/start-stack.ps1 &
+          stack_pid=$!
+          trap 'kill "$stack_pid" 2>/dev/null || true' EXIT
+          bash qa/readiness/install-browser.sh "$ENGINE"
+          wait "$stack_pid"
+          trap - EXIT
+      - name: Execute required V3 scenarios on the loopback app
+        env:
+          LANE: ${{ matrix.lane }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          source qa/readiness/browser-dev-server.sh
+          trap 'qa_browser_stop_server || true' EXIT
+          qa_browser_start_server "$RUNNER_TEMP/v3-web-server.log"
+          node qa/ci/run-web-lane.mjs "$LANE"
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.artifacts
+        with:
+          name: v3-web-${{ matrix.lane }}
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/v3-web-output/${{ matrix.lane }}/
+            qa-artifacts/ui-after/
+            qa-artifacts/ui-manifests/
+            qa-artifacts/readiness/routes-*.json
+          if-no-files-found: warn

@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import {existsSync} from 'node:fs';
+import {test} from 'node:test';
+import {getWebLane,listWebMatrix} from './web-selection.mjs';
+
+test('current V3 browser lanes use exact engines and retain four finance and three role inventory slices',()=>{
+  const matrix=listWebMatrix();
+  assert.equal(new Set(matrix.map(row=>row.lane)).size,matrix.length);
+  assert.deepEqual(matrix.filter(row=>row.lane.startsWith('finance-')).map(row=>row.lane).sort(),['finance-admin-ar','finance-admin-de','finance-guardian-ar','finance-guardian-de']);
+  assert.deepEqual(matrix.filter(row=>row.lane.startsWith('inventory-')).map(row=>row.lane).sort(),['inventory-admin','inventory-guardian','inventory-teacher']);
+  for(const row of matrix){
+    const lane=getWebLane(row.lane);
+    assert.ok(['chromium','webkit'].includes(row.project));
+    assert.equal(lane.project,row.project);
+    assert.ok(lane.specs.length>0);
+    for(const run of lane.specs)assert.ok(existsSync(`qa/web/${run.file}`),run.file);
+  }
+});
+
+test('browser selection fails closed; recovery never permits a persisted trace',()=>{
+  for(const input of ['','../../secret','shell; touch /tmp/out','unknown'])assert.throws(()=>getWebLane(input),/unknown V3 web lane/i);
+  assert.equal(getWebLane('account-recovery').trace,'off');
+  assert.equal(getWebLane('account-recovery').artifacts,false);
+});
+
+test('safe Web result evidence rejects a missing, skipped or failed exact selection',async()=>{
+  const {checkWebResult}=await import('./web-result.mjs');
+  const outcome={selected:2,passed:2,failed:0,skipped:0,interrupted:0,status:'passed'};
+  assert.deepEqual(checkWebResult(outcome),outcome);
+  for(const candidate of [{...outcome,selected:0,passed:0},{...outcome,passed:1,skipped:1},{...outcome,passed:1,failed:1},{...outcome,passed:1,interrupted:1},{...outcome,status:'failed'},null]){
+    assert.throws(()=>checkWebResult(candidate),/V3 web selection/);
+  }
+});
+
+test('CI 02 keeps the shadow separate and makes private lanes ineligible for artifact upload',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {parse}=await import('yaml');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8'));
+  assert.deepEqual(workflow.permissions,{contents:'read'});
+  assert.ok(Object.hasOwn(workflow.on,'workflow_call'));
+  assert.equal(workflow.on.workflow_call.inputs.mode.default,'full');
+  assert.deepEqual(workflow.on.push.branches,['feat/native-ui-v3-implementation-2026-12-12']);
+  assert.equal(workflow.concurrency['cancel-in-progress'],false);
+  assert.equal(workflow.jobs.browser.needs,'matrix');
+  const steps=workflow.jobs.browser.steps;
+  assert.ok(steps.some(step=>(step.run??'').includes('node qa/ci/run-web-lane.mjs')));
+  assert.ok(steps.filter(step=>step.uses==='actions/upload-artifact@v4').every(step=>step.if.includes('matrix.artifacts')));
+  assert.ok(steps.some(step=>step.uses==='actions/upload-artifact@v4'));
+});
