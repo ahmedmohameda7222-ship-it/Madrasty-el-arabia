@@ -17,6 +17,7 @@ on:
       - 'qa/native/seed.ts'
       - 'apps/android/app/src/nativeQaAndroidTest/**'
       - 'apps/android/app/src/androidTest/java/de/madrasty/app/school/FamilyVisualTest.kt'
+      - 'apps/android/app/src/androidTest/java/de/madrasty/app/school/NativePolishShellTest.kt'
 permissions:
   contents: read
 concurrency:
@@ -57,12 +58,14 @@ jobs:
               V3_ANDROID_VOICE_DISCARD_PILOT) MODE=voice-discard ;;
               V3_ANDROID_VOICE_EXPIRY_PILOT) MODE=voice-expiry ;;
               V3_ANDROID_DIRTY_EDITORS_PILOT) MODE=dirty-editors ;;
+              V3_ANDROID_BACK_FALLBACK_PILOT) MODE=back-fallback ;;
               *) MODE=shadow ;;
             esac
           fi
           case "$MODE" in
             full) ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-full); authenticated=$(node qa/ci/android-selection.mjs matrix authenticated-full) ;;
             dirty-editors) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix dirty-editors | jq -ce 'select(.include|length==2)') ;;
+            back-fallback) ordinary=$(node qa/ci/android-selection.mjs matrix back-fallback | jq -ce 'select(.include|length==2)'); authenticated='{"include":[]}' ;;
             wide-voice) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix wide-voice | jq -ce 'select(.include|length==1)') ;;
             voice-discard) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix voice-discard | jq -ce 'select(.include|length==1)') ;;
             voice-expiry) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix voice-expiry | jq -ce 'select(.include|length==1)') ;;
@@ -145,8 +148,9 @@ jobs:
           JOURNEY: ${{ matrix.journey }}
           FOLDER: ${{ matrix.folder }}
           PNG_COUNT: ${{ matrix.count }}
+          EXPECTED_API: ${{ matrix.api || 35 }}
         with:
-          api-level: 35
+          api-level: ${{ matrix.api || 35 }}
           arch: x86_64
           target: ${{ matrix.target }}
           profile: pixel_2
@@ -155,6 +159,7 @@ jobs:
             case "$WIDTH" in 320|390|430) ;; *) exit 2 ;; esac
             adb shell wm size "$((WIDTH * 2))x1688"
             adb shell wm density 320
+            test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "$EXPECTED_API"
             bash qa/native/run-visual-shard.sh "$JOURNEY" "$FOLDER" "$PNG_COUNT"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -168,7 +173,7 @@ jobs:
           retention-days: 7
   public-native-cache:
     needs: matrix
-    if: needs.matrix.outputs.mode != 'family'
+    if: needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'back-fallback'
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     steps:
@@ -226,7 +231,7 @@ jobs:
           key: v3-native-public-v2-${{ runner.os }}-${{ hashFiles('apps/android/gradle/libs.versions.toml', 'apps/android/gradle/wrapper/gradle-wrapper.properties', 'apps/android/settings.gradle.kts', 'apps/android/app/build.gradle.kts', 'apps/android/build.gradle.kts') }}-${{ github.sha }}
   authenticated-emulator:
     needs: [matrix, public-native-cache]
-    if: needs.matrix.outputs.mode != 'family'
+    if: needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'back-fallback'
     runs-on: ubuntu-24.04
     timeout-minutes: 14
     strategy:
@@ -298,7 +303,7 @@ jobs:
           retention-days: 7
   private-media:
     needs: [matrix]
-    if: needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'dirty-editors'
+    if: needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'back-fallback' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'dirty-editors'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -324,7 +329,7 @@ jobs:
           retention-days: 7
   complete:
     needs: [matrix, ordinary-emulator, authenticated-emulator, private-media]
-    if: always() && needs.matrix.result == 'success' && needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'dirty-editors'
+    if: always() && needs.matrix.result == 'success' && needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'back-fallback' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'dirty-editors'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -335,6 +340,16 @@ jobs:
           MEDIA: ${{ needs.private-media.result }}
         shell: bash
         run: test "$ORDINARY" = success && test "$AUTHENTICATED" = success && test "$MEDIA" = success
+
+  back-fallback-checkpoint:
+    needs: [matrix, ordinary-emulator]
+    if: always() && needs.matrix.result == 'success' && needs.matrix.outputs.mode == 'back-fallback'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          ORDINARY: ${{ needs.ordinary-emulator.result }}
+        run: test "$ORDINARY" = success
 
   family-complete:
     name: Require 430dp Arabic family capture replay only

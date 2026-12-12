@@ -16,6 +16,9 @@ const legacyOrdinary=JSON.parse(readFileSync(new URL('./android-ordinary-legacy.
 export function androidMatrix(kind){
   const shadow=()=>Object.keys(ordinary).map(id=>({id,width:390,target:'default',journey:getOrdinaryJourney(id),folder:'',count:0}));
   if(kind==='ordinary')return {include:shadow()};
+  const fallback=[30,35].map(api=>({id:'back-fallback-api'+api,api,width:390,target:'default',
+    journey:'de.madrasty.app.school.NativePolishShellTest#uiT0409NormalBackFallbackPreservesRootAndGuardedTask',folder:'',count:0}));
+  if(kind==='back-fallback')return {include:fallback};
   if(kind==='ordinary-full'||kind==='ordinary-pilot'){
     const legacy=legacyOrdinary.map(({sources,...row},index)=>({id:`legacy-${row.width}-${String(index+1).padStart(3,'0')}`,...row}));
     const pilot=legacy.filter(row=>
@@ -24,7 +27,7 @@ export function androidMatrix(kind){
         row.journey.endsWith('#guardianChildMenuShowsOnlySelectedChildAndChangesContext'))) ||
       (row.width===430 && row.journey.endsWith('.FamilyVisualTest#arabicDark')));
     if(pilot.length!==3)throw new Error('Exactly three pilot profiles must be preserved');
-    return {include:[...shadow(),...(kind==='ordinary-full'?legacy:pilot)]};
+    return {include:[...shadow(),...(kind==='ordinary-full'?[...legacy,...fallback]:pilot)]};
   }
   if(kind==='authenticated')return {include:[320,390].flatMap(width=>nativeJourneys.map(journey=>({width,journey})))};
   const advancedPayment=[320,390].map(width=>({width,journey:'nativeFinancePaymentPersistsAndPayerReadsReceipt',variant:'advanced-payment'}));

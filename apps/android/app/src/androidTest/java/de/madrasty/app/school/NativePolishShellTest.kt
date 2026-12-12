@@ -110,6 +110,49 @@ class NativePolishShellTest {
     }
 
     @Test
+    fun uiT0409NormalBackFallbackPreservesRootAndGuardedTask() {
+        val selected = mutableStateOf(SchoolTab.Children)
+        val protectedTask = mutableStateOf(true)
+        val changes = mutableListOf<SchoolTab>()
+        val device = InstrumentationRegistry.getInstrumentation()
+        compose.setContent {
+            val mode = remember { ScreenMode(ScreenKind.Root) }
+            CompositionLocalProvider(LocalScreenMode provides mode) {
+                InterfaceLanguageProvider("de", {}) {
+                    SchoolTheme {
+                        SchoolShell(SchoolPartition("qa", "fallback-system-back", Persona.Guardian),
+                            selected.value, changeTab = { changes.add(it); selected.value = it }) { root ->
+                            if (root == SchoolTab.Children && protectedTask.value) ActiveTask(preventBack = true)
+                            Text(if (root == SchoolTab.Children) "QA scoped child" else "QA authorized home")
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("QA scoped child").assertIsDisplayed()
+        fun systemBack() {
+            compose.waitUntil(10_000) {
+                compose.runOnIdle { android.view.inspector.WindowInspector.getGlobalWindowViews().any { it.hasWindowFocus() } }
+            }
+            device.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            device.waitForIdleSync()
+        }
+        withWindowDiagnostics("normal system Back fallback, not predictive animation") {
+            systemBack()
+            compose.runOnIdle { assertTrue(changes.isEmpty()) }
+            compose.onNodeWithText("QA scoped child").assertIsDisplayed()
+            compose.runOnIdle { protectedTask.value = false }
+            compose.waitForIdle()
+            systemBack()
+            compose.onNodeWithText("QA authorized home").assertIsDisplayed()
+            compose.runOnIdle {
+                assertEquals(listOf(SchoolTab.Home), changes)
+                assertEquals(SchoolTab.Home, selected.value)
+            }
+        }
+    }
+
+    @Test
     fun uiT0405SystemBackDoesNotLeaveAnActiveAttendanceTask() {
         var tabChanges = 0
         val pending = mutableStateOf(true)

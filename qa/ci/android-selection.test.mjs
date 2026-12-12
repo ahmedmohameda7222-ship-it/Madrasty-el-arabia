@@ -73,12 +73,13 @@ test('full ordinary matrix maps every legacy method, image target, viewport and 
   expected.push({target:'default',width:390,journey:'de.madrasty.app.school.NativePolishShellTest#outlinedFieldsUseTheSharedMediumShapeForEveryPersona',folder:'',count:0});
   assert.equal(expected.length,108);
   const rows=androidMatrix('ordinary-full').include;
-  const key=({target,width,journey,folder,count})=>[target,width,journey,folder,count].join('|');
+  const key=({api=35,target,width,journey,folder,count})=>[api,target,width,journey,folder,count].join('|');
   const actual=new Set(rows.map(key));
   assert.equal(actual.size,rows.length);
   assert.equal(new Set(rows.map(row=>row.id)).size,rows.length);
   for(const row of expected)assert.ok(actual.has(key(row)),key(row));
-  assert.equal(rows.length,new Set(expected.map(key)).size+4);
+  for(const row of androidMatrix('back-fallback').include)assert.ok(actual.has(key(row)),key(row));
+  assert.equal(rows.length,new Set(expected.map(key)).size+4+2);
 });
 
 test('shadow pilots lock two exact 320dp methods and five 430dp Arabic dark family captures',()=>{
@@ -239,4 +240,20 @@ test('the native discard lane reaches the real action inside the existing scroll
   const journey=readFileSync('apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/AuthenticatedJourneyTest.kt','utf8');
   assert.match(journey,/val discard=textNode\("Anhang aus Entwurf entfernen"\)\s+discard.performScrollTo\(\).assertIsDisplayed\(\).assertIsEnabled\(\)/);
   assert.match(journey,/native-qa-cancel-observed/);
+});
+
+test('G1 fallback uses exact old/current emulator systems without the private authenticated matrix',async()=>{
+  const {parse}=await import('yaml');
+  const rows=androidMatrix('back-fallback').include;
+  assert.deepEqual(rows.map(row=>row.api),[30,35]);
+  assert.ok(rows.every(row=>row.journey.endsWith('#uiT0409NormalBackFallbackPreservesRootAndGuardedTask')));
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  const selection=jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(selection.run,/back-fallback\).*matrix back-fallback.*length==2/);
+  assert.match(jobs['public-native-cache'].if,/mode != 'back-fallback'/);
+  assert.match(jobs['authenticated-emulator'].if,/mode != 'back-fallback'/);
+  assert.match(jobs['private-media'].if,/mode != 'back-fallback'/);
+  const emulator=jobs['ordinary-emulator'].steps.find(step=>step.uses?.includes('android-emulator-runner'));
+  assert.match(emulator.with['api-level'],/matrix.api \|\| 35/);
+  assert.match(emulator.with.script,/ro\.build\.version\.sdk/);
 });
