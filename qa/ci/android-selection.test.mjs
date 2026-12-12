@@ -542,3 +542,12 @@ test('actual Native scoped presentation draft is independent of visual-only Prof
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_EDITOR_VARIANT,/matrix\.variant == 'scoped-draft-language'/);
   assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/guardian-presentation-draft-/);
 });
+
+test('new authenticated replay-only modes cannot accidentally start ordinary or private-media workload',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  for(const mode of ['voice-contact-compact','scoped-draft-language']){
+    for(const job of ['ordinary-apks','private-media','complete'])assert.ok(jobs[job].if.includes("outputs.mode != '"+mode+"'"));
+    assert.ok(jobs['recording-checkpoint'].if.includes("outputs.mode == '"+mode+"'"));
+  }
+});

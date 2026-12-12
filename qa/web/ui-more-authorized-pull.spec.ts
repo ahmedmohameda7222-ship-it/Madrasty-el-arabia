@@ -61,11 +61,11 @@ test("UI-T08-10 More pulls one authorized server menu refresh without moving the
     const indicator=main.getByRole("status",{name:"Aktualisieren"});
     await expect(indicator).toBeVisible();
     await expect(menu).toBeVisible();
+    await mkdir("qa-artifacts/ui-after",{recursive:true});
+    await page.screenshot({path:"qa-artifacts/ui-after/more-authorized-pull-"+adapter+".png",animations:"disabled"});
     expect(Math.abs((await menu.boundingBox())!.y-before)).toBeLessThanOrEqual(2);
     await pull();
     expect(reads).toBe(1);
-    await mkdir("qa-artifacts/ui-after",{recursive:true});
-    await page.screenshot({path:"qa-artifacts/ui-after/more-authorized-pull-"+adapter+".png",animations:"disabled"});
     release();
     expect((await responded)?.ok()).toBe(true);
     await expect(indicator).toHaveCount(0);
