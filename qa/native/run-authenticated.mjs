@@ -1113,6 +1113,7 @@ try{
         [optionalNativeJourneys.guardianMaterialRipple]: ["guardian-de-material-nav-ripple-", ["before","pressed","released"]],
         [optionalNativeJourneys.microphoneOsDenial]: ["guardian-de-mic-denial-",["system","recovered"]],
         [optionalNativeJourneys.savedImportEditCommit]: ["admin-de-import-edit-",["review","receipt"]],
+        [optionalNativeJourneys.invoiceHistoryDisclosure]: ["guardian-de-invoice-history-",["collapsed","expanded"]],
         [optionalNativeJourneys.savedImportResume]: ["admin-de-saved-import-",["review","mapping"]],
         [optionalNativeJourneys.nativeDirectoryDetailReselect]: ["guardian-de-directory-reselect-",["detail","root"]],
         [optionalNativeJourneys.nativeAttendanceDetailReselect]: ["teacher-de-attendance-history-reselect-",["detail","root"]],

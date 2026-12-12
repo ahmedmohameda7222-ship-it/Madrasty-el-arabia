@@ -1,6 +1,10 @@
 package de.madrasty.app.qa
 
 import android.app.Application
+import android.content.ContentValues
+import android.graphics.Bitmap
+import android.os.Environment
+import android.provider.MediaStore
 import android.view.KeyEvent
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.Role
@@ -32,6 +36,33 @@ class NativeInvoiceHistoryDisclosureTest {
     @get:Rule val compose=createComposeRule()
     private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
     private val context get()=instrumentation.targetContext
+
+    private fun appOwnsActiveWindow():Boolean {
+        var focused=false
+        instrumentation.runOnMainSync{
+            focused=android.view.inspector.WindowInspector.getGlobalWindowViews().any{it.hasWindowFocus()}
+        }
+        return focused&&instrumentation.uiAutomation.rootInActiveWindow?.packageName?.toString()==context.packageName
+    }
+
+    private fun capture(stage:String){
+        compose.waitForIdle()
+        instrumentation.waitForIdleSync()
+        compose.waitUntil(8_000){appOwnsActiveWindow()}
+        val image=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+        try{
+            check(appOwnsActiveWindow()){ "Unexpected external window obscured Native invoice History" }
+            val resolver=context.contentResolver
+            val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
+                put(MediaStore.MediaColumns.DISPLAY_NAME,"guardian-de-invoice-history-$stage.png")
+                put(MediaStore.MediaColumns.MIME_TYPE,"image/png")
+                put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/madrasty-account-qa")
+                put(MediaStore.MediaColumns.IS_PENDING,1)
+            }))
+            requireNotNull(resolver.openOutputStream(uri)).use{assertTrue(image.compress(Bitmap.CompressFormat.PNG,100,it))}
+            resolver.update(uri,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)
+        }finally{image.recycle()}
+    }
 
     @Test fun uiT0203NativeInvoiceHistoryDisclosureUsesOneRealAction(){
         assertEquals("https://127.0.0.1:4301",BuildConfig.API_ORIGIN)
@@ -107,6 +138,7 @@ class NativeInvoiceHistoryDisclosureTest {
                 heightPx=bounds.height.toInt()
                 row.assertHeightIsAtLeast(56.dp).assertWidthIsAtLeast(56.dp)
                 compose.onAllNodes(line).assertCountEquals(0)
+                if(action=="keyboard")capture("collapsed")
                 stage="$action-activation"
                 when(action){
                     "label"->{
@@ -141,7 +173,7 @@ class NativeInvoiceHistoryDisclosureTest {
                 val body=unique(line)
                 if(!body.isDisplayed())body.performScrollTo()
                 body.assertIsDisplayed()
-                if(action=="keyboard")opened.assertIsFocused()
+                if(action=="keyboard"){opened.assertIsFocused();capture("expanded")}
                 assertEquals(owner,nav.page)
                 assertEquals(actor,model.session?.actor)
                 stage="$action-reset"

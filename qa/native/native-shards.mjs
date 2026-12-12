@@ -76,6 +76,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.teacherAttendanceReselect]: 2,
   [optionalNativeJourneys.classDisclosureTarget]: 2,
   [optionalNativeJourneys.homeworkDisclosure]: 4,
+  [optionalNativeJourneys.invoiceHistoryDisclosure]: 2,
   [optionalNativeJourneys.calendarInlineFocus]: 2,
   [optionalNativeJourneys.contactTextRetry]: 3,
   [optionalNativeJourneys.conversationVerticalHold]: 2,

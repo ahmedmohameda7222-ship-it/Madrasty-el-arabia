@@ -70,6 +70,12 @@ const lanes=Object.freeze({
     ...run('ui-comms-ordinary-scroll-wi.spec.ts','UI-T11-03 desktop ordinary wheel leaves signed Inbox and message actions closed',{QA_V3_COMMS_ORDINARY_SCROLL_PROFILE:'web'},'off'),
     requiredPngs:['inbox','conversation'].map(owner=>`qa-artifacts/ui-after/comms-ordinary-scroll-wd-${owner}-menu.png`),
   }],{trace:'off'}),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'web-staff-clear-'+adapter,lane(engine,[{
+      ...run('ui-staff-search-clear.spec.ts',undefined,{QA_V3_STAFF_CLEAR_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['no-match','restored'].map(stage=>`qa-artifacts/ui-after/staff-search-clear-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'}),
+  ])),
   'comms-ordinary-scroll-wi':lane('webkit',[{
     ...run('ui-comms-ordinary-scroll-wi.spec.ts',undefined,{},'off'),
     requiredPngs:['inbox','conversation'].map(owner=>`qa-artifacts/ui-after/comms-ordinary-scroll-wi-${owner}-menu.png`),

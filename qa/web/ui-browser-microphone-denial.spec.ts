@@ -1,6 +1,8 @@
 import {randomUUID} from "node:crypto";
-import {mkdir,writeFile} from "node:fs/promises";
-import {expect,test} from "@playwright/test";
+import {mkdir,mkdtemp,rm,writeFile} from "node:fs/promises";
+import {chromium,expect,test,type BrowserContext} from "@playwright/test";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
 import {schoolFixtures} from "../fixtures/school";
 import {setUpCalendar} from "../fixtures/calendar";
 import {fixtureApi} from "../support/api";
@@ -20,22 +22,106 @@ const labels={
 // trusted tap. It never substitutes navigator.mediaDevices, getUserMedia,
 // AudioContext, permissions, or the real signed application document.
 const probePath="/__isolated-native-qa-mic-permission";
-const probeHtml=`<!doctype html><meta charset="utf-8"><button>Probe</button><script>
+const microphonePolicy="microphone=()";
+const browserEvidenceControl="full-chromium-synthetic-input-and-document-policy";
+
+// Browser fake *input* is a disposable PCM signal, NOT a permission/prompt flag.
+// The trusted click exercises unmodified browser capture and Web Audio. Require
+// real, non-silent samples, not merely a stream-shaped object or permission query.
+function makeCaptureSignal(){
+  const sampleRate=48000,frames=sampleRate*2,dataBytes=frames*2;
+  const wav=Buffer.alloc(44+dataBytes);
+  wav.write("RIFF",0);wav.writeUInt32LE(36+dataBytes,4);wav.write("WAVEfmt ",8);
+  wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);
+  wav.writeUInt32LE(sampleRate,24);wav.writeUInt32LE(sampleRate*2,28);
+  wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);
+  wav.write("data",36);wav.writeUInt32LE(dataBytes,40);
+  for(let i=0;i<frames;i++)wav.writeInt16LE(Math.round(10000*Math.sin(i*2*Math.PI*440/sampleRate)),44+i*2);
+  return wav;
+}
+
+const probeHtml=(checkSamples:boolean)=>`<!doctype html><meta charset="utf-8"><button>Probe</button><script>
 document.querySelector("button").onclick=async event=>{
-  document.documentElement.dataset.trusted=String(event.isTrusted);
+  const data=document.documentElement.dataset;
+  data.trusted=String(event.isTrusted);
+  let stream,context;
   try{
-    const audio=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1},video:false});
-    audio.getTracks().forEach(track=>track.stop());
-    document.documentElement.dataset.result="unexpected-grant";
-  }catch(error){document.documentElement.dataset.result=error instanceof DOMException?error.name:"not-native-dom-exception";}
+    if(${checkSamples}){context=new AudioContext();await context.resume();}
+    stream=await navigator.mediaDevices.getUserMedia({audio:${checkSamples}?{channelCount:1,
+      echoCancellation:false,autoGainControl:false,noiseSuppression:false}:{channelCount:1},video:false});
+    if(!context){data.result="unexpected-grant";return;}
+    const track=stream.getAudioTracks()[0];
+    const source=context.createMediaStreamSource(stream), analyser=context.createAnalyser();
+    source.connect(analyser);
+    const waveform=new Float32Array(analyser.fftSize);
+    let varying=false;
+    for(let i=0;i<25;i++){
+      await new Promise(resolve=>setTimeout(resolve,80));
+      analyser.getFloatTimeDomainData(waveform);
+      const average=waveform.reduce((sum,value)=>sum+value,0)/waveform.length;
+      const variance=waveform.reduce((sum,value)=>sum+(value-average)**2,0)/waveform.length;
+      if(variance>0.0001){varying=true;break;}
+    }
+    data.result=track?.readyState==="live"&&varying?"live-synthetic-signal":"no-live-synthetic-signal";
+  }catch(error){data.result=error instanceof DOMException?error.name:"not-native-dom-exception";}
+  finally{stream?.getTracks().forEach(track=>track.stop());if(context)await context.close();}
 };
 </script>`;
+
+async function probeCapability(ctx:BrowserContext,expected:RegExp,policyAllowed?:boolean){
+  const probe=await ctx.newPage();
+  try{
+    const response=await probe.goto(origin+probePath);
+    const environment=await probe.evaluate(async()=>({
+      secure:isSecureContext,
+      native:typeof navigator.mediaDevices?.getUserMedia==="function"&&
+        Function.prototype.toString.call(navigator.mediaDevices.getUserMedia).includes("[native code]"),
+      permission:await navigator.permissions.query({name:"microphone" as PermissionName}).then(value=>value.state,()=>null),
+      policyAllowed:(document as Document&{featurePolicy?:{allowsFeature(name:string):boolean}})
+        .featurePolicy?.allowsFeature("microphone"),
+    }));
+    expect(environment.secure&&environment.native).toBe(true);
+    if(policyAllowed!==undefined){
+      expect(environment.policyAllowed).toBe(policyAllowed);
+      expect(response?.headers()["permissions-policy"]??null).toBe(policyAllowed?null:microphonePolicy);
+      if(policyAllowed)expect(environment.permission,"A genuinely granted control is required").toBe("granted");
+    }
+    const button=probe.getByRole("button",{name:"Probe",exact:true});
+    if(adapter==="web")await button.click();else await button.tap();
+    await expect(probe.locator("html"),"Real native result is required; grant, prompt timeout or missing capture device are not accepted as denial")
+      .toHaveAttribute("data-result",expected,{timeout:10_000});
+    await expect(probe.locator("html")).toHaveAttribute("data-trusted","true");
+    return await probe.locator("html").getAttribute("data-result");
+  }finally{await probe.close();}
+}
 
 test("UI-T11-09 actual browser microphone denial preserves the authorized composer and localized fallback",async({browser,browserName})=>{
   test.setTimeout(150_000);
   expect(browserName).toBe(adapter==="ios"?"webkit":"chromium");
+  const isChromium=browserName==="chromium";
+  const runDir=isChromium?await mkdtemp(join(tmpdir(),"madrasty-synthetic-mic-")):null;
+  let activeBrowser=browser;
   const school=schoolFixtures();
   try{
+    if(runDir){
+      const input=join(runDir,"isolated-input.wav");
+      await writeFile(input,makeCaptureSignal(),{mode:0o600});
+      // No fake-UI-for-media-stream or auto-permission command-line flags.
+      // channel=chromium explicitly selects bundled full Chromium/new headless,
+      // not the old chrome-headless-shell binary used by the normal fixture.
+      activeBrowser=await chromium.launch({channel:"chromium",headless:true,args:[
+        "--use-fake-device-for-media-stream",
+        "--use-file-for-fake-audio-capture="+input,
+      ]});
+      const control=await activeBrowser.newContext({...browserOptionsFor(adapter),baseURL:origin,serviceWorkers:"block"});
+      try{
+        await control.grantPermissions(["microphone"],{origin});
+        await control.route(origin+probePath,route=>route.fulfill({
+          status:200,contentType:"text/html; charset=utf-8",body:probeHtml(true),
+        }));
+        await probeCapability(control,/^live-synthetic-signal$/,true);
+      }finally{await control.close();}
+    }
     await school.seed();
     await setUpCalendar(school,await school.bearer("admin","admin"));
     const guardian=await school.bearer("guardian-ar","guardian");
@@ -55,27 +141,34 @@ test("UI-T11-09 actual browser microphone denial preserves the authorized compos
     await mkdir("qa-artifacts/ui-after",{recursive:true});
     const observations=[];
     for(const locale of ["de","ar"] as const){
-      const ctx=await browser.newContext({...browserOptionsFor(adapter),baseURL:origin,serviceWorkers:"block"});
+      const ctx=await activeBrowser.newContext({...browserOptionsFor(adapter),baseURL:origin,serviceWorkers:"block"});
       let release=()=>{};
       const hold=new Promise<void>(resolve=>{release=resolve;});
       try{
         const page=await ctx.newPage();
-        if(browserName==="chromium"){
-          const cdp=await ctx.newCDPSession(page);
-          const {targetInfo}=await cdp.send("Target.getTargetInfo");
-          expect(targetInfo.browserContextId,"isolated Chromium context is required").toBeTruthy();
-          const control=await browser.newBrowserCDPSession();
-          try{
-            await control.send("Browser.setPermission",{permission:{name:"microphone"},setting:"denied",origin,
-              browserContextId:targetInfo.browserContextId});
-          }finally{await control.detach();await cdp.detach();}
-        }
+        // A separate browser context starts with the same origin-scoped grant;
+        // the response header alone supplies the enforced denial. This does not
+        // claim browser-prompt/user rejection or OS privacy-toggle coverage.
+        if(isChromium)await ctx.grantPermissions(["microphone"],{origin});
+        const documentPath="/"+locale+"/school/messages";
+        let policyOnSignedDocument=false;
         let writes=0,obtained=false,forwarded=0;
         let nominated=false,released=false,heldCompanions=0,resumedCompanions=0;
         await ctx.route(()=>true,async route=>{
           const request=route.request(),u=new URL(request.url());
           if(u.origin===origin&&u.pathname===probePath){
-            await route.fulfill({status:200,contentType:"text/html; charset=utf-8",body:probeHtml});return;
+            await route.fulfill({status:200,contentType:"text/html; charset=utf-8",body:probeHtml(false),
+              ...(isChromium?{headers:{"permissions-policy":microphonePolicy}}:{})});return;
+          }
+          if(isChromium&&u.origin===origin&&u.pathname===documentPath&&u.searchParams.get("thread")===thread
+            &&request.method()==="GET"&&request.isNavigationRequest()&&request.resourceType()==="document"){
+            const doc=await route.fetch({maxRedirects:0});
+            expect(doc.status()).toBe(200);
+            expect(doc.headers()["content-type"]).toContain("text/html");
+            expect(doc.headers()["permissions-policy"]).toBeUndefined();
+            await route.fulfill({response:doc,headers:{...doc.headers(),"permissions-policy":microphonePolicy}});
+            policyOnSignedDocument=true;
+            return;
           }
           if(!["GET","HEAD","OPTIONS"].includes(request.method())&&
             ((u.origin===origin&&u.pathname.startsWith("/api/v1/"))||u.pathname.startsWith("/storage/v1/"))){
@@ -107,30 +200,19 @@ test("UI-T11-09 actual browser microphone denial preserves the authorized compos
           }
           await route.continue();
         });
-        const probe=await ctx.newPage();
-        await probe.goto(origin+probePath);
-        const environment=await probe.evaluate(async()=>({
-          secure:isSecureContext,
-          native:typeof navigator.mediaDevices?.getUserMedia==="function"&&
-            Function.prototype.toString.call(navigator.mediaDevices.getUserMedia).includes("[native code]"),
-          permission:await navigator.permissions.query({name:"microphone" as PermissionName}).then(value=>value.state,()=>null),
-        }));
-        expect(environment.secure&&environment.native).toBe(true);
-        if(browserName==="chromium")expect(environment.permission).toBe("denied");
-        const nativeProbe=probe.getByRole("button",{name:"Probe",exact:true});
-        if(adapter==="web")await nativeProbe.click();else await nativeProbe.tap();
-        await expect(probe.locator("html"),"A true denial is required; grant, prompt timeout or missing capture device are not accepted")
-          .toHaveAttribute("data-result",/^(?:NotAllowedError|SecurityError)$/,{timeout:7000});
-        await expect(probe.locator("html")).toHaveAttribute("data-trusted","true");
-        const denial=await probe.locator("html").getAttribute("data-result");
-        if(browserName==="chromium")expect(denial).toBe("NotAllowedError");
-        await probe.close();
+        const denial=await probeCapability(ctx,isChromium?/^NotAllowedError$/:/^(?:NotAllowedError|SecurityError)$/,
+          isChromium?false:undefined);
 
         await ctx.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:guardian,url:origin,
           httpOnly:true,secure:performanceProduction,sameSite:"Lax"},{name:"madrasty-ui-locale",value:locale,url:origin}]);
         await page.goto("/"+locale+"/school/messages?thread="+thread,{waitUntil:"domcontentloaded"});
         const shell=page.locator(".school-shell"),composer=page.locator(".comms-composer");
         await expect(shell).toHaveAttribute("data-platform",adapter);
+        if(isChromium){
+          expect(policyOnSignedDocument).toBe(true);
+          expect(await page.evaluate(()=>(document as Document&{featurePolicy?:{allowsFeature(name:string):boolean}})
+            .featurePolicy?.allowsFeature("microphone"))).toBe(false);
+        }
         await expect(shell).toHaveAttribute("data-persona","guardian");
         await expect(shell).toHaveAttribute("data-view","thread");
         await expect.poll(()=>obtained).toBe(true);
@@ -167,7 +249,8 @@ test("UI-T11-09 actual browser microphone denial preserves the authorized compos
         await capture("text-fallback");
         expect(writes).toBe(0);
         expect(await read()).toEqual(baseline);
-        observations.push({locale,engine:browserName,denial,control:browserName==="chromium"?"context-origin-deny":"unmodified-headless-engine",
+        observations.push({locale,engine:browserName,denial,control:isChromium?browserEvidenceControl:"unmodified-headless-engine",
+          ...(isChromium?{viableControl:true,documentPolicyDenied:true,userPromptDenied:false,osPermissionDenied:false}:{}),
           heldRead:true,forwarded,heldCompanions,resumedCompanions,writes,nativeApi:true,trustedProbeTap:true,
           textAndPhotoFallback:true,physicalDevice:false});
       }finally{release();await ctx.close();}
@@ -176,5 +259,11 @@ test("UI-T11-09 actual browser microphone denial preserves the authorized compos
     await writeFile("qa-artifacts/ui-manifests/browser-mic-denied-"+adapter+".json",JSON.stringify({
       caseId:"UI-T11-09",profile:adapter,observations,
     }));
-  }finally{await school.close();}
+  }finally{
+    try{await school.close();}
+    finally{
+      try{if(activeBrowser!==browser)await activeBrowser.close();}
+      finally{if(runDir)await rm(runDir,{recursive:true,force:true});}
+    }
+  }
 });

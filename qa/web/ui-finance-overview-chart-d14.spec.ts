@@ -199,9 +199,12 @@ test("UI-T12-13 signed Admin FinanceOverview D14 common magnitude, meaningful mo
           return trackWidths;
         };
         const settle=async(start:number)=>{
-          // Observe over a full D14 target window, including no-event phases.
-          // No application/provider delay is injected.
-          await expect.poll(async()=>{const {frames}=await observe(start);
+          // The caller has witnessed the opened or newly confirmed chart.
+          // Observe a full D14 target window after that readiness checkpoint,
+          // without dropping earlier frames/events captured since the action.
+          // Pre-submit network/render latency must not consume this window.
+          const ready=await checkpoint();
+          await expect.poll(async()=>{const {frames}=await observe(ready);
             return frames.length>1?frames.at(-1)!.t-frames[0].t:0;
           },{timeout:4_000}).toBeGreaterThanOrEqual(550);
           return observe(start);

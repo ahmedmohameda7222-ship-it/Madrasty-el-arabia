@@ -5,6 +5,7 @@ import android.content.ContentValues
 import android.graphics.Bitmap
 import android.os.Environment
 import android.provider.MediaStore
+import android.util.Log
 import android.view.KeyEvent
 import android.view.WindowInsets
 import android.view.inspector.WindowInspector
@@ -73,13 +74,16 @@ class NativeGradeSaveRetryTest {
         fun marker(stage:String)=context.filesDir.resolve("native-qa-grade-save-retry-$stage")
         fun mark(stage:String){check(marker(stage).createNewFile())}
         fun waitMark(stage:String){compose.waitUntil(20_000){marker(stage).isFile}}
-        fun focusedImeVisible():Boolean?{
-            // The real input owner can be briefly absent during Activity
-            // transitions; missing ownership must not count as a hidden IME.
-            var result:Boolean?=null
+        data class ImeWitness(val shownRoots:Int,val focusedRoots:Int,val insetOwners:Int,val visible:Boolean?)
+        fun imeWitness():ImeWitness{
+            // A missing active owner is diagnostic information, never hidden IME.
+            var result=ImeWitness(0,0,0,null)
             instrumentation.runOnMainSync{
-                val owners=WindowInspector.getGlobalWindowViews().filter{it.hasWindowFocus()&&it.isShown&&it.rootWindowInsets!=null}
-                if(owners.isNotEmpty())result=owners.any{it.rootWindowInsets!!.isVisible(WindowInsets.Type.ime())}
+                val shown=WindowInspector.getGlobalWindowViews().filter{it.isAttachedToWindow&&it.isShown}
+                val focused=shown.filter{it.hasWindowFocus()}
+                val owners=focused.mapNotNull{it.rootWindowInsets}
+                result=ImeWitness(shown.size,focused.size,owners.size,
+                    if(owners.isEmpty())null else owners.any{it.isVisible(WindowInsets.Type.ime())})
             }
             return result
         }
@@ -187,26 +191,56 @@ class NativeGradeSaveRetryTest {
             tap(feedback,scroll=true)
             feedback.performTextInput(staged)
             feedback.assertTextContains(staged).assertIsFocused()
-            // The old A390 held frame retained Android's keyboard over the
-            // actual action strip. Model a real user closing only the IME,
-            // not an app Back, discard or a synthetic insets mutation.
-            compose.waitUntil(10_000){focusedImeVisible()!=null}
-            if(focusedImeVisible()==true){
-                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-                compose.waitUntil(10_000){focusedImeVisible()==false}
-            }
-            assertEquals("A real focused Gradebook window must have its IME hidden",false,focusedImeVisible())
-            compose.onAllNodes(isDialog()).assertCountEquals(0)
-            compose.runOnIdle{assertEquals(WorkspacePage.Gradebook(),navigation.page);assertEquals(actor,model.session?.actor)}
-            editedScore.assertTextContains("7")
-            feedback.assertTextContains(staged)
             val save=clickable("Speichern")
+            val focusedEditable=hasSetTextAction() and isFocused()
+            fun focusWitness(stage:String,ime:ImeWitness){
+                val editable=compose.onAllNodes(focusedEditable).fetchSemanticsNodes().size
+                val saveFocused=compose.onAllNodes(save and isFocused()).fetchSemanticsNodes().size
+                Log.e("MadrastyNativeQA","grade-retry stage=$stage roots=${ime.shownRoots} "+
+                    "focused=${ime.focusedRoots} insetOwners=${ime.insetOwners} ime=${ime.visible} "+
+                    "editableFocus=$editable saveFocus=$saveFocused")
+            }
+            fun ensureImeHidden(stage:String,clearEditFocus:Boolean){
+                try{
+                    if(clearEditFocus){
+                        // Android Back can dismiss the keyboard while leaving the
+                        // text input focused. Use real keyboard traversal to the
+                        // real Save action, without activating Save or editing.
+                        compose.waitUntil(10_000){imeWitness().visible!=null}
+                        if(imeWitness().visible==true){
+                            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                            compose.waitUntil(10_000){imeWitness().visible==false}
+                        }
+                        exact(save).performScrollTo().assertIsDisplayed()
+                        var steps=0
+                        while(compose.onAllNodes(focusedEditable).fetchSemanticsNodes().isNotEmpty()
+                            &&steps<4){
+                            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+                            compose.waitForIdle()
+                            steps++
+                        }
+                        compose.onAllNodes(focusedEditable).assertCountEquals(0)
+                        if(steps>0)exact(save).assertIsFocused()
+                        compose.waitUntil(5_000){imeWitness().visible==false}
+                        compose.onAllNodes(isDialog()).assertCountEquals(0)
+                        compose.runOnIdle{assertEquals(WorkspacePage.Gradebook(),navigation.page);assertEquals(actor,model.session?.actor)}
+                        editedScore.assertTextContains("7")
+                        feedback.assertTextContains(staged)
+                    }
+                    val witness=imeWitness()
+                    assertEquals("The focused Gradebook window IME must be hidden at $stage ($witness)",false,witness.visible)
+                }catch(problem:Throwable){
+                    runCatching{focusWitness(stage,imeWitness())}
+                    runCatching{capture("blocked-"+stage)}
+                    throw problem
+                }
+            }
             val saved=hasText("Gespeichert",substring=false)
             val rejected=hasText("Daten konnten nicht geladen werden",substring=false)
             val cancel=clickable("Abbrechen")
             marker("armed").writeText("$work/$pupil")
-            fun pending(){
-                assertEquals("The device keyboard must not cover pending Gradebook actions",false,focusedImeVisible())
+            fun pending(stage:String){
+                ensureImeHidden(stage,clearEditFocus=false)
                 val action=exact(hasText("Speichern",substring=false))
                 action.assertIsDisplayed().assertIsNotEnabled()
                 exact(hasText("Abbrechen",substring=false)).assertIsNotEnabled()
@@ -214,14 +248,15 @@ class NativeGradeSaveRetryTest {
                 compose.onAllNodes(saved).assertCountEquals(0)
                 compose.runOnIdle{assertEquals(actor,model.session?.actor)}
             }
-            tap(exact(save),scroll=true)
+            ensureImeHidden("before-first-touch",clearEditFocus=true)
+            tap(exact(save))
             waitMark("held")
-            pending()
+            pending("first-held")
             exact(hasText("Speichern",substring=false)).performTouchInput{click()}
             // The outside signed Teacher already verified provider rows before the held marker.
-            pending()
+            pending("after-duplicate-touch")
             capture("held")
-            pending()
+            pending("after-held-raster")
             mark("held-frame")
             mark("reject")
             // Rejection text can mount outside the viewport. Bring the real
@@ -231,15 +266,16 @@ class NativeGradeSaveRetryTest {
             feedback.performScrollTo().assertTextContains(staged)
             editedScore.performScrollTo().assertTextContains("7")
             unchanged()
-            assertEquals(false,focusedImeVisible())
+            ensureImeHidden("rejected",clearEditFocus=false)
             exact(rejected).performScrollTo().assertIsDisplayed()
             capture("rejected")
             exact(rejected).assertIsDisplayed()
             compose.onAllNodes(saved).assertCountEquals(0)
             mark("rejected-frame")
-            tap(exact(save),scroll=true)
+            ensureImeHidden("before-retry-touch",clearEditFocus=true)
+            tap(exact(save))
             waitMark("retry-held")
-            pending()
+            pending("retry-held")
             // The second held marker follows a fresh independent provider read.
             // The runner verifies the committed grade before allowing the real 200 through.
             mark("submit")
