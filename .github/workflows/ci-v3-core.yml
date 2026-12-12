@@ -1,6 +1,10 @@
 name: CI 01 - V3 Core Validation
 on:
   workflow_call:
+    inputs:
+      verify-build:
+        type: boolean
+        default: true
   push:
     branches: [feat/native-ui-v3-implementation-2026-12-12]
     paths:
@@ -28,7 +32,11 @@ jobs:
         run: |
           set -euo pipefail
           node qa/readiness/check-qa-syntax.mjs
+          node --test qa/screenshot-audit-policy.test.mjs qa/qa-overlay-policy.test.mjs qa/finance-mobile-ux.test.mjs qa/final-parent/voice-worklet.test.mjs
           node --test qa/performance/*.test.mjs qa/readiness/*.test.mjs qa/offline-navigation.test.mjs qa/offline-recovery.test.mjs
           node --import tsx --test qa/contracts/api-route-inventory.test.ts qa/contracts/retired-admin-features.test.ts qa/contracts/staff-onboarding-boundary.test.ts qa/contracts/history-exit.test.ts qa/contracts/native-gesture-boundaries.test.ts
       - name: Type-check current application and contracts
         run: pnpm check:types
+      - name: Build once for the complete Core gate
+        if: inputs.verify-build == true
+        run: pnpm build:web
