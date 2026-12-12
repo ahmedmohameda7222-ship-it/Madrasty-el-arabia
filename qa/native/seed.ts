@@ -140,6 +140,19 @@ try{
     const key=crypto.randomUUID();
     await fixtureApi(school,"/threads/"+thread+"/messages",{token,persona,method:"POST",key,status:201,body:{clientMessageId:key,body}});
   }
+  let splitSibling:undefined|{thread:string;preview:string};
+  if(process.env.QA_NATIVE_VOICE_VARIANT==="wide-voice"){
+    const office=directory.find((entry:{target:{kind:string;id:string}})=>entry.target.kind==="office"&&entry.target.id==="student_affairs");
+    assert.ok(office,"Wide contact fixture needs a second actually authorized contact");
+    const sibling=(await fixtureApi(school,"/threads",{token:guardian,persona:"guardian",method:"POST",
+      key:crypto.randomUUID(),body:{target:office.target},status:[200,201]})).payload.data.threadId;
+    assert.notEqual(sibling,thread);
+    const preview="Native QA independent sibling conversation";
+    const key=crypto.randomUUID();
+    await fixtureApi(school,"/threads/"+sibling+"/messages",{token:guardian,persona:"guardian",method:"POST",
+      key,status:201,body:{clientMessageId:key,body:preview}});
+    splitSibling={thread:sibling,preview};
+  }
   // Separate unenrolled sibling group for the new native custom-invoice journey.
   // Keep the original German/Arabic guardian and teacher fixture identities intact.
   const newGuardian=await school.seedNotificationGuardian();
@@ -167,7 +180,7 @@ try{
   assert.equal(familyDetail.children.length,2);
   assert.equal(familyDetail.children.find((c:{id:string})=>c.id===child)?.enrolled,false);
   const customFinance={family:family.familyId,familyName,child,childName,siblingName,month:schoolClock.month,nextMonth:schoolClock.nextMonth};
-  await writeFile(output,JSON.stringify({emails,password:school.password,ids,academicScope,customFinance,chat:{thread,greeting,initial},finance:{invoiceId,secondInvoiceId,amountMinor:4500,paymentMinor:2000},
+  await writeFile(output,JSON.stringify({emails,password:school.password,ids,academicScope,customFinance,chat:{thread,greeting,initial,splitSibling},finance:{invoiceId,secondInvoiceId,amountMinor:4500,paymentMinor:2000},
     notifications:{examId:exam.id,scheduled,resultNotice},
     monitorStudent:report.student.name,
     attendance:{classId:apple.id,date:schoolClock.day},

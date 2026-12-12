@@ -1414,6 +1414,7 @@ class AuthenticatedJourneyTest {
         val wideVoice=voiceVariant=="wide-voice"
         val discardVoice=voiceVariant=="voice-discard"
         val chat=fixture.getJSONObject("chat")
+        val sibling=if(wideVoice)chat.getJSONObject("splitSibling") else null
         val thread=chat.getString("thread")
         val greeting=chat.getString("greeting")
         val initial=chat.getString("initial")
@@ -1470,6 +1471,8 @@ class AuthenticatedJourneyTest {
             // The real split pane exposes a directory exit that compact chat
             // does not. It must not bypass the active composer guard.
             clickText("+")
+            assertFullscreen()
+            clickText(requireNotNull(sibling).getString("preview"),true)
             assertFullscreen()
         }
         fun openContact(preview:String){
@@ -1550,7 +1553,7 @@ class AuthenticatedJourneyTest {
                 clickIcon("Senden")
                 guardedExit("voice"){
                     val discard=textNode("Anhang aus Entwurf entfernen")
-                    discard.assertIsDisplayed().assertIsEnabled()
+                    discard.performScrollTo().assertIsDisplayed().assertIsEnabled()
                     captureProfile("guardian-de-dark-voice-held-upload-discard")
                     discard.performClick()
                     waitVoice()
@@ -1611,6 +1614,12 @@ class AuthenticatedJourneyTest {
             assertTrue(media.getInt("bytes")>44)
             captureProfile("guardian-de-dark-voice-delivered")
             if(wideVoice){
+                val alternate=requireNotNull(sibling)
+                val originalContact=read(root).getString("contactName")
+                clickText(alternate.getString("preview"),true)
+                compose.waitUntil(15_000){navigation.value.page==WorkspacePage.Thread(alternate.getString("thread"))}
+                clickText(originalContact,true)
+                compose.waitUntil(15_000){navigation.value.page==WorkspacePage.Thread(thread)}
                 clickText("+")
                 compose.waitUntil(15_000){navigation.value.page==WorkspacePage.Directory}
                 clickText("Zurück")
