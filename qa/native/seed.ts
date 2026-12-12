@@ -286,7 +286,7 @@ try{
     return;
   }
   const editSavedImport=process.env.QA_NATIVE_JOURNEY==="uiT0606NativeImportMappingEditCommitsExactReviewedRevision";
-  if(editSavedImport||process.env.QA_NATIVE_JOURNEY==="uiT0606NativeSavedImportResumesWithoutWrites"){
+  if(editSavedImport||["uiT0606NativeSavedImportResumesWithoutWrites","uiT0205NativeImportReviewTogglesFromTextAndPassiveGlyph"].includes(process.env.QA_NATIVE_JOURNEY??"")){
     const base="/school/family-imports";
     const fileName=editSavedImport?"qa-native-t0606-edit.csv":"qa-native-t0606-saved.csv";
     const key=randomUUID();

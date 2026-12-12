@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
@@ -178,6 +179,7 @@ internal fun SchoolToggleRow(
     checked: Boolean,
     asSwitch: Boolean = false,
     enabled: Boolean = true,
+    glyphTag: String? = null,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
@@ -188,7 +190,10 @@ internal fun SchoolToggleRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (!asSwitch) Checkbox(checked, onCheckedChange = null, enabled = enabled)
+        // The optional semantics marker observes the same passive glyph.
+        // The row still owns the single toggle handler and checkbox role.
+        if (!asSwitch) Checkbox(checked, onCheckedChange = null, enabled = enabled,
+            modifier = if(glyphTag==null)Modifier else Modifier.testTag(glyphTag))
         Text(label, Modifier.weight(1f), color = if (enabled) MaterialTheme.colorScheme.onSurface
             else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f))
         if (asSwitch) Switch(checked, onCheckedChange = null, enabled = enabled)

@@ -622,7 +622,9 @@ const microphoneOsDenialGate=checkMicrophoneOsDenial?{
   },
 }:undefined;
 const savedImportEditCommit=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.savedImportEditCommit;
-const checkSavedImport=savedImportEditCommit||direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.savedImportResume;
+const importChoiceTarget=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.importChoiceTarget;
+const importChoiceFile="files/native-qa-import-choice-target.json";
+const checkSavedImport=savedImportEditCommit||importChoiceTarget||direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.savedImportResume;
 const savedImportCommands=[],savedImportCommandStatus=[];
 const savedImportAuth=new Map([["/api/v1/auth/revocation-ticket",0],["/api/v1/auth/sign-out",0],["/api/v1/auth/revoke",0]]);
 let savedImportTicketStatus;
@@ -688,6 +690,11 @@ const savedImportGate=checkSavedImport?{
       return;
     }
     assert.equal(savedImportWrites,0,"Saved Import resume must be read-only");
+    if(importChoiceTarget){
+      assert.deepEqual(savedImportReads,{history:1,status:3,inspection:1,preview:3});
+      console.log("Verified one exact Native Import saved review and no app import/family/invitation writes.");
+      return;
+    }
     // Two actual history opens/resumes, plus one explicit authority read
     // of status and preview performed by the authenticated instrumentation.
     assert.deepEqual(savedImportReads,{history:2,status:3,inspection:2,preview:3});
@@ -1186,6 +1193,7 @@ try{
     if(conversationVertical)await qaShell("rm -f "+conversationPanFile);
     if(conversationMenuEdge)await qaShell("rm -f "+conversationMenuEdgeFile);
     if(inboxMenuEdge)await qaShell("rm -f "+inboxMenuEdgeFile);
+    if(importChoiceTarget)await qaShell("rm -f "+importChoiceFile);
     if(contactTextGate)await qaShell("rm -f "+contactTextStages.map(contactTextFile).join(" "));
     if(homeworkGate)await qaShell("rm -f "+homeworkStages.map(homeworkFile).join(" "));
     if(newsGate)await qaShell("rm -f "+newsStages.map(newsFile).join(" "));
@@ -1279,6 +1287,20 @@ try{
           JSON.stringify({caseId,owner,widthDp,density,samples,dismissedWithSystemBack,sameAuthority,writeAttempts:conversationWriteAttempts}));
         console.log("Verified real localized Native Inbox menu geometry, visible anchor/back and zero thread writes.");
         await qaShell("rm -f "+inboxMenuEdgeFile);
+      }
+      if(importChoiceTarget){
+        const raw=command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat",importChoiceFile]);
+        assert.ok(raw.length<=1024);
+        const {caseId,owner,widthDp,rowHeightDp,glyphWidthDp,glyphHeightDp,separationDp,states,passiveGlyph,retainedReviewAuthority}=JSON.parse(raw);
+        assert.deepEqual({caseId,owner,widthDp,states,passiveGlyph,retainedReviewAuthority},
+          {caseId:"UI-T02-05",owner:"AK-076",widthDp:width,states:[false,true,false],passiveGlyph:true,retainedReviewAuthority:true});
+        assert.ok([rowHeightDp,glyphWidthDp,glyphHeightDp,separationDp].every(Number.isFinite));
+        assert.ok(rowHeightDp>=47.5&&glyphWidthDp>=17.5&&glyphHeightDp>=17.5&&separationDp>=30);
+        mkdirSync("qa-artifacts/native-account",{recursive:true});
+        writeFileSync("qa-artifacts/native-account/admin-de-import-choice-target.json",
+          JSON.stringify({caseId,owner,widthDp,rowHeightDp,glyphWidthDp,glyphHeightDp,separationDp,states,passiveGlyph,
+            retainedReviewAuthority,writeAttempts:savedImportWrites}));
+        await qaShell("rm -f "+importChoiceFile);
       }
       if(conversationMenuEdge){
         assert.ok(width===320||width===390);
@@ -1581,6 +1603,7 @@ try{
         [optionalNativeJourneys.monitorClassClear]: ["admin-de-monitor-class-clear-",["no-match","restored"]],
         [optionalNativeJourneys.inboxSearchClear]: ["guardian-de-inbox-search-clear-",["no-match","restored"]],
         [optionalNativeJourneys.savedImportResume]: ["admin-de-saved-import-",["review","mapping"]],
+        [optionalNativeJourneys.importChoiceTarget]: ["admin-de-import-choice-target-",["label-checked","glyph-unchecked"]],
         [optionalNativeJourneys.nativeDirectoryDetailReselect]: ["guardian-de-directory-reselect-",["detail","root"]],
         [optionalNativeJourneys.nativeAttendanceDetailReselect]: ["teacher-de-attendance-history-reselect-",["detail","root"]],
         [optionalNativeJourneys.teacherAttendanceReselect]: ["teacher-de-attendance-clean-reselect-",["scrolled","reset"]],

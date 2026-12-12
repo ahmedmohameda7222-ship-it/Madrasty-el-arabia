@@ -282,6 +282,7 @@ export function androidMatrix(kind){
   if(kind==='native-guardian-clean-browse')return {include:guardianCleanBrowse};
   const reportRevocation=[320,390].map(width=>({width,journey:optionalNativeJourneys.guardianReportRevocation,variant:'report-revocation'}));
   if(kind==='native-report-revocation')return {include:reportRevocation};
+  if(kind==='native-import-choice-target')return {include:[320,390].map(width=>({width,journey:optionalNativeJourneys.importChoiceTarget}))};
   if(kind==='native-inbox-menu-edge')return {include:[320,390].map(width=>({width,journey:optionalNativeJourneys.inboxMenuEdge}))};
   if(kind==='native-conversation-menu-edge')return {include:[320,390].map(width=>({width,journey:optionalNativeJourneys.conversationMenuEdge}))};
   if(kind==='native-homework-actual-only-390')return {include:nativeHomeworkCreateRetry};

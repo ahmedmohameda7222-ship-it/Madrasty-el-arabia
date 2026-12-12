@@ -66,6 +66,7 @@ export const optionalNativeJourneys=Object.freeze({
   microphoneOsDenial:"uiT1109NativeOsDeniesMicrophoneWithoutVoiceDraft",
   savedImportEditCommit:"uiT0606NativeImportMappingEditCommitsExactReviewedRevision",
   savedImportResume:"uiT0606NativeSavedImportResumesWithoutWrites",
+  importChoiceTarget:"uiT0205NativeImportReviewTogglesFromTextAndPassiveGlyph",
   guardianPersistentNav:"uiT0803GuardianMaterialNavigationStaysVisibleDuringActualScroll",
   guardianMaterialRipple:"uiT0803GuardianActualMaterialTabPaintsRippleAndReturnsToSelectedBaseline",
   guardianBrowseRevocation:"uiT0402GuardianCannotRestoreRevokedChildAttendanceAcrossTabs",
@@ -114,6 +115,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.microphoneOsDenial]: 2,
   [optionalNativeJourneys.savedImportEditCommit]: 2,
   [optionalNativeJourneys.savedImportResume]: 2,
+  [optionalNativeJourneys.importChoiceTarget]: 2,
   [optionalNativeJourneys.guardianPersistentNav]: 2,
   [optionalNativeJourneys.guardianMaterialRipple]: 3,
   [optionalNativeJourneys.guardianBrowseRevocation]: 3,
@@ -162,7 +164,7 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.knownVoicePlayback)return "de.madrasty.app.qa.NativeKnownVoicePlaybackTest";
   if(name===optionalNativeJourneys.microphoneOsDenial)return "de.madrasty.app.qa.NativeMicrophonePermissionDenialTest";
   if(name===optionalNativeJourneys.savedImportEditCommit)return "de.madrasty.app.qa.NativeImportMappingCommitTest";
-  if(name===optionalNativeJourneys.savedImportResume)return "de.madrasty.app.qa.NativeSavedImportResumeTest";
+  if(name===optionalNativeJourneys.savedImportResume||name===optionalNativeJourneys.importChoiceTarget)return "de.madrasty.app.qa.NativeSavedImportResumeTest";
   if(name===optionalNativeJourneys.guardianPersistentNav)return "de.madrasty.app.qa.NativeGuardianPersistentNavigationTest";
   if(name===optionalNativeJourneys.guardianMaterialRipple)return "de.madrasty.app.qa.NativeGuardianNavigationRippleTest";
   if(name===optionalNativeJourneys.guardianBrowseRevocation)return "de.madrasty.app.qa.NativeGuardianBrowseRevocationTest";

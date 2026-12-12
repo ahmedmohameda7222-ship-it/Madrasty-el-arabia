@@ -237,7 +237,8 @@ fun ImportScreen(model: IdentityViewModel, invitations: (String) -> Unit, initia
                 }
             }
             if (records.size > maxRows) TextButton(onClick = { maxRows += 30 }) { Text(stringResource(R.string.import_more)) }
-            SchoolToggleRow(fm("Ich habe die Verknüpfungen geprüft.","راجعت الروابط والصلاحيات."),confirmed){confirmed=it}
+            SchoolToggleRow(fm("Ich habe die Verknüpfungen geprüft.","راجعت الروابط والصلاحيات."),confirmed,
+                glyphTag="family-import-review-consent-glyph"){confirmed=it}
             SchoolButton(stringResource(R.string.import_columns),onClick={stage=2;confirmed=false},
                 modifier=Modifier.fillMaxWidth())
             SchoolSubmit(confirmed && counts.getInt("conflict") + counts.getInt("revoked") == 0 &&
