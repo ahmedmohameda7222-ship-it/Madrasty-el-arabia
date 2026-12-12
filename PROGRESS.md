@@ -155,3 +155,5 @@ PR #50, B01-01 IN_PROGRESS. B00 superseded, not passed; old PR #49 closed unmerg
 B01-01 IN_PROGRESS — theme continuity and native selected text slice; parent d58fdb0e8b66bd0731eed856e917fe27475b2951. First-render shell preference wired, duplicate native workspace palette copy removed on static equality, selected native text mapped. No acceptance passed; QA_PENDING_CODEX. Resume remaining control/theme consumers and B01-01 case bindings. See detailed execution ledger.
 
 B01-01 IN_PROGRESS — conversation/hero semantic color slice; parent 0dc95364ae1845c2367ec81a3a03b44a2bfb9431. Shared D01 chat tokens, side-specific timestamps, recording and unread colors, guardian hero palette. Remaining state/outline/theme consumers and native bindings open. QA_PENDING_CODEX. See dedicated ledger.
+
+B01-01 IN_PROGRESS — shared control state palette slice; parent b2b0b49e054f5c58bd955058b06565514cb7b76e. Secondary/pressed/disabled/selected/error and focus mappings updated. Remaining native/feature consumers and case reconciliation open; QA_PENDING_CODEX. See detailed ledger.

@@ -142,8 +142,8 @@
   }
 
   :is(.assessment-child-scope, .academic-course-scope) > select:focus-visible + .assessment-scope-value {
-    outline: 3px solid var(--primary);
-    outline-offset: 3px;
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
   }
 
   .school-shell[data-persona="guardian"] .guardian-learning-form :is(select, input[type="date"], textarea) {
@@ -151,7 +151,7 @@
     min-inline-size: 0;
     max-inline-size: 100%;
     padding: 8px 12px;
-    border: 1px solid var(--rule);
+    border: 1px solid var(--control-outline);
     border-radius: 14px;
     background: var(--inset);
     color: var(--ink);
@@ -739,7 +739,7 @@
 .school-content .reference-preference-form>.account-preference-field>select{appearance:none;-webkit-appearance:none;border:0;border-radius:0;background:transparent;box-shadow:none;padding:0;max-width:42%;min-width:0;inline-size:auto;min-block-size:44px;text-align:end;text-overflow:ellipsis;color:var(--muted);font-size:16px}
 .reference-preference-form>.account-preference-field>svg{width:21px;height:21px;color:var(--primary);flex:none}
 .reference-preference-form>.account-preference-field>svg:last-child{width:14px;color:var(--muted);pointer-events:none}
-.reference-preference-form>.account-preference-field>select:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.reference-preference-form>.account-preference-field>select:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .reference-preference-form>.primary-button,.reference-preference-form>.plain-button,.reference-preference-form>p{margin:8px 14px 12px}
 .reference-preference-link{color:var(--ink);text-decoration:none}
 .reference-preference-link>svg{width:21px;height:21px;color:var(--primary);flex:none}
