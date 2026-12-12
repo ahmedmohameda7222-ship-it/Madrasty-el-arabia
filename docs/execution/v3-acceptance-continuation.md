@@ -147,3 +147,7 @@ Keep existing exact three Web Family Back/review witnesses. Test two distinct A3
 
 ### Candidate-bound T04-02 different-tab context evidence intake
 The Final intake now requires the three exact regular Web clean-tab witnesses and the six separate current Compose filters, natural focus/scroll anchor and revoked Attendance results. The same qualification run must retain the latest valid authenticated Android method artifacts, all rendered evidence, and actual target-authorized→target-denied→sibling-authorized responses; sanitized Web sidecars capture only route/filter/scroll/focus assertions without identities or writes. Smoke only the new WI sidecar at this checkpoint, not a surrogate for the full gate.
+
+### Teacher approved roster and WA/WD New Chat palette pilots
+Run exact Native Teacher approved Attendance A320: fixture uses existing signed same-class/date approved roster, real selected tab gesture, nonzero viewport then its own top with identical node/caller/revisions. No fake tap against active editor where navigation is hidden. In parallel check missing signed WA/WD New Chat real light/dark settings and rendered rest/keyboard-focus/pressed contrast; don't infer all T01-01 controls, native or physical from these.
+The separate Native A390 numeric pilot passed (run `49023773599`, job `150792522248`, archive `16637838018` digest `946376946632add0289af6ff89d2eb9408a34bbe1f9ecb99da68917cdc14757c`): held unknown vs confirmed zero and live Cashbook +50−12.34 → 37.66. True screenshot and XML inspected, no entire-case closure yet.
