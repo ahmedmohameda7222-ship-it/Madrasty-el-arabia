@@ -18,6 +18,7 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
   test.setTimeout(180000);
   const httpsDelivery=!!process.env.QA_NATIVE_VOICE_BROWSER;
   const historyGuard=process.env.QA_NATIVE_V3_RECORDING_BACK==="1";
+  const heldUploadGuard=process.env.QA_NATIVE_V3_UPLOAD_BACK==="1";
   // Direct local dev origin preserves Next HMR transport; signed Storage remains real HTTPS.
   const origin=localOrigin;
   const school=schoolFixtures();
@@ -206,8 +207,30 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
         await expect(recorder).toHaveAttribute("data-recording-state","paused");
         const sentPcm=await pcm();
         expect(sentPcm.nonzero).toBeGreaterThan(0);
-        const signedPut=page.waitForResponse(response=>{const target=new URL(response.url());return target.origin==="https://127.0.0.1:55425"&&target.pathname.includes("/storage/v1/object/upload/sign/")&&response.request().method()==="PUT"&&response.ok();},{timeout:60000});
-        await recorder.getByRole("button",{name:"Aufnahme senden",exact:true}).click();
+        const uploadUrl=(target:URL)=>target.origin==="https://127.0.0.1:55425"&&target.pathname.startsWith("/storage/v1/object/upload/sign/");
+        const signedPut=page.waitForResponse(response=>uploadUrl(new URL(response.url()))&&response.request().method()==="PUT"&&response.ok(),{timeout:60000});
+        // Hold one real loopback transport at its normal authorized boundary.
+        // Never fulfill it with a synthetic success or expose the signed URL.
+        let releaseUpload=()=>{};
+        const uploadHold=new Promise<void>(resolve=>{releaseUpload=resolve;});
+        const uploadStarted=heldUploadGuard?page.waitForRequest(request=>uploadUrl(new URL(request.url()))&&request.method()==="PUT",{timeout:30000}):undefined;
+        if(heldUploadGuard){
+          await context.route(uploadUrl,async route=>{
+            if(route.request().method()==="PUT")await uploadHold;
+            await route.continue();
+          });
+        }
+        try{
+          await recorder.getByRole("button",{name:"Aufnahme senden",exact:true}).click();
+          if(uploadStarted){
+            await uploadStarted;
+            await page.getByRole("link",{name:"Zurück zu den Chats",exact:true}).click();
+            await expect(page).toHaveURL(url=>url.searchParams.get("thread")===id);
+            await expect(composer.getByText("Schließe den Versand ab oder entferne den Anhang, bevor du den Chat verlässt.",{exact:true})).toBeVisible();
+            const during=chatMessage.array().parse((await fixtureApi(apiSchool,root+"/messages?mediaOnly=true&limit=100",{token,persona:"guardian"})).payload.data);
+            expect(during.map(row=>row.id).sort()).toEqual(prior.map(row=>row.id).sort());
+          }
+        }finally{releaseUpload();}
         await signedPut;
         let delivered:ReturnType<typeof chatMessage.parse>|undefined;
         await expect.poll(async()=>{
@@ -222,6 +245,10 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
         expect(media.durationMs).toBeGreaterThan(0);
         expect(media.bytes).toBe(sentPcm.size);
         await assertReleased(2);
+        if(heldUploadGuard){
+          await page.getByRole("link",{name:"Zurück zu den Chats",exact:true}).click();
+          await expect(page).toHaveURL(url=>!url.searchParams.has("thread"));
+        }
         const receiver=await browser.newContext({...devices["iPhone 13"],viewport:{width:393,height:852},deviceScaleFactor:1,baseURL:origin,colorScheme:"dark"});
         try{
           const received=await receiver.newPage();

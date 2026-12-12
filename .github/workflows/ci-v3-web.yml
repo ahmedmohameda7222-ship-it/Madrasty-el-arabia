@@ -149,6 +149,7 @@ jobs:
         env:
           QA_NATIVE_VOICE_BROWSER: ${{ matrix.browser }}
           QA_V3_CI_VOICE_EVIDENCE: '1'
+          QA_NATIVE_V3_UPLOAD_BACK: '1'
           QA_SCREENSHOTS_ONLY: '1'
         run: node qa/native/run-authenticated.mjs
       - uses: actions/upload-artifact@v4
