@@ -50,6 +50,12 @@ const lanes=Object.freeze({
       requiredPngs:['kinder','attendance'].map(state=>`qa-artifacts/ui-after/clean-tab-context-${adapter}-${state}.png`),
     }],{trace:'off'})],
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'news-publish-held-retry-'+adapter,lane(engine,[{
+      ...run('ui-news-publish-held-retry.spec.ts',undefined,{QA_V3_NEWS_PUBLISH_ADAPTER:adapter},'off'),
+      requiredPngs:['held','rejected','published'].map(stage=>`qa-artifacts/ui-after/news-publish-held-retry-${adapter}-${stage}.png`),
+    }],{trace:'off'}),
+  ])),
   'advanced-payment-chromium':advancedPayment('chromium'),
   'advanced-payment-webkit':advancedPayment('webkit'),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([profile,engine])=>[

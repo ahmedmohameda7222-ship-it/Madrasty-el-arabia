@@ -17,6 +17,7 @@ import {createInboxRefreshProbe} from "./inbox-refresh-probe.mjs";
 import {createHomeRefreshProbe} from "./home-refresh-probe.mjs";
 import {createScopeReadGate} from "./scope-read-gate.mjs";
 import {createReportRevokeGate} from "./report-revoke-gate.mjs";
+import {createPublicationRetryGate} from "./publication-retry-gate.mjs";
 
 const authOrigin="https://127.0.0.1:55425";
 assert.equal(process.env.GITHUB_ACTIONS,"true");
@@ -53,6 +54,7 @@ const inboxPull=inboxVariant==="inbox-pull"||inboxIme;
 assert.ok(inboxVariant===""||(inboxPull&&direct&&process.env.QA_NATIVE_JOURNEY==="nativeContactVoiceDeliveryAndRecipientPlayback"),"Unexpected isolated Native Inbox variant");
 const profilePending=process.env.QA_NATIVE_EDITOR_VARIANT==="profile-pending";
 const publicationPending=process.env.QA_NATIVE_EDITOR_VARIANT==="publication-pending";
+const publicationRetry=process.env.QA_NATIVE_EDITOR_VARIANT==="publication-retry";
 const guardedOperation=direct&&!dirtyPayment&&!financeTaskShell&&!inboxPull?
   (profilePending?"profile":publicationPending?"publication":pendingExitKind(process.env.QA_NATIVE_JOURNEY)):undefined;
 const voiceVariant=process.env.QA_NATIVE_VOICE_VARIANT??"";
@@ -71,7 +73,7 @@ const scopedLanguage=editorVariant==="scoped-draft-language";
 const preferencesPull=editorVariant==="preferences-draft-pull";
 assert.ok(editorVariant===""||(direct&&(
   (process.env.QA_NATIVE_JOURNEY==="nativeAttendanceExcuseAndApprovalPersistAcrossRoles"&&["dirty-editors","individual-grade","system-grade-back"].includes(editorVariant))||
-  (process.env.QA_NATIVE_JOURNEY==="nativeCalendarDraftExitAndPublicationPersistAcrossRoles"&&publicationPending)||
+  (process.env.QA_NATIVE_JOURNEY==="nativeCalendarDraftExitAndPublicationPersistAcrossRoles"&&(publicationPending||publicationRetry))||
   (process.env.QA_NATIVE_JOURNEY==="nativeRoleProfileGuardianGerman"&&(systemProfileBack||profilePending||rootReselect||detailReselect||profileEdge||homePull||dirtyTaskPull||scopedLanguage||preferencesPull))
 )),"Unexpected isolated native editor variant");
 const individualGrade=editorVariant==="individual-grade";
@@ -87,6 +89,19 @@ const qaShell=(script)=>new Promise((resolve,reject)=>{
   execFile("adb",["shell","-T","run-as de.madrasty.app.nativeqa sh -c '"+script+"'"],{timeout:3000},(error)=>error?reject(error):resolve());
 });
 const reportStages=["armed","old-ready","revoked","first","first-read","release","retry","retry-read","finished"];
+const publicationRetryFiles=["armed","held","reject","finished"].map(stage=>"files/native-qa-publication-retry-"+stage);
+const publicationRetryGate=publicationRetry?createPublicationRetryGate({
+  readTarget:()=>command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat",publicationRetryFiles[0]]),
+  holdBeforeReject:async()=>{
+    await qaShell("umask 077; touch "+publicationRetryFiles[1]);
+    const deadline=Date.now()+45_000;
+    do{
+      if(await qaShell("test -f "+publicationRetryFiles[2]).then(()=>true,()=>false))return;
+      await delay(150);
+    }while(Date.now()<deadline);
+    throw Error("Isolated Calendar publication rejection was not acknowledged");
+  },
+}):undefined;
 const reportFile=stage=>{
   assert.ok(reportStages.includes(stage));
   return "files/native-qa-report-revoke-"+stage;
@@ -225,7 +240,7 @@ const browserVoiceGate=browserDiscard?createPendingExitGate("voice",async()=>{
   throw Error("Browser did not acknowledge the isolated voice discard");
 },{discard:true}):undefined;
 const instrument=(selector)=>new Promise((resolve,reject)=>{
-  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),...(scopeVariant?["-e","scopeVariant",scopeVariant]:[]),...(inboxVariant?["-e","inboxVariant",inboxVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
+  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),...(publicationRetryGate?["-e","publicationRetryGate","publication-retry"]:[]),...(scopeVariant?["-e","scopeVariant",scopeVariant]:[]),...(inboxVariant?["-e","inboxVariant",inboxVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
   let output="",overflow=false;
   child.stdout.setEncoding("utf8");
   child.stdout.on("data",chunk=>{
@@ -323,7 +338,10 @@ try{
   await listen(authProxy,55425);
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
-  webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,beforeForward:guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision,observeStatus:observeAppStatus??observeReportScope,beforeDelivery:scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery,observeDelivery:reportRevokeGate?.observeDelivery});
+  webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
+    beforeForward:publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision),
+    observeStatus:publicationRetryGate?.observeStatus??observeAppStatus??observeReportScope,
+    beforeDelivery:scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery,observeDelivery:reportRevokeGate?.observeDelivery});
   await listen(webProxy,4301);
   let ready=false;
   for(let attempt=0;attempt<30&&!ready;attempt++){
@@ -471,6 +489,7 @@ try{
     if(inboxProbe)await qaShell("rm -f files/native-qa-inbox-armed files/native-qa-inbox-observed files/native-qa-inbox-finished");
     if(homeProbe)await qaShell("rm -f files/native-qa-home-armed files/native-qa-home-ready files/native-qa-home-release files/native-qa-home-finished");
     if(preferenceProbes)await qaShell("rm -f files/native-qa-prefs-clean files/native-qa-prefs-dirty files/native-qa-prefs-ready files/native-qa-prefs-release files/native-qa-prefs-finished");
+    if(publicationRetryGate)await qaShell("rm -f "+publicationRetryFiles.join(" "));
     if(reportRevocation)await qaShell("rm -f "+reportStages.map(reportFile).join(" "));
     console.log("Verified private native fixture; starting exact Android method "+selected[0]);
     const raw=await instrument(selector);
@@ -486,6 +505,11 @@ try{
       }
       if(profilePending)assert.deepEqual(profileStatuses,[200],"Expected exactly one successful native Profile PATCH after release");
       if(publicationPending)assert.deepEqual(publicationStatuses,[201],"Expected exactly one successful native calendar draft POST after release");
+      if(publicationRetryGate){
+        await qaShell("test -f "+publicationRetryFiles[3]);
+        publicationRetryGate.verifyCompleted();
+        console.log("Verified one isolated Native Calendar publication rejected before forwarding and one successful authoritative retry.");
+      }
       scopeReadGate?.verifyCompleted();
       if(reportRevokeGate){
         assert.ok(await hasReportMark("finished"),"Real Native Report retry and recovery proof did not complete");
@@ -566,7 +590,7 @@ try{
         const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact native scope isolation capture");
       }
-      if(editorVariant)for(const name of preferencesPull?["guardian-prefs-native-clean-held","guardian-prefs-native-dirty-touch"]:scopedLanguage?["before","localized","returned","distinct-account"].map(stage=>"guardian-presentation-draft-"+stage):dirtyTaskPull?["guardian-de-light-profile-pull-dirty"]:homePull?["guardian-de-light-home-pull-held","guardian-de-light-home-pull-settled"]:publicationPending?["teacher-de-light-calendar-create-held","teacher-de-light-calendar-draft-returned"]:profileEdge?["held","canceled","guarded","returned"].map(stage=>"guardian-de-light-profile-edge-"+stage):detailReselect?["guardian-de-light-detail-reselect-before","guardian-de-light-detail-reselect-after"]:rootReselect?["guardian-de-light-clean-root-reselect-before","guardian-de-light-clean-root-reselect-after"]:profilePending?["guardian-de-light-profile-save-held","guardian-de-light-profile-save-returned"]:systemProfileBack?["guardian-de-light-profile-system-back-kept","guardian-de-light-profile-system-back-caller"]:individualGrade?["teacher-de-light-individual-grade-kept"]:
+      if(editorVariant)for(const name of preferencesPull?["guardian-prefs-native-clean-held","guardian-prefs-native-dirty-touch"]:scopedLanguage?["before","localized","returned","distinct-account"].map(stage=>"guardian-presentation-draft-"+stage):dirtyTaskPull?["guardian-de-light-profile-pull-dirty"]:homePull?["guardian-de-light-home-pull-held","guardian-de-light-home-pull-settled"]:publicationPending?["teacher-de-light-calendar-create-held","teacher-de-light-calendar-draft-returned"]:publicationRetry?["held","rejected","retried"].map(stage=>"teacher-de-calendar-publish-"+stage):profileEdge?["held","canceled","guarded","returned"].map(stage=>"guardian-de-light-profile-edge-"+stage):detailReselect?["guardian-de-light-detail-reselect-before","guardian-de-light-detail-reselect-after"]:rootReselect?["guardian-de-light-clean-root-reselect-before","guardian-de-light-clean-root-reselect-after"]:profilePending?["guardian-de-light-profile-save-held","guardian-de-light-profile-save-returned"]:systemProfileBack?["guardian-de-light-profile-system-back-kept","guardian-de-light-profile-system-back-caller"]:individualGrade?["teacher-de-light-individual-grade-kept"]:
         ["teacher-de-light-gradebook-dirty-dialog","teacher-de-light-gradebook-dirty-kept",systemGradeBack?"teacher-de-light-gradebook-system-back-caller":"teacher-de-light-attendance-dirty-kept"]){
         const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact dirty-editor capture");
@@ -608,6 +632,8 @@ try{
   // Keep the private resource directory alive until asynchronous assembly exits.
   if(assemble)await Promise.allSettled([assemble]);
   if(privateFixtureInstalled){
+    if(publicationRetryGate)try{await qaShell("rm -f "+publicationRetryFiles.join(" "));}
+    catch{console.error("Private Calendar retry coordination cleanup failed; disposable emulator will be destroyed");}
     try{command("adb",["shell","run-as de.madrasty.app.nativeqa sh -c 'rm -f files/native-qa-fixture.json files/native-qa-hold-ready files/native-qa-hold-release files/native-qa-cancel-observed files/native-qa-expiry-session files/native-qa-session-expired files/native-qa-scope-armed files/native-qa-scope-ready files/native-qa-scope-release files/native-qa-scope-released'"]);}
     catch{console.error("Private QA fixture cleanup failed; disposable emulator will be destroyed");}
   }

@@ -2762,7 +2762,15 @@ class AuthenticatedJourneyTest {
 
 
     @Test fun nativeCalendarDraftExitAndPublicationPersistAcrossRoles(){
-        val publicationPending=InstrumentationRegistry.getArguments().getString("editorVariant")=="publication-pending"
+        val args=InstrumentationRegistry.getArguments()
+        val publicationPending=args.getString("editorVariant")=="publication-pending"
+        val publicationRetry=args.getString("editorVariant")=="publication-retry"
+        fun retryMarker(stage:String)=context.filesDir.resolve("native-qa-publication-retry-"+stage)
+        if(publicationRetry){
+            assertEquals("private-file",args.getString("fixtureMode"))
+            assertEquals("publication-retry",args.getString("publicationRetryGate"))
+            for(stage in listOf("armed","held","reject","finished"))assertFalse(retryMarker(stage).exists())
+        }
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
         val classroom=fixture.getJSONObject("attendance").getString("classId")
@@ -2785,13 +2793,14 @@ class AuthenticatedJourneyTest {
         }
         fun read(path:String)=runBlocking{JSONObject(model.schoolRequest(path)).getJSONObject("data")}
         fun rows(path:String)=runBlocking{array(model.schoolRequest(path))}.let{value->(0 until value.length()).map(value::getJSONObject)}
-        fun click(label:String,dialog:Boolean=false){
+        fun click(label:String,dialog:Boolean=false,touch:Boolean=false){
             val target=hasClickAction() and hasText(label,substring=false) and isEnabled()
             val selector=if(dialog)target and hasAnyAncestor(isDialog()) else target
             compose.waitUntil(30_000){compose.onAllNodes(selector).fetchSemanticsNodes().size==1}
             val node=compose.onNode(selector)
             if(!dialog)node.performScrollTo()
-            node.assertIsDisplayed().assertIsEnabled().performClick()
+            node.assertIsDisplayed().assertIsEnabled()
+            if(touch)node.performTouchInput{click()} else node.performClick()
         }
         fun field(label:String)=compose.onNode(hasSetTextAction() and hasText(label,substring=false))
         var phase="initial composition"
@@ -2814,7 +2823,7 @@ class AuthenticatedJourneyTest {
             val month=day.take(7)
             val managed="/events?view=managed&month=$month&classId=$classroom&limit=100"
             fun matches(value:JSONObject,label:String)=value.getJSONObject("copy").optJSONObject("de")?.optString("title")==label
-            if(!publicationPending){
+            if(!publicationPending&&!publicationRetry){
                 phase="create unsaved draft"
                 click("Neue Veranstaltung")
                 waitForText("Titel")
@@ -2889,12 +2898,68 @@ class AuthenticatedJourneyTest {
                 return
             }
             phase="publish and verify saved event"
-            click("Veröffentlichen")
+            if(publicationRetry){
+                phase="real Calendar publish held then rejected"
+                val actor=requireNotNull(model.session).actor
+                // This is the exact normal draft created above. The isolated
+                // runner uses only its synthetic ID to fence the test gateway.
+                assertEquals(eventId,java.util.UUID.fromString(eventId).toString())
+                retryMarker("armed").writeText(eventId)
+                awaitFocusedImeHidden()
+                click("Veröffentlichen",touch=true)
+                compose.waitUntil(25_000){retryMarker("held").isFile}
+                val publish=compose.onNode(hasClickAction() and hasText("Veröffentlichen",substring=false))
+                val success=compose.onNodeWithText("Veröffentlicht.",substring=false)
+                val publishedState=compose.onNodeWithText("Veröffentlicht",substring=false)
+                val draftState=compose.onNodeWithText("Entwurf",substring=false)
+                fun stillDraft(){
+                    val current=read("/events/$eventId")
+                    assertEquals("draft",current.getString("state"))
+                    assertEquals(draft.getInt("revision"),current.getInt("revision"))
+                    for(key in listOf("audience","timing","copy"))
+                        assertEquals(draft.getJSONObject(key).toString(),current.getJSONObject(key).toString())
+                    assertEquals(listOf(eventId),rows(managed).filter{matches(it,title)}.map{it.getString("id")})
+                }
+                fun noPublishedUi(){
+                    success.assertDoesNotExist()
+                    publishedState.assertDoesNotExist()
+                    draftState.assertExists()
+                    compose.onNodeWithText(title,substring=true).assertExists()
+                    compose.runOnIdle{assertEquals(actor,model.session?.actor)}
+                }
+                assertFalse(retryMarker("reject").exists())
+                publish.assertIsDisplayed().assertIsNotEnabled().performTouchInput{click()}
+                publish.assertIsNotEnabled()
+                noPublishedUi()
+                stillDraft()
+                captureProfile("teacher-de-calendar-publish-held",fullWindow=true)
+                assertTrue(retryMarker("reject").createNewFile())
+                val rejected="Daten konnten nicht geladen werden"
+                waitForText(rejected)
+                compose.onNodeWithText(rejected,substring=false).performScrollTo().assertIsDisplayed()
+                publish.assertIsEnabled()
+                noPublishedUi()
+                stillDraft()
+                captureProfile("teacher-de-calendar-publish-rejected",fullWindow=true)
+                phase="real Calendar publish retry"
+                click("Veröffentlichen",touch=true)
+            }else click("Veröffentlichen")
             waitForText("Veröffentlicht.")
             val published=read("/events/$eventId")
             assertEquals("published",published.getString("state"))
             assertTrue(published.getInt("revision")>draft.getInt("revision"))
             assertEquals(message,published.getJSONObject("copy").getJSONObject("de").getString("body"))
+            if(publicationRetry){
+                assertEquals(eventId,published.getString("id"))
+                assertEquals(draft.getInt("revision")+1,published.getInt("revision"))
+                for(key in listOf("audience","timing","copy"))
+                    assertEquals(draft.getJSONObject(key).toString(),published.getJSONObject(key).toString())
+                assertEquals(listOf(eventId),rows(managed).filter{matches(it,title)}.map{it.getString("id")})
+                compose.onNodeWithText("Veröffentlicht.",substring=false).performScrollTo().assertIsDisplayed()
+                compose.onNode(hasClickAction() and hasText("Veröffentlichen",substring=false)).assertDoesNotExist()
+                compose.onNodeWithText("Daten konnten nicht geladen werden",substring=false).assertDoesNotExist()
+                captureProfile("teacher-de-calendar-publish-retried",fullWindow=true)
+            }
             click("Zurück")
             waitForText("Neue Veranstaltung")
             compose.onNodeWithText("Ungespeicherte Änderungen verwerfen?").assertDoesNotExist()
@@ -2914,6 +2979,7 @@ class AuthenticatedJourneyTest {
             signIn("guardian-other",Persona.Guardian)
             runBlocking{denied(404){model.schoolRequest("/events/$eventId")}}
             signOut()
+            if(publicationRetry)assertTrue(retryMarker("finished").createNewFile())
         }catch(failure:Throwable){
             // Fixed stage and source locations only; do not dump fixture/UI data.
             android.util.Log.e("MadrastyNativeQA","Calendar phase: "+phase+"; "+failure.javaClass.name+" at "+failure.stackTrace.take(8).joinToString(" | "))

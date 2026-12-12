@@ -856,3 +856,25 @@ test('first case cohort shares three profiles without running arbitrary retries 
     assert.equal(spec.requiredPngs.length,2);
   }
 });
+
+test('actual News Publish retry selects one independent fail-closed case per required Web profile',async()=>{
+  const {parse}=await import('yaml');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8'));
+  const select=workflow.jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(select.env.MODE,/V3_CASE_PUBLISH_RETRY_BATCH/);
+  assert.match(select.run,/news-publish-held-retry\).*length==3/);
+  assert.match(select.run,/news-publish-held-single\)/);
+  assert.match(select.run,/news-publish-held-retry-ios\|news-publish-held-retry-android\|news-publish-held-retry-web/);
+  for(const [adapter,engine] of [['ios','webkit'],['android','chromium'],['web','chromium']]){
+    const lane=getWebLane('news-publish-held-retry-'+adapter);
+    assert.equal(lane.engine,engine);
+    assert.equal(lane.trace,'off');
+    const [spec,...others]=lane.specs;
+    assert.deepEqual(others,[]);
+    assert.equal(spec.file,'ui-news-publish-held-retry.spec.ts');
+    assert.equal(spec.expected,1);
+    assert.deepEqual(spec.env,{QA_V3_NEWS_PUBLISH_ADAPTER:adapter});
+    assert.deepEqual(spec.requiredPngs,['held','rejected','published'].map(stage=>
+      'qa-artifacts/ui-after/news-publish-held-retry-'+adapter+'-'+stage+'.png'));
+  }
+});

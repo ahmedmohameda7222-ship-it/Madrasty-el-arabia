@@ -181,7 +181,7 @@ test('full Android preserves all authentic journeys and adds exactly both distin
   const advanced=androidMatrix('advanced-payment').include;
   assert.deepEqual(advanced.map(row=>row.width),[320,390]);
   assert.ok(advanced.every(row=>row.journey==='nativeFinancePaymentPersistsAndPayerReadsReceipt'&&row.variant==='advanced-payment'));
-  assert.deepEqual(androidMatrix('authenticated-full').include,[...androidMatrix('authenticated').include,...advanced,...androidMatrix('wide-voice').include,...androidMatrix('dirty-editors').include,...androidMatrix('voice-discard').include,...androidMatrix('voice-expiry').include,...androidMatrix('voice-contact-overlay').include,...androidMatrix('individual-grade').include,...androidMatrix('dirty-payment').include,...androidMatrix('dirty-payment-review').include,...androidMatrix('system-grade-back').include,...androidMatrix('system-profile-back').include,...androidMatrix('finance-task-shell').include,...androidMatrix('finance-quick-shell').include,...androidMatrix('held-teacher-read').include,...androidMatrix('inbox-pull').include,...androidMatrix('inbox-pull-ime').include,...androidMatrix('profile-pending').include,...androidMatrix('root-reselect').include,...androidMatrix('detail-reselect').include,...androidMatrix('profile-edge').include,...androidMatrix('publication-pending').include,...androidMatrix('home-pull-authenticated').include,...androidMatrix('dirty-role-profile').include,...androidMatrix('profile-pull-dirty').include,...androidMatrix('scoped-draft-language').include,...androidMatrix('preferences-draft-pull').include,...androidMatrix('native-bank-dirty').include,...androidMatrix('native-directory-search').include,...androidMatrix('native-staff-search').include,...androidMatrix('native-canonical-exam').include,...androidMatrix('native-staff-cancel-geometry').include,...androidMatrix('native-guardian-clean-browse').include,...androidMatrix('native-report-revocation').include]);
+  assert.deepEqual(androidMatrix('authenticated-full').include,[...androidMatrix('authenticated').include,...advanced,...androidMatrix('wide-voice').include,...androidMatrix('dirty-editors').include,...androidMatrix('voice-discard').include,...androidMatrix('voice-expiry').include,...androidMatrix('voice-contact-overlay').include,...androidMatrix('individual-grade').include,...androidMatrix('dirty-payment').include,...androidMatrix('dirty-payment-review').include,...androidMatrix('system-grade-back').include,...androidMatrix('system-profile-back').include,...androidMatrix('finance-task-shell').include,...androidMatrix('finance-quick-shell').include,...androidMatrix('held-teacher-read').include,...androidMatrix('inbox-pull').include,...androidMatrix('inbox-pull-ime').include,...androidMatrix('profile-pending').include,...androidMatrix('root-reselect').include,...androidMatrix('detail-reselect').include,...androidMatrix('profile-edge').include,...androidMatrix('publication-pending').include,...androidMatrix('publication-retry').include,...androidMatrix('home-pull-authenticated').include,...androidMatrix('dirty-role-profile').include,...androidMatrix('profile-pull-dirty').include,...androidMatrix('scoped-draft-language').include,...androidMatrix('preferences-draft-pull').include,...androidMatrix('native-bank-dirty').include,...androidMatrix('native-directory-search').include,...androidMatrix('native-staff-search').include,...androidMatrix('native-canonical-exam').include,...androidMatrix('native-staff-cancel-geometry').include,...androidMatrix('native-guardian-clean-browse').include,...androidMatrix('native-report-revocation').include]);
   const step=jobs.matrix.steps.find(job=>job.id==='select');
   assert.match(step.run,/full\).*authenticated-full/);
   assert.match(step.run,/advanced-payment\).*matrix advanced-payment.*length==2/);
@@ -658,4 +658,18 @@ test('Android frozen input repair reruns only the three actually affected emulat
     ['legacy-320-027',320,'default'],['legacy-390-060',390,'google_apis'],['legacy-390-075',390,'default'],
   ]);
   assert.equal(new Set(rows.map(({journey})=>journey)).size,2);
+});
+
+test('actual Calendar Publish retry shares the case group while permitting one width to retry alone',async()=>{
+  const {parse}=await import('yaml');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8'));
+  const step=workflow.jobs.matrix.steps.find(job=>job.id==='select');
+  const want=[320,390].map(width=>({
+    width,journey:'nativeCalendarDraftExitAndPublicationPersistAcrossRoles',variant:'publication-retry',
+  }));
+  assert.deepEqual(androidMatrix('publication-retry').include,want);
+  assert.deepEqual(androidMatrix('authenticated-full').include.filter(row=>row.variant==='publication-retry'),want);
+  assert.match(step.run,/V3_CASE_PUBLISH_RETRY_BATCH\|V3_ANDROID_PUBLICATION_RETRY_320\|V3_ANDROID_PUBLICATION_RETRY_390/);
+  assert.match(step.run,/--argjson width "\$width".*\.width==\$width/);
+  assert.match(workflow.jobs['authenticated-emulator'].env.QA_NATIVE_EDITOR_VARIANT,/matrix\.variant == 'publication-retry'/);
 });

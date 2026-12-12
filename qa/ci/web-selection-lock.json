@@ -643,5 +643,14 @@
   ],
   "clean-tab-context-web": [
     "0406434093ad9327463aedf1a0c5f97dc0ef67606fabf550a861510eea5ffd09"
+  ],
+  "news-publish-held-retry-ios": [
+    "33744d1fa585ec6917a77e696f5b8a7a1ebce7a202835d676e081c66af46aced"
+  ],
+  "news-publish-held-retry-android": [
+    "980414da31d19214bcb06e5db93d718bfd7c9c9230ddbeb9b49fdd52df7d5a97"
+  ],
+  "news-publish-held-retry-web": [
+    "980414da31d19214bcb06e5db93d718bfd7c9c9230ddbeb9b49fdd52df7d5a97"
   ]
 }
