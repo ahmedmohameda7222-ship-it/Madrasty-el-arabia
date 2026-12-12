@@ -13,6 +13,7 @@ import {localCertificates,loopbackProxy} from "../performance/production-transpo
 import {selectedJourneys,verifyNativeXml,verifyNativeInstrumentation,screenshotMinimums} from "./native-shards.mjs";
 import {checkWebResult} from "../ci/web-result.mjs";
 import {createPendingExitGate,pendingExitKind,nativeExpiryIdentity,nativeExpiryDiagnostic} from "./pending-exit-gate.mjs";
+import {createScopeReadGate} from "./scope-read-gate.mjs";
 
 const authOrigin="https://127.0.0.1:55425";
 assert.equal(process.env.GITHUB_ACTIONS,"true");
@@ -55,9 +56,27 @@ assert.ok(editorVariant===""||(direct&&(
 )),"Unexpected isolated native editor variant");
 const individualGrade=editorVariant==="individual-grade";
 const systemGradeBack=editorVariant==="system-grade-back";
+const scopeVariant=process.env.QA_NATIVE_SCOPE_VARIANT??"";
+const heldScopeRead=scopeVariant==="held-teacher-read";
+assert.ok(scopeVariant===""||(heldScopeRead&&direct&&process.env.QA_NATIVE_JOURNEY==="nativePromotedTeacherSwitchesAdminAndReturnsToTeaching"),"Unexpected isolated Native scope variant");
 const qaShell=(script)=>new Promise((resolve,reject)=>{
   execFile("adb",["shell","-T","run-as de.madrasty.app.nativeqa sh -c '"+script+"'"],{timeout:3000},(error)=>error?reject(error):resolve());
 });
+const scopeReadGate=heldScopeRead?createScopeReadGate({
+  armed:()=>qaShell("test -f files/native-qa-scope-armed").then(()=>true,()=>false),
+  hold:async()=>{
+    await qaShell("umask 077; touch files/native-qa-scope-ready");
+    const deadline=Date.now()+45_000;
+    do{
+      if(await qaShell("test -f files/native-qa-scope-release").then(()=>true,()=>false)){
+        await qaShell("touch files/native-qa-scope-released");
+        return;
+      }
+      await delay(200);
+    }while(Date.now()<deadline);
+    throw Error("Isolated Native scope release acknowledgement timed out");
+  },
+}):undefined;
 let confirmNativeDiscard,expireNativeSession,expiryConfirmed=false;
 const observeExpiryStatus=voiceExpiry?nativeExpiryDiagnostic(label=>{
   if(expiryConfirmed)console.log("Synthetic Android expiry stage "+label);
@@ -97,7 +116,7 @@ const browserVoiceGate=browserDiscard?createPendingExitGate("voice",async()=>{
   throw Error("Browser did not acknowledge the isolated voice discard");
 },{discard:true}):undefined;
 const instrument=(selector)=>new Promise((resolve,reject)=>{
-  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
+  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),...(scopeVariant?["-e","scopeVariant",scopeVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
   let output="",overflow=false;
   child.stdout.setEncoding("utf8");
   child.stdout.on("data",chunk=>{
@@ -194,7 +213,7 @@ try{
   await listen(authProxy,55425);
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
-  webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,beforeForward:guardedOperation==="payment"?pendingGate.beforeForward:undefined,observeStatus:observeExpiryStatus});
+  webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,beforeForward:guardedOperation==="payment"?pendingGate.beforeForward:undefined,observeStatus:observeExpiryStatus,beforeDelivery:scopeReadGate?.beforeDelivery});
   await listen(webProxy,4301);
   let ready=false;
   for(let attempt=0;attempt<30&&!ready;attempt++){
@@ -329,6 +348,7 @@ try{
     const deviceHash=command("adb",["shell","run-as","de.madrasty.app.nativeqa","sha256sum","files/native-qa-fixture.json"]).split(/\s+/)[0];
     assert.ok(deviceHash===digest,"Native fixture integrity check failed");
     if(pendingGate)await qaShell("rm -f files/native-qa-hold-ready files/native-qa-hold-release files/native-qa-cancel-observed files/native-qa-expiry-session files/native-qa-session-expired");
+    if(scopeReadGate)await qaShell("rm -f files/native-qa-scope-armed files/native-qa-scope-ready files/native-qa-scope-release files/native-qa-scope-released");
     console.log("Verified private native fixture; starting exact Android method "+selected[0]);
     const raw=await instrument(selector);
     // Report only source locations from failed instrumentation, not exception
@@ -337,6 +357,7 @@ try{
     try{
       xml=verifyNativeInstrumentation(raw,selected[0]);
       pendingGate?.verifyCompleted();
+      scopeReadGate?.verifyCompleted();
       if(voiceDiscard){
         assert.equal(readNativeDiscard(),"cancelled|true","Expected actual authorized upload cancellation with no bound message");
         console.log("Verified exactly one intercepted native voice PUT was deliberately not forwarded, and the authorized provider cancelled it without attachment.");
@@ -373,11 +394,15 @@ try{
   if(broadcastPumpError)instrumentationFailure=new AggregateError([instrumentationFailure,broadcastPumpError].filter(Boolean),"Native broadcast worker or instrumentation failed");
   // Preserve partial PNG evidence on failure; never count a failed run as passed.
   try {
-    const minimum=financeTaskShell?3:dirtyPayment||systemProfileBack?2:individualGrade?1:editorVariant?3:voiceDiscard?2:voiceExpiry?1:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
+    const minimum=financeTaskShell?3:dirtyPayment||systemProfileBack||heldScopeRead?2:individualGrade?1:editorVariant?3:voiceDiscard?2:voiceExpiry?1:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
     if(minimum>0){
       mkdirSync("qa-artifacts/native-account",{recursive:true});
       command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
       assert.ok(readdirSync("qa-artifacts/native-account").filter(name=>name.endsWith(".png")).length>=minimum,"Expected real screenshots for every selected visual journey");
+      if(heldScopeRead)for(const name of ["teacher-home-before-old-read","admin-home-after-old-read-release"]){
+        const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
+        assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact native scope isolation capture");
+      }
       if(editorVariant)for(const name of systemProfileBack?["guardian-de-light-profile-system-back-kept","guardian-de-light-profile-system-back-caller"]:individualGrade?["teacher-de-light-individual-grade-kept"]:
         ["teacher-de-light-gradebook-dirty-dialog","teacher-de-light-gradebook-dirty-kept",systemGradeBack?"teacher-de-light-gradebook-system-back-caller":"teacher-de-light-attendance-dirty-kept"]){
         const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
@@ -419,7 +444,7 @@ try{
   // Keep the private resource directory alive until asynchronous assembly exits.
   if(assemble)await Promise.allSettled([assemble]);
   if(privateFixtureInstalled){
-    try{command("adb",["shell","run-as de.madrasty.app.nativeqa sh -c 'rm -f files/native-qa-fixture.json files/native-qa-hold-ready files/native-qa-hold-release files/native-qa-cancel-observed files/native-qa-expiry-session files/native-qa-session-expired'"]);}
+    try{command("adb",["shell","run-as de.madrasty.app.nativeqa sh -c 'rm -f files/native-qa-fixture.json files/native-qa-hold-ready files/native-qa-hold-release files/native-qa-cancel-observed files/native-qa-expiry-session files/native-qa-session-expired files/native-qa-scope-armed files/native-qa-scope-ready files/native-qa-scope-release files/native-qa-scope-released'"]);}
     catch{console.error("Private QA fixture cleanup failed; disposable emulator will be destroyed");}
   }
   for(const port of forwarded){try{command("adb",["reverse","--remove","tcp:"+port]);}catch{/* Disconnected emulator. */}}

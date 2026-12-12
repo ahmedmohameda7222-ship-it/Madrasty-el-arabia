@@ -2496,6 +2496,9 @@ class AuthenticatedJourneyTest {
 
 
     @Test fun nativePromotedTeacherSwitchesAdminAndReturnsToTeaching(){
+        val scopeVariant=InstrumentationRegistry.getArguments().getString("scopeVariant")
+        val heldScopeRead=scopeVariant=="held-teacher-read"
+        assertTrue(scopeVariant==null||heldScopeRead)
         val store=ViewModelStore()
         val language=mutableStateOf("de")
         val dark=mutableStateOf(false)
@@ -2551,6 +2554,48 @@ class AuthenticatedJourneyTest {
             assertTrue("The promoted teacher must retain actual teaching assignments",teaching.length()>0)
             val before=teaching.toString()
             assertTrue(checkNotNull(model.session).personas.contains(Persona.Admin))
+            if(heldScopeRead){
+                assertEquals("private-file",InstrumentationRegistry.getArguments().getString("fixtureMode"))
+                waitForText("Meine Einsätze")
+                val oldSurface=compose.onNodeWithText("Meine Einsätze",substring=false)
+                captureProfile("teacher-home-before-old-read")
+                val armed=context.filesDir.resolve("native-qa-scope-armed")
+                val ready=context.filesDir.resolve("native-qa-scope-ready")
+                val release=context.filesDir.resolve("native-qa-scope-release")
+                val released=context.filesDir.resolve("native-qa-scope-released")
+                click("Mehr")
+                waitForText("Fächer und Unterricht")
+                assertTrue(armed.createNewFile())
+                click("Start")
+                // The host signals ready only after the actual authorized
+                // teaching endpoint returns 200, before its body delivery.
+                compose.waitUntil(25_000){ready.isFile}
+                assertFalse(release.exists())
+                openAccountMenu()
+                clickWorkflowControl("workspace-role-switch","Ansicht wechseln",popup=true)
+                compose.waitUntil(30_000){!model.pending&&model.session?.actor?.persona==Persona.Admin}
+                val adminActor=checkNotNull(model.session).actor
+                assertEquals(teacherActor.accountId,adminActor.accountId)
+                assertEquals(teacherActor.sessionId,adminActor.sessionId)
+                oldSurface.assertDoesNotExist()
+                assertTrue(release.createNewFile())
+                compose.waitUntil(20_000){released.isFile}
+                val adminRoot=hasClickAction() and hasText("Admin",substring=false) and isEnabled() and !hasTestTag("workspace-role-switch")
+                compose.waitUntil(20_000){compose.onAllNodes(adminRoot).fetchSemanticsNodes().size==1}
+                oldSurface.assertDoesNotExist()
+                captureProfile("admin-home-after-old-read-release")
+                compose.onNode(adminRoot).assertIsDisplayed().performClick()
+                waitForText("Rechnungen")
+                oldSurface.assertDoesNotExist()
+                openAccountMenu()
+                clickWorkflowControl("workspace-role-switch","Ansicht wechseln",popup=true)
+                compose.waitUntil(30_000){!model.pending&&model.session?.actor?.persona==Persona.Teacher}
+                assertEquals(teacherActor,model.session?.actor)
+                waitForText("Meine Einsätze")
+                assertEquals(before,array(request("/me/teaching")).toString())
+                signOut()
+                return
+            }
             click("Mehr")
             waitForText("Fächer und Unterricht")
             openAccountMenu()

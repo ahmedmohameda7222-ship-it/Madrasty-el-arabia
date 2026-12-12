@@ -29,7 +29,7 @@ const stripHopHeaders=headers=>{
 
 // The TLS terminator is only for the disposable runner. No public listen
 // address, arbitrary upstream, trust bypass, or remote request forwarding.
-export function loopbackProxy({key,cert,origin,upstreamPort,beforeForward,observeStatus}){
+export function loopbackProxy({key,cert,origin,upstreamPort,beforeForward,observeStatus,beforeDelivery}){
   const target=new URL(origin);
   if(target.protocol!=="https:"||target.hostname!=="127.0.0.1"||target.username||target.password||
     target.pathname!=="/"||target.search||target.hash||!Number.isInteger(upstreamPort)||upstreamPort<1024||upstreamPort>65535){
@@ -49,10 +49,16 @@ export function loopbackProxy({key,cert,origin,upstreamPort,beforeForward,observ
     for(const name of Object.keys(headers))if(name.startsWith("x-forwarded-"))delete headers[name];
     Object.assign(headers,{host:target.host,"x-forwarded-host":target.host,"x-forwarded-proto":"https",
       "x-forwarded-port":target.port,"x-forwarded-for":"127.0.0.1"});
-    const upstream=request({hostname:"127.0.0.1",port:upstreamPort,path:req.url,method:req.method,headers},response=>{
-      observeStatus?.({method:req.method,url:req.url,status:response.statusCode??502});
-      res.writeHead(response.statusCode??502,stripHopHeaders(response.headers));response.pipe(res);
+    const upstream=request({hostname:"127.0.0.1",port:upstreamPort,path:req.url,method:req.method,headers},async response=>{
       response.on("error",()=>res.destroy());
+      const event={method:req.method,url:req.url,status:response.statusCode??502};
+      observeStatus?.(event);
+      if(beforeDelivery){
+        try{await beforeDelivery(event);}
+        catch{if(!res.destroyed&&!res.headersSent){res.writeHead(504);res.end();}response.destroy();return;}
+        if(res.destroyed||response.destroyed)return;
+      }
+      res.writeHead(event.status,stripHopHeaders(response.headers));response.pipe(res);
     });
     upstream.on("error",()=>{if(res.headersSent)res.destroy();else{res.writeHead(502);res.end();}});
     req.on("aborted",()=>upstream.destroy());
