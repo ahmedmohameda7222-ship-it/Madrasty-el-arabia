@@ -498,3 +498,14 @@ test('held revoked child scope probe targets only the missing actual desktop pro
   assert.deepEqual(lane.specs[0].env,{QA_V3_HELD_SCOPE_REVOKE:'1',QA_V3_HELD_REVOKE_DESKTOP:'1'});
   assert.equal(lane.specs[0].requiredPngs.length,2);
 });
+
+test('compatibility qualification reuses the existing locked WebKit work-queue case without repeating Firefox',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {parse}=await import('yaml');
+  const step=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(s=>s.id==='select');
+  assert.match(step.env.MODE,/V3_WEB_COMPAT_WEBKIT_PILOT.*compat-webkit/);
+  assert.match(step.run,/compat-webkit\).*lane=="compat-webkit"\)\]\} \| select\(\.include\|length==1\)/);
+  assert.equal(getWebLane('compat-webkit').config,'ui-compatibility.config.ts');
+  assert.equal(getWebLane('compat-webkit').specs[0].file,'ui-work-queues-ready.spec.ts');
+  assert.equal(getWebLane('compat-webkit').specs[0].expected,1);
+});

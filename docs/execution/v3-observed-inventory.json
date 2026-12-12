@@ -193,12 +193,12 @@
     {
       "status": "known-missing-verification",
       "id": "UI-T04-05",
-      "detail": "Three Web adapters pass held Profile, both Gradebook writes, Attendance open, both Calendar Back owners and real locale-only sheet. Desktop real internal Profile/gallery during voice upload passed. Other applicable adapters and Native/role/overlay closure remain; 12 inherited associations mapped separately."
+      "detail": "Three Web adapters pass the mapped pending writes, Calendar locale-only sheet and actual internal Profile/voice gallery. Native basic/review payment and held media have separately qualified slices; not every applicable authority interruption, overlay or inherited owner is complete."
     },
     {
       "status": "known-missing-verification",
       "id": "UI-T04-04",
-      "detail": "Actual dirty Gradebook browser Back, Attendance history, Profile/Payment explicit controls passed within known slices. Native system Gradebook key is distinct from toolbar, and inherited owner/applicable scene reconciliation is still partial."
+      "detail": "Mapped dirty Gradebook browser Back, Attendance history, Profile/Payment explicit controls passed within known slices. Both native 320/390 Gradebook and Profile IME-first then application Back paths now have exact evidence; inherited/applicable authorization and scene reconciliation remain partial."
     },
     {
       "status": "known-missing-verification",
@@ -213,7 +213,7 @@
     {
       "status": "known-missing-verification",
       "id": "G2",
-      "detail": "R104 three actual Web profiles preserved actor isolation, and R109/R171 covered actual held revoked child read on WI/WA/WD with 45 clean frames and authorized recovery. Actual Compose authority replacement, stale read handling and transient-state proof remain open."
+      "detail": "R104/R109/R171 qualified actual Web actor replacement and old authorized revoked reads; R177 native 390 holds a real authorized Teacher response during an actual Admin switch and verifies authorized return. Native same-role revoked access, continuous frame evidence and other actual surface variants remain."
     },
     {
       "status": "known-missing-verification",
@@ -223,7 +223,7 @@
     {
       "status": "known-missing-verification",
       "id": "UI-T08-10",
-      "detail": "Native threshold and cap/IME/dirty/pending combinations remain distinct from the tested Web threshold."
+      "detail": "Exact cap, edge retreat, focus exclusion and held duplicate pass on the real shared controller in direct Chromium, distinct from the pending authenticated Inbox profiles and Native Material threshold. Scope-specific platform fallbacks, draft/IME cases remain."
     },
     {
       "status": "existing-pass-awaiting-mapping",
@@ -234,6 +234,11 @@
       "status": "known-missing-verification",
       "id": "UI-T09-11",
       "detail": "WI/WA/WD exact held forbidden read-revocation and permitted pickers passed; Native real expiry during held media upload passed its narrower scope. Same pending-data revocation/authority path and other actual session surfaces not conflated."
+    },
+    {
+      "status": "known-missing-verification",
+      "id": "UI-T03-09",
+      "detail": "Actual invoice-detail and row-quick passed Web WI/WA/WD; native detail initially scoped to the current period passed 320/390. Both native row quick widths lost a user-selected next month. Scoped fix still needs exact emulator proof through both supported callers and independent candidate evidence."
     }
   ]
 }
