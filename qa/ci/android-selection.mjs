@@ -33,11 +33,12 @@ export function androidMatrix(kind){
     const cohort=kind==='ordinary-320-cohort'?'both':kind.slice('ordinary-320-'.length);
     return {include:[{id:kind,width:320,target:'default',journey:'',folder:'',count:0,cohort}]};
   }
-  if(kind==='legacy-copy-320'){
-    const candidates=legacyOrdinary.filter(row=>row.width===320&&row.journey==='de.madrasty.app.comms.CommunicationVisualTest#nativeLongPressOpensActionsAndCopiesMessage');
-    if(candidates.length!==1)throw new Error('Exactly one preserved compact message copy journey required');
+  if(kind==='legacy-copy-320'||kind==='legacy-copy-390'){
+    const width=Number(kind.slice(-3));
+    const candidates=legacyOrdinary.filter(row=>row.width===width&&row.journey==='de.madrasty.app.comms.CommunicationVisualTest#nativeLongPressOpensActionsAndCopiesMessage');
+    if(candidates.length!==1)throw new Error('Exactly one preserved message copy journey required for this width');
     const [{sources,...row}]=candidates;
-    return {include:[{...row,id:'legacy-copy-320'}]};
+    return {include:[{...row,id:kind}]};
   }
   if(kind==='ordinary-full'||kind==='ordinary-pilot'){
     const legacy=legacyOrdinary.map(({sources,...row},index)=>({id:`legacy-${row.width}-${String(index+1).padStart(3,'0')}`,...row}));
@@ -116,9 +117,11 @@ export function androidMatrix(kind){
   if(kind==='native-staff-cancel-geometry')return {include:staffCreationCancel};
   const guardianCleanBrowse=[320,390].map(width=>({width,journey:optionalNativeJourneys.guardianCleanBrowse}));
   if(kind==='native-guardian-clean-browse')return {include:guardianCleanBrowse};
+  const reportRevocation=[320,390].map(width=>({width,journey:optionalNativeJourneys.guardianReportRevocation,variant:'report-revocation'}));
+  if(kind==='native-report-revocation')return {include:reportRevocation};
   const canonicalExam=[320,390].map(width=>({width,journey:optionalNativeJourneys.canonicalExam}));
   if(kind==='native-canonical-exam')return {include:canonicalExam};
-  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...voiceContact,...individualGrade,...dirtyPayment,...dirtyReview,...systemGradeBack,...systemProfileBack,...financeTaskShell,...financeQuickShell,...heldTeacherRead,...nativeInboxPull,...nativeInboxIme,...profilePending,...rootReselect,...detailReselect,...profileEdge,...publicationPending,...authHomePull,...dirtyRoleProfile,...dirtyTaskPull,...scopedLanguage,...preferencesPull,...bankDirty,...directorySearch,...staffSearch,...canonicalExam,...staffCreationCancel,...guardianCleanBrowse]};
+  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...voiceContact,...individualGrade,...dirtyPayment,...dirtyReview,...systemGradeBack,...systemProfileBack,...financeTaskShell,...financeQuickShell,...heldTeacherRead,...nativeInboxPull,...nativeInboxIme,...profilePending,...rootReselect,...detailReselect,...profileEdge,...publicationPending,...authHomePull,...dirtyRoleProfile,...dirtyTaskPull,...scopedLanguage,...preferencesPull,...bankDirty,...directorySearch,...staffSearch,...canonicalExam,...staffCreationCancel,...guardianCleanBrowse,...reportRevocation]};
   throw new Error(`Unknown Android V3 matrix: ${JSON.stringify(kind)}`);
 }
 if(import.meta.url===pathToFileURL(process.argv[1]??'').href){

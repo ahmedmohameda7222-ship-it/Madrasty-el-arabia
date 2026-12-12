@@ -16,6 +16,7 @@ import {createPendingExitGate,pendingExitKind,nativeExpiryIdentity,nativeExpiryD
 import {createInboxRefreshProbe} from "./inbox-refresh-probe.mjs";
 import {createHomeRefreshProbe} from "./home-refresh-probe.mjs";
 import {createScopeReadGate} from "./scope-read-gate.mjs";
+import {createReportRevokeGate} from "./report-revoke-gate.mjs";
 
 const authOrigin="https://127.0.0.1:55425";
 assert.equal(process.env.GITHUB_ACTIONS,"true");
@@ -78,10 +79,49 @@ const systemGradeBack=editorVariant==="system-grade-back";
 const scopeVariant=process.env.QA_NATIVE_SCOPE_VARIANT??"";
 const heldScopeRead=scopeVariant==="held-teacher-read";
 const dirtyRoleProfile=scopeVariant==="dirty-role-profile";
-assert.ok(scopeVariant===""||((heldScopeRead||dirtyRoleProfile)&&direct&&process.env.QA_NATIVE_JOURNEY==="nativePromotedTeacherSwitchesAdminAndReturnsToTeaching"),"Unexpected isolated Native scope variant");
+const reportRevocation=scopeVariant==="report-revocation";
+assert.ok(scopeVariant===""||(direct&&((heldScopeRead||dirtyRoleProfile)&&process.env.QA_NATIVE_JOURNEY==="nativePromotedTeacherSwitchesAdminAndReturnsToTeaching"||
+  reportRevocation&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.guardianReportRevocation)),"Unexpected isolated Native scope variant");
+assert.equal(reportRevocation,direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.guardianReportRevocation,"Exact Native Report fixture must be explicitly selected");
 const qaShell=(script)=>new Promise((resolve,reject)=>{
   execFile("adb",["shell","-T","run-as de.madrasty.app.nativeqa sh -c '"+script+"'"],{timeout:3000},(error)=>error?reject(error):resolve());
 });
+const reportStages=["armed","old-ready","revoked","first","first-read","release","retry","retry-read","finished"];
+const reportFile=stage=>{
+  assert.ok(reportStages.includes(stage));
+  return "files/native-qa-report-revoke-"+stage;
+};
+const hasReportMark=stage=>qaShell("test -f "+reportFile(stage)).then(()=>true,()=>false);
+const reportMark=stage=>qaShell("umask 077; touch "+reportFile(stage));
+let reportRevokeChild,applySyntheticReportRevocation;
+const observedReportScopes=new Set();
+const reportRevokeGate=reportRevocation?createReportRevokeGate({target:()=>reportRevokeChild,armed:()=>hasReportMark("armed"),hold:async year=>{
+  await reportMark("old-ready");
+  await applySyntheticReportRevocation(year);
+  await reportMark("revoked");
+  const deadline=Date.now()+45_000;
+  do{
+    if(await hasReportMark("release"))return;
+    await delay(200);
+  }while(Date.now()<deadline);
+  throw Error("Synthetic Native Report old-response release was not observed");
+}}):undefined;
+const observeReportScope=reportRevocation?({method,url,status})=>{
+  if(method!=="GET"||url!=="/api/v1/me/children?limit=100"||status!==200)return;
+  // Match a fresh actual app read following each separately armed Activity phase.
+  // The independent administration helper connects to the private HTTP fixture,
+  // not through this Android HTTPS observer.
+  void (async()=>{
+    for(const phase of ["retry","first"]){
+      if(await hasReportMark(phase)){
+        if(observedReportScopes.has(phase))return;
+        observedReportScopes.add(phase);
+        await reportMark(phase+"-read");
+        return;
+      }
+    }
+  })().catch(()=>console.error("The synthetic Native Report scope read could not be acknowledged."));
+}:undefined;
 const inboxProbe=inboxPull?createInboxRefreshProbe({
   expectedReads:inboxIme?0:1,
   armed:()=>qaShell("test -f files/native-qa-inbox-armed && test ! -f files/native-qa-inbox-finished").then(()=>true,()=>false),
@@ -271,6 +311,7 @@ try{
   assert.ok(status.API_URL==="http://127.0.0.1:55421","Unexpected local Auth address");
   assert.ok(typeof status.PUBLISHABLE_KEY==="string"&&status.PUBLISHABLE_KEY.startsWith("sb_publishable_"),"Local CLI must provide an actual publishable key");
   const seedEnv={...process.env,...local};
+  if(reportRevocation)applySyntheticReportRevocation=year=>run("pnpm",["exec","tsx","qa/native/report-revoke-fixture.ts",year],seedEnv);
   const appEnv={...process.env,...checked,APP_ORIGIN:process.env.QA_NATIVE_VOICE_BROWSER?"http://127.0.0.1:4300":webOrigin,SUPABASE_URL:authOrigin,SUPABASE_PUBLISHABLE_KEY:status.PUBLISHABLE_KEY};
   for(const env of [seedEnv,appEnv]){
     for(const name of ["QA_PERFORMANCE_MODE","NODE_ENV","DATABASE_TLS_CA_PEM","BREVO_API_KEY","RESEND_API_KEY","FCM_SERVICE_ACCOUNT_B64","WEB_PUSH_PRIVATE_KEY","WEB_PUSH_PUBLIC_KEY","SCHOOL_EMAIL_PROVIDER","NODE_TLS_REJECT_UNAUTHORIZED"])delete env[name];
@@ -282,7 +323,7 @@ try{
   await listen(authProxy,55425);
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
-  webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,beforeForward:guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision,observeStatus:observeAppStatus,beforeDelivery:scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery});
+  webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,beforeForward:guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision,observeStatus:observeAppStatus??observeReportScope,beforeDelivery:scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery,observeDelivery:reportRevokeGate?.observeDelivery});
   await listen(webProxy,4301);
   let ready=false;
   for(let attempt=0;attempt<30&&!ready;attempt++){
@@ -356,6 +397,10 @@ try{
     const outcomes=await Promise.allSettled([assemble,seed]);
     const errors=outcomes.filter(result=>result.status==="rejected").map(result=>result.reason);
     if(errors.length)throw new AggregateError(errors,"QA APK assembly or provider seed failed");
+    if(reportRevocation){
+      reportRevokeChild=JSON.parse(readFileSync(fixturePath,"utf8")).ids?.omar;
+      assert.match(reportRevokeChild??"",/^[a-f0-9-]{36}$/);
+    }
     console.log("QA APK assembly and real provider fixture seed finished");
   }else{
     await run("pnpm",["exec","tsx","qa/native/seed.ts",fixturePath],seedEnv);
@@ -426,6 +471,7 @@ try{
     if(inboxProbe)await qaShell("rm -f files/native-qa-inbox-armed files/native-qa-inbox-observed files/native-qa-inbox-finished");
     if(homeProbe)await qaShell("rm -f files/native-qa-home-armed files/native-qa-home-ready files/native-qa-home-release files/native-qa-home-finished");
     if(preferenceProbes)await qaShell("rm -f files/native-qa-prefs-clean files/native-qa-prefs-dirty files/native-qa-prefs-ready files/native-qa-prefs-release files/native-qa-prefs-finished");
+    if(reportRevocation)await qaShell("rm -f "+reportStages.map(reportFile).join(" "));
     console.log("Verified private native fixture; starting exact Android method "+selected[0]);
     const raw=await instrument(selector);
     // Report only source locations from failed instrumentation, not exception
@@ -441,6 +487,12 @@ try{
       if(profilePending)assert.deepEqual(profileStatuses,[200],"Expected exactly one successful native Profile PATCH after release");
       if(publicationPending)assert.deepEqual(publicationStatuses,[201],"Expected exactly one successful native calendar draft POST after release");
       scopeReadGate?.verifyCompleted();
+      if(reportRevokeGate){
+        assert.ok(await hasReportMark("finished"),"Real Native Report retry and recovery proof did not complete");
+        assert.deepEqual([...observedReportScopes].sort(),["first","retry"]);
+        const delivery=reportRevokeGate.verifyCompleted();
+        console.log("Verified exact revoked Native Report, both fresh resume scope reads, old response "+delivery+", and explicit recovery.");
+      }
       if(inboxIme)await qaShell("test -f files/native-qa-inbox-armed && test -f files/native-qa-inbox-finished");
       inboxProbe?.verifyCompleted();
       if(homeProbe)await qaShell("test -f files/native-qa-home-finished");
@@ -459,10 +511,10 @@ try{
     catch(error){
       const sites=[...new Set([...raw.matchAll(/AuthenticatedJourneyTest\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
       if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
-      if(staffCreationCancel||guardianCleanBrowse){
+      if(staffCreationCancel||guardianCleanBrowse||reportRevocation){
         mkdirSync("qa-artifacts/native-account",{recursive:true});
         // Pull only known cropped controls, never entire viewports or credentials.
-        const names=staffCreationCancel?["secondary","returned"].map(stem=>"admin-de-staff-create-cancel-"+stem):
+        const names=staffCreationCancel?["secondary","returned"].map(stem=>"admin-de-staff-create-cancel-"+stem):reportRevocation?["before-release","retried","recovered"].map(stem=>"guardian-de-report-revoke-"+stem):
           ["finance-month","attendance-period","timetable-week"].flatMap(owner=>["before","after"].map(stage=>"guardian-de-browse-"+owner+"-"+stage));
         for(const member of names){
           const name=member+".png";

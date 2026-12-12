@@ -138,3 +138,32 @@ test('the isolated proxy holds an already-served response until its test release
     assert.equal(result.headers["x-fixture-result"],"unchanged");
   }finally{release();if(proxy)await close(proxy);await close(backend);rmSync(dir,{recursive:true,force:true});}
 });
+
+test('optional local delivery observation distinguishes abort from forwarding the held event',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),"madrasty-cancelled-delivery-"));
+  const backend=createServer((_req,res)=>{res.writeHead(200);res.end("synthetic old bytes");});
+  let proxy,release,record,started;
+  const held=new Promise(resolve=>{release=resolve;});
+  const began=new Promise(resolve=>{started=resolve;});
+  const outcome=new Promise(resolve=>{record=resolve;});
+  try{
+    const certs=localCertificates(dir),ca=readFileSync(certs.ca),upstreamPort=await listen(backend);
+    let matched;
+    proxy=loopbackProxy({...certs.web,origin:"https://127.0.0.1:4301",upstreamPort,beforeDelivery:async event=>{
+      if(event.url==="/cancel") {matched=event;started();await held;}
+    },observeDelivery:(event,stage)=>{
+      if(event.url==="/cancel")record([event===matched,stage]);
+    }});
+    await listen(proxy,4301);
+    const ctrl=new AbortController();
+    const pending=get(4301,{ca,path:"/cancel",signal:ctrl.signal});
+    await began;
+    const rejection=assert.rejects(pending,/abort/i);
+    ctrl.abort();await rejection;
+    // One ordinary complete request proves the proxy has processed the abort
+    // before notifying release of the older response.
+    assert.equal((await get(4301,{ca})).body,"synthetic old bytes");
+    release();
+    assert.deepEqual(await outcome,[true,"aborted"]);
+  }finally{release();if(proxy)await close(proxy);await close(backend);rmSync(dir,{recursive:true,force:true});}
+});

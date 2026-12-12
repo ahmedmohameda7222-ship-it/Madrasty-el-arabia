@@ -181,7 +181,7 @@ test('full Android preserves all authentic journeys and adds exactly both distin
   const advanced=androidMatrix('advanced-payment').include;
   assert.deepEqual(advanced.map(row=>row.width),[320,390]);
   assert.ok(advanced.every(row=>row.journey==='nativeFinancePaymentPersistsAndPayerReadsReceipt'&&row.variant==='advanced-payment'));
-  assert.deepEqual(androidMatrix('authenticated-full').include,[...androidMatrix('authenticated').include,...advanced,...androidMatrix('wide-voice').include,...androidMatrix('dirty-editors').include,...androidMatrix('voice-discard').include,...androidMatrix('voice-expiry').include,...androidMatrix('voice-contact-overlay').include,...androidMatrix('individual-grade').include,...androidMatrix('dirty-payment').include,...androidMatrix('dirty-payment-review').include,...androidMatrix('system-grade-back').include,...androidMatrix('system-profile-back').include,...androidMatrix('finance-task-shell').include,...androidMatrix('finance-quick-shell').include,...androidMatrix('held-teacher-read').include,...androidMatrix('inbox-pull').include,...androidMatrix('inbox-pull-ime').include,...androidMatrix('profile-pending').include,...androidMatrix('root-reselect').include,...androidMatrix('detail-reselect').include,...androidMatrix('profile-edge').include,...androidMatrix('publication-pending').include,...androidMatrix('home-pull-authenticated').include,...androidMatrix('dirty-role-profile').include,...androidMatrix('profile-pull-dirty').include,...androidMatrix('scoped-draft-language').include,...androidMatrix('preferences-draft-pull').include,...androidMatrix('native-bank-dirty').include,...androidMatrix('native-directory-search').include,...androidMatrix('native-staff-search').include,...androidMatrix('native-canonical-exam').include,...androidMatrix('native-staff-cancel-geometry').include,...androidMatrix('native-guardian-clean-browse').include]);
+  assert.deepEqual(androidMatrix('authenticated-full').include,[...androidMatrix('authenticated').include,...advanced,...androidMatrix('wide-voice').include,...androidMatrix('dirty-editors').include,...androidMatrix('voice-discard').include,...androidMatrix('voice-expiry').include,...androidMatrix('voice-contact-overlay').include,...androidMatrix('individual-grade').include,...androidMatrix('dirty-payment').include,...androidMatrix('dirty-payment-review').include,...androidMatrix('system-grade-back').include,...androidMatrix('system-profile-back').include,...androidMatrix('finance-task-shell').include,...androidMatrix('finance-quick-shell').include,...androidMatrix('held-teacher-read').include,...androidMatrix('inbox-pull').include,...androidMatrix('inbox-pull-ime').include,...androidMatrix('profile-pending').include,...androidMatrix('root-reselect').include,...androidMatrix('detail-reselect').include,...androidMatrix('profile-edge').include,...androidMatrix('publication-pending').include,...androidMatrix('home-pull-authenticated').include,...androidMatrix('dirty-role-profile').include,...androidMatrix('profile-pull-dirty').include,...androidMatrix('scoped-draft-language').include,...androidMatrix('preferences-draft-pull').include,...androidMatrix('native-bank-dirty').include,...androidMatrix('native-directory-search').include,...androidMatrix('native-staff-search').include,...androidMatrix('native-canonical-exam').include,...androidMatrix('native-staff-cancel-geometry').include,...androidMatrix('native-guardian-clean-browse').include,...androidMatrix('native-report-revocation').include]);
   const step=jobs.matrix.steps.find(job=>job.id==='select');
   assert.match(step.run,/full\).*authenticated-full/);
   assert.match(step.run,/advanced-payment\).*matrix advanced-payment.*length==2/);
@@ -624,4 +624,15 @@ test('two failed compact ordinary checks share one emulator and allow exact sing
   assert.throws(()=>androidMatrix('ordinary-320-other'));
   const source=readFileSync('apps/android/app/src/androidTest/java/de/madrasty/app/school/NativePolishShellTest.kt','utf8');
   assert.match(source,/@Test\s+fun outlinedFieldsUseTheMediumShapeForParentAndTeacherAndKeepTheAdminDefault\(\) =\s+outlinedFieldsUseTheSharedMediumShapeForEveryPersona\(\)/);
+});
+
+
+test('Native Report revocation is exact and the independent wider clipboard failure alone is eligible to rerun',async()=>{
+  const {optionalNativeJourneys,screenshotMinimums,selectedJourneys}=await import('../native/native-shards.mjs');
+  const method=optionalNativeJourneys.guardianReportRevocation;
+  assert.deepEqual(selectedJourneys(method),[method]);
+  assert.deepEqual(androidMatrix('native-report-revocation').include,[320,390].map(width=>({width,journey:method,variant:'report-revocation'})));
+  assert.equal(screenshotMinimums[method],3);
+  assert.equal(androidMatrix('legacy-copy-390').include[0].target,'google_apis');
+  assert.equal(androidMatrix('legacy-copy-390').include[0].width,390);
 });

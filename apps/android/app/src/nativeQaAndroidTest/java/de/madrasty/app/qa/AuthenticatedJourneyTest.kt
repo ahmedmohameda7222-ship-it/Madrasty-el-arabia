@@ -1554,6 +1554,141 @@ class AuthenticatedJourneyTest {
         }
     }
 
+    @Test fun nativeGuardianReportRevocationDiscardsHeldAuthorizedRead(){
+        val args=InstrumentationRegistry.getArguments()
+        assertEquals("private-file",args.getString("fixtureMode"))
+        assertEquals("report-revocation",args.getString("scopeVariant"))
+        fun marker(stage:String)=context.filesDir.resolve("native-qa-report-revoke-"+stage)
+        val stages=listOf("armed","old-ready","revoked","first","first-read","release","retry","retry-read","finished")
+        for(stage in stages)assertFalse("Coordinator marker must start absent: "+stage,marker(stage).exists())
+        val hostRule=(compose as? androidx.compose.ui.test.junit4.AndroidComposeTestRule<*,*>)?.activityRule
+            as? androidx.test.ext.junit.rules.ActivityScenarioRule<*>
+            ?: error("This observation requires the actual Compose ActivityScenario host")
+        val scenario=hostRule.scenario
+        lateinit var activity:android.app.Activity
+        scenario.onActivity{activity=it}
+        fun resumeSameActivity(){
+            scenario.moveToState(androidx.lifecycle.Lifecycle.State.STARTED)
+            assertEquals(androidx.lifecycle.Lifecycle.State.STARTED,scenario.state)
+            scenario.onActivity{assertSame(activity,it)}
+            scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+            assertEquals(androidx.lifecycle.Lifecycle.State.RESUMED,scenario.state)
+            scenario.onActivity{assertSame(activity,it)}
+        }
+        val nav=SchoolNavigation()
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        fun links():Map<String,String>{
+            val rows=runBlocking(Dispatchers.Main.immediate){array(model.schoolRequest("/me/children?limit=100"))}
+            return (0 until rows.length()).map(rows::getJSONObject).associate{it.getString("id") to it.getString("displayName")}
+        }
+        fun tap(match:SemanticsMatcher,scroll:Boolean=false){
+            compose.waitUntil(25_000){compose.onAllNodes(match).fetchSemanticsNodes().size==1}
+            val node=compose.onNode(match)
+            if(scroll)node.performScrollTo()
+            node.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+        }
+        fun sampleDrawnFrame(){
+            val tick=java.util.concurrent.CountDownLatch(1)
+            instrumentation.runOnMainSync{android.view.Choreographer.getInstance().postFrameCallback{tick.countDown()}}
+            assertTrue("Active Report window did not produce a frame",tick.await(2,java.util.concurrent.TimeUnit.SECONDS))
+        }
+        try{
+            compose.setContent {
+                InterfaceLanguageProvider("de",{}) {
+                    SchoolTheme(darkMode=false) {
+                        Surface {
+                            model.session?.takeIf{it.actor.persona==Persona.Guardian}?.let{SchoolWorkspace(model,it,nav)}
+                        }
+                    }
+                }
+            }
+            instrumentation.runOnMainSync{model.signIn(email("guardian-ar"),password)}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure)
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Guardian,actor.persona)
+            val allowed=id("ahmed")
+            val removed=id("omar")
+            val before=links()
+            assertEquals(setOf(allowed,removed),before.keys)
+            val initiallyAllowedName=before.getValue(allowed)
+            val removedName=before.getValue(removed)
+            assertNotEquals(initiallyAllowedName,removedName)
+            val radio=SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.RadioButton)
+            val childrenTab=hasText("Kinder",substring=false) and hasClickAction() and
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
+            tap(childrenTab)
+            compose.waitUntil(25_000){nav.child in before.keys}
+            if(nav.child!=removed){
+                tap(hasClickAction() and hasText(initiallyAllowedName,substring=true),scroll=true)
+                tap(radio and hasText(removedName,substring=true))
+                compose.waitUntil(25_000){nav.child==removed}
+            }
+            tap(hasClickAction() and hasText("Lernbericht",substring=false),scroll=true)
+            compose.waitUntil(25_000){(nav.page as? WorkspacePage.Report)?.child==removed}
+            waitForText("Bericht aktualisieren")
+            val detail=nav.page
+            val forbidden=compose.onNodeWithText("Dieser Inhalt ist für Ihr Konto nicht mehr verfügbar.",substring=false)
+            val oldIdentity=compose.onAllNodesWithText(removedName,substring=true,useUnmergedTree=true)
+            val authorizedReportAction=compose.onAllNodesWithText("Bericht aktualisieren",substring=false)
+            assertTrue(oldIdentity.fetchSemanticsNodes().isNotEmpty())
+            assertTrue(marker("armed").createNewFile())
+            // The first actual resume starts a report read while Omar is
+            // still an authorized member. The local coordinator holds only
+            // that response and performs the separate fixture-side change.
+            resumeSameActivity()
+            compose.waitUntil(25_000){marker("old-ready").isFile}
+            compose.waitUntil(25_000){marker("revoked").isFile}
+            assertFalse(marker("release").exists())
+            assertTrue(marker("first").createNewFile())
+            resumeSameActivity()
+            compose.waitUntil(25_000){marker("first-read").isFile}
+            waitForText("Dieser Inhalt ist für Ihr Konto nicht mehr verfügbar.")
+            forbidden.performScrollTo().assertIsDisplayed()
+            assertTrue(oldIdentity.fetchSemanticsNodes().isEmpty())
+            assertTrue(authorizedReportAction.fetchSemanticsNodes().isEmpty())
+            assertEquals(setOf(allowed),links().keys)
+            compose.runOnIdle{assertEquals(actor,model.session?.actor);assertEquals(detail,nav.page)}
+            captureProfile("guardian-de-report-revoke-before-release",region=forbidden)
+            assertTrue(marker("release").createNewFile())
+            // Observe real scheduled frames and actual Compose semantics.
+            // This measures live observations, not the physical display scanout.
+            repeat(45){
+                sampleDrawnFrame()
+                assertTrue("Revoked child identity reappeared",oldIdentity.fetchSemanticsNodes().isEmpty())
+                assertTrue("Revoked report action reappeared",authorizedReportAction.fetchSemanticsNodes().isEmpty())
+            }
+            assertTrue(marker("retry").createNewFile())
+            resumeSameActivity()
+            compose.waitUntil(25_000){marker("retry-read").isFile}
+            waitForText("Dieser Inhalt ist für Ihr Konto nicht mehr verfügbar.")
+            forbidden.assertIsDisplayed()
+            assertTrue(oldIdentity.fetchSemanticsNodes().isEmpty())
+            assertTrue(authorizedReportAction.fetchSemanticsNodes().isEmpty())
+            compose.runOnIdle{assertEquals(actor,model.session?.actor);assertEquals(detail,nav.page)}
+            captureProfile("guardian-de-report-revoke-retried",region=forbidden)
+
+            tap(hasClickAction() and hasText("Schülerin oder Schüler",substring=true),scroll=true)
+            compose.onNode(radio and hasText(removedName,substring=true)).assertDoesNotExist()
+            tap(radio and hasText(initiallyAllowedName,substring=true))
+            compose.waitUntil(25_000){authorizedReportAction.fetchSemanticsNodes().size==1}
+            forbidden.assertDoesNotExist()
+            assertTrue(oldIdentity.fetchSemanticsNodes().isEmpty())
+            val recovered=compose.onNodeWithText(initiallyAllowedName,substring=true)
+            recovered.performScrollTo().assertIsDisplayed()
+            compose.runOnIdle{assertEquals(actor,model.session?.actor);assertEquals(detail,nav.page)}
+            captureProfile("guardian-de-report-revoke-recovered",region=recovered)
+            assertTrue(marker("finished").createNewFile())
+        }finally{
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
     @Test fun encryptedRestoreAndConcealedChildScope(){
         runBlocking{
             val drafts=AttendanceDraftStore(context)
