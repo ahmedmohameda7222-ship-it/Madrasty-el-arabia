@@ -1,5 +1,7 @@
 import {devices,expect,test,type Page} from "@playwright/test";
 import {randomUUID} from "node:crypto";
+import {existsSync,writeFileSync} from "node:fs";
+import {join,relative} from "node:path";
 import {schoolFixtures} from "../fixtures/school";
 import {setUpCalendar} from "../fixtures/calendar";
 import {chatMessage} from "../../packages/contracts/src/comms/messages";
@@ -172,17 +174,11 @@ test(explicitUploadDiscard?"explicitly discards an active signed voice upload wi
       await expect.poll(()=>recorder.locator(".chat-voice-wave span").count()).toBeGreaterThan(0);
       if(explicitUploadDiscard){
         const before=chatMessage.array().parse((await fixtureApi(apiSchool,root+"/messages?mediaOnly=true&limit=100",{token,persona:"guardian"})).payload.data);
-        const objectUrl=(value:URL)=>value.origin==="https://127.0.0.1:55425"&&value.pathname.startsWith("/storage/v1/object/upload/sign/");
-        let attempts=0,release=()=>{};
-        const hold=new Promise<void>(resolve=>{release=resolve;});
-        await context.route(objectUrl,async route=>{
-          if(route.request().method()!=="PUT"){await route.continue();return;}
-          attempts++;
-          await hold;
-          // Negative path only: don't let bytes reach Storage, even if an
-          // assertion fails. Actual cancel and message history remain live.
-          await route.abort().catch(()=>undefined);
-        });
+        const gate=process.env.QA_V3_VOICE_DISCARD_DIR;
+        expect(gate,"trusted loopback fixture host owns the signed PUT hold").toBeTruthy();
+        const privatePath=relative(process.env.RUNNER_TEMP!,gate!);
+        expect(privatePath).toMatch(/^madrasty-native-auth-[A-Za-z0-9]+\/browser-voice-discard$/);
+        const ready=join(gate!,"ready"),release=join(gate!,"release");
         await page.evaluate(()=>{
           let aborted=0;
           const original=XMLHttpRequest.prototype.abort;
@@ -192,7 +188,7 @@ test(explicitUploadDiscard?"explicitly discards an active signed voice upload wi
         try{
           await page.waitForTimeout(1200); // capture a nonzero voice sample
           await recorder.getByRole("button",{name:"Aufnahme senden",exact:true}).click();
-          await expect.poll(()=>attempts,{timeout:30000}).toBe(1);
+          await expect.poll(()=>existsSync(ready),{timeout:30000}).toBe(true);
           const discard=composer.getByRole("button",{name:"Anhang aus Entwurf entfernen",exact:true});
           await expect(discard).toBeEnabled();
           await page.screenshot({path:info.outputPath("held-upload-discard.png")});
@@ -210,10 +206,11 @@ test(explicitUploadDiscard?"explicitly discards an active signed voice upload wi
           await page.screenshot({path:info.outputPath("upload-discarded.png")});
           const after=chatMessage.array().parse((await fixtureApi(apiSchool,root+"/messages?mediaOnly=true&limit=100",{token,persona:"guardian"})).payload.data);
           expect(after.map(row=>row.id).sort()).toEqual(before.map(row=>row.id).sort());
-          expect(attempts).toBe(1);
           await page.getByRole("link",{name:"Zurück zu den Chats",exact:true}).click();
           await expect(page).toHaveURL(url=>!url.searchParams.has("thread"));
-        }finally{release();}
+        }finally{
+          if(existsSync(ready))writeFileSync(release,"",{flag:"wx",mode:0o600});
+        }
         return;
       }
       if(historyGuard){

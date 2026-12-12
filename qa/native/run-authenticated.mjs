@@ -59,6 +59,17 @@ const pendingGate=guardedOperation?createPendingExitGate(guardedOperation,async(
   }while(Date.now()<deadline);
   throw Error("Isolated Android pending-exit acknowledgement timed out");
 },{discard:voiceDiscard}):undefined;
+const browserDiscard=Boolean(process.env.QA_NATIVE_VOICE_BROWSER&&process.env.QA_NATIVE_V3_UPLOAD_DISCARD==="1");
+const browserHoldDir=join(root,"browser-voice-discard");
+const browserVoiceGate=browserDiscard?createPendingExitGate("voice",async()=>{
+  mkdirSync(browserHoldDir,{recursive:true,mode:0o700});
+  writeFileSync(join(browserHoldDir,"ready"),"",{flag:"wx",mode:0o600});
+  for(let i=0;i<145;i++){
+    if(existsSync(join(browserHoldDir,"release")))return;
+    await delay(200);
+  }
+  throw Error("Browser did not acknowledge the isolated voice discard");
+},{discard:true}):undefined;
 const instrument=(selector)=>new Promise((resolve,reject)=>{
   const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
   let output="",overflow=false;
@@ -142,7 +153,7 @@ try{
   appEnv.NODE_EXTRA_CA_CERTS=certificates.ca;
   // Actual CLI Auth and actual Next API; TLS terminates only on runner loopback.
   // The backend verifies the provider's real issuer and signature normally.
-  authProxy=loopbackProxy({...certificates.web,origin:authOrigin,upstreamPort:55421,beforeForward:guardedOperation==="voice"?pendingGate.beforeForward:undefined});
+  authProxy=loopbackProxy({...certificates.web,origin:authOrigin,upstreamPort:55421,beforeForward:browserVoiceGate?.beforeForward??(guardedOperation==="voice"?pendingGate.beforeForward:undefined)});
   await listen(authProxy,55425);
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
@@ -176,7 +187,7 @@ try{
       command("certutil",["-A","-d","sql:"+nss,"-n","Madrasty voice QA CA","-t","C,,","-i",certificates.ca]);nssTrusted=true;
       const output=join(process.env.RUNNER_TEMP,"native-reference-voice-https");
       const voiceArgs=["qa:web","--project="+browser,"--output",output,"ui-native-reference-voice.spec.ts"];
-      const voiceEnv={...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca};
+      const voiceEnv={...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca,...(discard?{QA_V3_VOICE_DISCARD_DIR:browserHoldDir}:{})};
       if(process.env.QA_V3_CI_VOICE_EVIDENCE==="1"){
         const resultFile=join(root,"isolated-voice-result.json");
         voiceArgs.push("--trace=off","--reporter=line,./qa/ci/web-evidence-reporter.mjs","--retries=0",
@@ -188,6 +199,7 @@ try{
         if(discard){
           assert.match(identity,/^[a-f0-9]{64}$/);
           checkWebResult(voice,1,identity);
+          browserVoiceGate.verifyCompleted();
         }else checkWebResult(voice,1);
         const required=discard
           ?["held-upload-discard.png","upload-discarded.png"]

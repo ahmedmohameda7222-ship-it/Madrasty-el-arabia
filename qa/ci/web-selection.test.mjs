@@ -289,3 +289,13 @@ test('the attendance pending-exit pilot selects only the held Open/class-role co
     assert.equal(lane.specs[0].expected,1);
   }
 });
+
+test('the trusted WebKit discard replay uses a single real host-side signed PUT gate',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {parse}=await import('yaml');
+  const voice=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs['trusted-voice'];
+  assert.match(voice.strategy.matrix.include,/V3_WEB_VOICE_DISCARD_WEBKIT_PILOT' && '\[{"browser":"webkit","profile":"","variant":"discard"}\]'/);
+  const runner=readFileSync('qa/native/run-authenticated.mjs','utf8');
+  assert.match(runner,/beforeForward:browserVoiceGate\?\.beforeForward/);
+  assert.match(runner,/browserVoiceGate.verifyCompleted\(\)/);
+});
