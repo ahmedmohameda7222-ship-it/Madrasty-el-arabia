@@ -38,3 +38,13 @@ test('rejects invalid IDs, cross-service redirects, second redirects and oversiz
   t=stub([new Response('blocked',{headers:{'content-length':'33554433'}})]);
   await assert.rejects(t.read.jobs(42),/too large/);
 });
+
+
+test('reads pin-safe per-attempt run and job endpoints for exact shard reruns',async()=>{
+  const {calls,read}=stub([Response.json({id:42,run_attempt:2}),Response.json({jobs:[{id:7,run_attempt:2}]})]);
+  assert.equal((await read.runAttempt(42,2)).run_attempt,2);
+  assert.deepEqual(await read.jobsAttempt(42,2),[{id:7,run_attempt:2}]);
+  assert.match(calls[0].url,/\/runs\/42\/attempts\/2$/);
+  assert.match(calls[1].url,/\/runs\/42\/attempts\/2\/jobs[?]per_page=100&page=1$/);
+  await assert.rejects(read.jobsAttempt(42,'../jobs'),/invalid Actions evidence ID/);
+});

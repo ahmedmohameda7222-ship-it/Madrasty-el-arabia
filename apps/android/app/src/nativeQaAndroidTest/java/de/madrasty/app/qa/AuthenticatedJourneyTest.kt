@@ -439,6 +439,131 @@ class AuthenticatedJourneyTest {
         }
     }
 
+    @Test fun nativeGuardianCleanBrowseFiltersSurviveDifferentTabRoundTrip(){
+        val navigation=SchoolNavigation()
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        fun node(matcher:SemanticsMatcher):SemanticsNodeInteraction{
+            compose.waitUntil(25_000){compose.onAllNodes(matcher).fetchSemanticsNodes().size==1}
+            return compose.onNode(matcher)
+        }
+        fun textAction(label:String)=hasClickAction() and hasText(label,substring=false) and isEnabled()
+        fun tap(label:String)=node(textAction(label)).performScrollTo().assertIsDisplayed().performTouchInput{click()}
+        fun tab(label:String)=node(textAction(label) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
+        fun hasVisibleText(label:String)=compose.onAllNodesWithText(label,substring=false).fetchSemanticsNodes().any{
+            it.boundsInRoot.width>0f&&it.boundsInRoot.height>0f
+        }
+        val failures=mutableListOf<String>()
+        try{
+            compose.setContent {
+                InterfaceLanguageProvider("de",{}) {
+                    SchoolTheme(darkMode=false) {
+                        Surface {
+                            model.session?.takeIf{it.actor.persona==Persona.Guardian}?.let{SchoolWorkspace(model,it,navigation)}
+                        }
+                    }
+                }
+            }
+            instrumentation.runOnMainSync{model.signIn(email("guardian-de"),password)}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure)
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Guardian,actor.persona)
+            fun authorizedChildren()=runBlocking(Dispatchers.Main.immediate){childIds(model.schoolRequest("/me/children?limit=100"))}
+            val child=id("ahmed")
+            assertEquals(setOf(child),authorizedChildren())
+            tab("Kinder").assertIsNotSelected().performTouchInput{click()}
+            compose.waitUntil(25_000){navigation.child==child}
+            fun roundTrip(stem:String,ready:()->SemanticsNodeInteraction,retained:()->Boolean){
+                val detail=navigation.page
+                assertTrue(detail!=WorkspacePage.Tabs&&navigation.hasTabCaller())
+                tab("Kinder").assertIsDisplayed().assertIsSelected()
+                captureProfile("guardian-de-browse-$stem-before",region=ready())
+                tab("Kontakt").assertIsDisplayed().assertIsNotSelected().performTouchInput{click()}
+                node(hasSetTextAction() and hasText("Nachrichten durchsuchen",substring=false)).assertIsDisplayed()
+                tab("Kontakt").assertIsSelected()
+                compose.runOnIdle{
+                    assertEquals(WorkspacePage.Tabs,navigation.page)
+                    assertEquals(SchoolTab.Messages,navigation.tab)
+                    assertFalse(navigation.hasTabCaller())
+                    assertEquals(actor,model.session?.actor)
+                    assertEquals(child,navigation.child)
+                }
+                tab("Kinder").assertIsDisplayed().assertIsNotSelected().performTouchInput{click()}
+                compose.waitUntil(25_000){navigation.page==detail}
+                val resumed=ready()
+                captureProfile("guardian-de-browse-$stem-after",region=resumed)
+                tab("Kinder").assertIsSelected()
+                compose.runOnIdle{
+                    assertEquals(detail,navigation.page)
+                    assertEquals(SchoolTab.Children,navigation.tab)
+                    assertEquals(child,navigation.child)
+                    assertEquals(actor,model.session?.actor)
+                    assertTrue(navigation.hasTabCaller())
+                }
+                if(!retained())failures.add(stem)
+                androidx.test.espresso.Espresso.pressBack()
+                compose.waitUntil(25_000){navigation.page==WorkspacePage.Tabs&&!navigation.hasTabCaller()}
+                tab("Kinder").assertIsSelected()
+            }
+
+            tap("Finanzen")
+            compose.waitUntil(25_000){navigation.page is WorkspacePage.FinanceReport}
+            waitForText("Offene Rechnungen")
+            val month=java.time.YearMonth.now()
+            val monthText=month.format(java.time.format.DateTimeFormatter.ofPattern("LLLL yyyy",java.util.Locale.GERMAN))
+            val monthButton=compose.onNodeWithTag("finance-month-open")
+            monthButton.performScrollTo().assertIsDisplayed().performTouchInput{click()}
+            compose.onNodeWithTag("finance-month-choice-"+month.monthValue).performScrollTo().assertIsDisplayed().performTouchInput{click()}
+            waitForText(monthText)
+            roundTrip("finance-month",{
+                waitForText("Offene Rechnungen")
+                monthButton.performScrollTo().assertIsDisplayed()
+            }){hasVisibleText(monthText)}
+
+            tap("Anwesenheitsverlauf")
+            compose.waitUntil(25_000){navigation.page==WorkspacePage.AttendanceHistory(child=child)}
+            tap("Dieser Monat ⌄")
+            node(textAction("Alle")).assertIsDisplayed().performTouchInput{click()}
+            waitForText("Alle ⌄")
+            roundTrip("attendance-period",{
+                node(hasClickAction() and (hasText("Dieser Monat ⌄",substring=false) or hasText("Alle ⌄",substring=false)))
+                    .performScrollTo().assertIsDisplayed()
+            }){hasVisibleText("Alle ⌄")}
+
+            tap("Wochenplan")
+            compose.waitUntil(25_000){navigation.page==WorkspacePage.Timetable(child)}
+            val nextWeek=hasClickAction() and hasContentDescription("Nächste Woche",substring=false) and isEnabled()
+            val weekReset=hasClickAction() and hasText("Diese Woche",substring=false)
+            node(nextWeek).performScrollTo().assertIsDisplayed().performTouchInput{click()}
+            node(weekReset).assertIsEnabled()
+            val original=runBlocking(Dispatchers.Main.immediate){
+                val response=JSONObject(model.schoolRequest("/school/timetable?childId=$child"))
+                java.time.LocalDate.parse(response.getJSONObject("data").getString("weekOf"))
+            }
+            val format=java.time.format.DateTimeFormatter.ofPattern("d MMM",java.util.Locale.GERMAN)
+            val next=original.plusWeeks(1)
+            val selectedRange=next.format(format)+" – "+next.plusDays(6).format(format)
+            waitForText(selectedRange)
+            roundTrip("timetable-week",{
+                node(nextWeek).performScrollTo().assertIsDisplayed()
+                node(weekReset).assertIsDisplayed()
+            }){hasVisibleText(selectedRange)&&compose.onAllNodes(weekReset and isEnabled()).fetchSemanticsNodes().size==1}
+            assertEquals(setOf(child),authorizedChildren())
+            assertTrue("Committed clean filter did not survive different-tab round trip: "+failures.joinToString(),failures.isEmpty())
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(45_000){!model.pending}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
     @Test fun nativeRoleProfileLoginMatrix()=runRoleProfileVisualMatrix(null,null)
     @Test fun nativeRoleProfileGuardianGerman()=runRoleProfileVisualMatrix("guardian-de","de")
     @Test fun nativeRoleProfileGuardianArabic()=runRoleProfileVisualMatrix("guardian-de","ar")

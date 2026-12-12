@@ -625,5 +625,23 @@
   ],
   "staff-cancel-geometry-web": [
     "cbca4868446ff61e4cc2b34703e79dd326650347b624584622079d61b888ba0b"
+  ],
+  "calendar-modal-focus-loop-ios": [
+    "863905cf91f4e1001de36ebf783f404c3620e32346130c3b37c1672b86dd79b1"
+  ],
+  "calendar-modal-focus-loop-android": [
+    "cbc76608ef539102b32d1ad05ebdc10163b8dd634a632f220febe9c790807648"
+  ],
+  "calendar-modal-focus-loop-web": [
+    "cbc76608ef539102b32d1ad05ebdc10163b8dd634a632f220febe9c790807648"
+  ],
+  "clean-tab-context-ios": [
+    "89455d14e010c290951aac9c86faedbf4a67b1933e8e30f8949054c5a0171df4"
+  ],
+  "clean-tab-context-android": [
+    "0406434093ad9327463aedf1a0c5f97dc0ef67606fabf550a861510eea5ffd09"
+  ],
+  "clean-tab-context-web": [
+    "0406434093ad9327463aedf1a0c5f97dc0ef67606fabf550a861510eea5ffd09"
   ]
 }

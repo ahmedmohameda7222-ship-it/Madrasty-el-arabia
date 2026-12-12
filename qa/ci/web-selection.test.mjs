@@ -836,3 +836,23 @@ test('Staff creation Cancel isolates all three Web adapters and the synthetic cr
     assert.deepEqual(lane.specs.map(spec=>[spec.file,spec.trace,spec.expected]),[['ui-staff-cancel-geometry.spec.ts','off',1]]);
   }
 });
+
+
+test('first case cohort shares three profiles without running arbitrary retries or dropping separate Full jobs',async()=>{
+  const {parse}=await import('yaml');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8'));
+  const select=workflow.jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(select.env.MODE,/V3_CASE_COHORT_FIRST_BATCH/);
+  assert.match(select.run,/calendar-navigation-cohort\).*length==3/);
+  assert.match(select.run,/case-cohort-retry\)/);
+  assert.match(select.run,/--arg child "\$child".*length==1/);
+  const steps=workflow.jobs.browser.steps;
+  assert.ok(steps.some(step=>(step.run??'').includes('run-web-case-cohort.mjs run')));
+  assert.ok(steps.some(step=>step.with?.path?.includes('v3-web-cohort/')));
+  for(const adapter of ['ios','android','web']) for(const prefix of ['clean-tab-context','calendar-modal-focus-loop']){
+    const spec=getWebLane(prefix+'-'+adapter).specs[0];
+    assert.equal(spec.expected,1);
+    assert.equal(spec.trace,'off');
+    assert.equal(spec.requiredPngs.length,2);
+  }
+});

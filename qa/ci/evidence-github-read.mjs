@@ -61,6 +61,8 @@ export function actionsEvidenceReader({repository,token,request=fetch}){
   }
   return Object.freeze({
     run:async runId=>json('runs/'+id(runId)),
+    runAttempt:async(runId,attempt)=>json('runs/'+id(runId)+'/attempts/'+id(attempt)),
+    jobsAttempt:async(runId,attempt)=>pageList('runs/'+id(runId)+'/attempts/'+id(attempt)+'/jobs','jobs'),
     jobs:async runId=>pageList('runs/'+id(runId)+'/jobs','jobs'),
     artifacts:async runId=>pageList('runs/'+id(runId)+'/artifacts','artifacts'),
     logs:async jobId=>(await download('jobs/'+id(jobId)+'/logs',16*MiB)).toString('utf8'),

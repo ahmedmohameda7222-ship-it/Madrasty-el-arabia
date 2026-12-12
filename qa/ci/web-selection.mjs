@@ -40,6 +40,16 @@ const lanes=Object.freeze({
       requiredPngs:[`qa-artifacts/ui-after/staff-cancel-${adapter}.png`],
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
+    ['calendar-modal-focus-loop-'+adapter,lane(engine,[{
+      ...run('ui-calendar-modal-focus-loop.spec.ts',undefined,{QA_V3_CALENDAR_MODAL_FOCUS_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/calendar-modal-focus-loop-${adapter}-${locale}.png`),
+    }],{trace:'off'})],
+    ['clean-tab-context-'+adapter,lane(engine,[{
+      ...run('ui-clean-tab-context.spec.ts',undefined,{QA_V3_CLEAN_TAB_CONTEXT_ADAPTER:adapter},'off'),
+      requiredPngs:['kinder','attendance'].map(state=>`qa-artifacts/ui-after/clean-tab-context-${adapter}-${state}.png`),
+    }],{trace:'off'})],
+  ])),
   'advanced-payment-chromium':advancedPayment('chromium'),
   'advanced-payment-webkit':advancedPayment('webkit'),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([profile,engine])=>[

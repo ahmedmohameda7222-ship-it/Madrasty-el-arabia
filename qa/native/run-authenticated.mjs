@@ -139,6 +139,7 @@ const observeExpiryStatus=voiceExpiry?nativeExpiryDiagnostic(label=>{
   if(expiryConfirmed)console.log("Synthetic Android expiry stage "+label);
 }):undefined;
 const staffCreationCancel=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.staffCreationCancel;
+const guardianCleanBrowse=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.guardianCleanBrowse;
 let staffProvisionRequests=0;
 const observeStaffProvision=staffCreationCancel?({method,url})=>{
   if(method==="POST"&&url==="/api/v1/staff/provision")staffProvisionRequests++;
@@ -458,11 +459,13 @@ try{
     catch(error){
       const sites=[...new Set([...raw.matchAll(/AuthenticatedJourneyTest\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
       if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
-      if(staffCreationCancel){
+      if(staffCreationCancel||guardianCleanBrowse){
         mkdirSync("qa-artifacts/native-account",{recursive:true});
-        // Only these credential-free cropped controls may be exported on red.
-        for(const stem of ["secondary","returned"]){
-          const name="admin-de-staff-create-cancel-"+stem+".png";
+        // Pull only known cropped controls, never entire viewports or credentials.
+        const names=staffCreationCancel?["secondary","returned"].map(stem=>"admin-de-staff-create-cancel-"+stem):
+          ["finance-month","attendance-period","timetable-week"].flatMap(owner=>["before","after"].map(stage=>"guardian-de-browse-"+owner+"-"+stage));
+        for(const member of names){
+          const name=member+".png";
           try{command("adb",["pull","/sdcard/Download/madrasty-account-qa/"+name,"qa-artifacts/native-account/"+name]);}catch{/* preserve original test failure */}
         }
       }
