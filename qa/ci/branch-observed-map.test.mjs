@@ -16,6 +16,8 @@ test('branch QA reconciliation separates actual mapped subsets and unknowns from
   assert.equal(Object.values(report.counts).reduce((a,b)=>a+b),130);
   assert.equal(report.rows.find(x=>x.id==='UI-T06-05').status,'branch-closed');
   assert.equal(report.rows.find(x=>x.id==='UI-T03-09').status,'branch-closed');
+  assert.equal(report.rows.find(x=>x.id==='UI-T04-09').verificationMode,'frozen-fallback');
+  assert.equal(report.rows.find(x=>x.id==='UI-T04-09').status,'branch-closed');
   assert.equal(report.rows.find(x=>x.id==='UI-T08-10').status,'partial');
   assert.equal(report.rows.find(x=>x.status==='unreconciled').reference,undefined);
   assert.equal(report.counts['owner-deferred'],2);
@@ -27,4 +29,15 @@ test('unknown, duplicate or unreviewed branch evidence is rejected',()=>{
   assert.throws(()=>summarizeBranchCases(altered({'UI-T99-99':'vertical-picker'})),/Unknown/);
   assert.throws(()=>summarizeBranchCases(altered({'UI-T04-05':'missing'})),/reviewed observation/);
   assert.throws(()=>summarizeBranchCases({...input,ownerDeferrals:[]}),/deep-equal/);
+});
+
+test('a visual predictive claim, a missing actual scope or a duplicated fallback archive cannot qualify the branch case',()=>{
+  function changed(edit){
+    const observations=structuredClone(input.observations);
+    edit(observations.branchFallback['UI-T04-09']);
+    return {...input,observations};
+  }
+  assert.throws(()=>summarizeBranchCases(changed(row=>{row.featureClaim=true;})),/optional predictive/);
+  assert.throws(()=>summarizeBranchCases(changed(row=>{delete row.evidence['edge-detail-overlay-api35'];})),/exact fallback/);
+  assert.throws(()=>summarizeBranchCases(changed(row=>{row.evidence['edge-detail-overlay-api35'].artifact=row.evidence['edge-root-api35'].artifact;})));
 });

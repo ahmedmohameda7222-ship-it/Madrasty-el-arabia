@@ -7,7 +7,7 @@ test('branch inventory reconciles every frozen ID without promoting any subset o
   assert.deepEqual(Object.fromEntries(Object.entries(report.groups).map(([group,value])=>[group,value.total])),{
     cases:130,bindings:276,scenes:250,regions:181,visual:16,gates:6,
   });
-  assert.equal(report.groups.cases.counts['branch-closed'],2);
+  assert.equal(report.groups.cases.counts['branch-closed'],3);
   assert.equal(report.groups.cases.rows.find(row=>row.id==='UI-T03-09')?.status,'branch-closed');
   assert.equal(report.groups.cases.counts['owner-deferred'],2);
   assert.equal(report.groups.bindings.counts.partial,45);

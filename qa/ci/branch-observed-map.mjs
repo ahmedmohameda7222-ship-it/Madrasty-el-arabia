@@ -25,6 +25,28 @@ export function summarizeBranchCases({registry,observations,ownerDeferrals}){
       add(id,status,reference);
     }
   }
+  for(const [id,row] of Object.entries(observations.branchFallback??{})){
+    assert.equal(id,'UI-T04-09','Unknown branch fallback case');
+    assert.equal(row.gate,'G1');
+    assert.equal(row.decision,'existing-authorized-backhandler');
+    assert.equal(row.featureClaim,false,'A fallback may not certify the optional predictive animation');
+    const gate=registry.gates.find(item=>item.id===row.gate);
+    assert.equal(gate.fallback,'Existing authorized BackHandler; no migration/dependency');
+    const reference=observations.sources[row.source];
+    assert.match(reference,/^docs\/execution\/[a-z0-9-]+[.]md#[a-z0-9-]+$/);
+    const evidenceKeys=['key-api30','key-api35','edge-root-api35','edge-detail-overlay-api35'];
+    assert.deepEqual(Object.keys(row.evidence).sort(),[...evidenceKeys].sort(),'Require all exact fallback scopes');
+    for(const entry of Object.values(row.evidence)){
+      assert.match(entry.sha,/^[0-9a-f]{40}$/);
+      assert.match(entry.digest,/^[0-9a-f]{64}$/);
+      assert.ok(Number.isSafeInteger(entry.job)&&entry.job>0);
+      assert.ok(Number.isSafeInteger(entry.artifact)&&entry.artifact>0);
+    }
+    assert.equal(new Set(Object.values(row.evidence).map(entry=>entry.artifact)).size,evidenceKeys.length);
+    assert.equal(new Set(Object.values(row.evidence).map(entry=>entry.job)).size,evidenceKeys.length);
+    add(id,'branch-closed',reference);
+    assigned.get(id).verificationMode='frozen-fallback';
+  }
   for(const {group,id,status,ownerMessage} of ownerDeferrals){
     assert.equal(group,'cases');
     assert.equal(status,'owner-deferred');

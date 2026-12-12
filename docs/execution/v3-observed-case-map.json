@@ -8,7 +8,8 @@
     "vertical-pending": "docs/execution/v3-vertical-closure.md#next-vertical-group-guarded-busy-and-media-exit-t04-05",
     "mapped-pull-threshold": "docs/execution/v3-vertical-closure.md#related-mapped-evidence-not-case-closure",
     "held-revoke": "docs/execution/v3-vertical-closure.md#verified-held-revocation-and-first-dense-roster-diagnostic",
-    "finance-shell-caller": "docs/execution/v3-vertical-closure.md#closed-finance-workspace-return-t03-09"
+    "finance-shell-caller": "docs/execution/v3-vertical-closure.md#closed-finance-workspace-return-t03-09",
+    "android-system-back-fallback": "docs/execution/v3-vertical-closure.md#android-system-back-fallback-g1"
   },
   "branchClosed": {
     "UI-T06-05": "vertical-picker",
@@ -61,5 +62,39 @@
     "UI-T12-06": "legacy-r14",
     "UI-T12-08": "legacy-r14",
     "UI-T12-09": "legacy-r14"
+  },
+  "branchFallback": {
+    "UI-T04-09": {
+      "source": "android-system-back-fallback",
+      "gate": "G1",
+      "decision": "existing-authorized-backhandler",
+      "featureClaim": false,
+      "evidence": {
+        "key-api30": {
+          "sha": "3e8f74c222a9f89cb45cd0ed49cc53169e0f16f7",
+          "job": 150593123167,
+          "artifact": 16611623185,
+          "digest": "7cc7b065fde0aaca297135dcbb00e2e264bd80a7f8bea09a6ff843d10f187b58"
+        },
+        "key-api35": {
+          "sha": "3e8f74c222a9f89cb45cd0ed49cc53169e0f16f7",
+          "job": 150593123104,
+          "artifact": 16611666928,
+          "digest": "624ef1e1063c90f350da1e14409e5277d6cfb1e7c1861ad8583ef9a246f3af02"
+        },
+        "edge-root-api35": {
+          "sha": "9fb1fe63b4eaea0df9c03022a4150e4f075d7c6a",
+          "job": 150652948556,
+          "artifact": 16619631198,
+          "digest": "33378d79e7a637a959ee81a2893203758718535e9ee2d5fb570115bd496c8264"
+        },
+        "edge-detail-overlay-api35": {
+          "sha": "3c1d8f241151cb4056302413ea0f47e637c770c3",
+          "job": 150663034103,
+          "artifact": 16621245726,
+          "digest": "30cb50a142637edfd8845df4eda6935bb5dbb09dd89eaea80a04e56e25f747f7"
+        }
+      }
+    }
   }
 }
