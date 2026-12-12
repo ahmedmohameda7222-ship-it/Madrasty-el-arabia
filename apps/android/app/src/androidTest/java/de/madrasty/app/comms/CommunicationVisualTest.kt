@@ -157,7 +157,7 @@ class CommunicationVisualTest {
             compose.runOnIdle{assertTrue(writes.isEmpty()&&opens.isEmpty())}
             if(labels[0]=="de"){
                 // Close via the normal platform action, not selection.
-                androidx.test.espresso.Espresso.pressBack()
+                InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
                 compose.onNodeWithText(labels[7],substring=false).assertDoesNotExist()
             }else{
                 compose.onNodeWithText(labels[7],substring=false).performClick()

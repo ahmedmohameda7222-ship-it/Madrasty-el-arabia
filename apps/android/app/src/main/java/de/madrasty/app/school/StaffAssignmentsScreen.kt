@@ -329,7 +329,15 @@ private fun DirectStaffAccountForm(model: IdentityViewModel, role: String,
             saved()
         } finally { saving = false }
     }
-    cancel?.let { TextButton(onClick = it, enabled = !saving, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.cancel)) } }
+    cancel?.let {
+        // The form already spaces siblings by 8dp. Keep the extra 4dp
+        // outside the secondary hit region so the independent actions are 12dp apart.
+        Column(Modifier.padding(top = 4.dp)) {
+            TextButton(onClick = it, enabled = !saving, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    }
 }
 
 @Composable

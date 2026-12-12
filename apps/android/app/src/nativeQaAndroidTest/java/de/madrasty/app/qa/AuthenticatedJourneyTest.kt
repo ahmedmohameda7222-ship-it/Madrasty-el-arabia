@@ -370,8 +370,7 @@ class AuthenticatedJourneyTest {
         fun fill(label:String,value:String){
             val field=hasSetTextAction() and hasText(label,substring=false)
             compose.waitUntil(20_000){compose.onAllNodes(field).fetchSemanticsNodes().size==1}
-            compose.onNode(field).performScrollTo().performTextReplacement(value)
-            androidx.test.espresso.Espresso.closeSoftKeyboard()
+            compose.onNode(field).performScrollTo().assertIsDisplayed().performTextReplacement(value)
         }
         try{
             compose.setContent {
@@ -408,6 +407,7 @@ class AuthenticatedJourneyTest {
             fill("Dienstliche E-Mail","qa-native-cancel-$suffix@madrasty.invalid")
             fill("Passwort",password)
             fill("Neues Passwort bestätigen",password)
+            awaitFocusedImeHidden()
 
             val primary=compose.onNodeWithTag("staff-create-submit")
             val cancel=compose.onNode(hasClickAction() and hasText("Abbrechen",substring=false))
@@ -1658,7 +1658,7 @@ class AuthenticatedJourneyTest {
                 compose.waitUntil(25_000){nav.child==removed}
             }
             tap(hasClickAction() and hasText("Lernbericht",substring=false),scroll=true)
-            compose.waitUntil(25_000){(nav.page as? WorkspacePage.Report)?.child==removed}
+            compose.waitUntil(25_000){(nav.page as? WorkspacePage.Report)?.pupil==removed}
             waitForText("Bericht aktualisieren")
             val detail=nav.page
             val forbidden=compose.onNodeWithText("Dieser Inhalt ist für Ihr Konto nicht mehr verfügbar.",substring=false)
