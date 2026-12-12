@@ -577,6 +577,24 @@
   "inbox-search-clear-web": [
     "e18b2becc731aa5f661e66a296e51f6dac8a7b2353796c4b11834afdae882853"
   ],
+  "directory-search-clear-android": [
+    "fe1542da399554689e6e2f6bc2c9a2b9bb40b2791cfcc36191d11e04e9c95832"
+  ],
+  "calendar-localized-close-android": [
+    "aa03695c508c79502a0ea339f01538e304633084b4c7674244eaa58e60a860f8"
+  ],
+  "directory-search-clear-ios": [
+    "c0fe53881b1c74c41fcfd97fbc444e46e4879b1af63f7298d0b32673629da7b8"
+  ],
+  "calendar-localized-close-ios": [
+    "3e6a6f84ef40d2b628f8fafc73fc0e9cb1e86433762e156263042fb0e650b713"
+  ],
+  "directory-search-clear-web": [
+    "fe1542da399554689e6e2f6bc2c9a2b9bb40b2791cfcc36191d11e04e9c95832"
+  ],
+  "calendar-localized-close-web": [
+    "aa03695c508c79502a0ea339f01538e304633084b4c7674244eaa58e60a860f8"
+  ],
   "home-authorized-android-pull": [
     "1006ce270062876e61d72dc38e58a4e2e814ee51aa760d90ce3f76e35be7cf81"
   ]

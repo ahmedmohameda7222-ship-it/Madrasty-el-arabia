@@ -778,3 +778,16 @@ test('actual populated Inbox search tests clear, default restoration and geometr
     assert.deepEqual(lane.specs[0].requiredPngs,['no-match','restored'].map(stage=>`qa-artifacts/ui-after/inbox-search-clear-${adapter}-${stage}.png`));
   }
 });
+
+test('actual Directory search and bilingual Calendar Close use independent exact adapted evidence',()=>{
+  for(const [adapter,engine] of [['android','chromium'],['ios','webkit'],['web','chromium']]){
+    const directory=getWebLane('directory-search-clear-'+adapter);
+    const calendar=getWebLane('calendar-localized-close-'+adapter);
+    assert.equal(directory.engine,engine);
+    assert.equal(calendar.engine,engine);
+    assert.equal(directory.specs[0].file,'ui-directory-search-clear-profiles.spec.ts');
+    assert.equal(calendar.specs[0].file,'ui-calendar-localized-close-profiles.spec.ts');
+    assert.equal(directory.specs[0].requiredPngs.length,2);
+    assert.equal(calendar.specs[0].requiredPngs.length,3);
+  }
+});

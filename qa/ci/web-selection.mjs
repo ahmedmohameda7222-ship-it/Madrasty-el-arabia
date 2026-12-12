@@ -205,6 +205,18 @@ const lanes=Object.freeze({
       requiredPngs:['no-match','restored'].map(stage=>`qa-artifacts/ui-after/inbox-search-clear-${adapter}-${stage}.png`),
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
+    ['directory-search-clear-'+adapter,lane(engine,[{
+      ...run('ui-directory-search-clear-profiles.spec.ts',undefined,{QA_V3_DIRECTORY_SEARCH_CLEAR_ADAPTER:adapter},'off'),
+      requiredPngs:['no-match','restored'].map(stage=>`qa-artifacts/ui-after/directory-search-clear-${adapter}-${stage}.png`),
+    }],{trace:'off'})],
+    ['calendar-localized-close-'+adapter,lane(engine,[{
+      ...run('ui-calendar-localized-close-profiles.spec.ts',undefined,{QA_V3_CALENDAR_LOCALIZED_CLOSE_ADAPTER:adapter},'off'),
+      requiredPngs:[`qa-artifacts/ui-after/calendar-eyebrow-${adapter}-de.png`,
+        `qa-artifacts/ui-after/calendar-eyebrow-${adapter}-ar.png`,
+        `qa-artifacts/ui-after/calendar-localized-close-${adapter}-ar.png`],
+    }],{trace:'off'})],
+  ])),
   'home-authorized-android-pull':lane('chromium',[{
     ...run('ui-home-authorized-pull-android.spec.ts',undefined,{},'off'),
     requiredPngs:['qa-artifacts/ui-after/home-authorized-android-pull-held.png'],
