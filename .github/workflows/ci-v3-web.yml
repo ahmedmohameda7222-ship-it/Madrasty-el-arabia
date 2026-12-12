@@ -115,6 +115,7 @@ on:
       - 'qa/web/ui-calendar-remove-confirmation-priority.spec.ts'
       - 'qa/web/ui-calendar-remove-opener-geometry.spec.ts'
       - 'qa/web/ui-bank-current-password-proof.spec.ts'
+      - 'qa/web/ui-receipt-partial-refund-held.spec.ts'
       - 'qa/web/ui-family-import-choice-target.spec.ts'
       - 'qa/web/ui-excuse-dirty-return.spec.ts'
       - 'qa/web/ui-publishing-draft-exit.spec.ts'
@@ -154,6 +155,7 @@ jobs:
           if [[ -z "$MODE" ]]; then
             case "$PUSH_MARKER" in
               V3_WEB_MATRIX_ROUTING_RECOVERY) MODE=mapped-web-routing-recovery ;;
+              V3_CASE_UNREAD_BADGE_AND_RECEIPT) MODE=unread-badge-and-receipt ;;
               V3_WEB_CALENDAR_OPENER_AND_BANK_PROOF) MODE=calendar-opener-and-bank-proof ;;
               V3_WEB_CLASS_NEWS_AND_UNREAD_EXACT) MODE=class-news-and-unread-exact ;;
               V3_WEB_CALENDAR_REMOVE_AND_IMPORT_HIT_TARGETS) MODE=calendar-remove-and-import-hit-targets ;;
@@ -438,6 +440,7 @@ jobs:
             finance-chart-only) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^finance-overview-chart-(android|ios|web)$"))]} | select(.include|length==3)') ;;
             calendar-and-inbox-closures) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(calendar-modal-focus-loop|inbox-archive)-(android|ios|web)$"))]} | select(([.include[].lane]|sort)==["calendar-modal-focus-loop-android","calendar-modal-focus-loop-ios","calendar-modal-focus-loop-web","inbox-archive-android","inbox-archive-ios","inbox-archive-web"])') ;;
             calendar-news-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|test("^(calendar-modal-focus-loop|news-publish-held-retry)-(android|ios|web)$")) or .lane=="inbox-archive-android" or .lane=="inbox-archive-ios")]} | select(.include|length==8)') ;;
+            unread-badge-and-receipt) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(inbox-unread-count-exact-(android|web)|inbox-menu-edge-(android|web)|receipt-partial-refund-held-android)$"))]} | select(.include|length==5)') ;;
             class-news-and-unread-exact) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(news-publish-teacher-class|inbox-unread-count-exact)-(ios|android|web)$"))]} | select(.include|length==6)') ;;
             news-publish-held-retry) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("news-publish-held-retry-"))]} | select(.include|length==3)') ;;
             news-publish-held-single)

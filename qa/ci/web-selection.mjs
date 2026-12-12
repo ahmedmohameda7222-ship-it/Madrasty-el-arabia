@@ -477,6 +477,10 @@ const lanes=Object.freeze({
     ...run('ui-calendar-preview.spec.ts','UI-T04-05 pending regular calendar update cannot dismiss its real modal',{},'off'),
     requiredPngs:['qa-artifacts/ui-after/calendar-weekdays-held-desktop.png'],
   }],{trace:'off'}),
+  'receipt-partial-refund-held-android':lane('chromium',[{
+    ...run('ui-receipt-partial-refund-held.spec.ts',undefined,{},'off'),
+    requiredPngs:['closed','held','confirmed'].map(stage=>'qa-artifacts/ui-after/receipt-partial-refund-wa-'+stage+'.png'),
+  }],{trace:'off'}),
   'bank-current-password-proof-web':lane('chromium',[{
     ...run('ui-bank-current-password-proof.spec.ts',undefined,{},'off'),
     requiredPngs:['review-inert','wrong-no-update','confirmed'].map(stage=>'qa-artifacts/ui-after/desktop-bank-password-'+stage+'.png'),

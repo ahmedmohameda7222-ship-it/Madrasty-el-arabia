@@ -1639,6 +1639,7 @@ try{
         [optionalNativeJourneys.profileDiscardPriority]: ["guardian-profile-priority-",["de","ar"]],
         [optionalNativeJourneys.invoiceHistoryDisclosure]: ["guardian-de-invoice-history-",["collapsed","expanded"]],
         [optionalNativeJourneys.monitorClassClear]: ["admin-de-monitor-class-clear-",["no-match","restored"]],
+        [optionalNativeJourneys.inboxUnreadExact]: ["guardian-inbox-unread-",["de-100","ar-100","de-99","ar-99","de-1","ar-1","de-0","ar-0"]],
         [optionalNativeJourneys.inboxSearchClear]: ["guardian-de-inbox-search-clear-",["no-match","restored"]],
         [optionalNativeJourneys.savedImportResume]: ["admin-de-saved-import-",["review","mapping"]],
         [optionalNativeJourneys.importChoiceTarget]: ["admin-de-import-choice-target-",["label-checked","glyph-unchecked"]],

@@ -5,7 +5,8 @@ import {directoryEntrySchema,type DirectoryTarget} from "../../packages/contract
 import {directStaffAccountSchema} from "../../packages/contracts/src/identity";
 import {adminMonitorClass} from "../../packages/contracts/src/school/class-monitor";
 import {assignmentSchema,staffSchema} from "../../packages/contracts/src/school/assignments";
-import {threadReceipt,threadSummary} from "../../packages/contracts/src/comms/threads";
+import {threadCount,threadDetail,threadReceipt,threadSummary} from "../../packages/contracts/src/comms/threads";
+import {chatMessage} from "../../packages/contracts/src/comms/messages";
 import {writeFile} from "node:fs/promises";
 import {resolve,relative} from "node:path";
 import {schoolFixtures} from "../fixtures/school";
@@ -200,6 +201,49 @@ try{
     await writeFile(output,JSON.stringify({emails,password:school.password,ids,
       inboxSearchClear:{first,second}}),{flag:"wx",mode:0o600});
     console.log("Seeded two authorized Inbox threads and verified independent positive, alternate and zero search results.");
+    return;
+  }
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0108NativeInboxAndContactTabExposeExactUnreadCounts"){
+    const viewer={token:await school.bearer("guardian-de","guardian"),persona:"guardian" as const};
+    const sender={token:await school.bearer("teacher","teacher"),persona:"teacher" as const};
+    const directory=directoryEntrySchema.array().parse((await fixtureApi(school,"/directory?limit=100",viewer)).payload.data);
+    const contact=directory.find(item=>item.target.kind==="person"&&item.displayName==="يوسف عبد الرحمن محمود");
+    assert.ok(contact,"Authorized paired Teacher required in the Guardian directory");
+    const key=randomUUID();
+    const thread=threadReceipt.parse((await fixtureApi(school,"/threads",{
+      ...viewer,method:"POST",key,status:[200,201],body:{target:contact.target,
+        firstMessage:{clientMessageId:key,body:"QA synthetic first Inbox message"}},
+    })).payload.data).threadId;
+    const path="/threads/"+thread;
+    const viewerDetail=async()=>threadDetail.parse((await fixtureApi(school,path,viewer)).payload.data);
+    const viewerCount=async()=>threadCount.parse((await fixtureApi(school,"/threads/count",viewer)).payload.data).unread;
+    const baseline=await viewerDetail();
+    assert.equal(baseline.unread,0);
+    assert.equal(await viewerCount(),0);
+    assert.equal(baseline.readThroughSeq,baseline.lastSequence);
+    await fixtureApi(school,path,sender);
+    const checkpoints:Record<string,string>={"100":baseline.readThroughSeq};
+    const idsOfMessages=new Set<string>();
+    for(let n=1;n<=100;n++){
+      const nonce=randomUUID();
+      const msg=chatMessage.parse((await fixtureApi(school,path+"/messages",{
+        ...sender,method:"POST",key:nonce,status:201,
+        body:{clientMessageId:nonce,body:"QA synthetic unread count message "+n},
+      })).payload.data);
+      assert.equal(msg.threadId,thread);
+      assert.ok(!idsOfMessages.has(msg.id));
+      idsOfMessages.add(msg.id);
+      if(n===1||n===99||n===100)checkpoints[String(100-n)]=msg.sequence;
+    }
+    const live=await viewerDetail();
+    assert.equal(live.unread,100);
+    assert.equal(live.readThroughSeq,baseline.readThroughSeq);
+    assert.equal(live.lastSequence,checkpoints["0"]);
+    assert.equal(await viewerCount(),100);
+    await writeFile(output,JSON.stringify({emails,password:school.password,inboxUnreadExact:{
+      thread,checkpoints,lastSequence:live.lastSequence,
+    }}),{flag:"wx",mode:0o600});
+    console.log("Seeded 100 sequential authorized messages with one synthetic unread conversation and exact independent count.");
     return;
   }
   if(process.env.QA_NATIVE_JOURNEY==="uiT0403_nativeCleanInboxReselectionScrollsItsOwnLiveList"){
