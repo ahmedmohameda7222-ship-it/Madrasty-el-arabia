@@ -1,0 +1,199 @@
+package de.madrasty.app.qa
+
+import android.app.Application
+import android.content.ContentValues
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.os.Environment
+import android.provider.MediaStore
+import android.provider.Settings
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.test.platform.app.InstrumentationRegistry
+import de.madrasty.app.BuildConfig
+import de.madrasty.app.R
+import de.madrasty.app.identity.IdentityViewModel
+import de.madrasty.app.identity.SchoolNavigation
+import de.madrasty.app.identity.SchoolWorkspace
+import de.madrasty.app.identity.WorkspacePage
+import de.madrasty.app.ui.InterfaceLanguageProvider
+import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.SchoolTab
+import de.madrasty.app.ui.SchoolTheme
+import de.madrasty.app.ui.formatSchoolDate
+import java.util.Locale
+import kotlin.math.abs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+
+class NativeCalendarDayActionLabelTest{
+    @get:Rule val compose=createComposeRule()
+    private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
+    private val context get()=instrumentation.targetContext
+
+    private fun capture(lang:String){
+        compose.waitForIdle()
+        instrumentation.waitForIdleSync()
+        val frame=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+        val resolver=context.contentResolver
+        val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
+            put(MediaStore.MediaColumns.DISPLAY_NAME,"admin-$lang-calendar-day-save-label.png")
+            put(MediaStore.MediaColumns.MIME_TYPE,"image/png")
+            put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/madrasty-account-qa")
+            put(MediaStore.MediaColumns.IS_PENDING,1)
+        }))
+        try{
+            requireNotNull(resolver.openOutputStream(uri)).use{assertTrue(frame.compress(Bitmap.CompressFormat.PNG,100,it))}
+            resolver.update(uri,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)
+        }finally{frame.recycle()}
+    }
+
+    @Test fun uiT0211_nativeCalendarDaySaveRetainsActualLabelAndTarget(){
+        val args=InstrumentationRegistry.getArguments()
+        assertEquals("https://127.0.0.1:4301",BuildConfig.API_ORIGIN)
+        assertEquals("de.madrasty.app.nativeqa",context.packageName)
+        assertEquals("private-file",args.getString("fixtureMode"))
+        val config=context.resources.configuration
+        assertTrue(config.screenWidthDp in setOf(320,390))
+        val scale=config.fontScale
+        assertTrue(scale==1f||scale==2f)
+        assertEquals("Observe the genuine Android font setting, not a local test Density",
+            scale,Settings.System.getFloat(context.contentResolver,Settings.System.FONT_SCALE,1f),.001f)
+        args.getString("calendarFontScale")?.let{assertEquals(it.toFloat(),scale,.001f)}
+        val fixture=JSONObject(context.filesDir.resolve("native-qa-fixture.json").readText())
+        val email=fixture.getJSONObject("emails").getString("admin")
+        check(email.matches(Regex("qa-[a-f0-9]{32}\\.admin@madrasty\\.invalid")))
+        val store=ViewModelStore()
+        val nav=SchoolNavigation()
+        val locale=mutableStateOf("de")
+        lateinit var model:IdentityViewModel
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        fun authority(path:String)=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest(path)).getJSONArray("data")}
+        fun activeYear():JSONObject{
+            val list=authority("/school/years")
+            return (0 until list.length()).map(list::getJSONObject).single{it.optString("state")=="active"}
+        }
+        fun exact(match:SemanticsMatcher,unmerged:Boolean=false):SemanticsNodeInteraction{
+            compose.waitUntil(20_000){compose.onAllNodes(match,useUnmergedTree=unmerged).fetchSemanticsNodes().size==1}
+            return compose.onNode(match,useUnmergedTree=unmerged)
+        }
+        fun click(match:SemanticsMatcher){
+            exact(match).performScrollTo().assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+        }
+        fun clickable(label:String)=hasClickAction() and hasText(label,substring=false)
+        val buttonRole=SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)
+        val trace=JSONArray()
+        try{
+            compose.setContent{
+                key(locale.value){
+                    InterfaceLanguageProvider(locale.value,{}){
+                        SchoolTheme(darkMode=false){Surface{model.session?.let{SchoolWorkspace(model,it,nav)}}}
+                    }
+                }
+            }
+            instrumentation.runOnMainSync{model.signIn(email,fixture.getString("password"))}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure)
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Admin,actor.persona)
+            val year=activeYear()
+            val yearId=year.getString("id")
+            val revision=year.getInt("revision")
+            val daysPath="/school/years/$yearId/days"
+            val before=authority(daysPath).toString()
+            for(lang in listOf("de","ar")){
+                compose.runOnIdle{locale.value=lang}
+                val language=Locale.forLanguageTag(lang)
+                val localized=context.createConfigurationContext(Configuration(config).apply{setLocale(language)})
+                fun label(res:Int)=localized.getString(res)
+                val admin=clickable(label(R.string.nav_admin)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
+                if(nav.tab!=SchoolTab.More)click(admin)
+                val calendar=clickable(label(R.string.school_calendar))
+                click(calendar)
+                compose.waitUntil(20_000){nav.page==WorkspacePage.Calendar}
+                val period="${formatSchoolDate(year.getString("startsOn"),language)} – ${formatSchoolDate(year.getString("endsExclusive"),language)}"
+                click(clickable(period))
+                val reason=exact(hasSetTextAction() and hasText(label(R.string.school_reason),substring=false))
+                val date=exact(hasSetTextAction() and hasText(label(R.string.school_day),substring=false))
+                exact(hasText(label(R.string.school_exceptions),substring=false)).performScrollTo().assertIsDisplayed()
+                val saveLabel=label(R.string.school_save)
+                val anySave=clickable(saveLabel) and buttonRole
+                val dayButtonId=compose.onAllNodes(anySave).fetchSemanticsNodes()
+                    .filter{it.positionInRoot.y>reason.fetchSemanticsNode().positionInRoot.y}.single().id
+                val daySave=anySave and SemanticsMatcher("authorized final DayForm action"){it.id==dayButtonId}
+                exact(daySave).performScrollTo().assertIsDisplayed().assertIsNotEnabled()
+                // Draft state only; deliberately no button click, no mutation.
+                date.performScrollTo().performTextReplacement(year.getString("startsOn"))
+                reason.performScrollTo().performTextReplacement("QA day action observation")
+                val save=exact(daySave).performScrollTo().assertIsDisplayed().assertIsEnabled().assertTextContains(saveLabel,substring=false)
+                val target=save.fetchSemanticsNode()
+                // In the unmerged tree the Button owns Role/OnClick and
+                // the child alone owns the text/layout result; use the known ID.
+                val sameButton=SemanticsMatcher("same actual DayForm button"){it.id==dayButtonId}
+                val saveText=exact(hasText(saveLabel,substring=false) and hasAnyAncestor(sameButton) and
+                    SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult),unmerged=true)
+                    .assertIsDisplayed().assertHasNoClickAction()
+                val layout=mutableListOf<TextLayoutResult>()
+                saveText.performSemanticsAction(SemanticsActions.GetTextLayoutResult){assertTrue(it(layout))}
+                val painted=layout.single()
+                val input=painted.layoutInput
+                val hit=target.touchBoundsInRoot
+                val text=saveText.fetchSemanticsNode().boundsInRoot
+                val density=input.density.density
+                assertEquals(saveLabel,input.text.text)
+                assertEquals(14.sp,input.style.fontSize);assertEquals(20.sp,input.style.lineHeight)
+                assertEquals(scale,input.density.fontScale,.001f)
+                assertEquals(if(lang=="ar")LayoutDirection.Rtl else LayoutDirection.Ltr,input.layoutDirection)
+                assertTrue(hit.width/density>=48f&&hit.height/density>=48f)
+                assertTrue(hit.left<=text.left&&hit.top<=text.top&&hit.right>=text.right&&hit.bottom>=text.bottom)
+                assertTrue(!painted.hasVisualOverflow&&(0 until painted.lineCount).none{painted.isLineEllipsized(it)})
+                assertEquals(saveLabel.length,painted.getLineEnd(painted.lineCount-1,visibleEnd=true))
+                val checkbox=SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Checkbox) and hasClickAction()
+                val neighbor=compose.onAllNodes(checkbox).fetchSemanticsNodes().filter{it.boundsInRoot.height>0f&&
+                    it.positionInRoot.y>reason.fetchSemanticsNode().positionInRoot.y&&it.positionInRoot.y<target.positionInRoot.y}.single()
+                val adjacentGap=(hit.top-neighbor.touchBoundsInRoot.bottom)/density
+                assertTrue("Real nearby DayForm control may not collide with Save: $adjacentGap",adjacentGap>=8f)
+                assertTrue(abs(target.boundsInRoot.height-hit.height)<=density)
+                capture(lang)
+                trace.put(JSONObject().put("locale",lang).put("fontSp",input.style.fontSize.value.toDouble())
+                    .put("lineSp",input.style.lineHeight.value.toDouble()).put("widthDp",(hit.width/density).toDouble())
+                    .put("heightDp",(hit.height/density).toDouble()).put("nearbyGapDp",adjacentGap.toDouble())
+                    .put("lines",painted.lineCount).put("clipped",false).put("accessibleButtonNameExact",true))
+                assertEquals(before,authority(daysPath).toString())
+                assertEquals(revision,activeYear().getInt("revision"))
+                compose.runOnIdle{assertEquals(actor,model.session?.actor);assertEquals(WorkspacePage.Calendar,nav.page)}
+                click(clickable(label(R.string.back)))
+                compose.waitUntil(20_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.More}
+            }
+            val witness=JSONObject().put("caseId","UI-T02-11").put("fixture","isolated-authorized-admin-calendar")
+                .put("owner","AK-071 DayForm Submit").put("widthDp",config.screenWidthDp).put("fontScale",scale.toDouble())
+                .put("samples",trace).put("yearAndExceptionAuthorityUnchanged",true).put("nativeRemovalApplicable",false)
+            context.filesDir.resolve("native-qa-calendar-day-action-label.json").writeText(witness.toString())
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(45_000){!model.pending}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+}

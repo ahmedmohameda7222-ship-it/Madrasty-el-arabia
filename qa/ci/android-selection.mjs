@@ -303,6 +303,9 @@ export function androidMatrix(kind){
     {width:320,journey:optionalNativeJourneys.nativeAttendanceSaveRetry},
     {width:320,journey:optionalNativeJourneys.familyWizardBackEdit},
   ]};
+  if(kind==='native-calendar-day-label-font')return {include:[320,390].flatMap(width=>[100,200].map(scale=>({
+    width,journey:optionalNativeJourneys.calendarDayActionLabel,variant:'calendar-day-font-'+scale,
+  })))};
   if(kind==='native-header-and-receipt-correction')return {include:[
     ...[320,390].flatMap(width=>[optionalNativeJourneys.headerNoticeExact,optionalNativeJourneys.receiptUnapply].map(journey=>({width,journey}))),
     {width:320,journey:optionalNativeJourneys.receiptPartialRefund},

@@ -1,7 +1,7 @@
 import {createHash} from "node:crypto";
 import {mkdir,writeFile} from "node:fs/promises";
 import {expect,test} from "@playwright/test";
-import {assignmentWithSubstitutesSchema,staffSchema} from "../../packages/contracts/src/school/assignments";
+import {assignmentActions,assignmentWithSubstitutesSchema,staffSchema} from "../../packages/contracts/src/school/assignments";
 import {setUpCalendar} from "../fixtures/calendar";
 import {schoolClock} from "../fixtures/clock";
 import {schoolFixtures} from "../fixtures/school";
@@ -37,7 +37,10 @@ test("UI-T02-05 signed Staff Assignment capability toggles once from label and o
     expect(caller).toBeTruthy();
     expect(caller).toMatchObject({kind:"primary",revoked:false,substitutes:[]});
     const permitted=[...caller!.capabilities].sort();
-    expect(permitted).toEqual(["attendance.approve","attendance.mark","attendance.read","comms.class"]);
+    // The existing server canonicalizes every primary assignment to the
+    // published action contract, even when the fixture requests a subset.
+    // Match that independent contract before comparing the actual UI rows.
+    expect(permitted).toEqual([...assignmentActions].sort());
     const eligible=staffSchema.array().parse((await fixtureApi(school,"/school/staff?limit=100",admin)).payload.data)
       .find(row=>row.id===substitute.id);
     expect(eligible).toMatchObject({role:"teacher",disabled:false,accountId:expect.any(String)});

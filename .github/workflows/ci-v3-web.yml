@@ -166,6 +166,7 @@ jobs:
           if [[ -z "$MODE" ]]; then
             case "$PUSH_MARKER" in
               V3_WEB_MATRIX_ROUTING_RECOVERY) MODE=mapped-web-routing-recovery ;;
+              V3_CASE_CALENDAR_FONT_AND_STAFF_AUTHORITY) MODE=staff-authority-retest ;;
               V3_CASE_ADVANCED_CHOICE_HOME_AND_WI_RETEST) MODE=advanced-choice-home-retest ;;
               V3_CASE_HEADER_STAFF_AND_FINANCE_CORRECTION) MODE=header-staff-and-finance-correction ;;
               V3_CASE_HOME_WITHDRAW_BANK_AND_WI_BUTTON) MODE=home-kpi-and-withdraw ;;
@@ -458,6 +459,7 @@ jobs:
             finance-chart-only) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^finance-overview-chart-(android|ios|web)$"))]} | select(.include|length==3)') ;;
             calendar-and-inbox-closures) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(calendar-modal-focus-loop|inbox-archive)-(android|ios|web)$"))]} | select(([.include[].lane]|sort)==["calendar-modal-focus-loop-android","calendar-modal-focus-loop-ios","calendar-modal-focus-loop-web","inbox-archive-android","inbox-archive-ios","inbox-archive-web"])') ;;
             calendar-news-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|test("^(calendar-modal-focus-loop|news-publish-held-retry)-(android|ios|web)$")) or .lane=="inbox-archive-android" or .lane=="inbox-archive-ios")]} | select(.include|length==8)') ;;
+            staff-authority-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^staff-assignment-choice-target-(ios|android|web)$"))]} | select(.include|length==3)') ;;
             advanced-choice-home-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(advanced-payment-choice-target|admin-home-kpi-numeric)-(ios|android|web)$"))]} | select(.include|length==6)') ;;
             header-staff-and-finance-correction) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^((header-notice-count-exact|staff-assignment-choice-target|record-payment-numeric)-(ios|android|web)|receipt-reversal-unapply-web)$"))]} | select(.include|length==10)') ;;
             home-kpi-and-withdraw) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(admin-home-kpi-numeric|news-withdraw-browser-confirm)-(ios|android|web)$"))]} | select(.include|length==6)') ;;

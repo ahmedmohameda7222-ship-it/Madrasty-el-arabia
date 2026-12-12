@@ -61,9 +61,9 @@ if(nativeG5){
   if(event==="push"){
     const input=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,"utf8"));
     assert.equal(input.after,process.env.GITHUB_SHA);
-    assert.ok(["V3_ANDROID_G5_NUMERIC_AND_NEWS","V3_ANDROID_G5_COLD_GRADE_IME_AND_KNOWN_VOICE","V3_WEB_PROFILE_HOMEWORK_AND_G5_COLD_390","V3_WEB_VOICE_PHASE_IMPORT_AND_G5_LABEL_320","V3_WEB_GRADEBOOK_NUMERIC_PROFILES_AND_NATIVE_G5_RECOVERY","V3_WEB_G5_NATIVE_REAL_IME_SETUP","V3_ANDROID_G5_RAW_FOUR_TRIALS","V3_ANDROID_G5_RAW_FOUR_TRIALS_320","V3_ANDROID_G5_PRESENTED_CAPABILITY_390"].includes(input.head_commit?.message));
-    assert.equal(mode==="raw-four-trial",["V3_ANDROID_G5_RAW_FOUR_TRIALS","V3_ANDROID_G5_RAW_FOUR_TRIALS_320"].includes(input.head_commit?.message));
-    if(input.head_commit?.message==="V3_ANDROID_G5_RAW_FOUR_TRIALS_320")assert.equal(process.env.QA_NATIVE_WIDTH_DP,"320");
+    assert.ok(["V3_ANDROID_G5_NUMERIC_AND_NEWS","V3_ANDROID_G5_COLD_GRADE_IME_AND_KNOWN_VOICE","V3_WEB_PROFILE_HOMEWORK_AND_G5_COLD_390","V3_WEB_VOICE_PHASE_IMPORT_AND_G5_LABEL_320","V3_WEB_GRADEBOOK_NUMERIC_PROFILES_AND_NATIVE_G5_RECOVERY","V3_WEB_G5_NATIVE_REAL_IME_SETUP","V3_ANDROID_G5_RAW_FOUR_TRIALS","V3_ANDROID_G5_RAW_FOUR_TRIALS_320","V3_ANDROID_G5_PRESENTED_CAPABILITY_390","V3_CASE_CALENDAR_FONT_AND_STAFF_AUTHORITY"].includes(input.head_commit?.message));
+    assert.equal(mode==="raw-four-trial",["V3_ANDROID_G5_RAW_FOUR_TRIALS","V3_ANDROID_G5_RAW_FOUR_TRIALS_320","V3_CASE_CALENDAR_FONT_AND_STAFF_AUTHORITY"].includes(input.head_commit?.message));
+    if(["V3_ANDROID_G5_RAW_FOUR_TRIALS_320","V3_CASE_CALENDAR_FONT_AND_STAFF_AUTHORITY"].includes(input.head_commit?.message))assert.equal(process.env.QA_NATIVE_WIDTH_DP,"320");
     assert.equal(mode==="presented-capability",input.head_commit?.message==="V3_ANDROID_G5_PRESENTED_CAPABILITY_390");
     if(mode==="presented-capability")assert.equal(process.env.QA_NATIVE_WIDTH_DP,"390");
   }
@@ -584,8 +584,11 @@ const observeExpiryStatus=voiceExpiry?nativeExpiryDiagnostic(label=>{
 }):undefined;
 const classDisclosure=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.classDisclosureTarget;
 const calendarInline=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.calendarInlineFocus;
-let calendarWatch=false,calendarWrites=0,calendarInlineWitness;
-const observeCalendarInline=calendarInline?({method,url})=>{
+const calendarDayAction=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.calendarDayActionLabel;
+const calendarDayFont=process.env.QA_NATIVE_CALENDAR_FONT_SCALE??"";
+assert.ok(calendarDayAction?["1.0","2.0"].includes(calendarDayFont):calendarDayFont==="","Calendar day label font is scoped to its exact signed method");
+let calendarWatch=false,calendarWrites=0,calendarInlineWitness,calendarDayWitness;
+const observeCalendarInline=(calendarInline||calendarDayAction)?({method,url})=>{
   if(calendarWatch&&!["GET","HEAD","OPTIONS"].includes(method)&&url.startsWith("/api/v1/school/")){
     calendarWrites++;
     throw Error("Isolated Calendar focus must not issue school writes");
@@ -909,7 +912,7 @@ const browserVoiceGate=browserDiscard?createPendingExitGate("voice",async()=>{
   throw Error("Browser did not acknowledge the isolated voice discard");
 },{discard:true}):undefined;
 const instrument=(selector)=>new Promise((resolve,reject)=>{
-  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),...(financeSummaryGate?["-e","financeSummaryRecoveryGate",financeSummaryMode]:[]),...(numericGate?["-e","financeNumericGate","numeric-cold"]:[]),...(attendanceNumericGate?["-e","attendanceNumericGate","attendance-numeric-read"]:[]),...(attendanceSaveGate?["-e","attendanceSaveRetryGate","attendance-save-retry"]:[]),...(receiptRefundGate?["-e","receiptRefundGate",receiptUnapply?"receipt-unapply":"receipt-partial-refund"]:[]),...(gradeSaveGate?["-e","gradeSaveRetryGate",gradeBulkRetry?"grade-bulk-retry":"grade-save-retry"]:[]),...(newsGate?["-e","newsRetryGate",newsMode]:[]),...(homeworkGate?["-e","homeworkCreateRetryGate","homework-create-retry"]:[]),...(contactTextGate?["-e","contactTextRetryGate","contact-text-retry"]:[]),...(paymentRetryGate?["-e","paymentRetryGate","payment-retry"]:[]),...(publicationRetryGate?["-e","publicationRetryGate","publication-retry"]:[]),...(scopeVariant?["-e","scopeVariant",scopeVariant]:[]),...(inboxVariant?["-e","inboxVariant",inboxVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
+  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(calendarDayAction?["-e","calendarFontScale",calendarDayFont]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),...(financeSummaryGate?["-e","financeSummaryRecoveryGate",financeSummaryMode]:[]),...(numericGate?["-e","financeNumericGate","numeric-cold"]:[]),...(attendanceNumericGate?["-e","attendanceNumericGate","attendance-numeric-read"]:[]),...(attendanceSaveGate?["-e","attendanceSaveRetryGate","attendance-save-retry"]:[]),...(receiptRefundGate?["-e","receiptRefundGate",receiptUnapply?"receipt-unapply":"receipt-partial-refund"]:[]),...(gradeSaveGate?["-e","gradeSaveRetryGate",gradeBulkRetry?"grade-bulk-retry":"grade-save-retry"]:[]),...(newsGate?["-e","newsRetryGate",newsMode]:[]),...(homeworkGate?["-e","homeworkCreateRetryGate","homework-create-retry"]:[]),...(contactTextGate?["-e","contactTextRetryGate","contact-text-retry"]:[]),...(paymentRetryGate?["-e","paymentRetryGate","payment-retry"]:[]),...(publicationRetryGate?["-e","publicationRetryGate","publication-retry"]:[]),...(scopeVariant?["-e","scopeVariant",scopeVariant]:[]),...(inboxVariant?["-e","inboxVariant",inboxVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
   let output="",overflow=false;
   child.stdout.setEncoding("utf8");
   child.stdout.on("data",chunk=>{
@@ -1335,7 +1338,7 @@ try{
       assert.match(invoiceHistoryBinding.period??"",/^\d{4}-\d{2}$/);
     }
     disclosureWatch=homeworkDisclosure||invoiceHistoryDisclosure;
-    calendarWatch=calendarInline;
+    calendarWatch=calendarInline||calendarDayAction;
     const raw=await instrument(selector);
     if(paymentRetryGate)console.log("Native payment retry delivery stages: "+JSON.stringify(paymentRetryGate.diagnostic()));
     // Report only source locations from failed instrumentation, not exception
@@ -1362,6 +1365,23 @@ try{
         assert.deepEqual(customInvoiceBatchStatuses,[201]);
         await qaShell("test -f files/native-qa-invoice-revised-confirmation-verified");
         console.log("Verified two real previews, no batch before explicit confirmation, and exactly one Native revised invoice batch with signed 4623 EUR-minor readback.");
+      }
+      if(calendarDayAction){
+        const raw=command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat","files/native-qa-calendar-day-action-label.json"]);
+        assert.ok(raw.length>0&&raw.length<=4096);
+        const witness=JSON.parse(raw);
+        assert.equal(witness.caseId,"UI-T02-11");
+        assert.equal(witness.fixture,"isolated-authorized-admin-calendar");
+        assert.equal(witness.owner,"AK-071 DayForm Submit");
+        assert.equal(witness.widthDp,width);
+        assert.equal(witness.fontScale,Number(calendarDayFont));
+        assert.equal(witness.nativeRemovalApplicable,false);
+        assert.equal(witness.yearAndExceptionAuthorityUnchanged,true);
+        assert.deepEqual(witness.samples.map(row=>row.locale),["de","ar"]);
+        assert.ok(witness.samples.every(row=>row.fontSp===14&&row.lineSp===20&&row.clipped===false&&row.widthDp>=48&&row.heightDp>=48&&
+          row.nearbyGapDp>=8&&row.accessibleButtonNameExact===true));
+        assert.equal(calendarWrites,0,"Exact Calendar action label must not issue a school write");
+        calendarDayWitness={...witness,candidate:process.env.GITHUB_SHA,writeCount:calendarWrites};
       }
       if(calendarInline){
         const corpus=command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat","files/native-qa-calendar-inline-focus-witness"]);
@@ -1831,9 +1851,17 @@ try{
         }
         assert.equal(digests.size,3,"Native pending, rejected and reacted rasters must all be distinct");
       }
+      if(calendarDayAction&&!instrumentationFailure){
+        assert.ok(calendarDayWitness);
+        writeFileSync(join("qa-artifacts/native-account","calendar-day-action-label.json"),JSON.stringify(calendarDayWitness));
+      }
       if(calendarInline){
         assert.ok(calendarInlineWitness);
         writeFileSync(join("qa-artifacts/native-account","calendar-inline-focus-witness.json"),JSON.stringify(calendarInlineWitness));
+      }
+      if(calendarDayAction&&!instrumentationFailure)for(const lang of ["de","ar"]){
+        const png=readFileSync(join("qa-artifacts/native-account","admin-"+lang+"-calendar-day-save-label.png"));
+        assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688);
       }
       if(selected.includes(optionalNativeJourneys.calendarInlineFocus))for(const lang of ["de","ar"]){
         const png=readFileSync(join("qa-artifacts/native-account","admin-"+lang+"-calendar-weekdays-inline-focused.png"));

@@ -46,6 +46,7 @@ export const optionalNativeJourneys=Object.freeze({
   inboxSearchClear:"uiT0604NativeInboxVisibleClearRestoresAuthorizedQueryAndFocus",
   inboxRootReselect:"uiT0403_nativeCleanInboxReselectionScrollsItsOwnLiveList",
   profileDiscardPriority:"uiT0707_nativeProfileDiscardHasSafePriority",
+  calendarDayActionLabel:"uiT0211_nativeCalendarDaySaveRetainsActualLabelAndTarget",
   calendarInlineFocus:"uiT0701_nativeCalendarWeekdaysUseInlineFocusAndReturnToAuthorizedCaller",
   conversationVerticalHold:"nativeConversationVerticalHoldNeverOpensActions",
   conversationMenuEdge:"uiT0705NativeConversationMenuAnchorsAndStagesExactReply",
@@ -101,6 +102,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.classDisclosureTarget]: 2,
   [optionalNativeJourneys.homeworkDisclosure]: 4,
   [optionalNativeJourneys.invoiceHistoryDisclosure]: 2,
+  [optionalNativeJourneys.calendarDayActionLabel]:2,
   [optionalNativeJourneys.calendarInlineFocus]: 2,
   [optionalNativeJourneys.contactTextRetry]: 3,
   [optionalNativeJourneys.conversationVerticalHold]: 2,
@@ -161,6 +163,7 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.headerNoticeExact)return "de.madrasty.app.qa.NativeHeaderNoticeCountTest";
   if(name===optionalNativeJourneys.inboxSearchClear)return "de.madrasty.app.qa.NativeInboxSearchClearTest";
   if(name===optionalNativeJourneys.inboxRootReselect)return "de.madrasty.app.qa.NativeInboxReselectionTest";
+  if(name===optionalNativeJourneys.calendarDayActionLabel)return "de.madrasty.app.qa.NativeCalendarDayActionLabelTest";
   if(name===optionalNativeJourneys.calendarInlineFocus)return "de.madrasty.app.qa.NativeCalendarInlineFocusTest";
   if(name===optionalNativeJourneys.homeworkCreateRetry)return "de.madrasty.app.qa.NativeHomeworkCreateRetryTest";
   if([optionalNativeJourneys.nativeClassNewsRetry,optionalNativeJourneys.nativeSchoolwideNewsRetry].includes(name))return "de.madrasty.app.qa.NativeNewsPublicationRetryTest";
