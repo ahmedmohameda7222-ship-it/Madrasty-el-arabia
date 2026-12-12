@@ -71,7 +71,13 @@ for(const scenario of [
       ]);
       expect(login.status(),"actual password sign-in").toBe(200);
       expect(preferences.status(),"authorized sign-in locale preference").toBe(200);
-      const preferred=(await preferences.json()).data.uiLocale;
+      // Chromium can discard the navigation-triggering response body after
+      // window.location.replace. Read the stored locale on the new document
+      // using the same actual signed-in cookie context instead.
+      await expect(page).toHaveURL(url=>/^\/(ar|de)\/school\/home$/.test(url.pathname),{timeout:30_000});
+      const saved=await page.request.get(localOrigin+"/api/v1/account/preferences?locale="+scenario.locale,{maxRedirects:0});
+      expect(saved.status(),"persisted authorized locale preference").toBe(200);
+      const preferred=(await saved.json()).data.uiLocale;
       expect(["ar","de"]).toContain(preferred);
       await expect(page).toHaveURL(url=>url.pathname===`/${preferred}/school/home`,{timeout:30_000});
       await expect(page.locator(".school-shell")).toHaveAttribute("data-persona",scenario.principal==="admin"?"admin":"guardian");

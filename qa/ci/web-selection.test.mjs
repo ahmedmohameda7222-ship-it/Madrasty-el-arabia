@@ -93,3 +93,13 @@ test('all established iPhone WebKit finance cases use their original device, act
     assert.equal(lane.specs[0].file,'ui-work-queues-ready.spec.ts');
   }
 });
+
+test('private recovery checks accepted sign-in and preferences, then verifies persisted locale after document navigation',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const spec=readFileSync('qa/web/ui-native-v3-recovery.spec.ts','utf8');
+  assert.match(spec,/expect\(login\.status\(\).*toBe\(200\)/);
+  assert.match(spec,/expect\(preferences\.status\(\).*toBe\(200\)/);
+  assert.doesNotMatch(spec,/await preferences\.json\(\)/);
+  assert.match(spec,/await page\.request\.get\(/);
+  assert.match(spec,/toHaveURL\(url=>url\.pathname===`\/\$\{preferred\}\/school\/home`/);
+});
