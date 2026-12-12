@@ -572,3 +572,19 @@ test('the actual dirty Calendar modal is not a replay of the held-write suite',a
     assert.equal(target.specs[0].requiredPngs.length,1);
   }
 });
+
+
+test('Guardian excuse retains its own existing device-draft contract and narrow first Web adapter',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs;
+  const selection=jobs.matrix.steps.find(step=>step.id==='select').run;
+  assert.match(selection,/excuse-dirty-return\).*excuse-dirty-return-web.*length==1/);
+  for(const [adapter,engine] of [['ios','webkit'],['android','chromium'],['web','chromium']]){
+    const target=getWebLane('excuse-dirty-return-'+adapter);
+    assert.equal(target.engine,engine);
+    assert.equal(target.specs.length,1);
+    assert.equal(target.specs[0].file,'ui-excuse-dirty-return.spec.ts');
+    assert.equal(target.specs[0].env.QA_V3_EXCUSE_DIRTY_ADAPTER,adapter);
+  }
+});

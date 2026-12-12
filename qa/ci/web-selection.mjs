@@ -90,6 +90,12 @@ const lanes=Object.freeze({
       requiredPngs:[`qa-artifacts/ui-after/calendar-dirty-modal-${adapter}-kept.png`],
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'excuse-dirty-return-'+adapter,lane(engine,[{
+      ...run('ui-excuse-dirty-return.spec.ts',undefined,{QA_V3_EXCUSE_DIRTY_ADAPTER:adapter},'off'),
+      requiredPngs:[`qa-artifacts/ui-after/excuse-draft-return-${adapter}.png`],
+    }],{trace:'off'}),
+  ])),
   'calendar-busy-desktop':lane('chromium',[{
     ...run('ui-calendar-preview.spec.ts','UI-T04-05 pending regular calendar update cannot dismiss its real modal',{},'off'),
     requiredPngs:['qa-artifacts/ui-after/calendar-weekdays-held-desktop.png'],
