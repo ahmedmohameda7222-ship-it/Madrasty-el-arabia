@@ -36,6 +36,8 @@ const lanes=Object.freeze({
   ...financeIos,
   'compat-firefox':compat('firefox'),
   'compat-webkit':compat('webkit'),
+  'contact-refresh-chromium':lane('chromium',[run('ui-contact-refresh.spec.ts',undefined,{},undefined,7)]),
+  'contact-refresh-webkit':lane('webkit',[run('ui-contact-refresh.spec.ts',undefined,{},undefined,7)]),
   'core-chromium':lane('chromium',[...publicRules,
     run('ui-native-v2-public.spec.ts','D17 real offline connection',{},undefined,2),
     run('ui-finance-populated.spec.ts','UI-T04-05 pending payment rejects same-document Back'),

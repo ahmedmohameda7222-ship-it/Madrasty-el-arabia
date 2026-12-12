@@ -21,6 +21,7 @@ on:
       - 'qa/web/ui-teacher-academic-polish.spec.ts'
       - 'qa/web/ui-finance-mobile-ux.spec.ts'
       - 'qa/web/ui-guided-workflows.spec.ts'
+      - 'qa/web/ui-contact-refresh.spec.ts'
 permissions:
   contents: read
 concurrency:
@@ -42,12 +43,13 @@ jobs:
           node-version: '24'
       - id: select
         env:
-          MODE: ${{ inputs.mode || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_SCOPE_PILOT') && 'scope' || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_FINANCE_EMPTY_PILOT') && 'finance-empty') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_TEACHER_PROFILES_PILOT') && 'teacher-profiles') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_GUIDED_SCOPE_PILOT') && 'guided-scope') || 'shadow') }}
+          MODE: ${{ inputs.mode || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_SCOPE_PILOT') && 'scope' || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_FINANCE_EMPTY_PILOT') && 'finance-empty') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_TEACHER_PROFILES_PILOT') && 'teacher-profiles') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_GUIDED_SCOPE_PILOT') && 'guided-scope') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CONTACT_REFRESH_PILOT') && 'contact-refresh') || 'shadow') }}
         shell: bash
         run: |
           set -euo pipefail
           case "$MODE" in
             full) lanes=$(node qa/ci/web-selection.mjs matrix) ;;
+            contact-refresh) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="contact-refresh-chromium" or .lane=="contact-refresh-webkit")]} | select(.include|length==2)') ;;
             guided-scope) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="guided-scope-chromium" or .lane=="guided-scope-webkit")]} | select(.include|length==2)') ;;
             teacher-profiles) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="teacher-scope-chromium")]} | select(.include|length==1)') ;;
             finance-empty) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="ios-finance-guardian-de-de-320")]} | select(.include|length==1)') ;;

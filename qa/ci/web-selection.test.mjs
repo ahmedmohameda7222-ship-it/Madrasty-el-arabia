@@ -166,3 +166,15 @@ test('Web CI keeps both trusted authenticated voice engines with the original is
   assert.match(runner,/QA_V3_CI_VOICE_EVIDENCE.*===\s*"1"/);
   assert.match(runner,/checkWebResult\(voice,1\)/);
 });
+
+test('both prior contact refresh engines use the existing exact browser suite',async()=>{
+  for(const engine of ['chromium','webkit']){
+    const lane=getWebLane('contact-refresh-'+engine);
+    assert.equal(lane.engine,engine);
+    assert.equal(lane.specs.length,1);
+    assert.equal(lane.specs[0].file,'ui-contact-refresh.spec.ts');
+    assert.equal(lane.specs[0].expected,7);
+  }
+  const {readFileSync}=await import('node:fs');
+  assert.match(readFileSync('qa/ci/run-domain.sh','utf8'),/unconfigured school/);
+});

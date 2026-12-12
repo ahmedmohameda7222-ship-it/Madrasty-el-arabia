@@ -75,6 +75,12 @@
   "compat-webkit": [
     "404855e6664853d876878f22a3e835695e397f6e81eb5116687534fbd4d45338"
   ],
+  "contact-refresh-chromium": [
+    "69a7ba3c7bf2883672ae8790ab6738cdb68375f0a00632ebd544d5b14ded6871"
+  ],
+  "contact-refresh-webkit": [
+    "dc4bdabf736702c8ff8fd19fa4883a82ee91213e1f1d167b40a3e20b201be0cd"
+  ],
   "core-chromium": [
     "756faa748ae69e73b54da13806e9e89dde1f8866e70a9f85636cdafb9ef844a0",
     "7e4c1febd037905c7507c2bbe1e47ce6e1dabcea75fed541e09029874b4c0580",
