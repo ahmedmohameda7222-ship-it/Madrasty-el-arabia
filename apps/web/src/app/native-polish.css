@@ -665,7 +665,7 @@
 .comms-recording-panel{padding:0;background:transparent;border-radius:0;gap:9px}
 .comms-recording-progress,.chat-voice-control{display:flex;align-items:center;gap:10px;padding:4px 13px;min-block-size:48px;border-radius:26px;background:var(--card);min-inline-size:0}
 .comms-recording-dot{inline-size:9px;block-size:9px;border-radius:50%;background:var(--error);flex:none}
-.comms-recording-actions{display:grid;grid-template-columns:repeat(3,1fr);justify-items:center;gap:8px}
+.comms-recording-actions{display:grid;grid-template-columns:repeat(4,minmax(44px,1fr));justify-items:center;gap:8px}
 .comms-recording-actions>.comms-send-button{grid-column:auto;grid-row:auto}
 .comms-recording-discard{color:var(--error)}
 .chat-voice-control .comms-icon-button{flex:none}

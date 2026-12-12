@@ -34,16 +34,21 @@ import androidx.compose.material3.Icon
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +62,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -243,7 +251,7 @@ internal fun MediaComposer(
         val snapshot=pausedPreview
         if(paused&&snapshot!=null)VoicePreview(snapshot)
         else Text(stringResource(R.string.chat_media_recording)+" · "+isolate("%d:%02d".format(elapsed/60,elapsed%60)))
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.End),verticalAlignment=Alignment.CenterVertically){
             IconButton(onClick={resources.recording?.cancel()},modifier=Modifier.size(48.dp)){
                 Icon(painterResource(R.drawable.ic_comms_delete),contentDescription=stringResource(R.string.chat_media_cancel_recording),tint=MaterialTheme.colorScheme.error)
             }
@@ -251,6 +259,8 @@ internal fun MediaComposer(
                 Icon(painterResource(if(paused)R.drawable.ic_comms_mic else R.drawable.ic_comms_pause),
                     contentDescription=if(paused)if(context.resources.configuration.locales[0].language=="de")"Fortsetzen" else "استئناف" else if(context.resources.configuration.locales[0].language=="de")"Pause" else "إيقاف مؤقت")
             }
+            TextButton(enabled=!stopping.get(),onClick={sendAfterRecording.set(false);stopping.set(true);pausedPreview=null},
+                modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.chat_media_stop),maxLines=2)}
             IconButton(onClick={sendAfterRecording.set(true);stopping.set(true);pausedPreview=null},modifier=Modifier.size(48.dp)){
                 Icon(painterResource(R.drawable.ic_comms_send),contentDescription=stringResource(R.string.chat_send))
             }
@@ -284,33 +294,49 @@ private fun cameraUri(context:Context,file:File):Uri=
 
 @Composable
 internal fun PrivateChatMedia(model:IdentityViewModel,path:String,kind:ChatMediaKind){
-    val scope=rememberCoroutineScope()
-    var opened by remember(path){mutableStateOf<ByteArray?>(null)}
-    var busy by remember(path){mutableStateOf(false)}
-    var failure by remember(path){mutableStateOf<Int?>(null)}
-    val file=opened
-    if(file==null){
-        TextButton(enabled=!busy,onClick={
+    val actor=model.session?.actor?:return
+    key(actor,path){
+        val scope=rememberCoroutineScope()
+        var opened by remember{mutableStateOf<ByteArray?>(null)}
+        var busy by remember{mutableStateOf(false)}
+        var failure by remember{mutableStateOf<Int?>(null)}
+        val openLabel=stringResource(if(kind==ChatMediaKind.Photo)R.string.chat_media_open_photo else R.string.chat_media_open_voice)
+        TextButton(enabled=!busy&&opened==null,onClick={
             busy=true;failure=null
             scope.launch{
-                try{opened=model.schoolPrivateMedia(path,kind.mime,kind.limit)}
-                catch(cancelled:CancellationException){throw cancelled}
+                try{
+                    val bytes=model.schoolPrivateMedia(path,kind.mime,kind.limit)
+                    if(model.session?.actor==actor)opened=bytes
+                }catch(cancelled:CancellationException){throw cancelled}
                 catch(problem:HttpFailure){
                     failure=if(problem.status in listOf(401,403,404))R.string.chat_media_expired else R.string.chat_media_read_error
                 }catch(_:Exception){failure=R.string.chat_media_read_error}
                 finally{busy=false}
             }
-        }){Text(stringResource(if(kind==ChatMediaKind.Photo)R.string.chat_media_open_photo else R.string.chat_media_open_voice))}
+        },modifier=Modifier.heightIn(min=48.dp)){Text(openLabel)}
         if(busy)Text(stringResource(R.string.chat_media_preparing))
-    }else{
-        ChatMediaPreview(kind,file)
-        TextButton(onClick={opened=null;failure=null}){Text(stringResource(R.string.chat_media_close))}
+        opened?.let{file->
+            val closeViewer={opened=null;failure=null}
+            Dialog(onDismissRequest=closeViewer,properties=DialogProperties(usePlatformDefaultWidth=false,securePolicy=SecureFlagPolicy.SecureOn)){
+                Surface(Modifier.fillMaxSize()){
+                    Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+                            Text(openLabel,Modifier.weight(1f).semantics{heading()},style=MaterialTheme.typography.titleLarge)
+                            TextButton(onClick=closeViewer,modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.chat_media_close))}
+                        }
+                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())){
+                            ChatMediaPreview(kind,file,fullScreen=true)
+                        }
+                    }
+                }
+            }
+        }
+        failure?.let{Text(stringResource(it))}
     }
-    failure?.let{Text(stringResource(it))}
 }
 
 @Composable
-private fun ChatMediaPreview(kind:ChatMediaKind,bytes:ByteArray){
+private fun ChatMediaPreview(kind:ChatMediaKind,bytes:ByteArray,fullScreen:Boolean=false){
     if(kind==ChatMediaKind.Photo){
         var loaded by remember(bytes){mutableStateOf<Bitmap?>(null)}
         var failed by remember(bytes){mutableStateOf(false)}
@@ -321,7 +347,7 @@ private fun ChatMediaPreview(kind:ChatMediaKind,bytes:ByteArray){
         if(failed)Text(stringResource(R.string.chat_media_read_error))
         loaded?.let{bitmap->
             Image(bitmap.asImageBitmap(),contentDescription=stringResource(R.string.chat_photo),
-                modifier=Modifier.fillMaxWidth().heightIn(max=280.dp),contentScale=ContentScale.Fit)
+                modifier=Modifier.fillMaxWidth().heightIn(max=if(fullScreen)560.dp else 280.dp),contentScale=ContentScale.Fit)
         }
     }else VoicePreview(bytes)
 }

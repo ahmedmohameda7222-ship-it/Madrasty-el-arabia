@@ -201,8 +201,10 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
     var mediaOpen by remember(id){mutableStateOf(false)}
     if (mediaOpen) {
         val mediaMode = remember(id) { ScreenMode(ScreenKind.Media) }
-        CompositionLocalProvider(LocalScreenMode provides mediaMode) {
-            SharedChatMediaDialog(model, id, { mediaOpen = false }, { mediaOpen = false; deny() })
+        key(model.session?.actor,id){
+            CompositionLocalProvider(LocalScreenMode provides mediaMode) {
+                SharedChatMediaDialog(model, id, { mediaOpen = false }, { mediaOpen = false; deny() })
+            }
         }
     }
     Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -328,7 +330,7 @@ internal fun RowScope.ChatInputField(value:String,enabled:Boolean,tonal:Boolean 
         unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
     ) else OutlinedTextFieldDefaults.colors()
     OutlinedTextField(value=value,onValueChange={change(it.take(4000))},enabled=enabled,
-        modifier=Modifier.weight(1f).testTag("chat-input"),shape=RoundedCornerShape(28.dp),minLines=1,maxLines=4,
+        modifier=Modifier.weight(1f).heightIn(min=48.dp,max=140.dp).testTag("chat-input"),shape=RoundedCornerShape(28.dp),minLines=1,maxLines=4,
         colors=fieldColors,
         placeholder={Text(stringResource(R.string.comms_first_message),maxLines=1)})
 }
@@ -707,6 +709,7 @@ private fun mergeChat(existing:List<JSONObject>,fresh:List<JSONObject>)=
 
 @Composable
 private fun SharedChatMediaDialog(model:IdentityViewModel,thread:String,close:()->Unit,denied:()->Unit){
+    val actor=model.session?.actor?:return
     var rows by remember(thread){mutableStateOf<List<JSONObject>?>(null)}
     var cursor by remember(thread){mutableStateOf<String?>(null)}
     var failed by remember(thread){mutableStateOf(false)}
@@ -715,7 +718,7 @@ private fun SharedChatMediaDialog(model:IdentityViewModel,thread:String,close:()
         failed=false
         try{
             val page=model.chatPage("/threads/$thread/messages?mediaOnly=true&limit=20")
-            rows=page.data;cursor=page.nextCursor
+            if(model.session?.actor==actor){rows=page.data;cursor=page.nextCursor}
         }catch(error:CancellationException){throw error}
         catch(error:HttpFailure){rows=null;if(error.denied)denied()else failed=true}
         catch(_:Exception){rows=null;failed=true}
@@ -749,7 +752,7 @@ private fun SharedChatMediaDialog(model:IdentityViewModel,thread:String,close:()
                     if(before!=null)Submit(true,R.string.chat_older,success=null){
                         try{
                             val page=model.chatPage("/threads/$thread/messages?mediaOnly=true&limit=20&before=$before")
-                            rows=(rows.orEmpty()+page.data).distinctBy{it.getString("id")};cursor=page.nextCursor
+                            if(model.session?.actor==actor){rows=(rows.orEmpty()+page.data).distinctBy{it.getString("id")};cursor=page.nextCursor}
                         }catch(error:HttpFailure){if(error.denied)denied();throw error}
                     }
                 }

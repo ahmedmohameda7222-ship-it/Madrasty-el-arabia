@@ -206,7 +206,7 @@ export function Conversation({locale,thread,changed,toolbar,context}:{locale:Loc
     </div>}
     </div>
     {away&&!term&&<button type="button" className="comms-tail-action" onClick={jumpToLatest}>{locale==="ar"?"أحدث الرسائل ↓":"Neueste Nachrichten ↓"}</button>}
-    {thread.canReply?<form className="comms-composer auth-form" onSubmit={compose}>
+    {thread.canReply?<form className="comms-composer auth-form" data-action-motion={process.env.NEXT_PUBLIC_MADRASTY_G3_MOTION==="verified"} onSubmit={compose}>
       {quote&&<div className="notice comms-reply-draft">
         <span>{text.reply} · <bdi>{quote.authorName??text.school}</bdi></span>
         {quote.body&&<p dir="auto">{quote.body.slice(0,140)}</p>}
@@ -219,7 +219,7 @@ export function Conversation({locale,thread,changed,toolbar,context}:{locale:Loc
           inputField={<label className="comms-input-field"><textarea ref={inputRef} aria-label={text.body} placeholder={locale==="ar"?"اكتب رسالة…":"Nachricht schreiben…"} dir="auto" value={body} maxLength={4000} rows={1} disabled={attempt?.pending}
             onChange={(event)=>{editDraft(event.target.value);setAttempt(undefined);}}/></label>}
           primaryAction={<button className="comms-icon-button comms-send-button" type="submit" aria-label={attempt?.failed?text.retry:text.send} disabled={(!body.trim()&&!attachment)||preparing||attempt?.pending}>
-            <Icon name={attempt?.failed?"retry":"sendUp"}/>
+            <span className="comms-primary-icon" key={attempt?.failed?"retry":"send"}><Icon name={attempt?.failed?"retry":"sendUp"}/></span>
           </button>}/>
       </div>
     </form>:<p>{text.closed}</p>}

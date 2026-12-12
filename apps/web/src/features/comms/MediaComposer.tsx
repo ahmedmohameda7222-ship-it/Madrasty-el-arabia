@@ -1,6 +1,6 @@
 "use client";
 
-import { NativeOverlaySurface } from "../../ui/NativeOverlays";
+import { NativeOverlay } from "../../ui/NativeOverlays";
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {
   mediaUploadGrant,mediaUploadState,voiceMaxMilliseconds,type Locale,type Persona,
@@ -66,13 +66,14 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
   const pausedUrl=useRef<string>(undefined);
   function clearPausedPreview(){if(pausedUrl.current)URL.revokeObjectURL(pausedUrl.current);pausedUrl.current=undefined;setPausedPreview(undefined);}
   const [expanded,setExpanded]=useState(initialExpanded);
-  const attachmentSheet=useRef<HTMLDialogElement>(null);
+  const attachmentTrigger=useRef<HTMLButtonElement>(null);
   // SSR can paint the composer before its recording handlers and lifecycle are ready.
   const [interactive,setInteractive]=useState(false);
   const current=useRef<Draft>(undefined),capture=useRef<ReturnType<typeof voiceCapture>>(undefined);
   const token=useRef<Token>(undefined),upload=useRef<AbortController>(undefined),generation=useRef(0);
   const finishing=useRef(false),alive=useRef(false),captureStarts=useRef(0),photoInput=useRef<HTMLInputElement>(null),cameraInput=useRef<HTMLInputElement>(null);
   const latestSend=useRef(onSendReady);latestSend.current=onSendReady;
+  const lifecycleCallbacks=useRef({onReady,onBusy});lifecycleCallbacks.current={onReady,onBusy};
   const headers=()=>webHeaders(persona);
   const updateDraft=(value?:Draft)=>{current.current=value;setDraft(value);};
 
@@ -86,10 +87,10 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
       if(pausedUrl.current)URL.revokeObjectURL(pausedUrl.current);pausedUrl.current=undefined;
       current.current=undefined;token.current=undefined;
     };
-    function pageHidden(){release();setDraft(undefined);setPausedPreview(undefined);setWave([]);setWorking(false);setMic("idle");setExpanded(false);onBusy(false);onReady();}
+    function pageHidden(){release();setDraft(undefined);setPausedPreview(undefined);setWave([]);setWorking(false);setMic("idle");setExpanded(false);lifecycleCallbacks.current.onBusy(false);lifecycleCallbacks.current.onReady();}
     window.addEventListener("pagehide",pageHidden);
     return ()=>{alive.current=false;window.removeEventListener("pagehide",pageHidden);release();};
-  },[onBusy,onReady]);
+  },[root,persona]);
 
   useEffect(()=>{
     if(!consumed||current.current?.readyId!==consumed)return;
@@ -101,7 +102,7 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
     const timer=window.setInterval(()=>{setElapsed(capture.current?.elapsedSeconds()??0);setWave(capture.current?.waveform()??[]);},250);
     return ()=>window.clearInterval(timer);
   },[mic]);
-  useEffect(()=>onBusy(working||mic!=="idle"||!!draft&&!draft.readyId),[working,mic,draft,onBusy]);
+  useEffect(()=>lifecycleCallbacks.current.onBusy(working||mic!=="idle"||!!draft&&!draft.readyId),[working,mic,draft]);
   function preview(kind:Draft["kind"],file:Blob){
     token.current=undefined;
     const entry:Draft={kind,file,preview:URL.createObjectURL(file),key:crypto.randomUUID(),sentBytes:false};
@@ -276,25 +277,20 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
   }
 
   const idle=!draft&&mic==="idle"&&!working;
-  useEffect(()=>{
-    const dialog=attachmentSheet.current;
-    if(!dialog)return;
-    if(expanded&&idle&&interactive&&!locked&&!dialog.open)dialog.showModal();
-    else if((!expanded||!idle||locked)&&dialog.open)dialog.close();
-  },[expanded,idle,interactive,locked]);
   return <><div className="comms-media" data-idle={idle} data-expanded={expanded} data-recording={mic!=="idle"}>
     {!draft&&mic==="idle"&&<>
-      <button type="button" className="comms-icon-button comms-attach-button" aria-label={locale==="ar"?"إضافة مرفق":"Anhang hinzufügen"} aria-expanded={expanded} aria-haspopup="dialog"
+      <button ref={attachmentTrigger} type="button" className="comms-icon-button comms-attach-button" aria-label={locale==="ar"?"إضافة مرفق":"Anhang hinzufügen"} aria-expanded={expanded} aria-haspopup="dialog"
         disabled={!interactive||locked||working} onClick={()=>setExpanded(value=>!value)}><Icon name={expanded?"close":"plus"}/></button>
       <input ref={photoInput} type="file" hidden accept="image/*" onChange={(event)=>{void pick(event.currentTarget.files?.[0]);event.currentTarget.value="";}}/>
       <input ref={cameraInput} type="file" hidden accept="image/*" capture="environment" onChange={(event)=>{void pick(event.currentTarget.files?.[0]);event.currentTarget.value="";}}/>
-      <NativeOverlaySurface refTarget={attachmentSheet} className="scope-sheet comms-attachment-sheet" aria-label={locale==="ar"?"المرفقات":"Anhänge"} onClose={()=>setExpanded(false)} onClick={event=>{if(event.target===event.currentTarget)event.currentTarget.close();}}>
-        <div className="sheet-header"><h2>{locale==="ar"?"المرفقات":"Anhänge"}</h2><button type="button" className="plain-button" onClick={()=>attachmentSheet.current?.close()}>{locale==="ar"?"إغلاق":"Schließen"}</button></div>
+      <NativeOverlay open={expanded&&idle&&interactive&&!locked} trigger={attachmentTrigger} onDismiss={()=>setExpanded(false)} dismissOutside
+        className="scope-sheet comms-attachment-sheet" aria-label={locale==="ar"?"المرفقات":"Anhänge"}>
+        <div className="sheet-header"><h2>{locale==="ar"?"المرفقات":"Anhänge"}</h2><button type="button" className="plain-button" onClick={()=>setExpanded(false)}>{locale==="ar"?"إغلاق":"Schließen"}</button></div>
         <div className="comms-attachment-options">
-          <button type="button" disabled={!interactive||locked||working} onClick={()=>{attachmentSheet.current?.close();setExpanded(false);photoInput.current?.click();}}><Icon name="photo"/>{labels.gallery}</button>
-          <button type="button" disabled={!interactive||locked||working} onClick={()=>{attachmentSheet.current?.close();setExpanded(false);cameraInput.current?.click();}}><Icon name="camera"/>{labels.camera}</button>
+          <button type="button" disabled={!interactive||locked||working} onClick={()=>{setExpanded(false);photoInput.current?.click();}}><Icon name="photo"/>{labels.gallery}</button>
+          <button type="button" disabled={!interactive||locked||working} onClick={()=>{setExpanded(false);cameraInput.current?.click();}}><Icon name="camera"/>{labels.camera}</button>
         </div>
-      </NativeOverlaySurface>
+      </NativeOverlay>
     </>}
     {mic!=="idle"&&<div className="comms-recording-panel" role="group" data-recording-state={mic}>
       {mic==="paused"&&pausedPreview?<VoiceDraftPreview file={pausedPreview.file} src={pausedPreview.src} label={labels.audio} locale={locale}/>:<div className="comms-recording-progress">
@@ -304,6 +300,8 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
       <div className="comms-recording-actions">
       <button className="comms-icon-button comms-recording-discard" type="button" aria-label={labels.cancel} onClick={cancelRecording}><Icon name="trash"/></button>
       <button className="comms-icon-button" type="button" aria-label={mic==="paused"?(locale==="ar"?"استئناف":"Fortsetzen"):(locale==="ar"?"إيقاف مؤقت":"Pause")} disabled={mic!=="recording"&&mic!=="paused"} onClick={()=>{if(mic==="recording")void pauseRecording();else if(mic==="paused")resumeRecording();}}><Icon name={mic==="paused"?"mic":"pause"}/></button>
+      <button className="comms-icon-button" type="button" aria-label={labels.stop}
+        disabled={mic!=="recording"&&mic!=="paused"} onClick={()=>void stopRecording()}><Icon name="check"/></button>
       <button className="comms-icon-button comms-send-button" type="button" aria-label={locale==="ar"?"إرسال التسجيل":"Aufnahme senden"} disabled={mic!=="recording"&&mic!=="paused"} onClick={()=>void stopRecording(capture.current,true)}><Icon name="sendUp"/></button>
  
       </div>
@@ -326,7 +324,7 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
     {idle&&<button type="button" className="comms-icon-button comms-camera-shortcut" aria-label={labels.camera} disabled={!interactive||locked} onClick={()=>{setExpanded(false);cameraInput.current?.click();}}><Icon name="camera"/></button>}
     {showVoiceAction&&!draft&&mic==="idle"&&!working?
       <button className="comms-icon-button comms-send-button" type="button" disabled={!interactive||locked}
-        aria-label={locale==="ar"?"تسجيل رسالة صوتية":"Sprachnachricht aufnehmen"} onClick={()=>void record()}><Icon name="mic"/></button>:
+        aria-label={locale==="ar"?"تسجيل رسالة صوتية":"Sprachnachricht aufnehmen"} onClick={()=>void record()}><span className="comms-primary-icon" key="mic"><Icon name="mic"/></span></button>:
       mic==="idle"?primaryAction:null}
     {error&&idle&&<p className="comms-media-error" role="alert">{labels[error]}</p>}
   </>;

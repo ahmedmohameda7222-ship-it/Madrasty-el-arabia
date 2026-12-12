@@ -586,7 +586,7 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 
 /* Native-inspired communication controls. Keep hit targets independent from the
    visual outline; no large rectangular web form buttons in the chat input. */
-.comms-input-bar{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:end;gap:6px;min-inline-size:0}
+.comms-input-bar{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:end;gap:8px;min-inline-size:0}
 .comms-input-field{grid-column:2;grid-row:1;min-inline-size:0;margin:0}
 .comms-input-field textarea{display:block;inline-size:100%;min-inline-size:0;min-block-size:44px;max-block-size:140px;resize:none;border-radius:24px;padding:10px 14px;line-height:1.4;background:var(--inset);border:1px solid var(--control-outline);color:var(--ink)}
 .comms-icon-button{display:inline-grid;place-items:center;inline-size:44px;block-size:44px;min-inline-size:44px;min-block-size:44px;border:0;padding:0;border-radius:50%;background:transparent;color:var(--primary);flex:none}
@@ -1149,3 +1149,18 @@ select.native-scope-select,
 .comms-swipe-row[data-swipe-open] > .comms-swipe-preview {display:grid;}
 .comms-swipe-row[data-swipe-open] > .comms-row-main {transform:translateX(-96px);background:var(--card);}
 :dir(rtl) .comms-swipe-row[data-swipe-open] > .comms-row-main {transform:translateX(96px);}
+
+
+/* Private viewers use the dialog top layer, with no snapshot or shared transition. */
+.comms-gallery-tile{min-block-size:64px;display:grid;justify-items:center;gap:6px;white-space:normal}
+.comms-protected-viewer[open]{position:fixed;inset:0;box-sizing:border-box;inline-size:100%;block-size:100%;max-inline-size:none;max-block-size:none;margin:0;padding:16px;padding-block-start:max(16px,env(safe-area-inset-top));padding-block-end:max(16px,env(safe-area-inset-bottom));overflow:auto;background:var(--card);color:var(--ink);border:0;border-radius:0}
+.comms-protected-viewer .sheet-header{position:sticky;inset-block-start:0;background:var(--card);z-index:1}
+.comms-protected-viewer .sheet-header h2{margin:0;font-size:1.125rem}
+.comms-protected-viewer>div:not(.sheet-header){display:grid;justify-items:center;margin-block-start:12px}
+.comms-protected-viewer img{inline-size:auto;max-block-size:calc(100dvh - 100px);object-fit:contain}
+.comms-protected-viewer .chat-voice-preview{inline-size:min(100%,480px)}
+.comms-primary-icon{display:inline-grid;place-items:center}
+@media (prefers-reduced-motion:no-preference){
+  .comms-composer[data-action-motion=true] .comms-primary-icon{animation:comms-action-enter 180ms ease-out both}
+}
+@keyframes comms-action-enter{from{opacity:0}to{opacity:1}}
