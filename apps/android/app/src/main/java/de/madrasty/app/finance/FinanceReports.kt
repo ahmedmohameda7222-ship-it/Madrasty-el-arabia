@@ -69,16 +69,19 @@ internal fun FinanceReports(
     openInvoice: (String) -> Unit, openReceipt: (String) -> Unit, openMatching: () -> Unit, close: () -> Unit, openInvoices: (String?, String?) -> Unit,
     openBilling: (() -> Unit)? = null, initialPeriod:String?=null, switchInvoices:((String?,String?)->Unit)?=null,
     openPreviewInvoice:((String,String?,String?)->Unit)?=null,
+    retainedMonth: String? = null, retainMonth: ((String) -> Unit)? = null,
 ) {
-    var draft by remember(initialStudent,initialPeriod) { mutableStateOf(ReportFilters(student = initialStudent,period=initialPeriod.orEmpty())) }
-    var filters by remember(initialStudent,initialPeriod) { mutableStateOf(ReportFilters(student = initialStudent,period=initialPeriod.orEmpty())) }
+    var filters by remember(initialStudent,initialPeriod) {
+        mutableStateOf(ReportFilters(student=initialStudent,period=retainedMonth ?: initialPeriod.orEmpty()))
+    }
+    var draft by remember(initialStudent,initialPeriod) { mutableStateOf(filters) }
     var version by remember { mutableIntStateOf(0) }
     var showFilters by remember { mutableStateOf(false) }
     val read = academicRead("/finance/reports/summary?${filters.query()}", version) { model.financeObject(it) }
     FinancePage(if (staff) R.string.finance_report_title else R.string.parent_finance, close, compact = !staff) {
         if(!staff){
             ParentFinanceTabs(true){(switchInvoices?:openInvoices)(filters.student,filters.period.ifBlank{null})}
-            FinanceMonthPicker(filters.period){value->draft=draft.copy(period=value);filters=draft;version++}
+            FinanceMonthPicker(filters.period){value->draft=draft.copy(period=value);filters=draft;if(filters.student==initialStudent)retainMonth?.invoke(value);version++}
             FinanceScopePicker(model,filters.student){student->draft=draft.copy(student=student);filters=draft;version++}
         }
         if(staff && openBilling!=null){

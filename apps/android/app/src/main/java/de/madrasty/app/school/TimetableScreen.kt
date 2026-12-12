@@ -67,12 +67,15 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
+internal data class CommittedTimetableWeek(val child:String,val date:String)
+
 @Composable
-fun TimetableScreen(model: IdentityViewModel, persona: Persona, initialChild: String?, close: () -> Unit, initialDate:String?=null) {
+internal fun TimetableScreen(
+    model: IdentityViewModel, persona: Persona, initialChild: String?, close: () -> Unit, initialDate:String?=null,
+    retainedWeek:CommittedTimetableWeek?=null, retainWeek:((CommittedTimetableWeek)->Unit)?=null,
+) {
     val language = LocalConfiguration.current.locales[0].language
     var refresh by remember { mutableStateOf(0) }
-    var dateText by rememberSaveable(initialDate) { mutableStateOf(initialDate.orEmpty()) }
-    var date by rememberSaveable(initialDate) { mutableStateOf(initialDate.orEmpty()) }
     var classId by remember { mutableStateOf("") }
     var yearId by remember { mutableStateOf("") }
     var editId by remember { mutableStateOf<String?>(null) }
@@ -92,6 +95,9 @@ fun TimetableScreen(model: IdentityViewModel, persona: Persona, initialChild: St
     val choices=available?.map{ScopeOption(it.getString("id"),it.getString("displayName"))}
     val selection=rememberAuthorizedGuardianChild(choices,initialChild,persona==Persona.Guardian)
     val child=selection.id
+    var date by rememberSaveable(initialDate,child) {
+        mutableStateOf(retainedWeek?.takeIf{it.child==child}?.date ?: initialDate.orEmpty())
+    }
     val adminYears = scheduleRead(if (persona == Persona.Admin) "/school/years" else null,refresh,model::records)
     val activeYear=(adminYears as? AsyncState.Ready)?.content?.firstOrNull { it.getString("state") == "active" }
         ?: (adminYears as? AsyncState.Ready)?.content?.firstOrNull { it.getString("state") != "closed" }
@@ -110,7 +116,7 @@ fun TimetableScreen(model: IdentityViewModel, persona: Persona, initialChild: St
 
     fun openWeek(selected: String) {
         date = selected
-        dateText = selected
+        if(child!=null)retainWeek?.invoke(CommittedTimetableWeek(child,selected))
     }
     fun saved(starts: String?) {
         if (starts != null) openWeek(starts)
@@ -145,7 +151,7 @@ fun TimetableScreen(model: IdentityViewModel, persona: Persona, initialChild: St
                 if (classes.isEmpty()) Text(if (language=="de") "Keine Klassen" else "لا توجد فصول")
                 classes.forEach { classroom ->
                     val id=classroom.getString("id")
-                    TextButton(onClick={classId=id;date="";dateText=""}) {
+                    TextButton(onClick={classId=id;date=""}) {
                         Text(isolate(classroom.getString("code"))+" · "+
                             isolate(classroom.getString(if(language=="de")"nameDe" else "nameAr"))+" ›")
                     }
@@ -188,7 +194,7 @@ fun TimetableScreen(model: IdentityViewModel, persona: Persona, initialChild: St
                 }
             }
             TextButton(enabled=date.isNotEmpty(),onClick={openWeek("")}){Text(stringResource(R.string.timetable_current))}
-            PolishDateField(R.string.timetable_date,dateText.ifEmpty{monday.orEmpty()}){if(timetableDate(it))openWeek(it)}
+            PolishDateField(R.string.timetable_date,date.ifEmpty{monday.orEmpty()}){if(timetableDate(it))openWeek(it)}
             if (persona == Persona.Admin) {
                 if (classId.isNotEmpty()) TextButton(onClick = { classId = ""; editor=false;editId=null }) { Text(stringResource(R.string.timetable_all_classes)) }
                 TextButton(onClick = { editId = null; editor = !editor }) { Text(stringResource(R.string.timetable_build)) }

@@ -56,6 +56,7 @@ import de.madrasty.app.academics.HomeworkScreen
 import de.madrasty.app.academics.GradebookScreen
 import de.madrasty.app.academics.TeachingActivityScreen
 import de.madrasty.app.attendance.AttendanceHistoryScreen
+import de.madrasty.app.attendance.CommittedAttendanceHistory
 import de.madrasty.app.attendance.DailySheetScreen
 import de.madrasty.app.attendance.FamilyExcuseScreen
 import de.madrasty.app.attendance.OfflineAttendanceScreen
@@ -110,6 +111,7 @@ import de.madrasty.app.school.SchoolWorkQueueScreen
 import de.madrasty.app.school.SchoolWorkTarget
 import de.madrasty.app.school.StaffAssignmentsScreen
 import de.madrasty.app.school.TimetableScreen
+import de.madrasty.app.school.CommittedTimetableWeek
 import de.madrasty.app.school.WorkQueueSelection
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
@@ -214,6 +216,30 @@ internal class SchoolNavigation {
         private set
     private val previous = mutableListOf<WorkspacePage>()
     private val tabBrowse = mutableMapOf<SchoolTab,WorkspacePage>()
+    // Session-local typed snapshots only: no editor, API data, or draft is saved.
+    private val financeMonths = mutableMapOf<WorkspacePage.FinanceReport,String>()
+    private val attendanceFilters = mutableMapOf<WorkspacePage.AttendanceHistory,CommittedAttendanceHistory>()
+    private val timetableWeeks = mutableMapOf<WorkspacePage.Timetable,CommittedTimetableWeek>()
+
+    fun financeMonth(route:WorkspacePage.FinanceReport)=financeMonths[route]
+    fun storeFinanceMonth(route:WorkspacePage.FinanceReport,value:String){financeMonths[route]=value}
+    fun attendanceFilter(route:WorkspacePage.AttendanceHistory)=attendanceFilters[route]
+    fun storeAttendanceFilter(route:WorkspacePage.AttendanceHistory,value:CommittedAttendanceHistory){attendanceFilters[route]=value}
+    fun timetableWeek(route:WorkspacePage.Timetable)=timetableWeeks[route]
+    fun storeTimetableWeek(route:WorkspacePage.Timetable,value:CommittedTimetableWeek){timetableWeeks[route]=value}
+
+    private fun discardBrowseFilters(route:WorkspacePage){
+        when(route){
+            is WorkspacePage.FinanceReport -> financeMonths.remove(route)
+            is WorkspacePage.AttendanceHistory -> attendanceFilters.remove(route)
+            is WorkspacePage.Timetable -> timetableWeeks.remove(route)
+            else -> Unit
+        }
+    }
+
+    private fun discardTabBrowse(tab:SchoolTab){
+        tabBrowse.remove(tab)?.let(::discardBrowseFilters)
+    }
     var tab by mutableStateOf(SchoolTab.Home)
     var child by mutableStateOf<String?>(null)
     var attendanceClass by mutableStateOf<String?>(null)
@@ -222,11 +248,13 @@ internal class SchoolNavigation {
 
     fun open(next: WorkspacePage) {
         if(page==next)return
+        discardBrowseFilters(next)
         previous.add(page)
         page = next
     }
-    fun replace(next:WorkspacePage){page=next}
+    fun replace(next:WorkspacePage){if(page!=next){discardBrowseFilters(page);discardBrowseFilters(next);page=next}}
     fun back() {
+        discardBrowseFilters(page)
         page = previous.removeLastOrNull() ?: WorkspacePage.Tabs
     }
     fun choose(next: SchoolTab) {
@@ -240,6 +268,8 @@ internal class SchoolNavigation {
     } == true
     fun activeTab(persona: Persona): SchoolTab = (previous + page).fold(tab) { caller, next -> workspaceTabOwner(next, persona, caller) }
     fun switchRoot(next: SchoolTab) {
+        // Keep the existing behavior for other suspended tab families.
+        (previous+page).forEach(::discardBrowseFilters)
         previous.clear()
         page = WorkspacePage.Tabs
         choose(next)
@@ -250,7 +280,8 @@ internal class SchoolNavigation {
         val currentTab = activeTab(persona)
         if (next == currentTab) {
             if (page != WorkspacePage.Tabs) {
-                tabBrowse.remove(next)
+                discardTabBrowse(next)
+                (previous+page).forEach(::discardBrowseFilters)
                 previous.clear()
                 tab = next
                 page = WorkspacePage.Tabs
@@ -263,12 +294,13 @@ internal class SchoolNavigation {
             else -> null
         }
         if (cleanDetail != null && previous.size == 1 && previous[0] == WorkspacePage.Tabs && allows(cleanDetail)) {
-            tabBrowse[currentTab] = cleanDetail
+            tabBrowse.put(currentTab,cleanDetail)?.takeIf{it!=cleanDetail}?.let(::discardBrowseFilters)
         } else {
-            tabBrowse.remove(currentTab)
+            discardTabBrowse(currentTab)
+            (previous+page).forEach(::discardBrowseFilters)
         }
         val remembered = tabBrowse[next]?.takeIf(allows)
-        if (remembered == null) tabBrowse.remove(next)
+        if (remembered == null) discardTabBrowse(next)
         previous.clear()
         tab = next
         if (remembered != null) previous.add(WorkspacePage.Tabs)
@@ -589,7 +621,9 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
             {state.open(WorkspacePage.Invoices(id=it))},{state.open(WorkspacePage.Receipts(id=it))},
             {state.open(WorkspacePage.Receipts(state="needs_matching"))},state::back,{student,period->state.open(WorkspacePage.Invoices(student=student,period=period))},
             if(rights.billing)({state.open(WorkspacePage.FeeSettings())})else null,page.period,if(rights.persona==Persona.Guardian)({student,period->state.replace(WorkspacePage.Invoices(student=student,period=period))})else null,
-            openPreviewInvoice=if(rights.persona==Persona.Guardian)({id,student,period->state.replace(WorkspacePage.FinanceReport(student,period));state.open(WorkspacePage.Invoices(id=id))})else null)
+            openPreviewInvoice=if(rights.persona==Persona.Guardian)({id,student,period->state.replace(WorkspacePage.FinanceReport(student,period));state.open(WorkspacePage.Invoices(id=id))})else null,
+            retainedMonth=state.financeMonth(page),
+            retainMonth=if(rights.persona==Persona.Guardian)({month->state.storeFinanceMonth(page,month)})else null)
         is WorkspacePage.Stops -> StopQueue(model,page.id,page.student,rights.stopManager,
             {state.open(WorkspacePage.Stops(id=it))},state::back)
         is WorkspacePage.StopReviews -> StopReview(model,page.id,{state.open(WorkspacePage.StopReviews(it))},
@@ -617,7 +651,9 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         is WorkspacePage.Enrollment -> EnrollmentScreen(model,rights.school,rights.students,state::back,page.student)
         is WorkspacePage.AttendanceReview -> SupervisorAttendanceScreen(model,page.classId,page.date,close=state::back)
         is WorkspacePage.AttendanceHistory -> AttendanceHistoryScreen(model,page.child,page.classId,page.rowId,
-            {child,date->state.open(WorkspacePage.Excuse(child,date))},state::openThread,state::back)
+            {child,date->state.open(WorkspacePage.Excuse(child,date))},state::openThread,state::back,
+            retainedHistory=state.attendanceFilter(page),
+            retainHistory=if(rights.persona==Persona.Guardian)({value->state.storeAttendanceFilter(page,value)})else null)
         WorkspacePage.OfflineAttendance -> OfflineAttendanceScreen(model,session,state::back)
         is WorkspacePage.Excuse -> FamilyExcuseScreen(model,page.child,page.date,state::back)
         WorkspacePage.AcademicMonitor -> key(requestedPage){
@@ -639,7 +675,9 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         is WorkspacePage.Homework -> HomeworkScreen(model,session.actor.persona,page.child,page.work,
             {child,lesson->state.open(WorkspacePage.Curriculum(child,lesson))},{state.open(WorkspacePage.Gradebook(it))},state::openThread,state::back)
         is WorkspacePage.Gradebook -> GradebookScreen(model,page.work,{state.open(WorkspacePage.Homework(work=it))},state::back)
-        is WorkspacePage.Timetable -> TimetableScreen(model,session.actor.persona,page.child,state::back,page.date)
+        is WorkspacePage.Timetable -> TimetableScreen(model,session.actor.persona,page.child,state::back,page.date,
+            retainedWeek=state.timetableWeek(page),
+            retainWeek=if(rights.persona==Persona.Guardian)({value->state.storeTimetableWeek(page,value)})else null)
         is WorkspacePage.Assignments -> StaffAssignmentsScreen(model,page.classTarget,rights.access,rights.school||rights.academic,
             openSecurity={state.open(WorkspacePage.Security)},close=state::back)
         is WorkspacePage.Invitations -> GuardianInvitationsScreen(model,page.batch,page.id,state::back)

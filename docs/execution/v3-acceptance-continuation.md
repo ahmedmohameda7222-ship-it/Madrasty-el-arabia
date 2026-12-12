@@ -11,3 +11,8 @@
 
 ## Keep hardware checks open
 The prior release's two hardware deferrals are historical only. On the continuation they must be reported as `hardware-awaiting-proof`; neither draft status nor engine emulation can make the final 130-case gate green. Evidence record provenance rules are unchanged.
+
+## T04-02 retained Android clean filters
+- Actual old A320/A390 artifacts `16634341286` and `16634231435` show all three real resets despite the correct returned page: Finance month Dezember → Alle Monate, Attendance Alle → Dieser Monat, Timetable the non-current week → current week. The already successful Web clean-tab context evidence is not duplicated.
+- Restore typed session-local committed state only for those existing Guardian browse owners; resume Attendance/Timetable only on the exact freshly authorized selected child and keep payer Finance independent. No data labels, account data, provider results, transient sheets or uncommitted drafts survive via this mechanism. Real Back, same-tab root reset and denied resolution clear applicable state; unrelated suspended tab behavior is unchanged.
+- Launch only native clean browse on both widths. Existing payment and system-back requirements are independent.
