@@ -86,3 +86,11 @@ test('own-profile dirty exit is measured on its actual supported browser adapter
   assert.match(read('qa/web/ui-account-profile.spec.ts','utf8'),/toHaveAttribute\("data-platform",configuredAdapter\)/);
   assert.match(read('qa/performance/run-production.mjs','utf8'),/profileAdapter==="ios"\?"webkit":"chromium"/);
 });
+
+test('paired runs avoid reusing generated owner-readable cloud fixture bindings',()=>{
+  const driver=read('qa/ci/run-dense-roster-pairs.sh','utf8');
+  assert.match(driver,/! -e "\$checkout\/qa\/\.env\.local" && ! -L/);
+  assert.match(driver,/-f "\$bindings" && ! -L "\$bindings" && -O "\$bindings"/);
+  assert.match(driver,/rm -- "\$bindings"\s+stop_fixture/);
+  assert.doesNotMatch(driver,/chmod.+bindings/);
+});

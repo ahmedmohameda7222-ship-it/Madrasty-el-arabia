@@ -8,6 +8,10 @@ root=$(pwd -P)
 baseline="$root/g5-baseline"
 baseline_sha=1821d9f47fffa7729badf8465ed875225d442163
 [[ "$(git -C "$baseline" rev-parse HEAD)" == "$baseline_sha" && "$baseline_sha" != "$GITHUB_SHA" ]]
+# The two new hosted checkouts must not contain pre-existing credentials.
+for checkout in "$root" "$baseline"; do
+  [[ ! -e "$checkout/qa/.env.local" && ! -L "$checkout/qa/.env.local" ]]
+done
 if [[ -n "${NODE_TLS_REJECT_UNAUTHORIZED:-}" ]]; then exit 2; fi
 out="$RUNNER_TEMP/g5-paired-evidence"
 mkdir -p "$out"
@@ -54,6 +58,12 @@ for entry in 1-baseline 1-candidate 2-candidate 2-baseline; do
   )
   test -s "$raw"
   cp -- "$raw" "$out/$entry.json"
+  # local.ps1 makes this file owner-readable only (0400). PowerShell
+  # Remove-Item refuses that attribute in the next Fresh cycle. Unlink only
+  # this owned, regular, generated file without changing its permissions.
+  bindings="$app/qa/.env.local"
+  [[ -f "$bindings" && ! -L "$bindings" && -O "$bindings" ]]
+  rm -- "$bindings"
   stop_fixture
   workspace=
 done
