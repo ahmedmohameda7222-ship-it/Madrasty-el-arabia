@@ -73,8 +73,12 @@
 .narrowForm{max-inline-size:42rem}
 .fieldPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
 .formAction{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;padding-block:.5rem;background:var(--canvas)}
+.formAction:global(.editor-action-area){gap:12px;align-items:stretch}
 .formAction>:global(.primary-button){flex:1 1 10rem}
 .formAction>:global(.plain-button){flex:1 1 6rem}
+@media(max-width:359px){
+  .formAction:global(.editor-action-area)>:global(.primary-button),.formAction:global(.editor-action-area)>:global(.plain-button){flex:0 0 auto}
+}
 .sectionHeading{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
 .search{grid-template-columns:minmax(0,1fr) auto}
 .searchLabel{font-size:.875rem}

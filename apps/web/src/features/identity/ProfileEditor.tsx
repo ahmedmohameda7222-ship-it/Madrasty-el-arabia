@@ -72,7 +72,7 @@ export function ProfileEditor({locale,initial}:{locale:Locale;initial:AccountPro
  const addr=profile.guardian?.emergencyAddress??profile.staff?.address??null;
  const child=profile.children.find(c=>c.id===selected);
  function row(label:string,value:string|null|undefined,ltr=false){return <div className="profile-data-row"><dt>{label}</dt><dd><bdi dir={ltr?"ltr":undefined}>{value||t.missing}</bdi></dd></div>}
- function buttons(){return <div className="profile-form-actions"><button type="submit" className="primary-button" disabled={busy}>{t.save}</button><button type="button" className="plain-button" disabled={busy} onClick={cancel}>{t.cancel}</button></div>}
+ function buttons(){return <div className="profile-form-actions editor-action-area" aria-busy={busy}><button type="submit" className="primary-button" disabled={busy}>{t.save}</button><button type="button" className="plain-button" disabled={busy} onClick={cancel}>{t.cancel}</button></div>}
  const birthField=(date:string|null)=><label>{t.birth}<input name="birth" type="date" min="1900-01-01" max={new Date().toISOString().slice(0,10)} defaultValue={date??""}/></label>;
  function childDetails(c:Child){return <>
   <div className="profile-section-title"><h2><bdi>{c.displayName}</bdi></h2><button className="plain-button" onClick={()=>{if(editing){cancel();return}setSelected(null)}}>{dictionary(locale).back}</button></div>

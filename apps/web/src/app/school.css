@@ -221,6 +221,23 @@ button, a, [role="button"] { touch-action: manipulation; }
 .school-body { min-block-size: 0; flex: 1; display: flex; flex-direction: column-reverse; }
 .school-content { flex: 1; min-block-size: 0; overflow: auto; overscroll-behavior: contain; background:var(--canvas); padding: 16px var(--page-inset) 24px; }
 .school-content > * + * { margin-block-start: 16px; }
+/* Existing editor submits are in flow: a keyboard or low viewport cannot pin
+   an overlay above focused fields or make a validation message unreachable. */
+.school-shell[data-screen-mode="task"] .school-content { scroll-padding-block-end: 16px; }
+.editor-action-area { display:flex; flex-wrap:wrap; align-items:stretch; gap:12px; }
+.editor-action-area > :is(.primary-button,.plain-button) {
+  flex:1 1 10rem;
+  min-inline-size:44px;
+  white-space:normal;
+}
+.school-shell[data-platform="android"] .editor-action-area > :is(.primary-button,.plain-button) { min-inline-size:48px; }
+.editor-action-area > .primary-button { min-block-size:50px; }
+.editor-action-area > .plain-button { min-block-size:48px; }
+@media (max-width:359px) {
+  .editor-action-area { flex-direction:column; }
+  .editor-action-area > :is(.primary-button,.plain-button) { flex:0 0 auto; inline-size:100%; }
+}
+
 /* Without the main bar, the scroll pane owns bottom safe-area clearance. The chat composer owns its own inset. */
 .school-shell[data-tabs-visible="false"]:not([data-view="thread"]) .school-content {
   padding-block-end: max(24px, calc(12px + env(safe-area-inset-bottom)));

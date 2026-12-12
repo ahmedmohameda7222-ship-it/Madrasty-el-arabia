@@ -4,6 +4,7 @@ import android.app.DatePickerDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
@@ -242,14 +244,20 @@ private fun ProfileDate(value:String, change:(String)->Unit){
 // but it must not scroll the only save/discard controls out of reach.
 @Composable
 private fun ProfileEditLayout(modifier:Modifier,cancel:()->Unit,fields:@Composable ()->Unit,action:@Composable ()->Unit){
-    Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp)){
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
-            fields()
-        }
-        HorizontalDivider()
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
-            TextButton(onClick=cancel){Text(stringResource(R.string.cancel))}
-            Column(Modifier.weight(1f)){action()}
+    BoxWithConstraints(modifier.fillMaxWidth()){
+        val scroll = rememberScrollState()
+        // Keep one scroll owner. When less than four minimum action targets fit,
+        // or at full accessibility font scale, the actions follow the fields.
+        val inFlow = !constraints.hasBoundedHeight || maxHeight < 48.dp * 4 || LocalDensity.current.fontScale >= 2f
+        Column(Modifier.fillMaxWidth().then(if(inFlow)Modifier.verticalScroll(scroll) else Modifier),
+            verticalArrangement=Arrangement.spacedBy(12.dp)){
+            Column(Modifier.fillMaxWidth().then(if(inFlow)Modifier else Modifier.weight(1f).verticalScroll(scroll)),
+                verticalArrangement=Arrangement.spacedBy(12.dp)){ fields() }
+            HorizontalDivider()
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                TextButton(onClick=cancel){Text(stringResource(R.string.cancel))}
+                Column(Modifier.weight(1f)){action()}
+            }
         }
     }
 }

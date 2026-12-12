@@ -52,7 +52,7 @@
 .profile-identity h2 { overflow-wrap:anywhere; }
 .profile-identity p { color:var(--muted); font-size:.9rem; }
 .account-profile .profile-card { margin:0; padding:16px; min-inline-size:0; }
-.profile-section-title,.profile-form-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+.profile-section-title { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
 .profile-section-title .plain-button { min-block-size:44px; }
 .profile-card dl { margin:12px 0 0; }
 .profile-data-row { display:grid; gap:4px; padding-block:12px; border-block-end:1px solid var(--rule); min-inline-size:0; }
