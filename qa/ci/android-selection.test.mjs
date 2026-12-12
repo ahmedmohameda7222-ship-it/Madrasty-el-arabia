@@ -722,6 +722,7 @@ test('inline Calendar and existing Monitor filter remain different Native scopes
   assert.match(select,/calendar-inline\)[\s\S]{1,540}matrix ordinary-monitor-clear[\s\S]{1,600}matrix calendar-inline/);
   const a=androidMatrix('calendar-inline').include,m=androidMatrix('ordinary-monitor-clear').include;
   assert.deepEqual(a.map(r=>r.width),[320,390]);
+  assert.match(select,/V3_CASE_SUMMARY_AND_CALENDAR_INLINE\|V3_ANDROID_CALENDAR_INLINE_BOTH\) width=0/);
   assert.deepEqual(m.map(r=>r.width),[320,390]);
   assert.ok(a.every(r=>r.journey==='uiT0701_nativeCalendarWeekdaysUseInlineFocusAndReturnToAuthorizedCaller'));
   assert.ok(m.every(r=>r.journey.endsWith('#adminClassMonitorClearsExistingLocalClassFilterAndRetainsFocus')));
