@@ -79,7 +79,11 @@ test("UI-T11-01 archived authorized Inbox row shows localized status without add
       await expect(link.locator("time")).toHaveCSS("font-size","12px");
       const small=link.locator(".comms-thread-copy small");
       await expect(small).toHaveText(archived!.latestPreview!);
-      await expect(link.locator(".notice-count")).toHaveText(String(archived!.unread));
+      const unread=await page.evaluate(({locale,count})=>new Intl.NumberFormat(locale).format(count),
+        {locale:entry.locale,count:archived!.unread});
+      const badge=link.locator(".notice-count");
+      await expect(badge).toHaveText(unread);
+      await expect(badge).toHaveAccessibleName((entry.locale==="ar"?"الرسائل غير المقروءة":"Ungelesene Nachrichten")+": "+unread);
       await expect(small).toHaveCSS("-webkit-line-clamp","2");
       const strip=link.locator(".comms-thread-indicators");
       await expect(strip.getByRole("img")).toHaveCount(3);
