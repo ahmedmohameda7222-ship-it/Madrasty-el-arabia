@@ -59,7 +59,7 @@ jobs:
           const identityRepair=["B00-web-identity-repair-01","B00-web-identity-repair-02"].includes(request.request_id);
           const identity=request.request_id==="B00-web-identity-baseline-01"||identityRepair;
           const motion=["B00-native-motion-probe-01","B00-native-motion-probe-02"].includes(request.request_id);
-          const font=request.request_id==="B00-native-font-probe-01";
+          const font=["B00-native-font-probe-01","B00-native-font-probe-02"].includes(request.request_id);
           const backFallback=request.request_id==="B00-native-back-fallback-01";
           const back=backFallback||request.request_id==="B00-native-back-probe-01";
           const attendanceRoster=request.request_id==="B00-web-large-roster-01";
@@ -644,7 +644,13 @@ jobs:
             }
             trap restore EXIT
             mkdir -p qa-artifacts/native-font
-            for scale in 1.0 2.0; do
+            request_id=$(python3 -c 'import json; print(json.load(open("docs/execution/native-ui-v3-ci-request.json"))["request_id"])')
+            case "$request_id" in
+              B00-native-font-probe-01) scales="1.0 2.0" ;;
+              B00-native-font-probe-02) scales="2.0" ;;
+              *) exit 2 ;;
+            esac
+            for scale in $scales; do
               folder=madrasty-font-normal-qa
               if [ "$scale" = "2.0" ]; then folder=madrasty-font-large-qa; fi
               adb shell am force-stop de.madrasty.app.prelaunch
@@ -657,6 +663,10 @@ jobs:
               adb shell settings get system font_scale > qa-artifacts/native-visual/system-font-scale.txt
               status=0
               bash qa/native/run-visual-shard.sh 'de.madrasty.app.school.NativeV2ContractTest#b00G4CurrentTypography' "$folder" 4 || status=$?
+              if [ "$status" -ne 0 ]; then
+                mkdir -p qa-artifacts/native-visual/rejected-screens
+                adb pull "/sdcard/Download/$folder/." qa-artifacts/native-visual/rejected-screens/ || true
+              fi
               adb logcat -d -s NativeV3G4:I '*:S' > qa-artifacts/native-visual/font-trace.txt || status=1
               test -s qa-artifacts/native-visual/font-trace.txt || status=1
               mv qa-artifacts/native-visual "qa-artifacts/native-font/$scale"

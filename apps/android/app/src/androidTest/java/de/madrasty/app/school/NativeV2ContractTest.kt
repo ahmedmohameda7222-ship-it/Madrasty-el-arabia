@@ -19,6 +19,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
@@ -274,11 +277,31 @@ class NativeV2ContractTest {
                 }
             }
         }
+        // A screenshot count and Compose semantics alone do not prove that the
+        // display contains the app. The prior 200% de-top frame was completely
+        // uniform inside the app ROI (system bars were still visible).
+        // This is a negative blank-frame guard, not a visual golden or contrast test.
+        fun hasDifferentPixels(bitmap: Bitmap, left: Int, top: Int, width: Int, height: Int): Boolean {
+            val pixels = IntArray(width * height)
+            bitmap.getPixels(pixels, 0, width, left, top, width, height)
+            return pixels.any { it != pixels[0] }
+        }
         fun capture(name: String, folder: String) {
             compose.waitForIdle()
+            // The existing authenticated capture path uses a real Compose root
+            // capture. Exercise that draw/capture boundary before full-display
+            // sampling; this is a test of the presentation-timing hypothesis,
+            // not a claim that the compositor root cause has been proven.
+            val rootBitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+            val rootHasContent = try {
+                hasDifferentPixels(rootBitmap, 0, 0, rootBitmap.width, rootBitmap.height)
+            } finally { rootBitmap.recycle() }
             val instrumentation = InstrumentationRegistry.getInstrumentation()
             instrumentation.waitForIdleSync()
             val bitmap = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+            val exactDisplay = bitmap.width == 780 && bitmap.height == 1688
+            val displayHasContent = exactDisplay && hasDifferentPixels(bitmap, 20, 100, 740, 1400)
+            Log.i("NativeV3G4", "capture|$folder|$name|rootHasContent=$rootHasContent|displayHasContent=$displayHasContent|size=${bitmap.width}x${bitmap.height}")
             val resolver = instrumentation.targetContext.contentResolver
             val uri = requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, "$name.png")
@@ -290,6 +313,11 @@ class NativeV2ContractTest {
                 requireNotNull(resolver.openOutputStream(uri)).use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
                 resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             } finally { bitmap.recycle() }
+            // Persist the rejected frame before failing so the workflow can
+            // retain the actual evidence; no screenshot or test retries.
+            assertTrue("Expected 780x1688 real emulator display for $name", exactDisplay)
+            assertTrue("Blank Compose root capture for $name", rootHasContent)
+            assertTrue("Blank app display region for $name", displayHasContent)
         }
         for (locale in listOf("de", "ar")) {
             compose.runOnIdle { language = locale }
