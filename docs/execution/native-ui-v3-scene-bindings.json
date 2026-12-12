@@ -4587,6 +4587,380 @@
         "artifact": null,
         "failure": "ComposeTimeoutException at AuthenticatedJourneyTest.kt:206 (admin edit/save/cancel); no passed instrumentation or screenshots"
       }
+    },
+    {
+      "scene_instance_id": "A-020-notification-list-notice-back-inbox-de-api35",
+      "seed_id": "A-020-notification-list",
+      "fixture_id": "F-A-NOTICE-01",
+      "actor_scope_and_role": "guardian-ar/guardian; isolated synthetic",
+      "existing_capabilities": {
+        "source": "actual authenticated session and notification API state; full capability census pending"
+      },
+      "route_query_or_workspace_args": "WorkspacePage.Notifications()",
+      "actual_render_predicate": "real inbox notice-open tag visible",
+      "caller_tab": "notification route; exact root tab not separately asserted",
+      "platform_profile": "A",
+      "device_OS_browser_build": {
+        "api": 35,
+        "build": "AE3A.240806.043",
+        "physical": false
+      },
+      "viewport_safe_insets": {
+        "width_px": 780,
+        "height_px": 1688,
+        "density_dpi": 320,
+        "safe_insets": null
+      },
+      "font_scale": 1,
+      "locale_theme_reduced_motion": {
+        "locale": "de",
+        "theme": "light",
+        "reduced_motion": null
+      },
+      "actual_existing_states": [
+        "notification inbox ready"
+      ],
+      "expected_payload_or_value_literal": "notice bell and scheduled notice visible",
+      "legacy_baseline_test": {
+        "path": "apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/NativeV2JourneyTest.kt",
+        "title": "uiT0406GuardianNoticeBack",
+        "artifact_files": [
+          "qa-artifacts/native-account/v3-notice-inbox-de.png"
+        ]
+      },
+      "test_case_ids": [],
+      "required_case_ids_pending": [
+        "UI-T01-01",
+        "UI-T01-06",
+        "UI-T02-09",
+        "UI-T02-10",
+        "UI-T03-02",
+        "UI-T04-02",
+        "UI-T09-08",
+        "UI-T12-01",
+        "UI-T12-02",
+        "UI-T12-03",
+        "UI-T12-07",
+        "UI-T12-09"
+      ],
+      "additional_consumer_candidates_pending": [],
+      "target_ids": [
+        "VR01",
+        "VR02",
+        "VR03",
+        "VR05",
+        "VR10",
+        "VR16"
+      ],
+      "baseline_capture": {
+        "run_id": 48909647375,
+        "job_id": 150422893804,
+        "git_sha": "c3682517afa54f57759fb9a121738382150966f5",
+        "status": "CAPTURED_PARTIAL_V3_BASELINE",
+        "artifact": {
+          "id": 16588437673,
+          "digest": "sha256:eb86fb283a40abb03f19eed7c02d8f86e0b8a3997ed38f1817e5fdfbe337f29c",
+          "archive_integrity": "SHA256_MATCH_ZIP_CRC_OK",
+          "files": [
+            "qa-artifacts/native-account/v3-notice-inbox-de.png"
+          ],
+          "viewport_verified_from_png": true
+        },
+        "exact_method": {
+          "exit": 0,
+          "expected_count": 1,
+          "passed": 1,
+          "retry": 0,
+          "selector": "UI-T04-06:guardian-notice-back-de"
+        },
+        "observations": "notice bell and scheduled notice visible"
+      },
+      "candidate_capture": null,
+      "reviewer_and_disposition": {
+        "reviewer": null,
+        "status": "VISUAL_REVIEW_PENDING"
+      },
+      "source_NA_or_blocker_reason": "One real baseline variant only; other caller/role/profile/state/consumer and independent physical/visual review pending.",
+      "status": "PARTIAL_V3_BASELINE_CAPTURED_NOT_ACCEPTED"
+    },
+    {
+      "scene_instance_id": "A-020-notice-detail-notice-back-child-selection-de-api35",
+      "seed_id": "A-020-notice-detail",
+      "fixture_id": "F-A-NOTICE-01",
+      "actor_scope_and_role": "guardian-ar/guardian; isolated synthetic",
+      "existing_capabilities": {
+        "source": "actual authenticated session and notification API state; full capability census pending"
+      },
+      "route_query_or_workspace_args": "WorkspacePage.Notifications(notice)",
+      "actual_render_predicate": "authorized notice state open; two targets",
+      "caller_tab": "notification route; exact root tab not separately asserted",
+      "platform_profile": "A",
+      "device_OS_browser_build": {
+        "api": 35,
+        "build": "AE3A.240806.043",
+        "physical": false
+      },
+      "viewport_safe_insets": {
+        "width_px": 780,
+        "height_px": 1688,
+        "density_dpi": 320,
+        "safe_insets": null
+      },
+      "font_scale": 1,
+      "locale_theme_reduced_motion": {
+        "locale": "de",
+        "theme": "light",
+        "reduced_motion": null
+      },
+      "actual_existing_states": [
+        "multi-target selection ready"
+      ],
+      "expected_payload_or_value_literal": "two targets and Ahmed option",
+      "legacy_baseline_test": {
+        "path": "apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/NativeV2JourneyTest.kt",
+        "title": "uiT0406GuardianNoticeBack",
+        "artifact_files": [
+          "qa-artifacts/native-account/v3-notice-child-selection-de.png"
+        ]
+      },
+      "test_case_ids": [],
+      "required_case_ids_pending": [
+        "UI-T01-01",
+        "UI-T01-06",
+        "UI-T02-10",
+        "UI-T03-02",
+        "UI-T04-06",
+        "UI-T12-01",
+        "UI-T12-02",
+        "UI-T12-03",
+        "UI-T12-07",
+        "UI-T12-09"
+      ],
+      "additional_consumer_candidates_pending": [],
+      "target_ids": [
+        "VR01",
+        "VR02",
+        "VR05",
+        "VR10",
+        "VR16"
+      ],
+      "baseline_capture": {
+        "run_id": 48909647375,
+        "job_id": 150422893804,
+        "git_sha": "c3682517afa54f57759fb9a121738382150966f5",
+        "status": "CAPTURED_PARTIAL_V3_BASELINE",
+        "artifact": {
+          "id": 16588437673,
+          "digest": "sha256:eb86fb283a40abb03f19eed7c02d8f86e0b8a3997ed38f1817e5fdfbe337f29c",
+          "archive_integrity": "SHA256_MATCH_ZIP_CRC_OK",
+          "files": [
+            "qa-artifacts/native-account/v3-notice-child-selection-de.png"
+          ],
+          "viewport_verified_from_png": true
+        },
+        "exact_method": {
+          "exit": 0,
+          "expected_count": 1,
+          "passed": 1,
+          "retry": 0,
+          "selector": "UI-T04-06:guardian-notice-back-de"
+        },
+        "observations": "two targets and Ahmed option"
+      },
+      "candidate_capture": null,
+      "reviewer_and_disposition": {
+        "reviewer": null,
+        "status": "VISUAL_REVIEW_PENDING"
+      },
+      "source_NA_or_blocker_reason": "One real baseline variant only; other caller/role/profile/state/consumer and independent physical/visual review pending.",
+      "status": "PARTIAL_V3_BASELINE_CAPTURED_NOT_ACCEPTED"
+    },
+    {
+      "scene_instance_id": "A-036-exam-detail-notice-back-exam-de-api35",
+      "seed_id": "A-036-exam-detail",
+      "fixture_id": "F-A-NOTICE-01",
+      "actor_scope_and_role": "guardian-ar/guardian; isolated synthetic",
+      "existing_capabilities": {
+        "source": "actual authenticated session and notification API state; full capability census pending"
+      },
+      "route_query_or_workspace_args": "WorkspacePage.Exams(ahmed,exam)",
+      "actual_render_predicate": "authorized exam detail title visible",
+      "caller_tab": "Children active; notification caller stack",
+      "platform_profile": "A",
+      "device_OS_browser_build": {
+        "api": 35,
+        "build": "AE3A.240806.043",
+        "physical": false
+      },
+      "viewport_safe_insets": {
+        "width_px": 780,
+        "height_px": 1688,
+        "density_dpi": 320,
+        "safe_insets": null
+      },
+      "font_scale": 1,
+      "locale_theme_reduced_motion": {
+        "locale": "de",
+        "theme": "light",
+        "reduced_motion": null
+      },
+      "actual_existing_states": [
+        "scoped exam detail"
+      ],
+      "expected_payload_or_value_literal": "exact destination and Children tab; title Native official exam; Back returns to notice",
+      "legacy_baseline_test": {
+        "path": "apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/NativeV2JourneyTest.kt",
+        "title": "uiT0406GuardianNoticeBack",
+        "artifact_files": [
+          "qa-artifacts/native-account/v3-notice-exam-de.png"
+        ]
+      },
+      "test_case_ids": [],
+      "required_case_ids_pending": [
+        "UI-T01-01",
+        "UI-T01-06",
+        "UI-T02-10",
+        "UI-T03-02",
+        "UI-T04-06",
+        "UI-T12-01",
+        "UI-T12-02",
+        "UI-T12-03",
+        "UI-T12-07",
+        "UI-T12-09"
+      ],
+      "additional_consumer_candidates_pending": [
+        "UI-T09-04",
+        "UI-T09-13"
+      ],
+      "target_ids": [
+        "VR01",
+        "VR02",
+        "VR05",
+        "VR10",
+        "VR16"
+      ],
+      "baseline_capture": {
+        "run_id": 48909647375,
+        "job_id": 150422893804,
+        "git_sha": "c3682517afa54f57759fb9a121738382150966f5",
+        "status": "CAPTURED_PARTIAL_V3_BASELINE",
+        "artifact": {
+          "id": 16588437673,
+          "digest": "sha256:eb86fb283a40abb03f19eed7c02d8f86e0b8a3997ed38f1817e5fdfbe337f29c",
+          "archive_integrity": "SHA256_MATCH_ZIP_CRC_OK",
+          "files": [
+            "qa-artifacts/native-account/v3-notice-exam-de.png"
+          ],
+          "viewport_verified_from_png": true
+        },
+        "exact_method": {
+          "exit": 0,
+          "expected_count": 1,
+          "passed": 1,
+          "retry": 0,
+          "selector": "UI-T04-06:guardian-notice-back-de"
+        },
+        "observations": "exact destination and Children tab; title Native official exam; Back returns to notice"
+      },
+      "candidate_capture": null,
+      "reviewer_and_disposition": {
+        "reviewer": null,
+        "status": "VISUAL_REVIEW_PENDING"
+      },
+      "source_NA_or_blocker_reason": "One real baseline variant only; other caller/role/profile/state/consumer and independent physical/visual review pending.",
+      "status": "PARTIAL_V3_BASELINE_CAPTURED_NOT_ACCEPTED"
+    },
+    {
+      "scene_instance_id": "A-020-notice-detail-notice-back-unavailable-de-api35",
+      "seed_id": "A-020-notice-detail",
+      "fixture_id": "F-A-NOTICE-01",
+      "actor_scope_and_role": "guardian-other/guardian; isolated synthetic",
+      "existing_capabilities": {
+        "source": "actual authenticated session and notification API state; full capability census pending"
+      },
+      "route_query_or_workspace_args": "WorkspacePage.Notifications(notice)",
+      "actual_render_predicate": "different session; real state unavailable",
+      "caller_tab": "notification route; exact root tab not separately asserted",
+      "platform_profile": "A",
+      "device_OS_browser_build": {
+        "api": 35,
+        "build": "AE3A.240806.043",
+        "physical": false
+      },
+      "viewport_safe_insets": {
+        "width_px": 780,
+        "height_px": 1688,
+        "density_dpi": 320,
+        "safe_insets": null
+      },
+      "font_scale": 1,
+      "locale_theme_reduced_motion": {
+        "locale": "de",
+        "theme": "light",
+        "reduced_motion": null
+      },
+      "actual_existing_states": [
+        "unavailable target"
+      ],
+      "expected_payload_or_value_literal": "localized unavailable text, no old title",
+      "legacy_baseline_test": {
+        "path": "apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/NativeV2JourneyTest.kt",
+        "title": "uiT0406GuardianNoticeBack",
+        "artifact_files": [
+          "qa-artifacts/native-account/v3-notice-unavailable-de.png"
+        ]
+      },
+      "test_case_ids": [],
+      "required_case_ids_pending": [
+        "UI-T01-01",
+        "UI-T01-06",
+        "UI-T02-10",
+        "UI-T03-02",
+        "UI-T04-06",
+        "UI-T12-01",
+        "UI-T12-02",
+        "UI-T12-03",
+        "UI-T12-07",
+        "UI-T12-09"
+      ],
+      "additional_consumer_candidates_pending": [],
+      "target_ids": [
+        "VR01",
+        "VR02",
+        "VR05",
+        "VR10",
+        "VR16"
+      ],
+      "baseline_capture": {
+        "run_id": 48909647375,
+        "job_id": 150422893804,
+        "git_sha": "c3682517afa54f57759fb9a121738382150966f5",
+        "status": "CAPTURED_PARTIAL_V3_BASELINE",
+        "artifact": {
+          "id": 16588437673,
+          "digest": "sha256:eb86fb283a40abb03f19eed7c02d8f86e0b8a3997ed38f1817e5fdfbe337f29c",
+          "archive_integrity": "SHA256_MATCH_ZIP_CRC_OK",
+          "files": [
+            "qa-artifacts/native-account/v3-notice-unavailable-de.png"
+          ],
+          "viewport_verified_from_png": true
+        },
+        "exact_method": {
+          "exit": 0,
+          "expected_count": 1,
+          "passed": 1,
+          "retry": 0,
+          "selector": "UI-T04-06:guardian-notice-back-de"
+        },
+        "observations": "localized unavailable text, no old title"
+      },
+      "candidate_capture": null,
+      "reviewer_and_disposition": {
+        "reviewer": null,
+        "status": "VISUAL_REVIEW_PENDING"
+      },
+      "source_NA_or_blocker_reason": "One real baseline variant only; other caller/role/profile/state/consumer and independent physical/visual review pending.",
+      "status": "PARTIAL_V3_BASELINE_CAPTURED_NOT_ACCEPTED"
     }
   ],
   "root_source_bindings": [
@@ -12318,8 +12692,7 @@
         "unresolved_anchors": []
       }
     ]
-  }
-,
+  },
   "monitor_consumer_bindings": {
     "inspection_sha": "551df27b3d6614d7c68f04fe2b58fe0b5ebfce07",
     "baseline_sha": "1821d9f47fffa7729badf8465ed875225d442163",

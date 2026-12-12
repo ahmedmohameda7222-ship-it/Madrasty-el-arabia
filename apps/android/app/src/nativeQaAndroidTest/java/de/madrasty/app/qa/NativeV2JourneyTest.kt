@@ -190,4 +190,81 @@ class NativeV2JourneyTest {
             instrumentation.runOnMainSync { store.clear() }
         }
     }
+
+    @Test
+    fun uiT0406GuardianDirectChild() {
+        val exam = fixture.getJSONObject("notifications").getString("examId")
+        val title = "Native official exam"
+        val child = id("ahmed")
+        val store = ViewModelStore()
+        lateinit var model: IdentityViewModel
+        val nav = SchoolNavigation()
+        instrumentation.runOnMainSync {
+            val app = context.applicationContext as Application
+            model = ViewModelProvider(store, ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        var phase = "setup"
+        try {
+            compose.setContent {
+                InterfaceLanguageProvider("de", {}) {
+                    SchoolTheme(darkMode = false) {
+                        Surface {
+                            val session = model.session
+                            if (session != null) key(session.actor) { SchoolWorkspace(model, session, nav) }
+                        }
+                    }
+                }
+            }
+            phase = "authorized guardian sign-in"
+            compose.runOnIdle { model.signIn(email("guardian-de"), fixture.getString("password")) }
+            compose.waitUntil(45_000) { !model.pending && model.session != null }
+            assertEquals(Persona.Guardian, model.session?.actor?.persona)
+            assertNull(model.failure)
+            phase = "real Children tab and scoped row"
+            clickText("Kinder")
+            compose.waitUntil(30_000) { nav.page == WorkspacePage.Tabs && nav.activeTab(Persona.Guardian) == SchoolTab.Children && nav.child == child }
+            waitForText("Prüfungen")
+            capture("v3-direct-child-hub-de")
+            clickText("Prüfungen")
+            compose.waitUntil(30_000) { nav.page == WorkspacePage.Exams(child) }
+            assertEquals(SchoolTab.Children, nav.activeTab(Persona.Guardian))
+            val examRow = hasClickAction() and hasText(title, substring = true) and isEnabled()
+            compose.waitUntil(30_000) { compose.onAllNodes(examRow).fetchSemanticsNodes().size == 1 }
+            val row = compose.onNode(examRow)
+            if (!row.isDisplayed()) row.performScrollTo()
+            row.assertIsDisplayed()
+            capture("v3-direct-child-exam-list-de")
+            phase = "real scoped exam detail"
+            row.performClick()
+            waitForText("Zurück zu den Prüfungen")
+            waitForText(title, substring = true)
+            val actual = runBlocking(Dispatchers.Main.immediate) {
+                JSONObject(model.schoolRequest("/academics/exams/$exam?childId=$child")).getJSONObject("data")
+            }
+            assertEquals(exam, actual.getString("id"))
+            assertEquals(title, actual.getString("title"))
+            assertEquals(WorkspacePage.Exams(child), nav.page)
+            capture("v3-direct-child-exam-detail-de")
+            phase = "local list Back then workspace Back"
+            clickText("Zurück zu den Prüfungen")
+            compose.waitUntil(30_000) { compose.onAllNodes(examRow).fetchSemanticsNodes().size == 1 }
+            assertEquals(WorkspacePage.Exams(child), nav.page)
+            assertEquals(SchoolTab.Children, nav.activeTab(Persona.Guardian))
+            compose.onAllNodesWithText("Zurück zu den Prüfungen").assertCountEquals(0)
+            clickText("Zurück")
+            compose.waitUntil(30_000) { nav.page == WorkspacePage.Tabs && nav.activeTab(Persona.Guardian) == SchoolTab.Children && nav.child == child }
+            waitForText("Prüfungen")
+            capture("v3-direct-child-return-de")
+        } catch (failure: Throwable) {
+            Log.e("MadrastyNativeQA", "V3 direct-child baseline failed at $phase")
+            throw failure
+        } finally {
+            if (model.session != null) {
+                instrumentation.runOnMainSync { model.signOut(false) }
+                compose.waitUntil(45_000) { !model.pending }
+            }
+            compose.waitForIdle()
+            instrumentation.runOnMainSync { store.clear() }
+        }
+    }
 }

@@ -170,11 +170,15 @@ test("B00 workflow binds exact requests to fixtures, job outputs and persona mat
     assert.equal(result.status,0,id+" "+result.stderr);
     const expected=["baseline","native","compatibility","identity","motion","font","back","back_fallback","roster"].map(k=>k+"="+flags.includes(k));
     if(flags.includes("native_v3"))expected.push("native_v3=true");
+    if(flags.includes("native_v3_direct"))expected.push("native_v3_direct=true");
     assert.deepEqual(readFileSync(output,"utf8").trimEnd().split(/\r?\n/).sort(),
       [...expected,"back_apis="+JSON.stringify(flags.includes("back_fallback")?[35]:[32,35]),"web_roles="+JSON.stringify(expectedRoles)].sort(),id);
   }
   check("native-auth-probe-01","native-auth-fixture-01",["native","native_v3"]);
   check("native-auth-probe-01",existing);
+  check("native-auth-probe-02","native-direct-child-fixture-01",["native","native_v3","native_v3_direct"]);
+  check("native-auth-probe-02","native-auth-fixture-01");
+  check("native-auth-probe-01","native-direct-child-fixture-01");
   check("native-cache-probe-01","native-auth-fixture-01");
   check("native-font-probe-01","native-font-fixture-01",["font"]);
   check("native-font-probe-02","native-font-fixture-01",["font"]);
@@ -298,5 +302,40 @@ test("B00 web font request selects only the exact fallback comparison title",t=>
   ]){
     writeFileSync(join(cwd,"docs/execution/native-ui-v3-ci-request.json"),JSON.stringify({request_id}));
     assert.equal(execFileSync(process.execPath,["-p",expression],{cwd,encoding:"utf8"}).trim(),title,request_id);
+  }
+});
+
+// Independent direct-child selection must never silently run the notice method.
+test("live V3 direct-child binding selects the independent exact method",()=>{
+  const live=JSON.parse(readFileSync(new URL("./native-ui-v3-selection.json",import.meta.url),"utf8"));
+  const frozen=JSON.parse(readFileSync(new URL("../../docs/design/native-ui-acceptance-registry-v3.json",import.meta.url),"utf8"));
+  const key="UI-T04-06:guardian-direct-child-de";
+  assert.deepEqual(runnerModule.resolveV3NativeRun({QA_NATIVE_V3_CASE:key},live,frozen),{
+    className:"de.madrasty.app.qa.NativeV2JourneyTest",selected:["uiT0406GuardianDirectChild"],
+    selector:"de.madrasty.app.qa.NativeV2JourneyTest#uiT0406GuardianDirectChild",screenshotMinimum:4
+  });
+  assert.throws(()=>runnerModule.resolveV3NativeRun({QA_NATIVE_V3_CASE:key,QA_NATIVE_JOURNEY:nativeJourneys[0]},live,frozen));
+});
+
+test("B00 native selector step dispatches direct-child and notice to distinct exact cases",t=>{
+  const workflow=readFileSync(".github/workflows/native-ui-v3-qa.yml","utf8");
+  const script=workflow.split("name: Bind exactly one validated authenticated selector")[1].split("run: |\n")[1].split("\n      - name:")[0];
+  const shell=process.platform==="win32"?join(process.env.ProgramFiles,"Git/bin/bash.exe"):"/bin/bash";
+  const cwd=mkdtempSync(join(tmpdir(),"b00-native-selector-"));
+  t.after(()=>rmSync(cwd,{recursive:true,force:true}));
+  const gitDir=execFileSync("git",["rev-parse","--absolute-git-dir"],{encoding:"utf8"}).trim();
+  for(const [journey,expected] of [
+    ["v3GuardianNoticeBack","QA_NATIVE_V3_CASE=UI-T04-06:guardian-notice-back-de"],
+    ["v3GuardianDirectChild","QA_NATIVE_V3_CASE=UI-T04-06:guardian-direct-child-de"],
+    ["nativeRoleProfileGuardianGerman","QA_NATIVE_JOURNEY=nativeRoleProfileGuardianGerman"],
+    ["unregistered",null]
+  ]){
+    const output=join(cwd,journey+".env");
+    const result=spawnSync(shell,["-c",script],{cwd,encoding:"utf8",env:{...process.env,GIT_DIR:gitDir,GITHUB_ENV:output,QA_SELECTED_JOURNEY:journey}});
+    assert.ifError(result.error);
+    if(expected===null){assert.equal(result.status,2);assert.equal(existsSync(output),false);continue;}
+    assert.equal(result.status,0,journey+" "+result.stderr);
+    assert.equal(readFileSync(output,"utf8").trim(),expected);
+    if(journey.startsWith("v3"))assert.equal(readFileSync(join(cwd,"qa-artifacts/native-v3-auth/selector.txt"),"utf8").trim(),expected.split("=")[1]);
   }
 });
