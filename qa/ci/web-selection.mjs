@@ -477,6 +477,10 @@ const lanes=Object.freeze({
     ...run('ui-calendar-preview.spec.ts','UI-T04-05 pending regular calendar update cannot dismiss its real modal',{},'off'),
     requiredPngs:['qa-artifacts/ui-after/calendar-weekdays-held-desktop.png'],
   }],{trace:'off'}),
+  'bank-current-password-proof-web':lane('chromium',[{
+    ...run('ui-bank-current-password-proof.spec.ts',undefined,{},'off'),
+    requiredPngs:['review-inert','wrong-no-update','confirmed'].map(stage=>'qa-artifacts/ui-after/desktop-bank-password-'+stage+'.png'),
+  }],{trace:'off'}),
   'profile-busy-desktop':lane('chromium',[{
     ...run('ui-profile-dirty-exit.spec.ts','UI-T04-05 pending Profile save blocks shell Back until the real write resolves',{QA_V3_OWN_PROFILE_ADAPTER:'web'},'off'),
     requiredPngs:['qa-artifacts/ui-after/profile-save-held-desktop.png'],

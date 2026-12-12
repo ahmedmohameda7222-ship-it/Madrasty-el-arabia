@@ -62,7 +62,9 @@ test("UI-T02-11 signed Calendar day Remove opener and Save keep independent effe
         await expect(save).toBeEnabled();
         const dialog=page.getByRole("dialog",{name:t.title,exact:true});
         const geometry=async()=>opener.evaluate((remove,name)=>{
-          const save=remove.previousElementSibling;
+          const neighbour=remove.previousElementSibling;
+          // NativeButton renders a live status node immediately after its submit control.
+          const save=neighbour?.matches(".native-button-status[role=status]")?neighbour.previousElementSibling:neighbour;
           if(!(save instanceof HTMLButtonElement)||save.type!=="submit"||save.textContent?.trim()!==name)throw Error("Expected exact adjacent Save");
           function control(el:Element){
             const r=el.getBoundingClientRect(),css=getComputedStyle(el), ink:DOMRect[]=[];

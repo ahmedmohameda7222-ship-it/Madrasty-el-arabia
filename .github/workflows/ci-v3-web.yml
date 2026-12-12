@@ -113,6 +113,7 @@ on:
       - 'qa/web/ui-signed-voice-playback.spec.ts'
       - 'qa/web/ui-calendar-remove-confirmation-priority.spec.ts'
       - 'qa/web/ui-calendar-remove-opener-geometry.spec.ts'
+      - 'qa/web/ui-bank-current-password-proof.spec.ts'
       - 'qa/web/ui-family-import-choice-target.spec.ts'
       - 'qa/web/ui-excuse-dirty-return.spec.ts'
       - 'qa/web/ui-publishing-draft-exit.spec.ts'
@@ -152,6 +153,7 @@ jobs:
           if [[ -z "$MODE" ]]; then
             case "$PUSH_MARKER" in
               V3_WEB_MATRIX_ROUTING_RECOVERY) MODE=mapped-web-routing-recovery ;;
+              V3_WEB_CALENDAR_OPENER_AND_BANK_PROOF) MODE=calendar-opener-and-bank-proof ;;
               V3_WEB_CLASS_NEWS_AND_UNREAD_EXACT) MODE=class-news-and-unread-exact ;;
               V3_WEB_CALENDAR_REMOVE_AND_IMPORT_HIT_TARGETS) MODE=calendar-remove-and-import-hit-targets ;;
               V3_WEB_INDIVIDUAL_GRADE_SAVE_RETRY) MODE=individual-grade-save-retry ;;
@@ -402,6 +404,7 @@ jobs:
             mapped-cramped-date) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^calendar-cramped-date-(ios|android|web)$"))]} | select(.include|length==3)') ;;
             mapped-profile-homework-retry) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(profile-confirmation-priority|homework-create-held-retry)-(ios|android|web)$"))]} | select(.include|length==6)') ;;
             mapped-profile-confirmation-priority) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^profile-confirmation-priority-(ios|android|web)$"))]} | select(.include|length==3)') ;;
+            calendar-opener-and-bank-proof) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(calendar-remove-opener-(ios|android|web)|bank-current-password-proof-web)$"))]} | select(.include|length==4)') ;;
             calendar-remove-and-import-hit-targets) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(calendar-remove-opener|import-choice-target)-(ios|android|web)$"))]} | select(.include|length==6)') ;;
             mapped-calendar-remove-shape) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^calendar-remove-dialog-(ios|android|web)$"))]} | select(.include|length==3)') ;;
             mapped-after-active-scope-missing) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="after-active-role-isolation-ios" or .lane=="after-active-role-isolation-web")]} | select(.include|length==2)') ;;
