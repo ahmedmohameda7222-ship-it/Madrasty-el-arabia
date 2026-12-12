@@ -233,6 +233,9 @@ function Roster({ locale, schoolClass, classes, editable, student }: {
   const [students, setStudents] = useState<z.infer<typeof studentsSchema>>([]);
   const [picked, setPicked] = useState<string[]>([]);
   const [move, setMove] = useState<{ record: Enrollment; action: "transfer" | "withdraw" }>();
+  const [confirmMoveClose,setConfirmMoveClose]=useState(false);
+  const closeMoveOrigin=useRef<HTMLButtonElement|null>(null);
+  const discardMovePrompt=locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
   const [history, setHistory] = useState<Enrollment[]>([]);
   const action = useAction(locale), command = useAdminCommand();
   const [studentError,setStudentError] = useState<unknown>();
@@ -303,8 +306,30 @@ function Roster({ locale, schoolClass, classes, editable, student }: {
       </select></label>}
       <label>{text.reason}<input name="reason" required maxLength={400} /></label>
       <NativeActionGroup><NativeButton type="submit" variant="primary" busy={action.pending} busyLabel={dictionary(locale).pending}>{text.save}</NativeButton>
-      <NativeButton disabled={action.pending} onClick={() => setMove(undefined)}>{dictionary(locale).close}</NativeButton></NativeActionGroup>
+      <NativeButton disabled={action.pending} onClick={event=>{
+        if(action.pending)return;
+        const origin=event.currentTarget;
+        const owner=origin.form;
+        if(!owner)return;
+        const draft=new FormData(owner);
+        if(["date","class","reason"].some(field=>!!draft.get(field))){
+          closeMoveOrigin.current=origin;
+          setConfirmMoveClose(true);
+        }else setMove(undefined);
+      }}>{dictionary(locale).close}</NativeButton></NativeActionGroup>
     </form>}
+    <NativeOverlay open={confirmMoveClose&&!!move} trigger={closeMoveOrigin} onDismiss={()=>setConfirmMoveClose(false)}
+      className="scope-sheet auth-form" aria-label={discardMovePrompt}>
+      <h2>{discardMovePrompt}</h2>
+      <NativeActionGroup>
+        <NativeButton autoFocus onClick={()=>setConfirmMoveClose(false)}>{locale==="ar"?"إلغاء":"Abbrechen"}</NativeButton>
+        <NativeButton variant="destructive" disabled={action.pending} onClick={()=>{
+          if(action.pending)return;
+          setConfirmMoveClose(false);
+          setMove(undefined);
+        }}>{locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton>
+      </NativeActionGroup>
+    </NativeOverlay>
     {editable && <>
       <h3>{text.place}</h3>
       {studentError != null && <p role="alert">{requestProblem(locale,studentError)}</p>}
