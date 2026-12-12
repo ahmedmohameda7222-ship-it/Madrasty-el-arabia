@@ -94,6 +94,21 @@ try{
     console.log("Seeded one synthetic Bank revision and verified the normal denied Guardian read and preview; no real banking.");
     return;
   }
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0503NativeBulkGradeSaveRejectsAndRetriesOneExactCommand"){
+    const teacher=await school.bearer("teacher","teacher");
+    const auth={token:teacher,persona:"teacher" as const};
+    const title="QA signed Native bulk grades";
+    const day=schoolClock.day;
+    const work=(await fixtureApi(school,"/academics/homework",{...auth,method:"POST",key:randomUUID(),status:201,
+      body:{offeringId:offering.offeringId,title,instructions:"Isolated Gradebook only",lessonId:null,issuedOn:day,dueOn:schoolClock.homeworkDue}})).payload.data.id;
+    assert.match(work,/^[a-f0-9-]{36}$/);
+    const rows=(await fixtureApi(school,"/academics/homework/"+work+"/grades?limit=35",auth)).payload.data;
+    assert.deepEqual(rows.map(row=>row.studentId).sort(),[ids.ahmed,ids.omar].sort());
+    assert.ok(rows.every(row=>row.score===null&&row.feedback===null&&row.visible===false&&row.canEdit===true));
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,
+      gradeBulkRetry:{work,title,student:ids.ahmed,revision:rows.find(row=>row.studentId===ids.ahmed).revision}}),{flag:"wx",mode:0o600});
+    return;
+  }
   if(process.env.QA_NATIVE_JOURNEY==="uiT0503_nativeAttendanceSaveRejectsToDurableDraftAndRetriesOnce"){
     const teacher=await school.bearer("teacher","teacher");
     const day=schoolClock.day;

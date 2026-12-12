@@ -265,6 +265,7 @@ const newsGate=(classNewsRetry||schoolwideNewsRetry)?createNewsRetryGate({
     throw Error("Isolated News publication hold expired");
   },
 }):undefined;
+const gradeBulkRetry=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.gradeBulkRetry;
 const gradeSaveRetry=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.gradeSaveRetry;
 const releaseVersionMode=direct&&(process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.releaseVersionOptional?"optional":
   process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.releaseVersionMandatory?"mandatory":undefined);
@@ -344,13 +345,14 @@ const financeSummaryGate=financeSummaryMode?createFinanceSummaryRecoveryGate({
     throw Error("Isolated Finance Summary failure phase was not acknowledged");
   },
 }):undefined;
-const gradeStages=["armed","held","held-frame","reject","rejected-frame","retry-held","submit","finished"];
+const gradeStages=["armed","held","held-frame","reject","rejected-frame","retry-held","submit","finished",
+  ...(gradeBulkRetry?["committed-held","deliver"]:[])];
 const gradeFile=stage=>{
   assert.ok(gradeStages.includes(stage));
   return "files/native-qa-grade-save-retry-"+stage;
 };
 const hasGradeMark=stage=>qaShell("test -f "+gradeFile(stage)).then(()=>true,()=>false);
-let gradeAuthority,gradePupil;
+let gradeAuthority,gradePupil,gradeBulkFixture;
 async function gradeBarrier(ready,release,deadline,verifyAuthority){
   assert.ok(await hasGradeMark("armed"),"Isolated Native Gradebook retry was not armed");
   await verifyAuthority();
@@ -367,12 +369,28 @@ async function gradeBarrier(ready,release,deadline,verifyAuthority){
   }while(performance.now()<deadline);
   throw Error("Isolated Gradebook retry phase was not acknowledged");
 }
-const gradeSaveGate=gradeSaveRetry?createGradeSaveRetryGate({
+const gradeSaveGate=(gradeSaveRetry||gradeBulkRetry)?createGradeSaveRetryGate({
+  bulk:gradeBulkRetry?{
+    get work(){return gradeBulkFixture?.work;},
+    get student(){return gradeBulkFixture?.student;},
+    get revision(){return gradeBulkFixture?.revision;},
+  }:undefined,
   readTarget:async()=>command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat",gradeFile("armed")]),
   expectedPupil:()=>gradePupil,
   hold:(work,deadline)=>gradeBarrier("held","reject",deadline,()=>gradeAuthority.beforeReject(work)),
   retry:(work,deadline)=>gradeBarrier("retry-held","submit",deadline,()=>gradeAuthority.beforeRetry(work)),
-  beforeResult:work=>gradeAuthority.beforeDelivery(work),
+  beforeResult:async work=>{
+    await gradeAuthority.beforeDelivery(work);
+    if(gradeBulkRetry){
+      await qaShell("umask 077; touch "+gradeFile("committed-held"));
+      const deadline=performance.now()+6500;
+      do{
+        if(await hasGradeMark("deliver"))return;
+        await delay(80);
+      }while(performance.now()<deadline);
+      throw Error("Exact Native bulk confirmation was not released");
+    }
+  },
 }):undefined;
 const contactTextStages=["armed","held","held-frame","reject","rejected-frame","retry-held","submit","reaction-target","finished"];
 const contactTextFile=stage=>{
@@ -873,7 +891,7 @@ const browserVoiceGate=browserDiscard?createPendingExitGate("voice",async()=>{
   throw Error("Browser did not acknowledge the isolated voice discard");
 },{discard:true}):undefined;
 const instrument=(selector)=>new Promise((resolve,reject)=>{
-  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),...(financeSummaryGate?["-e","financeSummaryRecoveryGate",financeSummaryMode]:[]),...(numericGate?["-e","financeNumericGate","numeric-cold"]:[]),...(attendanceNumericGate?["-e","attendanceNumericGate","attendance-numeric-read"]:[]),...(attendanceSaveGate?["-e","attendanceSaveRetryGate","attendance-save-retry"]:[]),...(receiptRefundGate?["-e","receiptRefundGate","receipt-partial-refund"]:[]),...(gradeSaveGate?["-e","gradeSaveRetryGate","grade-save-retry"]:[]),...(newsGate?["-e","newsRetryGate",newsMode]:[]),...(homeworkGate?["-e","homeworkCreateRetryGate","homework-create-retry"]:[]),...(contactTextGate?["-e","contactTextRetryGate","contact-text-retry"]:[]),...(paymentRetryGate?["-e","paymentRetryGate","payment-retry"]:[]),...(publicationRetryGate?["-e","publicationRetryGate","publication-retry"]:[]),...(scopeVariant?["-e","scopeVariant",scopeVariant]:[]),...(inboxVariant?["-e","inboxVariant",inboxVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
+  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),...(financeSummaryGate?["-e","financeSummaryRecoveryGate",financeSummaryMode]:[]),...(numericGate?["-e","financeNumericGate","numeric-cold"]:[]),...(attendanceNumericGate?["-e","attendanceNumericGate","attendance-numeric-read"]:[]),...(attendanceSaveGate?["-e","attendanceSaveRetryGate","attendance-save-retry"]:[]),...(receiptRefundGate?["-e","receiptRefundGate","receipt-partial-refund"]:[]),...(gradeSaveGate?["-e","gradeSaveRetryGate",gradeBulkRetry?"grade-bulk-retry":"grade-save-retry"]:[]),...(newsGate?["-e","newsRetryGate",newsMode]:[]),...(homeworkGate?["-e","homeworkCreateRetryGate","homework-create-retry"]:[]),...(contactTextGate?["-e","contactTextRetryGate","contact-text-retry"]:[]),...(paymentRetryGate?["-e","paymentRetryGate","payment-retry"]:[]),...(publicationRetryGate?["-e","publicationRetryGate","publication-retry"]:[]),...(scopeVariant?["-e","scopeVariant",scopeVariant]:[]),...(inboxVariant?["-e","inboxVariant",inboxVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
   let output="",overflow=false;
   child.stdout.setEncoding("utf8");
   child.stdout.on("data",chunk=>{
@@ -1000,6 +1018,7 @@ try{
     isolatedVoiceAck:knownVoiceGate,
     isolatedHomeworkIdentity:homeworkGate,
     isolatedAttendanceRowsIdentity:attendanceSaveGate,
+    isolatedGradeBulkIdentity:gradeBulkRetry?gradeSaveGate:undefined,
     observeReceiptIdentity:paymentRetryGate?.observeIdentity});
   await listen(webProxy,4301);
   let ready=false;
@@ -1139,10 +1158,17 @@ try{
         password:checked.QA_SEED_PASSWORD,publishableKey:status.PUBLISHABLE_KEY,classId:schoolwideNewsRetry?undefined:seeded.attendance?.classId,scope:schoolwideNewsRetry?"school":"class"});
     }
     if(gradeSaveGate){
-      gradePupil=JSON.parse(readFileSync(fixturePath,"utf8")).ids?.ahmed;
+      const seededGrade=JSON.parse(readFileSync(fixturePath,"utf8"));
+      gradePupil=seededGrade.ids?.ahmed;
+      if(gradeBulkRetry){
+        gradeBulkFixture=seededGrade.gradeBulkRetry;
+        assert.match(gradeBulkFixture?.work??"",/^[a-f0-9-]{36}$/);
+        assert.equal(gradeBulkFixture?.student,gradePupil);
+        assert.ok(Number.isInteger(gradeBulkFixture?.revision));
+      }
       gradeAuthority=await independentGradeAuthority({
         ca,run:checked.QA_RUN_ID,password:checked.QA_SEED_PASSWORD,
-        publishableKey:status.PUBLISHABLE_KEY,pupil:gradePupil,
+        publishableKey:status.PUBLISHABLE_KEY,pupil:gradePupil,bulk:gradeBulkRetry,
       });
     }
     if(paymentRetryGate){
@@ -1673,6 +1699,7 @@ try{
     if(minimum>0){
       mkdirSync("qa-artifacts/native-account",{recursive:true});
       const exactStages=selected.length===1 && ({
+        [optionalNativeJourneys.gradeBulkRetry]: ["teacher-de-grade-bulk-retry-",["held","rejected","committed-held","confirmed"]],
         [optionalNativeJourneys.distinctGuardianSwitch]: ["guardian-de-distinct-account-", ["first","signed-out","second","restored-second"]],
         [optionalNativeJourneys.guardianBrowseRevocation]: ["guardian-de-browse-revocation-", ["authorized","returned","allowed-sibling"]],
         [optionalNativeJourneys.guardianPersistentNav]: ["guardian-de-material-nav-", ["kinder-scrolled","kontakt-selected"]],
@@ -1814,7 +1841,8 @@ try{
       if(gradeSaveGate){
         const digests=new Set();
         for(const stage of ["held","rejected","confirmed"]){
-          const png=readFileSync(join("qa-artifacts/native-account","teacher-de-grade-save-retry-"+stage+".png"));
+          const png=readFileSync(join("qa-artifacts/native-account",
+            (gradeBulkRetry?"teacher-de-grade-bulk-retry-":"teacher-de-grade-save-retry-")+stage+".png"));
           assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact Native Gradebook retry capture");
           digests.add(createHash("sha256").update(png).digest("hex"));
         }

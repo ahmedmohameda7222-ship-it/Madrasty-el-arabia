@@ -1063,5 +1063,32 @@
   ],
   "bank-current-password-proof-android": [
     "d657d545681c5268f25381113a3537af59c95eb05707648f7d3c2723f3221c9a"
+  ],
+  "graded-bulk-save-retry-ios": [
+    "c76d287ba13dd8fb6ec5efa86d662282760da6f2d7f9e661d07325e2eb17b318"
+  ],
+  "graded-bulk-save-retry-android": [
+    "a60a10f3dde30b7b5a4e9c35bebbb29cc18c23d45a8fd862b65dc6a8d9924738"
+  ],
+  "graded-bulk-save-retry-web": [
+    "a60a10f3dde30b7b5a4e9c35bebbb29cc18c23d45a8fd862b65dc6a8d9924738"
+  ],
+  "exam-choice-hit-target-ios": [
+    "9c2d467bbe306a1afbb07fe01d19b88a141af5bd5bb388d8e6b6b8abf6915835"
+  ],
+  "exam-choice-hit-target-android": [
+    "fd195f91ae078b5641ba2fa736359b2bd073eba65e50c18b110f2093347bc2df"
+  ],
+  "exam-choice-hit-target-web": [
+    "fd195f91ae078b5641ba2fa736359b2bd073eba65e50c18b110f2093347bc2df"
+  ],
+  "record-payment-numeric-ios": [
+    "5539cef4997f086a7e29a3ffa9a47cd48519f2529b8fda9814cc0c30687777f7"
+  ],
+  "record-payment-numeric-android": [
+    "574a402a92d7bc0d65fefe61f34febd318f953106cac66183f744961aa736504"
+  ],
+  "record-payment-numeric-web": [
+    "574a402a92d7bc0d65fefe61f34febd318f953106cac66183f744961aa736504"
   ]
 }

@@ -477,6 +477,20 @@ const lanes=Object.freeze({
     ...run('ui-calendar-preview.spec.ts','UI-T04-05 pending regular calendar update cannot dismiss its real modal',{},'off'),
     requiredPngs:['qa-artifacts/ui-after/calendar-weekdays-held-desktop.png'],
   }],{trace:'off'}),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
+    ['graded-bulk-save-retry-'+adapter,lane(engine,[{
+      ...run('ui-grade-bulk-save-retry.spec.ts',undefined,{QA_V3_GRADE_BULK_RETRY_ADAPTER:adapter},'off'),
+      requiredPngs:['held','rejected','committed-held','confirmed'].map(stage=>`qa-artifacts/ui-after/grade-bulk-retry-${adapter}-${stage}.png`),
+    }],{trace:'off'})],
+    ['exam-choice-hit-target-'+adapter,lane(engine,[{
+      ...run('ui-exam-choice-target.spec.ts',undefined,{QA_V3_EXAM_CHOICE_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['label-checked','glyph-unchecked'].map(stage=>`qa-artifacts/ui-after/exam-choice-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'})],
+    ['record-payment-numeric-'+adapter,lane(engine,[{
+      ...run('ui-record-payment-numeric.spec.ts',undefined,{QA_V3_PAYMENT_NUMERIC_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/record-payment-numeric-${adapter}-${locale}-partial.png`),
+    }],{trace:'off'})],
+  ])),
   'receipt-partial-refund-held-android':lane('chromium',[{
     ...run('ui-receipt-partial-refund-held.spec.ts',undefined,{},'off'),
     requiredPngs:['closed','held','confirmed'].map(stage=>'qa-artifacts/ui-after/receipt-partial-refund-wa-'+stage+'.png'),

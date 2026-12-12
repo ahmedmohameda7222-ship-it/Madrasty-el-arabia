@@ -115,6 +115,9 @@ on:
       - 'qa/web/ui-calendar-remove-confirmation-priority.spec.ts'
       - 'qa/web/ui-calendar-remove-opener-geometry.spec.ts'
       - 'qa/web/ui-bank-current-password-proof.spec.ts'
+      - 'qa/web/ui-grade-bulk-save-retry.spec.ts'
+      - 'qa/web/ui-exam-choice-target.spec.ts'
+      - 'qa/web/ui-record-payment-numeric.spec.ts'
       - 'qa/web/ui-receipt-partial-refund-held.spec.ts'
       - 'qa/web/ui-family-import-choice-target.spec.ts'
       - 'qa/web/ui-excuse-dirty-return.spec.ts'
@@ -155,6 +158,7 @@ jobs:
           if [[ -z "$MODE" ]]; then
             case "$PUSH_MARKER" in
               V3_WEB_MATRIX_ROUTING_RECOVERY) MODE=mapped-web-routing-recovery ;;
+              V3_CASE_CHECKBOX_GRADE_AND_NUMERIC_REMAINDER) MODE=checkbox-grade-and-numeric-remainder ;;
               V3_CASE_WI_COLD_BADGE_AND_REFUND_NATIVE) MODE=wi-badge-and-web-refund-retest ;;
               V3_CASE_UNREAD_BADGE_AND_RECEIPT) MODE=unread-badge-and-receipt ;;
               V3_CASE_CALENDAR_TOUCH_AND_BANK_MOBILE) MODE=calendar-touch-and-bank-mobile ;;
@@ -443,6 +447,7 @@ jobs:
             finance-chart-only) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^finance-overview-chart-(android|ios|web)$"))]} | select(.include|length==3)') ;;
             calendar-and-inbox-closures) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(calendar-modal-focus-loop|inbox-archive)-(android|ios|web)$"))]} | select(([.include[].lane]|sort)==["calendar-modal-focus-loop-android","calendar-modal-focus-loop-ios","calendar-modal-focus-loop-web","inbox-archive-android","inbox-archive-ios","inbox-archive-web"])') ;;
             calendar-news-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|test("^(calendar-modal-focus-loop|news-publish-held-retry)-(android|ios|web)$")) or .lane=="inbox-archive-android" or .lane=="inbox-archive-ios")]} | select(.include|length==8)') ;;
+            checkbox-grade-and-numeric-remainder) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(graded-bulk-save-retry|exam-choice-hit-target|record-payment-numeric)-(ios|android|web)$"))]} | select(.include|length==9)') ;;
             wi-badge-and-web-refund-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(inbox-unread-count-exact-ios|receipt-partial-refund-held-android)$"))]} | select(.include|length==2)') ;;
             unread-badge-and-receipt) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(inbox-unread-count-exact-(android|web)|inbox-menu-edge-(android|web)|receipt-partial-refund-held-android)$"))]} | select(.include|length==5)') ;;
             class-news-and-unread-exact) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(news-publish-teacher-class|inbox-unread-count-exact)-(ios|android|web)$"))]} | select(.include|length==6)') ;;

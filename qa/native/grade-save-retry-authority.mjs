@@ -3,7 +3,7 @@ import {boundedJson} from "./payment-retry-authority.mjs";
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const feedback="Synthetische Rückmeldung für Wiederholung";
 
-export function createGradeAuthority({pupil,readGrades}){
+export function createGradeAuthority({pupil,readGrades,bulk=false}){
   assert.ok(uuid.test(pupil??""),"Invalid private Gradebook target");
   let work,baseline,unchangedBeforeRetry=false,committed=false;
   async function rows(id){
@@ -30,7 +30,7 @@ export function createGradeAuthority({pupil,readGrades}){
       assert.ok(unchangedBeforeRetry&&!committed);
       const actual=await rows(id);
       const old=baseline.get(pupil),next=actual.get(pupil);
-      assert.ok(next.revision===old.revision+1&&next.score===7&&next.feedback===feedback,"Gradebook retry did not persist the exact authorized grade and feedback");
+      assert.ok(next.revision===old.revision+1&&next.score===7&&next.feedback===(bulk?null:feedback),"Gradebook retry did not persist the exact authorized grade and feedback");
       const other=[...baseline.keys()].find(id=>id!==pupil);
       const original=baseline.get(other),current=actual.get(other);
       assert.ok(current&&current.revision===original.revision&&current.score===original.score&&current.feedback===original.feedback,"Gradebook retry changed the other pupil");
@@ -40,7 +40,7 @@ export function createGradeAuthority({pupil,readGrades}){
   };
 }
 
-export async function independentGradeAuthority({ca,run,password,publishableKey,pupil}){
+export async function independentGradeAuthority({ca,run,password,publishableKey,pupil,bulk=false}){
   assert.ok(/^qa-[a-f0-9]{32}$/.test(run??"")&&typeof password==="string"&&password.length>0&&
     typeof publishableKey==="string"&&publishableKey.startsWith("sb_publishable_")&&uuid.test(pupil??""),"Expected verified disposable Native QA bindings only");
   const token=await boundedJson("https://127.0.0.1:55425/auth/v1/token?grant_type=password",{
@@ -50,5 +50,5 @@ export async function independentGradeAuthority({ca,run,password,publishableKey,
   const headers={authorization:"Bearer "+token.access_token,"x-school-persona":"teacher"};
   const app="https://127.0.0.1:4301";
   await boundedJson(app+"/api/v1/auth/session",{ca,headers,limit:12000});
-  return createGradeAuthority({pupil,readGrades:async work=>(await boundedJson(app+"/api/v1/academics/homework/"+work+"/grades",{ca,headers})).data});
+  return createGradeAuthority({pupil,bulk,readGrades:async work=>(await boundedJson(app+"/api/v1/academics/homework/"+work+"/grades",{ca,headers})).data});
 }
