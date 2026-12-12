@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {existsSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {getWebLane,listWebMatrix} from './web-selection.mjs';
 
@@ -808,4 +808,17 @@ test('actual isolated Guardian deep link keeps independent history and authorize
     assert.equal(lane.artifacts,true);
     assert.deepEqual(lane.specs.map(spec=>[spec.file,spec.expected]),[['ui-notice-deeplink-return-profiles.spec.ts',1]]);
   }
+});
+
+test('trusted focus claim hard-requires headed browser focus and does not replay passing axis criteria',()=>{
+  const focus=getWebLane('inbox-real-focus-android'),axis=getWebLane('inbox-axis-lock-android');
+  assert.equal(focus.engine,'chromium');
+  assert.equal(focus.specs[0].headed,true);
+  assert.notEqual(axis.specs[0].headed,true);
+  assert.equal(focus.specs[0].env.QA_V3_INBOX_TRUSTED_BLUR_ONLY,'1');
+  const spec=readFileSync('qa/web/ui-inbox-axis-lock-android.spec.ts','utf8');
+  assert.match(spec,/focusOnly.*poll\(\(\)=>page\.evaluate\(\(\)=>!document\.hasFocus\(\)\)/);
+  assert.match(spec,/if\(!focusOnly\)await test.step\("native vertical pan/);
+  const runner=readFileSync('qa/ci/run-web-lane.mjs','utf8');
+  assert.match(runner,/spec\.headed===true\?'xvfb-run':'pnpm'/);
 });

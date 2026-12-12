@@ -14,8 +14,12 @@ import {localOrigin,performanceProduction} from "../support/target";
 test.use({...browserOptionsFor("android"),viewport:{width:390,height:420},serviceWorkers:"block"});
 
 type Observation={type:string;x:number;y:number;primary:boolean;trusted:boolean;row:boolean};
+const focusOnly=process.env.QA_V3_INBOX_TRUSTED_BLUR_ONLY==="1";
+const title=focusOnly
+  ?"UI-T08-09 WA headed Inbox cancels an active drag on real browser focus loss"
+  :"UI-T08-09 WA authenticated Inbox locks its axis, yields to native scroll and cancels without mutation";
 
-test("UI-T08-09 WA authenticated Inbox locks its axis, yields to native scroll and cancels without mutation",async({page,context,browserName},info)=>{
+test(title,async({page,context,browserName},info)=>{
   test.skip(browserName!=="chromium","Requires actual Chromium CDP touch; this does not cover WebKit or installed Android.");
   test.setTimeout(100_000);
   const school=schoolFixtures();
@@ -109,7 +113,7 @@ test("UI-T08-09 WA authenticated Inbox locks its axis, yields to native scroll a
       await expect.poll(offset).toBe(0);
       expect(writes).toEqual([]);
     };
-    await test.step("trusted 9 px waits, 10 px locks, and touchcancel rolls back",async()=>{
+    if(!focusOnly)await test.step("trusted 9 px waits, 10 px locks, and touchcancel rolls back",async()=>{
       await begin();
       await moved(9);
       await neutral();
@@ -121,7 +125,7 @@ test("UI-T08-09 WA authenticated Inbox locks its axis, yields to native scroll a
       await expect.poll(()=>observed.slice(from).some(o=>o.type==="pointercancel"&&o.trusted&&o.primary)).toBe(true);
       await neutral();
     });
-    await test.step("diagonal waits below 1.5 and locks at equality; a genuine second finger cancels",async()=>{
+    if(!focusOnly)await test.step("diagonal waits below 1.5 and locks at equality; a genuine second finger cancels",async()=>{
       await begin();
       await moved(14,10);
       await neutral();
@@ -136,7 +140,7 @@ test("UI-T08-09 WA authenticated Inbox locks its axis, yields to native scroll a
       await neutral();
       expect(await scroll.evaluate(el=>el.scrollTop)).toBe(initial);
     });
-    await test.step("native vertical pan owns the scroller and later horizontal travel cannot re-arm the row",async()=>{
+    if(!focusOnly)await test.step("native vertical pan owns the scroller and later horizontal travel cannot re-arm the row",async()=>{
       await begin();
       await move(10,-15);
       await neutral();
@@ -160,12 +164,14 @@ test("UI-T08-09 WA authenticated Inbox locks its axis, yields to native scroll a
       start.y=Math.round(newBox.y+newBox.height*.62);
       expect(await row.evaluate((el,p)=>el.contains(document.elementFromPoint(p.x,p.y)),start)).toBe(true);
       await page.bringToFront();
+      if(focusOnly)await expect.poll(()=>page.evaluate(()=>document.hasFocus())).toBe(true);
       await begin();
       await moved(32);
       await expect(row).toHaveAttribute("data-dragging","true");
       const from=observed.length,newPage=await context.newPage();
       try{
         await newPage.bringToFront();
+        if(focusOnly)await expect.poll(()=>page.evaluate(()=>!document.hasFocus()),{timeout:8000}).toBe(true);
         const actualLoss=await page.evaluate(()=>!document.hasFocus());
         if(actualLoss){
           await expect.poll(()=>observed.slice(from).some(o=>o.type==="blur"&&o.trusted)).toBe(true);

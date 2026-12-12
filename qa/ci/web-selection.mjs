@@ -225,6 +225,10 @@ const lanes=Object.freeze({
       run('ui-notice-deeplink-return-profiles.spec.ts',undefined,{QA_V3_NOTICE_DEEPLINK_ADAPTER:adapter},'off'),
     ],{trace:'off'}),
   ])),
+  'inbox-real-focus-android':lane('chromium',[{
+    ...run('ui-inbox-axis-lock-android.spec.ts',undefined,{QA_V3_INBOX_TRUSTED_BLUR_ONLY:'1'},'off'),
+    headed:true,
+  }],{trace:'off'}),
   'home-authorized-android-pull':lane('chromium',[{
     ...run('ui-home-authorized-pull-android.spec.ts',undefined,{},'off'),
     requiredPngs:['qa-artifacts/ui-after/home-authorized-android-pull-held.png'],

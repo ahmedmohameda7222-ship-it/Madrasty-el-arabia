@@ -24,7 +24,10 @@ try{
     const output=join(lane.artifacts?evidence:temporary,`test-${index}`);
     const args=['exec','playwright','test','--config',`qa/${lane.config}`,`--project=${lane.project}`,'--timeout=120000','--retries=0',`--trace=${trace}`,`--reporter=${reporters}`,`--output=${output}`,spec.file];
     if(spec.grep)args.push('--grep',spec.grep);
-    const child=spawnSync('pnpm',args,{stdio:lane.artifacts?'inherit':'ignore',env:{...process.env,...spec.env,QA_SCREENSHOTS_ONLY:'1',QA_WEB_RESULT_FILE:resultFile}});
+    if(spec.headed===true)args.push('--headed');
+    const executable=spec.headed===true?'xvfb-run':'pnpm';
+    const commandArgs=spec.headed===true?['-a','pnpm',...args]:args;
+    const child=spawnSync(executable,commandArgs,{stdio:lane.artifacts?'inherit':'ignore',env:{...process.env,...spec.env,QA_SCREENSHOTS_ONLY:'1',QA_WEB_RESULT_FILE:resultFile}});
     if(child.error)throw new Error(`V3 web runner could not start for approved lane ${id}`);
     let summary;
     try{summary=JSON.parse(readFileSync(resultFile,'utf8'));}catch{/* missing evidence fails below */}
