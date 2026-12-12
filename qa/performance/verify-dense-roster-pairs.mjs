@@ -18,6 +18,11 @@ const load=(pair,role)=>{
   assert.deepEqual([raw.environment.profile,raw.environment.width,raw.environment.height],identity,"wrong exact paired Gradebook environment");
   assert.equal(raw.environment.platform,"chromium");
   assert.ok(raw.samples.every(sample=>sample.frameGapsMs.length===12));
+  if(profile==="android-web"){
+    assert.match(raw.environment.fixtureShape,/^g5-v2:.*first trusted touchmove to rendered scroll$/);
+    assert.ok(raw.samples.every(sample=>Number.isFinite(sample.touchDownToFrameMs)&&sample.touchDownToFrameMs>=sample.feedbackMs),
+      "missing raw touch down context or scroll activation timestamp");
+  }
   return {...raw,id,role};
 };
 const pairs=[1,2].map(pair=>({baseline:load(pair,"baseline"),candidate:load(pair,"candidate")}));

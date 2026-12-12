@@ -9,6 +9,7 @@ import {localOrigin,performanceProduction} from "../support/target";
 type ScopeSample={
   feedbackMs:number;frameGapsMs:number[];anchorShiftPx:number;focusKept:boolean;visibleStall:boolean;
   addedRequests:number;duplicateReads:number;writes:number;
+  touchDownToFrameMs?:number;
 };
 const active=process.env.QA_V3_DENSE_ROSTER==="1";
 if(active)test("G5 measures real populated gradebook scroll and retained edit focus on the compiled app",async({browser,browserName})=>{
@@ -119,31 +120,46 @@ if(active)test("G5 measures real populated gradebook scroll and retained edit fo
       const anchor=await viewport.evaluate((main,touchProfile)=>{
         if(main.scrollTop<200||main.scrollHeight-main.clientHeight-main.scrollTop<300)
           throw Error("Measured roster anchor must have scroll travel in both directions");
-        let started:number|undefined,last=0;
-        const state={feedback:null as number|null,gaps:[] as number[],done:false,validInput:false};
+        let last=0,down:number|undefined;
+        const state={feedback:null as number|null,touchDownToFrameMs:null as number|null,gaps:[] as number[],done:false,validInput:false};
         Reflect.set(window,"__qaG5Scroll",state);
         const initial=main.scrollTop;
+        if(touchProfile)main.addEventListener("touchstart",event=>{
+          if(event.isTrusted)down=performance.now();
+        },{once:true,capture:true,passive:true});
         function authenticateInput(event:Event){
-          state.validInput=event.isTrusted&&event.type===(touchProfile?"touchstart":"wheel");
-          started=performance.now();
+          // A held finger is not yet a scroll command. Measure the first
+          // trusted movement through actual browser presentation; keep the
+          // separately observed down-to-frame interval as raw context.
+          const started=performance.now();
+          state.validInput=event.isTrusted&&
+            (touchProfile?event.type==="touchmove"&&down!==undefined&&main.scrollTop===initial:event.type==="wheel");
           const frames=(now:number)=>{
             if(last)state.gaps.push(now-last);
-            if(state.feedback===null&&main.scrollTop!==initial)state.feedback=performance.now()-started!;
+            if(state.feedback===null&&main.scrollTop!==initial){
+              const visible=performance.now();
+              state.feedback=visible-started;
+              if(down!==undefined)state.touchDownToFrameMs=visible-down;
+            }
             last=now;
             if(state.gaps.length===12)state.done=true;
             else requestAnimationFrame(frames);
           };
           requestAnimationFrame(frames);
         }
-        main.addEventListener(touchProfile?"touchstart":"wheel",authenticateInput,{once:true,capture:true,passive:true});
+        main.addEventListener(touchProfile?"touchmove":"wheel",authenticateInput,{once:true,capture:true,passive:true});
         return initial;
       },touch);
       seen.clear();addedRequests=0;writes=0;counting=true;
       await scroll(180);
       await page.waitForFunction(()=>Reflect.get(window,"__qaG5Scroll")?.done===true,undefined,{timeout:10000});
-      const result=await page.evaluate(()=>Reflect.get(window,"__qaG5Scroll") as {feedback:number|null;gaps:number[];validInput:boolean});
+      const result=await page.evaluate(()=>Reflect.get(window,"__qaG5Scroll") as {feedback:number|null;touchDownToFrameMs:number|null;gaps:number[];validInput:boolean});
       expect(result.validInput,"sample starts from the actual configured browser input type").toBe(true);
       expect(result.feedback,"input must visibly move the document scroll owner").not.toBeNull();
+      if(touch){
+        expect(result.touchDownToFrameMs).not.toBeNull();
+        expect(result.touchDownToFrameMs!).toBeGreaterThanOrEqual(result.feedback!);
+      }
       const forwarded=await viewport.evaluate(main=>main.scrollTop);
       expect(forwarded).toBeGreaterThan(anchor);
       await scroll(-180);
@@ -152,7 +168,7 @@ if(active)test("G5 measures real populated gradebook scroll and retained edit fo
       const retained=await input.evaluate(field=>document.activeElement===field&&(field as HTMLInputElement).value==="7");
       const duplicateReads=[...seen.values()].reduce((sum,count)=>sum+Math.max(0,count-1),0);
       counting=false;
-      const sample={feedbackMs:result.feedback!,frameGapsMs:result.gaps,anchorShiftPx:Math.abs(finalAnchor-anchor),
+      const sample={feedbackMs:result.feedback!,...(touch?{touchDownToFrameMs:result.touchDownToFrameMs!}:{}),frameGapsMs:result.gaps,anchorShiftPx:Math.abs(finalAnchor-anchor),
         focusKept:retained,addedRequests,duplicateReads,writes,visibleStall:result.gaps.some(gap=>gap>=250)};
       if(iteration<3)warmups++;
       else samples.push(sample);
@@ -168,7 +184,8 @@ if(active)test("G5 measures real populated gradebook scroll and retained edit fo
         phase:"diagnostic-not-paired",sha,loaded,warmups,refreshIntervalMs,samples,
         environment:{profile:desktop?"dense-roster-wd":touch?"dense-roster-wa":"dense-roster",platform:"chromium",locale:"de",theme:"light",...viewportSize,os,
           browserVersion:browser.version(),revisionClass:"production",records,latencyProfile:"loopback",
-          fixtureShape:"g5-v1:140 actual students, four 35-row pages, same class role, same scroll input",powerProfile:"default runner"},
+          fixtureShape:touch?"g5-v2:140 actual students, same class role, first trusted touchmove to rendered scroll":
+            "g5-v1:140 actual students, four 35-row pages, same class role, same scroll input",powerProfile:"default runner"},
       },null,2)+"\n");
     }
     await school.close();
