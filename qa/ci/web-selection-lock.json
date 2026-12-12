@@ -116,6 +116,12 @@
     "6974eb357455fa4411be3817ad5f60bbb5dc4b89f91b3693d5460a0d41c22b12",
     "46cd6dd8a862aa92d0dfd9c2ad30105a46bc00667f764304580fb155f9056702"
   ],
+  "sign-in-motion-pilot-chromium": [
+    "2cc95c3afe85649545196b22ea6549b7d302a2850909a8f707ee052038207e1c"
+  ],
+  "sign-in-motion-pilot-webkit": [
+    "6974eb357455fa4411be3817ad5f60bbb5dc4b89f91b3693d5460a0d41c22b12"
+  ],
   "guardian-reference": [
     "67cebf1d203f2337ac3780e957e4c53d5c2b5290ba1253af133c48f4ca5a9c82"
   ],

@@ -181,6 +181,13 @@ const lanes=Object.freeze({
     run('ui-finance-populated.spec.ts','UI-T04-05 pending payment rejects same-document Back'),
     run('ui-native-reference-voice.spec.ts','controlled microphone PCM preview pauses, resumes, plays and discards',{QA_NATIVE_V3_RECORDING_BACK:'1'},'retain-on-failure')],{trace:'off'}),
   'core-webkit':lane('webkit',publicRules,{trace:'off'}),
+  // Exact pilot only; Full still owns the same case in each shared Core browser stack.
+  ...Object.fromEntries(['chromium','webkit'].map(engine=>[
+    'sign-in-motion-pilot-'+engine,lane(engine,[{
+      ...publicRules.find(spec=>spec.file==='ui-native-controls.spec.ts'),
+      requiredPngs:['light','dark-reduced-motion'].map(state=>`qa-artifacts/ui-after/UIX03-sign-in-ar-390-${state}.png`),
+    }],{trace:'off'}),
+  ])),
   ...Object.fromEntries(['chromium','webkit'].map(engine=>[
     'public-sign-in-zoom-'+engine,lane(engine,[{
       ...run('ui-public-sign-in-zoom.spec.ts',undefined,{QA_V3_PUBLIC_SIGN_IN_ZOOM_EVIDENCE:'1'},'off',1),

@@ -523,3 +523,24 @@ test('compact Admin Finance migration qualifies only the two missing Arabic/Germ
     assert.equal(lane.specs.flatMap(s=>s.requiredPngs??[]).length,7);
   }
 });
+
+
+test('exact public sign-in motion pilots reuse the Core selection lock without duplicating Full',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs;
+  const lock=JSON.parse(readFileSync('qa/ci/web-selection-lock.json','utf8'));
+  for(const engine of ['chromium','webkit']){
+    const pilot=getWebLane('sign-in-motion-pilot-'+engine);
+    const core=getWebLane('core-'+engine).specs;
+    const original=core.findIndex(rule=>rule.file==='ui-native-controls.spec.ts');
+    assert.deepEqual(lock['sign-in-motion-pilot-'+engine],[lock['core-'+engine][original]]);
+    assert.equal(pilot.specs.length,1);
+    const {requiredPngs,...spec}=pilot.specs[0];
+    assert.deepEqual(spec,core[original]);
+    assert.equal(requiredPngs.length,2);
+  }
+  const action=jobs.matrix.steps.find(step=>step.id==='select').run;
+  assert.match(action,/full\).*startswith\("sign-in-motion-pilot-"\)\|not/);
+  assert.match(action,/sign-in-motion\).*select\(\.include\|length==2\)/);
+});
