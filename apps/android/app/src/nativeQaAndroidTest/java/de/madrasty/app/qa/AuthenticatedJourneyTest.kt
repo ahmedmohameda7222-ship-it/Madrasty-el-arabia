@@ -173,6 +173,141 @@ class AuthenticatedJourneyTest {
         bitmap.recycle()
     }
 
+    @Test fun nativeConversationVerticalHoldNeverOpensActions(){
+        assertEquals(390,context.resources.configuration.screenWidthDp)
+        val chat=fixture.getJSONObject("chat")
+        val thread=chat.getString("thread")
+        val tail=chat.getString("verticalTail")
+        require(thread.matches(Regex("[a-f0-9-]{36}")))
+        val nav=SchoolNavigation()
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        lateinit var actualView:android.view.View
+        var holdMillis=0L
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        var phase="setup"
+        fun authority()=runBlocking(Dispatchers.Main.immediate){
+            val payload=JSONObject(model.schoolRequest("/threads/$thread")).getJSONObject("data")
+            listOf("lastSequence","readThroughSeq","pinned","muted","archived").map{payload.getString(it)}
+        }
+        fun noActions(){
+            compose.onAllNodes(isPopup()).assertCountEquals(0)
+            compose.onAllNodes(isDialog()).assertCountEquals(0)
+            compose.runOnIdle{
+                assertEquals(WorkspacePage.Thread(thread),nav.page)
+                assertNull(nav.chatDrafts.read(thread))
+            }
+        }
+        fun resolve(m:SemanticsMatcher):SemanticsNodeInteraction{
+            compose.waitUntil(20_000){compose.onAllNodes(m).fetchSemanticsNodes().size==1}
+            return compose.onNode(m)
+        }
+        val timeline=hasTestTag("chat-timeline-scroll") and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+        fun offsets():Pair<Float,Float>{
+            val stats=compose.onNode(timeline).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+            return compose.runOnIdle{stats.value() to stats.maxValue()}
+        }
+        fun now()=android.os.SystemClock.uptimeMillis()
+        fun inject(down:Long,action:Int,p:Offset){
+            val event=android.view.MotionEvent.obtain(down,now(),action,p.x,p.y,0)
+            event.source=android.view.InputDevice.SOURCE_TOUCHSCREEN
+            try{assertTrue("Actual Android touch injection rejected",instrumentation.uiAutomation.injectInputEvent(event,true))}
+            finally{event.recycle()}
+        }
+        try{
+            compose.setContent{InterfaceLanguageProvider("de",{}){SchoolTheme(darkMode=false){Surface{
+                val view=androidx.compose.ui.platform.LocalView.current
+                val timeout=androidx.compose.ui.platform.LocalViewConfiguration.current.longPressTimeoutMillis
+                androidx.compose.runtime.SideEffect{actualView=view;holdMillis=timeout}
+                model.session?.let{SchoolWorkspace(model,it,nav)}
+            }}}}
+            instrumentation.runOnMainSync{model.signIn(email("guardian-ar"),password)}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            assertNull(model.failure)
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Guardian,actor.persona)
+            assertTrue(holdMillis in 200L..2_000L)
+            val before=authority()
+            assertEquals(before[0],before[1])
+            phase="open-real-contact"
+            resolve(hasClickAction() and hasText("Kontakt",substring=false)).assertIsDisplayed().performTouchInput{click()}
+            resolve(hasClickAction() and hasText(de.madrasty.app.ui.isolate(tail),substring=false))
+                .assertIsDisplayed().performTouchInput{click()}
+            compose.waitUntil(20_000){nav.page==WorkspacePage.Thread(thread)}
+            resolve(timeline).assertIsDisplayed()
+            phase="find-actual-viewport-and-message"
+            val density=context.resources.displayMetrics.density
+            compose.waitUntil(20_000){
+                val (position,extent)=offsets()
+                extent in 80f..10_000f&&position>80f
+            }
+            noActions()
+            val viewport=compose.onNodeWithTag("chat-timeline-viewport").fetchSemanticsNode().boundsInWindow
+            val bubble=compose.onAllNodesWithText("Native QA timeline pan message",substring=true)
+                .fetchSemanticsNodes().map{it.boundsInWindow}
+                .filter{it.width>40*density&&it.height>12*density}
+                .firstOrNull{r->r.center.y>viewport.top+10*density&&r.center.y+66*density<viewport.bottom&&
+                    r.center.x>viewport.left+24*density&&r.center.x<viewport.right-24*density}
+                ?: error("No actual visible synthetic message has enough pan clearance")
+            val onScreen=IntArray(2)
+            val inWindow=IntArray(2)
+            instrumentation.runOnMainSync{actualView.getLocationOnScreen(onScreen);actualView.getLocationInWindow(inWindow)}
+            val startPoint=bubble.center+Offset((onScreen[0]-inWindow[0]).toFloat(),(onScreen[1]-inWindow[1]).toFloat())
+            captureProfile("guardian-de-timeline-pan-before",fullWindow=true)
+            val startOffset=offsets().first
+            val down=now()
+            var stillDown=false
+            var point=startPoint
+            var heldElapsed=0L
+            var movedDp=0f
+            phase="real-vertical-gesture-owner"
+            try{
+                inject(down,android.view.MotionEvent.ACTION_DOWN,point)
+                stillDown=true
+                for(step in 1..6){
+                    android.os.SystemClock.sleep(24)
+                    point=startPoint+Offset(0f,60*density*step/6f)
+                    inject(down,android.view.MotionEvent.ACTION_MOVE,point)
+                }
+                android.os.SystemClock.sleep((down+holdMillis+90-now()).coerceAtLeast(0))
+                heldElapsed=now()-down
+                movedDp=(startOffset-offsets().first)/density
+                assertTrue("Real while-held timeline scroll must exceed 15dp",movedDp>15)
+                noActions()
+                phase="real-vertical-release"
+                inject(down,android.view.MotionEvent.ACTION_UP,point)
+                stillDown=false
+            }finally{
+                if(stillDown)runCatching{inject(down,android.view.MotionEvent.ACTION_CANCEL,point)}
+            }
+            compose.waitForIdle()
+            noActions()
+            val settledDp=(startOffset-offsets().first)/density
+            assertTrue("Timeline must retain its genuine movement after finger up",settledDp>15)
+            assertEquals(before,authority())
+            compose.runOnIdle{assertEquals(actor,model.session?.actor)}
+            captureProfile("guardian-de-timeline-pan-moved",fullWindow=true)
+            context.filesDir.resolve("native-qa-conversation-pan.json").writeText(JSONObject()
+                .put("owner","native-thread-timeline").put("direction","older")
+                .put("movedDp",movedDp.toDouble()).put("settledDp",settledDp.toDouble())
+                .put("holdMillis",holdMillis).put("heldElapsedMs",heldElapsed).put("pointerCount",1)
+                .put("touchAction","android-ui-automation").put("popupCount",0).put("replyDraft",false).toString())
+        }catch(failure:Throwable){
+            val line=failure.stackTrace.firstOrNull{it.className.startsWith(AuthenticatedJourneyTest::class.java.name)}?.lineNumber?:-1
+            android.util.Log.e("MadrastyNativeQA","Native conversation vertical gesture phase=$phase sourceLine=$line type=${failure.javaClass.simpleName}")
+            throw failure
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(30_000){!model.pending&&model.session==null}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
     @Test fun nativeAdminFamilyWizardBackEditRetainsClassAndReturnsToStudents(){
         val nav=SchoolNavigation()
         val store=ViewModelStore()

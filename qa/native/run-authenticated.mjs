@@ -324,6 +324,15 @@ let confirmNativeDiscard,expireNativeSession,expiryConfirmed=false;
 const observeExpiryStatus=voiceExpiry?nativeExpiryDiagnostic(label=>{
   if(expiryConfirmed)console.log("Synthetic Android expiry stage "+label);
 }):undefined;
+const conversationVertical=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.conversationVerticalHold;
+const conversationPanFile="files/native-qa-conversation-pan.json";
+let conversationWriteAttempts=0;
+const observeConversationVertical=conversationVertical?({method,url})=>{
+  if(!["GET","HEAD","OPTIONS"].includes(method)&&/^[/]api[/]v1[/]threads(?:[/?]|$)/.test(url)){
+    conversationWriteAttempts++;
+    throw Error("Real Native vertical pan must remain read-only");
+  }
+}:undefined;
 const checkSavedImport=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.savedImportResume;
 let savedImportId;
 let savedImportWrites=0;
@@ -517,7 +526,7 @@ try{
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
-    beforeForward:savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard),
+    beforeForward:observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard),
     observeStatus:(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeAppStatus??observeReportScope,
     beforeDelivery:paymentRetryGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery,
     observeDelivery:paymentRetryGate?.observeDelivery??reportRevokeGate?.observeDelivery,
@@ -692,6 +701,7 @@ try{
     if(preferenceProbes)await qaShell("rm -f files/native-qa-prefs-clean files/native-qa-prefs-dirty files/native-qa-prefs-ready files/native-qa-prefs-release files/native-qa-prefs-finished");
     if(publicationRetryGate)await qaShell("rm -f "+publicationRetryFiles.join(" "));
     if(paymentRetryGate)await qaShell("rm -f "+paymentRetryFiles.map(paymentRetryFile).join(" "));
+    if(conversationVertical)await qaShell("rm -f "+conversationPanFile);
     if(contactTextGate)await qaShell("rm -f "+contactTextStages.map(contactTextFile).join(" "));
     if(gradeSaveGate)await qaShell("rm -f "+gradeStages.map(gradeFile).join(" "));
     if(financeSummaryGate)await qaShell("rm -f "+financeSummaryFiles.join(" "));
@@ -708,6 +718,23 @@ try{
       xml=verifyNativeInstrumentation(raw,selected[0]);
       pendingGate?.verifyCompleted();
       savedImportGate?.verifyCompleted();
+      if(conversationVertical){
+        assert.equal(width,390,"exact signed Native timeline witness is A390");
+        assert.equal(conversationWriteAttempts,0,"Conversation pan attempted a write");
+        const rawEvidence=await qaShell("cat "+conversationPanFile);
+        assert.ok(rawEvidence.length<=512);
+        const {movedDp,settledDp,holdMillis,heldElapsedMs,...state}=JSON.parse(rawEvidence);
+        assert.deepEqual(state,{owner:"native-thread-timeline",direction:"older",pointerCount:1,
+          touchAction:"android-ui-automation",popupCount:0,replyDraft:false});
+        assert.ok([movedDp,settledDp].every(value=>Number.isFinite(value)&&value>15&&value<10_000));
+        assert.ok(Number.isInteger(holdMillis)&&holdMillis>=200&&holdMillis<=2000);
+        assert.ok(Number.isInteger(heldElapsedMs)&&heldElapsedMs>=holdMillis&&heldElapsedMs<=10_000);
+        mkdirSync("qa-artifacts/native-account",{recursive:true});
+        writeFileSync("qa-artifacts/native-account/guardian-de-timeline-pan.json",
+          JSON.stringify({...state,movedDp,settledDp,holdMillis,heldElapsedMs,writeAttempts:conversationWriteAttempts}));
+        console.log("Verified real Native timeline moved during a held finger past SDK timeout, no popup/reply/thread write.");
+        await qaShell("rm -f "+conversationPanFile);
+      }
       if(familyWizardBackEdit){
         assert.equal(width,390,"exact Native Family draft is A390");
         assert.equal(familyPostAttempts,0,"Family draft dispatched creation or invitation");
@@ -854,6 +881,7 @@ try{
         [optionalNativeJourneys.guardianMaterialRipple]: ["guardian-de-material-nav-ripple-", ["before","pressed","released"]],
         [optionalNativeJourneys.savedImportResume]: ["admin-de-saved-import-",["review","mapping"]],
         [optionalNativeJourneys.teacherAttendanceReselect]: ["teacher-de-attendance-clean-reselect-",["scrolled","reset"]],
+        [optionalNativeJourneys.conversationVerticalHold]: ["guardian-de-timeline-pan-",["before","moved"]],
         [optionalNativeJourneys.familyWizardBackEdit]: ["admin-de-family-wizard-",["review-edited","returned"]],
         [optionalNativeJourneys.financeNumeric]: ["finance-de-numeric-",["confirmed-zero","signed-cashbook"]],
       }[selected[0]]);

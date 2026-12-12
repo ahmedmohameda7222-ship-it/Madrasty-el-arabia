@@ -80,6 +80,36 @@ try{
     return;
   }
 
+  if(process.env.QA_NATIVE_JOURNEY==="nativeConversationVerticalHoldNeverOpensActions"){
+    const guardian=await school.bearer("guardian-ar","guardian"),teacher=await school.bearer("teacher","teacher");
+    const viewer={token:guardian,persona:"guardian" as const};
+    const directory=(await fixtureApi(school,"/directory?limit=100",viewer)).payload.data;
+    const target=directory.find((entry:{displayName:string;target:{kind:string}})=>
+      entry.displayName==="يوسف عبد الرحمن محمود"&&entry.target.kind==="person")?.target;
+    assert.ok(target,"Actual authorized class teacher required");
+    const thread=(await fixtureApi(school,"/threads",{...viewer,method:"POST",key:randomUUID(),
+      body:{target},status:[200,201]})).payload.data.threadId;
+    assert.match(thread,/^[a-f0-9-]{36}$/);
+    const path="/threads/"+thread;
+    const prefix="Native QA timeline pan message ";
+    let verticalTail="";
+    for(let index=1;index<=14;index++){
+      const key=randomUUID();
+      verticalTail=prefix+String(index).padStart(2,"0")+" with a bounded long-press target";
+      await fixtureApi(school,path+"/messages",{token:teacher,persona:"teacher",method:"POST",key,status:201,
+        body:{clientMessageId:key,body:verticalTail}});
+    }
+    const before=(await fixtureApi(school,path,viewer)).payload.data;
+    assert.match(String(before.lastSequence),/^[1-9][0-9]*$/);
+    if(before.readThroughSeq!==before.lastSequence)await fixtureApi(school,path+"/state",{
+      ...viewer,method:"PATCH",body:{readThroughSeq:String(before.lastSequence)},
+    });
+    const ready=(await fixtureApi(school,path,viewer)).payload.data;
+    assert.equal(ready.readThroughSeq,ready.lastSequence);
+    await writeFile(output,JSON.stringify({emails,password:school.password,chat:{thread,verticalTail}}),{flag:"wx",mode:0o600});
+    console.log("Seeded 14 real synthetic messages in one authorized thread; initial read already authoritative.");
+    return;
+  }
   if(process.env.QA_NATIVE_JOURNEY==="nativeGuardianDirectorySearchClearRetainsFocus"){
     // Guardian DE has exactly one assigned synthetic teacher up to here.
     // Use the existing authorized Admin workflow to add an enabled support

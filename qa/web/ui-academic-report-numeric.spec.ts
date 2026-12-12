@@ -13,9 +13,9 @@ import {localOrigin,performanceProduction} from "../support/target";
 
 const adapter=process.env.QA_V3_ACADEMIC_REPORT_NUMERIC_ADAPTER??"android";
 const text={
-  de:{activity:"Bewertete Aktivitäten",marked:"Erfasste Wertungen",unknown:"Keine Punkte erfasst",
+  de:{activity:"Bewertete Aktivitäten",exam:"Prüfungen",marked:"Erfasste Wertungen",unknown:"Keine Punkte erfasst",
     noAttendance:"Für dieses Schuljahr sind keine bestätigten Anwesenheitstage erfasst."},
-  ar:{activity:"درجات الأنشطة",marked:"درجات مسجلة",unknown:"لا توجد درجات مسجلة",
+  ar:{activity:"درجات الأنشطة",exam:"الامتحانات",marked:"درجات مسجلة",unknown:"لا توجد درجات مسجلة",
     noAttendance:"لا توجد أيام بحضور معتمد خلال هذه السنة."},
 } as const;
 
@@ -137,8 +137,10 @@ test("UI-T12-13 actual Guardian annual report distinguishes a recorded zero from
         };
         const number=new Intl.NumberFormat(locale,{maximumFractionDigits:4});
         const expectedScore=`${number.format(0)} / ${number.format(10)} · ${text[locale].marked} ${number.format(1)}`;
-        const zero=group(fiqh!.id).getByText(`${text[locale].activity}: ${expectedScore}.`,{exact:true});
-        const unknown=group(hadith!.id).getByText(`${text[locale].activity}: ${text[locale].unknown}.`,{exact:true});
+        const pointsRow=(id:string,activity:string)=>group(id).getByText(
+          `${text[locale].activity}: ${activity}. ${text[locale].exam}: ${text[locale].unknown}.`,{exact:true},
+        );
+        const zero=pointsRow(fiqh!.id,expectedScore),unknown=pointsRow(hadith!.id,text[locale].unknown);
         await expect(zero).toBeVisible();
         await expect(unknown).toBeVisible();
         await expect(group(hadith!.id).getByText(expectedScore,{exact:false})).toHaveCount(0);

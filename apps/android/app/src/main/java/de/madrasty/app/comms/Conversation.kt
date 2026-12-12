@@ -271,7 +271,7 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
     }){
     // The scroll child measures unbounded content but fills at least the
     // viewport. Bottom arrangement only consumes spare space for short chats.
-    Column(Modifier.fillMaxWidth().verticalScroll(timelineScroll).heightIn(min=maxHeight),verticalArrangement=Arrangement.spacedBy(8.dp,Alignment.Bottom)){
+    Column(Modifier.fillMaxWidth().verticalScroll(timelineScroll).testTag("chat-timeline-scroll").heightIn(min=maxHeight),verticalArrangement=Arrangement.spacedBy(8.dp,Alignment.Bottom)){
     key(id,term){
         MessageTimeline(model,thread,term,acknowledged,::deny,::recognize,{archived=it}){message->
             if(outgoing?.pending!=true){editDraft(typed,message);outgoing=null}
