@@ -152,6 +152,12 @@ const lanes=Object.freeze({
   'contact-refresh-chromium':lane('chromium',[run('ui-contact-refresh.spec.ts',undefined,{},undefined,7)]),
   'contact-refresh-webkit':lane('webkit',[run('ui-contact-refresh.spec.ts',undefined,{},undefined,7)]),
   'contact-refresh-webkit-stable':lane('webkit',[run('ui-contact-refresh.spec.ts','^(?!.*settings signs out only the current session).*$',{},undefined,6)]),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium']].map(([profile,engine])=>[
+    'pull-boundary-'+profile,lane(engine,[{
+      ...run('ui-pull-refresh-boundary.spec.ts',undefined,{QA_V3_PULL_BOUNDARY_PROFILE:profile},'off'),
+      requiredPngs:[`qa-artifacts/ui-after/pull-boundary-${engine}-capped.png`],
+    }],{trace:'off'}),
+  ])),
   'contact-gestures-chromium':lane('chromium',[run('ui-contact-refresh.spec.ts','Kontakt keeps its outer header fixed|uses one header and surface across the school roles',{},undefined,2)]),
   'contact-gestures-webkit':lane('webkit',[run('ui-contact-refresh.spec.ts','Kontakt keeps its outer header fixed|uses one header and surface across the school roles',{},undefined,2)]),
   'contact-session-chromium':lane('chromium',[run('ui-contact-refresh.spec.ts','settings signs out',{},undefined,2)]),
