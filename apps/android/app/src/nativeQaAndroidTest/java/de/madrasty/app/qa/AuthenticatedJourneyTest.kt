@@ -1198,15 +1198,18 @@ class AuthenticatedJourneyTest {
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
         val data=fixture.getJSONObject("finance")
-        val invoiceId=data.getString("invoiceId")
+        val paymentVariant=InstrumentationRegistry.getArguments().getString("paymentVariant")
+        val financeQuickShell=paymentVariant=="finance-quick-shell"
+        // Use the fixture's second, next-period invoice for the quick row;
+        // merely falling back to the currently selected month must fail.
+        val invoiceId=data.getString(if(financeQuickShell)"secondInvoiceId" else "invoiceId")
         val original=data.getLong("amountMinor")
         val payment=data.getLong("paymentMinor")
         val invoicePath="/finance/invoices/$invoiceId"
         val receiptId=mutableStateOf<String?>(null)
         val paymentExitCount=mutableStateOf(0)
-        val paymentVariant=InstrumentationRegistry.getArguments().getString("paymentVariant")
         val dirtyReview=paymentVariant=="dirty-payment-review"
-        val financeTaskShell=paymentVariant=="finance-task-shell"
+        val financeTaskShell=paymentVariant=="finance-task-shell"||financeQuickShell
         val dirtyPayment=paymentVariant=="dirty-payment"||dirtyReview
         val showInvoice=mutableStateOf(false)
         val guardianNav=SchoolNavigation()
@@ -1274,15 +1277,30 @@ class AuthenticatedJourneyTest {
                 val invoiceRow=hasClickAction() and hasText(number,substring=true)
                 val pay=hasClickAction() and hasText("Zahlung erfassen",substring=false)
                 val input=compose.onNode(hasSetTextAction() and hasText("Erhaltener Betrag",substring=false))
+                val otherNumber=if(financeQuickShell){
+                    val other=read("/finance/invoices/"+data.getString("invoiceId"))
+                    assertTrue(period!=other.getString("period"))
+                    other.getString("invoiceNumber")
+                }else null
                 fun assertCaller(){
                     compose.waitUntil(25_000){compose.onAllNodes(pay).fetchSemanticsNodes().size==1}
                     compose.onNode(browseTab).assertIsDisplayed().assertIsSelected()
                     compose.runOnIdle{
-                        assertEquals(WorkspacePage.Invoices(id=invoiceId),financeNav.page)
+                        if(financeQuickShell){
+                            val caller=financeNav.page as WorkspacePage.Invoices
+                            assertNull(caller.id)
+                            assertTrue(caller.all)
+                        }else assertEquals(WorkspacePage.Invoices(id=invoiceId),financeNav.page)
                         assertEquals(actor,model.session?.actor)
                     }
-                    assertEquals(original,read(invoicePath).getLong("balanceMinor"))
-                    assertEquals(0,read(invoicePath).getJSONArray("receiptIds").length())
+                    if(financeQuickShell){
+                        compose.onNode(month).assertTextContains(period)
+                        compose.onNode(invoiceRow).assertExists()
+                        compose.onNode(hasClickAction() and hasText(requireNotNull(otherNumber),substring=true)).assertDoesNotExist()
+                    }
+                    val unchanged=read(invoicePath)
+                    assertEquals(original,unchanged.getLong("balanceMinor"))
+                    assertEquals(0,unchanged.getJSONArray("receiptIds").length())
                 }
                 fun openPayment(){
                     compose.onNode(pay).performScrollTo().assertIsDisplayed().performClick()
@@ -1306,7 +1324,7 @@ class AuthenticatedJourneyTest {
                 compose.onNode(month).performScrollTo().performTextReplacement(period)
                 awaitFocusedImeHidden()
                 compose.waitUntil(25_000){compose.onAllNodes(invoiceRow).fetchSemanticsNodes().size==1}
-                compose.onNode(invoiceRow).performScrollTo().assertIsDisplayed().performClick()
+                if(!financeQuickShell)compose.onNode(invoiceRow).performScrollTo().assertIsDisplayed().performClick()
                 assertCaller()
                 openPayment()
                 click("Zurück")
@@ -1316,7 +1334,7 @@ class AuthenticatedJourneyTest {
                 awaitFocusedImeHidden()
                 click("Zurück")
                 waitForText("Ungespeicherte Änderungen verwerfen?")
-                captureProfile("finance-de-light-shell-task-discard",fullWindow=true)
+                captureProfile(if(financeQuickShell)"finance-de-light-quick-task-discard" else "finance-de-light-shell-task-discard",fullWindow=true)
                 click("Abbrechen")
                 input.assertTextContains("12,34")
                 compose.onNode(browseTab).assertDoesNotExist()
@@ -1324,6 +1342,13 @@ class AuthenticatedJourneyTest {
                 waitForText("Ungespeicherte Änderungen verwerfen?")
                 click("Änderungen verwerfen")
                 assertCaller()
+                if(financeQuickShell){
+                    val field=compose.onNode(month)
+                    if(!field.isDisplayed())field.performScrollTo()
+                    captureProfile("finance-de-light-quick-period-restored")
+                    signOut()
+                    return
+                }
                 captureProfile("finance-de-light-shell-invoice-restored")
                 click("Zurück")
                 compose.waitUntil(25_000){compose.onAllNodes(month).fetchSemanticsNodes().size==1}
