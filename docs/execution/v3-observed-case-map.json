@@ -18,7 +18,9 @@
     "staff-cancel-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-staff-cancel-closure-t02-02",
     "finance-network-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-finance-network-closure-t09-09",
     "localized-inbox-row-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-archive-row-closure-t11-01",
-    "scoped-material-nav-chart": "docs/execution/v3-acceptance-continuation.md#scoped-motion-t08-03-and-chart-t12-13-results"
+    "scoped-material-nav-chart": "docs/execution/v3-acceptance-continuation.md#scoped-motion-t08-03-and-chart-t12-13-results",
+    "clean-tab-authorized-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-clean-tab-context-closure-t04-02",
+    "payment-authoritative-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-authoritative-payment-closure-t05-02"
   },
   "branchClosed": {
     "UI-T08-10": "mapped-pull-threshold",
@@ -28,7 +30,9 @@
     "UI-T03-09": "finance-shell-caller",
     "UI-T02-02": "staff-cancel-five-profiles",
     "UI-T09-09": "finance-network-five-profiles",
-    "UI-T11-01": "localized-inbox-row-five-profiles"
+    "UI-T11-01": "localized-inbox-row-five-profiles",
+    "UI-T04-02": "clean-tab-authorized-five-profiles",
+    "UI-T05-02": "payment-authoritative-five-profiles"
   },
   "partial": {
     "UI-T01-01": "legacy-r14",
@@ -44,13 +48,11 @@
     "UI-T03-02": "legacy-r14",
     "UI-T03-10": "legacy-r14",
     "UI-T04-01": "legacy-r14",
-    "UI-T04-02": "mapped-clean-tab-context",
     "UI-T04-03": "mapped-tab-reselection",
     "UI-T04-04": "legacy-r15",
     "UI-T04-06": "legacy-r15",
     "UI-T04-07": "legacy-r14",
     "UI-T05-01": "legacy-r14",
-    "UI-T05-02": "legacy-r14",
     "UI-T05-03": "legacy-r15",
     "UI-T05-04": "legacy-r15",
     "UI-T06-02": "legacy-r14",

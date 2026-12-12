@@ -56,14 +56,26 @@ class NativeGuardianNavigationRippleTest {
 
     private fun frame()=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
     private fun milliseconds()=SystemClock.elapsedRealtimeNanos()/1_000_000L
+    private fun stage(phase:String,vararg fields:Pair<String,Number>){
+        context.filesDir.resolve("native-qa-material-ripple-stage").writeText(
+            (listOf(phase)+fields.map{(name,value)->"$name=$value"}).joinToString(" ")
+        )
+    }
 
     @Test fun uiT0803GuardianActualMaterialTabPaintsRippleAndReturnsToSelectedBaseline(){
         assertEquals("https://127.0.0.1:4301",BuildConfig.API_ORIGIN)
         assertEquals("de.madrasty.app.nativeqa",context.packageName)
         assertEquals("private-file",InstrumentationRegistry.getArguments().getString("fixtureMode"))
-        assertEquals("The isolated ripple profile is A390 only",390,context.resources.configuration.screenWidthDp)
+        val widthDp=context.resources.configuration.screenWidthDp
+        stage("display-profile","widthDp" to widthDp)
+        assertEquals("The isolated ripple profile is A390 only",390,widthDp)
         listOf(Settings.Global.WINDOW_ANIMATION_SCALE,Settings.Global.TRANSITION_ANIMATION_SCALE,Settings.Global.ANIMATOR_DURATION_SCALE)
-            .forEach{key->assertEquals("Animation must remain enabled for $key",1f,Settings.Global.getFloat(context.contentResolver,key,1f),.01f)}
+            .forEachIndexed{index,key->
+                val scale=Settings.Global.getFloat(context.contentResolver,key,1f)
+                stage("animation-profile","settingIndex" to index,"scale" to scale)
+                assertEquals("Animation must remain enabled for $key",1f,scale,.01f)
+            }
+        stage("fixture-auth")
         val fixture=JSONObject(context.filesDir.resolve("native-qa-fixture.json").readText())
         val email=fixture.getJSONObject("emails").getString("guardian-de")
         check(email.matches(Regex("qa-[a-f0-9]{32}\\.guardian-de@madrasty\\.invalid")))
@@ -88,8 +100,9 @@ class NativeGuardianNavigationRippleTest {
         fun windowOffset():Pair<Int,Int>{
             val position=IntArray(2)
             instrumentation.runOnMainSync{
-                val focused=WindowInspector.getGlobalWindowViews().single{it.hasWindowFocus()&&it.isShown}
-                focused.getLocationOnScreen(position)
+                val focused=WindowInspector.getGlobalWindowViews().filter{it.hasWindowFocus()&&it.isShown}
+                stage("window-origin","focusedWindows" to focused.size)
+                focused.single().getLocationOnScreen(position)
             }
             return position[0] to position[1]
         }
@@ -120,6 +133,8 @@ class NativeGuardianNavigationRippleTest {
 
         var before:Bitmap?=null
         var pressed:Bitmap?=null
+        var strongestPressDiagnostic:Bitmap?=null
+        var strongestPressDelta=-1.0
         var released:Bitmap?=null
         try{
             compose.setContent{
@@ -135,22 +150,35 @@ class NativeGuardianNavigationRippleTest {
             val actor=requireNotNull(model.session).actor
             assertEquals(Persona.Guardian,actor.persona)
             assertEquals(setOf(expectedChild),schoolAuthority())
+            stage("signed-tab-semantics")
             start.assertIsDisplayed().assertIsSelected()
             kontakt.assertIsDisplayed().assertIsNotSelected()
+            stage("settled-before")
+            val initial=frame()
+            before=initial
+            // Preserve a bounded, already-authenticated lower viewport even
+            // if window coordinates or the raster baseline assertion fail.
+            val startY=(initial.height*.78f).roundToInt()
+            val lower=Bitmap.createBitmap(initial,0,startY,initial.width,initial.height-startY)
+            try{save(lower,"diagnostic-before")}finally{lower.recycle()}
             val startArea=start.fetchSemanticsNode().boundsInWindow
             val neighbourArea=kontakt.fetchSemanticsNode().boundsInWindow
             val origin=windowOffset()
-            val initial=frame()
-            before=initial
+            stage("measure-baseline","frameWidth" to initial.width,"frameHeight" to initial.height,
+                "originX" to origin.first,"originY" to origin.second,"tabWidth" to startArea.width.roundToInt(),
+                "tabHeight" to startArea.height.roundToInt())
+            save(initial,"before")
             val startPixels=pixels(initial,startArea,origin)
             val neighbourPixels=pixels(initial,neighbourArea,origin)
             val secondaryContainer=startPixels.count{(it and 0xffffff)==0xdeeee9}
+            stage("material-fill","selectedPixels" to secondaryContainer)
             assertTrue("Real Material selected fill missing before press",secondaryContainer>160)
 
             // Start is already selected. Releasing it must not change routes,
             // so this samples transient ripple separately from tab selection.
             val x=startArea.center.x+origin.first
             val y=startArea.top+startArea.height*.30f+origin.second
+            stage("trusted-down")
             val downTime=SystemClock.uptimeMillis()
             val downWall=milliseconds()
             var pressedAt=-1L
@@ -166,12 +194,18 @@ class NativeGuardianNavigationRippleTest {
                         pressed=candidate
                         pressedAt=milliseconds()-downWall
                     }else{
-                        candidate.recycle()
+                        if(startChange>strongestPressDelta){
+                            strongestPressDiagnostic?.recycle()
+                            strongestPressDiagnostic=candidate
+                            strongestPressDelta=startChange
+                        }else candidate.recycle()
                         SystemClock.sleep(24)
                     }
                 }
             }finally{
                 finger(MotionEvent.ACTION_UP,downTime,x,y)
+                stage("released-pointer","pressedAtMs" to pressedAt,
+                    "maxBelowThresholdPer10000" to (strongestPressDelta*10_000).roundToInt())
             }
             val upWall=milliseconds()
             var settledAt=-1L
@@ -186,10 +220,17 @@ class NativeGuardianNavigationRippleTest {
                     SystemClock.sleep(24)
                 }
             }
-            save(initial,"before")
             pressed?.let{save(it,"pressed")}
+            if(pressed==null)strongestPressDiagnostic?.let{
+                val top=(it.height*.78f).roundToInt()
+                val lower=Bitmap.createBitmap(it,0,top,it.width,it.height-top)
+                try{save(lower,"diagnostic-pressed")}finally{lower.recycle()}
+            }
             released?.let{save(it,"released")}
-            println("Material nav A390 raster: pressedAtMs=$pressedAt settledAfterUpMs=$settledAt selectedChanged=$startChange neighbourChanged=$neighbourChange")
+            stage("raster-outcome","pressedAtMs" to pressedAt,"settledAfterUpMs" to settledAt,
+                "selectedPer10000" to (startChange*10_000).roundToInt(),
+                "maxBelowThresholdPer10000" to (strongestPressDelta*10_000).roundToInt(),
+                "neighbourPer10000" to (neighbourChange*10_000).roundToInt())
             assertNotNull("No visible raster change was sampled while actual touch remained down",pressed)
             assertTrue("The nonpressed Material tab must not be painted by the Start ripple",neighbourChange<=.002)
             assertNotNull("Material tab did not settle to its selected baseline after release",released)
@@ -202,7 +243,7 @@ class NativeGuardianNavigationRippleTest {
             }
             assertEquals(setOf(expectedChild),schoolAuthority())
         }finally{
-            before?.recycle();pressed?.recycle();released?.recycle()
+            before?.recycle();pressed?.recycle();released?.recycle();strongestPressDiagnostic?.recycle()
             if(model.session!=null){
                 instrumentation.runOnMainSync{model.signOut(false)}
                 compose.waitUntil(45_000){!model.pending}

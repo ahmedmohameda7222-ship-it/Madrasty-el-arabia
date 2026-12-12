@@ -738,6 +738,19 @@ try{
     catch(error){
       const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
       if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
+      if(selected.includes(optionalNativeJourneys.guardianMaterialRipple)){
+        try{
+          const ripple=command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat","files/native-qa-material-ripple-stage"]).trim();
+          if(ripple.length<=300&&/^(display-profile|animation-profile|fixture-auth|signed-tab-semantics|settled-before|window-origin|measure-baseline|material-fill|trusted-down|released-pointer|raster-outcome)( [A-Za-z][A-Za-z0-9]+=-?\d+(?:\.\d+)?){0,8}$/.test(ripple)){
+            console.error("Native Material ripple stage: "+ripple);
+          }
+        }catch{/* preserve original test failure, no raw device data */}
+        mkdirSync("qa-artifacts/native-account",{recursive:true});
+        for(const phase of ["diagnostic-before","diagnostic-pressed","before","pressed","released"]){
+          const png="guardian-de-material-nav-ripple-"+phase+".png";
+          try{command("adb",["pull","/sdcard/Download/madrasty-account-qa/"+png,"qa-artifacts/native-account/"+png]);}catch{/* optional diagnostic */}
+        }
+      }
       if(staffCreationCancel||guardianCleanBrowse||reportRevocation){
         mkdirSync("qa-artifacts/native-account",{recursive:true});
         // Pull only known cropped controls, never entire viewports or credentials.
@@ -913,7 +926,7 @@ try{
     catch{console.error("Private payment retry coordination cleanup failed; disposable emulator will be destroyed");}
     if(publicationRetryGate)try{await qaShell("rm -f "+publicationRetryFiles.join(" "));}
     catch{console.error("Private Calendar retry coordination cleanup failed; disposable emulator will be destroyed");}
-    try{command("adb",["shell","run-as de.madrasty.app.nativeqa sh -c 'rm -f files/native-qa-fixture.json files/native-qa-hold-ready files/native-qa-hold-release files/native-qa-cancel-observed files/native-qa-expiry-session files/native-qa-session-expired files/native-qa-scope-armed files/native-qa-scope-ready files/native-qa-scope-masked files/native-qa-scope-release files/native-qa-scope-released'"]);}
+    try{command("adb",["shell","run-as de.madrasty.app.nativeqa sh -c 'rm -f files/native-qa-fixture.json files/native-qa-material-ripple-stage files/native-qa-hold-ready files/native-qa-hold-release files/native-qa-cancel-observed files/native-qa-expiry-session files/native-qa-session-expired files/native-qa-scope-armed files/native-qa-scope-ready files/native-qa-scope-masked files/native-qa-scope-release files/native-qa-scope-released'"]);}
     catch{console.error("Private QA fixture cleanup failed; disposable emulator will be destroyed");}
   }
   for(const port of forwarded){try{command("adb",["reverse","--remove","tcp:"+port]);}catch{/* Disconnected emulator. */}}
