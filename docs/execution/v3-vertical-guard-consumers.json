@@ -4,14 +4,14 @@
     "UI-T04-04": {
       "observed": {
         "WF-007": "Bulk and individual dirty grades, three Web adapters, R80/R108. Clause alignment still pending.",
-        "WF-013": "R86/R113 per-date/class draft preservation and authoritative Save on three Web adapters. R147 only tests remaining real browser Back/Forward across the same three, scoped untouched authority and no early PATCH.",
+        "WF-013": "R86/R113 per-date/class draft preservation and authoritative Save on three Web adapters. R147 actual Browser Back/Forward passed on WA/WD. WI development reached Home but did not traverse Forward; R151 trusted compiled exact replay queued without substituting direct route or weakening storage proof.",
         "WF-056": "R117 and R120/R124 compiled edit plus internal and shell Back across all three adapters. Chromium actual unload, WebKit existing cancelable listener observation only.",
         "AK-010": "R99 bulk and R114/R122 individual exact 320/390, focused draft after cancel and no writes on discard.",
         "AK-019": "R99 320/390 unsaved row and exact Back restoration under existing offline draft policy."
       },
       "open": {
         "AK-064": "Shell inherited Back guard integration visible; exact supported tab and root reselection trace not yet mapped.",
-        "WF-042": "R130/R136 verified all WA/WD/WI simple/review drafts, explicit cancel/discard, correct invoice return, no receipt. Native T03-09 R135 RED and R143 exact GREEN pending, not equivalent architecture.",
+        "WF-042": "R130/R136 verified all WA/WD/WI simple/review drafts, explicit cancel/discard, correct invoice return, no receipt. Native T03-09 R135 RED, R143 exact 320/390 dirty basic GREEN and same-head pending basic/advanced green (separate product architecture).",
         "WU-013": "Actual Profile shell Back proven across adapters; tab/reselection applicability and source-equivalent state bindings remain."
       }
     },

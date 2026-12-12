@@ -5,7 +5,7 @@ import { setUpCalendar } from "../fixtures/calendar";
 import { schoolClock } from "../fixtures/clock";
 import { schoolFixtures } from "../fixtures/school";
 import { fixtureApi } from "../support/api";
-import { localOrigin } from "../support/target";
+import { localOrigin, performanceProduction } from "../support/target";
 import {browserOptionsFor,editorBrowserOptions,editorPlatform} from "../support/editor-platform";
 
 const attendanceIos={
@@ -15,7 +15,7 @@ const attendanceIos={
   reducedMotion: "reduce",
   colorScheme: "light",
 } as const;
-test.use(editorBrowserOptions);
+test.use({...editorBrowserOptions,...(process.env.QA_V3_ATTENDANCE_HISTORY_COMPILED==="1"?{serviceWorkers:"block" as const}:{})});
 
 test("Teacher iPhone roster saves above the tab bar and keeps navigation tappable", async ({ page, context, browserName }) => {
   test.setTimeout(120_000);
@@ -32,8 +32,8 @@ test("Teacher iPhone roster saves above the tab bar and keeps navigation tappabl
     const pupil = sheet.payload.data.rows.find((row: { studentId: string }) => row.studentId === ids.omar);
     expect(pupil).toBeTruthy();
     await context.addCookies([
-      { name: "madrasty-session", value: teacher, url: localOrigin, httpOnly: true, sameSite: "Lax" },
-      { name: "madrasty-csrf", value: randomUUID().replaceAll("-", "") + randomUUID().replaceAll("-", ""), url: localOrigin, sameSite: "Lax" },
+      { name: performanceProduction?"__Host-madrasty-session":"madrasty-session", value: teacher, url: localOrigin, httpOnly: true, secure:performanceProduction, sameSite: "Lax" },
+      { name: performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf", value: randomUUID().replaceAll("-", "") + randomUUID().replaceAll("-", ""), url: localOrigin, secure:performanceProduction, sameSite: "Lax" },
     ]);
     if(actualHistory){
       await page.goto("/de/school/home");
@@ -60,8 +60,17 @@ test("Teacher iPhone roster saves above the tab bar and keeps navigation tappabl
       await page.goBack();
       await expect(page).toHaveURL("/de/school/home");
       await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","teacher");
-      await page.goForward();
-      await expect(page).toHaveURL(savedUrl);
+      const forward=await page.goForward();
+      try{
+        await expect(page).toHaveURL(savedUrl);
+      }catch(error){
+        console.error("ATTENDANCE_BROWSER_HISTORY",{
+          forwardProducedDocument:forward!==null,
+          stayedAtTeacherHome:new URL(page.url()).pathname==="/de/school/home",
+          stagedWrites:historyWrites,
+        });
+        throw error;
+      }
       await expect(page.locator(".school-shell")).toHaveAttribute("data-screen-mode","task");
       await expect(row).toHaveValue(nextMark,{timeout:25_000});
       await expect(page.getByRole("button",{name:"Entwurf speichern",exact:true})).toBeEnabled();
