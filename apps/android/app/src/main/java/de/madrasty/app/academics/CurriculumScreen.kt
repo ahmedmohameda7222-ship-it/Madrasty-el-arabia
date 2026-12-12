@@ -1,5 +1,7 @@
 package de.madrasty.app.academics
 
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.ui.SchoolSubmit
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -227,6 +229,7 @@ private enum class SubjectMode{New,Edit}
 
 @Composable
 private fun SubjectForm(model:IdentityViewModel,value:JSONObject?,cancel:()->Unit,saved:(String)->Unit){
+    ActiveTask()
     var code by remember{mutableStateOf(value?.getString("code").orEmpty())}
     var ar by remember{mutableStateOf(value?.getString("nameAr").orEmpty())}
     var de by remember{mutableStateOf(value?.getString("nameDe").orEmpty())}
@@ -241,7 +244,7 @@ private fun SubjectForm(model:IdentityViewModel,value:JSONObject?,cancel:()->Uni
     AcademicLongField(R.string.curriculum_description_ar,arInfo,3000){arInfo=it}
     AcademicLongField(R.string.curriculum_description_de,deInfo,3000){deInfo=it}
     if(value!=null)FilterChip(archived,onClick={archived=!archived},label={Text(stringResource(R.string.curriculum_archive))})
-    Submit(ar.isNotBlank()&&de.isNotBlank()&&Regex("[A-Z][A-Z0-9_]{1,23}").matches(code)){
+    SchoolSubmit(ar.isNotBlank()&&de.isNotBlank()&&Regex("[A-Z][A-Z0-9_]{1,23}").matches(code)){
         val body=JSONObject().put("nameAr",ar.trim()).put("nameDe",de.trim())
             .put("descriptionAr",arInfo.trim()).put("descriptionDe",deInfo.trim())
         val result=if(value==null)model.schoolCommand(attempts,"/academics/subjects","POST",body.put("code",code))
@@ -276,6 +279,7 @@ private data class LessonDraft(
 private fun LessonForm(
     model:IdentityViewModel,offering:String,language:String,value:JSONObject?,units:List<JSONObject>,cancel:()->Unit,saved:(String)->Unit,
 ){
+    ActiveTask()
     var editor by remember{mutableStateOf(LessonDraft.of(value,language))}
     val baseRevision=remember{value?.getInt("revision")}
     val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
@@ -294,7 +298,7 @@ private fun LessonForm(
     AcademicLongField(R.string.curriculum_body_ar,editor.bodyAr,12000){editor=editor.copy(bodyAr=it)}
     Field(R.string.curriculum_title_de,editor.titleDe){editor=editor.copy(titleDe=it.take(200))}
     AcademicLongField(R.string.curriculum_body_de,editor.bodyDe,12000){editor=editor.copy(bodyDe=it)}
-    Submit(editor.ready){
+    SchoolSubmit(editor.ready){
         val body=editor.body()
         val result=if(value==null)model.schoolCommand(attempts,"/academics/lessons","POST",body.put("offeringId",offering))
         else model.schoolCommand(attempts,"/academics/lessons/${value.getString("id")}","PATCH",body.put("revision",baseRevision))
@@ -337,7 +341,7 @@ private fun CurriculumLessonDetail(model:IdentityViewModel,value:JSONObject,cont
             Text(stringResource(R.string.curriculum_preview),style=MaterialTheme.typography.titleMedium)
             LanguageOptions(previewLanguage){previewLanguage=it}
             AcademicLessonBody(value,previewLanguage)
-            Submit(true,R.string.curriculum_publish,success=null){
+            SchoolSubmit(true,R.string.curriculum_publish,success=null){
                 try{
                     model.schoolCommand(attempts,"/academics/lessons/$id/publish","POST",JSONObject().put("revision",revision))
                     preview=null;notice=R.string.curriculum_live;changed()

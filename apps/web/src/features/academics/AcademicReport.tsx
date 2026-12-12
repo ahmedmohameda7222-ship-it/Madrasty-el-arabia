@@ -107,7 +107,7 @@ function GuardianYearChoice({locale,pupil,options,initialYear,legacy,revision,re
  return <section className="reference-report-panel">
   <label className="reference-report-row">{ar?"السنة الدراسية":"Schuljahr"}<select className="report-year-select" aria-label={ar?"السنة الدراسية":"Schuljahr"} value={selected?.id??""} onChange={event=>setChoice(event.target.value)}><option value="">{ar?"اختر السنة الدراسية":"Schuljahr auswählen"}</option>{options.map(y=><option key={y.id} value={y.id}>{yearLabel(y,locale)}</option>)}</select></label>
   {selected&&<><h2>{ar?"السنة الدراسية":"Schuljahr"} {yearLabel(selected,locale)}</h2><button className="plain-button" onClick={refresh}>{copy[locale].refresh}</button>
-   <TimetableRead result={report} locale={locale}>{value=><ReportBody locale={locale} value={value} guardian yearId={selected.id}/>}</TimetableRead></>}
+   <TimetableRead result={report} locale={locale} shape="detail">{value=><ReportBody locale={locale} value={value} guardian yearId={selected.id}/>}</TimetableRead></>}
  </section>;
 }
 function PupilSearch({locale,period,revision,selected,choose}:{
@@ -150,7 +150,7 @@ function ReportPanel({locale,pupil,period,revision,guardian,refresh}:{
       <button type="button" className="plain-button" onClick={refresh}>{text.refresh}</button>
       {subject&&Boolean(report.value?.error)&&<button type="button" className="plain-button" onClick={()=>setSubject("")}>{text.allSubjects}</button>}
     </div>
-    <TimetableRead result={report} locale={locale}>{(value)=><>
+    <TimetableRead result={report} locale={locale} shape="detail">{(value)=><>
       {!guardian&&<><h2><bdi>{value.student.displayName}</bdi></h2><p><bdi dir="ltr">{value.student.studentNumber} · {value.from} – {value.to}</bdi></p></>}
       {guardian&&<p className="reference-report-context">{reportDate(value.from,locale)} – {reportDate(value.to,locale)}</p>}
       {value.subjects.length>0&&<label className={guardian?"reference-report-row reference-report-subject":undefined}>{text.subject}<select value={subject} onChange={(event)=>setSubject(event.target.value)}>
