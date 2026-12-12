@@ -17,6 +17,7 @@ on:
       - 'qa/native/inbox-refresh-probe*.mjs'
       - 'qa/native/run-authenticated.mjs'
       - 'qa/native/seed.ts'
+      - 'apps/android/app/src/main/**'
       - 'apps/android/app/src/nativeQaAndroidTest/**'
       - 'apps/android/app/src/androidTest/java/de/madrasty/app/school/FamilyVisualTest.kt'
       - 'apps/android/app/src/androidTest/java/de/madrasty/app/school/NativePolishShellTest.kt'

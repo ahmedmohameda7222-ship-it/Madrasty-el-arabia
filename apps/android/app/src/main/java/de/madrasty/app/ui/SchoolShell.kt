@@ -242,7 +242,12 @@ fun SchoolShell(
                 if(useRail)SchoolTabRail(actor.persona,tabs,active,pickTab,unreadMessages)
                 val pageArea=Modifier.weight(1f).fillMaxHeight()
                 if (active == SchoolTab.Home && refreshHome != null && showRootActions) {
-                    PullToRefreshBox(isRefreshing = homeRefreshing, onRefresh = refreshHome, modifier = pageArea) { body() }
+                    val pullRelease=remember{NativePullRelease()}
+                    PullToRefreshBox(
+                        isRefreshing=homeRefreshing,
+                        onRefresh={if(pullRelease.claim()&&!homeRefreshing)refreshHome()},
+                        modifier=pullRelease.observe(pageArea),
+                    ){ body() }
                 } else Box(pageArea) { body() }
             }
         }
