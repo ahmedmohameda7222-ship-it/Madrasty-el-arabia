@@ -509,3 +509,17 @@ test('compatibility qualification reuses the existing locked WebKit work-queue c
   assert.equal(getWebLane('compat-webkit').specs[0].file,'ui-work-queues-ready.spec.ts');
   assert.equal(getWebLane('compat-webkit').specs[0].expected,1);
 });
+
+test('compact Admin Finance migration qualifies only the two missing Arabic/German iPhone WebKit 320 lanes',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {parse}=await import('yaml');
+  const step=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(s=>s.id==='select');
+  assert.match(step.run,/finance-compact-admin\).*lane=="ios-finance-admin-de-320".*lane=="ios-finance-admin-ar-320".*length==2/);
+  for(const lang of ['de','ar']){
+    const lane=getWebLane('ios-finance-admin-'+lang+'-320');
+    assert.equal(lane.engine,'webkit');
+    assert.equal(lane.config,'ui-finance-ios.config.ts');
+    assert.equal(lane.specs.length,2);
+    assert.equal(lane.specs.flatMap(s=>s.requiredPngs??[]).length,7);
+  }
+});
