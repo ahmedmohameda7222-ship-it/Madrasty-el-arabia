@@ -1,4 +1,5 @@
 import {execFileSync,spawn} from "node:child_process";
+import {createHash} from "node:crypto";
 import {existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {homedir} from "node:os";
@@ -199,7 +200,7 @@ try{
     const verified=[];
     assert.ok(!selectedBrowser||["chromium","webkit"].includes(selectedBrowser),"Unknown browser");
     const profileAdapter=batch?.match(/^profile-own-(ios|android|web)$/)?.[1];
-    assert.ok(batch===undefined||/^[0-4]$/.test(batch)||batch==="session-current"||batch==="profile-own"||batch==="nav-parent-finance"||batch==="nav-parent-capture"||profileAdapter,"Unknown native reference phase");
+    assert.ok(batch===undefined||/^[0-4]$/.test(batch)||batch==="session-current"||batch==="profile-own"||batch==="nav-parent-finance"||batch==="nav-parent-capture"||batch==="profile-busy"||profileAdapter,"Unknown native reference phase");
     if(batch==="profile-own"||profileAdapter){
       assert.ok(selectedBrowser&&checkIdentity,"Exact compiled profile identity required");
       if(profileAdapter)assert.equal(selectedBrowser,profileAdapter==="ios"?"webkit":"chromium");
@@ -226,6 +227,25 @@ try{
       assert.match(lock,/^[a-f0-9]{64}$/);
       checkWebResult(proof,1,lock);
       verified.push({browser:selectedBrowser,batch,selected:proof.selected,digest:proof.selectionDigest});
+      verifyApplicationTls();
+    }else if(batch==="profile-busy"){
+      assert.equal(selectedBrowser,"webkit");
+      assert.ok(checkIdentity,"Exact compiled Profile hold identity required");
+      const result=join(dir,"compiled-webkit-busy-profile.json");
+      await run("pnpm",["qa:web","--project=webkit","--trace=off","--retries=0",
+        "--reporter=line,./qa/ci/web-evidence-reporter.mjs","ui-profile-dirty-exit.spec.ts",
+        "--grep","UI-T04-05 pending Profile save blocks shell Back until the real write resolves$"],
+        {...env,QA_WEB_RESULT_FILE:result,QA_V3_OWN_PROFILE_ADAPTER:"ios",QA_V3_PROFILE_BUSY_COMPILED:"1"});
+      const proof=JSON.parse(readFileSync(result,"utf8"));
+      const lock=JSON.parse(readFileSync(new URL("../ci/web-selection-lock.json",import.meta.url),"utf8"))["profile-busy-ios"];
+      assert.equal(lock.length,1);
+      checkWebResult(proof,1,lock[0]);
+      const name="profile-save-held-ios.png", png=readFileSync(join("qa-artifacts/ui-after",name));
+      assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")));
+      const evidence=join(process.env.RUNNER_TEMP,"native-reference-production");
+      mkdirSync(evidence,{recursive:true});
+      writeFileSync(join(evidence,name),png);
+      verified.push({browser:selectedBrowser,batch,selected:proof.selected,digest:proof.selectionDigest,screenshots:[{path:name,sha256:createHash("sha256").update(png).digest("hex")}]});
       verifyApplicationTls();
     }else if(batch==="session-current"){
       assert.equal(selectedBrowser,"webkit");

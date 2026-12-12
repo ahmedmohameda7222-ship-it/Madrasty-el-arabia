@@ -6,7 +6,7 @@ import {localOrigin,performanceProduction} from "../support/target";
 import {browserOptionsFor} from "../support/editor-platform";
 
 const adapter=process.env.QA_V3_OWN_PROFILE_ADAPTER??"web";
-test.use(browserOptionsFor(adapter));
+test.use({...browserOptionsFor(adapter),...(process.env.QA_V3_PROFILE_BUSY_COMPILED==="1"?{serviceWorkers:"block" as const}:{})});
 
 test("UI-T04-04 own Profile guards supported exits with no persisted edit",async({page,context,browserName})=>{
  test.setTimeout(75_000);
@@ -84,9 +84,10 @@ test("UI-T04-05 pending Profile save blocks shell Back until the real write reso
   const read=async()=> (await fixtureApi(school,path,{token,persona:"guardian"})).payload.data;
   const before=await read();
   const held=new Promise<void>(resolve=>{release=resolve;});
-  let writes=0;
+  let writes=0,observeRealGate=()=>{};
+  const intercepted=new Promise<void>(resolve=>{observeRealGate=resolve;});
   await context.route(localOrigin+"/api/v1"+path,async route=>{
-    if(route.request().method()==="PATCH"){writes++;await held;}
+    if(route.request().method()==="PATCH"){writes++;observeRealGate();await held;}
     await route.continue();
   });
   await page.goto("/de/account/profile?returnTo=%2Fde%2Fschool%2Fhome",{timeout:25_000});
@@ -101,11 +102,25 @@ test("UI-T04-05 pending Profile save blocks shell Back until the real write reso
   const started=page.waitForRequest(request=>new URL(request.url()).pathname==="/api/v1"+path&&request.method()==="PATCH");
   await save.click();
   await started;
+  await intercepted;
+  expect(writes).toBe(1);
   await expect(main.getByRole("button",{name:"Abbrechen",exact:true})).toBeDisabled();
   const back=page.locator(".school-header a.more-back-link:visible, #school-content a.more-back-link:visible").first();
+  await expect(back).toHaveAttribute("href","/de/school/home");
+  await page.evaluate(()=>Reflect.set(window,"__qaExpectedProfileDocument",true));
   await back.click();
-  await expect(page).toHaveURL(old);
-  await expect(phone).toHaveValue(staged);
+  try{
+    await expect(page).toHaveURL(old);
+    await expect(phone).toHaveValue(staged);
+    expect(await page.evaluate(()=>Reflect.get(window,"__qaExpectedProfileDocument"))).toBe(true);
+  }catch(error){
+    console.error("PROFILE_BUSY_EXIT",{
+      remainedInProfile:new URL(page.url()).pathname==="/de/account/profile",
+      sameDocument:await page.evaluate(()=>Reflect.get(window,"__qaExpectedProfileDocument")===true).catch(()=>false),
+      interceptedWrites:writes,
+    });
+    throw error;
+  }
   await expect(main.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true})).toHaveCount(0);
   expect(await read()).toEqual(before);
   expect(writes).toBe(1);
