@@ -200,7 +200,8 @@ try{
     const verified=[];
     assert.ok(!selectedBrowser||["chromium","webkit"].includes(selectedBrowser),"Unknown browser");
     const profileAdapter=batch?.match(/^profile-own-(ios|android|web)$/)?.[1];
-    const financeAdapter=batch?.match(/^finance-task-shell-(android|web)$/)?.[1];
+    const financeQuick=batch==="finance-quick-shell-web";
+    const financeAdapter=financeQuick?"web":batch?.match(/^finance-task-shell-(android|web)$/)?.[1];
     assert.ok(batch===undefined||/^[0-4]$/.test(batch)||batch==="session-current"||batch==="profile-own"||batch==="nav-parent-finance"||batch==="nav-parent-capture"||batch==="nav-parent-back-geometry"||batch==="profile-busy"||batch==="grade-busy"||batch==="grade-individual-busy"||batch==="attendance-browser-history"||batch==="grade-dirty-history"||profileAdapter||financeAdapter,"Unknown native reference phase");
     if(financeAdapter){
       assert.equal(selectedBrowser,"chromium");
@@ -209,7 +210,8 @@ try{
       await run("pnpm",["qa:web","--project=chromium","--trace=off","--retries=0",
         "--reporter=line,./qa/ci/web-evidence-reporter.mjs","ui-finance-populated.spec.ts",
         "--grep","UI-T04-04 staged payment amount requires explicit discard before returning to invoice$"],
-        {...env,QA_WEB_RESULT_FILE:result,QA_V3_PAYMENT_PROFILE:financeAdapter,QA_V3_FINANCE_TASK_SHELL:"1"});
+        {...env,QA_WEB_RESULT_FILE:result,QA_V3_PAYMENT_PROFILE:financeAdapter,QA_V3_FINANCE_TASK_SHELL:"1",
+          ...(financeQuick?{QA_V3_FINANCE_QUICK_SHELL:"1"}:{})});
       const proof=JSON.parse(readFileSync(result,"utf8"));
       const lock=JSON.parse(readFileSync(new URL("../ci/web-selection-lock.json",import.meta.url),"utf8"))["payment-task-shell-"+financeAdapter];
       assert.equal(lock.length,1);
@@ -217,7 +219,7 @@ try{
       const evidence=join(process.env.RUNNER_TEMP,"native-reference-production");
       mkdirSync(evidence,{recursive:true});
       const screenshots=["dirty","caller"].map(state=>{
-        const name="finance-task-"+financeAdapter+"-"+state+".png";
+        const name=(financeQuick?"finance-quick-":"finance-task-")+financeAdapter+"-"+state+".png";
         const png=readFileSync(join("qa-artifacts/ui-after",name));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")));
         writeFileSync(join(evidence,name),png);

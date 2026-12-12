@@ -565,6 +565,33 @@ test("UI-T04-04 staged payment amount requires explicit discard before returning
       await expect(nav.getByRole("link",{name:"Rechnungen",exact:true})).toHaveAttribute("aria-current","page");
       await page.getByRole("link",{name:"Alle Rechnungen",exact:true}).click();
       await expect(page).toHaveURL(url=>url.searchParams.get("view")==="all"&&url.searchParams.get("period")===scope);
+      if(process.env.QA_V3_FINANCE_QUICK_SHELL==="1"){
+        const quick=page.locator(`a[href*="/record-payment?invoice=${invoice.id}&from=list"]`);
+        await expect(quick).toHaveCount(1);
+        await quick.click();
+        await expect(page).toHaveURL(url=>payment(url)&&url.searchParams.get("from")==="list");
+        await expect(amount).toBeVisible({timeout:25_000});
+        await expect(nav).toHaveCount(0);
+        await expect(schoolNav).toHaveCount(0);
+        await expect(back).toHaveCount(1);
+        await amount.fill("12,34");
+        await back.click();
+        await dialog.getByRole("button",{name:"Abbrechen",exact:true}).click();
+        await expect(amount).toHaveValue("12,34");
+        await expect(page).toHaveURL(url=>payment(url)&&url.searchParams.get("from")==="list");
+        mkdirSync("qa-artifacts/ui-after",{recursive:true});
+        await page.screenshot({path:`qa-artifacts/ui-after/finance-quick-${paymentProfile}-dirty.png`,animations:"disabled"});
+        await back.click();
+        await dialog.getByRole("button",{name:"Änderungen verwerfen",exact:true}).click();
+        await expect(page).toHaveURL(url=>url.pathname.endsWith("/invoices")&&!url.searchParams.has("invoice")&&
+          url.searchParams.get("view")==="all"&&url.searchParams.get("period")===scope);
+        await expect(quick).toBeVisible();
+        await expect(nav.getByRole("link",{name:"Rechnungen",exact:true})).toHaveAttribute("aria-current","page");
+        await page.screenshot({path:`qa-artifacts/ui-after/finance-quick-${paymentProfile}-caller.png`,animations:"disabled"});
+        expect(await read()).toEqual(before);
+        expect(receipts).toBe(0);
+        return;
+      }
       await page.locator(`a[href*="/invoices?invoice=${invoice.id}"]`).click();
       await expect(page).toHaveURL(invoiceDetails);
       const assertBrowse=async()=>{

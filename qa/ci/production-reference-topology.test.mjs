@@ -157,3 +157,15 @@ test('Guardian contextual Back retest retains exact real case lock and only the 
   assert.match(suite,/expect\(fit.lines\).toBe\(1\)/);
   assert.match(suite,/expect\(fit.fits&&fit.clearOfActions\).toBe\(true\)/);
 });
+
+test('Finance row quick-payment pilots the distinct flat-list Back caller without replaying the invoice detail',async()=>{
+  const {parse}=await import('yaml');
+  const {readFileSync}=await import('node:fs');
+  const job=parse(readFileSync('.github/workflows/ci-v3-final.yml','utf8')).jobs['reference-production'];
+  assert.match(job.if,/V3_COMPILED_FINANCE_QUICK_SHELL_PILOT/);
+  assert.match(job.strategy.matrix.phase,/V3_COMPILED_FINANCE_QUICK_SHELL_PILOT' && '\["finance-quick-shell-web"\]'/);
+  const journey=readFileSync('qa/web/ui-finance-populated.spec.ts','utf8');
+  assert.match(journey,/invoice\.id\}.*from=list/);
+  assert.match(journey,/QA_V3_FINANCE_QUICK_SHELL/);
+  assert.match(journey,/url\.searchParams\.get\("view"\)==="all"&&url\.searchParams\.get\("period"\)===scope/);
+});
