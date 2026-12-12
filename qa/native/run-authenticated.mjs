@@ -20,6 +20,7 @@ import {createReportRevokeGate} from "./report-revoke-gate.mjs";
 import {createPublicationRetryGate} from "./publication-retry-gate.mjs";
 import {createPaymentRetryGate} from "./payment-retry-gate.mjs";
 import {createContactTextRetryGate} from "./contact-text-retry-gate.mjs";
+import {createGradeSaveRetryGate} from "./grade-save-retry-gate.mjs";
 
 const authOrigin="https://127.0.0.1:55425";
 assert.equal(process.env.GITHUB_ACTIONS,"true");
@@ -93,6 +94,28 @@ const qaShell=(script)=>new Promise((resolve,reject)=>{
 });
 const reportStages=["armed","old-ready","revoked","first","first-read","release","retry","retry-read","finished"];
 const contactTextRetry=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.contactTextRetry;
+const gradeSaveRetry=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.gradeSaveRetry;
+const gradeStages=["armed","held","reject","retry-held","submit","finished"];
+const gradeFile=stage=>{
+  assert.ok(gradeStages.includes(stage));
+  return "files/native-qa-grade-save-retry-"+stage;
+};
+const hasGradeMark=stage=>qaShell("test -f "+gradeFile(stage)).then(()=>true,()=>false);
+async function gradeBarrier(ready,release){
+  assert.ok(await hasGradeMark("armed"),"Isolated Native Gradebook retry was not armed");
+  await qaShell("umask 077; touch "+gradeFile(ready));
+  const deadline=Date.now()+45_000;
+  do{
+    if(await hasGradeMark(release))return;
+    await delay(150);
+  }while(Date.now()<deadline);
+  throw Error("Isolated Gradebook retry phase was not acknowledged");
+}
+const gradeSaveGate=gradeSaveRetry?createGradeSaveRetryGate({
+  readTarget:async()=>command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat",gradeFile("armed")]),
+  hold:()=>gradeBarrier("held","reject"),
+  retry:()=>gradeBarrier("retry-held","submit"),
+}):undefined;
 const contactTextStages=["armed","held","reject","retry-held","submit","reaction-target","finished"];
 const contactTextFile=stage=>{
   assert.ok(contactTextStages.includes(stage));
@@ -288,7 +311,7 @@ const browserVoiceGate=browserDiscard?createPendingExitGate("voice",async()=>{
   throw Error("Browser did not acknowledge the isolated voice discard");
 },{discard:true}):undefined;
 const instrument=(selector)=>new Promise((resolve,reject)=>{
-  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),...(contactTextGate?["-e","contactTextRetryGate","contact-text-retry"]:[]),...(paymentRetryGate?["-e","paymentRetryGate","payment-retry"]:[]),...(publicationRetryGate?["-e","publicationRetryGate","publication-retry"]:[]),...(scopeVariant?["-e","scopeVariant",scopeVariant]:[]),...(inboxVariant?["-e","inboxVariant",inboxVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
+  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),...(gradeSaveGate?["-e","gradeSaveRetryGate","grade-save-retry"]:[]),...(contactTextGate?["-e","contactTextRetryGate","contact-text-retry"]:[]),...(paymentRetryGate?["-e","paymentRetryGate","payment-retry"]:[]),...(publicationRetryGate?["-e","publicationRetryGate","publication-retry"]:[]),...(scopeVariant?["-e","scopeVariant",scopeVariant]:[]),...(inboxVariant?["-e","inboxVariant",inboxVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
   let output="",overflow=false;
   child.stdout.setEncoding("utf8");
   child.stdout.on("data",chunk=>{
@@ -387,8 +410,8 @@ try{
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
-    beforeForward:contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision),
-    observeStatus:contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeAppStatus??observeReportScope,
+    beforeForward:gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision),
+    observeStatus:gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeAppStatus??observeReportScope,
     beforeDelivery:paymentRetryGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery,
     observeDelivery:paymentRetryGate?.observeDelivery??reportRevokeGate?.observeDelivery,
     observeReceiptIdentity:paymentRetryGate?.observeIdentity});
@@ -546,6 +569,7 @@ try{
     if(publicationRetryGate)await qaShell("rm -f "+publicationRetryFiles.join(" "));
     if(paymentRetryGate)await qaShell("rm -f "+paymentRetryFiles.map(paymentRetryFile).join(" "));
     if(contactTextGate)await qaShell("rm -f "+contactTextStages.map(contactTextFile).join(" "));
+    if(gradeSaveGate)await qaShell("rm -f "+gradeStages.map(gradeFile).join(" "));
     if(reportRevocation)await qaShell("rm -f "+reportStages.map(reportFile).join(" "));
     console.log("Verified private native fixture; starting exact Android method "+selected[0]);
     const raw=await instrument(selector);
@@ -577,6 +601,11 @@ try{
         console.log("Verified one isolated Native text rejection, one authoritative send retry and one correctly targeted reaction.");
       }
       scopeReadGate?.verifyCompleted();
+      if(gradeSaveGate){
+        assert.ok(await hasGradeMark("finished"),"Exact Native Gradebook retry did not finish in the UI");
+        gradeSaveGate.verifyCompleted();
+        console.log("Verified one isolated Native Gradebook rejection, one authoritative retry and no change to the other pupil.");
+      }
       if(reportRevokeGate){
         assert.ok(await hasReportMark("finished"),"Real Native Report retry and recovery proof did not complete");
         assert.deepEqual([...observedReportScopes].sort(),["first","retry"]);
@@ -651,6 +680,10 @@ try{
         const png=readFileSync(join("qa-artifacts/native-account","admin-"+lang+"-calendar-weekdays-inline-focused.png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact authenticated Native Calendar inline focus capture");
       }
+      if(gradeSaveGate)for(const stage of ["held","rejected","confirmed"]){
+        const png=readFileSync(join("qa-artifacts/native-account","teacher-de-grade-save-retry-"+stage+".png"));
+        assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact Native Gradebook retry capture");
+      }
       if(selected.includes(optionalNativeJourneys.inboxRootReselect))for(const stage of ["scrolled","reset"]){
         const png=readFileSync(join("qa-artifacts/native-account","guardian-de-light-inbox-clean-reselect-"+stage+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact authenticated Native Inbox reset capture");
@@ -714,6 +747,8 @@ try{
   // Keep the private resource directory alive until asynchronous assembly exits.
   if(assemble)await Promise.allSettled([assemble]);
   if(privateFixtureInstalled){
+    if(gradeSaveGate)try{await qaShell("rm -f "+gradeStages.map(gradeFile).join(" "));}
+    catch{console.error("Private Gradebook retry coordination cleanup failed; disposable emulator will be destroyed");}
     if(contactTextGate)try{await qaShell("rm -f "+contactTextStages.map(contactTextFile).join(" "));}
     catch{console.error("Private Native text retry coordination cleanup failed; disposable emulator will be destroyed");}
     if(paymentRetryGate)try{await qaShell("rm -f "+paymentRetryFiles.map(paymentRetryFile).join(" "));}
