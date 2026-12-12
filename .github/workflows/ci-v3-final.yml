@@ -19,6 +19,7 @@ on:
       - 'qa/ci/run-dense-roster-pairs.sh'
       - 'qa/fixtures/dense-roster.ts'
       - 'qa/web/ui-native-v3-dense-roster.spec.ts'
+      - 'qa/web/ui-account-profile.spec.ts'
 permissions:
   contents: read
 concurrency:
@@ -70,7 +71,7 @@ jobs:
             *) exit 2 ;;
           esac
   domain-regression:
-    if: ${{ !(github.event_name == 'push' && (github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT' || github.event.head_commit.message == 'V3_COMPILED_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_MIGRATION_REHEARSAL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_SESSION_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_PAIR_PILOT')) }}
+    if: ${{ !(github.event_name == 'push' && (github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT' || github.event.head_commit.message == 'V3_COMPILED_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_MIGRATION_REHEARSAL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_SESSION_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_ADAPTER_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_PAIR_PILOT')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     strategy:
@@ -93,7 +94,7 @@ jobs:
           SUITE: ${{ matrix.suite }}
         run: bash qa/ci/run-domain.sh "$SUITE"
   performance-plan:
-    if: ${{ !(github.event_name == 'push' && (github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT' || github.event.head_commit.message == 'V3_COMPILED_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_MIGRATION_REHEARSAL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_SESSION_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_PAIR_PILOT' || github.event.head_commit.message == 'V3_DOMAIN_REHEARSAL_PILOT')) }}
+    if: ${{ !(github.event_name == 'push' && (github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT' || github.event.head_commit.message == 'V3_COMPILED_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_MIGRATION_REHEARSAL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_SESSION_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_ADAPTER_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_PAIR_PILOT' || github.event.head_commit.message == 'V3_DOMAIN_REHEARSAL_PILOT')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -216,15 +217,15 @@ jobs:
           retention-days: 7
   reference-production:
     name: Compiled role and navigation continuity (${{ matrix.browser }}, batch ${{ matrix.phase }})
-    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) || (github.event_name == 'push' && (github.event.head_commit.message == 'V3_COMPILED_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_SESSION_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT'))
+    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) || (github.event_name == 'push' && (github.event.head_commit.message == 'V3_COMPILED_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_SESSION_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_ADAPTER_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT'))
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     strategy:
       fail-fast: false
       matrix:
-        browser: ${{ fromJSON((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) && '["chromium","webkit"]' || (github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' && '["chromium","webkit"]') || (github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT' && '["chromium"]') || '["webkit"]') }}
-        phase: ${{ fromJSON((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) && '[0,1,2,3,4]' || (github.event.head_commit.message == 'V3_COMPILED_SESSION_WEBKIT_PILOT' && '["session-current"]') || (github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' && '["profile-own"]') || (github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT' && '["g5-dense-roster"]') || '[1]') }}
-        include: ${{ fromJSON((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) && '[{"browser":"webkit","phase":"session-current"},{"browser":"chromium","phase":"profile-own"},{"browser":"webkit","phase":"profile-own"}]' || '[]') }}
+        browser: ${{ fromJSON((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) && '["chromium","webkit"]' || (github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' && '["chromium","webkit"]') || (github.event.head_commit.message == 'V3_COMPILED_PROFILE_ADAPTER_PILOT' && '["chromium"]') || (github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT' && '["chromium"]') || '["webkit"]') }}
+        phase: ${{ fromJSON((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) && '[0,1,2,3,4]' || (github.event.head_commit.message == 'V3_COMPILED_SESSION_WEBKIT_PILOT' && '["session-current"]') || (github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' && '["profile-own"]') || (github.event.head_commit.message == 'V3_COMPILED_PROFILE_ADAPTER_PILOT' && '["profile-own-android","profile-own-web"]') || (github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT' && '["g5-dense-roster"]') || '[1]') }}
+        include: ${{ fromJSON((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) && '[{"browser":"webkit","phase":"session-current"},{"browser":"chromium","phase":"profile-own"},{"browser":"webkit","phase":"profile-own"}]' || (github.event.head_commit.message == 'V3_COMPILED_PROFILE_ADAPTER_PILOT' && '[{"browser":"webkit","phase":"profile-own-ios"}]') || '[]') }}
     steps:
       - uses: actions/checkout@v4
         with:

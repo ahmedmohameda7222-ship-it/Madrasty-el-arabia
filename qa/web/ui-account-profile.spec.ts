@@ -4,8 +4,10 @@ import {fixtureApi} from "../support/api";
 import { expect,test } from "@playwright/test";
 import { schoolFixtures } from "../fixtures/school";
 import { localOrigin,performanceProduction } from "../support/target";
+import {browserOptionsFor} from "../support/editor-platform";
 
-test.use({viewport:{width:390,height:844},hasTouch:true,reducedMotion:"reduce"});
+const configuredAdapter=process.env.QA_V3_OWN_PROFILE_ADAPTER;
+test.use(configuredAdapter?browserOptionsFor(configuredAdapter):{viewport:{width:390,height:844},hasTouch:true,reducedMotion:"reduce"});
 
 test("sign-in has an accessible eye icon that toggles password without submitting",async({page})=>{
  await page.goto("/de/account/sign-in");
@@ -32,6 +34,7 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
    await context.addCookies([{name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:randomBytes(32).toString("hex"),url:localOrigin,httpOnly:false,secure:performanceProduction,sameSite:"Lax"}]);
    await page.goto("/de/school/home");
+   if(configuredAdapter)await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",configuredAdapter);
    const header=page.locator(".school-header");
    // The pinned comparison revision has a direct link/browser confirm.
    // The current design owns the same destinations through its Profile menu.

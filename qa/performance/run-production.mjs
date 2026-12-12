@@ -197,13 +197,16 @@ try{
     const {checkWebResult}=checkIdentity?await import("../ci/web-result.mjs"):{};
     const verified=[];
     assert.ok(!selectedBrowser||["chromium","webkit"].includes(selectedBrowser),"Unknown browser");
-    assert.ok(batch===undefined||/^[0-4]$/.test(batch)||batch==="session-current"||batch==="profile-own","Unknown native reference phase");
-    if(batch==="profile-own"){
+    const profileAdapter=batch?.match(/^profile-own-(ios|android|web)$/)?.[1];
+    assert.ok(batch===undefined||/^[0-4]$/.test(batch)||batch==="session-current"||batch==="profile-own"||profileAdapter,"Unknown native reference phase");
+    if(batch==="profile-own"||profileAdapter){
       assert.ok(selectedBrowser&&checkIdentity,"Exact compiled profile identity required");
+      if(profileAdapter)assert.equal(selectedBrowser,profileAdapter==="ios"?"webkit":"chromium");
       const result=join(dir,"compiled-own-profile-"+selectedBrowser+".json");
       await run("pnpm",["qa:web","--project="+selectedBrowser,"--trace=off","--retries=0",
         "--reporter=line,./qa/ci/web-evidence-reporter.mjs","ui-account-profile.spec.ts",
-        "--grep","header opens read-only own profile and saves/cancels changes$"],{...env,QA_WEB_RESULT_FILE:result});
+         "--grep","header opens read-only own profile and saves/cancels changes$"],{...env,QA_WEB_RESULT_FILE:result,
+          ...(profileAdapter?{QA_V3_OWN_PROFILE_ADAPTER:profileAdapter}:{})});
       const proof=JSON.parse(readFileSync(result,"utf8"));
       const lock=JSON.parse(readFileSync(new URL("../ci/compiled-own-profile-lock.json",import.meta.url),"utf8"));
       assert.match(lock[selectedBrowser],/^[a-f0-9]{64}$/);

@@ -77,3 +77,12 @@ test('dense roster pairs use one isolated worker, same exact measurement harness
   assert.match(driver,/verify-dense-roster-pairs[.]mjs/);
   assert.doesNotMatch(JSON.stringify(workflow.jobs['require-final'].needs),/dense-roster-paired/);
 });
+
+test('own-profile dirty exit is measured on its actual supported browser adapter routes',()=>{
+  const workflow=parse(read('.github/workflows/ci-v3-final.yml','utf8'));
+  const matrix=workflow.jobs['reference-production'].strategy.matrix;
+  assert.match(matrix.phase,/V3_COMPILED_PROFILE_ADAPTER_PILOT' && '\["profile-own-android","profile-own-web"\]'/);
+  assert.match(matrix.include,/"browser":"webkit","phase":"profile-own-ios"/);
+  assert.match(read('qa/web/ui-account-profile.spec.ts','utf8'),/toHaveAttribute\("data-platform",configuredAdapter\)/);
+  assert.match(read('qa/performance/run-production.mjs','utf8'),/profileAdapter==="ios"\?"webkit":"chromium"/);
+});
