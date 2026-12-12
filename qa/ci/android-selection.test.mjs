@@ -607,3 +607,12 @@ test('Native different-tab context uses both real widths and remains distinct fr
   assert.deepEqual(androidMatrix('native-guardian-clean-browse').include,[320,390].map(width=>({width,journey:method})));
   assert.equal(screenshotMinimums[method],6);
 });
+
+
+test('Native compact clipboard recovery reruns only the failed exact legacy method',()=>{
+  const [row,...other]=androidMatrix('legacy-copy-320').include;
+  assert.deepEqual(other,[]);
+  assert.equal(row.width,320);
+  assert.equal(row.journey,'de.madrasty.app.comms.CommunicationVisualTest#nativeLongPressOpensActionsAndCopiesMessage');
+  assert.ok(androidMatrix('ordinary-full').include.some(x=>x.width===320&&x.journey===row.journey));
+});

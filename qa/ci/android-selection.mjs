@@ -29,6 +29,12 @@ export function androidMatrix(kind){
   const homePull=[{id:'home-pull-390',api:35,width:390,target:'default',folder:'',count:0,
     journey:'de.madrasty.app.school.NativePolishShellTest#uiT0810HomeMaterialPullIgnoresCancelAfterThreshold'}];
   if(kind==='home-pull')return {include:homePull};
+  if(kind==='legacy-copy-320'){
+    const candidates=legacyOrdinary.filter(row=>row.width===320&&row.journey==='de.madrasty.app.comms.CommunicationVisualTest#nativeLongPressOpensActionsAndCopiesMessage');
+    if(candidates.length!==1)throw new Error('Exactly one preserved compact message copy journey required');
+    const [{sources,...row}]=candidates;
+    return {include:[{...row,id:'legacy-copy-320'}]};
+  }
   if(kind==='ordinary-full'||kind==='ordinary-pilot'){
     const legacy=legacyOrdinary.map(({sources,...row},index)=>({id:`legacy-${row.width}-${String(index+1).padStart(3,'0')}`,...row}));
     const pilot=legacy.filter(row=>

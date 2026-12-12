@@ -212,13 +212,18 @@ class CommunicationVisualTest {
             }
             compose.onNodeWithText("👍 1").assertIsDisplayed()
             compose.onNodeWithText("Antworten").assertDoesNotExist()
-            compose.onNodeWithText(body,substring=true).performTouchInput{longClick()}
-            compose.onNodeWithText("Antworten").assertIsDisplayed()
             val clipboard=app.getSystemService(ClipboardManager::class.java)
             withWindowDiagnostics("clipboard before copy") {
+                // Material's menu has its own focusable popup window. Prove a
+                // clean clipboard on the Activity before opening that window.
                 compose.waitUntil(timeoutMillis=10_000){compose.runOnIdle{hostView.hasWindowFocus()}}
-                compose.runOnIdle { clipboard.clearPrimaryClip() }
+                compose.runOnIdle {
+                    clipboard.clearPrimaryClip()
+                    assertTrue("Clipboard must be empty before opening message actions", !clipboard.hasPrimaryClip())
+                }
             }
+            compose.onNodeWithText(body,substring=true).performTouchInput{longClick()}
+            compose.onNodeWithText("Antworten").assertIsDisplayed()
             compose.onNodeWithText("Text kopieren").performClick()
             // Android restricts clipboard reads to the focused application.
             // Verify the UI action completed and read on the main thread only
