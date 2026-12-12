@@ -598,6 +598,7 @@ test('exact unsigned publishing pre-save Back is independent from signed publica
   const {parse}=await import('yaml');
   const jobs=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs;
   assert.match(jobs.matrix.steps.find(step=>step.id==='select').run,/publishing-dirty\).*publishing-dirty-web.*length==1/);
+  assert.match(jobs.matrix.steps.find(step=>step.id==='select').run,/publishing-dirty-all\).*publishing-dirty-.*length==3/);
   for(const [adapter,engine] of [['ios','webkit'],['android','chromium'],['web','chromium']]){
     const target=getWebLane('publishing-dirty-'+adapter);
     assert.equal(target.engine,engine);

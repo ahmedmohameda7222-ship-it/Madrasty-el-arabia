@@ -42,6 +42,23 @@ test("UI-T04-04 the actual unsigned news draft is preserved on Back cancel witho
     await expect(page).toHaveURL(where);
     await expect(field).toHaveValue(title);
     await expect(back).toBeFocused();
+    const shellBack=page.locator(".school-shell").getByRole("link",{name:/^Zurück.*Aktuelles/});
+    if(await shellBack.count()===1){
+      await shellBack.click();
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole("button",{name:/Abbrechen|Weiter bearbeiten/}).click();
+      await expect(shellBack).toBeFocused();
+      await expect(page).toHaveURL(where);
+      await expect(field).toHaveValue(title);
+    }
+    const supportsHistoryGuard=await page.evaluate(()=>Boolean((window as Window&{navigation?:EventTarget}).navigation));
+    if(supportsHistoryGuard){
+      await page.evaluate(()=>history.back());
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole("button",{name:/Abbrechen|Weiter bearbeiten/}).click();
+      await expect(page).toHaveURL(where);
+      await expect(field).toHaveValue(title);
+    }
     await back.click();
     await dialog.getByRole("button",{name:"Änderungen verwerfen",exact:true}).click();
     await expect(field).toHaveCount(0);

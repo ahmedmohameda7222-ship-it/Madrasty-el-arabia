@@ -6,8 +6,10 @@ import { ActiveTask } from "../../ui/ScreenMode";
 import { NativeActionGroup, NativeButton, NativeIconButton } from "../../ui/NativeControls";
 import Link from "next/link";
 import {z} from "zod";
-import {useSearchParams} from "next/navigation";
-import {useEffect,useState,type FormEvent} from "react";
+import {useRouter,useSearchParams} from "next/navigation";
+import {useEffect,useRef,useState,type FormEvent} from "react";
+import {NativeOverlay} from "@/ui/NativeOverlays";
+import {guardHistoryExit} from "@/ui/history-exit";
 import {
   eventDraft,newsDraft,publishingOptions,schoolPublishingEntry,communicationCalendarDay,schoolMonth,schoolDateSchema,calendarWorkspaceSchema,
   type Locale,type PublishingContent,type PublishingEntry,type PublishingOptions,type CalendarWorkspace,
@@ -30,7 +32,7 @@ const words={
     preview:"معاينة",edit:"تعديل",save:"حفظ",publish:"نشر",withdraw:"سحب من العرض",back:"عودة",open:"عرض التفاصيل",
     saved:"حُفظ التعديل.",publishedDone:"تم النشر.",withdrawnDone:"أُزيل من العرض.",busy:"جارٍ الحفظ",
     previous:"الشهر السابق",next:"الشهر التالي",month:"كل أحداث الشهر",today:"اليوم",emptyDay:"لا توجد أحداث في هذا اليوم.",
-    withdrawQuestion:"تحب تسحب المنشور من العرض؟",noAudience:"لا توجد صلاحية نشر حالية.",allDayLabel:"طوال اليوم"},
+    discardQuestion:"تجاهل التعديلات غير المحفوظة؟",keepDraft:"متابعة التعديل",discardDraft:"تجاهل التعديلات",withdrawQuestion:"تحب تسحب المنشور من العرض؟",noAudience:"لا توجد صلاحية نشر حالية.",allDayLabel:"طوال اليوم"},
   de:{news:"Schulnachrichten",event:"Veranstaltungskalender",write:"Neuer Beitrag",writeEvent:"Neue Veranstaltung",managed:"Beiträge verwalten",
     feed:"Veröffentlichte Beiträge",draft:"Entwurf",published:"Veröffentlicht",withdrawn:"Zurückgezogen",school:"Ganze Schule",class:"Klasse",
     allClasses:"Alle Klassen",audience:"Zielgruppe",original:"Originalsprache",ar:"Arabisch",de:"Deutsch",title:"Titel",body:"Text",
@@ -38,7 +40,7 @@ const words={
     preview:"Vorschau",edit:"Bearbeiten",save:"Speichern",publish:"Veröffentlichen",withdraw:"Zurückziehen",back:"Zurück",open:"Details öffnen",
     saved:"Änderung gespeichert.",publishedDone:"Veröffentlicht.",withdrawnDone:"Zurückgezogen.",busy:"Wird gespeichert",
     previous:"Vorheriger Monat",next:"Nächster Monat",month:"Alle Veranstaltungen des Monats",today:"Heute",emptyDay:"An diesem Tag gibt es keine Veranstaltungen.",
-    withdrawQuestion:"Soll der Beitrag zurückgezogen werden?",noAudience:"Derzeit fehlt die Berechtigung zum Veröffentlichen.",allDayLabel:"Ganztägig"},
+    discardQuestion:"Nicht gespeicherte Änderungen verwerfen?",keepDraft:"Weiter bearbeiten",discardDraft:"Änderungen verwerfen",withdrawQuestion:"Soll der Beitrag zurückgezogen werden?",noAudience:"Derzeit fehlt die Berechtigung zum Veröffentlichen.",allDayLabel:"Ganztägig"},
 } as const;
 type Kind="news"|"event";
 const records=schoolPublishingEntry.array();
@@ -268,6 +270,10 @@ function PublishingEditor({locale,kind,options,record,dismiss}:{
   locale:Locale;kind:Kind;options:PublishingOptions;record?:PublishingEntry;dismiss:()=>void;
 }){
   const {persona}=useAccountScope(),command=useSchoolCommand(persona),text=words[locale],url=endpoint(kind);
+  const router=useRouter();
+  const backButton=useRef<HTMLButtonElement>(null);
+  const discardTrigger=useRef<HTMLElement>(null);
+  const [discardAction,setDiscardAction]=useState<"editor"|{href:string}>();
   const [selected,setSelected]=useState<PublishingEntry|undefined>(record);
   const [language,setLanguage]=useState<Locale>(record?.sourceLocale??locale);
   const [editingLanguage,setEditingLanguage]=useState<Locale>(locale);
@@ -289,9 +295,43 @@ function PublishingEditor({locale,kind,options,record,dismiss}:{
     audience:classId==="school"?{kind:"school"}:{kind:"class",classId},sourceLocale:language,
     copy:Object.fromEntries(originalLocales.filter((key)=>copy[key].title.trim()||copy[key].body.trim()).map((key)=>[key,copy[key]])),
   };
-  const draft=kind==="news"?newsDraft.safeParse(candidate):eventDraft.safeParse({...candidate,
-    timing:{start:{date:startDate,time:allDay?null:startTime},end:hasEnd?{date:allDay&&/^\d{4}-\d{2}-\d{2}$/.test(endDate)?asExclusiveEnd(endDate):endDate,time:allDay?null:endTime}:null,allDay,reminderEnabled},
-  });
+  const timing=kind==="event"?{start:{date:startDate,time:allDay?null:startTime},
+    end:hasEnd?{date:allDay&&/^\d{4}-\d{2}-\d{2}$/.test(endDate)?asExclusiveEnd(endDate):endDate,time:allDay?null:endTime}:null,
+    allDay,reminderEnabled}:undefined;
+  const draft=kind==="news"?newsDraft.safeParse(candidate):eventDraft.safeParse({...candidate,timing});
+  const editorState=JSON.stringify([classId,language,copy,timing]);
+  const savedState=useRef(editorState);
+  const dirty=savedState.current!==editorState;
+
+  function requestExit(){
+    if(busy)return;
+    if(!dirty){dismiss();return;}
+    discardTrigger.current=backButton.current;
+    setDiscardAction("editor");
+  }
+  useEffect(()=>{
+    if(!dirty&&!busy)return;
+    const unload=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};
+    const link=(event:MouseEvent)=>{
+      if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||!(event.target instanceof Element))return;
+      const anchor=event.target.closest<HTMLAnchorElement>("a[href]");
+      if(!anchor||anchor.target&&anchor.target!=="_self"||anchor.hasAttribute("download")||anchor.getAttribute("href")?.startsWith("#"))return;
+      const target=new URL(anchor.href);
+      if(target.origin!==window.location.origin)return;
+      event.preventDefault();event.stopPropagation();
+      if(busy)return;
+      discardTrigger.current=anchor;
+      setDiscardAction({href:target.pathname+target.search+target.hash});
+    };
+    const stopHistory=guardHistoryExit((window as Window&{navigation?:EventTarget}).navigation,()=>{
+      if(busy)return;
+      discardTrigger.current=backButton.current;
+      setDiscardAction("editor");
+    });
+    window.addEventListener("beforeunload",unload);
+    document.addEventListener("click",link,true);
+    return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",link,true);stopHistory();};
+  },[dirty,busy]);
   function preview(event:FormEvent){
     event.preventDefault();
     if(!draft.success||busy)return;
@@ -304,6 +344,7 @@ function PublishingEditor({locale,kind,options,record,dismiss}:{
       const result=selected
         ?await command(`${url}/${selected.id}`,"PATCH",{...review,revision:selected.revision,action:"save"},schoolPublishingEntry)
         :await command(url,"POST",review,schoolPublishingEntry);
+      savedState.current=editorState;
       setSelected(result);setSigned(true);setNotice(text.saved);
     }catch(problem){setError(timetableError(locale,problem));}
     finally{setBusy(false);}
@@ -375,7 +416,20 @@ function PublishingEditor({locale,kind,options,record,dismiss}:{
     </form>}
     <div className="header-actions">
       {selected?.state==="published"&&<button type="button" className="plain-button" disabled={busy} onClick={()=>void lifecycle("withdraw")}>{text.withdraw}</button>}
-      <button type="button" className="plain-button" disabled={busy} onClick={dismiss}>{text.back}</button>
+      <button ref={backButton} type="button" className="plain-button" disabled={busy} onClick={requestExit}>{text.back}</button>
     </div>
+    <NativeOverlay open={!!discardAction} trigger={discardTrigger} className="scope-sheet" aria-label={text.discardQuestion} onDismiss={()=>setDiscardAction(undefined)}>
+      <h2>{text.discardQuestion}</h2>
+      <NativeActionGroup>
+        <NativeButton autoFocus onClick={()=>setDiscardAction(undefined)}>{text.keepDraft}</NativeButton>
+        <NativeButton variant="destructive" disabled={busy} onClick={()=>{
+          if(!discardAction||busy)return;
+          savedState.current=editorState;
+          setDiscardAction(undefined);
+          if(discardAction==="editor")dismiss();
+          else router.push(discardAction.href);
+        }}>{text.discardDraft}</NativeButton>
+      </NativeActionGroup>
+    </NativeOverlay>
   </div>;
 }
