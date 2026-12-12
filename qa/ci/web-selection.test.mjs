@@ -258,7 +258,8 @@ test('CI 02 preserves all seven legacy sign-in tests and separately pilots held-
     const expiry=getWebLane('session-expiry-'+engine);
     assert.deepEqual(expiry.specs.map(({file,expected})=>[file,expected]),[['ui-finance-populated.spec.ts',1]]);
     assert.equal(expiry.trace,'off');
-    assert.equal(expiry.artifacts,false);
+    assert.equal(expiry.artifacts,true);
+    assert.deepEqual(expiry.specs[0].requiredPngs,[`qa-artifacts/ui-after/payment-expired-${engine}-signed-out.png`]);
   }
 });
 

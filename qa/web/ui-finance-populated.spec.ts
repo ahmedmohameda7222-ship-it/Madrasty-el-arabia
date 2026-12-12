@@ -463,7 +463,16 @@ async function verifyPendingPaymentExit(page:Page,context:BrowserContext,exit:"h
       await expect(page).toHaveURL(/\/account\/sign-in(?:\?.*)?$/);
       await expect(page.locator(".school-shell")).toHaveCount(0);
       await expect(payment).toHaveCount(0);
-      await expect(page.locator('input[name="password"]')).toBeVisible();
+      const signInPassword=page.locator('input[name="password"]');
+      await expect(signInPassword).toBeVisible();
+      await expect(signInPassword).toHaveValue("");
+      const engine=context.browser()?.browserType().name();
+      expect(["chromium","webkit"]).toContain(engine);
+      mkdirSync("qa-artifacts/ui-after",{recursive:true});
+      await page.locator("form").filter({has:signInPassword}).screenshot({
+        path:`qa-artifacts/ui-after/payment-expired-${engine}-signed-out.png`,
+        animations:"disabled",
+      });
       release();
       const observer=await school.bearer("finance","admin");
       const unchanged=(await fixtureApi(school,`/finance/invoices/${invoice.id}`,{token:observer,persona:"admin"})).payload.data;

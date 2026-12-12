@@ -360,7 +360,10 @@ const lanes=Object.freeze({
   ...Object.fromEntries(['chromium','webkit'].flatMap(engine=>[
     ['role-pages-'+engine,lane(engine,[run('role-pages.spec.ts',undefined,{},undefined,9)],{trace:'off',artifacts:false})],
     ['sign-in-errors-'+engine,lane(engine,[run('ui-sign-in-errors.spec.ts',undefined,{},undefined,7)],{trace:'off',artifacts:false})],
-    ['session-expiry-'+engine,lane(engine,[run('ui-finance-populated.spec.ts','UI-T04-05 session expiry hides the pending receipt before its request is released')],{trace:'off',artifacts:false})],
+    ['session-expiry-'+engine,lane(engine,[{
+      ...run('ui-finance-populated.spec.ts','UI-T04-05 session expiry hides the pending receipt before its request is released',{},'off'),
+      requiredPngs:[`qa-artifacts/ui-after/payment-expired-${engine}-signed-out.png`],
+    }],{trace:'off'})],
   ])),
   'account-recovery':lane('chromium',[run('ui-native-v3-recovery.spec.ts',undefined,{},undefined,2)],{trace:'off',artifacts:false}),
   'inbox-gestures':lane('chromium',[run('ui-native-v3-gestures.spec.ts',undefined,{},undefined,2)]),

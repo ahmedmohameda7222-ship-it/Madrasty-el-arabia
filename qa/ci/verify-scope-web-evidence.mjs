@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {actionsEvidenceReader} from './evidence-github-read.mjs';
 import {verifyWebArtifact} from './evidence-web-artifact.mjs';
+import {currentPendingWebProducers,recordPendingOrdinaryWeb} from './evidence-pending-web.mjs';
 
 const repository='ahmedmohameda7222-ship-it/Madrasty-el-arabia';
 const pilotBranch='feat/native-ui-v3-implementation-2026-12-12';
@@ -34,9 +35,22 @@ async function main(){
     const [log,bytes]=await Promise.all([read.logs(job.id),read.archive(artifact.id)]);
     return verifyWebArtifact({candidate,repository,branch,lane,run,job,artifact,log,bytes});
   }));
+  let pendingOrdinaryWeb;
+  if(full){
+    const pending=currentPendingWebProducers({run,jobs,artifacts});
+    const rows=[];
+    for(let i=0;i<pending.length;i+=4){
+      rows.push(...await Promise.all(pending.slice(i,i+4).map(async ({lane,job,artifact})=>{
+        const [log,bytes]=await Promise.all([read.logs(job.id),read.archive(artifact.id)]);
+        return verifyWebArtifact({candidate,repository,branch,lane,run,job,artifact,log,bytes});
+      })));
+    }
+    pendingOrdinaryWeb=recordPendingOrdinaryWeb({candidate,runId:run.id,rows});
+  }
   const output=process.env.QA_SCOPE_WEB_OUTPUT;
   assert.ok(output?.endsWith('/v3-web-verified.json'));
-  writeFileSync(output,JSON.stringify({mode,candidate,protectedCase:'UI-T06-05',completeCase:false,bounded},null,2));
+  writeFileSync(output,JSON.stringify({mode,candidate,protectedCase:'UI-T06-05',completeCase:false,bounded,pendingOrdinaryWeb},null,2));
+  if(pendingOrdinaryWeb)console.log(`Verified ${pendingOrdinaryWeb.rows.length} bounded pending exit Web archives; trusted voice, compiled and Android proofs remain separate.`);
   console.log(`Verified ${bounded.length} exact Web scope producers and ${bounded.reduce((n,x)=>n+x.requiredPngs,0)} required screenshot hashes (${mode}); no complete case claim.`);
 }
 main().catch(error=>{
