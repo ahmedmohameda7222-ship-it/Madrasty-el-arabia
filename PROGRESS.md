@@ -149,3 +149,5 @@ PR #50, B01-01 IN_PROGRESS. B00 superseded, not passed; old PR #49 closed unmerg
 
 
 2026-12-12 latest owner directive (PR #50): implementation-first, B00 permanently superseded; no new tests or runtime verification during Classic ChatGPT implementation. B01-01 IN_PROGRESS: shared web/Android semantic palette and New Chat on-primary mapping committed with this entry. Remaining B01-01 consumers not complete; next CS-009 Calendar palette, staff/finance and shared state/boundary/theme consumers. See dedicated ledger for exact checkpoint. QA_PENDING_CODEX; no merge/deployment or acceptance claim.
+
+2026-12-12 B01-01 IN_PROGRESS: Calendar, staff, finance semantic palettes/outlines and shared web field boundaries migrated in this checkpoint; remaining shared/native and theme continuity work open. QA_PENDING_CODEX. See dedicated ledger.

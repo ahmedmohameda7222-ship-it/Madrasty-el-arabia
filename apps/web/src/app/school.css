@@ -180,6 +180,7 @@ button:disabled { cursor: default; }
 .more-back-link svg { flex: none; inline-size: 1.125rem; block-size: 1.125rem; }
 .public-page > .more-back-link { margin-block-end: 12px; }
 .primary-button { min-block-size: 48px; background: var(--primary); color: var(--on-primary); }
+.primary-button:not(:disabled):active { background: var(--primary-pressed); color: var(--on-primary-pressed); }
 /* Immediate, reversible press feedback for controls; never suppress text selection on content. */
 button, a, [role="button"] { touch-action: manipulation; }
 .plain-button, .primary-button, .hero-action, .group-row, .school-nav a, .more-row {
@@ -284,11 +285,11 @@ label.auth-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px
 label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-size: 100%; text-overflow: ellipsis; }
 .auth-form { display: grid; gap: 8px; margin-block-start: 16px; }
 .auth-qr { display: block; inline-size: min(100%, 240px); block-size: auto; padding: 16px; margin-block: 12px; background: #fff; }
-.auth-form input, .session-controls select { min-block-size: 48px; min-inline-size: 0; border-radius: 12px; padding: 8px 12px; background: var(--canvas); color: var(--ink); border: 1px solid var(--rule); }
+.auth-form input, .session-controls select { min-block-size: 48px; min-inline-size: 0; border-radius: 12px; padding: 8px 12px; background: var(--canvas); color: var(--ink); border: 1px solid var(--control-outline); }
 .auth-form [role=alert], .session-controls [role=alert] { color: var(--ink); border-inline-start: 3px solid var(--coral); padding-inline-start: 8px; }
 .password-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .auth-form .primary-button { margin-block-start: 8px; }
-.auth-form :disabled { opacity: .65; }
+.auth-form :is(button,input,select,textarea):disabled { background-color: var(--disabled-container); color: var(--on-disabled); opacity: 1; }
 .session-controls { display: grid; gap: 16px; justify-items: start; }
 .session-controls label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .auth-form label { display: grid; gap: 4px; }
@@ -428,7 +429,7 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 /* Communication person picker. Reuse application tokens and motion preferences. */
 .comms-directory { display:grid; gap:12px; min-inline-size:0; max-inline-size:680px; margin-inline:auto; }
 .comms-directory h1 { margin-block: 8px 4px; }
-.comms-search { min-block-size:44px; inline-size:100%; min-inline-size:0; border:1px solid var(--rule); border-radius:14px; padding:10px 14px; color:var(--ink); background:var(--inset); font:inherit; }
+.comms-search { min-block-size:44px; inline-size:100%; min-inline-size:0; border:1px solid var(--control-outline); border-radius:14px; padding:10px 14px; color:var(--ink); background:var(--inset); font:inherit; }
 .comms-segments { display:flex; gap:4px; padding:4px; background:var(--inset); border-radius:14px; }
 .comms-segments button { flex:1; min-inline-size:0; min-block-size:44px; border:0; border-radius:11px; color:var(--ink); background:transparent; font:inherit; font-weight:600; overflow-wrap:anywhere; }
 .comms-segments button[aria-pressed=true] { background:var(--card); box-shadow:0 1px 3px #0002; color:var(--primary); }
@@ -486,7 +487,7 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
    visual outline; no large rectangular web form buttons in the chat input. */
 .comms-input-bar{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:end;gap:6px;min-inline-size:0}
 .comms-input-field{grid-column:2;grid-row:1;min-inline-size:0;margin:0}
-.comms-input-field textarea{display:block;inline-size:100%;min-inline-size:0;min-block-size:44px;max-block-size:140px;resize:none;border-radius:24px;padding:10px 14px;line-height:1.4;background:var(--inset);border:1px solid var(--rule);color:var(--ink)}
+.comms-input-field textarea{display:block;inline-size:100%;min-inline-size:0;min-block-size:44px;max-block-size:140px;resize:none;border-radius:24px;padding:10px 14px;line-height:1.4;background:var(--inset);border:1px solid var(--control-outline);color:var(--ink)}
 .comms-icon-button{display:inline-grid;place-items:center;inline-size:44px;block-size:44px;min-inline-size:44px;min-block-size:44px;border:0;padding:0;border-radius:50%;background:transparent;color:var(--primary);flex:none}
 .comms-icon-button:disabled{opacity:.42}
 .comms-attach-button{background:var(--inset)}
@@ -567,7 +568,7 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .comms-calendar-actions .comms-segments button{font-size:.875rem;padding:4px 6px;overflow-wrap:normal;white-space:nowrap}
 .comms-calendar-add{background:var(--primary);color:var(--on-primary)}
 .comms-calendar .comms-calendar-class{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;font-size:.875rem}
-.comms-calendar-class select{min-inline-size:0;inline-size:100%;text-overflow:ellipsis;border:1px solid var(--rule);border-radius:12px;padding:6px 8px;font-size:16px}
+.comms-calendar-class select{min-inline-size:0;inline-size:100%;text-overflow:ellipsis;border:1px solid var(--control-outline);border-radius:12px;padding:6px 8px;font-size:16px}
 .comms-month-picker{margin-block-start:0;min-inline-size:0;gap:8px}
 .comms-calendar .comms-month-heading{gap:4px}
 .comms-calendar .comms-month-heading h2{font-size:.95rem;line-height:1.25;overflow-wrap:normal}
@@ -625,7 +626,7 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .comms-message-actions[open]>.header-actions>.plain-button{inline-size:100%;white-space:normal;overflow-wrap:normal;word-break:normal;text-align:center}
 .comms-message-actions[open]>.header-actions>form,.comms-report-form label{min-inline-size:0;max-inline-size:100%}
 .comms-message-actions details>summary{min-block-size:44px;cursor:pointer;display:flex;align-items:center}
-.comms-report-form textarea,.comms-publications textarea,.comms-broadcast-screen textarea{inline-size:100%;min-inline-size:0;max-inline-size:100%;background:var(--canvas);color:var(--ink);border:1px solid var(--rule);border-radius:12px;padding:10px;font:inherit;resize:vertical}
+.comms-report-form textarea,.comms-publications textarea,.comms-broadcast-screen textarea{inline-size:100%;min-inline-size:0;max-inline-size:100%;background:var(--canvas);color:var(--ink);border:1px solid var(--control-outline);border-radius:12px;padding:10px;font:inherit;resize:vertical}
 .comms-message-actions .comms-report-form .header-actions{display:flex;flex-wrap:wrap;gap:6px}
 .comms-message-actions .comms-report-form .header-actions>button{flex:1 1 auto;min-inline-size:0;white-space:normal;overflow-wrap:normal;word-break:normal}
 
@@ -669,7 +670,7 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .family-segments button[aria-pressed=true]{background:var(--card);color:var(--primary);box-shadow:0 1px 3px #0002}
 .family-directory-list,.family-profile,.family-person-picker{display:grid;gap:8px;min-inline-size:0}
 .family-search{display:flex;gap:6px;min-inline-size:0;align-items:center}
-.family-search input{flex:1;min-inline-size:0;inline-size:100%;min-block-size:44px;background:var(--card);color:var(--ink);border:1px solid var(--rule);border-radius:12px;padding:8px 12px;font:inherit;font-size:16px}
+.family-search input{flex:1;min-inline-size:0;inline-size:100%;min-block-size:44px;background:var(--card);color:var(--ink);border:1px solid var(--control-outline);border-radius:12px;padding:8px 12px;font:inherit;font-size:16px}
 .family-filter-panel{margin:0;padding:10px;border:1px solid var(--rule);border-radius:12px;grid-template-columns:repeat(2,minmax(0,1fr));background:var(--card)}
 .family-filter-panel label,.family-filter-panel select{min-inline-size:0;max-inline-size:100%;font-size:.875rem}
 .family-list,.family-action-menu{background:var(--card);border:1px solid var(--rule);border-radius:14px;overflow:hidden;margin:0;padding:0;list-style:none;min-inline-size:0}
@@ -697,8 +698,8 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .family-wizard .auth-form,.family-detail-card .auth-form{grid-template-columns:minmax(0,1fr);min-inline-size:0;gap:10px}
 .family-wizard label,.family-detail-card label,.family-wizard fieldset{min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere}
 .family-wizard input:not([type=checkbox]),.family-wizard select,.family-wizard textarea,.family-detail-card input:not([type=checkbox]),.family-detail-card select,.family-detail-card textarea{inline-size:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;font-size:16px}
-.family-wizard select,.family-detail-card select,.family-filter-panel select{border:1px solid var(--rule);border-radius:12px;padding:8px;background:var(--canvas);color:var(--ink);text-overflow:ellipsis}
-.family-wizard textarea,.family-detail-card textarea{background:var(--canvas);color:var(--ink);border:1px solid var(--rule);border-radius:12px;min-block-size:64px;padding:8px;font:inherit;resize:vertical}
+.family-wizard select,.family-detail-card select,.family-filter-panel select{border:1px solid var(--control-outline);border-radius:12px;padding:8px;background:var(--canvas);color:var(--ink);text-overflow:ellipsis}
+.family-wizard textarea,.family-detail-card textarea{background:var(--canvas);color:var(--ink);border:1px solid var(--control-outline);border-radius:12px;min-block-size:64px;padding:8px;font:inherit;resize:vertical}
 .family-step-caption{font-size:.82rem;color:var(--muted);margin:8px 0}
 .family-step-track{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;list-style:none;padding:0;margin:8px 0}
 .family-step-track li{display:grid;justify-items:center;gap:4px;min-inline-size:0;text-align:center;color:var(--muted)}
@@ -725,7 +726,7 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .family-import .header-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;min-inline-size:0}
 .family-import .header-actions a{margin:0;display:flex;align-items:center;justify-content:center;min-block-size:44px;font-size:.875rem;white-space:normal;text-align:center}
 .family-import .auth-form,.family-import label,.family-import select{min-inline-size:0;max-inline-size:100%}
-.family-import select{inline-size:100%;min-block-size:44px;border:1px solid var(--rule);border-radius:12px}
+.family-import select{inline-size:100%;min-block-size:44px;border:1px solid var(--control-outline);border-radius:12px}
 .family-import .group-list{min-inline-size:0;overflow-wrap:anywhere}
 .family-import .primary-button,.family-import .plain-button{white-space:normal;overflow-wrap:break-word}
 @media(max-width:360px){.family-profile-header{grid-template-columns:36px minmax(0,1fr)}.family-import .header-actions{grid-template-columns:1fr}}
