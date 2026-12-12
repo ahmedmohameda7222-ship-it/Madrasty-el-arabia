@@ -1,5 +1,6 @@
 "use client";
-import { NativeChoiceRow } from "../../ui/NativeControls";
+import { ActiveTask } from "../../ui/ScreenMode";
+import { NativeChoiceRow, NativeScopeSelect, NativeSurface } from "../../ui/NativeControls";
 import {FinanceDateField,financeDate} from "./FinanceDateField";
 
 import css from "./FinanceWorkspace.module.css";
@@ -49,12 +50,12 @@ function ReviewDocument({locale,item,updated}:{locale:Locale;item:StopReviewDeta
     <Link href={`${root}/invoices?invoice=${item.invoiceId}`}><bdi>{item.invoiceNumber}</bdi></Link>
     <p>{text[item.state]} · {billingCopy[locale][item.kind]} · <bdi>{financeDate(item.period,locale,"month")}</bdi></p>
     <ConfirmedAt locale={locale} value={item.resolvedAt??item.openedAt}/>
-    <dl className="account-values">
+    <NativeSurface><dl className="account-values">
       <dt>{text.original}</dt><dd>{money(item.originalMinor)}</dd>
       <dt>{text.collectible}</dt><dd>{money(item.collectibleMinor)}</dd>
       <dt>{text.originalPaid}</dt><dd>{money(item.originalAllocatedMinor)}</dd>
       <dt>{text.activePaid}</dt><dd>{money(item.currentAllocatedMinor)}</dd>
-    </dl>
+    </dl></NativeSurface>
     {item.reason&&<p>{text.reasonFinance} · <bdi>{item.reason}</bdi></p>}
     {item.adjustmentId&&<p>{text.adjustment} · <bdi>{item.adjustmentId}</bdi></p>}
     {item.funds.length>0&&<><h3>{text.funds}</h3><ul className="group-list">{item.funds.map((fund)=>{
@@ -94,6 +95,7 @@ function RefundForm({locale,item,receiptId,available,updated}:{
     finally{setBusy(false);}
   }
   return <form className="auth-form" onSubmit={(event)=>void save(event)}>
+    <ActiveTask/>
     <p>{text.refundHint}</p>
     {error&&<p role="alert">{error}</p>}
     {preview&&input.success?<p><bdi>{input.data.externalRefundRef}</bdi> · <bdi>{input.data.refundedDate}</bdi> ·
@@ -132,13 +134,14 @@ function ResolutionForm({locale,item,updated}:{locale:Locale;item:StopReviewDeta
     finally{setBusy(false);}
   }
   return <form className="auth-form" onSubmit={(event)=>void save(event)}>
+    <ActiveTask/>
     <h3>{text.review}</h3>
     {error&&<p role="alert">{error}</p>}
     {preview?<p>{resolution==="waive"?text.waiver:text.keep} · <bdi>{reason.trim()}</bdi></p>:<>
-      <label>{billingCopy[locale].status}<select value={resolution} onChange={(event)=>setResolution(event.target.value==="retain_manual"?"retain_manual":"waive")}>
+      <label>{billingCopy[locale].status}<NativeScopeSelect value={resolution} onChange={(event)=>setResolution(event.target.value==="retain_manual"?"retain_manual":"waive")}>
         <option value="waive">{text.waiver}</option>
         {item.kind==="manual"&&<option value="retain_manual">{text.keep}</option>}
-      </select></label>
+      </NativeScopeSelect></label>
       {resolution==="waive"&&item.evidence.length>0&&<fieldset className="auth-form"><legend>{text.evidence}</legend>
         {item.evidence.map((one)=><NativeChoiceRow key={one.id} disabled={one.kind==="refund"} checked={selected.includes(one.id)}
           onChange={(event)=>setSelected((previous)=>event.target.checked?[...previous,one.id]:previous.filter((id)=>id!==one.id))}>

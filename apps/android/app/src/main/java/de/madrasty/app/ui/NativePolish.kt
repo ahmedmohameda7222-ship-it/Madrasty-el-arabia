@@ -47,9 +47,7 @@ internal fun PolishDetailHeader(title: Int, onBack: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.back))
-        }
+        SchoolButton(stringResource(R.string.back), onClick = onBack)
         Text(stringResource(title), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
     }
 }
@@ -65,10 +63,13 @@ internal fun PolishGroup(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
-/** Reuse the native role surface without changing the existing editor state or callbacks. */
+/** Existing editor callers keep their parameter while presentation follows the actual task mode. */
+@Suppress("UNUSED_PARAMETER")
 @Composable
 internal fun PolishEditor(polished: Boolean, content: @Composable () -> Unit) {
-    if (polished) PolishGroup {
+    ActiveTask()
+    val kind = LocalScreenMode.current?.current
+    if (kind == null || kind == ScreenKind.Task) PolishGroup {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
     } else content()
 }

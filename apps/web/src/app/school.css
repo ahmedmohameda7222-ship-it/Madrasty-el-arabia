@@ -441,7 +441,8 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 
 /* Class settings belong in a secondary disclosure, not the main class workflow. */
 .class-settings-toggle {margin-block:12px;border:1px solid var(--rule);border-radius:13px;padding:12px;background:var(--inset);}
-.class-settings-toggle > summary {cursor:pointer;color:var(--ink);font-weight:600;min-block-size:44px;inline-size:100%;}
+.class-settings-toggle > summary {cursor:pointer;color:var(--ink);font-weight:600;min-block-size:44px;inline-size:100%;align-content:center;}
+.class-settings-toggle > summary:focus-visible {outline:2px solid var(--focus);outline-offset:2px;}
 .school-shell[data-platform="android"] .class-settings-toggle > summary {min-block-size:48px;}
 .class-settings-toggle[open] > summary {margin-block-end:12px;}
 

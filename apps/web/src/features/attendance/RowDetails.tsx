@@ -1,6 +1,6 @@
 "use client";
 
-import { NativeChoiceRow } from "../../ui/NativeControls";
+import { NativeChoiceRow, NativeSurface } from "../../ui/NativeControls";
 import { useEffect, useState } from "react";
 import { attendanceRowDetail, type AttendanceRow, type Locale } from "@madrasty/contracts";
 import { ApiResponseError } from "@/api/client";
@@ -57,8 +57,9 @@ export function RowDetails({locale,id,markable,changed,revision}:{
   return <section className="auth-card auth-form">
     <button type="button" className="plain-button" disabled={pending} onClick={close}>{common.close}</button>
     <TimetableRead locale={locale} result={details}>{({row,excuseReason})=><>
-      {excuseReason&&<div><h4>{text.reason}</h4><p><bdi>{excuseReason}</bdi></p></div>}
-      {row.locked&&!excuseReason&&<p>{text.protected}</p>}
+      {(excuseReason||row.locked)&&<NativeSurface>
+        {excuseReason?<><h4>{text.reason}</h4><p><bdi>{excuseReason}</bdi></p></>:<p>{text.protected}</p>}
+      </NativeSurface>}
       {markable&&!row.confirmedArrivalAt&&<>
         <fieldset disabled={pending}>
           <legend>{text.arrival}</legend>
