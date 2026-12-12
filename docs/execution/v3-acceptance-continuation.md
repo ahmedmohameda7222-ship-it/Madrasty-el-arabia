@@ -144,3 +144,6 @@ The Final intake now requires the six exact Web held/rejected/confirmed lanes (s
 
 ### Native Family and saved Import resume (UI-T06-06)
 Keep existing exact three Web Family Back/review witnesses. Test two distinct A390 methods in parallel: real Admin Students Family wizard Back/edit→review→same authorized Students root without POST (existing synthetic year/class and confirmed relation retained); independently saved signed synthetic CSV Import history→review→Back→same review→existing column mapping, with exact owned provider reads and no app writes. No fresh system picker, submit/receipt or full-case claim from the saved Import pilot alone.
+
+### Candidate-bound T04-02 different-tab context evidence intake
+The Final intake now requires the three exact regular Web clean-tab witnesses and the six separate current Compose filters, natural focus/scroll anchor and revoked Attendance results. The same qualification run must retain the latest valid authenticated Android method artifacts, all rendered evidence, and actual target-authorized→target-denied→sibling-authorized responses; sanitized Web sidecars capture only route/filter/scroll/focus assertions without identities or writes. Smoke only the new WI sidecar at this checkpoint, not a surrogate for the full gate.
