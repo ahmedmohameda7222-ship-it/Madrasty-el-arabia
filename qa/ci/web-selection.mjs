@@ -521,6 +521,7 @@ const lanes=Object.freeze({
     }],{trace:'off'})],
   ])),
   'account-recovery':lane('chromium',[run('ui-native-v3-recovery.spec.ts',undefined,{},undefined,2)],{trace:'off',artifacts:false}),
+  'inbox-vertical-intent-android':lane('chromium',[run('ui-comms-long-press-vertical.spec.ts',undefined,{},'off')],{trace:'off'}),
   'inbox-gestures':lane('chromium',[run('ui-native-v3-gestures.spec.ts',undefined,{},undefined,2)]),
   'inventory-teacher':inventory('teacher:teacher:de'),
   'inventory-guardian':inventory('guardian-ar:guardian:de'),
