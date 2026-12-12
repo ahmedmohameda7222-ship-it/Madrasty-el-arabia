@@ -60,6 +60,35 @@ try{
     console.log("Seeded two authorized homework rows in one real Guardian subject group.");
     return;
   }
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0604NativeInboxVisibleClearRestoresAuthorizedQueryAndFocus"){
+    const guardian=await school.bearer("guardian-ar","guardian");
+    const viewer={token:guardian,persona:"guardian" as const};
+    const read=async(role:"teacher"|"office")=>directoryEntrySchema.array().parse(
+      (await fixtureApi(school,`/directory?limit=30&view=all&role=${role}`,viewer)).payload.data);
+    const firstTarget=(await read("teacher")).find(entry=>entry.target.kind==="person")?.target;
+    const secondTarget=(await read("office")).find(entry=>entry.target.kind==="office")?.target;
+    assert.ok(firstTarget&&secondTarget,"Need the actual distinct authorized teacher and office targets");
+    const path="/threads?limit=30&includeEmpty=false&archived=false&unread=false";
+    const list=async(q?:string)=>threadSummary.array().parse(
+      (await fixtureApi(school,path+(q?"&q="+encodeURIComponent(q):""),viewer)).payload.data);
+    const rows=[];
+    for(const [target,body] of [[firstTarget,"QA AsterProof message"],[secondTarget,"QA BirchProof message"]] as const){
+      const nonce=randomUUID();
+      rows.push(threadReceipt.parse((await fixtureApi(school,"/threads",{
+        ...viewer,method:"POST",key:nonce,status:[200,201],body:{target,firstMessage:{clientMessageId:nonce,body}},
+      })).payload.data).threadId);
+    }
+    const [first,second]=rows;
+    assert.notEqual(first,second);
+    assert.deepEqual((await list()).map(row=>row.id).sort(),[...rows].sort());
+    assert.deepEqual((await list("AsterProof")).map(row=>row.id),[first]);
+    assert.deepEqual((await list("BirchProof")).map(row=>row.id),[second]);
+    assert.deepEqual(await list("NoSuchQAInboxTag"),[]);
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,
+      inboxSearchClear:{first,second}}),{flag:"wx",mode:0o600});
+    console.log("Seeded two authorized Inbox threads and verified independent positive, alternate and zero search results.");
+    return;
+  }
   if(process.env.QA_NATIVE_JOURNEY==="uiT0403_nativeCleanInboxReselectionScrollsItsOwnLiveList"){
     // At 80dp minimum per real Material row, twelve conversations exceed
     // the whole 844dp device, without reducing the app's viewport.

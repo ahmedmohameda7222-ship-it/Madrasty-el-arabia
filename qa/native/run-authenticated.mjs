@@ -412,6 +412,39 @@ const observeClassDisclosure=classDisclosure?({method,url})=>{
 const conversationVertical=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.conversationVerticalHold;
 const conversationPanFile="files/native-qa-conversation-pan.json";
 let conversationWriteAttempts=0;
+const checkInboxSearch=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.inboxSearchClear;
+const inboxSearchStates=[];
+let inboxSearchWrites=0,inboxSearchFailed=0;
+const inboxSearchGate=checkInboxSearch?{
+  beforeForward({method,url}){
+    if(["GET","HEAD","OPTIONS"].includes(method))return;
+    if(/^[/]api[/]v1[/](?:threads|uploads?|attachments|media)(?:[/?]|$)/.test(url)){
+      inboxSearchWrites++;
+      throw Error("Inbox search unexpectedly attempted a conversation write");
+    }
+  },
+  observeStatus({method,url,status}){
+    if(method!=="GET")return;
+    const target=new URL(url,"https://127.0.0.1:4301");
+    if(target.pathname!=="/api/v1/threads")return;
+    const q=target.searchParams.get("q");
+    if(target.searchParams.get("limit")!=="30"||target.searchParams.get("includeEmpty")!=="false"||
+      target.searchParams.get("archived")!=="false"||target.searchParams.get("unread")!=="false"||
+      target.searchParams.has("cursor")){
+      if(q!==null)inboxSearchFailed++;
+      return; // unrelated passive unfiltered badge/poll
+    }
+    const label=q===null?"default":q==="AsterProof"?"first":q==="NoSuchQAInboxTag"?"none":q==="BirchProof"?"second":null;
+    if(status!==200||!label){inboxSearchFailed++;return;}
+    if(inboxSearchStates.at(-1)!==label)inboxSearchStates.push(label);
+  },
+  verifyCompleted(){
+    assert.equal(inboxSearchWrites,0,"Native Inbox search/clear changed conversation state");
+    assert.equal(inboxSearchFailed,0,"Native Inbox issued an unexpected scoped query");
+    assert.deepEqual(inboxSearchStates,["default","first","none","default","second","default"]);
+    console.log("Verified real Native Inbox authorized match, no match, visible Clear, alternate, and exact restore with no conversation writes.");
+  },
+}:undefined;
 const observeConversationVertical=conversationVertical?({method,url})=>{
   if(!["GET","HEAD","OPTIONS"].includes(method)&&/^[/]api[/]v1[/]threads(?:[/?]|$)/.test(url)){
     conversationWriteAttempts++;
@@ -716,8 +749,8 @@ try{
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
-    beforeForward:attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
-    observeStatus:newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeInvoiceHistory??observeAppStatus??observeReportScope,
+    beforeForward:inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
+    observeStatus:inboxSearchGate?.observeStatus??newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeInvoiceHistory??observeAppStatus??observeReportScope,
     beforeDelivery:paymentRetryGate?.beforeDelivery??gradeSaveGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery??newsGate?.beforeDelivery??attendanceNumericGate?.beforeDelivery,
     observeDelivery:paymentRetryGate?.observeDelivery??gradeSaveGate?.observeDelivery??reportRevokeGate?.observeDelivery,
     observeCompletedDelivery:scopeReadGate?.observeDelivery??newsGate?.observeDelivery??attendanceNumericGate?.observeCompletedDelivery,
@@ -954,6 +987,7 @@ try{
         console.log("Verified three exact signed Native invoice-history opens and no finance write.");
       }
       savedImportGate?.verifyCompleted();
+      inboxSearchGate?.verifyCompleted();
       if(customInvoiceReviewEdit){
         assert.equal(width,390,"exact Native invoice review edit is A390");
         assert.equal(customInvoiceBatchAttempts,0,"Custom invoice review dispatched batch");
@@ -1088,7 +1122,7 @@ try{
       if(dirtyPayment)console.log("Verified synthetic dirty native payment retains its draft on cancel without a receipt.");
     }
     catch(error){
-      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeImportMappingCommitTest|NativeMicrophonePermissionDenialTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeHomeworkDisclosureTest|NativeNewsPublicationRetryTest|NativeOwnedDetailReselectionTest|NativeAttendanceNumericPresentationTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
+      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeImportMappingCommitTest|NativeMicrophonePermissionDenialTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeInboxSearchClearTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeHomeworkDisclosureTest|NativeNewsPublicationRetryTest|NativeOwnedDetailReselectionTest|NativeAttendanceNumericPresentationTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
       if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
       if(invoiceHistoryDisclosure){
         // Bounded numeric/status evidence only: no URL, statement row, pupil or invoice.
@@ -1167,6 +1201,7 @@ try{
         [optionalNativeJourneys.microphoneOsDenial]: ["guardian-de-mic-denial-",["system","recovered"]],
         [optionalNativeJourneys.savedImportEditCommit]: ["admin-de-import-edit-",["review","receipt"]],
         [optionalNativeJourneys.invoiceHistoryDisclosure]: ["guardian-de-invoice-history-",["collapsed","expanded"]],
+        [optionalNativeJourneys.inboxSearchClear]: ["guardian-de-inbox-search-clear-",["no-match","restored"]],
         [optionalNativeJourneys.savedImportResume]: ["admin-de-saved-import-",["review","mapping"]],
         [optionalNativeJourneys.nativeDirectoryDetailReselect]: ["guardian-de-directory-reselect-",["detail","root"]],
         [optionalNativeJourneys.nativeAttendanceDetailReselect]: ["teacher-de-attendance-history-reselect-",["detail","root"]],
