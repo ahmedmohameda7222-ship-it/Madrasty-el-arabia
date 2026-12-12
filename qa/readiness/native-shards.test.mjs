@@ -95,7 +95,7 @@ test("public compile cache is restored for ordinary Android build and exact nati
 });
 
 test("native calendar Back and broadcast use the current focused Android window, not a stale Compose view",()=>{
- const helper=source.split("private fun awaitFocusedImeHidden(){")[1]?.split("private fun captureProfile")[0];
+ const helper=source.split("private fun awaitFocusedImeHidden(timeoutMillis:Long=15_000){")[1]?.split("private fun captureProfile")[0];
  assert.ok(helper);
  assert.match(helper,/WindowInspector\.getGlobalWindowViews\(\)/);
  assert.match(helper,/focused\.windowInsetsController\?\.hide/);
