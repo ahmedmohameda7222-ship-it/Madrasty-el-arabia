@@ -864,3 +864,9 @@ test('Saved Import fixture recovery does not repeat the already-passing Family w
   assert.deepEqual(androidMatrix('saved-import-resume-390').include,
     androidMatrix('family-resume-two').include.filter(row=>row.journey==='uiT0606NativeSavedImportResumesWithoutWrites'));
 });
+
+test('Native Message exact rejection/retry is independent of historical equivalent Web proof',()=>{
+  const desired=[...androidMatrix('late-auth-contact-text-320').include,...androidMatrix('late-auth-contact-text-390').include];
+  assert.deepEqual(androidMatrix('late-auth-contact-text-both').include,desired);
+  assert.deepEqual(desired.map(item=>item.width),[320,390]);
+});

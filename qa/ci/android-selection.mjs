@@ -128,6 +128,7 @@ export function androidMatrix(kind){
   const dirtyEditors=[320,390].map(width=>({width,journey:'nativeAttendanceExcuseAndApprovalPersistAcrossRoles',variant:'dirty-editors'}));
   if(kind==='dirty-editors')return {include:dirtyEditors};
   const contactTextRetry=[320,390].map(width=>({width,journey:optionalNativeJourneys.contactTextRetry}));
+  if(kind==='late-auth-contact-text-both')return {include:contactTextRetry};
   const lateRetest={
     'late-auth-wide-popup':wideVoice[0],
     'late-auth-grade-320':dirtyEditors.find(row=>row.width===320),
