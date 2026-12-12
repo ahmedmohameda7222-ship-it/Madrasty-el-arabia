@@ -846,6 +846,11 @@
     opacity:var(--shell-title-progress,0);
   }
   .school-shell[data-platform="ios"] .school-header-context:has(.shell-context-title) > .more-back-link { flex:0 1 auto; max-inline-size:50%; }
+  .school-shell[data-platform="ios"] .school-header-context:has(.shell-context-title) > .more-back-link[data-compact-family-back="true"] {
+    /* Keep short family labels readable at phone width without taking the
+       title or header actions off-screen; enlarged text can still wrap. */
+    max-inline-size:min(100%, max(50%, 6rem));
+  }
 }
 
 /* Anchored actions use the trigger's point without altering the bubble footprint. */

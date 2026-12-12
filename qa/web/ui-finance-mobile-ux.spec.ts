@@ -55,6 +55,18 @@ for (const scenario of scenarios.filter(s=>!selectedScenario||s.actor+"-"+s.loca
             const emptyCopy=scenario.locale==="ar"?"لا توجد فواتير مستحقة في الفترة المختارة.":"Keine offenen Rechnungen im gewählten Zeitraum.";
             await expect(page.locator("[data-parent-open-invoices]").getByText(emptyCopy,{exact:true})).toBeVisible();
             await expect(page.locator('.school-content :is([data-async-state="error"],[data-async-state="forbidden"]):visible')).toHaveCount(0);
+            if(browserName==="webkit"&&scenario.locale==="de"&&width===320){
+              const back=page.getByRole("link",{name:"Zurück zu den Kindern",exact:true});
+              await expect(back).toBeVisible();
+              await expect.poll(()=>back.evaluate(link=>{
+                const label=[...link.childNodes].find(node=>node.nodeType===3&&node.textContent?.trim()==="Kinder");
+                if(!label)return 0;
+                const range=document.createRange();
+                range.selectNodeContents(label);
+                return new Set([...range.getClientRects()].filter(rect=>rect.width>0&&rect.height>0).map(rect=>Math.round(rect.top))).size;
+              }),{message:"German compact family back label stays on one line at 320px"}).toBe(1);
+              expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+            }
           }else{
             const response=await page.goto(path);
             expect(response?.status()).toBe(200);
