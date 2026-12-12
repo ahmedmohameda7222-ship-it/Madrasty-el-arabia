@@ -1,5 +1,28 @@
 import { expect, test } from "@playwright/test";
 
+for (const locale of ["ar", "de"] as const) {
+  test(`VR07 public settings keeps keyboard focus and restores its opener (${locale})`, async ({ page }) => {
+    await page.setViewportSize({ width: locale === "ar" ? 320 : 390, height: 800 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(`/${locale}/account/sign-in`);
+    const label=locale==="ar"?"إعدادات التطبيق":"App-Einstellungen";
+    const trigger=page.getByRole("button",{name:label,exact:true});
+    const settings=page.getByRole("dialog",{name:label,exact:true});
+    const close=settings.getByRole("button",{name:locale==="ar"?"إغلاق":"Schließen",exact:true});
+    const last=settings.getByRole("button",{name:"Deutsch",exact:true});
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    await expect(close).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(last).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(close).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(settings).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+}
+
 test("D17 public sign-in keeps its desktop frame and independent recovery actions", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const result = await page.goto("/de/account/sign-in");

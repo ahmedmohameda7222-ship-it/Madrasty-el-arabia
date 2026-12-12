@@ -51,10 +51,18 @@ jobs:
           pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-v2-contract.spec.ts --grep "UI-T01-01 dark New Chat semantic foreground"
           pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-v2-states.spec.ts --grep "UI-T06-04 inbox clear retains search focus and keyboard entry"
           pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-v2-public.spec.ts --grep "D17 public sign-in"
+          pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-v2-public.spec.ts --grep "VR07 public settings keeps keyboard focus"
           if [[ "$QA_BROWSER_PROJECT" == "chromium" ]]; then
             pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-v2-public.spec.ts --grep "D17 real offline connection"
             pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-finance-populated.spec.ts --grep "UI-T04-05 pending payment rejects same-document Back"
+            QA_NATIVE_V3_RECORDING_BACK=1 pnpm qa:web --project="$QA_BROWSER_PROJECT" --trace retain-on-failure --output "$RUNNER_TEMP/native-v3-recording" ui-native-reference-voice.spec.ts --grep "controlled microphone PCM preview pauses, resumes, plays and discards"
           fi
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.project == 'chromium'
+        with:
+          name: native-ui-v3-recording-browser-evidence
+          path: ${{ runner.temp }}/native-v3-recording/
+          if-no-files-found: warn
   android-back:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

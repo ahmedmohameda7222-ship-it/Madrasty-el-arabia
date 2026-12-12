@@ -2,10 +2,26 @@
 
 import { useEffect, useLayoutEffect, useRef, type DialogHTMLAttributes, type Ref, type RefObject } from "react";
 
-/** Native top layer keeps background controls inert and owns Tab and Escape order. */
+/** Native top layer keeps background controls inert; wrap keyboard focus at the dialog edges. */
 export function NativeOverlaySurface({ refTarget, className, ...props }:
   DialogHTMLAttributes<HTMLDialogElement> & { refTarget: Ref<HTMLDialogElement> }) {
-  return <dialog {...props} ref={refTarget} className={`native-overlay${className ? " " + className : ""}`}/>;
+  return <dialog {...props} ref={refTarget} className={`native-overlay${className ? " " + className : ""}`}
+    onKeyDown={event=>{
+      props.onKeyDown?.(event);
+      const dialog=event.currentTarget;
+      if(event.defaultPrevented||event.key!=="Tab"||event.altKey||event.ctrlKey||event.metaKey||
+        !dialog.matches(":modal")||!(event.target instanceof Node)||!dialog.contains(event.target))return;
+      const focusable=Array.from(dialog.querySelectorAll<HTMLElement>(
+        'button, a[href], input:not([type="hidden"]), select, textarea, summary, audio[controls], video[controls], [tabindex], [contenteditable="true"]'
+      )).filter(node=>node.closest("dialog")===dialog&&node.getClientRects().length>0&&
+        !node.matches(":disabled")&&!node.closest("[inert], [hidden]")&&getComputedStyle(node).visibility==="visible"&&
+        (!node.hasAttribute("tabindex")||node.tabIndex>=0));
+      const first=focusable.at(0),last=focusable.at(-1),active=dialog.ownerDocument.activeElement;
+      if(first&&last&&((event.shiftKey&&active===first)||(!event.shiftKey&&active===last))){
+        event.preventDefault();
+        (event.shiftKey?last:first).focus();
+      }
+    }}/>;
 }
 
 type NativeOverlayProps = Omit<DialogHTMLAttributes<HTMLDialogElement>, "open" | "onClose" | "onCancel"> & {

@@ -17,6 +17,7 @@ async function signInForVoice(page:Page,school:ReturnType<typeof schoolFixtures>
 test("controlled microphone PCM preview pauses, resumes, plays and discards",async({browser},info)=>{
   test.setTimeout(180000);
   const httpsDelivery=!!process.env.QA_NATIVE_VOICE_BROWSER;
+  const historyGuard=process.env.QA_NATIVE_V3_RECORDING_BACK==="1";
   // Direct local dev origin preserves Next HMR transport; signed Storage remains real HTTPS.
   const origin=localOrigin;
   const school=schoolFixtures();
@@ -65,6 +66,16 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
           return area.scrollHeight<=area.clientHeight+1&&box.bottom-tail.bottom>=0&&box.bottom-tail.bottom<=24&&getComputedStyle(area).backgroundImage!=="none";
         })).toBe(true);
         await page.screenshot({path:info.outputPath("populated-conversation.png"),animations:"disabled"});
+      }else if(historyGuard){
+        const key=randomUUID();
+        await fixtureApi(apiSchool,root+"/messages",{token,persona:"guardian",method:"POST",key,status:201,body:{clientMessageId:key,body:"Testnachricht für die Rücknavigation"}});
+        await page.goto("/de/school/messages");
+        const row=page.locator(".comms-thread-row").filter({hasText:"Testnachricht für die Rücknavigation"});
+        await expect(row).toBeVisible({timeout:30000});
+        await page.evaluate(()=>{Reflect.set(window,"__qaRecordingHistoryDocument","same-document");});
+        await row.click();
+        await expect(page).toHaveURL(url=>url.searchParams.get("thread")===id);
+        expect(await page.evaluate(()=>Reflect.get(window,"__qaRecordingHistoryDocument"))).toBe("same-document");
       }else await page.goto("/de/school/messages?thread="+id);
       const composer=page.locator(".comms-composer"),mic=composer.getByRole("button",{name:"Sprachnachricht aufnehmen",exact:true});
       await expect(mic).toBeEnabled({timeout:30000});
@@ -126,6 +137,14 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
       try{await expect(recorder).toHaveAttribute("data-recording-state","recording",{timeout:30000});}catch(problem){console.error("VOICE_START_DIAGNOSTICS",await page.evaluate(()=>({trace:Reflect.get(window,"__qaVoiceTrace"),state:Reflect.get(window,"__qaControlledMic"),alert:document.querySelector(".comms-composer [role=alert]")?.textContent})));throw problem;}
       await expect(composer.locator("textarea")).toHaveCount(0);
       await expect.poll(()=>recorder.locator(".chat-voice-wave span").count()).toBeGreaterThan(0);
+      if(historyGuard){
+        const opened=page.url();
+        await page.goBack();
+        await expect(page).toHaveURL(opened);
+        await expect(page.getByText("Schließe den Versand ab oder entferne den Anhang, bevor du den Chat verlässt.",{exact:true})).toBeVisible();
+        await expect(recorder).toHaveAttribute("data-recording-state","recording");
+        expect(await page.evaluate(()=>Reflect.get(window,"__qaControlledMic").stopped)).toBe(0);
+      }
       await page.waitForTimeout(1200); // capture a nonzero duration, not a UI synchronization sleep
       await page.screenshot({path:info.outputPath("recording.png")});
       await recorder.getByRole("button",{name:"Pause",exact:true}).click();
@@ -164,6 +183,10 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
         }
       };
       await assertReleased(1);
+      if(historyGuard){
+        await page.goBack();
+        await expect(page).toHaveURL(url=>!url.searchParams.has("thread"));
+      }
       if(httpsDelivery&&recipientToken){
         const prior=chatMessage.array().parse((await fixtureApi(apiSchool,root+"/messages?mediaOnly=true&limit=100",{token,persona:"guardian"})).payload.data);
         await page.evaluate(()=>Reflect.get(window,"__qaVoiceSourceClosed")());
