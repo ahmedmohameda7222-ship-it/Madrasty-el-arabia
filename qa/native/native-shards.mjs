@@ -34,6 +34,8 @@ export const optionalNativeJourneys=Object.freeze({
   calendarInlineFocus:"uiT0701_nativeCalendarWeekdaysUseInlineFocusAndReturnToAuthorizedCaller",
   contactTextRetry:"nativeContactTextRetryAndReactionUsesOneClientId",
   gradeSaveRetry:"uiT0503_nativeIndividualGradeSaveRejectsThenRetriesOnce",
+  financeSummaryCold:"uiT0909_nativeFinanceSummaryColdFailureOffersOneRetry",
+  financeSummaryStale:"uiT0909_nativeFinanceSummaryStaleFailureRetainsConfirmedData",
 });
 const acceptedNativeJourney=name=>nativeJourneys.includes(name)||Object.values(optionalNativeJourneys).includes(name);
 export const screenshotMinimums={
@@ -49,6 +51,8 @@ export const screenshotMinimums={
   [optionalNativeJourneys.calendarInlineFocus]: 2,
   [optionalNativeJourneys.contactTextRetry]: 3,
   [optionalNativeJourneys.gradeSaveRetry]: 3,
+  [optionalNativeJourneys.financeSummaryCold]: 2,
+  [optionalNativeJourneys.financeSummaryStale]: 3,
   "nativeRoleProfileGuardianGerman": 16,
   "nativeRoleProfileGuardianArabic": 16,
   "nativeRoleProfileTeacherGerman": 14,
@@ -71,6 +75,8 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.inboxRootReselect)return "de.madrasty.app.qa.NativeInboxReselectionTest";
   if(name===optionalNativeJourneys.calendarInlineFocus)return "de.madrasty.app.qa.NativeCalendarInlineFocusTest";
   if(name===optionalNativeJourneys.gradeSaveRetry)return "de.madrasty.app.qa.NativeGradeSaveRetryTest";
+  if([optionalNativeJourneys.financeSummaryCold,optionalNativeJourneys.financeSummaryStale].includes(name))
+    return "de.madrasty.app.qa.NativeFinanceSummaryRecoveryTest";
   return "de.madrasty.app.qa.AuthenticatedJourneyTest";
 }
 export function selectedJourneys(value){

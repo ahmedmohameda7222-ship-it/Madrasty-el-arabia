@@ -290,6 +290,122 @@ class CommunicationVisualTest {
             }
         }finally{instrumentation.runOnMainSync{store.clear()}}
     }
+    @Test fun nativeInboxAndMessageHoldCancelOnInterruptedIntent() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val app = instrumentation.targetContext.applicationContext as Application
+        val store = ViewModelStore()
+        lateinit var model: IdentityViewModel
+        instrumentation.runOnMainSync {
+            model = ViewModelProvider(store, ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        val title = "QA Inbox Interaction"
+        val body = "QA message with actions and sufficient width"
+        val row = JSONObject().put("id", "qa-thread").put("contactName", title).put("latestPreview", body.take(12))
+        val thread = JSONObject().put("id", "qa-thread").put("canReply", true)
+        val message = JSONObject().put("id", "qa-msg").put("own", true).put("body", body)
+            .put("source", "human").put("createdAt", "2026-01-01T10:00:00Z").put("replyable", true)
+            .put("attachments", JSONArray()).put("reactions", JSONArray())
+        val locale = mutableStateOf("de")
+        var changes = 0
+        var holdMillis = 0L
+        var density = 0f
+        var inboxOpener = ""
+        var inboxActions = emptyList<String>()
+        var messageActions = emptyList<String>()
+        try {
+            compose.setContent {
+                InterfaceLanguageProvider(locale.value, {}) {
+                    SchoolTheme(darkMode = false) {
+                        val timeout = androidx.compose.ui.platform.LocalViewConfiguration.current.longPressTimeoutMillis
+                        val scale = androidx.compose.ui.platform.LocalDensity.current.density
+                        val opener = stringResource(R.string.chat_actions)
+                        val inbox = listOf(stringResource(R.string.chat_pin), stringResource(R.string.chat_mute), stringResource(R.string.chat_archive))
+                        val bubble = listOf(stringResource(R.string.chat_reply), stringResource(R.string.chat_copy_text),
+                            stringResource(R.string.chat_reactions), stringResource(R.string.chat_report_message))
+                        SideEffect {
+                            holdMillis = timeout
+                            density = scale
+                            inboxOpener = opener
+                            inboxActions = inbox
+                            messageActions = bubble
+                        }
+                        Surface {
+                            Column(Modifier.fillMaxSize().padding(12.dp)) {
+                                ThreadRows(listOf(row), rememberLazyListState(), Modifier.height(180.dp),
+                                    actions = { _, _, _ -> changes++ }) { changes++ }
+                                ChatMessageItem(model, thread, message, false, { changes++ }, {}, {}, {})
+                                Spacer(Modifier.weight(1f).fillMaxWidth().testTag("qa-hold-outside"))
+                            }
+                        }
+                    }
+                }
+            }
+
+            val appPopup = hasAnyAncestor(isPopup()) and hasClickAction()
+            fun actions(labels: List<String>, visible: Boolean) {
+                for (label in labels) {
+                    val matches = compose.onAllNodes(appPopup and hasText(label, substring = false))
+                    matches.assertCountEquals(if (visible) 1 else 0)
+                    if (visible) matches.onFirst().assertIsDisplayed().assertIsEnabled()
+                }
+                compose.onAllNodes(isPopup()).assertCountEquals(if (visible) 1 else 0)
+                compose.runOnIdle { assertTrue("No action is selected during gesture or dismissal", changes == 0) }
+            }
+            fun dismiss(labels: List<String>) {
+                compose.onNodeWithTag("qa-hold-outside").assertIsDisplayed().performTouchInput { click() }
+                actions(labels, false)
+            }
+            fun checkOwner(owner: SemanticsNodeInteraction, explicit: SemanticsNodeInteraction, labels: List<String>) {
+                owner.assertIsDisplayed()
+                explicit.assertIsDisplayed().assert(hasClickAction())
+                actions(labels, false)
+                val movement = androidx.compose.ui.geometry.Offset(12f * density, 0f)
+                for (kind in listOf("move", "second", "cancel")) {
+                    owner.performTouchInput {
+                        down(0, center)
+                        advanceEventTime(30)
+                        when (kind) {
+                            "move" -> moveTo(0, center + movement)
+                            "second" -> down(1, center - movement)
+                            "cancel" -> cancel()
+                        }
+                    }
+                    android.os.SystemClock.sleep(holdMillis + 80)
+                    actions(labels, false)
+                    if (kind != "cancel") owner.performTouchInput {
+                        if (kind == "second") up(1)
+                        up(0)
+                    }
+                    actions(labels, false)
+                }
+                owner.performTouchInput { longClick(durationMillis = holdMillis + 80) }
+                actions(labels, true)
+                dismiss(labels)
+                explicit.performTouchInput { click() }
+                actions(labels, true)
+                dismiss(labels)
+            }
+            for (tag in listOf("de", "ar")) {
+                compose.runOnIdle { locale.value = tag }
+                compose.waitForIdle()
+                assertTrue("Actual platform hold configuration expected", holdMillis in 200L..2000L && density > 0f)
+                val rowTitle = de.madrasty.app.ui.isolate(title)
+                checkOwner(
+                    compose.onNode(hasText(rowTitle, substring = false) and hasClickAction()),
+                    compose.onNode(hasContentDescription(inboxOpener) and hasClickAction() and !hasText(rowTitle, substring = false)),
+                    inboxActions,
+                )
+                checkOwner(
+                    compose.onNodeWithText(body, substring = true),
+                    compose.onNodeWithTag("chat-message-timestamp-actions"),
+                    messageActions,
+                )
+            }
+        } finally {
+            instrumentation.runOnMainSync { store.clear() }
+        }
+    }
+
     @Test fun nativeAttachmentActionsUseCompactMaterialMenu(){
         val instrumentation=InstrumentationRegistry.getInstrumentation()
         val app=instrumentation.targetContext.applicationContext as Application
