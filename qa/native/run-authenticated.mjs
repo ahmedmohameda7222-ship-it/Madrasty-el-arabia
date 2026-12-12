@@ -14,6 +14,7 @@ import {selectedJourneys,verifyNativeXml,verifyNativeInstrumentation,screenshotM
 import {checkWebResult} from "../ci/web-result.mjs";
 import {createPendingExitGate,pendingExitKind,nativeExpiryIdentity,nativeExpiryDiagnostic} from "./pending-exit-gate.mjs";
 import {createInboxRefreshProbe} from "./inbox-refresh-probe.mjs";
+import {createHomeRefreshProbe} from "./home-refresh-probe.mjs";
 import {createScopeReadGate} from "./scope-read-gate.mjs";
 
 const authOrigin="https://127.0.0.1:55425";
@@ -62,10 +63,11 @@ const systemProfileBack=editorVariant==="system-profile-back";
 const rootReselect=editorVariant==="root-reselect";
 const detailReselect=editorVariant==="detail-reselect";
 const profileEdge=editorVariant==="profile-edge";
+const homePull=editorVariant==="home-pull-authenticated";
 assert.ok(editorVariant===""||(direct&&(
   (process.env.QA_NATIVE_JOURNEY==="nativeAttendanceExcuseAndApprovalPersistAcrossRoles"&&["dirty-editors","individual-grade","system-grade-back"].includes(editorVariant))||
   (process.env.QA_NATIVE_JOURNEY==="nativeCalendarDraftExitAndPublicationPersistAcrossRoles"&&publicationPending)||
-  (process.env.QA_NATIVE_JOURNEY==="nativeRoleProfileGuardianGerman"&&(systemProfileBack||profilePending||rootReselect||detailReselect||profileEdge))
+  (process.env.QA_NATIVE_JOURNEY==="nativeRoleProfileGuardianGerman"&&(systemProfileBack||profilePending||rootReselect||detailReselect||profileEdge||homePull))
 )),"Unexpected isolated native editor variant");
 const individualGrade=editorVariant==="individual-grade";
 const systemGradeBack=editorVariant==="system-grade-back";
@@ -79,6 +81,18 @@ const inboxProbe=inboxPull?createInboxRefreshProbe({
   expectedReads:inboxIme?0:1,
   armed:()=>qaShell("test -f files/native-qa-inbox-armed && test ! -f files/native-qa-inbox-finished").then(()=>true,()=>false),
   ack:()=>qaShell("umask 077; touch files/native-qa-inbox-observed"),
+}):undefined;
+const homeProbe=homePull?createHomeRefreshProbe({
+  armed:()=>qaShell("test -f files/native-qa-home-armed && test ! -f files/native-qa-home-finished").then(()=>true,()=>false),
+  hold:async()=>{
+    await qaShell("umask 077; touch files/native-qa-home-ready");
+    const deadline=Date.now()+10_000;
+    do{
+      if(await qaShell("test -f files/native-qa-home-release").then(()=>true,()=>false))return;
+      await delay(100);
+    }while(Date.now()<deadline);
+    throw Error("The isolated Home refresh did not release its real summary");
+  },
 }):undefined;
 const scopeReadGate=heldScopeRead?createScopeReadGate({
   armed:()=>qaShell("test -f files/native-qa-scope-armed").then(()=>true,()=>false),
@@ -237,7 +251,7 @@ try{
   await listen(authProxy,55425);
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
-  webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,beforeForward:guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:undefined,observeStatus:observeAppStatus,beforeDelivery:scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery});
+  webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,beforeForward:guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward,observeStatus:observeAppStatus,beforeDelivery:scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery});
   await listen(webProxy,4301);
   let ready=false;
   for(let attempt=0;attempt<30&&!ready;attempt++){
@@ -374,6 +388,7 @@ try{
     if(pendingGate)await qaShell("rm -f files/native-qa-hold-ready files/native-qa-hold-release files/native-qa-cancel-observed files/native-qa-expiry-session files/native-qa-session-expired");
     if(scopeReadGate)await qaShell("rm -f files/native-qa-scope-armed files/native-qa-scope-ready files/native-qa-scope-release files/native-qa-scope-released");
     if(inboxProbe)await qaShell("rm -f files/native-qa-inbox-armed files/native-qa-inbox-observed files/native-qa-inbox-finished");
+    if(homeProbe)await qaShell("rm -f files/native-qa-home-armed files/native-qa-home-ready files/native-qa-home-release files/native-qa-home-finished");
     console.log("Verified private native fixture; starting exact Android method "+selected[0]);
     const raw=await instrument(selector);
     // Report only source locations from failed instrumentation, not exception
@@ -387,6 +402,8 @@ try{
       scopeReadGate?.verifyCompleted();
       if(inboxIme)await qaShell("test -f files/native-qa-inbox-armed && test -f files/native-qa-inbox-finished");
       inboxProbe?.verifyCompleted();
+      if(homeProbe)await qaShell("test -f files/native-qa-home-finished");
+      homeProbe?.verifyCompleted();
       if(voiceDiscard){
         assert.equal(readNativeDiscard(),"cancelled|true","Expected actual authorized upload cancellation with no bound message");
         console.log("Verified exactly one intercepted native voice PUT was deliberately not forwarded, and the authorized provider cancelled it without attachment.");
@@ -423,7 +440,7 @@ try{
   if(broadcastPumpError)instrumentationFailure=new AggregateError([instrumentationFailure,broadcastPumpError].filter(Boolean),"Native broadcast worker or instrumentation failed");
   // Preserve partial PNG evidence on failure; never count a failed run as passed.
   try {
-    const minimum=profileEdge?4:(rootReselect||detailReselect)?2:(profilePending||publicationPending)?2:inboxPull?2:financeQuickShell?2:financeTaskShell?3:dirtyPayment||systemProfileBack||heldScopeRead?2:individualGrade?1:editorVariant?3:voiceDiscard?2:voiceExpiry?1:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
+    const minimum=homePull?2:profileEdge?4:(rootReselect||detailReselect)?2:(profilePending||publicationPending)?2:inboxPull?2:financeQuickShell?2:financeTaskShell?3:dirtyPayment||systemProfileBack||heldScopeRead?2:individualGrade?1:editorVariant?3:voiceDiscard?2:voiceExpiry?1:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
     if(minimum>0){
       mkdirSync("qa-artifacts/native-account",{recursive:true});
       command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
@@ -437,7 +454,7 @@ try{
         const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact native scope isolation capture");
       }
-      if(editorVariant)for(const name of publicationPending?["teacher-de-light-calendar-create-held","teacher-de-light-calendar-draft-returned"]:profileEdge?["held","canceled","guarded","returned"].map(stage=>"guardian-de-light-profile-edge-"+stage):detailReselect?["guardian-de-light-detail-reselect-before","guardian-de-light-detail-reselect-after"]:rootReselect?["guardian-de-light-clean-root-reselect-before","guardian-de-light-clean-root-reselect-after"]:profilePending?["guardian-de-light-profile-save-held","guardian-de-light-profile-save-returned"]:systemProfileBack?["guardian-de-light-profile-system-back-kept","guardian-de-light-profile-system-back-caller"]:individualGrade?["teacher-de-light-individual-grade-kept"]:
+      if(editorVariant)for(const name of homePull?["guardian-de-light-home-pull-held","guardian-de-light-home-pull-settled"]:publicationPending?["teacher-de-light-calendar-create-held","teacher-de-light-calendar-draft-returned"]:profileEdge?["held","canceled","guarded","returned"].map(stage=>"guardian-de-light-profile-edge-"+stage):detailReselect?["guardian-de-light-detail-reselect-before","guardian-de-light-detail-reselect-after"]:rootReselect?["guardian-de-light-clean-root-reselect-before","guardian-de-light-clean-root-reselect-after"]:profilePending?["guardian-de-light-profile-save-held","guardian-de-light-profile-save-returned"]:systemProfileBack?["guardian-de-light-profile-system-back-kept","guardian-de-light-profile-system-back-caller"]:individualGrade?["teacher-de-light-individual-grade-kept"]:
         ["teacher-de-light-gradebook-dirty-dialog","teacher-de-light-gradebook-dirty-kept",systemGradeBack?"teacher-de-light-gradebook-system-back-caller":"teacher-de-light-attendance-dirty-kept"]){
         const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact dirty-editor capture");

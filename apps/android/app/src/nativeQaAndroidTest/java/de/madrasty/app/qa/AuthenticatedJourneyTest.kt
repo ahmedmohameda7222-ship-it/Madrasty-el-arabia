@@ -187,7 +187,8 @@ class AuthenticatedJourneyTest {
         val rootReselect=editorVariant=="root-reselect"
         val detailReselect=editorVariant=="detail-reselect"
         val profileEdge=editorVariant=="profile-edge"
-        assertTrue(editorVariant==null||((systemProfileBack||profilePending||rootReselect||detailReselect||profileEdge)&&selectedPrincipal=="guardian-de"&&selectedLanguage=="de"))
+        val authenticatedHomePull=editorVariant=="home-pull-authenticated"
+        assertTrue(editorVariant==null||((systemProfileBack||profilePending||rootReselect||detailReselect||profileEdge||authenticatedHomePull)&&selectedPrincipal=="guardian-de"&&selectedLanguage=="de"))
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
         instrumentation.runOnMainSync{
@@ -231,6 +232,75 @@ class AuthenticatedJourneyTest {
                 compose.runOnIdle{model.signIn(email(principal),password)}
                 compose.waitUntil(45_000){!model.pending&&model.session!=null}
                 assertEquals(persona,model.session?.actor?.persona)
+                if(authenticatedHomePull){
+                    phase="$principal authenticated Home native pull"
+                    val actor=requireNotNull(model.session).actor
+                    val original=nav.value
+                    val name=read().getString("displayName")
+                    assertTrue(name.isNotBlank())
+                    val greeting=compose.onNodeWithText(name,substring=true)
+                    compose.waitUntil(20_000){greeting.isDisplayed()}
+                    val scroll=compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+                    val indicator=SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+                    val d=context.resources.displayMetrics.density
+                    fun pull(distanceDp:Float){
+                        scroll.performTouchInput{
+                            val start=Offset(width*.62f,22f*d)
+                            assertTrue(start.y+distanceDp*d<height)
+                            down(start)
+                            repeat(12){i->
+                                advanceEventTime(32L)
+                                moveTo(start+Offset(0f,(i+1)*distanceDp*d/12f))
+                            }
+                        }
+                    }
+                    fun progress():Float{
+                        compose.waitUntil(3_000){compose.onAllNodes(indicator).fetchSemanticsNodes().size==1}
+                        return compose.onNode(indicator).fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current
+                    }
+                    fun idle(){compose.waitUntil(3_000){compose.onAllNodes(indicator).fetchSemanticsNodes().isEmpty()}}
+                    fun retained(){
+                        greeting.assertIsDisplayed()
+                        compose.runOnIdle{
+                            assertTrue(nav.value===original)
+                            assertEquals(WorkspacePage.Tabs,original.page)
+                            assertEquals(SchoolTab.Home,original.tab)
+                            assertEquals(actor,model.session?.actor)
+                        }
+                    }
+                    val armed=context.filesDir.resolve("native-qa-home-armed")
+                    val ready=context.filesDir.resolve("native-qa-home-ready")
+                    val release=context.filesDir.resolve("native-qa-home-release")
+                    val finished=context.filesDir.resolve("native-qa-home-finished")
+                    retained()
+                    assertTrue(armed.createNewFile())
+                    pull(120f)
+                    assertTrue(progress() in .05f..0.99f)
+                    scroll.performTouchInput{up()}
+                    idle()
+                    assertFalse(ready.isFile)
+                    pull(210f)
+                    assertTrue(progress()>=.99f)
+                    scroll.performTouchInput{cancel()}
+                    idle()
+                    assertFalse(ready.isFile)
+                    pull(210f)
+                    assertTrue(progress()>=.99f)
+                    assertFalse(ready.isFile)
+                    scroll.performTouchInput{up()}
+                    compose.waitUntil(7_500){ready.isFile}
+                    retained()
+                    pull(210f)
+                    scroll.performTouchInput{up()}
+                    retained()
+                    captureProfile("guardian-de-light-home-pull-held",fullWindow=true)
+                    assertTrue(release.createNewFile())
+                    idle()
+                    retained()
+                    captureProfile("guardian-de-light-home-pull-settled",fullWindow=true)
+                    assertTrue(finished.createNewFile())
+                    return
+                }
                 if(detailReselect){
                     phase="$principal actual Kinder detail reselection"
                     val actor=requireNotNull(model.session).actor
