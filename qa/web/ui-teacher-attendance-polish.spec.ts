@@ -6,7 +6,7 @@ import { schoolClock } from "../fixtures/clock";
 import { schoolFixtures } from "../fixtures/school";
 import { fixtureApi } from "../support/api";
 import { localOrigin } from "../support/target";
-import {editorBrowserOptions,editorPlatform} from "../support/editor-platform";
+import {browserOptionsFor,editorBrowserOptions,editorPlatform} from "../support/editor-platform";
 
 const attendanceIos={
   userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
@@ -148,7 +148,8 @@ test("Teacher iPhone roster saves above the tab bar and keeps navigation tappabl
 
 test("UI-T04-05 pending attendance open defers an available role exit without a duplicate sheet",async({browser,browserName})=>{
   test.setTimeout(120_000);
-  const context=await browser.newContext({...attendanceIos,baseURL:localOrigin,serviceWorkers:"block"});
+  const adapter=process.env.QA_V3_ATTENDANCE_PENDING_ROLE_ADAPTER;
+  const context=await browser.newContext({...(!adapter?attendanceIos:browserOptionsFor(adapter)),baseURL:localOrigin,serviceWorkers:"block"});
   const school=schoolFixtures();
   let release=()=>{};
   try{
@@ -199,6 +200,7 @@ test("UI-T04-05 pending attendance open defers an available role exit without a 
     });
     const page=await context.newPage();
     await page.goto(`/de/school/attendance?date=${day}&class=${classroom.id}`);
+    if(adapter)await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
     const url=page.url();
     const account=page.getByRole("button",{name:"Profil",exact:true});
     const menu=page.getByRole("dialog",{name:"Profil",exact:true});
@@ -214,7 +216,7 @@ test("UI-T04-05 pending attendance open defers an available role exit without a 
     await expect(account).toHaveCount(0);
     await expect(page.locator(".school-nav")).toBeHidden();
     mkdirSync("qa-artifacts/ui-after",{recursive:true});
-    await page.screenshot({path:`qa-artifacts/ui-after/attendance-pending-${browserName}-guarded.png`});
+    await page.screenshot({path:`qa-artifacts/ui-after/attendance-pending-${adapter??browserName}-guarded.png`});
     await expect(page).toHaveURL(url);
     await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","teacher");
     expect(roleWrites,"no persona POST while the authoritative open is in flight").toBe(0);

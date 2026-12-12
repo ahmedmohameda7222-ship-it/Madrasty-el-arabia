@@ -294,5 +294,11 @@
   ],
   "grade-individual-busy-android": [
     "3d5dbe2a701c975ff614fe74cb39fc1c4bbfd7451e2ae164cbfec9b57ada8298"
+  ],
+  "attendance-pending-role-android": [
+    "109102a8d596cf41d0be699ae0cd37ec5c5c7e792d8fbe70a96c58f7a54729de"
+  ],
+  "attendance-pending-role-web": [
+    "109102a8d596cf41d0be699ae0cd37ec5c5c7e792d8fbe70a96c58f7a54729de"
   ]
 }

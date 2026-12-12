@@ -17,7 +17,7 @@
     },
     "UI-T04-05": {
       "observed": {
-        "WF-013": "R102 actual dual-role Teacher pending sheet-open guard with unchanged active persona, then one authoritative Open; adapters distinct.",
+        "WF-013": "R102 actual dual-role Teacher pending sheet-open guard with unchanged persona then one authoritative Open on iPhone-style browser, both engines. R149 just missing WA/WD actual adapters.",
         "WF-018": "R63/R71/R74/R118 real protected recording, signed upload, explicit Back/directory/sibling as available; recipient playback from one authorized send.",
         "WF-020": "R90/R94 real supported discard and R98 actual WebKit session expiry during held signed PUT.",
         "WF-042": "R111/R115 exact simple/advanced held payment on all three adapters, and R88 real Web expired pending receipt.",

@@ -104,6 +104,12 @@ const lanes=Object.freeze({
       requiredPngs:[`qa-artifacts/ui-after/grade-individual-save-held-${adapter}.png`],
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries(['android','web'].map(adapter=>[
+    'attendance-pending-role-'+adapter,lane('chromium',[{
+      ...run('ui-teacher-attendance-polish.spec.ts','UI-T04-05 pending attendance open defers an available role exit without a duplicate sheet',{QA_V3_ATTENDANCE_PENDING_ROLE_ADAPTER:adapter},'off'),
+      requiredPngs:[`qa-artifacts/ui-after/attendance-pending-${adapter}-guarded.png`],
+    }],{trace:'off'}),
+  ])),
   'guided-scope-chromium':guidedScope('chromium'),
   'guided-scope-webkit':guidedScope('webkit'),
   ...Object.fromEntries([['chromium','android'],['chromium','web'],['webkit','ios']].map(([engine,profile])=>[
