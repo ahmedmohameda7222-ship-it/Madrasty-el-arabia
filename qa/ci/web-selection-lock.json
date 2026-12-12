@@ -1,4 +1,13 @@
 {
+  "conversation-menu-edge-ios": [
+    "3fa03fbccf25cc015de880b6f0bab4ed28320292f25b2da653d27397a2a1e022"
+  ],
+  "conversation-menu-edge-android": [
+    "4ed117f31752d644e81c8e7597387acf48ffdb8570c6e4844c6984011b638be3"
+  ],
+  "conversation-menu-edge-web": [
+    "4ed117f31752d644e81c8e7597387acf48ffdb8570c6e4844c6984011b638be3"
+  ],
   "calendar-desktop-press-feedback": [
     "8108d7cd9cb65619380163d5046b16a3dab1899bf71d3b5a8461b172358d4970"
   ],

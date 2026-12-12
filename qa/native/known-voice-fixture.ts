@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {createHash,randomUUID} from "node:crypto";
-import {chatMessage,threadReaderState} from "../../packages/contracts/src/comms/messages";
+import {chatMessage,deliveryAckReceipt,threadReaderState} from "../../packages/contracts/src/comms/messages";
 import {mediaUploadGrant,mediaUploadState} from "../../packages/contracts/src/comms/chatMedia";
 import type {FixtureSchool} from "../fixtures/school";
 import {fixtureApi} from "../support/api";
@@ -48,6 +48,9 @@ export async function provisionKnownVoice(school:FixtureSchool){
   const key=randomUUID();
   const posted=chatMessage.parse((await fixtureApi(school,base+"/messages",{...sender,method:"POST",key,status:201,
     body:{clientMessageId:key,body:title,attachmentIds:[grant.uploadId]}})).payload.data);
+  const ack=deliveryAckReceipt.parse((await fixtureApi(school,base+"/delivery-acks",{...recipient,method:"POST",
+    body:{messageIds:[posted.id]}})).payload.data);
+  assert.equal(ack.accepted,1);
   const state=threadReaderState.parse((await fixtureApi(school,base+"/state",{...recipient,method:"PATCH",
     body:{readThroughSeq:posted.sequence}})).payload.data);
   assert.equal(state.readThroughSeq,posted.sequence);
@@ -58,6 +61,11 @@ export async function provisionKnownVoice(school:FixtureSchool){
   assert.equal(rows[0].attachments.length,1);
   assert.equal(rows[0].attachments[0].id,grant.uploadId);
   assert.equal(rows[0].attachments[0].durationMs,seconds*1000);
+  const senderRows=chatMessage.array().parse((await fixtureApi(school,base+"/messages?limit=30&timeline=true",sender)).payload.data);
+  assert.equal(senderRows.length,1);
+  assert.equal(senderRows[0].id,posted.id);
+  assert.equal(senderRows[0].counterpartDelivered,true);
+  assert.equal(senderRows[0].counterpartRead,true);
   const response=await fetch("http://127.0.0.1:4300/api/v1"+base+"/media/"+grant.uploadId,{
     headers:{authorization:"Bearer "+recipient.token,"x-school-persona":"teacher"},redirect:"error",signal:AbortSignal.timeout(20_000),
   });

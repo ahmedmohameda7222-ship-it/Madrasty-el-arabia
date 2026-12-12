@@ -111,6 +111,8 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
       const ctx=await browser.newContext({...browserOptionsFor(adapter),baseURL:localOrigin,serviceWorkers:"block"});
       let writes=0,successfulMediaReads=0,allowedAckRequests=0,successfulAcks=0,ackFailures=0;
       const unexpectedWrites:string[]=[];
+      const mediaResponses:Array<{status:number;range:boolean;length:number|null;metaLength:number|null;encoding:string}>=[];
+      let mediaRequestsFailed=0;
       try{
         await ctx.addCookies([{name:"madrasty-session",value:recipient.token,url:localOrigin,httpOnly:true,sameSite:"Lax"},
           {name:"madrasty-ui-locale",value:locale,url:localOrigin},
@@ -138,6 +140,10 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
           await route.continue();
         });
         const page=await ctx.newPage();
+        page.on("requestfailed",request=>{
+          const u=new URL(request.url());
+          if(u.origin===localOrigin&&u.pathname===mediaPath&&request.method()==="GET")mediaRequestsFailed++;
+        });
         page.on("response",async response=>{
           const u=new URL(response.url());
           if(u.origin===localOrigin&&u.pathname===ackPath&&response.request().method()==="POST"){
@@ -146,7 +152,17 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
               if(response.status()===200&&receipt.accepted===1)successfulAcks++;else ackFailures++;
             }catch{ackFailures++;}
           }
-          if(u.origin===localOrigin&&u.pathname===mediaPath&&[200,206].includes(response.status())&&response.request().method()==="GET")successfulMediaReads++;
+          if(u.origin===localOrigin&&u.pathname===mediaPath&&response.request().method()==="GET"){
+            if([200,206].includes(response.status()))successfulMediaReads++;
+            if(mediaResponses.length<8){
+              const h=response.headers(),requested=response.request().headers();
+              const size=(raw:string|undefined)=>typeof raw==="string"&&/^\d{1,8}$/.test(raw)?Number(raw):null;
+              const encoding=h["content-encoding"]??"absent";
+              mediaResponses.push({status:response.status(),range:!!requested.range,
+                length:size(h["content-length"]),metaLength:size(h["media-content-length"]),
+                encoding:["absent","identity","gzip","br","deflate"].includes(encoding)?encoding:"other"});
+            }
+          }
         });
         await page.goto("/"+locale+"/school/messages?thread="+id,{waitUntil:"domcontentloaded"});
         const shell=page.locator(".school-shell");
@@ -178,7 +194,7 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
           Reflect.set(window,"__qaSignedVoiceSeekEvents",events);
         });
         type Sample={t:number;actual:number;duration:number;position:number;max:number;said:string;label:string;
-          paused:boolean;seeking:boolean;seekableEnd:number;bars:number;lit:number;muted:number;low:number;high:number;playedStyle:boolean};
+          paused:boolean;seeking:boolean;seekableEnd:number;bufferedEnd:number;networkState:number;readyState:number;ended:boolean;mediaError:number|null;bars:number;lit:number;muted:number;low:number;high:number;playedStyle:boolean};
         const sample=():Promise<Sample>=>player.evaluate(panel=>{
           const a=panel.querySelector("audio")!,r=panel.querySelector<HTMLInputElement>("input[type=range]")!;
           const bars=Array.from(panel.querySelectorAll<HTMLElement>(".chat-voice-wave span"));
@@ -186,7 +202,9 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
           const muted=bars.filter(bar=>bar.dataset.played==="false");
           return {t:performance.now(),actual:a.currentTime,duration:a.duration,position:r.valueAsNumber,max:Number(r.max),
             said:r.getAttribute("aria-valuetext")??"",label:panel.querySelector(".chat-voice-time")?.textContent??"",
-            paused:a.paused,seeking:a.seeking,seekableEnd:a.seekable.length?a.seekable.end(a.seekable.length-1):0,bars:bars.length,lit:lit.length,muted:muted.length,
+            paused:a.paused,seeking:a.seeking,seekableEnd:a.seekable.length?a.seekable.end(a.seekable.length-1):0,
+            bufferedEnd:a.buffered.length?a.buffered.end(a.buffered.length-1):0,networkState:a.networkState,
+            readyState:a.readyState,ended:a.ended,mediaError:a.error?.code??null,bars:bars.length,lit:lit.length,muted:muted.length,
             low:bars.slice(4,16).reduce((sum,bar)=>sum+bar.getBoundingClientRect().height,0)/12,
             high:bars.slice(24,36).reduce((sum,bar)=>sum+bar.getBoundingClientRect().height,0)/12,
             playedStyle:!!lit[0]&&!!muted[0]&&getComputedStyle(lit[0]).opacity==="1"&&
@@ -206,7 +224,7 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
               {timeout:8_000,intervals:[50,100,150]}).toBe(true);
           }catch(error){
             console.error("Signed voice phase "+locale+"/"+phase+": "+JSON.stringify({
-              state:result,events:await readEvents(),unexpectedWrites:unexpectedWrites.slice(0,5),allowedAckRequests,successfulAcks,ackFailures,
+              state:result,events:await readEvents(),mediaResponses,mediaRequestsFailed,unexpectedWrites:unexpectedWrites.slice(0,5),allowedAckRequests,successfulAcks,ackFailures,
             }));
             throw error;
           }
@@ -237,12 +255,19 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
         expect(box&&box.width>44).toBeTruthy();
         const position={x:box!.width*.66,y:box!.height/2};
         if(adapter==="web")await seek.click({position});else await seek.tap({position});
-        const sought=await readPhase("seeked",s=>fullyPaused(s)&&s.actual>=4.5&&s.actual<=6.0);
+        // Mobile engines map the same physical drag/tap to different range
+        // values because the painted native thumb and logical track differ.
+        // Lock the oracle to the actual trusted input value, not invented
+        // percent-to-seconds geometry. Require a clear, interior seek with
+        // real seek completion and room for the subsequent resume observation.
+        const sought=await readPhase("seeked",s=>fullyPaused(s)&&s.actual>=seconds*.5&&s.actual<=seconds*.83);
         const seekEvents=await readEvents();
         expect(seekEvents.trusted).toBeGreaterThan(preSeek.trusted);
         expect(seekEvents.seeking).toBeGreaterThan(preSeek.seeking);
         expect(seekEvents.seeked).toBeGreaterThan(preSeek.seeked);
+        expect(typeof seekEvents.last).toBe("number");
         expect(Math.abs(seekEvents.last!-sought.actual)).toBeLessThan(.035);
+        expect(sought.actual-still.actual).toBeGreaterThan(2);
         expect(sought.lit).toBeGreaterThan(still.lit+10);
         await shot("seeked");
         await activate(play);

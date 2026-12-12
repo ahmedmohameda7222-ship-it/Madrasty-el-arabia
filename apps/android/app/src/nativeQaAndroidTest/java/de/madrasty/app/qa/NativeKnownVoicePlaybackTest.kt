@@ -210,7 +210,7 @@ class NativeKnownVoicePlaybackTest {
             assertEquals(lastNative,native.get())
             assertEquals(reset.lit,awaitRest().lit)
             assertEquals(actor,model.session?.actor)
-            tap(exact(action("Schließen")))
+            tap(exact(action("Anhang schließen") and hasAnyAncestor(isDialog())))
             compose.waitUntil(5000){compose.onAllNodesWithTag("voice-preview-seek").fetchSemanticsNodes().isEmpty()}
             val after=readMessages()
             assertEquals(1,after.length())

@@ -974,3 +974,14 @@ test('actual scoped Profile and Homework push enters both selector levels and em
     }finally{rmSync(dir,{recursive:true,force:true});}
   }
 });
+
+test('native screenshot fixtures qualify Bitmap rather than breaking all shared APK builds',async()=>{
+  const {readdirSync}=await import('node:fs');
+  const root='apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa';
+  for(const name of readdirSync(root).filter(name=>name.endsWith('.kt'))){
+    const source=readFileSync(root+'/'+name,'utf8');
+    if(/(?<![.\w])Bitmap\.CompressFormat/.test(source)){
+      assert.match(source,/^import android\.graphics\.(?:Bitmap|\*)\b/m,name);
+    }
+  }
+});

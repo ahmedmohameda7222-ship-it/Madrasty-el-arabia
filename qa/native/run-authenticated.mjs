@@ -544,9 +544,20 @@ const observeConversationVertical=conversationVertical?({method,url})=>{
 }:undefined;
 const knownVoicePlayback=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.knownVoicePlayback;
 let knownVoiceTarget;
-let knownVoiceReads=0,knownVoiceWrites=0;
+let knownVoiceReads=0,knownVoiceWrites=0,knownVoiceAckRequests=0,knownVoiceAcknowledged=0,knownVoiceAckInvalid=false;
 const knownVoiceGate=knownVoicePlayback?{
+  endpoint:()=>knownVoiceTarget?.ackEndpoint,
+  rejected:()=>{knownVoiceAckInvalid=true;},
+  validate(body){
+    if(!body||Object.keys(body).join(",")!=="messageIds"||!Array.isArray(body.messageIds)||
+      body.messageIds.length!==1||body.messageIds[0]!==knownVoiceTarget.message||knownVoiceAckRequests!==0){
+      knownVoiceAckInvalid=true;
+      throw Error("Unexpected isolated Native playback delivery receipt");
+    }
+    knownVoiceAckRequests++;
+  },
   beforeForward({method,url}){
+    if(knownVoiceTarget&&method==="POST"&&url===knownVoiceTarget.ackEndpoint&&knownVoiceAckRequests===1)return;
     if(knownVoiceTarget&&/^\/api\/v1\/threads(?:[/?]|$)/.test(url)&&!["GET","HEAD","OPTIONS"].includes(method)){
       knownVoiceWrites++;
       throw Error("Native playback journey must not write to threads");
@@ -554,6 +565,7 @@ const knownVoiceGate=knownVoicePlayback?{
   },
   observeStatus({method,url,status}){
     if(knownVoiceTarget&&method==="GET"&&status===200&&url===knownVoiceTarget.endpoint)knownVoiceReads++;
+    if(knownVoiceTarget&&method==="POST"&&status===200&&url===knownVoiceTarget.ackEndpoint)knownVoiceAcknowledged++;
   },
 }:undefined;
 const checkMicrophoneOsDenial=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.microphoneOsDenial;
@@ -861,6 +873,7 @@ try{
     observeDelivery:paymentRetryGate?.observeDelivery??gradeSaveGate?.observeDelivery??reportRevokeGate?.observeDelivery,
     observeCompletedDelivery:scopeReadGate?.observeDelivery??newsGate?.observeDelivery??attendanceNumericGate?.observeCompletedDelivery??homeworkGate?.observeDelivery,
     isolatedNewsIdentity:newsGate,
+    isolatedVoiceAck:knownVoiceGate,
     isolatedHomeworkIdentity:homeworkGate,
     observeReceiptIdentity:paymentRetryGate?.observeIdentity});
   await listen(webProxy,4301);
@@ -972,9 +985,11 @@ try{
       const voice=JSON.parse(readFileSync(fixturePath,"utf8")).knownVoicePlayback;
       assert.match(voice.thread,/^[0-9a-f-]{36}$/);
       assert.match(voice.media,/^[0-9a-f-]{36}$/);
+      assert.match(voice.message,/^[0-9a-f-]{36}$/);
       assert.match(voice.pcmSha256,/^[a-f0-9]{64}$/);
       assert.equal(voice.durationMs,8000);
-      knownVoiceTarget={endpoint:"/api/v1/threads/"+voice.thread+"/media/"+voice.media,pcmSha256:voice.pcmSha256};
+      const base="/api/v1/threads/"+voice.thread;
+      knownVoiceTarget={endpoint:base+"/media/"+voice.media,ackEndpoint:base+"/delivery-acks",message:voice.message,pcmSha256:voice.pcmSha256};
     }
     if(reportRevocation){
       reportRevokeChild=JSON.parse(readFileSync(fixturePath,"utf8")).ids?.omar;
@@ -1382,7 +1397,9 @@ try{
     writeFileSync(join("qa-artifacts/native-account",name),JSON.stringify(witness)+"\n");
   }
   if(knownVoiceGate){
-    assert.equal(knownVoiceWrites,0,"Actual Native voice playback must remain read-only");
+    assert.equal(knownVoiceWrites,0,"Actual Native voice playback must issue no collateral thread write");
+    assert.deepEqual([knownVoiceAckRequests,knownVoiceAcknowledged,knownVoiceAckInvalid],[1,1,false],
+      "Expected one real idempotent ACK for exactly the pre-acknowledged signed fixture message");
     assert.ok(knownVoiceReads>=2,"Expected distinct actual Native secure viewer and independent signed binary reads");
     const file="native-qa-known-voice.json";
     const raw=command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat","files/"+file]).trim();
@@ -1409,7 +1426,7 @@ try{
       progressed.lit>sought.lit&&progressed.nativeAtMs<=witness.stopAtMs&&witness.stopAtMs<=witness.resetAtMs);
     mkdirSync("qa-artifacts/native-account",{recursive:true});
     writeFileSync(join("qa-artifacts/native-account",file),JSON.stringify({candidate:process.env.GITHUB_SHA,widthDp:width,
-      successfulMediaReads:knownVoiceReads,nativeThreadWrites:knownVoiceWrites,...witness})+"\n");
+      successfulMediaReads:knownVoiceReads,nativeThreadWrites:knownVoiceWrites,idempotentDeliveryAcks:knownVoiceAcknowledged,...witness})+"\n");
     console.log("Verified actual MediaPlayer, secure Canvas emitted progress and real Stop; secure display pixels not exported.");
   }
   console.log("Verified "+selected.length+"/"+selected.length+" selected real authenticated Android journeys");

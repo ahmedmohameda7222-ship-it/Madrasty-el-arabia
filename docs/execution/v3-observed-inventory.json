@@ -13,7 +13,11 @@
     "verified-invoice-correction": "docs/execution/v3-vertical-closure.md#mapped-invoice-correction-exit",
     "verified-roster-transfer": "docs/execution/v3-vertical-closure.md#mapped-roster-transfer-exit",
     "verified-class-teacher-exit": "docs/execution/v3-vertical-closure.md#mapped-class-teacher-advanced-link",
-    "verified-directory-and-notice": "docs/execution/v3-vertical-closure.md#mapped-directory-and-notice-observations"
+    "verified-directory-and-notice": "docs/execution/v3-vertical-closure.md#mapped-directory-and-notice-observations",
+    "verified-disclosure-targets": "docs/execution/v3-acceptance-continuation.md#observed-disclosure-closure-t02-03",
+    "verified-search-clear-owners": "docs/execution/v3-acceptance-continuation.md#observed-search-clear-and-query-closure-t06-04",
+    "verified-existing-wizard-owners": "docs/execution/v3-acceptance-continuation.md#observed-existing-wizard-closure-t06-06",
+    "verified-native-persistent-nav-owner": "docs/execution/v3-acceptance-continuation.md#observed-material-scroll-and-ripple-closure-t08-03"
   },
   "groups": {
     "bindings": {
@@ -111,6 +115,32 @@
         "AK-056",
         "WR-041",
         "WF-021"
+      ],
+      "verified-disclosure-targets": [
+        "WR-034",
+        "WR-036",
+        "WF-008",
+        "WF-036",
+        "AK-011",
+        "AK-043",
+        "AK-072"
+      ],
+      "verified-search-clear-owners": [
+        "WR-042",
+        "WF-031",
+        "WF-059",
+        "WF-066",
+        "WF-067",
+        "WF-076",
+        "AK-078"
+      ],
+      "verified-existing-wizard-owners": [
+        "AK-046",
+        "AK-075",
+        "AK-076"
+      ],
+      "verified-native-persistent-nav-owner": [
+        "AK-073"
       ]
     },
     "scenes": {
@@ -191,6 +221,32 @@
         "A-006-directory-list",
         "W-041-notification-list",
         "W-041-notice-detail"
+      ],
+      "verified-disclosure-targets": [
+        "W-034-finance-report",
+        "W-036-homework-list",
+        "A-016-finance-report",
+        "A-024-class-workspace",
+        "A-024-class-editor",
+        "A-031-homework-list"
+      ],
+      "verified-search-clear-owners": [
+        "W-021-staff-directory",
+        "W-042-class-monitor",
+        "W-042-class-detail",
+        "W-ROOT-students",
+        "A-040-staff-directory",
+        "A-ROOT-messages"
+      ],
+      "verified-existing-wizard-owners": [
+        "W-049-import-review",
+        "A-012-invoice-issue",
+        "A-039-family-import",
+        "A-039-import-review",
+        "A-041-family-wizard"
+      ],
+      "verified-native-persistent-nav-owner": [
+        "A-ROOT-children"
       ]
     },
     "regions": {
@@ -268,6 +324,29 @@
         "WF-051",
         "AK-056",
         "WF-021"
+      ],
+      "verified-disclosure-targets": [
+        "WF-008",
+        "WF-036",
+        "AK-011",
+        "AK-043",
+        "AK-072"
+      ],
+      "verified-search-clear-owners": [
+        "WF-031",
+        "WF-059",
+        "WF-066",
+        "WF-067",
+        "WF-076",
+        "AK-078"
+      ],
+      "verified-existing-wizard-owners": [
+        "AK-046",
+        "AK-075",
+        "AK-076"
+      ],
+      "verified-native-persistent-nav-owner": [
+        "AK-073"
       ]
     },
     "visual": {

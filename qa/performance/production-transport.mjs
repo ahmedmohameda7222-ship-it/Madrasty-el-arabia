@@ -37,7 +37,7 @@ export async function inspectIsolatedReceiptCommand(req,observe){
 
 async function inspectIsolatedJson(req,observe,kind,validate){
   const key=req.headers["idempotency-key"];
-  if(typeof key!=="string"||!/^[A-Za-z0-9._~-]{1,128}$/.test(key)||
+  if((kind!=="voice-ack"&&(typeof key!=="string"||!/^[A-Za-z0-9._~-]{1,128}$/.test(key)))||
     !/^application\/json(?:\s*;|$)/i.test(String(req.headers["content-type"]??""))){
     throw Error("Invalid isolated receipt command metadata");
   }
@@ -46,7 +46,7 @@ async function inspectIsolatedJson(req,observe,kind,validate){
   for await(const part of req){
     const bytes=Buffer.isBuffer(part)?part:Buffer.from(part);
     length+=bytes.length;
-    if(length>8192)throw Error("Oversized isolated receipt command");
+    if(length>(kind==="voice-ack"?512:8192))throw Error("Oversized isolated receipt command");
     chunks.push(bytes);
   }
   if(!length)throw Error("Empty isolated receipt command");
@@ -54,6 +54,12 @@ async function inspectIsolatedJson(req,observe,kind,validate){
   if(kind==="news"){
     const parsed=JSON.parse(body.toString("utf8"));
     if(!parsed||Object.keys(parsed).sort().join(",")!=="action,revision"||parsed.action!=="publish"||!Number.isSafeInteger(parsed.revision))throw Error("Invalid isolated News publish command");
+  }
+  if(kind==="voice-ack"){
+    if(req.headers["x-school-persona"]!=="teacher"||
+      !/^Bearer [^\s]+$/.test(String(req.headers.authorization??"")))throw Error("Unexpected isolated native ACK actor transport");
+    validate(JSON.parse(body.toString("utf8")));
+    return body;
   }
   if(kind==="homework")validate(JSON.parse(body.toString("utf8")));
   const sha=value=>createHash("sha256").update(value).digest("hex");
@@ -63,7 +69,7 @@ async function inspectIsolatedJson(req,observe,kind,validate){
 
 // The TLS terminator is only for the disposable runner. No public listen
 // address, arbitrary upstream, trust bypass, or remote request forwarding.
-export function loopbackProxy({key,cert,origin,upstreamPort,beforeForward,observeStatus,beforeDelivery,observeDelivery,observeCompletedDelivery,observeReceiptIdentity,isolatedNewsIdentity,isolatedHomeworkIdentity}){
+export function loopbackProxy({key,cert,origin,upstreamPort,beforeForward,observeStatus,beforeDelivery,observeDelivery,observeCompletedDelivery,observeReceiptIdentity,isolatedNewsIdentity,isolatedHomeworkIdentity,isolatedVoiceAck}){
   const target=new URL(origin);
   if(target.protocol!=="https:"||target.hostname!=="127.0.0.1"||target.username||target.password||
     target.pathname!=="/"||target.search||target.hash||!Number.isInteger(upstreamPort)||upstreamPort<1024||upstreamPort>65535){
@@ -86,6 +92,10 @@ export function loopbackProxy({key,cert,origin,upstreamPort,beforeForward,observ
     if(isolatedHomeworkIdentity&&req.method==="POST"&&req.url==="/api/v1/academics/homework"){
       try{receiptBody=await inspectIsolatedJson(req,isolatedHomeworkIdentity.observeIdentity,"homework",isolatedHomeworkIdentity.validate);}
       catch{if(!res.destroyed){res.writeHead(400);res.end();}return;}
+    }
+    if(isolatedVoiceAck&&req.method==="POST"&&req.url===isolatedVoiceAck.endpoint()){
+      try{receiptBody=await inspectIsolatedJson(req,undefined,"voice-ack",isolatedVoiceAck.validate);}
+      catch{isolatedVoiceAck.rejected?.();if(!res.destroyed){res.writeHead(400);res.end();}return;}
     }
     if(beforeForward){
       try{await beforeForward({method:req.method,url:req.url});}

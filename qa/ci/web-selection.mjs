@@ -110,6 +110,12 @@ const lanes=Object.freeze({
   'calendar-desktop-press-feedback':lane('chromium',[
     run('ui-calendar-desktop-press-feedback.spec.ts',undefined,{},'off'),
   ],{trace:'off'}),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'conversation-menu-edge-'+adapter,lane(engine,[{
+      ...run('ui-conversation-menu-edge-profiles.spec.ts',undefined,{QA_V3_CONVERSATION_MENU_EDGE_ADAPTER:adapter},'off',2),
+      requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/conversation-menu-edge-${adapter}-${locale}.png`),
+    }],{trace:'off'}),
+  ])),
   'comms-ordinary-scroll-wi':lane('webkit',[{
     ...run('ui-comms-ordinary-scroll-wi.spec.ts',undefined,{},'off'),
     requiredPngs:['inbox','conversation'].map(owner=>`qa-artifacts/ui-after/comms-ordinary-scroll-wi-${owner}-menu.png`),
