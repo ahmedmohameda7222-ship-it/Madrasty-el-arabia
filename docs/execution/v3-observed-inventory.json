@@ -11,7 +11,8 @@
     "verified-recent-guards": "docs/execution/v3-vertical-closure.md#verified-recent-guard-and-refresh-instances",
     "verified-settings-and-admissions": "docs/execution/v3-vertical-closure.md#mapped-settings-and-admissions-instances",
     "verified-invoice-correction": "docs/execution/v3-vertical-closure.md#mapped-invoice-correction-exit",
-    "verified-roster-transfer": "docs/execution/v3-vertical-closure.md#mapped-roster-transfer-exit"
+    "verified-roster-transfer": "docs/execution/v3-vertical-closure.md#mapped-roster-transfer-exit",
+    "verified-class-teacher-exit": "docs/execution/v3-vertical-closure.md#mapped-class-teacher-advanced-link"
   },
   "groups": {
     "bindings": {
@@ -98,6 +99,10 @@
         "AK-064",
         "AK-083",
         "AK-088"
+      ],
+      "verified-class-teacher-exit": [
+        "WR-021",
+        "WF-062"
       ]
     },
     "scenes": {
@@ -169,6 +174,9 @@
       "verified-roster-transfer": [
         "W-027-class-roster",
         "W-027-transfer-rollover"
+      ],
+      "verified-class-teacher-exit": [
+        "W-021-staff-assignment-editor"
       ]
     },
     "regions": {
@@ -238,6 +246,9 @@
         "AK-064",
         "AK-083",
         "AK-088"
+      ],
+      "verified-class-teacher-exit": [
+        "WF-062"
       ]
     },
     "visual": {
