@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {summarizeInventory,readInventoryInputs} from './branch-observed-inventory.mjs';
+
+test('branch inventory reconciles every frozen ID without promoting any subset or inferred case',()=>{
+  const report=summarizeInventory(readInventoryInputs());
+  assert.deepEqual(Object.fromEntries(Object.entries(report.groups).map(([group,value])=>[group,value.total])),{
+    cases:130,bindings:276,scenes:250,regions:181,visual:16,gates:6,
+  });
+  assert.equal(report.groups.cases.counts['branch-closed'],6);
+  assert.equal(report.groups.cases.rows.find(row=>row.id==='UI-T03-09')?.status,'branch-closed');
+  assert.equal(report.groups.cases.counts['owner-deferred'],2);
+  assert.equal(report.groups.bindings.counts.partial,72);
+  assert.equal(report.groups.scenes.counts.partial,52);
+  for(const id of ['W-037-invoice-correction','W-027-class-roster','W-027-transfer-rollover','W-021-staff-assignment-editor']){
+    assert.equal(report.groups.scenes.rows.find(row=>row.id===id)?.status,'partial');
+  }
+  assert.equal(report.groups.regions.counts.partial,54);
+  for(const group of ['bindings','scenes','regions','visual','gates']){
+    assert.equal(report.groups[group].counts['branch-closed'],0);
+    assert.equal(report.groups[group].counts.unreconciled+report.groups[group].counts.partial,report.groups[group].total);
+  }
+  assert.equal(report.groups.gates.counts.partial,5);
+  assert.equal(report.groups.gates.rows.find(row=>row.id==='G2')?.status,'partial');
+  assert.equal(report.exactGaps.find(row=>row.id==='G2')?.status,'known-missing-verification');
+  assert.equal(report.groups.cases.rows.find(row=>row.id==='UI-T04-05')?.status,'branch-closed');
+  assert.equal(report.groups.cases.rows.find(row=>row.id==='UI-T04-10')?.status,'branch-closed');
+  assert.equal(report.groups.cases.counts.partial,44);
+  assert.equal(report.observationOnly,true);
+});
+test('unknown, repeated or mislabeled IDs cannot be silently included in observed evidence',()=>{
+  for(const [id,message] of [['invented',/Unknown observed ID/],['AK-025',/Duplicate observed ID/]]){
+    const value=readInventoryInputs();
+    value.observed.groups.bindings['wide-voice'].push(id);
+    assert.throws(()=>summarizeInventory(value),message);
+  }
+  const value=readInventoryInputs();
+  value.observed.exactGaps[0].status='passed';
+  assert.throws(()=>summarizeInventory(value),/Unknown gap classification/);
+});

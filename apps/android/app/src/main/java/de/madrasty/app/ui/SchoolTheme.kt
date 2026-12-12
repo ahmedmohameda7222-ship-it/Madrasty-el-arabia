@@ -3,66 +3,87 @@ package de.madrasty.app.ui
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
+import androidx.compose.material3.Shapes
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 private val light = lightColorScheme(
     primary = Color(0xFF076E61), onPrimary = Color.White,
-    primaryContainer = Color(0xFFE0F1EB), onPrimaryContainer = Color(0xFF0F4036),
-    secondaryContainer = Color(0xFFE0F1EB), onSecondaryContainer = Color(0xFF0F4036),
-    background = Color(0xFFF7F8FA), onBackground = Color(0xFF172C37),
-    surface = Color.White, onSurface = Color(0xFF172C37),
-    surfaceVariant = Color(0xFFEDF2F8), onSurfaceVariant = Color(0xFF3C5664),
-    outlineVariant = Color(0xFFE7EDF3),
-    error = Color(0xFF9C332B),
+    secondary = Color(0xFF076E61), onSecondary = Color.White,
+    tertiary = Color(0xFF1458A0), onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFE6F0FC), onTertiaryContainer = Color(0xFF1458A0),
+    primaryContainer = Color(0xFFDEEEE9), onPrimaryContainer = Color(0xFF076E61),
+    secondaryContainer = Color(0xFFDEEEE9), onSecondaryContainer = Color(0xFF076E61),
+    background = Color(0xFFF7F8FA), onBackground = Color(0xFF151619),
+    surface = Color.White, onSurface = Color(0xFF151619),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color.White,
+    surfaceContainer = Color(0xFFE8EEEB), surfaceContainerHigh = Color(0xFFEDF2EF), surfaceContainerHighest = Color(0xFFEDF2EF),
+    inverseSurface = Color(0xFF1C1C1C), inverseOnSurface = Color(0xFFF4F4F7), inversePrimary = Color(0xFF8BDEC0),
+    surfaceVariant = Color(0xFFEDF2EF), onSurfaceVariant = Color(0xFF505C57),
+    outline = Color(0xFF79827F), outlineVariant = Color(0xFFC9D3CD),
+    error = Color(0xFFA4262C), onError = Color.White,
+    errorContainer = Color(0xFFFDE8E7), onErrorContainer = Color(0xFFA4262C),
 )
 
 private val dark = darkColorScheme(
-    primary = Color(0xFF8BDEC0), onPrimary = Color(0xFF10332A),
-    primaryContainer = Color(0xFF234339), onPrimaryContainer = Color(0xFFCDF5E7),
-    secondaryContainer = Color(0xFF234339), onSecondaryContainer = Color(0xFFCDF5E7),
-    background = Color(0xFF121212), onBackground = Color(0xFFF3F6FB),
-    surface = Color(0xFF1B2634), onSurface = Color(0xFFF3F6FB),
-    surfaceVariant = Color(0xFF162131), onSurfaceVariant = Color(0xFFD4DDEB),
-    outlineVariant = Color(0xFF354556),
-    error = Color(0xFFFFB4A9),
+    primary = Color(0xFF8BDEC0), onPrimary = Color(0xFF07382E),
+    secondary = Color(0xFF8BDEC0), onSecondary = Color(0xFF07382E),
+    tertiary = Color(0xFFB5D6FF), onTertiary = Color(0xFF17334F),
+    tertiaryContainer = Color(0xFF17334F), onTertiaryContainer = Color(0xFFB5D6FF),
+    primaryContainer = Color(0xFF243B32), onPrimaryContainer = Color(0xFF8BDEC0),
+    secondaryContainer = Color(0xFF243B32), onSecondaryContainer = Color(0xFF8BDEC0),
+    background = Color(0xFF121212), onBackground = Color(0xFFF4F4F7),
+    surface = Color(0xFF1C1C1C), onSurface = Color(0xFFF4F4F7),
+    surfaceContainerLowest = Color(0xFF121212), surfaceContainerLow = Color(0xFF1C1C1C),
+    surfaceContainer = Color(0xFF26312C), surfaceContainerHigh = Color(0xFF282828), surfaceContainerHighest = Color(0xFF282828),
+    inverseSurface = Color.White, inverseOnSurface = Color(0xFF151619), inversePrimary = Color(0xFF076E61),
+    surfaceVariant = Color(0xFF282828), onSurfaceVariant = Color(0xFFB8C6BF),
+    outline = Color(0xFF84848C), outlineVariant = Color(0xFF3B3B3B),
+    error = Color(0xFFFFB4AB), onError = Color(0xFF481E22),
+    errorContainer = Color(0xFF481E22), onErrorContainer = Color(0xFFFFB4AB),
 )
 
-private val schoolTypography = Typography().let { base ->
+private fun schoolTypography(arabic: Boolean) = Typography().let { base ->
     base.copy(
-        headlineMedium = base.headlineMedium.copy(fontSize = 28.sp, fontWeight = FontWeight.Bold),
-        titleLarge = base.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
-        bodyLarge = base.bodyLarge.copy(fontSize = 16.sp, lineHeight = 25.sp),
-        bodySmall = base.bodySmall.copy(fontSize = 14.sp, lineHeight = 20.sp),
+        displaySmall = base.displaySmall.copy(fontSize = 36.sp, lineHeight = 44.sp, fontWeight = FontWeight.SemiBold),
+        headlineLarge = base.headlineLarge.copy(fontSize = 32.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold),
+        headlineMedium = base.headlineMedium.copy(fontSize = 28.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold),
+        headlineSmall = base.headlineSmall.copy(fontSize = 24.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold),
+        titleLarge = base.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold),
+        titleMedium = base.titleMedium.copy(fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
+        bodyLarge = base.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.sp),
+        bodyMedium = base.bodyMedium.copy(fontSize = 14.sp, lineHeight = if (arabic) 21.sp else 20.sp, letterSpacing = 0.sp),
+        bodySmall = base.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp),
+        labelLarge = base.labelLarge.copy(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
+        labelMedium = base.labelMedium.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
     )
 }
+
+private val defaultType = schoolTypography(false)
+private val arabicType = schoolTypography(true)
+private val schoolShapes=Shapes(
+    extraSmall=RoundedCornerShape(8.dp),small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(16.dp),
+    large=RoundedCornerShape(24.dp),extraLarge=RoundedCornerShape(28.dp),
+)
 
 @Composable
 fun SchoolTheme(darkMode: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = if (darkMode) dark else light,
-        typography = schoolTypography,
+        typography = if (LocalConfiguration.current.locales[0].language == "ar") arabicType else defaultType,
+        shapes = schoolShapes,
         content = content,
     )
 }
 
 @Composable
 internal fun SchoolWorkspaceTheme(content: @Composable () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val shapes = MaterialTheme.shapes
-    val scoped = when {
-        colors.background == dark.background -> colors.copy(
-            background = Color(0xFF121212), surface = Color(0xFF1C1C1C),
-            surfaceVariant = Color(0xFF282828), outlineVariant = Color(0xFF3B3B3B),
-        )
-        else -> colors.copy(
-            background = Color(0xFFF7F8FA), surfaceVariant = Color(0xFFF0F2F4),
-            outlineVariant = Color(0xFFE1E4E8),
-        )
-    }
-    MaterialTheme(colorScheme = scoped, shapes = shapes.copy(extraSmall = shapes.medium), content = content)
+    MaterialTheme(shapes = schoolShapes, content = content)
 }

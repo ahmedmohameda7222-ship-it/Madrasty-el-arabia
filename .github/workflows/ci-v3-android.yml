@@ -1,0 +1,479 @@
+name: CI 03 - V3 Android Acceptance
+on:
+  workflow_call:
+    inputs:
+      mode:
+        type: string
+        default: full
+  push:
+    branches: [feat/native-ui-v3-implementation-2026-12-12]
+    paths:
+      - '.github/workflows/ci-v3-android.yml'
+      - 'qa/ci/android-*.mjs'
+      - 'qa/ci/android-gradle-retry.sh'
+      - 'qa/native/native-shards.mjs'
+      - 'qa/native/pending-exit-gate*.mjs'
+      - 'qa/native/scope-read-gate*.mjs'
+      - 'qa/native/inbox-refresh-probe*.mjs'
+      - 'qa/native/home-refresh-probe*.mjs'
+      - 'qa/native/run-authenticated.mjs'
+      - 'qa/native/seed.ts'
+      - 'apps/android/app/src/main/**'
+      - 'apps/android/app/src/nativeQaAndroidTest/**'
+      - 'apps/android/app/src/androidTest/java/de/madrasty/app/school/FamilyVisualTest.kt'
+      - 'apps/android/app/src/androidTest/java/de/madrasty/app/school/NativePolishShellTest.kt'
+permissions:
+  contents: read
+concurrency:
+  group: v3-android-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  matrix:
+    if: inputs.mode == 'full' || !(github.event_name == 'push' && (startsWith(github.event.head_commit.message, 'V3_WEB_') || github.event.head_commit.message == 'V3_NATIVE_PILOT_ROUTING_CHECKPOINT'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      ordinary: ${{ steps.select.outputs.ordinary }}
+      authenticated: ${{ steps.select.outputs.authenticated }}
+      mode: ${{ steps.select.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - id: select
+        env:
+          MODE: ${{ inputs.mode }}
+          PUSH_MARKER: ${{ github.event_name == 'push' && github.event.head_commit.message || '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$MODE" ]]; then
+            case "$PUSH_MARKER" in
+              V3_ANDROID_SCOPE_PILOT) MODE=scope ;;
+              V3_ANDROID_FAMILY_PILOT) MODE=family ;;
+              V3_ANDROID_RECORDING_BACK_PILOT) MODE=recording ;;
+              V3_ANDROID_GUARDED_EXIT_PILOT) MODE=guarded-exits ;;
+              V3_ANDROID_PAYMENT_EXIT_PILOT) MODE=payment-exits ;;
+              V3_ANDROID_ADVANCED_PAYMENT_PILOT) MODE=advanced-payment ;;
+              V3_ANDROID_DIRTY_PAYMENT_PILOT) MODE=dirty-payment ;;
+              V3_ANDROID_DIRTY_PAYMENT_GREEN_PILOT) MODE=dirty-payment-green ;;
+              V3_ANDROID_DIRTY_PAYMENT_REVIEW_PILOT) MODE=dirty-payment-review ;;
+              V3_ANDROID_FINANCE_TASK_SHELL_PILOT) MODE=finance-task-shell ;;
+              V3_ANDROID_FINANCE_CALLER_CLOSURE_PILOT) MODE=finance-caller-closure ;;
+              V3_ANDROID_FINANCE_CALLER_RETENTION_PILOT) MODE=finance-caller-retention ;;
+              V3_ANDROID_WIDE_VOICE_PILOT) MODE=wide-voice ;;
+              V3_ANDROID_VOICE_DISCARD_PILOT) MODE=voice-discard ;;
+              V3_ANDROID_VOICE_EXPIRY_PILOT) MODE=voice-expiry ;;
+              V3_ANDROID_VOICE_CONTACT_OVERLAY_PILOT) MODE=voice-contact-overlay ;;
+              V3_ANDROID_VOICE_CONTACT_COMPACT_VISUAL_PILOT) MODE=voice-contact-compact ;;
+              V3_ANDROID_VOICE_EXPIRY_COMPACT_PILOT) MODE=voice-expiry-compact ;;
+              V3_ANDROID_DIRTY_EDITORS_PILOT) MODE=dirty-editors ;;
+              V3_ANDROID_INDIVIDUAL_GRADE_PILOT) MODE=individual-grade ;;
+              V3_ANDROID_SYSTEM_GRADE_BACK_PILOT) MODE=system-grade-back ;;
+              V3_ANDROID_SYSTEM_PROFILE_BACK_PILOT) MODE=system-profile-back ;;
+              V3_ANDROID_PROFILE_PENDING_PILOT) MODE=profile-pending ;;
+              V3_ANDROID_PROFILE_PENDING_COMPACT_PILOT) MODE=profile-pending-compact ;;
+              V3_ANDROID_ROOT_RESELECT_PILOT) MODE=root-reselect ;;
+              V3_ANDROID_ROOT_RESELECT_WIDE_PILOT) MODE=root-reselect-wide ;;
+              V3_ANDROID_DETAIL_RESELECT_PILOT) MODE=detail-reselect ;;
+              V3_ANDROID_PROFILE_EDGE_PILOT) MODE=profile-edge ;;
+              V3_ANDROID_PROFILE_EDGE_DETAIL_COMPACT_PILOT) MODE=edge-and-detail-compact ;;
+              V3_ANDROID_PUBLICATION_PENDING_PILOT) MODE=publication-pending ;;
+              V3_ANDROID_PUBLICATION_PENDING_COMPACT_PILOT) MODE=publication-pending-compact ;;
+              V3_ANDROID_HOME_PULL_AUTH_PILOT) MODE=home-pull-authenticated ;;
+              V3_ANDROID_PULL_DIRTY_TASK_PILOT) MODE=profile-pull-dirty ;;
+              V3_ANDROID_PULL_DIRTY_TASK_COMPACT_PILOT) MODE=profile-pull-dirty-compact ;;
+              V3_ANDROID_SCOPED_DRAFT_LANGUAGE_PILOT) MODE=scoped-draft-language ;;
+              V3_ANDROID_PREFERENCES_PULL_PILOT) MODE=preferences-draft-pull ;;
+              V3_ANDROID_BANK_DRAFT_EXIT_PILOT) MODE=native-bank-dirty ;;
+              V3_ANDROID_BANK_DRAFT_EXIT_RETEST) MODE=native-bank-dirty-retest ;;
+              V3_ANDROID_DIRECTORY_SEARCH_PILOT) MODE=native-directory-search ;;
+              V3_ANDROID_DIRECTORY_SEARCH_WIDE) MODE=native-directory-search-wide ;;
+              V3_ANDROID_STAFF_SEARCH_PILOT) MODE=native-staff-search ;;
+              V3_ANDROID_HOME_PULL_AUTH_COMPACT_PILOT) MODE=home-pull-auth-compact ;;
+              V3_ANDROID_EDITOR_IME_BACK_PILOT) MODE=editor-ime-back ;;
+              V3_ANDROID_HELD_TEACHER_READ_PILOT) MODE=held-teacher-read ;;
+              V3_ANDROID_DIRTY_ROLE_PROFILE_PILOT) MODE=dirty-role-profile ;;
+              V3_ANDROID_DIRTY_ROLE_PROFILE_COMPACT_PILOT) MODE=dirty-role-profile-compact ;;
+              V3_ANDROID_INBOX_PULL_PILOT) MODE=inbox-pull ;;
+              V3_ANDROID_INBOX_PULL_WIDE_PILOT) MODE=inbox-pull-wide ;;
+              V3_ANDROID_INBOX_IME_PILOT) MODE=inbox-pull-ime ;;
+              V3_ANDROID_INBOX_IME_COMPACT_PILOT) MODE=inbox-pull-ime-compact ;;
+              V3_ANDROID_HOME_PULL_PILOT) MODE=home-pull ;;
+              V3_ANDROID_BACK_FALLBACK_PILOT) MODE=back-fallback ;;
+              V3_ANDROID_BACK_GESTURE_PILOT) MODE=back-gesture ;;
+              V3_ANDROID_SIGN_IN_FONT_PILOT) MODE=sign-in-font ;;
+              V3_ANDROID_CLOSING_PENDING_PILOT) MODE=closing-pending ;;
+              *) MODE=shadow ;;
+            esac
+          fi
+          case "$MODE" in
+            full) ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-full); authenticated=$(node qa/ci/android-selection.mjs matrix authenticated-full) ;;
+            inbox-pull-ime) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix inbox-pull-ime | jq -ce '{include:[.include[] | select(.width==390)]} | select(.include|length==1)') ;;
+            inbox-pull-ime-compact) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix inbox-pull-ime | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)') ;;
+            inbox-pull-wide) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix inbox-pull | jq -ce '{include:[.include[] | select(.width==390)]} | select(.include|length==1)') ;;
+            inbox-pull) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix inbox-pull | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)') ;;
+            dirty-editors) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix dirty-editors | jq -ce 'select(.include|length==2)') ;;
+            held-teacher-read) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix held-teacher-read | jq -ce 'select(.include|length==1)') ;;
+            dirty-role-profile) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix dirty-role-profile | jq -ce '{include:[.include[] | select(.width==390)]} | select(.include|length==1)') ;;
+            dirty-role-profile-compact) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix dirty-role-profile | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)') ;;
+            editor-ime-back) ordinary='{"include":[]}'; grade=$(node qa/ci/android-selection.mjs matrix system-grade-back | jq -ce '[.include[] | select(.width==320)]'); profile=$(node qa/ci/android-selection.mjs matrix system-profile-back | jq -ce '[.include[] | select(.width==390)]'); authenticated=$(jq -nce --argjson grade "$grade" --argjson profile "$profile" '{include:($grade+$profile)} | select(.include|length==2)') ;;
+            root-reselect-wide) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix root-reselect | jq -ce '{include:[.include[] | select(.width==390)]} | select(.include|length==1)') ;;
+            detail-reselect) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix detail-reselect | jq -ce '{include:[.include[] | select(.width==390)]} | select(.include|length==1)') ;;
+            profile-edge) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix profile-edge | jq -ce '{include:[.include[] | select(.width==390)]} | select(.include|length==1)') ;;
+            edge-and-detail-compact) ordinary='{"include":[]}'; authenticated=$(jq -nce --argjson edge "$(node qa/ci/android-selection.mjs matrix profile-edge)" --argjson detail "$(node qa/ci/android-selection.mjs matrix detail-reselect)" '{include:($edge.include+[$detail.include[] | select(.width==320)])} | select(.include|length==2)') ;;
+            publication-pending) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix publication-pending | jq -ce '{include:[.include[] | select(.width==390)]} | select(.include|length==1)') ;;
+            publication-pending-compact) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix publication-pending | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)') ;;
+            home-pull-authenticated) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix home-pull-authenticated | jq -ce '{include:[.include[] | select(.width==390)]} | select(.include|length==1)') ;;
+            profile-pull-dirty) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix profile-pull-dirty | jq -ce '{include:[.include[] | select(.width==390)]} | select(.include|length==1)') ;;
+            native-bank-dirty) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix native-bank-dirty | jq -ce '{include:[.include[] | select(.width==390)]} | select(.include|length==1)') ;;
+            native-bank-dirty-retest) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix native-bank-dirty | jq -ce 'select(([.include[].width] | sort)==[320,390])') ;;
+            native-directory-search) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix native-directory-search | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)') ;;
+            native-directory-search-wide) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix native-directory-search | jq -ce '{include:[.include[] | select(.width==390)]} | select(.include|length==1)') ;;
+            native-staff-search) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix native-staff-search | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)') ;;
+            preferences-draft-pull) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix preferences-draft-pull | jq -ce 'select(([.include[].width] | sort)==[320,390])') ;;
+            scoped-draft-language) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix scoped-draft-language | jq -ce 'select(([.include[].width] | sort)==[320,390])') ;;
+            profile-pull-dirty-compact) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix profile-pull-dirty | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)') ;;
+            home-pull-auth-compact) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix home-pull-authenticated | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)') ;;
+            root-reselect) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix root-reselect | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)') ;;
+            profile-pending) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix profile-pending | jq -ce '{include:[.include[] | select(.width==390)]} | select(.include|length==1)') ;;
+            profile-pending-compact) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix profile-pending | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)') ;;
+            system-profile-back) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix system-profile-back | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)') ;;
+            system-grade-back) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix system-grade-back | jq -ce 'select(.include|length==2)') ;;
+            individual-grade) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix individual-grade | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)') ;;
+            home-pull) ordinary=$(node qa/ci/android-selection.mjs matrix home-pull | jq -ce 'select(.include|length==1)'); authenticated='{"include":[]}' ;;
+            sign-in-font) ordinary=$(node qa/ci/android-selection.mjs matrix sign-in-font | jq -ce 'select(.include|length==2)'); authenticated='{"include":[]}' ;;
+            back-gesture) ordinary=$(node qa/ci/android-selection.mjs matrix back-gesture | jq -ce 'select(.include|length==1)'); authenticated='{"include":[]}' ;;
+            back-fallback) ordinary=$(node qa/ci/android-selection.mjs matrix back-fallback | jq -ce 'select(.include|length==2)'); authenticated='{"include":[]}' ;;
+            wide-voice) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix wide-voice | jq -ce 'select(.include|length==1)') ;;
+            voice-discard) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix voice-discard | jq -ce 'select(.include|length==1)') ;;
+            voice-expiry) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix voice-expiry | jq -ce '{include:[.include[] | select(.width==390)]} | select(.include|length==1)') ;;
+            voice-contact-overlay) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix voice-contact-overlay | jq -ce 'select(([.include[].width] | sort)==[320,390])') ;;
+            voice-contact-compact) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix voice-contact-overlay | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)') ;;
+            voice-expiry-compact) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix voice-expiry | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)') ;;
+            closing-pending) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix closing-pending | jq -ce 'select(.include|length==2)') ;;
+            advanced-payment) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix advanced-payment | jq -ce 'select(.include|length==2)') ;;
+            dirty-payment) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix dirty-payment | jq -ce '{include:[.include[] | select(.width==390)]} | select(.include|length==1)') ;;
+            dirty-payment-green) ordinary='{"include":[]}'; base=$(node qa/ci/android-selection.mjs matrix authenticated | jq -ce '[.include[] | select(.width==390 and .journey=="nativeFinancePaymentPersistsAndPayerReadsReceipt")]'); advanced=$(node qa/ci/android-selection.mjs matrix advanced-payment | jq -ce '[.include[] | select(.width==390)]'); authenticated=$(node qa/ci/android-selection.mjs matrix dirty-payment | jq -ce --argjson base "$base" --argjson advanced "$advanced" '{include:(.include+$base+$advanced)} | select(.include|length==4)') ;;
+            finance-task-shell) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix finance-task-shell | jq -ce '{include:[.include[] | select(.width==390)]} | select(.include|length==1)') ;;
+            finance-caller-closure) ordinary='{"include":[]}'; detail=$(node qa/ci/android-selection.mjs matrix finance-task-shell | jq -ce '[.include[] | select(.width==320)]'); quick=$(node qa/ci/android-selection.mjs matrix finance-quick-shell | jq -ce '.include'); authenticated=$(jq -cen --argjson detail "$detail" --argjson quick "$quick" '{include:($detail+$quick)} | select(.include|length==3)') ;;
+            finance-caller-retention) ordinary='{"include":[]}'; detail=$(node qa/ci/android-selection.mjs matrix finance-task-shell | jq -ce '.include'); quick=$(node qa/ci/android-selection.mjs matrix finance-quick-shell | jq -ce '.include'); authenticated=$(jq -cen --argjson detail "$detail" --argjson quick "$quick" '{include:($detail+$quick)} | select(.include|length==4)') ;;
+            dirty-payment-review) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix dirty-payment-review | jq -ce 'select(.include|length==1)') ;;
+            family) ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-full | jq -ce '{include:[.include[] | select(.width==430 and (.journey|endswith(".FamilyVisualTest#arabicDark")))]} | select(.include|length==1)'); authenticated='{"include":[]}' ;;
+            payment-exits) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix authenticated | jq -ce '{include:[.include[] | select(.journey=="nativeFinancePaymentPersistsAndPayerReadsReceipt")]} | select(.include|length==2)') ;;
+            guarded-exits) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix authenticated | jq -ce '{include:[.include[] | select(.journey=="nativeContactVoiceDeliveryAndRecipientPlayback" or .journey=="nativeFinancePaymentPersistsAndPayerReadsReceipt")]} | select(.include|length==4)') ;;
+            recording) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix authenticated | jq -ce '{include:[.include[] | select(.journey=="nativeContactVoiceDeliveryAndRecipientPlayback")]} | select(.include|length==2)') ;;
+            scope) ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-full | jq -ce '{include:[.include[] | select(.width==320 and (.journey|endswith("#guardianChildMenuShowsOnlySelectedChildAndChangesContext")))]} | select(.include|length==1)'); authenticated=$(node qa/ci/android-selection.mjs matrix authenticated | jq -ce '{include:[.include[] | select(.journey=="encryptedRestoreAndConcealedChildScope" or .journey=="teacherAndDualPersonaUseActualScopedSessions")]} | select(.include|length==4)') ;;
+            shadow) ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-pilot); authenticated=$(node qa/ci/android-selection.mjs matrix authenticated | jq -ce '{include:[.include[] | select(.width==320 and (.journey=="nativeRoleProfileGuardianArabic" or .journey=="nativeCalendarDraftExitAndPublicationPersistAcrossRoles" or .journey=="encryptedRestoreAndConcealedChildScope" or .journey=="teacherAndDualPersonaUseActualScopedSessions"))]} | select(.include|length==4)') ;;
+            *) exit 2 ;;
+          esac
+          echo "ordinary=$ordinary" >> "$GITHUB_OUTPUT"
+          echo "authenticated=$authenticated" >> "$GITHUB_OUTPUT"
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+  ordinary-apks:
+    needs: matrix
+    if: needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'voice-contact-overlay' && needs.matrix.outputs.mode != 'voice-contact-compact' && needs.matrix.outputs.mode != 'scoped-draft-language' && needs.matrix.outputs.mode != 'preferences-draft-pull' && needs.matrix.outputs.mode != 'native-bank-dirty' && needs.matrix.outputs.mode != 'native-bank-dirty-retest' && needs.matrix.outputs.mode != 'native-directory-search' && needs.matrix.outputs.mode != 'native-directory-search-wide' && needs.matrix.outputs.mode != 'native-staff-search' && needs.matrix.outputs.mode != 'voice-expiry-compact' && needs.matrix.outputs.mode != 'closing-pending' && needs.matrix.outputs.mode != 'dirty-editors' && needs.matrix.outputs.mode != 'individual-grade' && needs.matrix.outputs.mode != 'system-grade-back' && needs.matrix.outputs.mode != 'system-profile-back' && needs.matrix.outputs.mode != 'editor-ime-back' && needs.matrix.outputs.mode != 'held-teacher-read' && needs.matrix.outputs.mode != 'dirty-role-profile' && needs.matrix.outputs.mode != 'dirty-role-profile-compact' && needs.matrix.outputs.mode != 'dirty-payment' && needs.matrix.outputs.mode != 'dirty-payment-green' && needs.matrix.outputs.mode != 'dirty-payment-review' && needs.matrix.outputs.mode != 'finance-task-shell' && needs.matrix.outputs.mode != 'finance-caller-closure' && needs.matrix.outputs.mode != 'inbox-pull' && needs.matrix.outputs.mode != 'inbox-pull-wide' && needs.matrix.outputs.mode != 'inbox-pull-ime' && needs.matrix.outputs.mode != 'inbox-pull-ime-compact' && needs.matrix.outputs.mode != 'profile-pending' && needs.matrix.outputs.mode != 'profile-pending-compact' && needs.matrix.outputs.mode != 'root-reselect' && needs.matrix.outputs.mode != 'root-reselect-wide' && needs.matrix.outputs.mode != 'detail-reselect' && needs.matrix.outputs.mode != 'profile-edge' && needs.matrix.outputs.mode != 'edge-and-detail-compact' && needs.matrix.outputs.mode != 'publication-pending' && needs.matrix.outputs.mode != 'publication-pending-compact' && needs.matrix.outputs.mode != 'home-pull-authenticated' && needs.matrix.outputs.mode != 'profile-pull-dirty' && needs.matrix.outputs.mode != 'profile-pull-dirty-compact' && needs.matrix.outputs.mode != 'home-pull-auth-compact' && needs.matrix.outputs.mode != 'finance-caller-retention'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: 'false'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build this candidate's ordinary debug and test packages once
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install 'platforms;android-37' 'build-tools;37.0.0' || sdkmanager --install 'platforms;android-37.0' 'build-tools;37.0.0'
+          bash qa/ci/android-gradle-retry.sh bash apps/android/gradlew -p apps/android :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --build-cache --stacktrace
+          mkdir -p qa-native-apks
+          cp apps/android/app/build/outputs/apk/debug/app-debug.apk qa-native-apks/app.apk
+          cp apps/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk qa-native-apks/tests.apk
+          (cd qa-native-apks && printf '%s\n' "$GITHUB_SHA" > candidate-sha && sha256sum app.apk tests.apk candidate-sha > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v3-android-ordinary-apks-${{ github.sha }}
+          path: qa-native-apks/
+          if-no-files-found: error
+          retention-days: 7
+  ordinary-emulator:
+    needs: [matrix, ordinary-apks]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.ordinary) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: v3-android-ordinary-apks-${{ github.sha }}
+          path: qa-native-apks
+      - name: Verify the candidate artifact and enable disposable KVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd qa-native-apks && sha256sum -c SHA256SUMS && test "$(cat candidate-sha)" = "$GITHUB_SHA")
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run the exact existing ordinary instrumentation method
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          WIDTH: ${{ matrix.width }}
+          JOURNEY: ${{ matrix.journey }}
+          FOLDER: ${{ matrix.folder }}
+          PNG_COUNT: ${{ matrix.count }}
+          EXPECTED_API: ${{ matrix.api || 35 }}
+          FONT_SCALE: ${{ matrix.fontScale || '' }}
+          GESTURAL: ${{ matrix.gestural || false }}
+        with:
+          api-level: ${{ matrix.api || 35 }}
+          arch: x86_64
+          target: ${{ matrix.target }}
+          profile: pixel_2
+          disable-animations: ${{ !matrix.gestural }}
+          script: |
+            case "$WIDTH" in 320|390|430) ;; *) exit 2 ;; esac
+            adb shell wm size "$((WIDTH * 2))x1688"
+            adb shell wm density 320
+            test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "$EXPECTED_API"
+            case "$FONT_SCALE" in '') ;; 1.0|2.0) adb shell settings put system font_scale "$FONT_SCALE" && test "$(adb shell settings get system font_scale | tr -d '\r')" = "$FONT_SCALE" ;; *) exit 2 ;; esac
+            if [ "$GESTURAL" = true ]; then adb shell cmd overlay enable-exclusive --category --user 0 com.android.internal.systemui.navbar.gestural && for attempt in 1 2 3 4 5 6 7 8 9 10; do test "$(adb shell settings get secure navigation_mode | tr -d '\r')" = 2 && break; sleep 1; done && test "$(adb shell settings get secure navigation_mode | tr -d '\r')" = 2; fi
+            bash qa/native/run-visual-shard.sh "$JOURNEY" "$FOLDER" "$PNG_COUNT" || { if [ -n "$FONT_SCALE" ]; then mkdir -p qa-artifacts/native-visual/screens; adb pull "/sdcard/Download/madrasty-font-qa/." qa-artifacts/native-visual/screens/ || true; fi; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v3-android-ordinary-${{ matrix.id }}
+          path: |
+            qa-artifacts/native-visual/instrumentation.xml
+            qa-artifacts/native-visual/instrumentation.txt
+            qa-artifacts/native-visual/screens/
+          if-no-files-found: error
+          retention-days: 7
+  public-native-cache:
+    needs: matrix
+    if: needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'back-fallback' && needs.matrix.outputs.mode != 'back-gesture' && needs.matrix.outputs.mode != 'sign-in-font' && needs.matrix.outputs.mode != 'home-pull'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Restore only the public compile cache
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/build-cache-1
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: v3-native-public-v2-${{ runner.os }}-${{ hashFiles('apps/android/gradle/libs.versions.toml', 'apps/android/gradle/wrapper/gradle-wrapper.properties', 'apps/android/settings.gradle.kts', 'apps/android/app/build.gradle.kts', 'apps/android/build.gradle.kts') }}-${{ github.sha }}
+          restore-keys: |
+            v3-native-public-v2-${{ runner.os }}-${{ hashFiles('apps/android/gradle/libs.versions.toml', 'apps/android/gradle/wrapper/gradle-wrapper.properties', 'apps/android/settings.gradle.kts', 'apps/android/app/build.gradle.kts', 'apps/android/build.gradle.kts') }}-
+            v3-native-public-v1-${{ runner.os }}-c03cd1845792c4078ac861c62bcacf90b5cbd4fe
+      - name: Compile the isolated test variant with public dummy resources
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          PUBLIC_CACHE_MATCH: ${{ steps.cache.outputs.cache-matched-key }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install 'platforms;android-37' 'build-tools;37.0.0' || sdkmanager --install 'platforms;android-37.0' 'build-tools;37.0.0'
+          root="$RUNNER_TEMP/native-public-compile"
+          mkdir -p "$root/res/raw" "$root/res/xml" "$root/assets"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=compile-only.invalid' -keyout "$RUNNER_TEMP/compile-only.key" -out "$root/res/raw/qa_loopback_ca.pem" 2>/dev/null
+          rm "$RUNNER_TEMP/compile-only.key"
+          printf '%s' '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:networkSecurityConfig="@xml/qa_network_security" /></manifest>' > "$root/AndroidManifest.xml"
+          printf '%s' '<network-security-config><domain-config cleartextTrafficPermitted="false"><domain includeSubdomains="false">127.0.0.1</domain><trust-anchors><certificates src="@raw/qa_loopback_ca" /></trust-anchors></domain-config></network-security-config>' > "$root/res/xml/qa_network_security.xml"
+          printf '{}' > "$root/assets/native-fixture.json"
+          args=(bash apps/android/gradlew -p apps/android :app:assembleDebug :app:assembleDebugAndroidTest -Pmadrasty.apiOrigin=https://127.0.0.1:4301 -Pmadrasty.applicationId=de.madrasty.app.nativeqa "-Pmadrasty.nativeQaDir=$root" --no-daemon --build-cache --stacktrace)
+          if [[ -n "$PUBLIC_CACHE_MATCH" ]]; then
+            bash qa/ci/android-gradle-retry.sh --cached-first "${args[@]}"
+          else
+            bash qa/ci/android-gradle-retry.sh "${args[@]}"
+          fi
+      - uses: actions/cache/save@v4
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.gradle/caches/build-cache-1
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: v3-native-public-v2-${{ runner.os }}-${{ hashFiles('apps/android/gradle/libs.versions.toml', 'apps/android/gradle/wrapper/gradle-wrapper.properties', 'apps/android/settings.gradle.kts', 'apps/android/app/build.gradle.kts', 'apps/android/build.gradle.kts') }}-${{ github.sha }}
+  authenticated-emulator:
+    needs: [matrix, public-native-cache]
+    if: needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'back-fallback' && needs.matrix.outputs.mode != 'back-gesture' && needs.matrix.outputs.mode != 'sign-in-font' && needs.matrix.outputs.mode != 'home-pull'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.authenticated) }}
+    env:
+      QA_NATIVE_WIDTH_DP: ${{ matrix.width }}
+      QA_NATIVE_JOURNEY: ${{ matrix.journey }}
+      QA_NATIVE_PAYMENT_VARIANT: ${{ (matrix.variant == 'advanced-payment' || matrix.variant == 'dirty-payment' || matrix.variant == 'dirty-payment-review' || matrix.variant == 'finance-task-shell' || matrix.variant == 'finance-quick-shell') && matrix.variant || '' }}
+      QA_NATIVE_VOICE_VARIANT: ${{ (matrix.variant == 'wide-voice' || matrix.variant == 'voice-discard' || matrix.variant == 'voice-expiry' || matrix.variant == 'voice-contact-overlay') && matrix.variant || '' }}
+      QA_NATIVE_INBOX_VARIANT: ${{ (matrix.variant == 'inbox-pull' || matrix.variant == 'inbox-pull-ime') && matrix.variant || '' }}
+      QA_NATIVE_SCOPE_VARIANT: ${{ (matrix.variant == 'held-teacher-read' || matrix.variant == 'dirty-role-profile') && matrix.variant || '' }}
+      QA_NATIVE_EDITOR_VARIANT: ${{ (matrix.variant == 'dirty-editors' || matrix.variant == 'individual-grade' || matrix.variant == 'system-grade-back' || matrix.variant == 'system-profile-back' || matrix.variant == 'profile-pending' || matrix.variant == 'root-reselect' || matrix.variant == 'detail-reselect' || matrix.variant == 'profile-edge' || matrix.variant == 'publication-pending' || matrix.variant == 'home-pull-authenticated' || matrix.variant == 'profile-pull-dirty' || matrix.variant == 'scoped-draft-language' || matrix.variant == 'preferences-draft-pull') && matrix.variant || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/v3-node
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: 'false'
+      - id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/build-cache-1
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: v3-native-public-v2-${{ runner.os }}-${{ hashFiles('apps/android/gradle/libs.versions.toml', 'apps/android/gradle/wrapper/gradle-wrapper.properties', 'apps/android/settings.gradle.kts', 'apps/android/app/build.gradle.kts', 'apps/android/build.gradle.kts') }}-${{ github.sha }}
+      - name: Install SDK and start the isolated test worker
+        env:
+          QA_NATIVE_PUBLIC_CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install 'platforms;android-37' 'build-tools;37.0.0' || sdkmanager --install 'platforms;android-37.0' 'build-tools;37.0.0'
+          bash qa/native/parallel-auth.sh start
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Verify the exact authenticated emulator method
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: ${{ matrix.width == 320 && 'default' || 'google_apis' }}
+          profile: pixel_2
+          disable-animations: ${{ matrix.variant != 'profile-edge' }}
+          script: |
+            adb shell wm size "$((QA_NATIVE_WIDTH_DP*2))x1688"
+            if [ "$QA_NATIVE_EDITOR_VARIANT" = profile-edge ]; then adb shell cmd overlay enable-exclusive --category --user 0 com.android.internal.systemui.navbar.gestural && for attempt in 1 2 3 4 5 6 7 8 9 10; do test "$(adb shell settings get secure navigation_mode | tr -d '\r')" = 2 && break; sleep 1; done && test "$(adb shell settings get secure navigation_mode | tr -d '\r')" = 2; fi
+            adb shell wm density 320
+            bash qa/native/parallel-auth.sh await
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v3-android-auth-${{ matrix.width }}-${{ matrix.journey }}${{ matrix.variant != '' && format('-{0}', matrix.variant) || '' }}
+          path: |
+            apps/android/app/build/outputs/androidTest-results/connected/**/*.xml
+            qa-artifacts/native-account/
+          if-no-files-found: error
+          retention-days: 7
+  private-media:
+    needs: [matrix]
+    if: needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'back-fallback' && needs.matrix.outputs.mode != 'back-gesture' && needs.matrix.outputs.mode != 'sign-in-font' && needs.matrix.outputs.mode != 'home-pull' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'voice-contact-overlay' && needs.matrix.outputs.mode != 'voice-contact-compact' && needs.matrix.outputs.mode != 'scoped-draft-language' && needs.matrix.outputs.mode != 'preferences-draft-pull' && needs.matrix.outputs.mode != 'native-bank-dirty' && needs.matrix.outputs.mode != 'native-bank-dirty-retest' && needs.matrix.outputs.mode != 'native-directory-search' && needs.matrix.outputs.mode != 'native-directory-search-wide' && needs.matrix.outputs.mode != 'native-staff-search' && needs.matrix.outputs.mode != 'voice-expiry-compact' && needs.matrix.outputs.mode != 'closing-pending' && needs.matrix.outputs.mode != 'dirty-editors' && needs.matrix.outputs.mode != 'individual-grade' && needs.matrix.outputs.mode != 'system-grade-back' && needs.matrix.outputs.mode != 'system-profile-back' && needs.matrix.outputs.mode != 'editor-ime-back' && needs.matrix.outputs.mode != 'held-teacher-read' && needs.matrix.outputs.mode != 'dirty-role-profile' && needs.matrix.outputs.mode != 'dirty-role-profile-compact' && needs.matrix.outputs.mode != 'dirty-payment' && needs.matrix.outputs.mode != 'dirty-payment-green' && needs.matrix.outputs.mode != 'dirty-payment-review' && needs.matrix.outputs.mode != 'finance-task-shell' && needs.matrix.outputs.mode != 'finance-caller-closure' && needs.matrix.outputs.mode != 'inbox-pull' && needs.matrix.outputs.mode != 'inbox-pull-wide' && needs.matrix.outputs.mode != 'inbox-pull-ime' && needs.matrix.outputs.mode != 'inbox-pull-ime-compact' && needs.matrix.outputs.mode != 'profile-pending' && needs.matrix.outputs.mode != 'profile-pending-compact' && needs.matrix.outputs.mode != 'root-reselect' && needs.matrix.outputs.mode != 'root-reselect-wide' && needs.matrix.outputs.mode != 'detail-reselect' && needs.matrix.outputs.mode != 'profile-edge' && needs.matrix.outputs.mode != 'edge-and-detail-compact' && needs.matrix.outputs.mode != 'publication-pending' && needs.matrix.outputs.mode != 'publication-pending-compact' && needs.matrix.outputs.mode != 'home-pull-authenticated' && needs.matrix.outputs.mode != 'profile-pull-dirty' && needs.matrix.outputs.mode != 'profile-pull-dirty-compact' && needs.matrix.outputs.mode != 'home-pull-auth-compact' && needs.matrix.outputs.mode != 'finance-caller-retention'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      QA_FINAL_PARENT_MEDIA_ONLY: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/v3-node
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - run: pwsh -NoProfile -File qa/start-stack.ps1 -NativeAuthHttps
+      - run: node qa/native/run-authenticated.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v3-android-private-media
+          path: qa-artifacts/native-media/acceptance.json
+          if-no-files-found: error
+          retention-days: 7
+  complete:
+    needs: [matrix, ordinary-emulator, authenticated-emulator, private-media]
+    if: always() && needs.matrix.result == 'success' && needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'back-fallback' && needs.matrix.outputs.mode != 'back-gesture' && needs.matrix.outputs.mode != 'sign-in-font' && needs.matrix.outputs.mode != 'home-pull' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'voice-contact-overlay' && needs.matrix.outputs.mode != 'voice-contact-compact' && needs.matrix.outputs.mode != 'scoped-draft-language' && needs.matrix.outputs.mode != 'preferences-draft-pull' && needs.matrix.outputs.mode != 'native-bank-dirty' && needs.matrix.outputs.mode != 'native-bank-dirty-retest' && needs.matrix.outputs.mode != 'native-directory-search' && needs.matrix.outputs.mode != 'native-directory-search-wide' && needs.matrix.outputs.mode != 'native-staff-search' && needs.matrix.outputs.mode != 'voice-expiry-compact' && needs.matrix.outputs.mode != 'closing-pending' && needs.matrix.outputs.mode != 'dirty-editors' && needs.matrix.outputs.mode != 'individual-grade' && needs.matrix.outputs.mode != 'system-grade-back' && needs.matrix.outputs.mode != 'system-profile-back' && needs.matrix.outputs.mode != 'editor-ime-back' && needs.matrix.outputs.mode != 'held-teacher-read' && needs.matrix.outputs.mode != 'dirty-role-profile' && needs.matrix.outputs.mode != 'dirty-role-profile-compact' && needs.matrix.outputs.mode != 'dirty-payment' && needs.matrix.outputs.mode != 'dirty-payment-green' && needs.matrix.outputs.mode != 'dirty-payment-review' && needs.matrix.outputs.mode != 'finance-task-shell' && needs.matrix.outputs.mode != 'finance-caller-closure' && needs.matrix.outputs.mode != 'inbox-pull' && needs.matrix.outputs.mode != 'inbox-pull-wide' && needs.matrix.outputs.mode != 'inbox-pull-ime' && needs.matrix.outputs.mode != 'inbox-pull-ime-compact' && needs.matrix.outputs.mode != 'profile-pending' && needs.matrix.outputs.mode != 'profile-pending-compact' && needs.matrix.outputs.mode != 'root-reselect' && needs.matrix.outputs.mode != 'root-reselect-wide' && needs.matrix.outputs.mode != 'detail-reselect' && needs.matrix.outputs.mode != 'profile-edge' && needs.matrix.outputs.mode != 'edge-and-detail-compact' && needs.matrix.outputs.mode != 'publication-pending' && needs.matrix.outputs.mode != 'publication-pending-compact' && needs.matrix.outputs.mode != 'home-pull-authenticated' && needs.matrix.outputs.mode != 'profile-pull-dirty' && needs.matrix.outputs.mode != 'profile-pull-dirty-compact' && needs.matrix.outputs.mode != 'home-pull-auth-compact' && needs.matrix.outputs.mode != 'finance-caller-retention'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require each Android group to actually succeed
+        env:
+          ORDINARY: ${{ needs.ordinary-emulator.result }}
+          AUTHENTICATED: ${{ needs.authenticated-emulator.result }}
+          MEDIA: ${{ needs.private-media.result }}
+        shell: bash
+        run: test "$ORDINARY" = success && test "$AUTHENTICATED" = success && test "$MEDIA" = success
+
+  back-fallback-checkpoint:
+    needs: [matrix, ordinary-emulator]
+    if: always() && needs.matrix.result == 'success' && needs.matrix.outputs.mode == 'back-fallback'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          ORDINARY: ${{ needs.ordinary-emulator.result }}
+        run: test "$ORDINARY" = success
+
+  family-complete:
+    name: Require 430dp Arabic family capture replay only
+    needs: [matrix, ordinary-emulator]
+    if: always() && needs.matrix.result == 'success' && needs.matrix.outputs.mode == 'family'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          ORDINARY: ${{ needs.ordinary-emulator.result }}
+        run: test "$ORDINARY" = success
+  recording-checkpoint:
+    needs: [matrix, public-native-cache, authenticated-emulator]
+    if: always() && needs.matrix.result == 'success' && (needs.matrix.outputs.mode == 'recording' || needs.matrix.outputs.mode == 'guarded-exits' || needs.matrix.outputs.mode == 'payment-exits' || needs.matrix.outputs.mode == 'advanced-payment' || needs.matrix.outputs.mode == 'wide-voice' || needs.matrix.outputs.mode == 'voice-discard' || needs.matrix.outputs.mode == 'voice-expiry' || needs.matrix.outputs.mode == 'voice-contact-overlay' || needs.matrix.outputs.mode == 'voice-contact-compact' || needs.matrix.outputs.mode == 'scoped-draft-language' || needs.matrix.outputs.mode == 'preferences-draft-pull' || needs.matrix.outputs.mode == 'native-bank-dirty' || needs.matrix.outputs.mode == 'native-bank-dirty-retest' || needs.matrix.outputs.mode == 'native-directory-search' || needs.matrix.outputs.mode == 'native-directory-search-wide' || needs.matrix.outputs.mode == 'native-staff-search' || needs.matrix.outputs.mode == 'voice-expiry-compact' || needs.matrix.outputs.mode == 'closing-pending' || needs.matrix.outputs.mode == 'dirty-editors' || needs.matrix.outputs.mode == 'individual-grade' || needs.matrix.outputs.mode == 'system-grade-back' || needs.matrix.outputs.mode == 'system-profile-back' || needs.matrix.outputs.mode == 'editor-ime-back' || needs.matrix.outputs.mode == 'held-teacher-read' || needs.matrix.outputs.mode == 'dirty-role-profile' || needs.matrix.outputs.mode == 'dirty-role-profile-compact' || needs.matrix.outputs.mode == 'dirty-payment' || needs.matrix.outputs.mode == 'dirty-payment-green' || needs.matrix.outputs.mode == 'dirty-payment-review' || needs.matrix.outputs.mode == 'finance-task-shell' || needs.matrix.outputs.mode == 'finance-caller-closure' || needs.matrix.outputs.mode == 'inbox-pull' || needs.matrix.outputs.mode == 'inbox-pull-wide' || needs.matrix.outputs.mode == 'inbox-pull-ime' || needs.matrix.outputs.mode == 'inbox-pull-ime-compact' || needs.matrix.outputs.mode == 'profile-pending' || needs.matrix.outputs.mode == 'profile-pending-compact' || needs.matrix.outputs.mode == 'root-reselect' || needs.matrix.outputs.mode == 'root-reselect-wide' || needs.matrix.outputs.mode == 'detail-reselect' || needs.matrix.outputs.mode == 'profile-edge' || needs.matrix.outputs.mode == 'edge-and-detail-compact' || needs.matrix.outputs.mode == 'publication-pending' || needs.matrix.outputs.mode == 'publication-pending-compact' || needs.matrix.outputs.mode == 'home-pull-authenticated' || needs.matrix.outputs.mode == 'profile-pull-dirty' || needs.matrix.outputs.mode == 'profile-pull-dirty-compact' || needs.matrix.outputs.mode == 'home-pull-auth-compact' || needs.matrix.outputs.mode == 'finance-caller-retention')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require the selected authenticated Android runtime cases
+        env:
+          APK_BUILD: ${{ needs.public-native-cache.result }}
+          AUTHENTICATED: ${{ needs.authenticated-emulator.result }}
+        shell: bash
+        run: |
+          if [ "$APK_BUILD" != success ]; then
+            echo "APK build did not complete successfully; instrumentation was not qualified: $APK_BUILD"
+            exit 1
+          fi
+          test "$AUTHENTICATED" = success

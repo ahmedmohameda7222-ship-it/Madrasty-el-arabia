@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {readFileSync,writeFileSync} from 'node:fs';
+import {checkCandidateEvidence,verifyJobResults} from './final-evidence.mjs';
+import {closeCurrentScope} from './evidence-scope-closure.mjs';
+import {closeCurrentFinance} from './evidence-finance-closure.mjs';
+import {closeCurrentBackFallback} from './evidence-android-back-fallback.mjs';
+import {closeCurrentPendingExit} from './evidence-pending-closure.mjs';
+
+const read=(path)=>JSON.parse(readFileSync(path,'utf8'));
+const head=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+const candidate=process.env.GITHUB_SHA??head;
+assert.equal(candidate,head,'candidate differs from the checked-out SHA');
+if(!['report','require'].includes(process.argv[2])||process.argv.length!==3)throw new Error('Usage: final-audit.mjs report|require');
+const registry=read('docs/design/native-ui-acceptance-registry-v3.json');
+const catalog=read('docs/design/native-ui-screen-catalog-v3.json');
+const plan=read('docs/superpowers/plans/native-ui-v3-task-registry.json');
+const inventory={
+  cases:registry.cases.map(item=>item.id),
+  bindings:plan.consumer_bindings.map(item=>item.file_id),
+  scenes:catalog.scene_seeds.map(item=>item.id),
+  regions:catalog.consumer_region_seeds.map(item=>item.file_id),
+  visual:Object.keys(catalog.visual_targets),
+  gates:registry.gates.map(item=>item.id),
+  obligations:['business-regression','security-authorization','performance-baseline-candidate','migration-exam-room','migration-notification','migration-admin-workflows','branch-check-cutover-review'],
+};
+assert.deepEqual(Object.values(inventory).map(value=>value.length),[130,276,250,181,16,6,7],'frozen acceptance totals changed');
+let records=read(process.env.QA_FINAL_EVIDENCE_FILE??'qa/ci/final-evidence.json');
+const liveProofs=[];
+function addCurrent(current){
+  records=[...records.filter(record=>record.group!=='cases'||record.id!==current.record.id),current.record];
+  liveProofs.push(current.hasProof);
+}
+const webScope=process.env.QA_FINAL_SCOPE_WEB_FILE,nativeScope=process.env.QA_FINAL_SCOPE_NATIVE_FILE;
+if(webScope||nativeScope){
+  assert.equal(process.argv[2],'require','historical report mode cannot import live closure');
+  assert.ok(webScope&&nativeScope,'both current scope proof artifacts are required');
+  const native=read(nativeScope),runId=Number(process.env.GITHUB_RUN_ID);
+  addCurrent(closeCurrentScope({candidate,runId,web:read(webScope),native}));
+  if(native.fallbackBack)addCurrent(closeCurrentBackFallback({candidate,runId,fallback:native.fallbackBack}));
+}
+const finance=process.env.QA_FINAL_FINANCE_FILE;
+if(finance){
+  assert.equal(process.argv[2],'require','historical report mode cannot import live Finance closure');
+  const compiled=read(finance),runId=Number(process.env.GITHUB_RUN_ID);
+  addCurrent(closeCurrentFinance({candidate,runId,finance:compiled}));
+  assert.ok(webScope&&nativeScope,'the qualification requires all current pending exit evidence reports');
+  addCurrent(closeCurrentPendingExit({
+    candidate,runId,runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),web:read(webScope),native:read(nativeScope),compiled,
+  }));
+}
+const result=checkCandidateEvidence({candidate,inventory,records,
+  hasVerifiedProof:item=>liveProofs.some(hasProof=>hasProof(item))});
+if(process.env.QA_FINAL_REPORT)writeFileSync(process.env.QA_FINAL_REPORT,JSON.stringify(result,null,2));
+console.log(`V3 final evidence: ${result.total-result.gaps.length}/${result.total} resolved (including approved device deferments), ${result.gaps.length} still open; ready=${result.ready}.`);
+if(process.argv[2]==='require'){
+  const needs=JSON.parse(process.env.QA_FINAL_JOB_RESULTS??'{}');
+  verifyJobResults(Object.fromEntries(Object.entries(needs).map(([id,value])=>[id,value?.result])),['core','web','android','audit','migration-rehearsal','domain-regression','performance-completeness','scope-web-evidence','scope-native-evidence','reference-production','dense-roster-paired','finance-caller-evidence']);
+  assert.ok(result.ready,'V3 final acceptance evidence remains open; no merge decision');
+}

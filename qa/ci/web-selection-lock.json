@@ -1,0 +1,613 @@
+{
+  "guided-scope-chromium": [
+    "5a22e6441f2b15e083c8b0965dd00537de8ae5d2c4a3f39ffa16ad20d7f457c1"
+  ],
+  "guided-scope-webkit": [
+    "467dc158df4c2b3dc0e177539de4b56aa242611e7504b2537b18c9037373bb0e"
+  ],
+  "ios-finance-admin-de-320": [
+    "4a95529afac58e3adbce899a3bffc4b0179c215db54501702f23faae01c31e6a",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-admin-de-390": [
+    "4a95529afac58e3adbce899a3bffc4b0179c215db54501702f23faae01c31e6a",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-admin-de-430": [
+    "4a95529afac58e3adbce899a3bffc4b0179c215db54501702f23faae01c31e6a",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-admin-de-1280": [
+    "4a95529afac58e3adbce899a3bffc4b0179c215db54501702f23faae01c31e6a",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-admin-ar-320": [
+    "6fc91799b5e06fd9b9f9b0458e6e0b40c284654044a2a612003dbd1802a9a718",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-admin-ar-390": [
+    "6fc91799b5e06fd9b9f9b0458e6e0b40c284654044a2a612003dbd1802a9a718",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-admin-ar-430": [
+    "6fc91799b5e06fd9b9f9b0458e6e0b40c284654044a2a612003dbd1802a9a718",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-admin-ar-1280": [
+    "6fc91799b5e06fd9b9f9b0458e6e0b40c284654044a2a612003dbd1802a9a718",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-guardian-de-de-320": [
+    "d514e63d5e326c1e813e0c57c6a9ada550297c55de5784b95266d5bbee9c8f8d",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-guardian-de-de-390": [
+    "d514e63d5e326c1e813e0c57c6a9ada550297c55de5784b95266d5bbee9c8f8d",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-guardian-de-de-430": [
+    "d514e63d5e326c1e813e0c57c6a9ada550297c55de5784b95266d5bbee9c8f8d",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-guardian-de-de-1280": [
+    "d514e63d5e326c1e813e0c57c6a9ada550297c55de5784b95266d5bbee9c8f8d",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-guardian-ar-ar-320": [
+    "99af01a40c402051707369fea67a98acecafa01a1ec1afe7497d0508b5cddea7",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-guardian-ar-ar-390": [
+    "99af01a40c402051707369fea67a98acecafa01a1ec1afe7497d0508b5cddea7",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-guardian-ar-ar-430": [
+    "99af01a40c402051707369fea67a98acecafa01a1ec1afe7497d0508b5cddea7",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "ios-finance-guardian-ar-ar-1280": [
+    "99af01a40c402051707369fea67a98acecafa01a1ec1afe7497d0508b5cddea7",
+    "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"
+  ],
+  "compat-firefox": [
+    "888e2fb5c49eca9eb22c9cd16d8e6a13ae41935df98eab8f15432b3ef4af370c"
+  ],
+  "compat-webkit": [
+    "404855e6664853d876878f22a3e835695e397f6e81eb5116687534fbd4d45338"
+  ],
+  "contact-gestures-chromium": [
+    "abcb5e677f5c284ec885fa16d6feeeaffa0b16adfcb354f0b691d6a98c018eb4"
+  ],
+  "contact-session-chromium": [
+    "ffa330cecf13157306abab4b3bb91480e9e89e2ad821fa382c19c0eeb7b53195"
+  ],
+  "contact-refresh-chromium": [
+    "69a7ba3c7bf2883672ae8790ab6738cdb68375f0a00632ebd544d5b14ded6871"
+  ],
+  "contact-gestures-webkit": [
+    "8f631b42d20467cee68c362f5c51a5626860b2bf4335cd04f7dcdbbd44e7a2d7"
+  ],
+  "contact-session-webkit-current": [
+    "e180e8b8daf367da1270abc0b2709b67ea8ca330a08c4864247f6d4c2759c48c"
+  ],
+  "contact-session-webkit": [
+    "620c4ac9f728e009c0746bcfa9473ebcafc8fbcf5b78b6de8a01d12c2e1532ca"
+  ],
+  "contact-refresh-webkit-stable": [
+    "f7aeda7e687e1bb71fee641952cbe3c5db91e6b5b022941eab73a855fce79e7d"
+  ],
+  "contact-refresh-webkit": [
+    "dc4bdabf736702c8ff8fd19fa4883a82ee91213e1f1d167b40a3e20b201be0cd"
+  ],
+  "core-chromium": [
+    "756faa748ae69e73b54da13806e9e89dde1f8866e70a9f85636cdafb9ef844a0",
+    "7e4c1febd037905c7507c2bbe1e47ce6e1dabcea75fed541e09029874b4c0580",
+    "b0923eb897783ad3ee560fdb1291cab60d8adcbe88c01760106b8697ec41717a",
+    "2cc95c3afe85649545196b22ea6549b7d302a2850909a8f707ee052038207e1c",
+    "58528f890a981f8f8d66a6e4f23f1564c7148e7415ac042ae16101a0d4609a7d",
+    "e9011e391ef671b3ef7509f6c447744c2ee2059f0ea48dd482004f4f508ea217",
+    "0d799c072105d8f347259e95b405adbc941a40d360ca3767c59d305a3330437b",
+    "94dd9a7252b04bfb34f30c3e9790902622f0195277e6ca8b9c44802ec6b62055"
+  ],
+  "core-webkit": [
+    "d38df9ee1d05c54fbc45381442e6564c299f04c6ea26a5651dd0e1e3b8a7ad11",
+    "0baaf0095d5da32d6b0243ca86d2c1072ffbcf468a9ce50ea9b9eb3d122da1cc",
+    "97d8a26355d0d2fc3a59aefbab54aee81c24ea6484229edceba49f50815cc7dc",
+    "6974eb357455fa4411be3817ad5f60bbb5dc4b89f91b3693d5460a0d41c22b12",
+    "46cd6dd8a862aa92d0dfd9c2ad30105a46bc00667f764304580fb155f9056702"
+  ],
+  "sign-in-motion-pilot-chromium": [
+    "2cc95c3afe85649545196b22ea6549b7d302a2850909a8f707ee052038207e1c"
+  ],
+  "sign-in-motion-pilot-webkit": [
+    "6974eb357455fa4411be3817ad5f60bbb5dc4b89f91b3693d5460a0d41c22b12"
+  ],
+  "legacy-communication-pilot-inbox": ["98ff51b4369a09e62c158f3d97400f60dc48df60e28c6281d771931d9201d1c4"],
+  "legacy-communication-pilot-chat": ["a60b058f39be99d6c1b2aa90c5b8249e11877965fe4a607f657ee1a0c8508d35"],
+  "legacy-communication-webkit": [
+    "98ff51b4369a09e62c158f3d97400f60dc48df60e28c6281d771931d9201d1c4",
+    "a60b058f39be99d6c1b2aa90c5b8249e11877965fe4a607f657ee1a0c8508d35"
+  ],
+  "guardian-reference": [
+    "67cebf1d203f2337ac3780e957e4c53d5c2b5290ba1253af133c48f4ca5a9c82"
+  ],
+  "attendance-dirty-chromium": [
+    "0042410f14348dbe2ebebc6b671e54228565bf706e5c5666ed34c19923289a72"
+  ],
+  "attendance-dirty-webkit": [
+    "fd72b552be6a5179baa453fca450100b747a403f162496f3836c126310dff095"
+  ],
+  "teacher-attendance": [
+    "b00a83cca1f036e4311e18d14d5197c996930f9a4663e2cd157887931e4c06eb"
+  ],
+  "teacher-scope-webkit": [
+    "7457274638863c51a5c77facc2e9bfbf28f17c7cfb6950ebb8109e96f5b9f56b"
+  ],
+  "teacher-scope-chromium": [
+    "dcddbfcf509810f45cccb79e4030f1fa9f4bac9524b1ae2462a2dab88f1db10f"
+  ],
+  "advanced-payment-chromium": [
+    "d2ea60cb3402d2b426901ec22c7caf03d6f039493812e609bc02b5904490a38c"
+  ],
+  "advanced-payment-webkit": [
+    "4bc3ae6f3133bda285e218398a2f71b669218f21c7e5f7732c8269d41b25378b"
+  ],
+  "payment-back-webkit": [
+    "19c13470cdc7e81ff735b1c810b2a8145517803f7153f5febb543c0174e76801"
+  ],
+  "grade-dirty-chromium": [
+    "3d5dbe2a701c975ff614fe74cb39fc1c4bbfd7451e2ae164cbfec9b57ada8298"
+  ],
+  "grade-dirty-webkit": [
+    "0e9e6ca0a38018783ba51040cadb2aea748b9a69f7c63656af11c44814a29894"
+  ],
+  "teacher-assessment": [
+    "ebc2181f7f65d9ea75afc51eaef507d67c2196ac97beb635c3bde37662cbd082"
+  ],
+  "finance-admin-de": [
+    "ae1e3fe7654b4e79502dad6cf96b1a7810782dd168a200e51d71f236867f861b"
+  ],
+  "finance-admin-ar": [
+    "ae1e3fe7654b4e79502dad6cf96b1a7810782dd168a200e51d71f236867f861b"
+  ],
+  "finance-guardian-de": [
+    "ae1e3fe7654b4e79502dad6cf96b1a7810782dd168a200e51d71f236867f861b"
+  ],
+  "finance-guardian-ar": [
+    "ae1e3fe7654b4e79502dad6cf96b1a7810782dd168a200e51d71f236867f861b"
+  ],
+  "guardian-preferences-chromium": [
+    "ac582b17f19a76d8378bbf83530e8658948c714a6f7f26be8d7c26e4387c02b4"
+  ],
+  "guardian-navigation": [
+    "fff1385f901086cd51595858385d1a56afd48a9ad67a50a07d1781e0e7b7f4ac"
+  ],
+  "guardian-scope-chromium": [
+    "75d6eb9b66fcd506ab9e031afafe7b1ff287f98846e8e9fe4af36fd5f26a1b4d"
+  ],
+  "guardian-scope-webkit": [
+    "e8adf338e909d503c574851ac179833ad505062846d4e8a9f4877ff7f24303a6"
+  ],
+  "account-recovery": [
+    "5f09a8451a5257c6a376bd379aec2f57372dfe6e7ef44e88afe2c614ffb25e48"
+  ],
+  "inbox-gestures": [
+    "28fb5ccbc107abfeea7f16efb2cae2c6b75d74b76cab78d4f7198a0d2c0d56ba"
+  ],
+  "inventory-teacher": [
+    "7013bde27efed7a6ee68163f78183b6c2e69673aee6002aabbf9647cc0eed058"
+  ],
+  "inventory-guardian": [
+    "0d6b3feeacc7171b2daf011fec523fa28627ccdee62ec5e659be33f1c4fd0cba"
+  ],
+  "inventory-admin": [
+    "9f6fb0ad7cf8ffe5fd896eb90b869fff4cdfff26aa96d98fc1f1d22f76f86bb3"
+  ],
+  "sign-in-errors-chromium": [
+    "4fd7cb1a3ab757e6f3d00f6410a28cf8775c58dfc2d6eeb1343441a6d9c4dd03"
+  ],
+  "session-expiry-chromium": [
+    "5d9034e8d1a4f6f3c327d978ed3290fcefaf4cd29fcf9ba8443f9ea80fd2ad1e"
+  ],
+  "sign-in-errors-webkit": [
+    "5f4073bd529c11717f90fadcc4e632c350bb5ebcc954a493ea613e7247388671"
+  ],
+  "session-expiry-webkit": [
+    "e3d32a2e2d073a0381f3c84ec5746f0364f74a9f6e2d44c78e6c41139376412c"
+  ],
+  "attendance-pending-chromium": [
+    "109102a8d596cf41d0be699ae0cd37ec5c5c7e792d8fbe70a96c58f7a54729de"
+  ],
+  "attendance-pending-webkit": [
+    "3b16ec918f2962c48ff49b54c9a8678700ae01de592009b368c0705b86065d69"
+  ],
+  "role-pages-chromium": [
+    "fe451204770877588dc7b4c23f9c8c6e11975f7c30b2d7f8f7595c386b743956"
+  ],
+  "role-pages-webkit": [
+    "04681bd3f43927babd477ff00bf36088b2072f3a7523d1370e7e33bf8253c548"
+  ],
+  "held-scope-revoke-chromium": [
+    "d3c8e950275ce2656ee38dd263259a78a2167c8118569c6b92d9990e58cc0946"
+  ],
+  "held-scope-revoke-desktop": [
+    "d3c8e950275ce2656ee38dd263259a78a2167c8118569c6b92d9990e58cc0946"
+  ],
+  "held-scope-revoke-webkit": [
+    "f9a4a329625acaf7b6086805ba6c44c71742f11ce10d65ec0452a7e0c95c2252"
+  ],
+  "role-isolation-chromium-android": [
+    "8c76d0817ec04ceefd2be81e33b77a8c2f1021d6e8aaffd19e5043a3137ba580"
+  ],
+  "role-isolation-chromium-web": [
+    "8c76d0817ec04ceefd2be81e33b77a8c2f1021d6e8aaffd19e5043a3137ba580"
+  ],
+  "role-isolation-webkit-ios": [
+    "6196b01671cbc669cad4ea0669f9b0c77851f30ff309a6b86e4499a8463eadbb"
+  ],
+  "editor-dirty-android": [
+    "3d5dbe2a701c975ff614fe74cb39fc1c4bbfd7451e2ae164cbfec9b57ada8298",
+    "0042410f14348dbe2ebebc6b671e54228565bf706e5c5666ed34c19923289a72"
+  ],
+  "editor-dirty-web": [
+    "3d5dbe2a701c975ff614fe74cb39fc1c4bbfd7451e2ae164cbfec9b57ada8298",
+    "0042410f14348dbe2ebebc6b671e54228565bf706e5c5666ed34c19923289a72"
+  ],
+  "payment-profile-ios": [
+    "19c13470cdc7e81ff735b1c810b2a8145517803f7153f5febb543c0174e76801"
+  ],
+  "payment-profile-android": [
+    "0d799c072105d8f347259e95b405adbc941a40d360ca3767c59d305a3330437b"
+  ],
+  "payment-profile-web": [
+    "0d799c072105d8f347259e95b405adbc941a40d360ca3767c59d305a3330437b"
+  ],
+  "attendance-editor-replay-android": [
+    "0042410f14348dbe2ebebc6b671e54228565bf706e5c5666ed34c19923289a72"
+  ],
+  "attendance-editor-replay-web": [
+    "0042410f14348dbe2ebebc6b671e54228565bf706e5c5666ed34c19923289a72"
+  ],
+  "payment-profile-adv-ios": [
+    "4bc3ae6f3133bda285e218398a2f71b669218f21c7e5f7732c8269d41b25378b"
+  ],
+  "payment-profile-adv-android": [
+    "d2ea60cb3402d2b426901ec22c7caf03d6f039493812e609bc02b5904490a38c"
+  ],
+  "payment-profile-adv-web": [
+    "d2ea60cb3402d2b426901ec22c7caf03d6f039493812e609bc02b5904490a38c"
+  ],
+  "profile-dirty-exit-android": [
+    "0eeca9532231e081fbc931ae0fdd710cd0cce72655170c00a84ad896b4ef0bf8"
+  ],
+  "profile-dirty-exit-ios": [
+    "2ae91a6159c90c6a4bb3f838f4b4917c669d3c5233ed1e97f0dbebf2e0195cbe"
+  ],
+  "profile-dirty-exit-web": [
+    "0eeca9532231e081fbc931ae0fdd710cd0cce72655170c00a84ad896b4ef0bf8"
+  ],
+  "payment-dirty-desktop": [
+    "923ace81fce471532168e6dc6cddfa0b6509e91a53fd727355c7ab2e981432fd"
+  ],
+  "payment-dirty-ios": [
+    "3d30c06a6e1ece02345fd9ff82d72e34c9ea0c842cbc4667e67cedc2bf0c29e5"
+  ],
+  "payment-dirty-android": [
+    "923ace81fce471532168e6dc6cddfa0b6509e91a53fd727355c7ab2e981432fd"
+  ],
+  "payment-task-shell-ios": [
+    "3d30c06a6e1ece02345fd9ff82d72e34c9ea0c842cbc4667e67cedc2bf0c29e5"
+  ],
+  "payment-task-shell-android": [
+    "923ace81fce471532168e6dc6cddfa0b6509e91a53fd727355c7ab2e981432fd"
+  ],
+  "payment-task-shell-web": [
+    "923ace81fce471532168e6dc6cddfa0b6509e91a53fd727355c7ab2e981432fd"
+  ],
+  "calendar-busy-desktop": [
+    "d23dcd25db2e79b4f3fc32a71f415a363f96e72c7e17f91298964472142ebb5b"
+  ],
+  "profile-busy-desktop": [
+    "9e365baa06ce6ce36833dd1c7ac958214c8ae7fa9ea6aa3515af40252a90f1ed"
+  ],
+  "grade-busy-desktop": [
+    "3d5dbe2a701c975ff614fe74cb39fc1c4bbfd7451e2ae164cbfec9b57ada8298"
+  ],
+  "calendar-busy-ios": [
+    "7e94879fca501389f546fe3cff9036ff9b068ec80782c3187f74def5284eb695"
+  ],
+  "profile-busy-ios": [
+    "07d3e766a9178c1e49b9d6b88d788f66e84864e40c154b1588c3c1a3330286f7"
+  ],
+  "calendar-busy-android": [
+    "d23dcd25db2e79b4f3fc32a71f415a363f96e72c7e17f91298964472142ebb5b"
+  ],
+  "profile-busy-android": [
+    "9e365baa06ce6ce36833dd1c7ac958214c8ae7fa9ea6aa3515af40252a90f1ed"
+  ],
+  "grade-busy-ios": [
+    "0e9e6ca0a38018783ba51040cadb2aea748b9a69f7c63656af11c44814a29894"
+  ],
+  "grade-busy-android": [
+    "3d5dbe2a701c975ff614fe74cb39fc1c4bbfd7451e2ae164cbfec9b57ada8298"
+  ],
+  "grade-individual-busy-desktop": [
+    "3d5dbe2a701c975ff614fe74cb39fc1c4bbfd7451e2ae164cbfec9b57ada8298"
+  ],
+  "attendance-browser-history-ios": [
+    "fd72b552be6a5179baa453fca450100b747a403f162496f3836c126310dff095"
+  ],
+  "attendance-browser-history-android": [
+    "0042410f14348dbe2ebebc6b671e54228565bf706e5c5666ed34c19923289a72"
+  ],
+  "attendance-browser-history-web": [
+    "0042410f14348dbe2ebebc6b671e54228565bf706e5c5666ed34c19923289a72"
+  ],
+  "grade-individual-busy-ios": [
+    "0e9e6ca0a38018783ba51040cadb2aea748b9a69f7c63656af11c44814a29894"
+  ],
+  "grade-individual-busy-android": [
+    "3d5dbe2a701c975ff614fe74cb39fc1c4bbfd7451e2ae164cbfec9b57ada8298"
+  ],
+  "attendance-pending-role-android": [
+    "109102a8d596cf41d0be699ae0cd37ec5c5c7e792d8fbe70a96c58f7a54729de"
+  ],
+  "attendance-pending-role-web": [
+    "109102a8d596cf41d0be699ae0cd37ec5c5c7e792d8fbe70a96c58f7a54729de"
+  ],
+  "calendar-day-busy-desktop": [
+    "53ed15602764d05c63a51356375b66d675ad6380a6f570945cbee93d09e742c6"
+  ],
+  "calendar-day-busy-ios": [
+    "f9a2a8012c656c5f4476c0c2b2961ff5afebfb03b90d1a930e7f2da4334c1f36"
+  ],
+  "calendar-day-busy-android": [
+    "53ed15602764d05c63a51356375b66d675ad6380a6f570945cbee93d09e742c6"
+  ],
+  "grade-dirty-history-ios": [
+    "0e9e6ca0a38018783ba51040cadb2aea748b9a69f7c63656af11c44814a29894"
+  ],
+  "grade-dirty-history-android": [
+    "3d5dbe2a701c975ff614fe74cb39fc1c4bbfd7451e2ae164cbfec9b57ada8298"
+  ],
+  "grade-dirty-history-web": [
+    "3d5dbe2a701c975ff614fe74cb39fc1c4bbfd7451e2ae164cbfec9b57ada8298"
+  ],
+  "public-sign-in-zoom-chromium": [
+    "c4b764c6736046a9c492ea6b621c5c5f9e470ed06480bd35192be2563f273f97"
+  ],
+  "public-sign-in-zoom-webkit": [
+    "d652f91e328cdcaab121676baa7c0acbad8abcdbc28c01f370daca7dc4922087"
+  ],
+  "pull-boundary-ios": [
+    "dce52388047dc0a25dbd65591ce6e1a25b101b6badfec68a7bc097fbbfdb0eba"
+  ],
+  "pull-boundary-android": [
+    "5935d57438320c0b66fc2ee188bb6e775bc6d3fed20a9d0d803ab9dc8e52b453"
+  ],
+  "profile-dual-role-ios": [
+    "4357a7107c1cb521b7897f302b1741d070e8519f5e60373d21cd1fe1aff1609c"
+  ],
+  "profile-dual-role-android": [
+    "7a908259c4e45844bc94d40c06b49cf6d0a6d7610e675840720d8ec7db50a6d5"
+  ],
+  "profile-dual-role-web": [
+    "7a908259c4e45844bc94d40c06b49cf6d0a6d7610e675840720d8ec7db50a6d5"
+  ],
+  "clean-root-reselect-ios": [
+    "9beec483afd8a555d9b8ed136b100b70d2e8fbbd24c602a8ec0cfd5f3a2fe47d"
+  ],
+  "clean-root-reselect-android": [
+    "cd23767682acdffb7689e56e1d9025d5df69619f0dcac636f934d2e5d7ee7fd5"
+  ],
+  "clean-root-reselect-web": [
+    "cd23767682acdffb7689e56e1d9025d5df69619f0dcac636f934d2e5d7ee7fd5"
+  ],
+  "clean-detail-reselect-ios": [
+    "b4f4bb3d2535788d10a6c2cbc3e36428b6e4f58e56b60210cd69b0a7bb019606"
+  ],
+  "clean-detail-reselect-android": [
+    "0132eb0e15a95bb8302619ad17f6646594a950e501c2fce990a74026f7b47526"
+  ],
+  "clean-detail-reselect-web": [
+    "0132eb0e15a95bb8302619ad17f6646594a950e501c2fce990a74026f7b47526"
+  ],
+  "calendar-dirty-modal-ios": [
+    "a8d23b9b0ee0b463efe47d4c2f78aa1191b0afffe05dfc6322bb9c570b37fe45"
+  ],
+  "calendar-dirty-modal-android": [
+    "f58ee3d5965867af69f60884ac016d3774f684b607ed0fcc5acbb3e5d1a43574"
+  ],
+  "calendar-dirty-modal-web": [
+    "f58ee3d5965867af69f60884ac016d3774f684b607ed0fcc5acbb3e5d1a43574"
+  ],
+  "excuse-dirty-return-ios": [
+    "f2109027d63f2120e11dbebb73762539a5b99b9e6ceae9902383634cbfd46a38"
+  ],
+  "excuse-dirty-return-android": [
+    "7e563d8b9a7953fc9347e9d816a3610209d449752bce29f1a7a9ccef8866c510"
+  ],
+  "excuse-dirty-return-web": [
+    "7e563d8b9a7953fc9347e9d816a3610209d449752bce29f1a7a9ccef8866c510"
+  ],
+  "publishing-dirty-ios": [
+    "bea3f6aea924f7617f9bf417b78b360bc97d8259756579d729732320c3b41d6c"
+  ],
+  "publishing-dirty-android": [
+    "8a9a1773f6246d6b9aadf009a4c0a257aeabfc6684b3626d4bb10c676a49e1b1"
+  ],
+  "publishing-dirty-web": [
+    "8a9a1773f6246d6b9aadf009a4c0a257aeabfc6684b3626d4bb10c676a49e1b1"
+  ],
+  "home-pull-exclusions-ios": [
+    "df259576661a3cf5a94d86617534b0e151573915b9d2ed3bdf34afcf16e8559a"
+  ],
+  "home-pull-exclusions-android": [
+    "ea7d148a1d9cc49c8afa8c862fb50b488365623a3de3d7a5bf16ca2bcfcb42dc"
+  ],
+  "home-pull-exclusions-web": [
+    "ea7d148a1d9cc49c8afa8c862fb50b488365623a3de3d7a5bf16ca2bcfcb42dc"
+  ],
+  "task-pull-exclusion-ios": [
+    "709aa5e448b0003adab9aff5a3e5902e59b37fee397d234cbb6a4dae3d2525f6"
+  ],
+  "task-pull-exclusion-android": [
+    "3b73001ee7f6afa88d2f13fb9a73188eaaab924d4cdc11d6cddc77b2942f5fc5"
+  ],
+  "task-pending-pull-android": [
+    "3e72147061053461dd31facefe5c69c20d21ad9cba8949c7f049488490c42800"
+  ],
+  "task-pending-pull-ios": [
+    "be96eff66050d66a0d097342888a5cc7b3383ee6133b6a7aa85040cc557d3fe2"
+  ],
+  "populated-inbox-pull-ios": [
+    "45e77ef7313c02f8aecec2b479230ae63875d700181f1a20892e9d99acb6e6a6"
+  ],
+  "populated-inbox-pull-android": [
+    "ce47572ec8a254854b01db53be64e4966b4ba2a7dad49c89da9a073ffc62d9eb"
+  ],
+  "more-authorized-pull-android": [
+    "3fd6ab3088d4c56f7a4464e5744ff5b83470ac744c8de07dad37282c30ac7ba1"
+  ],
+  "more-authorized-pull-ios": [
+    "985af7a6c637cc1fa29cd80fe856fb00d69465a23007c7aa3cf8769c8097b47c"
+  ],
+  "preferences-draft-language-android": [
+    "ff34d226e3c964a307035f86fd8072f908f28f48b270c734dccd16c9ff91e8fe"
+  ],
+  "preferences-dirty-pull-android": [
+    "2059623861d0d2dc5f50b7e40ea62a7f4bdd929fb100577ab231ff9439ec7008"
+  ],
+  "preferences-draft-language-ios": [
+    "476506cea6302f3517ba37d57e63c2aedbc69c2c6648e94778453b67595d2b7e"
+  ],
+  "preferences-dirty-pull-ios": [
+    "58961077e8136dfffde76d04af8bb85d014a53322cea088763181eba2df7f74f"
+  ],
+  "preferences-draft-language-web": [
+    "ff34d226e3c964a307035f86fd8072f908f28f48b270c734dccd16c9ff91e8fe"
+  ],
+  "admissions-draft-language-android": [
+    "51a91735127d160a7f60b6b768cd0935dded8a968b823e622059d462ccaeddc4"
+  ],
+  "admissions-draft-language-ios": [
+    "505577f55929519819b68c9ed7d4879b429c5dedfffc72f0396e21b41bd0ed33"
+  ],
+  "admissions-draft-language-web": [
+    "51a91735127d160a7f60b6b768cd0935dded8a968b823e622059d462ccaeddc4"
+  ],
+  "class-dirty-exit-android": [
+    "e9f01197556d9605f8b5ecc1b13a12da73dd60695823192a9b548cf7d42a89a3"
+  ],
+  "bank-dirty-exit-android": [
+    "35330b0a1c33d587b952aef07d0861a0fb74234e887fadaf01b4a6ca86364cd6"
+  ],
+  "class-dirty-exit-ios": [
+    "6a208cc071d5aab271fc9876ff39f95623594e984e94fbdbf1a8105fcfc480fe"
+  ],
+  "bank-dirty-exit-ios": [
+    "de9e65ed239f39a95a150c8c9b8ec884f59d06801455131ac48993a3eacf4820"
+  ],
+  "class-dirty-exit-web": [
+    "e9f01197556d9605f8b5ecc1b13a12da73dd60695823192a9b548cf7d42a89a3"
+  ],
+  "bank-dirty-exit-web": [
+    "35330b0a1c33d587b952aef07d0861a0fb74234e887fadaf01b4a6ca86364cd6"
+  ],
+  "fee-settings-dirty-exit-android": [
+    "89396a2e9c376fad2f48c2185d9114cdee8c1812f023f529e894fa2bd92e5619"
+  ],
+  "fee-settings-dirty-exit-ios": [
+    "33ce38013ec549941b29bd73230bbc90f2077ba41df3b1350ad6ccab358bb534"
+  ],
+  "fee-settings-dirty-exit-web": [
+    "89396a2e9c376fad2f48c2185d9114cdee8c1812f023f529e894fa2bd92e5619"
+  ],
+  "payer-dirty-exit-android": [
+    "f91659f3a858fe24c2f714ca05b9623c7d40a3e89cf3fa63997d8ee8fcdcdc9d"
+  ],
+  "payer-dirty-exit-ios": [
+    "f09ac92665d3e6986b7fadcb8f66900b6afd4d33f1ae369d2e3f422dd70418c8"
+  ],
+  "payer-dirty-exit-web": [
+    "f91659f3a858fe24c2f714ca05b9623c7d40a3e89cf3fa63997d8ee8fcdcdc9d"
+  ],
+  "invoice-correction-dirty-exit-android": [
+    "a6de48ef9f1d9df617140c6062cf4eae2136064c4d32f914cf1e18719c225013"
+  ],
+  "invoice-correction-dirty-exit-ios": [
+    "ed6ae10617b20d64586f544f9c21e49e690e457bec1332340c4b224f4a47d555"
+  ],
+  "invoice-correction-dirty-exit-web": [
+    "a6de48ef9f1d9df617140c6062cf4eae2136064c4d32f914cf1e18719c225013"
+  ],
+  "roster-transfer-dirty-exit-android": [
+    "f4e8f286395714cb91eb4e9708df399c5112632a6e2d8e6ad2231ecae0890374"
+  ],
+  "roster-transfer-dirty-exit-ios": [
+    "c740ad26f59665d25d46289f40743c83199197459350dfa5d3c5bbc20ed97fd9"
+  ],
+  "roster-transfer-dirty-exit-web": [
+    "f4e8f286395714cb91eb4e9708df399c5112632a6e2d8e6ad2231ecae0890374"
+  ],
+  "class-rollover-dirty-exit-android": [
+    "4b63f4190f1a5e0736a78ae3c3d259c0921d6ecfb9ba7954eb0ca39f78eb45a8"
+  ],
+  "class-rollover-dirty-exit-ios": [
+    "f75f4af6d76c44f91231096395181c3fdce91be8092956733a3be08dd962feab"
+  ],
+  "class-rollover-dirty-exit-web": [
+    "4b63f4190f1a5e0736a78ae3c3d259c0921d6ecfb9ba7954eb0ca39f78eb45a8"
+  ],
+  "class-teacher-dirty-exit-android": [
+    "e2c0c5a43e7c99603093fcf1b5b50e6481ecdfbfd3d24392c3ecf16ee51be658"
+  ],
+  "class-teacher-dirty-exit-ios": [
+    "dbf02959d24773171af5e743e1e34177f6967bd493a2bedfe8ec085737f130f4"
+  ],
+  "class-teacher-dirty-exit-web": [
+    "e2c0c5a43e7c99603093fcf1b5b50e6481ecdfbfd3d24392c3ecf16ee51be658"
+  ],
+  "inbox-search-clear-android": [
+    "e18b2becc731aa5f661e66a296e51f6dac8a7b2353796c4b11834afdae882853"
+  ],
+  "inbox-search-clear-ios": [
+    "a830c1debb21266f797faea2382fd9eb2e6e3c03a8a1f943e24f51b6640b21e0"
+  ],
+  "inbox-search-clear-web": [
+    "e18b2becc731aa5f661e66a296e51f6dac8a7b2353796c4b11834afdae882853"
+  ],
+  "directory-search-clear-android": [
+    "fe1542da399554689e6e2f6bc2c9a2b9bb40b2791cfcc36191d11e04e9c95832"
+  ],
+  "calendar-localized-close-android": [
+    "aa03695c508c79502a0ea339f01538e304633084b4c7674244eaa58e60a860f8"
+  ],
+  "directory-search-clear-ios": [
+    "c0fe53881b1c74c41fcfd97fbc444e46e4879b1af63f7298d0b32673629da7b8"
+  ],
+  "calendar-localized-close-ios": [
+    "3e6a6f84ef40d2b628f8fafc73fc0e9cb1e86433762e156263042fb0e650b713"
+  ],
+  "directory-search-clear-web": [
+    "fe1542da399554689e6e2f6bc2c9a2b9bb40b2791cfcc36191d11e04e9c95832"
+  ],
+  "calendar-localized-close-web": [
+    "aa03695c508c79502a0ea339f01538e304633084b4c7674244eaa58e60a860f8"
+  ],
+  "inbox-axis-lock-android": [
+    "d4398f46e16f4eea8e03eef9677e06305a281cf335b99eadd2d7c32000700848"
+  ],
+  "notice-deeplink-return-android": [
+    "5a91cacb41b5a8a059ef76d2860910524c0f26b36a4e2c95df53856346fd9db8"
+  ],
+  "notice-deeplink-return-ios": [
+    "76cdf66414a7a368a9a51152f5b2d268dcd418343737a2138488330e644ea3d2"
+  ],
+  "notice-deeplink-return-web": [
+    "5a91cacb41b5a8a059ef76d2860910524c0f26b36a4e2c95df53856346fd9db8"
+  ],
+  "home-authorized-android-pull": [
+    "1006ce270062876e61d72dc38e58a4e2e814ee51aa760d90ce3f76e35be7cf81"
+  ]
+}

@@ -1,5 +1,7 @@
 "use client";
 
+import { NativeButton, NativeScopeSelect } from "../../ui/NativeControls";
+import { ActiveTask } from "../../ui/ScreenMode";
 import Link from "next/link";
 import {useSearchParams} from "next/navigation";
 import { useEffect, useId, useState } from "react";
@@ -238,7 +240,7 @@ function HistoryRows({locale,child,params,refresh,open,selectedStatus,changeStat
         {page.cursor&&<button className="plain-button" onClick={()=>void more()} disabled={loading}>{text.more}</button>}
         {failure&&<p role="alert">{failure}</p>}
       </section>
-    </>}: {kind:"initialLoading"}}/>;
+    </>}: {kind:"initialLoading",shape:"records"}}/>;
 }
 
 function AttendanceSummary({locale,summary,selected,change}:{locale:Locale;summary:NonNullable<HistoryPage["summary"]>;selected:string;change:(status:string)=>void}){
@@ -295,7 +297,7 @@ export function RecordHistory({locale,id,revision=0}:{locale:Locale;id:string;re
     finally{setPending(false);setReview(undefined);setRefresh((count)=>count+1);}
   }
 
-  return <TimetableRead locale={locale} result={record}>{(value)=><section className="auth-card auth-form">
+  return <TimetableRead locale={locale} result={record} shape="detail">{(value)=><section className="auth-card auth-form">
     <h2><bdi>{value.row.displayName}</bdi></h2>
     <p>{text.date} · <bdi dir="ltr">{value.schoolDate}</bdi></p>
     {value.calendarCancelled&&<p>{text.cancelled}</p>}
@@ -316,13 +318,14 @@ export function RecordHistory({locale,id,revision=0}:{locale:Locale;id:string;re
       event.preventDefault();
       if(reason.trim())setReview({rowRevision:value.row.revision,approvalRevision:value.approvalRevision,reason:reason.trim(),status});
     }}>
-      {mode==="correct"&&<label>{text.after}<select required value={status??""} disabled={pending} onChange={(event)=>{
+      <ActiveTask/>
+      {mode==="correct"&&<label>{text.after}<NativeScopeSelect required value={status??""} disabled={pending} onChange={(event)=>{
         setStatus(attendanceStatus.safeParse(event.target.value).data);setReview(undefined);
       }}>
         <option value="">{dictionary(locale).choose}</option>
         {attendanceStatus.options.filter((option)=>option!==value.row.status&&(!value.calendarCancelled||option!=="absent_unexcused"))
           .map((option)=><option value={option} key={option}>{text[option]}</option>)}
-      </select></label>}
+      </NativeScopeSelect></label>}
       {mode==="cancel"&&<p>{text.calendarExplain}</p>}
       <label>{text.reason}<textarea required maxLength={500} value={reason} disabled={pending}
         onChange={(event)=>{setReason(event.target.value);setReview(undefined);}}/></label>
@@ -330,9 +333,9 @@ export function RecordHistory({locale,id,revision=0}:{locale:Locale;id:string;re
       {review&&<div className="notice">
         <p>{text.reviewReason} · <bdi>{review.reason}</bdi></p>
         {review.status&&<p>{text.after} · {text[review.status]}</p>}
-        <button type="button" className="primary-button" disabled={pending} onClick={()=>void commit(value)}>
+        <NativeButton variant="primary" busy={pending} busyLabel={dictionary(locale).pending} onClick={()=>void commit(value)}>
           {mode==="cancel"?text.confirmCancel:text.confirm}
-        </button>
+        </NativeButton>
       </div>}
     </form>}
     {notice&&<p role={notice.error?"alert":"status"}>{notice.text}</p>}

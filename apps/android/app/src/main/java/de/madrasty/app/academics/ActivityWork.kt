@@ -1,5 +1,10 @@
 package de.madrasty.app.academics
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextDirection
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.ui.SchoolSubmit
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
@@ -76,6 +81,7 @@ internal fun ActivityWork(model:IdentityViewModel,language:String,child:String?,
 
 @Composable
 private fun NewActivityForm(model:IdentityViewModel,offering:String,close:()->Unit,saved:(String)->Unit){
+    ActiveTask()
     var title by remember{mutableStateOf("")}
     var date by remember{mutableStateOf("")}
     var max by remember{mutableStateOf("")}
@@ -84,7 +90,7 @@ private fun NewActivityForm(model:IdentityViewModel,offering:String,close:()->Un
     Field(R.string.academic_activity_name,title){title=it.take(200)}
     Field(R.string.academic_actual_date,date){date=it.take(10)}
     ScoreField(R.string.academic_maximum,max){max=it}
-    Submit(title.isNotBlank()&&timetableDate(date)&&maximum!=null&&maximum>BigDecimal.ZERO&&maximum<=maximumActivityScore){
+    SchoolSubmit(title.isNotBlank()&&timetableDate(date)&&maximum!=null&&maximum>BigDecimal.ZERO&&maximum<=maximumActivityScore){
         val body=JSONObject().put("offeringId",offering).put("title",title.trim()).put("date",date).put("maxScore",maximum!!.toDouble())
         val value=model.schoolCommand(attempts,"/academics/activities","POST",body)
         saved(value.getString("id"))
@@ -124,6 +130,7 @@ private fun ActivityMarkEditor(model:IdentityViewModel,activity:JSONObject,row:J
     val path="/academics/activities/${activity.getString("id")}/marks/${row.getString("studentId")}"
     Text(activityScore(language,current,maximum))
     val editor=draft
+    if(editor!=null)ActiveTask()
     if(activity.getBoolean("canEdit")){
         if(editor==null)TextButton(onClick={
             draft=MarkDraft(current?.let{BigDecimal.valueOf(it).stripTrailingZeros().toPlainString()}.orEmpty(),
@@ -137,7 +144,7 @@ private fun ActivityMarkEditor(model:IdentityViewModel,activity:JSONObject,row:J
             val correction=editor.visible&&editor.before!=proposed
             ScoreField(R.string.academic_score,editor.raw){draft=editor.copy(raw=it)}
             if(correction)AcademicLongField(R.string.academic_mark_reason,editor.reason,500){draft=editor.copy(reason=it)}
-            Submit(valid&&(!correction||editor.reason.isNotBlank()),success=null){
+            SchoolSubmit(valid&&(!correction||editor.reason.isNotBlank()),success=null){
                 val body=JSONObject().put("revision",editor.revision).put("score",proposed?:JSONObject.NULL)
                 if(correction)body.put("reasonIfCorrection",editor.reason.trim())
                 model.schoolCommand(attempts,path,"PUT",body)
@@ -178,7 +185,9 @@ internal fun ScoreField(
         contentDescription = isolate(studentNumber)
     }
     OutlinedTextField(content,{changed(it.take(24))},label={Text(stringResource(label))},
-        modifier=modifier.then(context),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
+        modifier=modifier.then(context).heightIn(min=48.dp),
+        textStyle=MaterialTheme.typography.bodyLarge.copy(textDirection=TextDirection.Ltr,fontFeatureSettings="tnum"),
+        keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
 }
 private val maximumActivityScore=BigDecimal("1000000")
 private val decimalScore=Regex("[0-9]+(?:\\.[0-9]{1,4})?")

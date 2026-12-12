@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {productionSlices} from '../performance/production-shards.mjs';
+import {performanceMatrix} from './performance-selection.mjs';
+
+test('full paired CI selection preserves all original strict budgets, with candidate-only invariants',()=>{
+  const {include}=performanceMatrix('full');
+  const original=productionSlices();
+  assert.deepEqual(include.filter(x=>x.revision==='candidate').map(x=>x.slice),original);
+  assert.deepEqual(include.filter(x=>x.revision==='baseline').map(x=>x.slice),original.filter(x=>!x.startsWith('invariants-')));
+  assert.equal(new Set(include.map(x=>x.revision+':'+x.slice)).size,include.length);
+  assert.throws(()=>performanceMatrix('quick-success'),/unknown performance mode/i);
+});
+
+test('shadow runs one comparable baseline and candidate role, not the full gate',()=>{
+  assert.deepEqual(performanceMatrix('shadow').include,[{revision:'baseline',slice:'api-guardian'},{revision:'candidate',slice:'api-guardian'}]);
+});
+
+test('Final requires exact baseline/candidate strict evidence, not green shadow timing alone',async()=>{
+  const {parse}=await import('yaml');
+  const {readFileSync}=await import('node:fs');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-final.yml','utf8'));
+  const job=workflow.jobs['performance-slices'];
+  assert.ok(job);
+  assert.deepEqual(job.needs,['performance-plan']);
+  assert.ok(workflow.jobs['require-final'].needs.includes('performance-completeness'));
+  assert.match(JSON.stringify(workflow.jobs['performance-completeness'].steps),/verify-production-shards\.mjs/);
+  assert.match(JSON.stringify(job.steps),/QA_PERFORMANCE_HARNESS_SHA/);
+  assert.match(JSON.stringify(job.steps),/run-production\.mjs/);
+});

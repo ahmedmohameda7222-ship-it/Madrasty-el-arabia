@@ -1,5 +1,6 @@
 "use client";
 
+import {useAnchoredOverlay} from "../../ui/NativeOverlays";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Locale } from "@madrasty/contracts";
 
@@ -16,22 +17,7 @@ export function GuardianChildMenu({ locale, choices, selected, onSelect }: {
   const menu = useRef<HTMLSpanElement>(null);
   const id = useId();
   const label = locale === "ar" ? "اختر الطفل" : "Kind auswählen";
-  useEffect(() => {
-    if (!open) return;
-    menu.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"], button')?.focus();
-    const outside = (event: PointerEvent) => {
-      if (!wrapper.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") { event.preventDefault(); setOpen(false); trigger.current?.focus(); }
-    };
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [open]);
+  useAnchoredOverlay({open,container:menu,opener:trigger,onDismiss:()=>setOpen(false)});
   if (choices.length === 1 && selected) return <bdi>{selected.displayName}</bdi>;
   return <span className="guardian-child-menu" ref={wrapper} onBlur={event => {
     if (event.relatedTarget && !wrapper.current?.contains(event.relatedTarget)) setOpen(false);

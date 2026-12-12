@@ -1,0 +1,319 @@
+{
+  "mode": "branch-observations-only",
+  "sources": {
+    "legacy-r14": "docs/execution/native-ui-v2-progress.md#r14-observed-coverage-reconciliation-partial-non-final-evidence",
+    "legacy-r15": "docs/execution/native-ui-v2-progress.md#r15-reuse-of-passing-android-qa-no-rerun-for-mapping",
+    "legacy-r20": "docs/execution/native-ui-v2-progress.md#r15r20-observed-product-qa-no-ci-status-treated-as-acceptance-alone",
+    "wide-voice": "docs/execution/v3-vertical-closure.md#next-vertical-group-guarded-busy-and-media-exit-t04-05",
+    "native-dirty": "docs/execution/v3-vertical-closure.md#next-observed-subgroup-to-reconcile-dirty-editor-t04-04",
+    "dense-g5": "docs/execution/v3-vertical-closure.md#verified-held-revocation-and-first-dense-roster-diagnostic",
+    "held-revoke": "docs/execution/v3-vertical-closure.md#verified-held-revocation-and-first-dense-roster-diagnostic",
+    "verified-recent-guards": "docs/execution/v3-vertical-closure.md#verified-recent-guard-and-refresh-instances",
+    "verified-settings-and-admissions": "docs/execution/v3-vertical-closure.md#mapped-settings-and-admissions-instances",
+    "verified-invoice-correction": "docs/execution/v3-vertical-closure.md#mapped-invoice-correction-exit",
+    "verified-roster-transfer": "docs/execution/v3-vertical-closure.md#mapped-roster-transfer-exit",
+    "verified-class-teacher-exit": "docs/execution/v3-vertical-closure.md#mapped-class-teacher-advanced-link"
+  },
+  "groups": {
+    "bindings": {
+      "legacy-r14": [
+        "WU-003",
+        "CS-002",
+        "CS-003",
+        "CS-005",
+        "WR-003",
+        "WR-005",
+        "WR-007",
+        "WR-008",
+        "WR-013",
+        "WR-037",
+        "WR-043",
+        "WR-044",
+        "WF-013",
+        "WF-017",
+        "WF-018",
+        "WF-020",
+        "WF-025",
+        "WF-026",
+        "WF-027",
+        "WF-037",
+        "WF-042",
+        "WF-057",
+        "WF-058",
+        "AK-019",
+        "AK-071",
+        "OF-004",
+        "OF-005"
+      ],
+      "legacy-r15": [
+        "AK-004",
+        "AK-017",
+        "AK-023",
+        "AK-029",
+        "AK-033",
+        "AK-047",
+        "AK-049",
+        "AK-067"
+      ],
+      "legacy-r20": [
+        "WR-038",
+        "WF-038",
+        "WF-047",
+        "WF-040",
+        "WF-048",
+        "AK-037"
+      ],
+      "wide-voice": [
+        "AK-025",
+        "AK-027",
+        "AK-035"
+      ],
+      "native-dirty": [
+        "AK-010"
+      ],
+      "verified-recent-guards": [
+        "WR-015",
+        "WF-014",
+        "WR-026",
+        "WF-061",
+        "WR-040",
+        "WF-023",
+        "WU-009",
+        "AK-077"
+      ],
+      "verified-settings-and-admissions": [
+        "WR-001",
+        "WR-024",
+        "WR-027",
+        "WR-033",
+        "WR-049",
+        "WF-029",
+        "WF-032",
+        "WF-050",
+        "WF-064",
+        "WF-068",
+        "WF-072",
+        "WU-008",
+        "WU-013",
+        "AK-054",
+        "AK-064",
+        "AK-083",
+        "AK-088"
+      ],
+      "verified-class-teacher-exit": [
+        "WR-021",
+        "WF-062"
+      ]
+    },
+    "scenes": {
+      "legacy-r14": [
+        "W-003-email-action",
+        "W-005-sign-in",
+        "W-007-install-help",
+        "W-008-invitation-landing",
+        "W-037-invoice-list",
+        "W-037-invoice-document",
+        "W-043-receipt-list-document",
+        "W-044-record-payment",
+        "W-ROOT-attendance",
+        "W-ROOT-children",
+        "W-ROOT-messages",
+        "W-NEST-chat-thread",
+        "W-NEST-chat-context-menu",
+        "W-NEST-chat-voice-review",
+        "W-NEST-offline-connection",
+        "A-NEST-daily-attendance-editor"
+      ],
+      "legacy-r15": [
+        "A-NEST-sign-in",
+        "A-NEST-calendar-event-editor",
+        "A-014-record-payment",
+        "A-015-receipt-document",
+        "A-019-broadcast-composer",
+        "A-020-notification-list",
+        "A-020-notice-detail",
+        "A-025-attendance-review",
+        "A-026-attendance-history",
+        "A-029-class-monitor",
+        "A-029-class-monitor-detail"
+      ],
+      "legacy-r20": [
+        "W-038-invoice-issue",
+        "W-043-receipt-refund-allocation",
+        "A-010-bank-settings"
+      ],
+      "wide-voice": [
+        "A-008-conversation",
+        "A-008-message-context-menu",
+        "A-008-voice-record-review"
+      ],
+      "native-dirty": [
+        "A-032-grade-roster"
+      ],
+      "verified-recent-guards": [
+        "W-015-family-excuse",
+        "W-026-calendar-modal",
+        "W-040-news-editor",
+        "W-ROOT-home",
+        "A-ROOT-home"
+      ],
+      "verified-settings-and-admissions": [
+        "W-001-preferences",
+        "W-024-bank-settings",
+        "W-027-class-workspace",
+        "W-027-class-edit",
+        "W-033-fee-settings",
+        "W-033-tariff-payer-edit",
+        "W-049-family-import",
+        "A-002-account-preferences",
+        "W-NEST-new-family-wizard"
+      ],
+      "verified-invoice-correction": [
+        "W-037-invoice-correction"
+      ],
+      "verified-roster-transfer": [
+        "W-027-class-roster",
+        "W-027-transfer-rollover"
+      ],
+      "verified-class-teacher-exit": [
+        "W-021-staff-assignment-editor"
+      ]
+    },
+    "regions": {
+      "legacy-r14": [
+        "WU-003",
+        "CS-002",
+        "CS-003",
+        "CS-005",
+        "WF-013",
+        "WF-017",
+        "WF-018",
+        "WF-020",
+        "WF-025",
+        "WF-026",
+        "WF-027",
+        "WF-037",
+        "WF-042",
+        "WF-057",
+        "WF-058",
+        "AK-019",
+        "AK-071",
+        "OF-004",
+        "OF-005"
+      ],
+      "legacy-r15": [
+        "AK-004",
+        "AK-017",
+        "AK-023",
+        "AK-029",
+        "AK-033",
+        "AK-047",
+        "AK-049",
+        "AK-067"
+      ],
+      "legacy-r20": [
+        "WF-038",
+        "WF-047",
+        "WF-040",
+        "WF-048",
+        "AK-037"
+      ],
+      "wide-voice": [
+        "AK-025",
+        "AK-027",
+        "AK-035"
+      ],
+      "native-dirty": [
+        "AK-010"
+      ],
+      "verified-recent-guards": [
+        "WF-014",
+        "WF-061",
+        "WF-023",
+        "WU-009",
+        "AK-077"
+      ],
+      "verified-settings-and-admissions": [
+        "WF-029",
+        "WF-032",
+        "WF-050",
+        "WF-064",
+        "WF-068",
+        "WF-072",
+        "WU-008",
+        "WU-013",
+        "AK-054",
+        "AK-064",
+        "AK-083",
+        "AK-088"
+      ],
+      "verified-class-teacher-exit": [
+        "WF-062"
+      ]
+    },
+    "visual": {
+      "legacy-r14": [
+        "VR01",
+        "VR02",
+        "VR03",
+        "VR04",
+        "VR05",
+        "VR06",
+        "VR07",
+        "VR10",
+        "VR15",
+        "VR16"
+      ]
+    },
+    "gates": {
+      "legacy-r14": [
+        "G1",
+        "G4",
+        "G6"
+      ],
+      "dense-g5": [
+        "G5"
+      ],
+      "held-revoke": [
+        "G2"
+      ]
+    }
+  },
+  "exactGaps": [
+    {
+      "status": "known-missing-verification",
+      "id": "UI-T04-04",
+      "detail": "Branch evidence includes R196/R200 dual-role Profile and clean root reselection, Native compact Profile/Gradebook Back, N14 exact scoped routes, real Web Class/Bank/tariff/payer/invoice-correction/roster-transfer and R278 Native Bank at both 320/390. All 97 inherited IDs classified without conflating routing with runtime. Distinct dirty exits such as teacher assignment, rollover, withdrawal and other owner-specific activity remain."
+    },
+    {
+      "status": "known-missing-verification",
+      "id": "G1",
+      "detail": "The frozen authorized BackHandler fallback is verified on branch: actual API30/API35 Back keys, actual API35 root system edge cancelled/guarded/committed, and authenticated Profile detail and overlay actual edge returned only after allowed commit (R105/R204/R217). App-rendered predictive animation is not adopted or certified; current-candidate evidence and deferred physical checks remain separate."
+    },
+    {
+      "status": "known-missing-verification",
+      "id": "G2",
+      "detail": "R104/R109/R171 qualified actual Web actor replacement and old authorized revoked reads; R177 native 390 holds a real authorized Teacher response during an actual Admin switch and verifies authorized return. Native same-role revoked access, continuous frame evidence and other actual surface variants remain."
+    },
+    {
+      "status": "known-missing-verification",
+      "id": "G5",
+      "detail": "R121 exact two paired runs are generic 390px Chromium mouse only: p95 17.2ms baseline vs 17.1ms candidate and zero misses. R280 independent 1280×900 desktop real Gradebook pairs passed p95 17.1→17.3ms and 17.2→17.1ms, zero misses. Exact WA touch runs separately; WI and native, additional frozen workloads and Final all remain open."
+    },
+    {
+      "status": "existing-pass-awaiting-mapping",
+      "id": "UI-T12-08",
+      "detail": "Ordinary historical green performance jobs need exact sample, fixture and registry matching; reuse R05/R07 qualifying public lab slices and R121 generic 390px roster mouse pairs without awarding desktop, touch, native or other owners."
+    },
+    {
+      "status": "known-missing-verification",
+      "id": "UI-T09-11",
+      "detail": "WI/WA/WD exact held forbidden read-revocation and permitted pickers passed; Native real expiry during held media upload passed its narrower scope. Same pending-data revocation/authority path and other actual session surfaces not conflated."
+    },
+    {
+      "id": "UI-T06-04",
+      "status": "known-missing-verification",
+      "detail": "Legacy generic browser no-match search, and R283/R288 real authorized Inbox matching/default/no-submit/visible Clear/dimensions/focus passed across WA/WI/WD. Native Directory, committed Staff queries, Native Inbox and other independent owners still need evidence. Do not equate exact Inbox completion with the whole case."
+    }
+  ]
+}

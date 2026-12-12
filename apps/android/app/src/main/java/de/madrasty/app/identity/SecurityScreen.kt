@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -35,6 +36,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.BuildConfig
 import de.madrasty.app.R
+import de.madrasty.app.ui.PolishDetailHeader
 
 @Composable
 fun RecoveryLink() {
@@ -57,26 +59,26 @@ fun SecurityScreen(model: IdentityViewModel, action:String?=null, close: () -> U
     val locale=if(LocalConfiguration.current.locales[0].language=="de") "de" else "ar"
 
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(stringResource(when(action){"email"->R.string.email_change;"password"->R.string.password_change;else->R.string.security}), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-        TextButton(onClick = close) { Text(stringResource(R.string.back)) }
+        PolishDetailHeader(when(action){"email"->R.string.email_change;"password"->R.string.password_change;else->R.string.security},close)
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         if (action!="password") {
-            Text(stringResource(R.string.email_change), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-            OutlinedTextField(email, { email = it }, modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.new_email)) }, singleLine = true,
+            if(action!="email")Text(stringResource(R.string.email_change), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            OutlinedTextField(email, { email = it }, modifier = Modifier.fillMaxWidth().heightIn(min=56.dp),
+                label = { Text(stringResource(R.string.new_email)) }, singleLine = true,enabled=!model.pending,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
             PasswordField(password,{password=it},R.string.password_current,!model.pending)
             Button(onClick = { model.requestEmailChange(email, password, locale); password = "" },
-                enabled = !model.pending && email.isNotBlank() && password.isNotEmpty()) {
+                enabled = !model.pending && email.isNotBlank() && password.isNotEmpty(),modifier=Modifier.heightIn(min=50.dp)) {
                 Text(stringResource(R.string.send_link))
             }
             Text(stringResource(R.string.email_change_notice),style=MaterialTheme.typography.bodySmall)
             if (model.sentEmail) Text(stringResource(R.string.email_change_pending), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
         if (action!="email") {
-            Text(stringResource(R.string.password_change),style=MaterialTheme.typography.titleLarge)
+            if(action!="password")Text(stringResource(R.string.password_change),style=MaterialTheme.typography.titleLarge)
             PasswordField(current,{current=it},R.string.password_current,!model.pending)
             PasswordField(next,{next=it},R.string.password_new,!model.pending)
             Text(stringResource(R.string.password_requirements),style=MaterialTheme.typography.bodySmall)
@@ -84,7 +86,7 @@ fun SecurityScreen(model: IdentityViewModel, action:String?=null, close: () -> U
             Text(stringResource(R.string.password_change_notice),style=MaterialTheme.typography.bodySmall)
             Button(onClick={confirmPasswordChange=true},
                 enabled=!model.pending&&current.isNotEmpty()&&meetsNewPasswordRequirements(next)&&next==repeated&&next!=current,
-                modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.password_change))}
+                modifier=Modifier.fillMaxWidth().heightIn(min=50.dp)){Text(stringResource(R.string.password_change))}
         }
         if(confirmPasswordChange) {
             val notice=stringResource(R.string.password_change_notice)
@@ -98,5 +100,6 @@ fun SecurityScreen(model: IdentityViewModel, action:String?=null, close: () -> U
             )
         }
         model.failure?.let { Text(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+        }
     }
 }

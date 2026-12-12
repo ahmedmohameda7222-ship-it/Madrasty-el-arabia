@@ -73,7 +73,10 @@ test("the desktop administrator can reach calendar and finances from the adminis
     await nav.locator('a[href="/de/school/home"]').click();
     await expect(page).toHaveURL("/de/school/home");
     const more=nav.getByRole("link",{name:"Admin",exact:true});
-    await expect(more).toHaveAttribute("href","/de/school/more");
+    await expect(more).toHaveAttribute("href",/^\/de\/school\/more\/invoices(?:\?|$)/);
+    await more.click();
+    await expect(page).toHaveURL(/\/de\/school\/more\/invoices(?:\?|$)/);
+    await expect(page.getByRole("heading",{name:"Familienrechnungen",exact:true})).toBeVisible();
     await more.click();
     await expect(page).toHaveURL("/de/school/more");
     await expect(invoices).toBeVisible();
@@ -141,19 +144,31 @@ test("role switch cancellation preserves the current session; confirmation switc
     await page.goto("/de/school/messages?section=chat&thread="+thread.threadId);
     const draft=page.locator(".comms-composer textarea");
     await draft.fill("Unsent draft");
-    const selector=page.locator(".school-header").getByRole("button",{name:/Zur Ansicht für .* wechseln/});
-    await expect(selector).toBeEnabled();
+    const header=page.locator(".school-shell > .school-header");
+    const account=header.getByRole("button",{name:"Profil",exact:true});
+    const selector=header.getByRole("dialog",{name:"Profil",exact:true}).getByRole("button",{name:/Zur Ansicht für .* wechseln/});
+    const back=page.getByRole("link",{name:"Zurück zu den Chats",exact:true});
+    // A thread owns its chat chrome. Use the existing account menu from inbox, not an extra root action above the composer.
+    await expect(account).toHaveCount(0);
+    await back.click();
+    await expect(page).toHaveURL(url=>!url.searchParams.has("thread"));
     await expect(page.getByRole("combobox",{name:"Rolle wechseln",exact:true})).toHaveCount(0);
     let requests=0;
     page.on("request",request=>{if(new URL(request.url()).pathname==="/api/v1/auth/persona")requests++;});
+    await account.click();
+    await expect(selector).toBeEnabled();
     page.once("dialog",async dialog=>{
       expect(dialog.message()).toContain("Entwürfe");
       await dialog.dismiss();
     });
     await selector.click();
     await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","guardian");
-    await expect(draft).toHaveValue("Unsent draft");
     expect(requests).toBe(0);
+    await page.goBack();
+    await expect(draft).toHaveValue("Unsent draft");
+    await back.click();
+    await expect(page).toHaveURL(url=>!url.searchParams.has("thread"));
+    await account.click();
     page.once("dialog",dialog=>dialog.accept());
     const switched=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/auth/persona"&&response.request().method()==="POST");
     await selector.click();
@@ -178,15 +193,24 @@ test("promoted teacher uses five tabs and returns to the teaching tools",async({
     try{
       await page.setViewportSize({width:320,height:820});
       await context.addCookies([{name:"madrasty-session",value:teacher,url:localOrigin,httpOnly:true,sameSite:"Lax"},{name:"madrasty-csrf",value:"a".repeat(64),url:localOrigin,sameSite:"Lax"}]);
+      const beforeHydration=await page.request.get("/de/school/home");
+      expect(beforeHydration.ok()).toBe(true);
+      const profileMarkup=(await beforeHydration.text()).match(/<button\b[^>]*\baria-label="Profil"[^>]*>/)?.[0];
+      expect(profileMarkup,"the authenticated server renders Profile as an actual disabled button until the client can open it").toMatch(/\sdisabled(?:[\s=>])/);
       await page.goto("/de/school/home");
       const nav=page.locator(".school-nav");
-      const adminSwitch=page.locator(".school-header").getByRole("button",{name:"Zur Verwaltung wechseln",exact:true});
-      await expect(adminSwitch).toBeEnabled();
+      const header=page.locator(".school-shell > .school-header");
+      const account=header.getByRole("button",{name:"Profil",exact:true});
+      const menu=header.getByRole("dialog",{name:"Profil",exact:true});
+      const adminSwitch=menu.getByRole("button",{name:"Zur Verwaltung wechseln",exact:true});
+      await expect(account).toBeEnabled();
       await expect(nav.getByRole("button",{name:"Admin",exact:true})).toHaveCount(0);
       await expect(nav.locator(":scope > a, :scope > button")).toHaveCount(5);
       await nav.getByRole("link",{name:"Mehr",exact:true}).click();
       await expect(page).toHaveURL(/\/de\/school\/more$/);
       await expect(page.getByRole("heading",{name:"Mehr",exact:true})).toBeVisible();
+      await account.click();
+      await expect(adminSwitch).toBeEnabled();
       await adminSwitch.click();
       await expect(page).toHaveURL(/\/de\/school\/home$/,{timeout:30000});
       await expect(nav.getByRole("link",{name:"Admin",exact:true})).toBeVisible();
@@ -207,12 +231,16 @@ test("promoted teacher uses five tabs and returns to the teaching tools",async({
           return body;
         };
       });
-      const returned=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/auth/persona"&&response.request().method()==="POST",{timeout:10_000});
-      await page.locator(".school-header").getByRole("button",{name:/Zur Ansicht für .* wechseln/}).click();
-      const returnResponse=await returned;
+      await account.click();
+      const returnToTeacher=menu.getByRole("button",{name:"Zur Ansicht für Lehrkraft wechseln",exact:true});
+      await expect(returnToTeacher).toBeEnabled();
+      const [returnResponse]=await Promise.all([
+        page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/auth/persona"&&response.request().method()==="POST",{timeout:10_000}),
+        returnToTeacher.click(),
+      ]);
       expect(returnResponse.status()).toBe(200);
       await expect.poll(()=>returnedPersona).toBe("teacher");
-      expect((await fixtureApi(school,"/auth/session",{token:elevated})).payload.data.activePersona).toBe("teacher");
+      expect((await fixtureApi(school,"/auth/session",{token:teacher})).payload.data.activePersona).toBe("teacher");
       await expect(page).toHaveURL(/\/de\/school\/more$/,{timeout:30000});
       await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","teacher");
       await expect(nav.locator('a[href*="/school/attendance"]')).toBeVisible();

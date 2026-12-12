@@ -1,7 +1,10 @@
 package de.madrasty.app.attendance
 
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.ui.SchoolSubmit
+import de.madrasty.app.ui.SkeletonShape
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.FilterChip
+import de.madrasty.app.ui.PolishRow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,7 +48,7 @@ internal fun AttendanceRowDetails(model:IdentityViewModel,id:String,markable:Boo
     if(!open)TextButton(onClick={open=true}){Text(stringResource(R.string.attendance_row_details))}
     else Column{
         TextButton(onClick={open=false;picked=null;review=null;stale=false}){Text(stringResource(R.string.close))}
-        AsyncSurface(detail){ data->
+        AsyncSurface(detail,SkeletonShape.Detail){ data->
             val row=data.getJSONObject("row")
             val current=row.getInt("revision")
             if(!data.isNull("excuseReason")){
@@ -55,12 +58,13 @@ internal fun AttendanceRowDetails(model:IdentityViewModel,id:String,markable:Boo
             if(markable&&row.isNull("confirmedArrivalAt")){
                 Text(stringResource(R.string.attendance_actual),style=MaterialTheme.typography.titleMedium)
                 listOf("present" to R.string.attendance_actual_present,"late" to R.string.attendance_actual_late).forEach{(option,label)->
-                    FilterChip(option==picked,onClick={picked=option;review=null},label={Text(stringResource(label))})
+                    PolishRow(title=stringResource(label),selected=option==picked,onClick={picked=option;review=null})
                 }
                 val option=picked
                 if(option!=null){
+                    ActiveTask()
                     if(review!=current) TextButton(onClick={review=current;stale=false}){Text(stringResource(R.string.attendance_actual))}
-                    else Submit(true,R.string.attendance_actual_save,success=null){
+                    else SchoolSubmit(true,R.string.attendance_actual_save,success=null){
                         try{
                             val result=model.schoolCommand(attempts,"$path/confirm-arrival","POST",
                                 JSONObject().put("status",option).put("revision",current).put("confirm",true))

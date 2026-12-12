@@ -1,5 +1,6 @@
 package de.madrasty.app.academics
 
+import de.madrasty.app.ui.SchoolSubmit
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -231,7 +232,7 @@ private fun ExamDraftForm(model:IdentityViewModel,offering:String,item:JSONObjec
     if (model.session?.actor?.persona == Persona.Teacher) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { kinds() }
     else kinds()
     ScoreField(R.string.academic_maximum,draft.maximum){draft=draft.copy(maximum=it)}
-    Submit(draft.title.isNotBlank()&&timetableDate(draft.date)&&validClock(draft.time)&&maximum!=null&&maximum>BigDecimal.ZERO&&maximum<=examMaximum){
+    SchoolSubmit(draft.title.isNotBlank()&&timetableDate(draft.date)&&validClock(draft.time)&&maximum!=null&&maximum>BigDecimal.ZERO&&maximum<=examMaximum){
         val body=JSONObject().put("title",draft.title.trim()).put("date",draft.date).put("time",draft.time.takeIf(String::isNotBlank)?:JSONObject.NULL)
             .put("kind",draft.kind).put("maxScore",checkNotNull(maximum).toDouble()).put("roomId",draft.roomId?:JSONObject.NULL)
         val result=if(item==null)model.schoolCommand(attempts,"/academics/exams","POST",body.put("offeringId",offering))
@@ -258,7 +259,7 @@ private fun ExamScheduleReview(model:IdentityViewModel,item:JSONObject,cancel:()
     if(preview){
         Text(isolate(item.getString("title"))+" · "+stringResource(examKindLabel(item.getString("kind"))))
         Text(examDate(day,clock))
-        Submit(current,R.string.exam_confirm_schedule,success=null){
+        SchoolSubmit(current,R.string.exam_confirm_schedule,success=null){
             val body=JSONObject().put("revision",initial).put("date",day).put("time",clock.takeIf(String::isNotBlank)?:JSONObject.NULL).put("roomId",roomId?:JSONObject.NULL)
             try{
                 model.schoolCommand(attempts,"/academics/exams/${item.getString("id")}/announce","POST",body)

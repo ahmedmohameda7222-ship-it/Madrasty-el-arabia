@@ -54,11 +54,14 @@ async function renderWithoutScope(){
   await new Promise(resolve=>setImmediate(resolve));
   return {children,handlers,transitions,document};
 }
+function descendantControls(nodes){
+  return nodes.flatMap(node=>[node,...descendantControls(node.children??[])]);
+}
 test("empty attendance scope honors local language and provides retry and home",async()=>{
   const ui=await renderWithoutScope();
   assert.equal(ui.document.documentElement.lang,"de");
-  assert.ok(ui.children.some(node=>node.tag==="button"&&node.textContent==="Erneut versuchen"));
-  const home=ui.children.find(node=>node.tag==="button"&&node.textContent==="Zur Startseite");
+  assert.ok(descendantControls(ui.children).some(node=>node.tag==="button"&&node.textContent==="Erneut versuchen"));
+  const home=descendantControls(ui.children).find(node=>node.tag==="button"&&node.textContent==="Zur Startseite");
   assert.ok(home);
   home.click();
   await new Promise(resolve=>setImmediate(resolve));
@@ -82,11 +85,11 @@ test("every authenticated standalone school shell receives the verified session 
 
 test("offline Home remains the same control through pageshow refresh and wins over a later reconnect",async()=>{
   const ui=await renderWithoutScope();
-  const home=ui.children.find(node=>node.tag==="button"&&node.textContent==="Zur Startseite");
+  const home=descendantControls(ui.children).find(node=>node.tag==="button"&&node.textContent==="Zur Startseite");
   assert.ok(home);
   ui.handlers.get("pageshow")({persisted:false});
   await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(ui.children.find(node=>node.textContent==="Zur Startseite"),home,"refresh must not detach the navigation control");
+  assert.equal(descendantControls(ui.children).find(node=>node.textContent==="Zur Startseite"),home,"refresh must not detach the navigation control");
   home.click();
   ui.handlers.get("online")();
   await new Promise(resolve=>setImmediate(resolve));
@@ -97,6 +100,12 @@ test("session action controls cannot silently swallow a click before hydration",
  const source=readFileSync("apps/web/src/features/identity/SessionControls.tsx","utf8").split("export function SessionControls(")[1];
  assert.match(source,/const \[hydrated,setHydrated\]=useState\(false\)/);
  assert.match(source,/useEffect\(\(\)=>setHydrated\(true\),\[\]\)/);
- assert.match(source,/disabled=\{!hydrated\|\|pending\} onClick=\{\(\) => signOut\(false\)\}/);
- assert.match(source,/disabled=\{!hydrated\|\|pending\} onClick=\{\(\) => signOut\(true\)\}/);
+ for(const allDevices of ["false","true"]){
+   const trigger=source.split("\n").find(line=>line.includes(`allDevices:${allDevices}`));
+   assert.ok(trigger?.includes("disabled={!hydrated||pending}"));
+   assert.ok(trigger?.includes('setConfirmation({kind:"signout"'));
+   assert.ok(!trigger?.includes("signOut("));
+ }
+ assert.match(source,/<NativeOverlay open=\{!!confirmation\}/);
+ assert.match(source,/else signOut\(confirmation.allDevices\)/);
 });

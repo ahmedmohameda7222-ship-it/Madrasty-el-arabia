@@ -1,5 +1,10 @@
 package de.madrasty.app.school
 
+import de.madrasty.app.ui.SchoolStepCaption
+import de.madrasty.app.ui.PolishGroup
+import de.madrasty.app.ui.isolate
+import de.madrasty.app.ui.SchoolToggleRow
+import de.madrasty.app.ui.PolishRow
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,7 +28,7 @@ internal fun FamilyChoice(label:String,value:String,options:List<Pair<String,Str
             Text(label+" · "+(options.firstOrNull{it.first==value}?.second?:"—"))
         }
         DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){
-            options.forEach{(id,name)->DropdownMenuItem(text={Text(name)},onClick={select(id);expanded=false})}
+            options.forEach{(id,name)->PolishRow(title=name,selected=id==value,onClick={select(id);expanded=false})}
         }
     }
 }
@@ -55,8 +60,7 @@ internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:Mutab
     LaunchedEffect(Unit){years=try{model.records("/school/years").filter{it.optString("state")!="closed"}}catch(e:CancellationException){throw e}catch(_:Exception){emptyList()}}
     LaunchedEffect(year){classes=if(year.isBlank())emptyList() else try{model.records("/school/classes?yearId=$year&limit=100")}catch(e:CancellationException){throw e}catch(_:Exception){emptyList()}}
     val headings=listOf(fm("Familie","الأسرة"),fm("Sorgeberechtigte","أولياء الأمور"),fm("Kinder","الأطفال"),fm("Zugriffsrechte","الصلاحيات"),fm("Prüfen","المراجعة"))
-    Text(headings[step]+" · "+(step+1)+"/5",style=MaterialTheme.typography.titleLarge)
-    LinearProgressIndicator(progress={ (step+1)/5f },modifier=Modifier.fillMaxWidth())
+    SchoolStepCaption(headings[step],step+1,headings.size)
     when(step){
         0->{Field(R.string.family_name,name){name=it}
             FamilyChoice(fm("Familiensituation (optional)","الحالة الأسرية (اختياري)"),situation,listOf("unknown" to fm("Keine Angabe","غير محدد"),"together" to fm("Zusammen","معًا"),"separated" to fm("Getrennt","منفصلان"),"divorced" to fm("Geschieden","مطلقان"),"single" to fm("Alleinerziehend","ولي أمر واحد"),"other" to fm("Andere","أخرى"))){situation=it}
@@ -110,10 +114,26 @@ internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:Mutab
         }
         4->{
             Text(name,style=MaterialTheme.typography.titleMedium)
-            children.forEach{c->Text(c.name,style=MaterialTheme.typography.titleMedium);adults.forEachIndexed{j,a->Text(a.name+" · "+familyLinkLabel(c.links[j]?.first?:"none"))};c.payer?.let{Text(fm("Zahlung: ","السداد: ")+adults[it].name)}}
-            Row(Modifier.fillMaxWidth()){Checkbox(checked=confirmed,onCheckedChange={confirmed=it});Text(fm("Ich habe die Angaben und Berechtigungen geprüft.","راجعت البيانات والصلاحيات."),modifier=Modifier.weight(1f).padding(top=12.dp))}
+            children.forEach { c ->
+                PolishGroup {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                        Text(isolate(c.name),style=MaterialTheme.typography.titleMedium)
+                        adults.forEachIndexed { j, a -> Text(isolate(a.name)+" · "+familyLinkLabel(c.links[j]?.first?:"none")) }
+                        c.payer?.let { Text(fm("Zahlung: ","السداد: ")+isolate(adults[it].name)) }
+                    }
+                }
+            }
+            SchoolToggleRow(fm("Ich habe die Angaben und Berechtigungen geprüft.","راجعت البيانات والصلاحيات."),confirmed){confirmed=it}
             Text(fm("Einladungen werden nicht automatisch gesendet.","لا تُرسل الدعوات تلقائيًا."))
-            Submit(confirmed,label=R.string.school_save,success=null){
+
+        }
+    }
+    val valid=when(step){0->name.trim().length in 1..200;1->adults.all{it.name.trim().length in 1..200&&it.phone.length<=48&&it.address.length<=500&&validFamilyBirth(it.birth)&&(it.email.isBlank()||android.util.Patterns.EMAIL_ADDRESS.matcher(it.email.trim()).matches())}&&adults.map{it.email.trim().lowercase()}.filter{it.isNotBlank()}.let{it.distinct().size==it.size};2->children.all{it.name.trim().length in 1..200&&validFamilyBirth(it.birth)};3->children.all{c->c.links.values.any{it.first=="approved"}&&c.links.values.all{it.first=="none"||it.second!="unspecified"}};else->false}
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+        if(step>0)OutlinedButton(onClick={step--;confirmed=false},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(fm("Zurück","عودة"))}
+        if(step<4)Button(enabled=valid,onClick={step++;confirmed=false},modifier=Modifier.weight(1.5f).heightIn(min=48.dp)){Text(fm("Weiter","التالي"))}
+        if(step==4)Column(Modifier.weight(1.5f)){
+            Submit(confirmed,label=R.string.school_save,success=null,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
                 val body=JSONObject().put("displayName",name.trim()).put("situation",situation)
                     .put("guardians",JSONArray(adults.map{a->JSONObject().put("displayName",a.name.trim()).put("contactEmail",nullable(a.email)).put("contactPhone",nullable(a.phone)).put("correspondenceLocale",a.language).apply{if(a.existing!=null)put("existingId",a.existing)else{put("birthDate",nullable(a.birth));put("emergencyAddress",nullable(a.address))}}}))
                     .put("children",JSONArray(children.map{c->JSONObject().put("displayName",c.name.trim()).apply{if(c.existing!=null)put("existingId",c.existing)else{put("birthDate",nullable(c.birth));put("classId",nullable(c.classroom));c.payer?.let{put("payerGuardianIndex",it)}};put("guardianLinks",JSONArray(c.links.filterValues{it.first!="none"}.map{(i,l)->JSONObject().put("guardianIndex",i).put("approved",l.first=="approved").put("relationship",l.second)}))}}))
@@ -121,10 +141,5 @@ internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:Mutab
                 done(result.getString("familyId"))
             }
         }
-    }
-    val valid=when(step){0->name.trim().length in 1..200;1->adults.all{it.name.trim().length in 1..200&&it.phone.length<=48&&it.address.length<=500&&validFamilyBirth(it.birth)&&(it.email.isBlank()||android.util.Patterns.EMAIL_ADDRESS.matcher(it.email.trim()).matches())}&&adults.map{it.email.trim().lowercase()}.filter{it.isNotBlank()}.let{it.distinct().size==it.size};2->children.all{it.name.trim().length in 1..200&&validFamilyBirth(it.birth)};3->children.all{c->c.links.values.any{it.first=="approved"}&&c.links.values.all{it.first=="none"||it.second!="unspecified"}};else->false}
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        if(step>0)OutlinedButton(onClick={step--;confirmed=false},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(fm("Zurück","عودة"))}
-        if(step<4)Button(enabled=valid,onClick={step++;confirmed=false},modifier=Modifier.weight(1.5f).heightIn(min=48.dp)){Text(fm("Weiter","التالي"))}
     }
 }

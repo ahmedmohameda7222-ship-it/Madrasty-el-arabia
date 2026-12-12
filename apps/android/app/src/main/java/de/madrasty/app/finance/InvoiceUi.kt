@@ -33,6 +33,7 @@ import de.madrasty.app.academics.academicPages
 import de.madrasty.app.api.decodeData
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.school.Field
+import de.madrasty.app.ui.LocalScreenMode
 import de.madrasty.app.ui.isolate
 import de.madrasty.app.ui.PolishGroup
 import org.json.JSONArray
@@ -45,20 +46,24 @@ import java.util.Currency
 @Composable
 internal fun FinancePage(label: Int, back: () -> Unit, compact: Boolean = false, content: @Composable () -> Unit) {
     BackHandler(onBack = back)
+    val compactHeader = compact || LocalScreenMode.current?.showsNavigation == false
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (compact) {
+        if (compactHeader) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = back) { Text(stringResource(R.string.back)) }
                 Text(stringResource(label), modifier = Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             }
         } else {
             TextButton(onClick = back) { Text(stringResource(R.string.back)) }
-            Text(stringResource(label), style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(label), modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
         }
-        content()
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) { content() }
     }
 }
 

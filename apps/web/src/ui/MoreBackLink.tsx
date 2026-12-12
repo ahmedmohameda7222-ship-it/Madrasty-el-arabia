@@ -25,7 +25,7 @@ export function MoreBackLink({ locale, child, schoolClass, communication, guardi
     :kind==="family"?(locale==="ar"?"الأبناء":"Kinder")
     :kind==="class"?(locale==="ar"?"الفصل":"Klasse"):(locale==="ar"?"المزيد":"Mehr");
   return (
-    <SchoolLink className={["plain-button", "more-back-link", className].filter(Boolean).join(" ")} href={href} aria-label={compact ? label : undefined} replace>
+    <SchoolLink className={["plain-button", "more-back-link", className].filter(Boolean).join(" ")} href={href} aria-label={compact ? label : undefined} data-compact-family-back={compact&&kind==="family" ? "true" : undefined} data-compact-child-back={compact&&kind==="child" ? "true" : undefined} replace>
       <Icon name="back" />
       {compact ? shortLabel : label}
     </SchoolLink>

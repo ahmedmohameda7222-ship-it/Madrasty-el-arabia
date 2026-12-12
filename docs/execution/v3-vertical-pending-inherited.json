@@ -1,0 +1,25 @@
+{
+  "case": "UI-T04-05",
+  "mode": "inherited-associations-only",
+  "groups": {
+    "mapped-caller": {
+      "WR-002": "R132/R137/R141 mounted the real authenticated Profile route for held Profile PATCH. The Thread options' link to that route is a distinct exit; see actual R160/R163 internal Profile route protection in the separate scope.",
+      "WR-006": "R118 real desktop directory/sibling exit from a live thread, covered under Conversation and ThreadInbox source ownership, not a held create-thread operation.",
+      "WR-026": "R153 real authenticated calendar caller (role scoped) ran both modal weekdays and nonmodal day holds; R159 later verified the exact locale-only change with real authorized day save and Arabic completion in WI/WA/WD.",
+      "WR-035": "R134/R139/R144 and R145/R148 mounted the role-scoped Gradebook caller with an actual class/work and proved two distinct held writes.",
+      "WR-044": "R111/R115 mounted the exact route with authorized simple and advanced invoice pending tests, three Web adapters."
+    },
+    "equivalent-guard-owner": {
+      "WF-026": "R118 actual desktop split sibling and directory are already tested using the real links inside ThreadInbox. Do not rerun only for this consumer association.",
+      "AK-035": "R97 actual native wide sibling and Back use SchoolWorkspace's real canLeave callback with ThreadInbox/ThreadScreen rather than a standalone harness.",
+      "WF-027": "R63/R71/R74/R118 rendered real VoiceDraftPreview, paused and resumed, read nonzero PCM and allowed one authorized send. This leaf is playback only, not a new edit/exit owner.",
+      "WF-024": "R160 exact WD and R163 actual WI/WA opened and closed the genuine same-thread gallery during an authorized held signed PUT, with no premature media and once-only delivery. It is not a separate leave route or an independent case. Native gallery is not inferred."
+    },
+    "only-if-condition-applies": {
+      "WF-002": "Assessment selector is a read/context caller in this binding, not a mounted exit from the frozen voice/receipt hold. Do not infer cross-context or pending Gradebook scope coverage from that.",
+      "WF-025": "Starts a different real conversation via POST /threads; this is not the held signed voice upload nor a mounted control inside the protected Thread. Separate workflow coverage under its owning cases is not waived.",
+      "AK-034": "Native StartConversation is invoked from directory/academic callers before a voice composer opens. Existing authenticated media journey covers the destination, not a held POST /threads."
+    },
+    "additional-runtime-needed": {}
+  }
+}

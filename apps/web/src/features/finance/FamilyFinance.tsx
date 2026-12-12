@@ -1,4 +1,5 @@
 "use client";
+import { AsyncRegion } from "@/ui/AsyncSurface";
 import Link from "next/link";
 import {useEffect,useState} from "react";
 import {useSearchParams} from "next/navigation";
@@ -48,7 +49,7 @@ export function FamilyFinance({locale,family,period,schoolMonth,canIssue,canPost
   </div>
   <FinanceDateField locale={locale} label={ar?"الشهر":"Monat"} type="month" value={month} onChange={e=>updatePeriod(e.target.value)}/>
   {family?<><Link className="plain-button" href={`${root}/invoices?${suffix}`}>{ar?"العودة إلى العائلات":"Zurück zu Familien"}</Link>
-   <TimetableRead locale={locale} result={detail}>{item=><>
+   <AsyncRegion shape="records"><TimetableRead locale={locale} result={detail}>{item=><>
     <div className={css.panel}>
      <h2>{title(locale,item.displayName)}</h2>
      <p>{item.childCount} {ar?"طلاب":"Schüler"} · <bdi>{financeDate(item.period,locale,"month")}</bdi></p>
@@ -76,7 +77,7 @@ export function FamilyFinance({locale,family,period,schoolMonth,canIssue,canPost
     <h2>{ar?"الفواتير":"Rechnungen"}</h2>
     <AcademicPageItems locale={locale} page={invoices}>{rows=><ul className={css.recordList}>{rows.map(row=><li key={row.id}><InvoiceSummaryRow locale={locale} item={row} staff href={`${root}/invoices?invoice=${row.id}&family=${family}&${suffix}`}/></li>)}</ul>}</AcademicPageItems>
 
-   </>}</TimetableRead>
+   </>}</TimetableRead></AsyncRegion>
   </>:<>
    <form className={css.search} onSubmit={e=>{e.preventDefault();setQ(search.trim());}}>
     <label>{ar?"بحث باسم العائلة أو الطالب أو ولي الأمر":"Familie, Schüler oder Erziehungsberechtigte suchen"}<input type="search" maxLength={100} value={search} onChange={e=>setSearch(e.target.value)}/></label>

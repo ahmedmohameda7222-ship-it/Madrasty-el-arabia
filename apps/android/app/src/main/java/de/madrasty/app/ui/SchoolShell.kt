@@ -2,8 +2,11 @@ package de.madrasty.app.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -15,6 +18,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Badge
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -23,21 +30,32 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.MediumTopAppBar
+import androidx.compose.material3.rememberTopAppBarState
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -47,6 +65,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
+import kotlinx.coroutines.launch
 
 enum class Persona { Admin, Teacher, Guardian }
 
@@ -91,79 +110,151 @@ fun SchoolShell(
     roleAction: (() -> Unit)? = null,
     homeRefreshing: Boolean = false,
     refreshHome: (() -> Unit)? = null,
+    reselectChildScroll: (SchoolTab) -> Unit = {},
     content: @Composable (SchoolTab) -> Unit,
 ) {
     key(actor.accountId, actor.sessionId, actor.persona) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
         val tabs = tabsFor(actor.persona).filter { it != SchoolTab.Students || mayManageStudents }
         val active = selected.takeIf { it in tabs } ?: SchoolTab.Home
         var pickerVisible by rememberSaveable { mutableStateOf(false) }
+        var accountOpen by rememberSaveable { mutableStateOf(false) }
         val states = rememberSaveableStateHolder()
-        BackHandler(enabled = selected != SchoolTab.Home && !pickerVisible) { changeTab(SchoolTab.Home) }
+        val navigationScope = rememberCoroutineScope()
+        var shellScroll by remember(active) { mutableStateOf<ScrollState?>(null) }
+        val blockBack = LocalScreenMode.current?.blocksSystemBack == true
+        // Leave nested editors to their own Back handlers; never eject a registered task into Home.
+        BackHandler(enabled = !pickerVisible && (selected != SchoolTab.Home || blockBack)) {
+            if (!blockBack) changeTab(SchoolTab.Home)
+        }
 
+        // Medium bars use the existing scroll owner; editor roots retain a compact bar.
+        val showRootActions = LocalScreenMode.current?.showsNavigation != false
+        val useRail = showRootActions && maxWidth >= 600.dp &&
+            maxHeight >= (112 + tabs.size * 76).dp && LocalDensity.current.fontScale <= 1.5f
+        val pickTab: (SchoolTab) -> Unit = { next ->
+            if (next != active) changeTab(next)
+            else {
+                val current = shellScroll
+                if (current != null) navigationScope.launch { current.scrollTo(0) }
+                else reselectChildScroll(next)
+            }
+        }
+        val outerPadding=when {
+            maxWidth>=840.dp -> 32.dp
+            maxWidth>=600.dp -> 24.dp
+            else ->16.dp
+        }
+        val mediumRoot = showRootActions && active in setOf(SchoolTab.Home, SchoolTab.Students, SchoolTab.Messages, SchoolTab.More)
+        val scrollBehavior = key(active) { TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState()) }
+        val headerActions: @Composable RowScope.() -> Unit = {
+            if (showRootActions) {
+                        notificationAction()
+                        if (profileAction == null) {
+                            InterfaceSettingsAction(settingsAction)
+                        } else Box {
+                            // Use the owning screen's explicit interface locale for
+                            // both the header label and the separate popup window.
+                            val profileLabel = stringResource(R.string.profile_title)
+                            val settingsLabel = stringResource(R.string.app_settings)
+                            val roleLabel = stringResource(R.string.nav_role_switch)
+                            IconButton(onClick = { accountOpen = true }, modifier = Modifier.testTag("workspace-account-menu")) {
+                                Icon(painterResource(R.drawable.ic_profile), profileLabel, Modifier.size(24.dp))
+                            }
+                            DropdownMenu(expanded = accountOpen, onDismissRequest = { accountOpen = false }) {
+                                DropdownMenuItem(
+                                    modifier = Modifier.testTag("workspace-profile-open"),
+                                    text = { Text(profileLabel) },
+                                    onClick = { accountOpen = false; profileAction() },
+                                )
+                                if (settingsAction != null) DropdownMenuItem(
+                                    modifier = Modifier.testTag("workspace-settings-open"),
+                                    text = { Text(settingsLabel) },
+                                    onClick = { accountOpen = false; settingsAction() },
+                                )
+                                if (roleAction != null) DropdownMenuItem(
+                                    modifier = Modifier.testTag("workspace-role-switch"),
+                                    text = { Text(roleLabel) },
+                                    onClick = { accountOpen = false; roleAction() },
+                                )
+                            }
+                        }
+            }
+        }
+        LaunchedEffect(showRootActions) { if (!showRootActions) accountOpen = false }
+        val headerColors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.background,
+            scrolledContainerColor = MaterialTheme.colorScheme.background,
+        )
         Scaffold(
+            modifier = if (mediumRoot) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier,
             contentWindowInsets = WindowInsets.safeDrawing,
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                        scrolledContainerColor = MaterialTheme.colorScheme.background,
-                    ),
-                    title = {
-                        if(active==SchoolTab.Messages||active==SchoolTab.Calendar){
-                            Text(stringResource(active.label),Modifier.semantics{heading()})
-                        }else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Image(painterResource(R.drawable.school_seal), null, Modifier.size(36.dp))
-                            Text(
-                                stringResource(R.string.app_name), Modifier.semantics { heading() },
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    },
-                    actions = {
-                        notificationAction()
-                        if (roleAction != null) {
-                            IconButton(onClick = roleAction, modifier = Modifier.testTag("workspace-role-switch")) {
-                                Icon(painterResource(R.drawable.ic_role_switch), stringResource(R.string.nav_role_switch), Modifier.size(20.dp))
+                if (mediumRoot) {
+                    MediumTopAppBar(
+                        title = { Text(stringResource(active.label), Modifier.semantics{heading()}, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        navigationIcon = { Image(painterResource(R.drawable.school_seal), null, Modifier.padding(start=8.dp).size(36.dp)) },
+                        actions = headerActions,
+                        colors = headerColors,
+                        scrollBehavior = scrollBehavior,
+                    )
+                } else {
+                    TopAppBar(
+                        colors = headerColors,
+                        title = {
+                            if(active==SchoolTab.Messages||active==SchoolTab.Calendar){
+                                Text(stringResource(active.label),Modifier.semantics{heading()})
+                            }else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Image(painterResource(R.drawable.school_seal), null, Modifier.size(36.dp))
+                                Text(stringResource(R.string.app_name), Modifier.semantics { heading() }, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
-                        }
-                        InterfaceSettingsAction(settingsAction)
-                        if (choices.isNotEmpty()) {
-                            FilledTonalButton(onClick = { pickerVisible = true }) {
-                                Text(stringResource(R.string.choose_scope))
-                            }
-                        }
-                        if(profileAction!=null)IconButton(onClick=profileAction){Icon(painterResource(R.drawable.ic_profile),stringResource(R.string.profile_title),Modifier.size(20.dp))}
-                    },
-                )
+                        },
+                        actions = headerActions,
+                    )
+                }
             },
             bottomBar = {
-                SchoolNavigationBar(actor.persona, active, changeTab, unreadMessages, mayManageStudents)
+                if (showRootActions && !useRail) SchoolNavigationBar(actor.persona, active, pickTab, unreadMessages, mayManageStudents)
             },
         ) { insets ->
             val body: @Composable () -> Unit = {
                 states.SaveableStateProvider(active.name) {
                     val scroll=rememberScrollState()
-                    Column(Modifier.fillMaxSize().then(if(scrollContent)Modifier.verticalScroll(scroll) else Modifier).padding(16.dp),
+                    DisposableEffect(scroll, scrollContent) {
+                        if (scrollContent) shellScroll = scroll
+                        onDispose { if (shellScroll === scroll) shellScroll = null }
+                    }
+                    Column(Modifier.fillMaxSize().then(if(scrollContent)Modifier.verticalScroll(scroll) else Modifier).padding(outerPadding),
                         verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        selectedScope?.let { Text(isolate(it.label), style = MaterialTheme.typography.bodySmall) }
+                        if (choices.isNotEmpty()) {
+                            FilledTonalButton(onClick = { pickerVisible = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(R.string.choose_scope))
+                            }
+                        }
+                        selectedScope?.let { Text(isolate(it.label), style = MaterialTheme.typography.bodyMedium) }
                         content(active)
                     }
                 }
             }
-            val area = Modifier.fillMaxSize().padding(insets).imePadding()
-            if (active == SchoolTab.Home && refreshHome != null) {
-                PullToRefreshBox(isRefreshing = homeRefreshing, onRefresh = refreshHome, modifier = area) {
-                    body()
-                }
-            } else {
-                Box(area) { body() }
+            val area = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding()
+            Row(area) {
+                if(useRail)SchoolTabRail(actor.persona,tabs,active,pickTab,unreadMessages)
+                val pageArea=Modifier.weight(1f).fillMaxHeight()
+                if (active == SchoolTab.Home && refreshHome != null && showRootActions) {
+                    val pullRelease=remember{NativePullRelease()}
+                    PullToRefreshBox(
+                        isRefreshing=homeRefreshing,
+                        onRefresh={if(pullRelease.claim()&&!homeRefreshing)refreshHome()},
+                        modifier=pullRelease.observe(pageArea),
+                    ){ body() }
+                } else Box(pageArea) { body() }
             }
         }
 
         if (pickerVisible) {
             PolishScopeSheet(choices, selectedScope?.id, onDismiss = { pickerVisible = false }, onSelect = selectScope)
+        }
         }
     }
 }
@@ -171,6 +262,29 @@ fun SchoolShell(
 @Composable
 private fun SchoolIcon(icon: Int) {
     androidx.compose.material3.Icon(painterResource(icon), null, Modifier.size(24.dp))
+}
+
+@Composable
+private fun SchoolTabRail(persona:Persona,tabs:List<SchoolTab>,active:SchoolTab,select:(SchoolTab)->Unit,unread:Int) {
+    NavigationRail(containerColor=MaterialTheme.colorScheme.surfaceVariant) {
+        tabs.forEach { tab ->
+            val label=stringResource(if(persona==Persona.Admin&&tab==SchoolTab.More)R.string.nav_admin else tab.label)
+            NavigationRailItem(
+                selected=active==tab,onClick={select(tab)},label={Text(label)},
+                icon={SchoolTabIcon(tab,unread)},
+            )
+        }
+    }
+}
+
+@Composable
+private fun SchoolTabIcon(tab:SchoolTab,unread:Int) {
+    if(tab==SchoolTab.Messages&&unread>0){
+        val label=stringResource(R.string.comms_unread_badge,unread)
+        BadgedBox(badge={Badge(Modifier.clearAndSetSemantics{contentDescription=label}){Text(if(unread>99)"99+" else unread.toString())}}){
+            SchoolIcon(tab.icon)
+        }
+    }else SchoolIcon(tab.icon)
 }
 
 @Composable
@@ -187,14 +301,9 @@ internal fun SchoolNavigationBar(persona: Persona, active: SchoolTab, changeTab:
                 selected = active == tab,
                 modifier = if (abbreviated) Modifier.semantics { contentDescription = fullLabel } else Modifier,
                 onClick = { changeTab(tab) },
-                icon = {
-                    if(tab==SchoolTab.Messages&&unreadMessages>0){
-                        val unreadLabel=stringResource(R.string.comms_unread_badge,unreadMessages)
-                        BadgedBox(badge={Badge(Modifier.semantics{contentDescription=unreadLabel}){Text(if(unreadMessages>99)"99+" else unreadMessages.toString())}}){SchoolIcon(tab.icon)}
-                    }else SchoolIcon(tab.icon)
-                },
+                icon = { SchoolTabIcon(tab,unreadMessages) },
                 label = {
-                    Text(visibleLabel, modifier = if (abbreviated) Modifier.clearAndSetSemantics {} else Modifier)
+                    Text(visibleLabel, style = MaterialTheme.typography.labelMedium, modifier = if (abbreviated) Modifier.clearAndSetSemantics {} else Modifier)
                 },
             )
         }

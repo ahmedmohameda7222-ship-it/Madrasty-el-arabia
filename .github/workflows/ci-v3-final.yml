@@ -1,0 +1,471 @@
+name: CI 04 - V3 Final Acceptance
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/native-ui-v3-implementation-2026-12-12]
+    paths:
+      - '.github/workflows/ci-v3-final.yml'
+      - 'qa/ci/final-*'
+      - 'qa/ci/evidence-*.mjs'
+      - 'qa/ci/*upgrade*'
+      - 'qa/ci/migration-topology.test.mjs'
+      - 'qa/ci/run-domain.sh'
+      - 'qa/ci/domain-topology.test.mjs'
+      - 'qa/ci/performance-selection*.mjs'
+      - 'qa/ci/production-reference-topology.test.mjs'
+      - 'qa/ci/compiled-reference-navigation-lock.json'
+      - 'qa/ci/compiled-reference-image-evidence*.mjs'
+      - 'qa/performance/run-production.mjs'
+      - 'qa/performance/frame-pair-budget*.mjs'
+      - 'qa/performance/verify-dense-roster-pairs.mjs'
+      - 'qa/ci/run-dense-roster-pairs.sh'
+      - 'qa/fixtures/dense-roster.ts'
+      - 'qa/web/ui-native-v3-dense-roster.spec.ts'
+      - 'qa/web/ui-account-profile.spec.ts'
+      - 'qa/web/ui-final-parent-finance.spec.ts'
+      - 'qa/web/ui-finance-populated.spec.ts'
+      - 'qa/web/ui-native-reference-capture.spec.ts'
+      - 'qa/web/ui-profile-dirty-exit.spec.ts'
+      - 'qa/web/ui-teacher-academic-polish.spec.ts'
+      - 'qa/web/ui-teacher-attendance-polish.spec.ts'
+permissions:
+  contents: read
+concurrency:
+  group: v3-final-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  core:
+    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
+    uses: ./.github/workflows/ci-v3-core.yml
+  web:
+    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
+    uses: ./.github/workflows/ci-v3-web.yml
+    with:
+      mode: full
+  android:
+    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
+    uses: ./.github/workflows/ci-v3-android.yml
+    with:
+      mode: full
+  migration-rehearsal:
+    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_MIGRATION_REHEARSAL_PILOT'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [exam-room, notification, admin-workflows]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/v3-node
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - name: Rehearse this exact populated upgrade on loopback only
+        env:
+          KIND: ${{ matrix.kind }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$KIND" in
+            exam-room) bash qa/ci/exam-room-upgrade.sh ;;
+            notification) bash qa/ops/notification-upgrade.sh ;;
+            admin-workflows) bash qa/ops/notification-upgrade.sh --admin-workflows ;;
+            *) exit 2 ;;
+          esac
+  domain-regression:
+    if: ${{ !(github.event_name == 'push' && (github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT' || github.event.head_commit.message == 'V3_COMPILED_EVIDENCE_CHECKPOINT' || github.event.head_commit.message == 'V3_WEB_GRADE_INDIVIDUAL_BUSY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_ARCHIVE_CHECKPOINT' || github.event.head_commit.message == 'V3_COMPILED_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_NAV_PARITY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PARENT_FINANCE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PARENT_CAPTURE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PARENT_BACK_GEOMETRY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_BUSY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_GRADE_BUSY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_ATTENDANCE_HISTORY_PILOT' || github.event.head_commit.message == 'V3_WEB_GRADE_DIRTY_HISTORY_PILOT' || github.event.head_commit.message == 'V3_WEB_GRADE_INDIVIDUAL_COMPACT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_NAV_REMAINDER_PILOT' || github.event.head_commit.message == 'V3_MIGRATION_REHEARSAL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_SESSION_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_ADAPTER_PILOT' || github.event.head_commit.message == 'V3_COMPILED_FINANCE_TASK_SHELL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_FINANCE_QUICK_SHELL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_PAIR_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_WD_PAIR_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_WA_PAIR_PILOT')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) && '["contracts","school","policy","academics","communication","finance","dispatch"]' || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_DOMAIN_REHEARSAL_PILOT') && '["school","academics","communication","finance","dispatch"]') || '["contracts","policy"]') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/v3-node
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - run: pwsh -NoProfile -File qa/start-stack.ps1
+      - name: Run existing business and authorization assertions without production access
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: bash qa/ci/run-domain.sh "$SUITE"
+  performance-plan:
+    if: ${{ !(github.event_name == 'push' && (github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT' || github.event.head_commit.message == 'V3_COMPILED_EVIDENCE_CHECKPOINT' || github.event.head_commit.message == 'V3_WEB_GRADE_INDIVIDUAL_BUSY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_ARCHIVE_CHECKPOINT' || github.event.head_commit.message == 'V3_COMPILED_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_NAV_PARITY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PARENT_FINANCE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PARENT_CAPTURE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PARENT_BACK_GEOMETRY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_BUSY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_GRADE_BUSY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_ATTENDANCE_HISTORY_PILOT' || github.event.head_commit.message == 'V3_WEB_GRADE_DIRTY_HISTORY_PILOT' || github.event.head_commit.message == 'V3_WEB_GRADE_INDIVIDUAL_COMPACT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_NAV_REMAINDER_PILOT' || github.event.head_commit.message == 'V3_MIGRATION_REHEARSAL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_SESSION_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_ADAPTER_PILOT' || github.event.head_commit.message == 'V3_COMPILED_FINANCE_TASK_SHELL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_FINANCE_QUICK_SHELL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_PAIR_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_WD_PAIR_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_WA_PAIR_PILOT' || github.event.head_commit.message == 'V3_DOMAIN_REHEARSAL_PILOT')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - id: select
+        env:
+          MODE: ${{ (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) && 'full' || 'shadow' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          selected=$(node qa/ci/performance-selection.mjs "$MODE")
+          echo "matrix=$selected" >> "$GITHUB_OUTPUT"
+  performance-slices:
+    needs: [performance-plan]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.performance-plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.revision == 'baseline' && '1821d9f47fffa7729badf8465ed875225d442163' || github.sha }}
+          path: comparison-app
+          persist-credentials: false
+      - uses: ./.github/actions/v3-node
+        with:
+          working-directory: comparison-app
+      - name: Apply the same candidate measurement harness to each isolated revision
+        env:
+          EXPECTED_APP_SHA: ${{ matrix.revision == 'baseline' && '1821d9f47fffa7729badf8465ed875225d442163' || github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C comparison-app rev-parse HEAD)" = "$EXPECTED_APP_SHA"
+          echo "QA_PERFORMANCE_HARNESS_SHA=$GITHUB_SHA" >> "$GITHUB_ENV"
+          echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          for file in qa/performance/production-bindings.mjs qa/performance/production-transport.mjs qa/performance/run-production.mjs qa/performance/api-baseline.test.ts qa/performance/acceptance-budget.mjs qa/performance/production-shards.mjs qa/performance/navigation-probe.mjs qa/web/ui-performance.spec.ts qa/web/ui-production-session.spec.ts qa/web/ui-navigation-pending.spec.ts qa/web/ui-more-back.spec.ts qa/web/ui-family-management.spec.ts qa/web/ui-guardian-native-home.spec.ts qa/web/ui-guardian-children.spec.ts qa/web/ui-pr43-performance.spec.ts qa/web/ui-account-profile.spec.ts qa/web/ui-admin-oversight.spec.ts qa/web/ui-work-queues-ready.spec.ts qa/support/target.ts qa/fixtures/school.ts qa/playwright.config.ts qa/start-stack.ps1 qa/readiness/runner-ports.mjs qa/readiness/install-browser.sh; do
+            mkdir -p "comparison-app/$(dirname "$file")"
+            cp "$file" "comparison-app/$file"
+          done
+      - run: node qa/readiness/runner-ports.mjs reserve
+        working-directory: comparison-app
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - name: Start this slice's isolated provider and pinned browser
+        working-directory: comparison-app
+        env:
+          SLICE: ${{ matrix.slice }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/start-stack.ps1 &
+          stack=$!
+          trap 'kill "$stack" 2>/dev/null || true' EXIT
+          case "$SLICE" in
+            session|*-chromium*) bash qa/readiness/install-browser.sh chromium ;;
+            *-webkit*) bash qa/readiness/install-browser.sh webkit ;;
+            api-*) ;;
+            *) exit 2 ;;
+          esac
+          if ! command -v certutil >/dev/null; then
+            bash qa/readiness/install-browser.sh --prepare-only
+            sudo apt-get update
+            sudo apt-get install -y libnss3-tools
+          fi
+          wait "$stack"
+          trap - EXIT
+      - name: Measure the actual production build over trusted loopback TLS
+        working-directory: comparison-app
+        env:
+          QA_PR43_PERFORMANCE: '1'
+          QA_PRODUCTION_SLICE: ${{ matrix.slice }}
+          QA_PERFORMANCE_BASELINE: ${{ matrix.revision == 'baseline' && '1' || '0' }}
+        run: node qa/performance/run-production.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-shard-result-${{ matrix.revision }}-${{ matrix.slice }}
+          path: comparison-app/qa-artifacts/performance/*.json
+          if-no-files-found: error
+          retention-days: 7
+  performance-completeness:
+    needs: [performance-slices]
+    if: always() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - env:
+          MATRIX: ${{ needs.performance-slices.result }}
+        run: test "$MATRIX" = success
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: production-shard-result-*
+          path: ${{ runner.temp }}/v3-performance-paired
+      - run: node qa/performance/verify-production-shards.mjs "$RUNNER_TEMP/v3-performance-paired" '1821d9f47fffa7729badf8465ed875225d442163' "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v3-performance-completeness-${{ github.sha }}
+          path: qa-artifacts/performance/production-shard-summary.json
+          if-no-files-found: error
+          retention-days: 7
+  reference-production:
+    name: Compiled role and navigation continuity (${{ matrix.browser }}, batch ${{ matrix.phase }})
+    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) || (github.event_name == 'push' && (github.event.head_commit.message == 'V3_COMPILED_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_NAV_PARITY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PARENT_FINANCE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PARENT_CAPTURE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PARENT_BACK_GEOMETRY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_BUSY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_GRADE_BUSY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_ATTENDANCE_HISTORY_PILOT' || github.event.head_commit.message == 'V3_WEB_GRADE_DIRTY_HISTORY_PILOT' || github.event.head_commit.message == 'V3_WEB_GRADE_INDIVIDUAL_COMPACT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_NAV_REMAINDER_PILOT' || github.event.head_commit.message == 'V3_COMPILED_SESSION_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_ADAPTER_PILOT' || github.event.head_commit.message == 'V3_COMPILED_FINANCE_TASK_SHELL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_FINANCE_QUICK_SHELL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: ${{ fromJSON((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) && '["chromium","webkit"]' || (github.event.head_commit.message == 'V3_COMPILED_NAV_REMAINDER_PILOT' && '["chromium","webkit"]') || (github.event.head_commit.message == 'V3_COMPILED_PARENT_CAPTURE_PILOT' && '["chromium","webkit"]') || (github.event.head_commit.message == 'V3_COMPILED_PARENT_FINANCE_PILOT' && '["chromium","webkit"]') || (github.event.head_commit.message == 'V3_COMPILED_NAV_PARITY_PILOT' && '["chromium","webkit"]') || (github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' && '["chromium","webkit"]') || (github.event.head_commit.message == 'V3_COMPILED_PARENT_BACK_GEOMETRY_PILOT' && '["chromium","webkit"]') || (github.event.head_commit.message == 'V3_COMPILED_PROFILE_ADAPTER_PILOT' && '["chromium"]') || (github.event.head_commit.message == 'V3_COMPILED_FINANCE_TASK_SHELL_PILOT' && '["chromium"]') || (github.event.head_commit.message == 'V3_COMPILED_FINANCE_QUICK_SHELL_PILOT' && '["chromium"]') || (github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT' && '["chromium"]') || '["webkit"]') }}
+        phase: ${{ fromJSON((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) && '[0,1,2,3,4]' || (github.event.head_commit.message == 'V3_COMPILED_NAV_REMAINDER_PILOT' && '[2,3,4]') || (github.event.head_commit.message == 'V3_WEB_GRADE_INDIVIDUAL_COMPACT_PILOT' && '["grade-individual-busy"]') || (github.event.head_commit.message == 'V3_WEB_GRADE_DIRTY_HISTORY_PILOT' && '["grade-dirty-history"]') || (github.event.head_commit.message == 'V3_COMPILED_ATTENDANCE_HISTORY_PILOT' && '["attendance-browser-history"]') || (github.event.head_commit.message == 'V3_COMPILED_GRADE_BUSY_PILOT' && '["grade-busy"]') || (github.event.head_commit.message == 'V3_COMPILED_PROFILE_BUSY_PILOT' && '["profile-busy"]') || (github.event.head_commit.message == 'V3_COMPILED_PARENT_CAPTURE_PILOT' && '["nav-parent-capture"]') || (github.event.head_commit.message == 'V3_COMPILED_PARENT_BACK_GEOMETRY_PILOT' && '["nav-parent-back-geometry"]') || (github.event.head_commit.message == 'V3_COMPILED_PARENT_FINANCE_PILOT' && '["nav-parent-finance"]') || (github.event.head_commit.message == 'V3_COMPILED_NAV_PARITY_PILOT' && '[0]') || (github.event.head_commit.message == 'V3_COMPILED_SESSION_WEBKIT_PILOT' && '["session-current"]') || (github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' && '["profile-own"]') || (github.event.head_commit.message == 'V3_COMPILED_PROFILE_ADAPTER_PILOT' && '["profile-own-android","profile-own-web"]') || (github.event.head_commit.message == 'V3_COMPILED_FINANCE_TASK_SHELL_PILOT' && '["finance-task-shell-android","finance-task-shell-web"]') || (github.event.head_commit.message == 'V3_COMPILED_FINANCE_QUICK_SHELL_PILOT' && '["finance-quick-shell-web"]') || (github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT' && '["g5-dense-roster"]') || '[1]') }}
+        include: ${{ fromJSON((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) && '[{"browser":"webkit","phase":"session-current"},{"browser":"webkit","phase":"profile-busy"},{"browser":"webkit","phase":"grade-busy"},{"browser":"webkit","phase":"grade-individual-busy"},{"browser":"webkit","phase":"attendance-browser-history"},{"browser":"webkit","phase":"grade-dirty-history"},{"browser":"chromium","phase":"finance-task-shell-android"},{"browser":"chromium","phase":"finance-task-shell-web"},{"browser":"chromium","phase":"finance-quick-shell-web"},{"browser":"chromium","phase":"finance-quick-shell-android"},{"browser":"webkit","phase":"finance-quick-shell-ios"},{"browser":"chromium","phase":"profile-own"},{"browser":"webkit","phase":"profile-own"}]' || (github.event.head_commit.message == 'V3_COMPILED_NAV_PARITY_PILOT' && '[{"browser":"chromium","phase":1}]') || (github.event.head_commit.message == 'V3_COMPILED_PROFILE_ADAPTER_PILOT' && '[{"browser":"webkit","phase":"profile-own-ios"}]') || (github.event.head_commit.message == 'V3_COMPILED_FINANCE_QUICK_SHELL_PILOT' && '[{"browser":"chromium","phase":"finance-quick-shell-android"},{"browser":"webkit","phase":"finance-quick-shell-ios"}]') || '[]') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/v3-node
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - name: Start this compiled browser lane on a fresh isolated fixture
+        env:
+          ENGINE: ${{ matrix.browser }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/start-stack.ps1 &
+          stack_pid=$!
+          trap 'kill "$stack_pid" 2>/dev/null || true' EXIT
+          bash qa/readiness/install-browser.sh "$ENGINE"
+          if ! command -v certutil >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y libnss3-tools
+          fi
+          wait "$stack_pid"
+          trap - EXIT
+      - name: Run existing compiled-Next browser assertions over trusted loopback TLS
+        env:
+          QA_NATIVE_REFERENCE_ACCEPTANCE: '1'
+          QA_V3_COMPILED_REFERENCE_EVIDENCE: '1'
+          QA_ACCEPTANCE_BROWSER: ${{ matrix.browser }}
+          QA_NATIVE_REFERENCE_BATCH: ${{ matrix.phase }}
+        run: node qa/performance/run-production.mjs
+      - uses: actions/upload-artifact@v4
+        if: always() && (success() || matrix.phase == 'g5-dense-roster' || matrix.phase == 'nav-parent-back-geometry')
+        with:
+          name: v3-compiled-reference-${{ matrix.browser }}-${{ matrix.phase }}
+          path: ${{ runner.temp }}/native-reference-production
+          if-no-files-found: error
+          retention-days: 7
+
+  dense-roster-paired:
+    name: G5 same-runner dense roster pairs
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && (github.event.head_commit.message == 'V3_COMPILED_G5_PAIR_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_WD_PAIR_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_WA_PAIR_PILOT' || github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: ${{ fromJSON(github.event_name == 'push' && github.event.head_commit.message == 'V3_COMPILED_G5_WD_PAIR_PILOT' && '["desktop-web"]' || (github.event_name == 'push' && github.event.head_commit.message == 'V3_COMPILED_G5_WA_PAIR_PILOT' && '["android-web"]') || (github.event_name == 'push' && github.event.head_commit.message == 'V3_COMPILED_G5_PAIR_PILOT' && '["compact-wheel"]') || '["compact-wheel","desktop-web","android-web"]') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 1821d9f47fffa7729badf8465ed875225d442163
+          path: g5-baseline
+          persist-credentials: false
+      - uses: ./.github/actions/v3-node
+      - name: Install exact baseline dependencies before either measurement
+        run: pnpm --dir g5-baseline install --frozen-lockfile
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - name: Pin both measured revisions to the same Chromium and trusted shell
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash qa/readiness/install-browser.sh chromium
+          if ! command -v certutil >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y libnss3-tools
+          fi
+      - name: Measure both pairs on the same runner and four disposable fixtures
+        env:
+          QA_G5_ROSTER_PROFILE: ${{ matrix.profile }}
+        run: bash qa/ci/run-dense-roster-pairs.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v3-g5-dense-roster-paired-${{ github.sha }}-${{ matrix.profile }}
+          path: ${{ runner.temp }}/g5-paired-evidence/*.json
+          if-no-files-found: error
+          retention-days: 7
+
+  audit:
+    name: Audit inventory (not final readiness)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node qa/ci/protected-integrity.mjs
+      - env:
+          QA_FINAL_REPORT: ${{ runner.temp }}/v3-final-scope.json
+        run: node qa/ci/final-audit.mjs report
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v3-final-shadow-inventory-${{ github.sha }}
+          path: ${{ runner.temp }}/v3-final-scope.json
+          if-no-files-found: error
+          retention-days: 7
+  scope-web-evidence:
+    name: Verify the exact Web scope evidence transport
+    needs: [web]
+    if: always() && ((github.event_name == 'push' && github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT') || (needs.web.result == 'success' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify the producer and ZIP without exposing the signed download URL
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          QA_SCOPE_WEB_MODE: ${{ github.event_name == 'push' && github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT' && 'transport-pilot' || 'current-full' }}
+          QA_SCOPE_WEB_OUTPUT: ${{ runner.temp }}/v3-web-verified.json
+        run: node qa/ci/verify-scope-web-evidence.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v3-web-scope-proof-${{ github.sha }}
+          path: ${{ runner.temp }}/v3-web-verified.json
+          if-no-files-found: error
+          retention-days: 7
+  scope-native-evidence:
+    name: Verify the exact Android scope evidence transport
+    needs: [android]
+    if: always() && ((github.event_name == 'push' && github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT') || (needs.android.result == 'success' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify the producer and ZIP without exposing the signed download URL
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          QA_SCOPE_NATIVE_MODE: ${{ github.event_name == 'push' && github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT' && 'transport-pilot' || 'current-full' }}
+          QA_SCOPE_NATIVE_OUTPUT: ${{ runner.temp }}/v3-native-verified.json
+        run: node qa/ci/verify-scope-native-evidence.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v3-native-scope-proof-${{ github.sha }}
+          path: ${{ runner.temp }}/v3-native-verified.json
+          if-no-files-found: error
+          retention-days: 7
+  finance-caller-evidence:
+    name: Verify the exact selected Finance caller evidence transport
+    needs: [web, android, reference-production]
+    if: always() && needs.web.result == 'success' && needs.android.result == 'success' && needs.reference-production.result == 'success' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify the same candidate Finance producer, exact selection and images
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          QA_FINAL_FINANCE_OUTPUT: ${{ runner.temp }}/v3-finance-verified.json
+        run: node qa/ci/verify-finance-caller-evidence.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v3-finance-caller-proof-${{ github.sha }}
+          path: ${{ runner.temp }}/v3-finance-verified.json
+          if-no-files-found: error
+          retention-days: 7
+  require-final:
+    name: Require every applicable V3 gate
+    if: always() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
+    needs: [core, web, android, audit, migration-rehearsal, domain-regression, performance-completeness, scope-web-evidence, scope-native-evidence, reference-production, dense-roster-paired, finance-caller-evidence]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: v3-web-scope-proof-${{ github.sha }}
+          path: ${{ runner.temp }}/v3-current-web-proof
+      - uses: actions/download-artifact@v4
+        with:
+          name: v3-native-scope-proof-${{ github.sha }}
+          path: ${{ runner.temp }}/v3-current-native-proof
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: v3-g5-dense-roster-paired-${{ github.sha }}-*
+          path: ${{ runner.temp }}/v3-current-g5-roster
+      - uses: actions/download-artifact@v4
+        with:
+          name: v3-finance-caller-proof-${{ github.sha }}
+          path: ${{ runner.temp }}/v3-current-finance-proof
+      - name: Require each matched Gradebook workload without merging profile evidence
+        run: |
+          set -euo pipefail
+          for profile in compact-wheel desktop-web android-web; do
+            node qa/performance/verify-dense-roster-pairs.mjs "$RUNNER_TEMP/v3-current-g5-roster/v3-g5-dense-roster-paired-$GITHUB_SHA-$profile" 1821d9f47fffa7729badf8465ed875225d442163 "$GITHUB_SHA" "$profile"
+          done
+      - env:
+          QA_FINAL_JOB_RESULTS: ${{ toJSON(needs) }}
+          QA_FINAL_SCOPE_WEB_FILE: ${{ runner.temp }}/v3-current-web-proof/v3-web-verified.json
+          QA_FINAL_SCOPE_NATIVE_FILE: ${{ runner.temp }}/v3-current-native-proof/v3-native-verified.json
+          QA_FINAL_FINANCE_FILE: ${{ runner.temp }}/v3-current-finance-proof/v3-finance-verified.json
+        run: node qa/ci/final-audit.mjs require

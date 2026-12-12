@@ -1,5 +1,6 @@
 package de.madrasty.app.comms
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -56,6 +57,7 @@ import de.madrasty.app.identity.readPreferences
 import de.madrasty.app.school.Submit
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
+import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.isolate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -193,7 +195,8 @@ internal fun NotificationCenter(
                 key(id){
                     val corrected=row.optBoolean("superseded")
                     val unread=row.isNull("readAt")&&id !in read&&!corrected
-                    HorizontalDivider()
+                    PolishGroup {
+                    Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                     Text(isolate(row.getString("title")),style=if(unread)MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge)
                     row.optJSONArray("contexts")?.let{contexts->
                         for(index in 0 until contexts.length()){
@@ -209,6 +212,8 @@ internal fun NotificationCenter(
                         markNotice(model,id)
                         read=read+id
                         signalNoticeChanged()
+                    }
+                    }
                     }
                 }
             }

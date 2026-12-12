@@ -1,5 +1,7 @@
 "use client";
 
+import { NativeActionGroup, NativeButton, NativeScopeSelect } from "../../ui/NativeControls";
+import { ActiveTask } from "../../ui/ScreenMode";
 import css from "./FinanceWorkspace.module.css";
 import {FinanceDateField,financeDate} from "./FinanceDateField";
 import Link from "next/link";
@@ -95,6 +97,7 @@ function InvoiceIssuer({locale,initial,preferred,mayConfigureBank,family,initial
   return <div className="auth-form">
     <Link className="plain-button" href={invoiceReturn}>{ar?"العودة إلى الفواتير":"Zurück zu Rechnungen"}</Link>
     <form className="auth-form" noValidate onSubmit={issue}>
+      <ActiveTask/>
       <fieldset className="auth-form" disabled={busy||!!fixing}>
         <label>{ar?"نوع الفاتورة":"Rechnungsart"}<select value={kind} onChange={e=>{invalidate();const next=e.target.value as typeof kind;setKind(next);if(next!=="monthly")setScope("student");}}>
           <option value="monthly">{t.monthly}</option><option value="custom_monthly">{ar?"رسوم شهرية بمبلغ مخصص":"Individuelle Monatsgebühr"}</option><option value="manual">{t.manual}</option>
@@ -127,7 +130,8 @@ function InvoiceIssuer({locale,initial,preferred,mayConfigureBank,family,initial
         {!readyRows.length&&!blockers.length&&<p>{ar?"لا يوجد طلاب لهذا الاختيار.":"Keine Schüler für diese Auswahl."}</p>}
       </div>}
       {error&&<p role="alert">{error}</p>}
-      <div className={css.formAction}><button type="submit" className="primary-button" disabled={busy||!!fixing||!!key&&(!preview||!readyRows.length&&!missingPayer)}>{busy?t.busy:missingPayer?(ar?"تحديد مسؤول السداد":"Zahler festlegen"):title}</button></div>
+      <NativeActionGroup className={css.formAction}><NativeButton type="submit" variant="primary" busy={busy} busyLabel={t.busy}
+        disabled={!!fixing||!!key&&(!preview||!readyRows.length&&!missingPayer)}>{missingPayer?(ar?"تحديد مسؤول السداد":"Zahler festlegen"):title}</NativeButton></NativeActionGroup>
     </form>
     {blockers.map(row=><div key={row.studentId} className={css.panel}>
       <strong>{row.studentName}</strong><p>{t[row.outcome]}</p>
@@ -160,9 +164,11 @@ function PayerFields({locale,profile,schoolMonth,period,close,saved}:{locale:Loc
   return <form className="auth-form" onSubmit={save} noValidate>
     <h3>{ar?"مسؤول السداد":"Zahler"} · {financeDate(period,locale,"month")}</h3>
     {!active.length?<p role="status">{ar?"لا يوجد ولي أمر مرتبط بحساب مفعل. اربط ولي الأمر وفعّل حسابه من ملف الطالب.":"Kein verknüpfter Elternteil mit aktivem Konto. Verknüpfe und aktiviere das Konto im Schülerprofil."}</p>:
-      <label>{ar?"ولي الأمر":"Elternteil"}<select value={guardian} disabled={busy} onChange={e=>setGuardian(e.target.value)}><option value="">{ar?"اختر":"Auswählen"}</option>{profile.choices.map(item=><option key={item.id} value={item.id} disabled={!item.activeAccount}>{item.displayName}{!item.activeAccount?(ar?" · غير مفعل":" · Konto inaktiv"):""}</option>)}</select></label>}
+      <label>{ar?"ولي الأمر":"Elternteil"}<NativeScopeSelect value={guardian} disabled={busy} onChange={e=>setGuardian(e.target.value)}><option value="">{ar?"اختر":"Auswählen"}</option>{profile.choices.map(item=><option key={item.id} value={item.id} disabled={!item.activeAccount}>{item.displayName}{!item.activeAccount?(ar?" · غير مفعل":" · Konto inaktiv"):""}</option>)}</NativeScopeSelect></label>}
     {error&&<p role="alert">{error}</p>}
-    {active.length>0&&<button type="submit" className="primary-button" disabled={busy}>{ar?"حفظ والعودة للإصدار":"Speichern und weiter"}</button>}
-    <button type="button" className="plain-button" disabled={busy} onClick={close}>{ar?"إلغاء":"Abbrechen"}</button>
+    <NativeActionGroup>
+      {active.length>0&&<NativeButton type="submit" variant="primary" busy={busy} busyLabel={ar?"جارٍ الحفظ":"Wird gespeichert"}>{ar?"حفظ والعودة للإصدار":"Speichern und weiter"}</NativeButton>}
+      <NativeButton disabled={busy} onClick={close}>{ar?"إلغاء":"Abbrechen"}</NativeButton>
+    </NativeActionGroup>
   </form>;
 }

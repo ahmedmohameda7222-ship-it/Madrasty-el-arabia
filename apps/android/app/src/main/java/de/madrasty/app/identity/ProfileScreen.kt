@@ -1,18 +1,21 @@
 package de.madrasty.app.identity
 
+import de.madrasty.app.ui.SkeletonShape
 import android.app.DatePickerDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import de.madrasty.app.ui.PolishConfirmation
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -25,22 +28,26 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
 import de.madrasty.app.api.decodeData
-import de.madrasty.app.school.Submit
+import de.madrasty.app.ui.SchoolSubmit
 import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.PolishRow
+import de.madrasty.app.ui.SchoolAvatar
 import de.madrasty.app.ui.PolishDetailHeader
+import de.madrasty.app.ui.ActiveTask
 import de.madrasty.app.ui.isolate
 import org.json.JSONObject
 import java.time.LocalDate
@@ -87,14 +94,16 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
     var reload by remember { mutableStateOf(0) }
     var state by remember { mutableStateOf<AsyncState<JSONObject>>(AsyncState.InitialLoading()) }
     var editing by remember { mutableStateOf(false) }
+    if(editing) ActiveTask()
     var dirty by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
     var discard by remember { mutableStateOf(false) }
     var childId by remember { mutableStateOf<String?>(null) }
     var classes by remember(session.actor) { mutableStateOf<Map<String,String>>(emptyMap()) }
     var teaching by remember(session.actor) { mutableStateOf<AsyncState<List<JSONObject>>>(AsyncState.InitialLoading()) }
     val german=LocalConfiguration.current.locales[0].language=="de"
     val attempts=remember { mutableMapOf<String,Pair<String,String>>() }
-    val cancelEdit:()->Unit={if(dirty)discard=true else editing=false}
+    val cancelEdit:()->Unit={if(!saving){if(dirty)discard=true else editing=false}}
     val back:()->Unit={ if(editing) cancelEdit() else if(childId!=null) childId=null else close() }
     BackHandler(onBack=back)
     LaunchedEffect(reload,session.actor) {
@@ -114,11 +123,11 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
         }
     }
     val scroll=rememberScrollState()
-    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()
-        .then(if(editing)Modifier else Modifier.verticalScroll(scroll)).padding(20.dp),
+    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(16.dp),
         verticalArrangement=Arrangement.spacedBy(16.dp)) {
         PolishDetailHeader(R.string.profile_title,back)
-        AsyncSurface(state){profile->
+        Column(Modifier.weight(1f).fillMaxWidth().then(if(editing)Modifier else Modifier.verticalScroll(scroll)),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+        AsyncSurface(state,SkeletonShape.Detail){profile->
             val personal=profile.optJSONObject("guardian") ?: profile.optJSONObject("staff")
             val guardian=profile.optJSONObject("guardian")!=null
             val addressKey=if(guardian)"emergencyAddress" else "address"
@@ -129,8 +138,11 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
                 if(editing) {
                     key(child.getInt("revision"),childId,reload) {
                         ChildProfileForm(child,{dirty=it},cancelEdit,Modifier.weight(1f)){body->
-                            model.schoolCommand(attempts,"/account/profile","PATCH",body)
-                            state=AsyncState.InitialLoading();dirty=false;editing=false;reload++
+                            saving=true
+                            try {
+                                model.schoolCommand(attempts,"/account/profile","PATCH",body)
+                                state=AsyncState.InitialLoading();dirty=false;editing=false;reload++
+                            } finally { saving=false }
                         }
                     }
                 } else {
@@ -142,14 +154,20 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
                     TextButton(onClick={editing=true}){Text(stringResource(R.string.profile_edit))}
                 }
             }else{
-                Text(isolate(profile.profileString("displayName").ifBlank{stringResource(R.string.profile_missing)}),style=MaterialTheme.typography.headlineSmall)
+                Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                    SchoolAvatar(profile.profileString("displayName"), size=80.dp)
+                    Text(isolate(profile.profileString("displayName").ifBlank{stringResource(R.string.profile_missing)}),modifier=Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall)
+                }
                 Text(stringResource(when(session.actor.persona){Persona.Admin->R.string.persona_admin;Persona.Teacher->R.string.persona_teacher;Persona.Guardian->R.string.persona_guardian}))
                 Text(stringResource(R.string.profile_mine),style=MaterialTheme.typography.titleMedium)
                 if(editing&&personal!=null){
                     key(personal.getInt("revision"),reload){
                         PersonalProfileForm(personal,profile.profileString("displayName"),if(guardian)"guardian" else "staff",addressKey,{dirty=it},cancelEdit,Modifier.weight(1f)){body->
-                            model.schoolCommand(attempts,"/account/profile","PATCH",body)
-                            state=AsyncState.InitialLoading();dirty=false;editing=false;reload++
+                            saving=true
+                            try {
+                                model.schoolCommand(attempts,"/account/profile","PATCH",body)
+                                state=AsyncState.InitialLoading();dirty=false;editing=false;reload++
+                            } finally { saving=false }
                         }
                     }
                 }else{
@@ -173,7 +191,7 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
                     }
                     if(session.actor.persona==Persona.Teacher){
                         Text(stringResource(R.string.profile_teaching),style=MaterialTheme.typography.titleMedium)
-                        AsyncSurface(teaching){rows->
+                        AsyncSurface(teaching,SkeletonShape.Records){rows->
                             PolishGroup {
                                 if(rows.isEmpty())Text(stringResource(R.string.profile_no_teaching),Modifier.padding(16.dp))
                                 rows.forEachIndexed{index,row->
@@ -198,13 +216,18 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
             }
         }
         if(!editing)TextButton(onClick={reload++}){Text(stringResource(R.string.profile_reload))}
+        }
         if(discard){
             val prompt=stringResource(R.string.profile_discard)
             val confirmLabel=stringResource(R.string.confirm)
             val cancelLabel=stringResource(R.string.cancel)
-            AlertDialog(onDismissRequest={discard=false},text={Text(prompt)},
-                confirmButton={TextButton(modifier=Modifier.testTag("profile-discard-confirm"),onClick={discard=false;dirty=false;editing=false}){Text(confirmLabel)}},
-                dismissButton={TextButton(modifier=Modifier.testTag("profile-discard-cancel"),onClick={discard=false}){Text(cancelLabel)}})
+            PolishConfirmation(prompt,confirmLabel,cancelLabel,
+                onDismiss={discard=false},
+                onConfirm={if(!saving){discard=false;dirty=false;editing=false}},
+                enabled=!saving,
+                confirmModifier=Modifier.testTag("profile-discard-confirm"),
+                cancelModifier=Modifier.testTag("profile-discard-cancel"))
+
         }
     }
 }
@@ -239,14 +262,20 @@ private fun ProfileDate(value:String, change:(String)->Unit){
 // but it must not scroll the only save/discard controls out of reach.
 @Composable
 private fun ProfileEditLayout(modifier:Modifier,cancel:()->Unit,fields:@Composable ()->Unit,action:@Composable ()->Unit){
-    Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp)){
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
-            fields()
-        }
-        HorizontalDivider()
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
-            TextButton(onClick=cancel){Text(stringResource(R.string.cancel))}
-            Column(Modifier.weight(1f)){action()}
+    BoxWithConstraints(modifier.fillMaxWidth()){
+        val scroll = rememberScrollState()
+        // Keep one scroll owner. When less than four minimum action targets fit,
+        // or at full accessibility font scale, the actions follow the fields.
+        val inFlow = !constraints.hasBoundedHeight || maxHeight < 48.dp * 4 || LocalDensity.current.fontScale >= 2f
+        Column(Modifier.fillMaxWidth().then(if(inFlow)Modifier.verticalScroll(scroll) else Modifier),
+            verticalArrangement=Arrangement.spacedBy(12.dp)){
+            Column(Modifier.fillMaxWidth().then(if(inFlow)Modifier else Modifier.weight(1f).verticalScroll(scroll)),
+                verticalArrangement=Arrangement.spacedBy(12.dp)){ fields() }
+            HorizontalDivider()
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                TextButton(onClick=cancel,modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.cancel))}
+                Column(Modifier.weight(1f)){action()}
+            }
         }
     }
 }
@@ -264,7 +293,7 @@ private fun PersonalProfileForm(row:JSONObject,displayName:String,kind:String,ad
         OutlinedTextField(phone,{phone=it},label={Text(stringResource(R.string.profile_phone))},modifier=Modifier.fillMaxWidth(),singleLine=true)
         OutlinedTextField(address,{address=it},label={Text(stringResource(R.string.profile_address))},modifier=Modifier.fillMaxWidth())
     }){
-        Submit(name.trim().length in 1..200&&phone.trim().length<=48&&address.trim().length<=500,R.string.profile_save){
+        SchoolSubmit(name.trim().length in 1..200&&phone.trim().length<=48&&address.trim().length<=500,R.string.profile_save,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
             save(JSONObject().put("kind",kind).put("displayName",name.trim()).put("revision",row.getInt("revision"))
                 .put("birthDate",nullable(birth)).put("phone",nullable(phone)).put(addressKey,nullable(address)))
         }
@@ -281,7 +310,7 @@ private fun ChildProfileForm(row:JSONObject,changed:(Boolean)->Unit,cancel:()->U
         ProfileDate(birth){birth=it}
         if(!row.isNull("age"))Text(stringResource(R.string.profile_age,row.getInt("age")))
     }){
-        Submit(name.trim().length in 1..200,R.string.profile_save){
+        SchoolSubmit(name.trim().length in 1..200,R.string.profile_save,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
             save(JSONObject().put("kind","child").put("id",row.getString("id")).put("revision",row.getInt("revision"))
                 .put("displayName",name.trim()).put("birthDate",nullable(birth)))
         }

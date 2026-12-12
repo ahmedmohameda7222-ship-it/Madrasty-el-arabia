@@ -1,9 +1,15 @@
 "use client";
 
+import calendarStyles from "../school/Calendar.module.css";
+import { AsyncRegion } from "@/ui/AsyncSurface";
+import { ActiveTask } from "../../ui/ScreenMode";
+import { NativeActionGroup, NativeButton, NativeIconButton } from "../../ui/NativeControls";
 import Link from "next/link";
 import {z} from "zod";
-import {useSearchParams} from "next/navigation";
-import {useEffect,useState,type FormEvent} from "react";
+import {useRouter,useSearchParams} from "next/navigation";
+import {useEffect,useRef,useState,type FormEvent} from "react";
+import {NativeOverlay} from "@/ui/NativeOverlays";
+import {guardHistoryExit} from "@/ui/history-exit";
 import {
   eventDraft,newsDraft,publishingOptions,schoolPublishingEntry,communicationCalendarDay,schoolMonth,schoolDateSchema,calendarWorkspaceSchema,
   type Locale,type PublishingContent,type PublishingEntry,type PublishingOptions,type CalendarWorkspace,
@@ -26,7 +32,7 @@ const words={
     preview:"معاينة",edit:"تعديل",save:"حفظ",publish:"نشر",withdraw:"سحب من العرض",back:"عودة",open:"عرض التفاصيل",
     saved:"حُفظ التعديل.",publishedDone:"تم النشر.",withdrawnDone:"أُزيل من العرض.",busy:"جارٍ الحفظ",
     previous:"الشهر السابق",next:"الشهر التالي",month:"كل أحداث الشهر",today:"اليوم",emptyDay:"لا توجد أحداث في هذا اليوم.",
-    withdrawQuestion:"تحب تسحب المنشور من العرض؟",noAudience:"لا توجد صلاحية نشر حالية.",allDayLabel:"طوال اليوم"},
+    discardQuestion:"تجاهل التعديلات غير المحفوظة؟",keepDraft:"متابعة التعديل",discardDraft:"تجاهل التعديلات",withdrawQuestion:"تحب تسحب المنشور من العرض؟",noAudience:"لا توجد صلاحية نشر حالية.",allDayLabel:"طوال اليوم"},
   de:{news:"Schulnachrichten",event:"Veranstaltungskalender",write:"Neuer Beitrag",writeEvent:"Neue Veranstaltung",managed:"Beiträge verwalten",
     feed:"Veröffentlichte Beiträge",draft:"Entwurf",published:"Veröffentlicht",withdrawn:"Zurückgezogen",school:"Ganze Schule",class:"Klasse",
     allClasses:"Alle Klassen",audience:"Zielgruppe",original:"Originalsprache",ar:"Arabisch",de:"Deutsch",title:"Titel",body:"Text",
@@ -34,7 +40,7 @@ const words={
     preview:"Vorschau",edit:"Bearbeiten",save:"Speichern",publish:"Veröffentlichen",withdraw:"Zurückziehen",back:"Zurück",open:"Details öffnen",
     saved:"Änderung gespeichert.",publishedDone:"Veröffentlicht.",withdrawnDone:"Zurückgezogen.",busy:"Wird gespeichert",
     previous:"Vorheriger Monat",next:"Nächster Monat",month:"Alle Veranstaltungen des Monats",today:"Heute",emptyDay:"An diesem Tag gibt es keine Veranstaltungen.",
-    withdrawQuestion:"Soll der Beitrag zurückgezogen werden?",noAudience:"Derzeit fehlt die Berechtigung zum Veröffentlichen.",allDayLabel:"Ganztägig"},
+    discardQuestion:"Nicht gespeicherte Änderungen verwerfen?",keepDraft:"Weiter bearbeiten",discardDraft:"Änderungen verwerfen",withdrawQuestion:"Soll der Beitrag zurückgezogen werden?",noAudience:"Derzeit fehlt die Berechtigung zum Veröffentlichen.",allDayLabel:"Ganztägig"},
 } as const;
 type Kind="news"|"event";
 const records=schoolPublishingEntry.array();
@@ -95,7 +101,7 @@ function CalendarPublishing({locale,embedded}:{locale:Locale;embedded?:boolean})
   const error=result.value?.error;
   if(error instanceof ApiResponseError&&[401,403,404].includes(error.status))
     return <AcademicReadError locale={locale} error={error} retry={result.retry}/>;
-  if(!options)return error!==undefined?<AcademicReadError locale={locale} error={error} retry={result.retry}/>:<AsyncSurface locale={locale} state={{kind:"initialLoading"}}/>;
+  if(!options)return error!==undefined?<AcademicReadError locale={locale} error={error} retry={result.retry}/>:<AsyncSurface locale={locale} state={{kind:"initialLoading",shape:"settings"}}/>;
   return <PublishingPanel locale={locale} kind="event" embedded={embedded} options={options}
     workspace={{data,error,retry:result.retry,reload:()=>setRefresh(value=>value+1)}}/>;
 }
@@ -144,13 +150,13 @@ function PublishingPanel({locale,kind,selected,create,options,embedded,workspace
     {editor==="new"&&<PublishingEditor locale={locale} kind={kind} options={options}
       dismiss={()=>{setEditor(undefined);patch({view:"managed",add:undefined,create:undefined});setRefresh((value)=>value+1);workspace?.reload();}}/>}
     {selected&&<><Link className="plain-button" href={returnHref}>{kind==="event"?(locale==="ar"?"العودة إلى التقويم":"Zurück zum Kalender"):text.back}</Link>
-      <TimetableRead locale={locale} result={detail}>{(record)=>editor==="edit"?
+      <AsyncRegion shape="detail"><TimetableRead locale={locale} result={detail}>{(record)=>editor==="edit"?
         <PublishingEditor locale={locale} kind={kind} options={options} record={record} dismiss={()=>{setEditor(undefined);setRefresh((value)=>value+1);}}/>:
         <>
           <ContentCard locale={locale} record={record} detail/>
           {record.canEdit&&<button className="plain-button" type="button" onClick={()=>setEditor("edit")}>{text.edit}</button>}
         </>}
-      </TimetableRead>
+      </TimetableRead></AsyncRegion>
     </>}
     {!selected&&!editor&&<>
       {canWrite&&(kind==="event"?<div className="comms-calendar-actions">
@@ -172,7 +178,7 @@ function PublishingPanel({locale,kind,selected,create,options,embedded,workspace
       {kind==="event"&&days.value?.error!==undefined&&<AcademicReadError locale={locale} error={days.value.error} retry={days.retry}/>}
       {workspace?.error!==undefined&&<AcademicReadError locale={locale} error={workspace.error} retry={workspace.retry}/>}
       {kind==="event"&&<h2 className="calendar-agenda-title">{day?shortDate(locale,day):text.month}</h2>}
-      {workspace?.error===undefined&&<AcademicPageItems locale={locale} page={page} emptyMessage={kind==="event"?(day?text.emptyDay:(locale==="ar"?"لا توجد أحداث في هذا الشهر.":"In diesem Monat gibt es keine Veranstaltungen.")):(locale==="ar"?"لا توجد أخبار منشورة.":"Keine Neuigkeiten.")}>{(entries)=>{
+      {workspace?.error===undefined&&<AsyncRegion shape="card"><AcademicPageItems locale={locale} page={page} emptyMessage={kind==="event"?(day?text.emptyDay:(locale==="ar"?"لا توجد أحداث في هذا الشهر.":"In diesem Monat gibt es keine Veranstaltungen.")):(locale==="ar"?"لا توجد أخبار منشورة.":"Keine Neuigkeiten.")}>{(entries)=>{
         const visible=kind==="event"&&day?entries.filter((entry)=>activeOn(entry,day)):entries;
         if(!visible.length)return <p>{kind==="event"?text.emptyDay:locale==="ar"?"لا توجد أخبار منشورة.":"Keine Neuigkeiten."}</p>;
         if(kind==="event"){
@@ -195,7 +201,7 @@ function PublishingPanel({locale,kind,selected,create,options,embedded,workspace
             <Link className="plain-button" href={detailHref(record.id)}>{text.open}</Link>
           </li>)}
         </ul>;
-      }}</AcademicPageItems>}
+      }}</AcademicPageItems></AsyncRegion>}
     </>}
   </section>;
 }
@@ -208,13 +214,20 @@ function MonthPicker({locale,month,go,day,choose,today,selectToday,loading,summa
   const weekday=new Intl.DateTimeFormat(intl(locale),{weekday:"long",timeZone:"UTC"});
   const compactWeekdays=locale==="ar"?["اثنين","ثلاثاء","أربعاء","خميس","جمعة","سبت","أحد"]:["Mo","Di","Mi","Do","Fr","Sa","So"];
   const number=new Intl.NumberFormat(locale);
-  return <div className="auth-form comms-month-picker">
+  return <div className={`auth-form comms-month-picker ${calendarStyles.publicationMonth}`}>
     <div className="comms-month-heading">
-      <button className="plain-button" type="button" disabled={month==="0001-01"} aria-label={text.previous} onClick={()=>go(shiftMonth(month,-1))}><span aria-hidden="true">{locale==="ar"?"›":"‹"}</span></button>
+      <NativeIconButton disabled={month==="0001-01"} aria-label={text.previous} onClick={()=>go(shiftMonth(month,-1))}><span aria-hidden="true">{locale==="ar"?"›":"‹"}</span></NativeIconButton>
       <h2>{new Intl.DateTimeFormat(intl(locale),{month:"long",year:"numeric",timeZone:"UTC",calendar:"gregory"}).format(first)}</h2>
-      <button className="plain-button" type="button" disabled={month==="9999-12"} aria-label={text.next} onClick={()=>go(shiftMonth(month,1))}><span aria-hidden="true">{locale==="ar"?"‹":"›"}</span></button>
+      <NativeIconButton disabled={month==="9999-12"} aria-label={text.next} onClick={()=>go(shiftMonth(month,1))}><span aria-hidden="true">{locale==="ar"?"‹":"›"}</span></NativeIconButton>
     </div>
-    <div className="school-month-grid" data-calendar-ready={summary!==undefined} aria-busy={loading} data-month={month} role="group" aria-label={text.event}>
+    <label className={calendarStyles.publicationDateFallback}>{locale==="ar"?"اختيار اليوم":"Tag auswählen"}
+      <input type="date" dir="ltr" value={day??""} min={month+"-01"} max={cells.filter(Boolean).at(-1)??undefined}
+        onChange={event=>{
+          const date=schoolDateSchema.safeParse(event.target.value).data;
+          if(date?.startsWith(month+"-"))choose(date);
+        }}/>
+    </label>
+    <div className={`school-month-grid ${calendarStyles.publicationGrid}`} data-calendar-ready={summary!==undefined} aria-busy={loading} data-month={month} role="group" aria-label={text.event}>
       {compactWeekdays.map((name,index)=><small key={index} className="comms-weekday" aria-label={weekday.format(new Date(Date.UTC(2024,0,index+1,12)))}>{name}</small>)}
       {cells.map((dayId,index)=>{
         if(!dayId)return <span key={`blank-${index}`} aria-hidden="true"/>;
@@ -237,7 +250,7 @@ function MonthPicker({locale,month,go,day,choose,today,selectToday,loading,summa
 
 function ContentCard({locale,record,detail=false}:{locale:Locale;record:PublishingEntry;detail?:boolean}){
   const text=words[locale],body=localized(record,locale);
-  return <article className="timetable-day comms-publication-card">
+  return <article className="timetable-day native-surface comms-publication-card" data-surface="content">
     <h2 dir="auto">{body.title}</h2>
     <p>{record.audience.kind==="school"?text.school:<bdi>{locale==="ar"?record.classAr:record.classDe}</bdi>}
       {record.state!=="published"&&<> · <span className="comms-publication-state" data-state={record.state}>{text[record.state]}</span></>}</p>
@@ -257,6 +270,10 @@ function PublishingEditor({locale,kind,options,record,dismiss}:{
   locale:Locale;kind:Kind;options:PublishingOptions;record?:PublishingEntry;dismiss:()=>void;
 }){
   const {persona}=useAccountScope(),command=useSchoolCommand(persona),text=words[locale],url=endpoint(kind);
+  const router=useRouter();
+  const backButton=useRef<HTMLButtonElement>(null);
+  const discardTrigger=useRef<HTMLElement>(null);
+  const [discardAction,setDiscardAction]=useState<"editor"|{href:string}>();
   const [selected,setSelected]=useState<PublishingEntry|undefined>(record);
   const [language,setLanguage]=useState<Locale>(record?.sourceLocale??locale);
   const [editingLanguage,setEditingLanguage]=useState<Locale>(locale);
@@ -278,9 +295,43 @@ function PublishingEditor({locale,kind,options,record,dismiss}:{
     audience:classId==="school"?{kind:"school"}:{kind:"class",classId},sourceLocale:language,
     copy:Object.fromEntries(originalLocales.filter((key)=>copy[key].title.trim()||copy[key].body.trim()).map((key)=>[key,copy[key]])),
   };
-  const draft=kind==="news"?newsDraft.safeParse(candidate):eventDraft.safeParse({...candidate,
-    timing:{start:{date:startDate,time:allDay?null:startTime},end:hasEnd?{date:allDay&&/^\d{4}-\d{2}-\d{2}$/.test(endDate)?asExclusiveEnd(endDate):endDate,time:allDay?null:endTime}:null,allDay,reminderEnabled},
-  });
+  const timing=kind==="event"?{start:{date:startDate,time:allDay?null:startTime},
+    end:hasEnd?{date:allDay&&/^\d{4}-\d{2}-\d{2}$/.test(endDate)?asExclusiveEnd(endDate):endDate,time:allDay?null:endTime}:null,
+    allDay,reminderEnabled}:undefined;
+  const draft=kind==="news"?newsDraft.safeParse(candidate):eventDraft.safeParse({...candidate,timing});
+  const editorState=JSON.stringify([classId,language,copy,timing]);
+  const savedState=useRef(editorState);
+  const dirty=savedState.current!==editorState;
+
+  function requestExit(){
+    if(busy)return;
+    if(!dirty){dismiss();return;}
+    discardTrigger.current=backButton.current;
+    setDiscardAction("editor");
+  }
+  useEffect(()=>{
+    if(!dirty&&!busy)return;
+    const unload=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};
+    const link=(event:MouseEvent)=>{
+      if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||!(event.target instanceof Element))return;
+      const anchor=event.target.closest<HTMLAnchorElement>("a[href]");
+      if(!anchor||anchor.target&&anchor.target!=="_self"||anchor.hasAttribute("download")||anchor.getAttribute("href")?.startsWith("#"))return;
+      const target=new URL(anchor.href);
+      if(target.origin!==window.location.origin)return;
+      event.preventDefault();event.stopPropagation();
+      if(busy)return;
+      discardTrigger.current=anchor;
+      setDiscardAction({href:target.pathname+target.search+target.hash});
+    };
+    const stopHistory=guardHistoryExit((window as Window&{navigation?:EventTarget}).navigation,()=>{
+      if(busy)return;
+      discardTrigger.current=backButton.current;
+      setDiscardAction("editor");
+    });
+    window.addEventListener("beforeunload",unload);
+    document.addEventListener("click",link,true);
+    return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",link,true);stopHistory();};
+  },[dirty,busy]);
   function preview(event:FormEvent){
     event.preventDefault();
     if(!draft.success||busy)return;
@@ -293,6 +344,7 @@ function PublishingEditor({locale,kind,options,record,dismiss}:{
       const result=selected
         ?await command(`${url}/${selected.id}`,"PATCH",{...review,revision:selected.revision,action:"save"},schoolPublishingEntry)
         :await command(url,"POST",review,schoolPublishingEntry);
+      savedState.current=editorState;
       setSelected(result);setSigned(true);setNotice(text.saved);
     }catch(problem){setError(timetableError(locale,problem));}
     finally{setBusy(false);}
@@ -312,6 +364,7 @@ function PublishingEditor({locale,kind,options,record,dismiss}:{
   return <div className="auth-form">
     {error&&<p role="alert">{error}</p>}
     {notice&&<p role="status">{notice}</p>}
+    <ActiveTask/>
     {selected&&<p>{text[selected.state]}</p>}
     {review?<section className="notice auth-form">
       <h2>{text.preview}</h2>
@@ -324,11 +377,11 @@ function PublishingEditor({locale,kind,options,record,dismiss}:{
           <p dir="auto" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{value.body}</p>
         </article>;
       })}
-      <div className="header-actions">
-        {!signed&&<button type="button" className="primary-button" disabled={busy} onClick={()=>void save()}>{busy?text.busy:text.save}</button>}
-        {signed&&selected?.state!=="published"&&<button type="button" className="primary-button" disabled={busy} onClick={()=>void lifecycle("publish")}>{text.publish}</button>}
-        <button type="button" className="plain-button" disabled={busy} onClick={()=>setReview(undefined)}>{text.edit}</button>
-      </div>
+      <NativeActionGroup>
+        {!signed&&<NativeButton variant="primary" busy={busy} busyLabel={text.busy} onClick={()=>void save()}>{text.save}</NativeButton>}
+        {signed&&selected?.state!=="published"&&<NativeButton variant="primary" busy={busy} busyLabel={text.busy} onClick={()=>void lifecycle("publish")}>{text.publish}</NativeButton>}
+        <NativeButton disabled={busy} onClick={()=>setReview(undefined)}>{text.edit}</NativeButton>
+      </NativeActionGroup>
     </section>:<form className="auth-form" onSubmit={preview}>
       <label>{text.audience}<select value={classId} onChange={(event)=>setClassId(event.target.value)} disabled={busy}>
         <option value="">{locale==="ar"?"اختر المستلمين":"Empfänger auswählen"}</option>
@@ -363,7 +416,20 @@ function PublishingEditor({locale,kind,options,record,dismiss}:{
     </form>}
     <div className="header-actions">
       {selected?.state==="published"&&<button type="button" className="plain-button" disabled={busy} onClick={()=>void lifecycle("withdraw")}>{text.withdraw}</button>}
-      <button type="button" className="plain-button" disabled={busy} onClick={dismiss}>{text.back}</button>
+      <button ref={backButton} type="button" className="plain-button" disabled={busy} onClick={requestExit}>{text.back}</button>
     </div>
+    <NativeOverlay open={!!discardAction} trigger={discardTrigger} className="scope-sheet" aria-label={text.discardQuestion} onDismiss={()=>setDiscardAction(undefined)}>
+      <h2>{text.discardQuestion}</h2>
+      <NativeActionGroup>
+        <NativeButton autoFocus onClick={()=>setDiscardAction(undefined)}>{text.keepDraft}</NativeButton>
+        <NativeButton variant="destructive" disabled={busy} onClick={()=>{
+          if(!discardAction||busy)return;
+          savedState.current=editorState;
+          setDiscardAction(undefined);
+          if(discardAction==="editor")dismiss();
+          else router.push(discardAction.href);
+        }}>{text.discardDraft}</NativeButton>
+      </NativeActionGroup>
+    </NativeOverlay>
   </div>;
 }

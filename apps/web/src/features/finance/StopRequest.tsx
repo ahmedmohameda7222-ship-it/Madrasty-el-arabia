@@ -1,5 +1,7 @@
 "use client";
 
+import { ActiveTask } from "../../ui/ScreenMode";
+import { NativeButton } from "../../ui/NativeControls";
 import Link from "next/link";
 import {useRef,useState,type FormEvent} from "react";
 import {billingMonth,childSummarySchema,enrollmentStop,stopOptions,stopSubmit,type Locale} from "@madrasty/contracts";
@@ -44,6 +46,7 @@ function RequestForm({locale,initialStudent,month,submitted}:{
   return <section className="auth-form guardian-stop-request">
     <h2>{text.newRequest}</h2>
     <form className="auth-form" onSubmit={(event)=>void save(event)}>
+      <ActiveTask/>
       {error&&<p role="alert">{error}</p>}
       <AcademicPageItems locale={locale} page={choices}>{(items)=><label className="assessment-child-scope">{text.child}<select value={student}
         onChange={(event)=>setStudent(event.target.value)} required disabled={busy}>
@@ -51,7 +54,8 @@ function RequestForm({locale,initialStudent,month,submitted}:{
       </select><AcademicScopeValue>{items.find(item=>item.id===student)?.displayName ?? text.choose}</AcademicScopeValue></label>}</AcademicPageItems>
       {start&&end&&<StopMonths locale={locale} last={month} start={start} end={end} grouped/>}
       <p>{ar?"التوقف للشهر القادم فقط. رسوم الشهر الحالي لا تتغير.":"Die Pause gilt nur für den nächsten Monat. Der Beitrag für diesen Monat bleibt unverändert."}</p>
-      <button type="submit" className="primary-button" disabled={!valid||busy}>{text.submit}</button>
+      <NativeButton type="submit" variant="primary" disabled={!valid} busy={busy}
+        busyLabel={locale==="ar"?"جارٍ الحفظ":"Wird gespeichert"}>{text.submit}</NativeButton>
     </form>
   </section>;
 }

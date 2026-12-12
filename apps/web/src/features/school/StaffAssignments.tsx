@@ -1,5 +1,7 @@
 "use client";
 
+import {ActiveTask} from "@/ui/ScreenMode";
+import {NativeActionGroup,NativeButton,NativeChoiceRow,NativeSearchField} from "@/ui/NativeControls";
 import { useEffect, useState, type FormEvent } from "react";
 import { z } from "zod";
 import {
@@ -123,7 +125,7 @@ export function StaffAssignments({locale,initialYear,initialClass,canCreateAdmin
       <section className="auth-card">
         <h2>{text.profiles}</h2>
         <form className="auth-form" onSubmit={(e)=>{e.preventDefault();setQuery(search);}}>
-          <label>{text.search}<input value={search} onChange={(e)=>setSearch(e.target.value)} /></label>
+          <NativeSearchField locale={locale} label={text.search} value={search} onValueChange={setSearch}/>
           <button className="plain-button">{text.choose}</button>
         </form>
         <ul className="group-list">{people.map((person)=><li key={person.id}>
@@ -175,7 +177,7 @@ function ProfileForm({locale,accounts,item,saved}:{locale:Locale;accounts:StaffA
   const text=words[locale],command=useAdminCommand(),operation=useOperation(locale);
   return <section className="auth-card">
     <h2>{item?text.profiles:text.newProfile}</h2>
-    <form className="auth-form" onSubmit={(event)=>{
+    <><ActiveTask/><form className="auth-form" onSubmit={(event)=>{
       event.preventDefault();
       const form=new FormData(event.currentTarget);
       void operation.run(async()=>{
@@ -202,14 +204,14 @@ function ProfileForm({locale,accounts,item,saved}:{locale:Locale;accounts:StaffA
       <label>{text.from}<input name="from" type="date" required defaultValue={item?.activeFrom}/></label>
       <label>{text.until}<input name="until" type="date" defaultValue={item?.activeUntil??""}/></label>
       <button className="primary-button" disabled={operation.busy}>{text.save}</button><WorkNotice operation={operation}/>
-    </form>
+    </form></>
   </section>;
 }
 
 function Capabilities({locale, options = assignmentActions}: {locale:Locale; options?:readonly Capability[]}) {
-  return <fieldset><legend>{words[locale].caps}</legend>{options.map((cap)=><label key={cap} className="access-check">
-    <input type="checkbox" name="capability" value={cap}/>{actionLabel[cap][locale==="ar"?0:1]}
-  </label>)}</fieldset>;
+  return <fieldset><legend>{words[locale].caps}</legend>{options.map((cap)=><NativeChoiceRow key={cap} className="access-check" name="capability" value={cap}>
+    {actionLabel[cap][locale==="ar"?0:1]}
+  </NativeChoiceRow>)}</fieldset>;
 }
 function StaffSelect({locale,people}:{locale:Locale;people:StaffProfile[]}) {
   const text=words[locale];
@@ -265,14 +267,15 @@ function AssignmentCard({item,locale,people,saved}:{item:Assignment;locale:Local
     {!item.revoked&&<div className="header-actions">{(["replace","end","revoke","substitute"] as const).map((option)=>
       <button className="plain-button" key={option} disabled={operation.busy} onClick={()=>setMode(option)}>{text[option]}</button>)}</div>}
     {mode&&<form className="auth-form" key={mode} onSubmit={submit}>
+      <ActiveTask/>
       <h4>{text[mode]}</h4>
       {(mode==="replace"||mode==="substitute")&&<><StaffSelect locale={locale} people={people.filter((person)=>person.id!==item.staffId)}/>
         <label>{text.from}<input name="from" type="date" required/></label>
         <Capabilities locale={locale} options={mode==="substitute"?item.capabilities:item.kind==="subject"
           ?assignmentActions.filter((cap)=>!["attendance.mark","attendance.approve"].includes(cap)):assignmentActions}/></>}
       {mode!=="revoke"&&<label>{text.until}<input name="until" type="date" required defaultValue={item.untilExclusive}/></label>}
-      <button className="primary-button" disabled={operation.busy}>{text.save}</button>
-      <button type="button" className="plain-button" onClick={()=>setMode(undefined)}>{dictionary(locale).close}</button>
+      <NativeActionGroup><NativeButton type="submit" variant="primary" busy={operation.busy} busyLabel={dictionary(locale).pending}>{text.save}</NativeButton>
+      <NativeButton disabled={operation.busy} onClick={()=>setMode(undefined)}>{dictionary(locale).close}</NativeButton></NativeActionGroup>
     </form>}
     <WorkNotice operation={operation}/>
   </section>;

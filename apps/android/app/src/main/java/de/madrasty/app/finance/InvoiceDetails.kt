@@ -1,5 +1,9 @@
 package de.madrasty.app.finance
 
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.ui.SchoolSubmit
+import de.madrasty.app.ui.SkeletonRegion
+import de.madrasty.app.ui.SkeletonShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -55,29 +59,31 @@ internal fun InvoiceDetails(
     model: IdentityViewModel, id: String?, student: String?, period: String?,
     open: (String) -> Unit, thread: (String) -> Unit, receipt: (String) -> Unit, payment: ((String) -> Unit)?, close: () -> Unit, issue: (() -> Unit)? = null, overview: ((String?,String?) -> Unit)? = null,
     initialState:String="",openFromList:((String,String?,String?,String)->Unit)?=null,family:String?=null,automaticBilling:(()->Unit)?=null,
+    retainListContext:((String?,String?,String)->Unit)?=null,
 ) {
     val guardian=model.session?.actor?.persona == Persona.Guardian
     FinancePage(if(guardian&&id!=null) R.string.parent_invoice_detail else if(guardian) R.string.parent_finance else R.string.fee_invoices, close, compact = guardian) {
         if (id != null) {
             var refresh by remember(id) { mutableIntStateOf(0) }
             val details = academicRead("/finance/invoices/$id", model.attendanceNetworkRevision + refresh) { model.financeObject(it) }
-            AsyncSurface(details) { item ->
+            AsyncSurface(details,SkeletonShape.Detail) { item ->
                 InvoiceDocument(model, item, thread, receipt, payment)
                 key(item.getInt("revision")) { InvoiceCorrectionPanel(model, item, open) { refresh++ } }
             }
         } else {
             if(issue!=null) Button(onClick=issue){Text(stringResource(R.string.fee_issue))}
             if(automaticBilling!=null)TextButton(onClick=automaticBilling){Text(stringResource(R.string.finance_auto))}
-            InvoiceList(model, student, period, open, payment,overview,initialState,openFromList,family)
+            InvoiceList(model, student, period, open, payment,overview,initialState,openFromList,family,retainListContext)
         }
     }
 }
 
 @Composable
-private fun InvoiceList(model: IdentityViewModel, student: String?, period: String?, open: (String) -> Unit, payment: ((String) -> Unit)?,overview:((String?,String?)->Unit)?=null,initialState:String="",openFromList:((String,String?,String?,String)->Unit)?=null,family:String?=null) {
+private fun InvoiceList(model: IdentityViewModel, student: String?, period: String?, open: (String) -> Unit, payment: ((String) -> Unit)?,overview:((String?,String?)->Unit)?=null,initialState:String="",openFromList:((String,String?,String?,String)->Unit)?=null,family:String?=null,retainListContext:((String?,String?,String)->Unit)?=null) {
     var month by remember(period) { mutableStateOf(period.orEmpty()) }
     var selectedStudent by remember(student) { mutableStateOf(student) }
     var state by remember(initialState) { mutableStateOf(initialState) }
+    fun retainCaller(){retainListContext?.invoke(selectedStudent,month.takeIf(::validBillingMonth),state)}
     if(overview!=null)ParentFinanceTabs(false){overview(selectedStudent,month.takeIf(::validBillingMonth))}
     val guardian=model.session?.actor?.persona==Persona.Guardian
     if(guardian)FinanceMonthPicker(month){month=it}else Field(R.string.fee_month, month) { month = financeDigits(it).take(7) }
@@ -100,26 +106,28 @@ private fun InvoiceList(model: IdentityViewModel, student: String?, period: Stri
         if (validBillingMonth(month)) append("&period=").append(month)
         if (state.isNotEmpty()) append("&state=").append(state)
     }
-    academicPages(model, "/finance/invoices?limit=25$filter", model.attendanceNetworkRevision) { rows ->
-        if (model.session?.actor?.persona == Persona.Guardian && rows.isNotEmpty()) {
-            PolishGroup {
-                rows.forEachIndexed { index, item ->
-                    if (index > 0) HorizontalDivider()
-                    ParentInvoiceRow(item){val id=item.getString("id");if(openFromList!=null)openFromList(id,selectedStudent,month.takeIf(::validBillingMonth),state)else open(id)}
+    SkeletonRegion(SkeletonShape.Records) {
+        academicPages(model, "/finance/invoices?limit=25$filter", model.attendanceNetworkRevision) { rows ->
+            if (model.session?.actor?.persona == Persona.Guardian && rows.isNotEmpty()) {
+                PolishGroup {
+                    rows.forEachIndexed { index, item ->
+                        if (index > 0) HorizontalDivider()
+                        ParentInvoiceRow(item){val id=item.getString("id");if(openFromList!=null)openFromList(id,selectedStudent,month.takeIf(::validBillingMonth),state)else open(id)}
+                    }
                 }
-            }
-        } else for (item in rows) {
-            HorizontalDivider()
-            val stateLabel = invoiceStates.getValue(item.getString("state"))
-            FinanceRecordRow(
-                title = isolate(item.getString("studentName")),
-                subtitle = isolate(item.getString("period")) + " · " + isolate(item.getString("invoiceNumber")),
-                amount = financeMoney(item.getLong("balanceMinor").takeIf { it > 0L } ?: item.getLong("totalMinor"), item.getString("currency")),
-                status = stringResource(stateLabel),
-                onClick = { open(item.getString("id")) },
-            )
-            if (payment != null && item.getLong("balanceMinor") > 0L && item.getString("state") != "cancelled") {
-                TextButton(onClick = { payment(item.getString("id")) }) { Text(stringResource(R.string.receipt_record)) }
+            } else for (item in rows) {
+                HorizontalDivider()
+                val stateLabel = invoiceStates.getValue(item.getString("state"))
+                FinanceRecordRow(
+                    title = isolate(item.getString("studentName")),
+                    subtitle = isolate(item.getString("period")) + " · " + isolate(item.getString("invoiceNumber")),
+                    amount = financeMoney(item.getLong("balanceMinor").takeIf { it > 0L } ?: item.getLong("totalMinor"), item.getString("currency")),
+                    status = stringResource(stateLabel),
+                    onClick = { retainCaller(); open(item.getString("id")) },
+                )
+                if (payment != null && item.getLong("balanceMinor") > 0L && item.getString("state") != "cancelled") {
+                    TextButton(onClick = { retainCaller(); payment(item.getString("id")) }) { Text(stringResource(R.string.receipt_record)) }
+                }
             }
         }
     }
@@ -217,9 +225,9 @@ private fun InvoiceSectionHeading(label:Int){
 
 @Composable
 private fun InvoiceValueRow(label:String,value:String,total:Boolean=false){
-    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).padding(horizontal=14.dp,vertical=10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
+    Row(Modifier.fillMaxWidth().heightIn(min=56.dp).padding(horizontal=12.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
         Text(label,Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
-        Text(value,style=if(total)MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodySmall,textAlign=TextAlign.End,color=if(total)MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value,Modifier.weight(.8f),style=if(total)MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,textAlign=TextAlign.End,color=if(total)MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -244,6 +252,7 @@ private fun InvoiceCorrectionPanel(model: IdentityViewModel, item: JSONObject, o
     val attempts = remember { mutableMapOf<String, Pair<String, String>>() }
     TextButton(onClick = { expanded = !expanded }) { Text(stringResource(R.string.finance_invoice_correction)) }
     if (!expanded) return
+    if(options.optBoolean("canCancel")||options.optBoolean("canReissue"))ActiveTask()
     options.optString("reason").takeIf { !options.isNull("reason") && it.isNotBlank() }?.let { Text(isolate(it)) }
     options.optString("replacementId").takeIf { !options.isNull("replacementId") && it.isNotBlank() }?.let { id ->
         TextButton(onClick = { openInvoice(id) }) { Text(stringResource(R.string.finance_replacement_open)) }
@@ -251,7 +260,7 @@ private fun InvoiceCorrectionPanel(model: IdentityViewModel, item: JSONObject, o
     if (options.optBoolean("canCancel")) {
         Text(stringResource(R.string.finance_cancel_hint))
         Field(R.string.receipt_reason, reason) { reason = it.take(500) }
-        Submit(reason.trim().length >= 3, R.string.finance_cancel_invoice, success = null) {
+        SchoolSubmit(reason.trim().length >= 3, R.string.finance_cancel_invoice, success = null) {
             model.schoolCommand(attempts, "/finance/invoices/${item.getString("id")}/corrections", "POST",
                 JSONObject().put("kind", "cancel").put("revision", item.getInt("revision")).put("reason", reason.trim()))
             refresh()
@@ -259,7 +268,7 @@ private fun InvoiceCorrectionPanel(model: IdentityViewModel, item: JSONObject, o
     }
     if (options.optBoolean("canReissue")) {
         Text(stringResource(R.string.finance_reissue_hint))
-        Submit(true, R.string.finance_reissue_invoice, success = null) {
+        SchoolSubmit(true, R.string.finance_reissue_invoice, success = null) {
             val result = model.schoolCommand(attempts, "/finance/invoices/${item.getString("id")}/corrections", "POST",
                 JSONObject().put("kind", "reissue").put("revision", item.getInt("revision")))
             openInvoice(result.getString("id"))

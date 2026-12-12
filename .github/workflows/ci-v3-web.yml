@@ -1,0 +1,289 @@
+name: CI 02 - V3 Web and PWA Acceptance
+on:
+  workflow_call:
+    inputs:
+      mode:
+        type: string
+        default: full
+  push:
+    branches: [feat/native-ui-v3-implementation-2026-12-12]
+    paths:
+      - '.github/workflows/ci-v3-web.yml'
+      - 'qa/ci/run-web-lane.mjs'
+      - 'qa/ci/web-evidence-reporter.mjs'
+      - 'qa/ci/web-result.mjs'
+      - 'qa/ci/web-selection*.mjs'
+      - 'qa/ci/web-selection-lock.json'
+      - 'qa/ci/trusted-voice-*-lock.json'
+      - 'qa/web/ui-native-reference-voice.spec.ts'
+      - 'qa/native/run-authenticated.mjs'
+      - 'qa/web/ui-native-v3-recovery.spec.ts'
+      - 'qa/web/ui-native-v3-role-isolation.spec.ts'
+      - 'qa/web/ui-guardian-children.spec.ts'
+      - 'qa/web/ui-teacher-academic-polish.spec.ts'
+      - 'qa/support/editor-platform.ts'
+      - 'qa/web/ui-teacher-attendance-polish.spec.ts'
+      - 'qa/web/ui-finance-mobile-ux.spec.ts'
+      - 'qa/web/ui-finance-populated.spec.ts'
+      - 'qa/web/ui-sign-in-errors.spec.ts'
+      - 'qa/web/role-pages.spec.ts'
+      - 'qa/web/ui-guided-workflows.spec.ts'
+      - 'qa/web/ui-contact-refresh.spec.ts'
+      - 'qa/web/ui-thread-inbox.spec.ts'
+      - 'qa/web/ui-communication-chat.spec.ts'
+      - 'qa/web/ui-pull-refresh-boundary.spec.ts'
+      - 'qa/web/ui-home-pull-exclusions.spec.ts'
+      - 'qa/web/ui-home-authorized-pull-android.spec.ts'
+      - 'qa/web/ui-more-authorized-pull.spec.ts'
+      - 'qa/web/ui-preferences-vertical.spec.ts'
+      - 'qa/web/ui-admissions-draft-language.spec.ts'
+      - 'qa/web/ui-class-dirty-exit.spec.ts'
+      - 'qa/web/ui-bank-dirty-exit.spec.ts'
+      - 'qa/web/ui-fee-settings-dirty-exit.spec.ts'
+      - 'qa/web/ui-payer-dirty-exit.spec.ts'
+      - 'qa/web/ui-invoice-correction-dirty-exit.spec.ts'
+      - 'qa/web/ui-roster-transfer-dirty-exit.spec.ts'
+      - 'qa/web/ui-class-rollover-dirty-exit.spec.ts'
+      - 'qa/web/ui-class-teacher-dirty-exit.spec.ts'
+      - 'qa/web/ui-inbox-search-clear-profiles.spec.ts'
+      - 'qa/web/ui-directory-search-clear-profiles.spec.ts'
+      - 'qa/web/ui-calendar-localized-close-profiles.spec.ts'
+      - 'qa/web/ui-inbox-axis-lock-android.spec.ts'
+      - 'qa/web/ui-notice-deeplink-return-profiles.spec.ts'
+      - 'qa/web/ui-task-pull-exclusion.spec.ts'
+      - 'qa/web/ui-task-pending-pull.spec.ts'
+      - 'qa/web/ui-populated-inbox-pull.spec.ts'
+      - 'qa/web/ui-profile-dirty-exit.spec.ts'
+      - 'qa/web/ui-profile-role-guard.spec.ts'
+      - 'qa/web/ui-root-tab-reselection.spec.ts'
+      - 'qa/web/ui-detail-tab-reselection.spec.ts'
+      - 'qa/web/ui-calendar-preview.spec.ts'
+      - 'qa/web/ui-calendar-dirty-modal.spec.ts'
+      - 'qa/web/ui-excuse-dirty-return.spec.ts'
+      - 'qa/web/ui-publishing-draft-exit.spec.ts'
+      - 'apps/web/src/features/comms/SchoolPublishing.tsx'
+      - 'apps/web/src/features/school/Calendar.tsx'
+      - 'qa/web/ui-public-sign-in-zoom.spec.ts'
+      - 'qa/web/ui-native-controls.spec.ts'
+permissions:
+  contents: read
+concurrency:
+  group: v3-web-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  matrix:
+    if: ${{ !(github.event_name == 'push' && (github.event.head_commit.message == 'V3_WEB_TRUSTED_VOICE_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_PROFILES_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DESKTOP_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_OPTIONS_COMPACT_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_ADAPTERS_PILOT' || startsWith(github.event.head_commit.message, 'V3_ANDROID_') || startsWith(github.event.head_commit.message, 'V3_COMPILED_') || github.event.head_commit.message == 'V3_WEB_PILOT_ROUTING_CHECKPOINT' || github.event.head_commit.message == 'V3_WEB_EVIDENCE_CHECKPOINT')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      lanes: ${{ steps.select.outputs.lanes }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - id: select
+        env:
+          MODE: ${{ inputs.mode || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_SCOPE_PILOT') && 'scope' || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_FINANCE_EMPTY_PILOT') && 'finance-empty') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_TEACHER_PROFILES_PILOT') && 'teacher-profiles') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_GUIDED_SCOPE_PILOT') && 'guided-scope') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CONTACT_REFRESH_PILOT') && 'contact-refresh') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PAYMENT_BACK_PILOT') && 'payment-back') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CONTACT_GESTURES_PILOT') && 'contact-gestures') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CONTACT_SESSION_PILOT') && 'contact-session') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_GUARDIAN_PREFERENCES_PILOT') && 'guardian-preferences') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_ADVANCED_PAYMENT_PILOT') && 'advanced-payment') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CURRENT_SESSION_WEBKIT_PILOT') && 'current-session-webkit') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_GRADE_DIRTY_PILOT') && 'grade-dirty') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_ATTENDANCE_DIRTY_PILOT') && 'attendance-dirty') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_SESSION_EXPIRY_PILOT') && 'session-expiry') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_ATTENDANCE_PENDING_PILOT') && 'attendance-pending') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_HELD_SCOPE_REVOKE_PILOT') && 'held-scope-revoke') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_ROLE_ISOLATION_PILOT') && 'role-isolation') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_EDITOR_PROFILES_PILOT') && 'editor-profiles') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PAYMENT_PROFILES_PILOT') && 'payment-profiles') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_ATTENDANCE_ADAPTER_ONLY_PILOT') && 'attendance-adapter-only') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PAYMENT_ADV_PROFILE_PILOT') && 'payment-adv-profiles') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PROFILE_DIRTY_EXIT_PILOT') && 'profile-dirty-exit') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PROFILE_DIRTY_EXIT_MOBILE_PILOT') && 'profile-dirty-exit-mobile') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_DIRTY_PAYMENT_PILOT') && 'payment-dirty') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_DIRTY_PAYMENT_GREEN_PILOT') && 'payment-dirty-green') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CALENDAR_BUSY_PILOT') && 'calendar-busy') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PROFILE_BUSY_PILOT') && 'profile-busy') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_GRADE_BUSY_PILOT') && 'grade-busy') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_DIRTY_PAYMENT_WEBKIT_PILOT') && 'payment-dirty-webkit') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_BUSY_COMPACT_EDITORS_PILOT') && 'busy-compact-editors') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_GRADE_BUSY_COMPACT_PILOT') && 'grade-busy-compact') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_GRADE_INDIVIDUAL_BUSY_PILOT') && 'grade-individual-busy') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_ATTENDANCE_HISTORY_PILOT') && 'attendance-browser-history') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_GRADE_INDIVIDUAL_COMPACT_PILOT') && 'grade-individual-compact') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_ATTENDANCE_PENDING_ADAPTERS_PILOT') && 'attendance-pending-adapters') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CALENDAR_DAY_BUSY_PILOT') && 'calendar-day-busy') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CALENDAR_DAY_GREEN_PILOT') && 'calendar-day-busy-green') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_GRADE_DIRTY_HISTORY_PILOT') && 'grade-dirty-history') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CALENDAR_LANGUAGE_PILOT') && 'calendar-pending-language') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_ROLE_WORKFLOW_EQUIVALENCE_PILOT') && 'role-workflow-equivalence') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PULL_BOUNDARY_PILOT') && 'pull-boundary') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PROFILE_ROLE_GUARD_PILOT') && 'profile-dual-role') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_ROOT_RESELECT_PILOT') && 'clean-root-reselect') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_FINANCE_COMPACT_ADMIN_PILOT') && 'finance-compact-admin') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_COMPAT_WEBKIT_PILOT') && 'compat-webkit') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_FINANCE_TASK_SHELL_PILOT') && 'finance-task-shell') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PUBLIC_ZOOM_WEBKIT_PILOT') && 'public-sign-in-zoom-webkit') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_HELD_SCOPE_REVOKE_DESKTOP_PILOT') && 'held-scope-revoke-desktop') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_SIGN_IN_MOTION_PILOT') && 'sign-in-motion') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_DETAIL_RESELECT_PILOT') && 'clean-detail-reselect') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CALENDAR_DIRTY_MODAL_PILOT') && 'calendar-dirty-modal') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_EXCUSE_DRAFT_PILOT') && 'excuse-dirty-return') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_EXCUSE_DRAFT_COMPACT_PILOT') && 'excuse-dirty-return-compact') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PUBLISHING_DIRTY_PILOT') && 'publishing-dirty') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_HOME_PULL_EXCLUSIONS_PILOT') && 'home-pull-exclusions') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PUBLISHING_DIRTY_ALL_PILOT') && 'publishing-dirty-all') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_LEGACY_COMMS_PILOT') && 'legacy-communication') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_TASK_PULL_EXCLUSION_PILOT') && 'task-pull-exclusion') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_LEGACY_COMMS_RECONCILE_PILOT') && 'legacy-communication-reconcile') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_POPULATED_INBOX_PULL_PILOT') && 'populated-inbox-pull') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_HOME_AUTH_PULL_PILOT') && 'home-authorized-android-pull') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_TASK_PENDING_PULL_PILOT') && 'task-pending-pull') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_HOME_AND_COMMS_RETEST_PILOT') && 'home-comms-retest') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_MORE_AUTH_PULL_PILOT') && 'more-authorized-pull') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_MORE_AUTH_PULL_ANDROID_RETEST') && 'more-authorized-pull-android') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PREFERENCES_VERTICAL_PILOT') && 'preferences-vertical') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_ADMISSIONS_DRAFT_LANGUAGE_PILOT') && 'admissions-draft-language') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PREFERENCES_PULL_RETEST') && 'preferences-pull-retest') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_DIRTY_INDEPENDENT_OWNERS_PILOT') && 'dirty-independent-owners') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_DIRTY_INDEPENDENT_OWNERS_RETEST') && 'dirty-independent-owners-retest') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_DRAFT_CHROME_AND_FEE_PILOT') && 'draft-chrome-and-fee') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_BANK_HISTORY_RETEST') && 'bank-history-retest') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_TARIFF_AND_BANK_MOBILE_RETEST') && 'tariff-and-bank-mobile') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PAYER_DIRTY_RETEST') && 'payer-dirty-retest') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_INVOICE_CORRECTION_DIRTY_PILOT') && 'invoice-correction-dirty-pilot') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_ROSTER_TRANSFER_DIRTY_PILOT') && 'roster-transfer-dirty-pilot') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_INVOICE_CORRECTION_DIRTY_RETEST') && 'invoice-correction-dirty-retest') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_ROSTER_TRANSFER_DIRTY_RETEST') && 'roster-transfer-dirty-retest') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CLASS_ROLLOVER_DIRTY_PILOT') && 'class-rollover-dirty-pilot') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CLASS_TEACHER_DIRTY_PILOT') && 'class-teacher-dirty-pilot') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_INBOX_SEARCH_CLEAR_PROFILES_PILOT') && 'inbox-search-clear-pilot') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_INBOX_SEARCH_CLEAR_WI_WD') && 'inbox-search-clear-wi-wd') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CLASS_ROLLOVER_DIRTY_RETEST') && 'class-rollover-dirty-retest') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CLASS_TEACHER_DIRTY_RETEST') && 'class-teacher-dirty-retest') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_DIRECTORY_AND_CALENDAR_SCOPED_PILOTS') && 'directory-and-calendar-scoped-pilots') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_INBOX_AXIS_LOCK_PILOT') && 'inbox-axis-lock-pilot') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_NOTICE_DEEPLINK_PILOT') && 'notice-deeplink-pilot') || 'shadow') }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$MODE" in
+            full) lanes=$(node qa/ci/web-selection.mjs matrix); lanes=$(jq -ce '{include:[.include[] | select(.lane!="contact-gestures-chromium" and .lane!="contact-gestures-webkit" and .lane!="contact-session-chromium" and .lane!="contact-session-webkit" and .lane!="guardian-preferences-chromium" and .lane!="contact-session-webkit-current" and .lane!="contact-refresh-webkit" and .lane!="profile-busy-ios" and .lane!="grade-busy-ios" and .lane!="grade-individual-busy-ios" and .lane!="attendance-browser-history-ios" and .lane!="grade-dirty-history-ios" and .lane!="payment-task-shell-android" and .lane!="payment-task-shell-web" and (.lane|startswith("attendance-editor-replay-")|not) and (.lane|startswith("sign-in-motion-pilot-")|not) and (.lane|startswith("legacy-communication-pilot-")|not))]}' <<< "$lanes") ;;
+            profile-dirty-exit-mobile) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="profile-dirty-exit-ios" or .lane=="profile-dirty-exit-android")]} | select(.include|length==2)') ;;
+            clean-root-reselect) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("clean-root-reselect-"))]} | select(.include|length==3)') ;;
+            clean-detail-reselect) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("clean-detail-reselect-"))]} | select(.include|length==3)') ;;
+            profile-dual-role) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("profile-dual-role-"))]} | select(.include|length==3)') ;;
+            profile-dirty-exit) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("profile-dirty-exit-"))]} | select(.include|length==3)') ;;
+            grade-busy-compact) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="grade-busy-ios" or .lane=="grade-busy-android")]} | select(.include|length==2)') ;;
+            grade-individual-compact) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="grade-individual-busy-android")]} | select(.include|length==1)') ;;
+            grade-individual-busy) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="grade-individual-busy-desktop")]} | select(.include|length==1)') ;;
+            grade-dirty-history) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="grade-dirty-history-android" or .lane=="grade-dirty-history-web")]} | select(.include|length==2)') ;;
+            grade-busy) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="grade-busy-desktop")]} | select(.include|length==1)') ;;
+            busy-compact-editors) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(calendar|profile)-busy-(ios|android)$"))]} | select(.include|length==4)') ;;
+            attendance-pending-adapters) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("attendance-pending-role-"))]} | select(.include|length==2)') ;;
+            attendance-browser-history) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("attendance-browser-history-"))]} | select(.include|length==3)') ;;
+            profile-busy) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="profile-busy-desktop")]} | select(.include|length==1)') ;;
+            calendar-pending-language) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("calendar-day-busy-"))]} | select(.include|length==3)') ;;
+            calendar-day-busy-green) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|startswith("calendar-day-busy-")) or .lane=="calendar-busy-desktop")]} | select(.include|length==4)') ;;
+            calendar-day-busy) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="calendar-day-busy-desktop")]} | select(.include|length==1)') ;;
+            calendar-busy) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="calendar-busy-desktop")]} | select(.include|length==1)') ;;
+            calendar-dirty-modal) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("calendar-dirty-modal-"))]} | select(.include|length==3)') ;;
+            excuse-dirty-return) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="excuse-dirty-return-web")]} | select(.include|length==1)') ;;
+            excuse-dirty-return-compact) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="excuse-dirty-return-ios" or .lane=="excuse-dirty-return-android")]} | select(.include|length==2)') ;;
+            publishing-dirty) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="publishing-dirty-web")]} | select(.include|length==1)') ;;
+            publishing-dirty-all) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("publishing-dirty-"))]} | select(.include|length==3)') ;;
+            public-sign-in-zoom-webkit) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="public-sign-in-zoom-webkit")]} | select(.include|length==1)') ;;
+            sign-in-motion) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("sign-in-motion-pilot-"))]} | select(.include|length==2)') ;;
+            finance-task-shell) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("payment-task-shell-"))]} | select(.include|length==3)') ;;
+            payment-dirty-webkit) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="payment-dirty-ios")]} | select(.include|length==1)') ;;
+            payment-dirty-green) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|startswith("payment-dirty-")) or .lane=="payment-profile-ios" or .lane=="payment-profile-web" or .lane=="payment-profile-adv-ios")]} | select(.include|length==6)') ;;
+            payment-dirty) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="payment-dirty-desktop")]} | select(.include|length==1)') ;;
+            payment-profiles) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^payment-profile-(ios|android|web)$"))]} | select(.include|length==3)') ;;
+            payment-adv-profiles) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("payment-profile-adv-"))]} | select(.include|length==3)') ;;
+            payment-back) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="payment-back-webkit")]} | select(.include|length==1)') ;;
+            advanced-payment) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="advanced-payment-chromium" or .lane=="advanced-payment-webkit")]} | select(.include|length==2)') ;;
+            guardian-preferences) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="guardian-preferences-chromium")]} | select(.include|length==1)') ;;
+            session-expiry) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="session-expiry-chromium" or .lane=="session-expiry-webkit")]} | select(.include|length==2)') ;;
+            attendance-pending) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="attendance-pending-chromium" or .lane=="attendance-pending-webkit")]} | select(.include|length==2)') ;;
+            editor-profiles) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="editor-dirty-android" or .lane=="editor-dirty-web" or .lane=="grade-dirty-webkit")]} | select(.include|length==3)') ;;
+            attendance-adapter-only) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("attendance-editor-replay-"))]} | select(.include|length==2)') ;;
+            attendance-dirty) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="attendance-dirty-chromium" or .lane=="attendance-dirty-webkit")]} | select(.include|length==2)') ;;
+            grade-dirty) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="grade-dirty-chromium" or .lane=="grade-dirty-webkit")]} | select(.include|length==2)') ;;
+            current-session-webkit) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="contact-session-webkit-current")]} | select(.include|length==1)') ;;
+            contact-session) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="contact-session-chromium" or .lane=="contact-session-webkit")]} | select(.include|length==2)') ;;
+            compat-webkit) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="compat-webkit")]} | select(.include|length==1)') ;;
+            pull-boundary) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("pull-boundary-"))]} | select(.include|length==2)') ;;
+            home-pull-exclusions) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("home-pull-exclusions-"))]} | select(.include|length==3)') ;;
+            home-authorized-android-pull) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="home-authorized-android-pull")]} | select(.include|length==1)') ;;
+            task-pull-exclusion) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("task-pull-exclusion-"))]} | select(.include|length==2)') ;;
+            task-pending-pull) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("task-pending-pull-"))]} | select(.include|length==2)') ;;
+            populated-inbox-pull) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("populated-inbox-pull-"))]} | select(.include|length==2)') ;;
+            contact-gestures) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="contact-gestures-chromium" or .lane=="contact-gestures-webkit")]} | select(.include|length==2)') ;;
+            contact-refresh) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="contact-refresh-chromium" or .lane=="contact-refresh-webkit")]} | select(.include|length==2)') ;;
+            legacy-communication) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="legacy-communication-webkit")]} | select(.include|length==1)') ;;
+            more-authorized-pull) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("more-authorized-pull-"))]} | select(.include|length==2)') ;;
+            more-authorized-pull-android) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="more-authorized-pull-android")]} | select(.include|length==1)') ;;
+            preferences-pull-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("preferences-dirty-pull-"))]} | select(.include|length==2)') ;;
+            preferences-vertical) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|startswith("preferences-draft-language-")) or .lane=="preferences-dirty-pull-android")]} | select(.include|length==4)') ;;
+            admissions-draft-language) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("admissions-draft-language-"))]} | select(.include|length==3)') ;;
+            dirty-independent-owners) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="class-dirty-exit-android" or .lane=="bank-dirty-exit-android" or .lane=="admissions-draft-language-ios")]} | select(.include|length==3)') ;;
+            dirty-independent-owners-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|startswith("class-dirty-exit-")) or .lane=="bank-dirty-exit-android")]} | select(.include|length==4)') ;;
+            draft-chrome-and-fee) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="admissions-draft-language-ios" or .lane=="admissions-draft-language-android" or .lane=="bank-dirty-exit-ios" or .lane=="bank-dirty-exit-web" or .lane=="fee-settings-dirty-exit-android")]} | select(.include|length==5)') ;;
+            bank-history-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="bank-dirty-exit-android" or .lane=="bank-dirty-exit-web")]} | select(.include|length==2)') ;;
+            tariff-and-bank-mobile) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|startswith("fee-settings-dirty-exit-")) or .lane=="bank-dirty-exit-android" or .lane=="bank-dirty-exit-ios" or .lane=="payer-dirty-exit-android")]} | select(.include|length==6)') ;;
+            payer-dirty-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("payer-dirty-exit-"))]} | select(.include|length==3)') ;;
+            invoice-correction-dirty-pilot) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="invoice-correction-dirty-exit-android")]} | select(.include|length==1)') ;;
+            invoice-correction-dirty-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("invoice-correction-dirty-exit-"))]} | select(.include|length==3)') ;;
+            roster-transfer-dirty-pilot) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="roster-transfer-dirty-exit-android")]} | select(.include|length==1)') ;;
+            roster-transfer-dirty-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("roster-transfer-dirty-exit-"))]} | select(.include|length==3)') ;;
+            class-rollover-dirty-pilot) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="class-rollover-dirty-exit-android")]} | select(.include|length==1)') ;;
+            class-rollover-dirty-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("class-rollover-dirty-exit-"))]} | select(.include|length==3)') ;;
+            class-teacher-dirty-pilot) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="class-teacher-dirty-exit-android")]} | select(.include|length==1)') ;;
+            class-teacher-dirty-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("class-teacher-dirty-exit-"))]} | select(.include|length==3)') ;;
+            inbox-search-clear-pilot) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="inbox-search-clear-android")]} | select(.include|length==1)') ;;
+            inbox-search-clear-wi-wd) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="inbox-search-clear-ios" or .lane=="inbox-search-clear-web")]} | select(.include|length==2)') ;;
+            directory-and-calendar-scoped-pilots) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="directory-search-clear-android" or .lane=="calendar-localized-close-android")]} | select(.include|length==2)') ;;
+            inbox-axis-lock-pilot) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="inbox-axis-lock-android")]} | select(.include|length==1)') ;;
+            notice-deeplink-pilot) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="notice-deeplink-return-android")]} | select(.include|length==1)') ;;
+            home-comms-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="home-authorized-android-pull" or .lane=="legacy-communication-pilot-chat")]} | select(.include|length==2)') ;;
+            legacy-communication-reconcile) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("legacy-communication-pilot-"))]} | select(.include|length==2)') ;;
+            role-workflow-equivalence) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="role-pages-chromium" or .lane=="role-pages-webkit")]} | select(.include|length==2)') ;;
+            role-isolation) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("role-isolation-"))]} | select(.include|length==3)') ;;
+            held-scope-revoke-desktop) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="held-scope-revoke-desktop")]} | select(.include|length==1)') ;;
+            held-scope-revoke) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="held-scope-revoke-chromium" or .lane=="held-scope-revoke-webkit")]} | select(.include|length==2)') ;;
+            guided-scope) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="guided-scope-chromium" or .lane=="guided-scope-webkit")]} | select(.include|length==2)') ;;
+            teacher-profiles) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="teacher-scope-chromium")]} | select(.include|length==1)') ;;
+            finance-compact-admin) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="ios-finance-admin-de-320" or .lane=="ios-finance-admin-ar-320")]} | select(.include|length==2)') ;;
+            finance-empty) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="ios-finance-guardian-de-de-320")]} | select(.include|length==1)') ;;
+            scope) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="guardian-scope-chromium" or .lane=="guardian-scope-webkit" or .lane=="teacher-scope-webkit")]} | select(.include|length==3)') ;;
+            shadow) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="core-chromium" or .lane=="core-webkit" or .lane=="account-recovery" or .lane=="compat-firefox" or .lane=="ios-finance-guardian-de-de-320" or .lane=="guardian-scope-chromium" or .lane=="guardian-scope-webkit" or .lane=="teacher-scope-webkit")]} | select(.include|length==8)') ;;
+            *) exit 2 ;;
+          esac
+          echo "lanes=$lanes" >> "$GITHUB_OUTPUT"
+  browser:
+    needs: matrix
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.lanes) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/v3-node
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - name: Start this lane's disposable synthetic stack and browser
+        env:
+          ENGINE: ${{ matrix.engine }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/start-stack.ps1 &
+          stack_pid=$!
+          trap 'kill "$stack_pid" 2>/dev/null || true' EXIT
+          bash qa/readiness/install-browser.sh "$ENGINE"
+          wait "$stack_pid"
+          trap - EXIT
+      - name: Execute required V3 scenarios on the loopback app
+        env:
+          LANE: ${{ matrix.lane }}
+          QA_SCREENSHOTS_ONLY: '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          source qa/readiness/browser-dev-server.sh
+          trap 'qa_browser_stop_server || true' EXIT
+          qa_browser_start_server "$RUNNER_TEMP/v3-web-server.log"
+          node qa/ci/run-web-lane.mjs "$LANE"
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.artifacts
+        with:
+          name: v3-web-${{ matrix.lane }}
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/v3-web-output/${{ matrix.lane }}/
+            qa-artifacts/ui-after/
+            qa-artifacts/ui-manifests/
+            qa-artifacts/readiness/routes-*.json
+          if-no-files-found: error
+
+  trusted-voice:
+    name: Trusted authenticated voice (${{ matrix.browser }}${{ matrix.profile != '' && format(', {0}', matrix.profile) || '' }}${{ matrix.variant == 'discard' && ', discard' || matrix.variant == 'expiry' && ', expiry' || '' }})
+    if: inputs.mode == 'full' || (github.event_name == 'push' && (github.event.head_commit.message == 'V3_WEB_TRUSTED_VOICE_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_PROFILES_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DESKTOP_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_OPTIONS_COMPACT_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_ADAPTERS_PILOT'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.mode == 'full' && '[{"browser":"chromium","profile":""},{"browser":"webkit","profile":""},{"browser":"chromium","profile":"android-web"},{"browser":"chromium","profile":"desktop-web"},{"browser":"webkit","profile":"","variant":"discard"},{"browser":"chromium","profile":"android-web","variant":"discard"},{"browser":"chromium","profile":"desktop-web","variant":"discard"},{"browser":"webkit","profile":"","variant":"expiry"},{"browser":"chromium","profile":"android-web","variant":"expiry"},{"browser":"chromium","profile":"desktop-web","variant":"expiry"}]' || (github.event.head_commit.message == 'V3_WEB_VOICE_PROFILES_PILOT' && '[{"browser":"chromium","profile":"android-web"},{"browser":"chromium","profile":"desktop-web"}]') || (github.event.head_commit.message == 'V3_WEB_VOICE_DESKTOP_PILOT' && '[{"browser":"chromium","profile":"desktop-web"}]') || (github.event.head_commit.message == 'V3_WEB_VOICE_OPTIONS_COMPACT_PILOT' && '[{"browser":"webkit","profile":""},{"browser":"chromium","profile":"android-web"}]') || (github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_ADAPTERS_PILOT' && '[{"browser":"chromium","profile":"android-web","variant":"expiry"},{"browser":"chromium","profile":"desktop-web","variant":"expiry"}]') || (github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_PILOT' && '[{"browser":"webkit","profile":"","variant":"expiry"}]') || (github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_WEBKIT_PILOT' && '[{"browser":"webkit","profile":"","variant":"discard"}]') || (github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_PILOT' && '[{"browser":"webkit","profile":"","variant":"discard"},{"browser":"chromium","profile":"android-web","variant":"discard"},{"browser":"chromium","profile":"desktop-web","variant":"discard"}]') || '[{"browser":"webkit","profile":""}]') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/v3-node
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - name: Start this lane's isolated TLS Auth provider and browser
+        env:
+          ENGINE: ${{ matrix.browser }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/start-stack.ps1 -NativeAuthHttps &
+          stack_pid=$!
+          trap 'kill "$stack_pid" 2>/dev/null || true' EXIT
+          bash qa/readiness/install-browser.sh "$ENGINE"
+          if ! command -v certutil >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y libnss3-tools
+          fi
+          wait "$stack_pid"
+          trap - EXIT
+      - name: Run the selected authenticated voice journey
+        env:
+          QA_NATIVE_VOICE_BROWSER: ${{ matrix.browser }}
+          QA_NATIVE_VOICE_PROFILE: ${{ matrix.profile }}
+          QA_V3_CI_VOICE_EVIDENCE: '1'
+          QA_NATIVE_V3_UPLOAD_BACK: '1'
+          QA_NATIVE_V3_UPLOAD_DISCARD: ${{ matrix.variant == 'discard' && '1' || '' }}
+          QA_NATIVE_V3_UPLOAD_EXPIRY: ${{ matrix.variant == 'expiry' && '1' || '' }}
+          QA_SCREENSHOTS_ONLY: '1'
+        run: node qa/native/run-authenticated.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v3-web-trusted-voice-${{ matrix.browser }}${{ matrix.profile != '' && format('-{0}', matrix.profile) || '' }}${{ matrix.variant == 'discard' && '-discard' || matrix.variant == 'expiry' && '-expiry' || '' }}
+          path: ${{ runner.temp }}/native-reference-voice-https
+          if-no-files-found: error
+          retention-days: 7

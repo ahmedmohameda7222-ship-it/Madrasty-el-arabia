@@ -1,5 +1,9 @@
 package de.madrasty.app.attendance
 
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.ui.SchoolMultiline
+import de.madrasty.app.ui.PolishDetailHeader
+import androidx.compose.foundation.layout.heightIn
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -113,8 +116,7 @@ fun FamilyExcuseScreen(model:IdentityViewModel,child:String,initialDate:String?=
     BackHandler(onBack=close)
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        TextButton(onClick=close){Text(stringResource(R.string.back))}
-        Text(stringResource(R.string.excuse_title),style=MaterialTheme.typography.headlineMedium)
+        PolishDetailHeader(R.string.excuse_title,close)
         PolishDateField(R.string.excuse_date, input) { input = it }
         TextButton(enabled=timetableDate(input)&&day!=input,onClick={day=input}) {Text(stringResource(R.string.attendance_day_action))}
         val cached=fallback
@@ -132,12 +134,13 @@ fun FamilyExcuseScreen(model:IdentityViewModel,child:String,initialDate:String?=
             if(storageFailed)Text(stringResource(R.string.offline_storage_failed))
             if(!teaching)Text(stringResource(R.string.excuse_closed))
             if(current!=null && teaching && receipts.none {it.getString("state")=="pending"}){
-                OutlinedTextField(reason,{updated->
+                ActiveTask()
+                SchoolMultiline(stringResource(R.string.excuse_reason),reason){ updated ->
                     coroutine.launch{persist(JSONObject(current.toString()).put("reason",updated.take(500)))}
-                },Modifier.fillMaxWidth(),
-                    label={Text(stringResource(R.string.excuse_reason))},minLines=3,maxLines=5)
+                }
                 if(reason.isNotEmpty())Text(stringResource(R.string.excuse_draft))
-                Submit(reason.isNotBlank(),R.string.excuse_send,success=null){
+                Submit(reason.isNotBlank(),R.string.excuse_send,success=null,
+                    modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
                     val sentReason=reason.trim()
                     val previous=current.optJSONObject("inFlight")
                     val candidate=previous?.takeIf{it.getString("reason")==sentReason}

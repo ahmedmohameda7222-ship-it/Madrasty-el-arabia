@@ -1,0 +1,112 @@
+import {pathToFileURL} from 'node:url';
+import {readFileSync} from 'node:fs';
+import {nativeJourneys,optionalNativeJourneys} from '../native/native-shards.mjs';
+
+const ordinary=Object.freeze({
+  'attendance-back':'uiT0405SystemBackDoesNotLeaveAnActiveAttendanceTask',
+  'attendance-confirmation':'uiT0405SystemBackDoesNotDismissBusyAttendanceConfirmation',
+  'calendar-busy':'uiT0501CalendarSubmitRetainsLabelAndGeometryWhilePending',
+  'bank-pending':'uiT0405SystemBackDoesNotLeaveBankChangeWhileSaveIsPending',
+});
+export function getOrdinaryJourney(id){
+  if(!Object.hasOwn(ordinary,id))throw new Error(`Unknown V3 ordinary Android journey: ${JSON.stringify(id)}`);
+  return `de.madrasty.app.school.NativePolishShellTest#${ordinary[id]}`;
+}
+const legacyOrdinary=JSON.parse(readFileSync(new URL('./android-ordinary-legacy.json',import.meta.url),'utf8'));
+export function androidMatrix(kind){
+  const shadow=()=>Object.keys(ordinary).map(id=>({id,width:390,target:'default',journey:getOrdinaryJourney(id),folder:'',count:0}));
+  if(kind==='ordinary')return {include:shadow()};
+  const fallback=[30,35].map(api=>({id:'back-fallback-api'+api,api,width:390,target:'default',
+    journey:'de.madrasty.app.school.NativePolishShellTest#uiT0409NormalBackFallbackPreservesRootAndGuardedTask',folder:'',count:0}));
+  if(kind==='back-fallback')return {include:fallback};
+  const gestureFallback=[{id:'back-gesture-api35',api:35,width:390,target:'default',count:4,folder:'madrasty-back-qa',gestural:true,
+    journey:'de.madrasty.app.school.NativePolishShellTest#uiT0409GestureBackFallbackKeepsCancelAndBlocksDirtyRoot'}];
+  if(kind==='back-gesture')return {include:gestureFallback};
+  const font=[[1,'1.0'],[2,'2.0']].map(([scale,fontScale])=>({id:'sign-in-font-'+scale,api:35,width:320,
+    target:'default',journey:'de.madrasty.app.school.NativePolishShellTest#uiT1201PublicSignInPreservesArabicAndGermanAtSystemFontScale',
+    folder:'madrasty-font-qa',count:4,fontScale}));
+  if(kind==='sign-in-font')return {include:font};
+  const homePull=[{id:'home-pull-390',api:35,width:390,target:'default',folder:'',count:0,
+    journey:'de.madrasty.app.school.NativePolishShellTest#uiT0810HomeMaterialPullIgnoresCancelAfterThreshold'}];
+  if(kind==='home-pull')return {include:homePull};
+  if(kind==='ordinary-full'||kind==='ordinary-pilot'){
+    const legacy=legacyOrdinary.map(({sources,...row},index)=>({id:`legacy-${row.width}-${String(index+1).padStart(3,'0')}`,...row}));
+    const pilot=legacy.filter(row=>
+      (row.width===320 && (
+        row.journey.endsWith('#nativeAttachmentActionsUseCompactMaterialMenu') ||
+        row.journey.endsWith('#guardianChildMenuShowsOnlySelectedChildAndChangesContext'))) ||
+      (row.width===430 && row.journey.endsWith('.FamilyVisualTest#arabicDark')));
+    if(pilot.length!==3)throw new Error('Exactly three pilot profiles must be preserved');
+    return {include:[...shadow(),...(kind==='ordinary-full'?[...legacy,...fallback,...gestureFallback,...font,...homePull]:pilot)]};
+  }
+  if(kind==='authenticated')return {include:[320,390].flatMap(width=>nativeJourneys.map(journey=>({width,journey})))};
+  const advancedPayment=[320,390].map(width=>({width,journey:'nativeFinancePaymentPersistsAndPayerReadsReceipt',variant:'advanced-payment'}));
+  if(kind==='advanced-payment')return {include:advancedPayment};
+  const dirtyPayment=[320,390].map(width=>({width,journey:'nativeFinancePaymentPersistsAndPayerReadsReceipt',variant:'dirty-payment'}));
+  if(kind==='dirty-payment')return {include:dirtyPayment};
+  const dirtyReview=[{width:390,journey:'nativeFinancePaymentPersistsAndPayerReadsReceipt',variant:'dirty-payment-review'}];
+  if(kind==='dirty-payment-review')return {include:dirtyReview};
+  const financeTaskShell=[320,390].map(width=>({width,journey:'nativeFinancePaymentPersistsAndPayerReadsReceipt',variant:'finance-task-shell'}));
+  if(kind==='finance-task-shell')return {include:financeTaskShell};
+  const financeQuickShell=financeTaskShell.map(row=>({...row,variant:'finance-quick-shell'}));
+  if(kind==='finance-quick-shell')return {include:financeQuickShell};
+  const nativeInboxPull=[320,390].map(width=>({width,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'inbox-pull'}));
+  if(kind==='inbox-pull')return {include:nativeInboxPull};
+  const nativeInboxIme=nativeInboxPull.map(row=>({...row,variant:'inbox-pull-ime'}));
+  if(kind==='inbox-pull-ime')return {include:nativeInboxIme};
+  const wideVoice=[{width:840,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'wide-voice'}];
+  if(kind==='wide-voice')return {include:wideVoice};
+  const voiceDiscard=[{width:390,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'voice-discard'}];
+  if(kind==='voice-discard')return {include:voiceDiscard};
+  const voiceExpiry=[320,390].map(width=>({width,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'voice-expiry'}));
+  if(kind==='voice-expiry')return {include:voiceExpiry};
+  const voiceContact=voiceExpiry.map(row=>({...row,variant:'voice-contact-overlay'}));
+  if(kind==='voice-contact-overlay')return {include:voiceContact};
+  if(kind==='closing-pending')return {include:[
+    ...voiceExpiry.filter(row=>row.width===390),
+    ...androidMatrix('authenticated').include.filter(row=>row.width===390&&row.journey==='nativeRoleProfileGuardianGerman'),
+  ]};
+  const dirtyEditors=[320,390].map(width=>({width,journey:'nativeAttendanceExcuseAndApprovalPersistAcrossRoles',variant:'dirty-editors'}));
+  if(kind==='dirty-editors')return {include:dirtyEditors};
+  const individualGrade=[320,390].map(width=>({width,journey:'nativeAttendanceExcuseAndApprovalPersistAcrossRoles',variant:'individual-grade'}));
+  if(kind==='individual-grade')return {include:individualGrade};
+  const systemGradeBack=[320,390].map(width=>({width,journey:'nativeAttendanceExcuseAndApprovalPersistAcrossRoles',variant:'system-grade-back'}));
+  if(kind==='system-grade-back')return {include:systemGradeBack};
+  const systemProfileBack=[320,390].map(width=>({width,journey:'nativeRoleProfileGuardianGerman',variant:'system-profile-back'}));
+  if(kind==='system-profile-back')return {include:systemProfileBack};
+  const profilePending=systemProfileBack.map(row=>({...row,variant:'profile-pending'}));
+  if(kind==='profile-pending')return {include:profilePending};
+  const rootReselect=systemProfileBack.map(row=>({...row,variant:'root-reselect'}));
+  if(kind==='root-reselect')return {include:rootReselect};
+  const detailReselect=systemProfileBack.map(row=>({...row,variant:'detail-reselect'}));
+  if(kind==='detail-reselect')return {include:detailReselect};
+  const profileEdge=systemProfileBack.filter(row=>row.width===390).map(row=>({...row,variant:'profile-edge'}));
+  if(kind==='profile-edge')return {include:profileEdge};
+  const publicationPending=[320,390].map(width=>({width,journey:'nativeCalendarDraftExitAndPublicationPersistAcrossRoles',variant:'publication-pending'}));
+  if(kind==='publication-pending')return {include:publicationPending};
+  const authHomePull=systemProfileBack.map(row=>({...row,variant:'home-pull-authenticated'}));
+  if(kind==='home-pull-authenticated')return {include:authHomePull};
+  const heldTeacherRead=[{width:390,journey:'nativePromotedTeacherSwitchesAdminAndReturnsToTeaching',variant:'held-teacher-read'}];
+  if(kind==='held-teacher-read')return {include:heldTeacherRead};
+  const dirtyRoleProfile=[320,390].map(width=>({...heldTeacherRead[0],width,variant:'dirty-role-profile'}));
+  if(kind==='dirty-role-profile')return {include:dirtyRoleProfile};
+  const dirtyTaskPull=systemProfileBack.map(row=>({...row,variant:'profile-pull-dirty'}));
+  if(kind==='profile-pull-dirty')return {include:dirtyTaskPull};
+  const scopedLanguage=systemProfileBack.map(row=>({...row,variant:'scoped-draft-language'}));
+  if(kind==='scoped-draft-language')return {include:scopedLanguage};
+  const preferencesPull=systemProfileBack.map(row=>({...row,variant:'preferences-draft-pull'}));
+  if(kind==='preferences-draft-pull')return {include:preferencesPull};
+  const bankDirty=[320,390].map(width=>({width,journey:optionalNativeJourneys.bankDirty}));
+  if(kind==='native-bank-dirty')return {include:bankDirty};
+  const directorySearch=[320,390].map(width=>({width,journey:optionalNativeJourneys.directorySearch}));
+  if(kind==='native-directory-search')return {include:directorySearch};
+  const staffSearch=[320,390].map(width=>({width,journey:optionalNativeJourneys.staffSearch}));
+  if(kind==='native-staff-search')return {include:staffSearch};
+  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...voiceContact,...individualGrade,...dirtyPayment,...dirtyReview,...systemGradeBack,...systemProfileBack,...financeTaskShell,...financeQuickShell,...heldTeacherRead,...nativeInboxPull,...nativeInboxIme,...profilePending,...rootReselect,...detailReselect,...profileEdge,...publicationPending,...authHomePull,...dirtyRoleProfile,...dirtyTaskPull,...scopedLanguage,...preferencesPull,...bankDirty,...directorySearch,...staffSearch]};
+  throw new Error(`Unknown Android V3 matrix: ${JSON.stringify(kind)}`);
+}
+if(import.meta.url===pathToFileURL(process.argv[1]??'').href){
+  const [action,value,...extra]=process.argv.slice(2);
+  if(extra.length||!value||!['matrix','ordinary-method'].includes(action))throw new Error('Usage: android-selection.mjs matrix <kind> | ordinary-method <id>');
+  console.log(action==='matrix'?JSON.stringify(androidMatrix(value)):getOrdinaryJourney(value));
+}

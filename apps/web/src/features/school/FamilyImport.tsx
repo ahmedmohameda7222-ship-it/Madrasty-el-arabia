@@ -1,5 +1,6 @@
 "use client";
 
+import { NativeActionGroup, NativeChoiceRow, NativeStepCaption } from "../../ui/NativeControls";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
@@ -197,7 +198,8 @@ export function FamilyImport({ locale, job }: { locale: Locale; job?:string }) {
   return <div className="family-workspace family-import">
     <Link className="plain-button family-back" href={`/${locale}/school/students`}>{tr("Zurück","عودة")}</Link>
     <h1>{text.title}</h1>
-    <p role="status">{tr("Schritt","الخطوة")} {stage}/4 · {[tr("Datei auswählen","اختيار الملف"),text.mapping,text.review,text.receipt][stage-1]}</p>
+    <NativeStepCaption label={tr("Schritt","الخطوة")} current={stage} total={4}
+      title={[tr("Datei auswählen","اختيار الملف"),text.mapping,text.review,text.receipt][stage-1]??""}/>
     {stage===1&&<section className="auth-card">
       {history.length>0&&<details><summary>{tr("Frühere Importe","الاستيرادات السابقة")}</summary>{history.map(item=><button type="button" className="plain-button" key={item.id} disabled={pending} onClick={()=>void run(async()=>{rememberJob(item.id);await resume(item.id);})}>{item.fileName} · {item.state==="committed"?text.receipt:tr("Fortsetzen","استكمال")}</button>)}</details>}
       <p>{text.instructions}</p>
@@ -254,11 +256,11 @@ export function FamilyImport({ locale, job }: { locale: Locale; job?:string }) {
         {rows.slice(0, limit).map((row) => <ImportRow key={row.rowNo} locale={locale} row={row} busy={pending} save={decide} />)}
       </ol>
       {rows.length > limit && <button className="plain-button" onClick={() => setLimit(limit + 40)}>{text.next}</button>}
-      <label className="family-import-confirm"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>{tr("Ich habe die Verknüpfungen geprüft.","راجعت روابط الطلاب وأولياء الأمور.")}</label>
-      <div className="family-import-review-actions"><button className="plain-button" disabled={pending} onClick={()=>setStage(2)}>{tr("Zuordnung bearbeiten","تعديل الأعمدة")}</button>
+      <NativeChoiceRow className="family-import-confirm" checked={confirmed} disabled={pending} onChange={e=>setConfirmed(e.target.checked)}>{tr("Ich habe die Verknüpfungen geprüft.","راجعت روابط الطلاب وأولياء الأمور.")}</NativeChoiceRow>
+      <NativeActionGroup className="family-import-review-actions"><button className="plain-button" disabled={pending} onClick={()=>setStage(2)}>{tr("Zuordnung bearbeiten","تعديل الأعمدة")}</button>
       <button className="primary-button" disabled={!confirmed || pending || Boolean(preview.counts.conflict || preview.counts.revoked)
         || preview.counts.new + preview.counts.existing === 0}
-        onClick={() => void run(async () => {setReceipt(await command(`${base}/${preview.id}/commit`, "POST", { reviewedRevision: preview.revision }, importReceiptSchema));setStage(4);})}>{text.commit}</button></div>
+        onClick={() => void run(async () => {setReceipt(await command(`${base}/${preview.id}/commit`, "POST", { reviewedRevision: preview.revision }, importReceiptSchema));setStage(4);})}>{text.commit}</button></NativeActionGroup>
     </section>}
     {stage===4&&receipt && <section className="auth-card">
       <h2>{text.receipt}</h2>
@@ -269,7 +271,9 @@ export function FamilyImport({ locale, job }: { locale: Locale; job?:string }) {
       {receipt.eligibleGuardians > 0 && <Link className="plain-button" href={`/${locale}/school/students?batchId=${receipt.id}`}>{text.eligible}</Link>}
     </section>}
     {stage>1&&<button type="button" className="plain-button" disabled={pending} onClick={()=>{rememberJob();setStage(1);setFile(undefined);setInspection(undefined);setPreview(undefined);setReceipt(undefined);setConfirmed(false);void requestApi(base,importVersionSchema.array()).then(({data})=>setHistory(data)).catch(()=>{});}}>{tr("Neuer Import","استيراد جديد")}</button>}
-    {pending && <p role="status">{translated.pending}</p>}
+    <div role="status" className="family-import-pending">{pending&&<>
+      <progress aria-label={translated.pending}/><span>{translated.pending}</span>
+    </>}</div>
     {error && <p role="alert" className="notice">{error}</p>}
   </div>;
 }

@@ -10,11 +10,12 @@ permissions:
   contents: read
 concurrency:
   group: native-reference-${{ github.ref }}
-  cancel-in-progress: true
+  # Let the scoped V3 authenticated matrix finish collecting evidence.
+  cancel-in-progress: ${{ github.event_name != 'pull_request' || github.head_ref != 'feat/native-ui-v3-implementation-2026-12-12' }}
 jobs:
   android:
     needs: native-compile-cache
-    if: github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards')))
+    if: github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards' || github.head_ref == 'feat/native-ui-v3-implementation-2026-12-12')))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -183,7 +184,7 @@ jobs:
           if-no-files-found: warn
 
   native-compile-cache:
-    if: github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards')))
+    if: github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards' || github.head_ref == 'feat/native-ui-v3-implementation-2026-12-12')))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -233,7 +234,7 @@ jobs:
           key: native-public-compile-v1-${{ runner.os }}-${{ github.event.pull_request.head.sha || github.sha }}
 
   native-authenticated-journeys:
-    if: github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards')))
+    if: github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards' || github.head_ref == 'feat/native-ui-v3-implementation-2026-12-12')))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs: native-compile-cache
@@ -335,7 +336,7 @@ jobs:
 
 
   native-private-media:
-    if: github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards')))
+    if: github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards' || github.head_ref == 'feat/native-ui-v3-implementation-2026-12-12')))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     strategy:
@@ -370,7 +371,7 @@ jobs:
           if-no-files-found: error
 
   native-authenticated-completeness:
-    if: always() && (github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards'))))
+    if: always() && (github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards' || github.head_ref == 'feat/native-ui-v3-implementation-2026-12-12'))))
     needs: [native-authenticated-journeys, native-private-media]
     runs-on: ubuntu-latest
     timeout-minutes: 5

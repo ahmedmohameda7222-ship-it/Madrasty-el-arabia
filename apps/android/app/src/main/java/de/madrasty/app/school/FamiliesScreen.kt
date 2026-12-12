@@ -1,5 +1,7 @@
 package de.madrasty.app.school
 
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.ui.SkeletonShape
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -11,6 +13,7 @@ import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
@@ -74,8 +77,8 @@ fun FamiliesScreen(model: IdentityViewModel, initialStudent: String? = null,
         val id=target!!
         key(mode,id){FamilyRecord(model,mode,id,requests,initialLink,forStudent,openEnrollment,pickGuardian={forStudent=id;mode="guardians";target=null;group=null},openGroup={group=it;target=null;mode="families"},openGuardian={mode="guardians";target=it}){target=it}}
         if(mode=="students"&&openPayer!=null)TextButton(onClick={openPayer(id)}){Text(fm("Zahlungspflichtige Person","مسؤول السداد"))}
-        if(mode=="students"&&openInvoices!=null)TextButton(onClick={openInvoices(id)}){Text(stringResource(R.string.fee_invoices))}
-        if(mode=="students"&&openStops!=null)TextButton(onClick={openStops(id)}){Text(stringResource(R.string.stop_title))}
+        if(mode=="students"&&openInvoices!=null)TextButton(onClick={openInvoices(id)},modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.fee_invoices))}
+        if(mode=="students"&&openStops!=null)TextButton(onClick={openStops(id)},modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.stop_title))}
         return
     }
     if(group!=null){
@@ -134,7 +137,7 @@ internal fun RecordPicker(model: IdentityViewModel, mode: String, ungrouped:Bool
         FamilyChoice(fm("Status","الحالة"),status,listOf("" to fm("Alle","الكل"),"active" to fm("Aktiv","نشط"),"inactive" to fm("Inaktiv","غير نشط"))){status=it}
         FamilyChoice(fm("Klasse","الفصل"),classId,listOf("" to fm("Alle","الكل"),"none" to fm("Ohne Klasse","بدون فصل"))+classes.map{it.getString("id") to classLabel(it,language)}){classId=it}
     }
-    AsyncSurface(state) { page ->
+    AsyncSurface(state,SkeletonShape.Directory) { page ->
         if (page.data.isEmpty()) Text(stringResource(if (filter.isEmpty()) R.string.empty else R.string.filtered_empty))
         page.data.filter{it.getString("id") !in exclude}.forEach { row ->
             ListItem(modifier=Modifier.fillMaxWidth().clickable{select(row)},headlineContent={Text(isolate(row.getString("displayName")))},supportingContent={
@@ -171,7 +174,7 @@ private fun FamilyRecord(model: IdentityViewModel, mode: String, id: String,
     }
     Text(stringResource(if (isStudent) R.string.student_profile else R.string.guardian_profile),
         Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-    AsyncSurface(value) { record ->
+    AsyncSurface(value,SkeletonShape.Detail) { record ->
         key(record.optInt("revision")) {
             ProfileForm(record, isStudent, new) { input ->
                 val response = model.schoolCommand(requests, path, if (new) "POST" else "PATCH", input)
@@ -179,10 +182,27 @@ private fun FamilyRecord(model: IdentityViewModel, mode: String, id: String,
                 if (!new) generation++
             }
         }
-        if(!new)record.optJSONArray("familyGroups")?.objects()?.forEach{g->TextButton(onClick={openGroup(g.getString("id"))}){Text(isolate(g.getString("displayName")))}}
+        if (!new) record.optJSONArray("familyGroups")?.objects()?.takeIf { it.isNotEmpty() }?.let { groups ->
+            PolishGroup {
+                groups.forEachIndexed { index, group ->
+                    if (index > 0) HorizontalDivider(Modifier.padding(start=16.dp))
+                    PolishRow(title=isolate(group.getString("displayName"))) { openGroup(group.getString("id")) }
+                }
+            }
+        }
         if (!new && isStudent) {
             record.optJSONObject("currentClass")?.let{Text(classLabel(it,LocalConfiguration.current.locales[0].language))}
-            record.optJSONArray("guardianRelationships")?.objects()?.forEach{g->TextButton(onClick={openGuardian(g.getString("guardianId"))}){Text(isolate(g.optString("guardianName"))+" · "+familyLinkLabel(g.optString("state")))}}
+            record.optJSONArray("guardianRelationships")?.objects()?.takeIf { it.isNotEmpty() }?.let { relationships ->
+                PolishGroup {
+                    relationships.forEachIndexed { index, relationship ->
+                        if (index > 0) HorizontalDivider(Modifier.padding(start=16.dp))
+                        PolishRow(
+                            title=isolate(relationship.optString("guardianName")),
+                            subtitle=familyLinkLabel(relationship.optString("state")),
+                        ) { openGuardian(relationship.getString("guardianId")) }
+                    }
+                }
+            }
             TextButton(onClick=pickGuardian) { Text(stringResource(R.string.choose_guardian_for_student)) }
             TextButton(onClick={openEnrollment(id)}) { Text(stringResource(R.string.place_students)) }
         }
@@ -192,6 +212,7 @@ private fun FamilyRecord(model: IdentityViewModel, mode: String, id: String,
 
 @Composable
 private fun ProfileForm(record: JSONObject, student: Boolean, new: Boolean, command: suspend (JSONObject) -> Unit) {
+    ActiveTask()
     val uiLocale = if (LocalConfiguration.current.locales[0].language == "de") "de" else "ar"
     var name by remember { mutableStateOf(record.optString("displayName")) }
     var state by remember { mutableStateOf(record.optString("state", "active")) }
@@ -343,7 +364,7 @@ fun ChildrenScreen(model: IdentityViewModel,
             if (error.status in listOf(401,403,404)) AsyncState.Forbidden() else AsyncState.Error(retry = { count++ })
         } catch (_: Exception) { AsyncState.Error(retry = { count++ }) }
     }
-    AsyncSurface(state) { records ->
+    AsyncSurface(state,SkeletonShape.Directory) { records ->
         if (records.isEmpty()) Text(stringResource(R.string.empty))
         // Keep access to locally stored drafts, which is not a family-finance shortcut.
         openOffline?.let{open->

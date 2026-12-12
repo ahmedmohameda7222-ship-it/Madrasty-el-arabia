@@ -1,5 +1,6 @@
 package de.madrasty.app.school
 
+import de.madrasty.app.ui.ActiveTask
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -30,6 +31,7 @@ internal fun FamilyGroupScreen(model:IdentityViewModel,id:String,requests:Mutabl
         catch(e:CancellationException){throw e}catch(_:Exception){AsyncState.Error(retry={generation++})}
     }
     AsyncSurface(result){g->
+        if(edit||attach!=null||create!=null)ActiveTask()
         val adults=g.getJSONArray("guardians").let{a->List(a.length(),a::getJSONObject)}
         val children=g.getJSONArray("children").let{a->List(a.length(),a::getJSONObject)}
         val links=g.getJSONArray("links").let{a->List(a.length(),a::getJSONObject)}

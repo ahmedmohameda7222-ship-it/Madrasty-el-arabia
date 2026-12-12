@@ -1,5 +1,7 @@
 "use client";
 
+import { NativeButton } from "../../ui/NativeControls";
+import { ActiveTask } from "../../ui/ScreenMode";
 import { useEffect,useState,type FormEvent } from "react";
 import {
   activityCreate,activityEntry,activityHistoryRow,activityMarkInput,activityMarkReceipt,activityRosterRow,
@@ -131,6 +133,7 @@ function TeachingForm({locale,offering,item,cancel,saved}:{locale:Locale;offerin
     finally{setBusy(false);}
   }
   return <form className="auth-form" onSubmit={submit}>
+    <ActiveTask/>
     <label>{text.date}<input type="date" required value={date} onChange={(event)=>{setDate(event.target.value);setTeacher("");}}/></label>
     {validDate&&<TimetableRead locale={locale} result={choices}>{(items)=><label>{text.teacher}
       <select value={items.some((option)=>option.id===teacher)?teacher:(items.length===1?items[0].id:"")} required
@@ -151,7 +154,7 @@ function TeachingForm({locale,offering,item,cancel,saved}:{locale:Locale;offerin
     </select></label>}
     <label>{text.notes}<textarea required maxLength={12000} rows={5} dir="auto" value={notes} onChange={(event)=>setNotes(event.target.value)}/></label>
     {error&&<p role="alert">{error}</p>}
-    <button type="submit" className="primary-button" disabled={busy||!validDate}>{text.save}</button>
+    <NativeButton type="submit" variant="primary" busy={busy} busyLabel={locale==="ar"?"جارٍ الحفظ":"Wird gespeichert"} disabled={!validDate}>{text.save}</NativeButton>
     <button type="button" className="plain-button" disabled={busy} onClick={cancel}>{text.cancel}</button>
   </form>;
 }
@@ -205,11 +208,12 @@ function NewActivity({locale,offering,cancel,saved}:{locale:Locale;offering:stri
     finally{setBusy(false);}
   }
   return <form className="auth-form" onSubmit={submit}>
+    <ActiveTask/>
     <label>{text.name}<input required maxLength={200} value={title} onChange={(event)=>setTitle(event.target.value)}/></label>
     <label>{text.date}<input type="date" required value={date} onChange={(event)=>setDate(event.target.value)}/></label>
     <label>{text.maximum}<input inputMode="decimal" required value={max} onChange={(event)=>setMax(event.target.value)}/></label>
     {error&&<p role="alert">{error}</p>}
-    <button className="primary-button" type="submit" disabled={busy}>{text.save}</button>
+    <NativeButton type="submit" variant="primary" busy={busy} busyLabel={locale==="ar"?"جارٍ الحفظ":"Wird gespeichert"}>{text.save}</NativeButton>
     <button className="plain-button" type="button" disabled={busy} onClick={cancel}>{text.cancel}</button>
   </form>;
 }
@@ -255,10 +259,11 @@ function ActivityMark({locale,activity,row,changed}:{locale:Locale;activity:Acti
       score:row.score===null?"":String(row.score),original:row.score,revision:row.revision,visible:row.visible,reason:"",
     })}>{text.edit}</button>}
     {activity.canEdit&&draft&&<form className="auth-form" onSubmit={submit}>
+    <ActiveTask/>
       <label>{text.score}<input inputMode="decimal" value={draft.score} onChange={(event)=>setDraft({...draft,score:event.target.value})}/></label>
       {draft.visible&&proposed!==draft.original&&<label>{text.correction}<textarea required maxLength={500} value={draft.reason}
         onChange={(event)=>setDraft({...draft,reason:event.target.value})}/></label>}
-      <button className="primary-button" type="submit" disabled={busy}>{text.save}</button>
+      <NativeButton type="submit" variant="primary" busy={busy} busyLabel={locale==="ar"?"جارٍ الحفظ":"Wird gespeichert"}>{text.save}</NativeButton>
       <button className="plain-button" type="button" disabled={busy} onClick={()=>setDraft(undefined)}>{text.cancel}</button>
     </form>}
     {notice&&<p role={notice.error?"alert":"status"}>{notice.copy}</p>}

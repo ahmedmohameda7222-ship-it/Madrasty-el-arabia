@@ -1,0 +1,113 @@
+{
+  "case": "UI-T04-04",
+  "mode": "inherited-web-caller-mapping-only",
+  "groups": {
+    "runtime-mapped": {
+      "WR-002": {
+        "component": "ProfileEditor",
+        "note": "R117/R120/R124 real authorized Profile route, all three adapters, return/cancel and unchanged authority; true Chromium unload remains distinct from WebKit policy observation."
+      },
+      "WR-035": {
+        "component": "Gradebook",
+        "note": "R80/R108/R155 real guarded roster routes across three adapters, including a real canceled browser Back; queue wrapper has no separate mutable draft."
+      },
+      "WR-044": {
+        "component": "RecordPayment",
+        "note": "R130/R136 exact authorized task route, clean, simple dirty and advanced review cancel/discard across three adapters, no receipt. Actual period-aware finance caller separately measured in T03-09."
+      },
+      "WR-026": {
+        "component": "SchoolCalendar",
+        "note": "R222 actual unsaved weekdays modal across WI/WA/WD now keeps toggled Sunday/focus on Cancel and restores opener after discard with no PATCH. R153/R159 actual nonmodal date Save and R131/R137 pending weekdays remain separate; no claim about every calendar action."
+      },
+      "WR-015": {
+        "component": "FamilyExcuse",
+        "note": "R224/R228 actual WI/WA/WD Guardian returned through contextual Back and reopened the same authorized child/date with the existing device-only excuse reason intact, zero submit and unchanged authority. Separate from teacher reconcile and role-safe storage clearance."
+      },
+      "WR-040": {
+        "component": "SchoolPublishing",
+        "note": "R233 actual WD silent unsaved news loss; R236 actual WI/WA/WD passes real editor Back/Keep/explicit discard, protected draft retained with focus, no mutation and correct list. This scope is independent of signed publish/withdraw and pending server outcomes."
+      },
+      "WR-024": {
+        "component": "BankSettings",
+        "note": "Bank beneficiary pre-preview draft verified on real WA/WI/WD. Chromium uses same-document exact caller, WI ordinary existing More Back; Keep retains benign field, discard applies no write, preview credentials/step-up/pending confirmation remain separate."
+      }
+    },
+    "read-only-in-scope": {
+      "WR-022": {
+        "component": "AttendanceHistory",
+        "note": "R13 supervisor stored history is read-only and not DailySheet. The same wrapper also allows actual Teacher correction/cancel if the row permits it; its separate reason/preview editor and allowed exits are not covered by the supervisor pass."
+      }
+    },
+    "separate-held-observation": {},
+    "client-owner-mapping-needed": {
+      "WR-020": {
+        "component": "TeachingActivity",
+        "note": "Only actual draft-capable role and detail controls apply. Do not copy Gradebook roster results to different academic workflows."
+      },
+      "WR-021": {
+        "component": "StaffAssignments",
+        "note": "Real wrapper can select StaffWorkspace, assignments, provision-only based on role. Map appropriate client editor, not every forbidden or read-only branch."
+      },
+      "WR-025": {
+        "component": "BroadcastHub",
+        "note": "Existing recipient/media compose can own draft; visible list and thread-only entry are not dirty-edit runtime equivalents."
+      },
+      "WR-027": {
+        "component": "ClassWorkspace",
+        "note": "Selected class disclosure and class chooser guard mapped in R263 real WA/WI/WD. Class teacher assignment has green real save and clean cancel, no guarded route-unmount evidence; transfer and rollover have actual historical API coverage, no dirty exit coverage. R275 actual transfer Close stages date, target and reason with exact Keep/Discard and unchanged dated roster/history across WA/WI/WD. R290 exact Rollover toggle now passes WA/WI/WD. R292 real teacher draft/advanced assignments link guards all three Web adapters. Withdrawal and separate shell/year exits remain open."
+      },
+      "WR-028": {
+        "component": "Curriculum",
+        "note": "Map current permitted edit, draft/Back and exact retained focus. Its learner-only browse does not have the same editing condition."
+      },
+      "WR-029": {
+        "component": "StopQueue",
+        "note": "Separate any editable review from read-only queue and inherited finance parent. Confirm duties against actual existing scopes."
+      },
+      "WR-030": {
+        "component": "Evaluations",
+        "note": "Older create/read suites can prove some permitted mutations; not automatically cancel/reselect/dirty focused evidence."
+      },
+      "WR-032": {
+        "component": "Exams",
+        "note": "Check existing teacher publication/marks phase evidence before rerunning. Guardian read-only branch not equivalent to teacher editor."
+      },
+      "WR-033": {
+        "component": "FeeSettings",
+        "note": "R266 monthly tariff edit/Bank-link and R269 selected pupil payer effective-month/Select Pupil no-write guards both pass all three Web adapters. Requirements for automatic schedule and permitted shell return are separate."
+      },
+      "WR-036": {
+        "component": "Homework",
+        "note": "Gradebook/assignment draft path is a separate client owner from Homework composer even when sharing the same fixture."
+      },
+      "WR-037": {
+        "component": "InvoiceDetails",
+        "note": "R274 exact invoice correction reason/filtered contextual Back passes WA/WI/WD. Family Finance and payment composer are separate owners; do not infer dirty guards across browse scopes or another correction exit."
+      },
+      "WR-038": {
+        "component": "IssueInvoices",
+        "note": "Distinct task-scoped dirty issuer review, not covered by entered/held received-payment receipt. Preserve original issuer selection evidence."
+      },
+      "WR-039": {
+        "component": "ReportQueue",
+        "note": "Review disposition owns supported edits, not the authorized queue list; map legacy role interactions before testing more."
+      },
+      "WR-043": {
+        "component": "ReceiptDetails",
+        "note": "ReceiptDetails, Cashbook and Reconciliation modes have different interaction; map exact supported edit owner rather than assuming all views are mutable."
+      },
+      "WR-046": {
+        "component": "StopReview",
+        "note": "Independent review and contextual return, not covered by neighboring finance navigation or payment tests alone."
+      },
+      "WR-047": {
+        "component": "Timetable",
+        "note": "Only the actual editable role/variant supports staged timetable changes; existing guardian browse or display evidence is not a guard acceptance."
+      },
+      "WR-049": {
+        "component": "FamilyImport",
+        "note": "Map actual continuity of in-flight edit and clean/ineligible branches; no inference from shared language-only Calendar controls."
+      }
+    }
+  }
+}

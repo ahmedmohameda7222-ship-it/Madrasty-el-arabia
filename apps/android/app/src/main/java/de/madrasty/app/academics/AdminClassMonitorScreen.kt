@@ -1,5 +1,6 @@
 package de.madrasty.app.academics
 
+import de.madrasty.app.ui.SkeletonShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -104,14 +106,14 @@ fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:String="stude
         Text(stringResource(R.string.monitor_read_only),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
         TextButton(onClick={refresh++}){Text(stringResource(R.string.monitor_refresh))}
         when{
-            student!=null->AsyncSurface(profile){report->
+            student!=null->AsyncSurface(profile,SkeletonShape.Detail){report->
                 val pupil=report.getJSONObject("student")
                 Text(isolate(pupil.getString("name")),style=MaterialTheme.typography.titleLarge)
                 Text(isolate(pupil.getString("number")))
                 MonitorSections(MonitorSection.entries.filter{it!=MonitorSection.Students&&it!=MonitorSection.Teaching},pupilSection){pupilSection=it}
                 MonitorRows(report,pupilSection,language,true,{})
             }
-            classroom!=null->AsyncSurface(dashboard){report->
+            classroom!=null->AsyncSurface(dashboard,SkeletonShape.Roster){report->
                 val room=report.getJSONObject("classroom")
                 Text(classLabel(room,language),style=MaterialTheme.typography.titleLarge)
                 Text(stringResource(R.string.monitor_teacher)+": "+(room.text("teacherName")?:stringResource(R.string.monitor_no_teacher)))
@@ -163,7 +165,8 @@ fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:String="stude
 private fun MonitorSections(sections:List<MonitorSection>,selected:MonitorSection,choose:(MonitorSection)->Unit){
     FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
         sections.forEach{section->
-            FilterChip(selected=selected==section,onClick={choose(section)},label={Text(stringResource(section.label))})
+            FilterChip(selected=selected==section,onClick={choose(section)},
+                modifier=Modifier.testTag("monitor-section-${section.field}"),label={Text(stringResource(section.label))})
         }
     }
 }

@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
-import { devices, expect, test, type Page } from "@playwright/test";
+import { devices, expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { schoolFixtures, type FixtureSchool } from "../fixtures/school";
 import { setUpCalendar } from "../fixtures/calendar";
 import { schoolClock as clock } from "../fixtures/clock";
 import { fixtureApi } from "../support/api";
-import { localOrigin } from "../support/target";
+import { localOrigin, performanceProduction } from "../support/target";
+import {browserOptionsFor} from "../support/editor-platform";
 import { invoiceDetail, invoicePreview, invoiceBatch } from "../../packages/contracts/src/finance/invoices";
 import { receiptDetail, receiptMutation } from "../../packages/contracts/src/finance/receipts";
 
@@ -64,8 +65,12 @@ const output="qa-artifacts/ui-after/";
 async function capture(page:Page,name:string){
   const main=page.locator(".school-content");
   await expect(main.locator("h1").first()).toBeVisible();
-  await expect(main.locator('[data-async-state="loading"]')).toHaveCount(0);
-  await expect(main.locator('[data-async-state="error"],[data-async-state="forbidden"]')).toHaveCount(0);
+  // Closed disclosures intentionally defer their reads (including the
+  // payer statement). Do not require hidden loaders to disappear before a
+  // screenshot; explicitly exercise and verify the disclosed read below.
+  const shown=":not(details:not([open]) *):visible";
+  await expect(main.locator('[data-async-state="loading"]'+shown)).toHaveCount(0);
+  await expect(main.locator(':is([data-async-state="error"],[data-async-state="forbidden"],[data-async-state="offline"])'+shown)).toHaveCount(0);
   expect(await main.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await main.evaluate(el=>el.scrollTop=0);
   await page.screenshot({path:output+name+"-top.png",animations:"disabled"});
@@ -152,7 +157,12 @@ test("populated finance: actual synthetic invoices, receipts, balance, PDF links
             await page.emulateMedia({colorScheme:theme,reducedMotion:"reduce"});
             const response=await page.goto(root+route);
             expect(response?.status()).toBe(200);
-            await expect(page).toHaveURL(localOrigin+root+route);
+            const requested=new URL(root+route,localOrigin);
+            if(s.persona==="admin"&&route==="invoices"){
+              // Staff FamilyFinance records the current school period in the URL.
+              requested.searchParams.set("period",clock.month);
+            }
+            await expect(page).toHaveURL(requested.href);
           }
           await go("finance-reports");
           await expect(page.getByText(s.persona==="admin"?(s.locale==="ar"?"رصيد الخزنة الحالي":"Aktueller Kassenbestand"):(s.locale==="ar"?"المبلغ المتبقي":"Offener Betrag"),{exact:true}).first()).toBeVisible();
@@ -171,10 +181,27 @@ test("populated finance: actual synthetic invoices, receipts, balance, PDF links
             await capture(page,prefix+"overview-advanced");
           }
           if(s.persona==="guardian"&&(width===320||width===390)){
-            await page.getByText(s.locale==="ar"?"الفواتير والإيصالات":"Rechnungen und Belege",{exact:true}).click();
+            const summary=page.locator(".school-content details > summary").filter({hasText:s.locale==="ar"?/^حركات كشف الحساب$/:/^Buchungsvorgänge$/});
+            const disclosure=summary.locator("..");
+            await expect(disclosure).not.toHaveAttribute("open","");
+            const [statement]=await Promise.all([
+              page.waitForResponse(r=>r.request().method()==="GET"&&new URL(r.url()).pathname==="/api/v1/finance/reports/statement",{timeout:30_000}),
+              summary.click(),
+            ]);
+            expect(statement.status()).toBe(200);
+            await expect(disclosure).toHaveAttribute("open","");
+            await expect(disclosure.locator(".group-list > li h3").first()).toBeVisible();
             await capture(page,prefix+"overview-expanded");
           }
           await go("invoices");
+          if(s.persona==="admin"){
+            // The approved root groups by family. Open its real flat-list
+            // action before looking for invoice detail links.
+            const all=page.getByRole("link",{name:s.locale==="ar"?"كل الفواتير":"Alle Rechnungen",exact:true});
+            await expect(all).toBeVisible();
+            await all.click();
+            await expect(page).toHaveURL(url=>url.pathname===root+"invoices"&&url.searchParams.get("view")==="all"&&url.searchParams.get("period")===clock.month);
+          }
           await expect(page.locator('a[href*="/invoices?invoice='+record.invoice.id+'"]')).toBeVisible();
           if(s.persona==="admin")for(const row of records)await expect(page.locator('a[href*="/invoices?invoice='+row.invoice.id+'"]')).toBeVisible();
           else {
@@ -303,11 +330,28 @@ test("populated finance: actual synthetic invoices, receipts, balance, PDF links
               await page.getByLabel("البند بالعربي",{exact:true}).fill("نشاط اختباري جديد");
               await page.getByLabel("البند بالألماني",{exact:true}).fill("QA Zusatzaktivität");
               await page.locator(".school-content input[inputmode=decimal]").fill("12.34");
+              const due=page.getByLabel("تاريخ الاستحقاق",{exact:true});
+              const dueDate=clock.month+"-25";
+              const [previewResponse]=await Promise.all([
+                page.waitForResponse(r=>{
+                  if(r.request().method()!=="POST"||new URL(r.url()).pathname!=="/api/v1/finance/invoice-previews")return false;
+                  const input=r.request().postDataJSON();
+                  return input?.kind==="manual"&&input?.dueDate===dueDate&&input?.studentIds?.[0]===item.studentId;
+                },{timeout:30_000}),
+                due.fill(dueDate),
+              ]);
+              await expect(due).toHaveValue(dueDate);
+              expect(previewResponse.status()).toBe(201);
+              const manual=invoicePreview.parse((await previewResponse.json()).data);
+              expect(manual.rows).toHaveLength(1);
+              expect(manual.rows[0]).toMatchObject({studentId:item.studentId,outcome:"ready",totalMinor:1234});
+              await expect(page.getByRole("heading",{name:"ملخص الإصدار",exact:true})).toBeVisible();
               const issue=page.getByRole("button",{name:"إنشاء فاتورة",exact:true});
               await expect(issue).toBeEnabled();
-              const issuing=page.waitForResponse(r=>r.request().method()==="POST"&&new URL(r.url()).pathname==="/api/v1/finance/invoice-batches");
-              await issue.click();
-              const issued=await issuing;
+              const [issued]=await Promise.all([
+                page.waitForResponse(r=>r.request().method()==="POST"&&new URL(r.url()).pathname==="/api/v1/finance/invoice-batches",{timeout:30_000}),
+                issue.click(),
+              ]);
               expect(issued.status()).toBe(201);
               const batch=invoiceBatch.parse((await issued.json()).data);
               expect(batch.issuedIds).toHaveLength(1);
@@ -316,9 +360,11 @@ test("populated finance: actual synthetic invoices, receipts, balance, PDF links
               await page.getByText("تسجيل مبلغ مرتجع",{exact:true}).click();
               await page.getByLabel("المبلغ المرتجع",{exact:true}).fill("1.00");
               await page.getByLabel("سبب الاسترداد",{exact:true}).fill("QA partial refund");
-              const refunding=page.waitForResponse(r=>r.request().method()==="POST"&&new URL(r.url()).pathname.endsWith("/refunds"));
-              await page.getByRole("button",{name:"تأكيد رد المبلغ",exact:true}).click();
-              expect((await refunding).status()).toBe(201);
+              const [refunding]=await Promise.all([
+                page.waitForResponse(r=>r.request().method()==="POST"&&new URL(r.url()).pathname===`/api/v1/finance/receipts/${after.receiptIds[0]}/refunds`,{timeout:30_000}),
+                page.getByRole("button",{name:"تأكيد رد المبلغ",exact:true}).click(),
+              ]);
+              expect(refunding.status()).toBe(201);
               await expect(page.getByText("تم تسجيل رد المبلغ",{exact:true})).toBeVisible();
               const refunded=invoiceDetail.parse((await fixtureApi(school,"/finance/invoices/"+item.id,actorOptions)).payload.data);
               expect(refunded.balanceMinor).toBe(100);
@@ -329,4 +375,333 @@ test("populated finance: actual synthetic invoices, receipts, balance, PDF links
       }finally{await context.close();}
     }
   }finally{await school.close();}
+});
+
+const paymentProfile=process.env.QA_V3_PAYMENT_PROFILE;
+const paymentBrowserOptions=paymentProfile?{...browserOptionsFor(paymentProfile),isMobile:paymentProfile!=="web"}:{viewport:{width:390,height:844}};
+test("UI-T04-05 pending payment rejects same-document Back without a duplicate receipt", async ({ page, context, browser, browserName }) => {
+  test.skip(browserName !== "chromium", "Cancelable Navigation API traversal is verified in Chromium; fallback coverage remains separate.");
+  test.setTimeout(120_000);
+  if(!paymentProfile){await verifyPendingPaymentExit(page,context,"history");return;}
+  const configured=await browser.newContext({...paymentBrowserOptions,baseURL:localOrigin,serviceWorkers:"block"});
+  try{await verifyPendingPaymentExit(await configured.newPage(),configured,"history");}
+  finally{await configured.close();}
+});
+
+test("UI-T04-05 pending payment guards the explicit Back fallback in WebKit", async ({ browser, browserName }) => {
+  test.skip(browserName !== "webkit", "This covers the explicit Back fallback, not Navigation API support.");
+  test.setTimeout(120_000);
+  const context=await browser.newContext({...paymentBrowserOptions,baseURL:localOrigin,serviceWorkers:"block"});
+  try { await verifyPendingPaymentExit(await context.newPage(),context,"explicit"); }
+  finally { await context.close(); }
+});
+
+test("UI-T04-05 advanced receipt keeps review and one authoritative completion during Back",async ({browser,browserName})=>{
+  test.skip(browserName!=="chromium"&&browserName!=="webkit","Qualify the two supported Back behaviors, separately.");
+  test.setTimeout(120_000);
+  const context=await browser.newContext({...paymentBrowserOptions,baseURL:localOrigin,serviceWorkers:"block"});
+  try { await verifyPendingPaymentExit(await context.newPage(),context,browserName==="chromium"?"history":"explicit","advanced"); }
+  finally { await context.close(); }
+});
+
+test("UI-T04-05 session expiry hides the pending receipt before its request is released",async ({browser,browserName})=>{
+  test.skip(browserName!=="chromium"&&browserName!=="webkit","Use the two real browser engines with fresh isolated cookies.");
+  test.setTimeout(120_000);
+  const context=await browser.newContext({baseURL:localOrigin,viewport:{width:390,height:844},serviceWorkers:"block"});
+  try { await verifyPendingPaymentExit(await context.newPage(),context,"explicit","simple","expiry"); }
+  finally { await context.close(); }
+});
+
+async function verifyPendingPaymentExit(page:Page,context:BrowserContext,exit:"history"|"explicit",variant:"simple"|"advanced"="simple",outcome:"receipt"|"expiry"="receipt") {
+  const school = schoolFixtures();
+  let release = () => {};
+  try {
+    const records = await seedFinance(school);
+    const invoice = records.find(row => row.label === "C")!.invoice;
+    const token = await school.bearer("finance", "admin");
+    await context.addCookies([
+      { name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax" },
+      { name:"madrasty-csrf",value:"a".repeat(64),url:localOrigin,sameSite:"Lax" },
+      { name:"madrasty-ui-locale",value:"de",url:localOrigin },
+    ]);
+    const held=new Promise<void>(resolve=>{release=resolve;});
+    let attempts=0;
+    const router=exit==="explicit"?context:page;
+    await router.route(localOrigin+"/api/v1/finance/receipts",async route=>{
+      if(route.request().method()==="POST"){
+        attempts++;
+        await held;
+        if(outcome==="expiry"){await route.abort().catch(()=>undefined);return;}
+      }
+      await route.continue();
+    });
+    const from = `/de/school/more/invoices?invoice=${invoice.id}`;
+    await page.goto(from);
+    await page.locator(`a[href*="record-payment?invoice=${invoice.id}"]`).click();
+    await expect(page).toHaveURL(/\/record-payment\?/);
+    if(variant==="advanced"){
+      await page.getByText("Weitere Optionen",{exact:true}).click();
+      await page.getByRole("link",{name:"Mehrere Rechnungen oder Überzahlung",exact:true}).click();
+      await expect(page).toHaveURL(url=>url.searchParams.get("advanced")==="1"&&url.searchParams.get("invoice")===invoice.id);
+      await page.getByRole("checkbox",{name:"Ich habe den externen Geldeingang bestätigt",exact:true}).check();
+      await page.getByRole("button",{name:"Prüfen",exact:true}).click();
+      expect(attempts).toBe(0);
+    }
+    if(paymentProfile)await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",paymentProfile);
+    const paymentUrl=page.url();
+    const payment=page.getByRole("button",{name:variant==="advanced"?"Bestätigen":"Zahlung bestätigen",exact:true});
+    await payment.click();
+    await expect.poll(()=>attempts).toBe(1);
+    if(outcome==="expiry"){
+      await expect(payment).toBeDisabled();
+      // Leave the actual request held until the normal refocus handler sees a
+      // genuine session rejection. Never let a held money write reach the provider.
+      await school.expireSession(token);
+      const rejected=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/auth/session"&&[401,403].includes(response.status()));
+      await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+      await rejected;
+      await expect(page).toHaveURL(/\/account\/sign-in(?:\?.*)?$/);
+      await expect(page.locator(".school-shell")).toHaveCount(0);
+      await expect(payment).toHaveCount(0);
+      const signInPassword=page.locator('input[name="password"]');
+      await expect(signInPassword).toBeVisible();
+      await expect(signInPassword).toHaveValue("");
+      const engine=context.browser()?.browserType().name();
+      expect(["chromium","webkit"]).toContain(engine);
+      mkdirSync("qa-artifacts/ui-after",{recursive:true});
+      await page.locator("form").filter({has:signInPassword}).screenshot({
+        path:`qa-artifacts/ui-after/payment-expired-${engine}-signed-out.png`,
+        animations:"disabled",
+      });
+      release();
+      const observer=await school.bearer("finance","admin");
+      const unchanged=(await fixtureApi(school,`/finance/invoices/${invoice.id}`,{token:observer,persona:"admin"})).payload.data;
+      expect(unchanged.balanceMinor).toBe(invoice.balanceMinor);
+      expect(unchanged.receiptIds).toEqual(invoice.receiptIds);
+      expect(attempts).toBe(1);
+      return;
+    }
+    const back=page.getByRole("link",{name:"Zurück",exact:true});
+    if(exit==="history")await page.goBack({timeout:2500}).catch(()=>undefined);
+    else{
+      await expect(back).toHaveAttribute("aria-disabled","true");
+      // A focused anchor can still receive Enter even while marked aria-disabled.
+      await back.focus();
+      await page.keyboard.press("Enter");
+    }
+    await expect(page).toHaveURL(paymentUrl);
+    await expect(page.getByText("Warte auf den Abschluss der Zahlungserfassung, bevor du die Seite verlässt.")).toBeVisible();
+    await expect(payment).toBeDisabled();
+    const advanceCapture=exit==="history"?"chromium":"webkit";
+    if(variant==="advanced"){
+      await expect(page.getByRole("button",{name:"Bearbeiten",exact:true})).toBeDisabled();
+      mkdirSync("qa-artifacts/ui-after",{recursive:true});
+      await page.screenshot({path:`qa-artifacts/ui-after/payment-back-advanced-${advanceCapture}-pending.png`});
+    }
+    if(exit==="explicit"&&variant==="simple"){
+      mkdirSync("qa-artifacts/ui-after",{recursive:true});
+      await page.screenshot({path:"qa-artifacts/ui-after/payment-back-webkit-pending.png"});
+    }
+    if(paymentProfile){
+      mkdirSync("qa-artifacts/ui-after",{recursive:true});
+      await page.screenshot({path:`qa-artifacts/ui-after/payment-profile-${paymentProfile}-${variant}-held.png`});
+    }
+    const receipt=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/finance/receipts"&&response.request().method()==="POST");
+    release();
+    expect((await receipt).status()).toBe(201);
+    const confirmed=(await fixtureApi(school,`/finance/invoices/${invoice.id}`,{token,persona:"admin"})).payload.data;
+    expect(confirmed.balanceMinor).toBe(0);
+    if(variant==="advanced"){
+      await expect(page.getByRole("status").filter({hasText:"Beleg erfasst"})).toBeVisible();
+      await expect(payment).toHaveCount(0);
+      await page.screenshot({path:`qa-artifacts/ui-after/payment-back-advanced-${advanceCapture}-confirmed.png`});
+    }
+    if(exit==="explicit"){
+      if(variant==="simple"){
+        await expect(page.getByRole("heading",{name:"Zahlung erfasst",exact:true})).toBeVisible();
+        await page.screenshot({path:"qa-artifacts/ui-after/payment-back-webkit-confirmed.png"});
+      }
+      await expect(back).toBeEnabled();
+      const href=await back.getAttribute("href");
+      expect(href).toMatch(/\/invoices/);
+      await back.click();
+      await expect(page).toHaveURL(new URL(href!,localOrigin).href);
+    }
+    expect(attempts).toBe(1);
+  } finally { release();await school.close(); }
+}
+
+test("UI-T04-04 staged payment amount requires explicit discard before returning to invoice",async({browser})=>{
+  test.setTimeout(100_000);
+  const school=schoolFixtures();
+  const context=await browser.newContext({...paymentBrowserOptions,baseURL:localOrigin,serviceWorkers:"block"});
+  try {
+    const records=await seedFinance(school);
+    const invoice=records.find(row=>row.label==="C")!.invoice;
+    const token=await school.bearer("finance","admin");
+    await context.addCookies([
+      {name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},
+      {name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:"a".repeat(64),url:localOrigin,secure:performanceProduction,sameSite:"Lax"},
+      {name:"madrasty-ui-locale",value:"de",url:localOrigin},
+    ]);
+    const read=async()=>invoiceDetail.parse((await fixtureApi(school,"/finance/invoices/"+invoice.id,{token,persona:"admin"})).payload.data);
+    const before=await read();
+    const paymentUrl="/de/school/more/record-payment?invoice="+invoice.id;
+    let receipts=0;
+    if(process.env.QA_V3_FINANCE_TASK_SHELL==="1"){
+      const page=await context.newPage();
+      page.on("request",request=>{
+        if(request.method()==="POST"&&new URL(request.url()).pathname==="/api/v1/finance/receipts")receipts++;
+      });
+      const scope=invoice.period;
+      const nav=page.getByRole("navigation",{name:"Buchhaltung",exact:true});
+      const schoolNav=page.locator(".school-nav");
+      const invoiceDetails=(url:URL)=>url.pathname.endsWith("/invoices")&&url.searchParams.get("invoice")===invoice.id&&url.searchParams.get("period")===scope;
+      const payment=(url:URL)=>url.pathname.endsWith("/record-payment")&&url.searchParams.get("invoice")===invoice.id&&url.searchParams.get("period")===scope;
+      const amount=page.getByRole("textbox",{name:/^Erhaltener Betrag/});
+      const back=page.getByRole("link",{name:"Zurück",exact:true});
+      const dialog=page.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true});
+      const enter=page.getByRole("link",{name:"Zahlung erfassen",exact:true});
+      const reports=await page.goto("/de/school/more/finance-reports?period="+scope);
+      expect(reports?.status()).toBe(200);
+      await expect(page).toHaveURL(url=>url.pathname.endsWith("/finance-reports")&&url.searchParams.get("period")===scope);
+      if(paymentProfile)await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",paymentProfile);
+      await expect(schoolNav).toBeVisible();
+      await expect(nav.getByRole("link",{name:"Übersicht",exact:true})).toHaveAttribute("aria-current","page");
+      await expect(nav.getByRole("link",{name:"Kasse & Bank",exact:true})).toHaveAttribute("href",/view=cashbook.*month=/);
+      await nav.getByRole("link",{name:"Rechnungen",exact:true}).click();
+      await expect(page).toHaveURL(url=>url.pathname.endsWith("/invoices")&&url.searchParams.get("period")===scope);
+      await expect(nav.getByRole("link",{name:"Rechnungen",exact:true})).toHaveAttribute("aria-current","page");
+      await page.getByRole("link",{name:"Alle Rechnungen",exact:true}).click();
+      await expect(page).toHaveURL(url=>url.searchParams.get("view")==="all"&&url.searchParams.get("period")===scope);
+      if(process.env.QA_V3_FINANCE_QUICK_SHELL==="1"){
+        const quick=page.locator(`a[href*="/record-payment?invoice=${invoice.id}&from=list"]`);
+        await expect(quick).toHaveCount(1);
+        await quick.click();
+        await expect(page).toHaveURL(url=>payment(url)&&url.searchParams.get("from")==="list");
+        await expect(amount).toBeVisible({timeout:25_000});
+        await expect(nav).toHaveCount(0);
+        await expect(schoolNav).toHaveCount(0);
+        await expect(back).toHaveCount(1);
+        await amount.fill("12,34");
+        await back.click();
+        await dialog.getByRole("button",{name:"Abbrechen",exact:true}).click();
+        await expect(amount).toHaveValue("12,34");
+        await expect(page).toHaveURL(url=>payment(url)&&url.searchParams.get("from")==="list");
+        mkdirSync("qa-artifacts/ui-after",{recursive:true});
+        await page.screenshot({path:`qa-artifacts/ui-after/finance-quick-${paymentProfile}-dirty.png`,animations:"disabled"});
+        await back.click();
+        await dialog.getByRole("button",{name:"Änderungen verwerfen",exact:true}).click();
+        await expect(page).toHaveURL(url=>url.pathname.endsWith("/invoices")&&!url.searchParams.has("invoice")&&
+          url.searchParams.get("view")==="all"&&url.searchParams.get("period")===scope);
+        await expect(quick).toBeVisible();
+        await expect(nav.getByRole("link",{name:"Rechnungen",exact:true})).toHaveAttribute("aria-current","page");
+        await page.screenshot({path:`qa-artifacts/ui-after/finance-quick-${paymentProfile}-caller.png`,animations:"disabled"});
+        expect(await read()).toEqual(before);
+        expect(receipts).toBe(0);
+        return;
+      }
+      await page.locator(`a[href*="/invoices?invoice=${invoice.id}"]`).click();
+      await expect(page).toHaveURL(invoiceDetails);
+      const assertBrowse=async()=>{
+        await expect(nav).toHaveCount(1);
+        await expect(schoolNav).toHaveCount(1);
+        await expect(nav.getByRole("link",{name:"Rechnungen",exact:true})).toHaveAttribute("aria-current","page");
+        await expect(page.getByText(invoice.invoiceNumber,{exact:true})).toBeVisible();
+      };
+      const enterTask=async()=>{
+        await enter.click();
+        await expect(page).toHaveURL(payment);
+        await expect(amount).toBeVisible({timeout:25_000});
+        await expect(page.locator(".school-shell")).toHaveAttribute("data-screen-mode","task");
+        await expect(nav).toHaveCount(0);
+        await expect(schoolNav).toHaveCount(0);
+        await expect(back).toHaveCount(1);
+      };
+      await assertBrowse();
+      await enterTask();
+      await back.click();
+      await expect(page).toHaveURL(invoiceDetails);
+      await assertBrowse();
+      await enterTask();
+      await amount.fill("12,34");
+      await back.click();
+      await dialog.getByRole("button",{name:"Abbrechen",exact:true}).click();
+      await expect(amount).toHaveValue("12,34");
+      await expect(page).toHaveURL(payment);
+      mkdirSync("qa-artifacts/ui-after",{recursive:true});
+      await page.screenshot({path:`qa-artifacts/ui-after/finance-task-${paymentProfile}-dirty.png`,animations:"disabled"});
+      await back.click();
+      await dialog.getByRole("button",{name:"Änderungen verwerfen",exact:true}).click();
+      await expect(page).toHaveURL(invoiceDetails);
+      await assertBrowse();
+      await page.screenshot({path:`qa-artifacts/ui-after/finance-task-${paymentProfile}-caller.png`,animations:"disabled"});
+      expect(await read()).toEqual(before);
+      expect(receipts).toBe(0);
+      return;
+    }
+    async function openPayment(){
+      const document=await context.newPage();
+      document.on("request",request=>{
+        if(request.method()==="POST"&&new URL(request.url()).pathname==="/api/v1/finance/receipts")receipts++;
+      });
+      await document.goto(paymentUrl);
+      if(paymentProfile)await expect(document.locator(".school-shell")).toHaveAttribute("data-platform",paymentProfile);
+      return document;
+    }
+    let page=await openPayment();
+    const back=()=>page.getByRole("link",{name:"Zurück",exact:true});
+    const dialog=()=>page.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true});
+    const amount=()=>page.getByRole("textbox",{name:/^Erhaltener Betrag/});
+    const isInvoice=(url:URL)=>url.pathname.endsWith("/invoices")&&url.searchParams.get("invoice")===invoice.id;
+    await expect(amount()).toBeVisible({timeout:25_000});
+    const original=await amount().inputValue();
+    await back().click();
+    await expect(page).toHaveURL(isInvoice,{timeout:20_000});
+    // Give each draft condition a fresh document. A cold WebKit development
+    // invoice navigation can still commit after Next has published its URL.
+    await page.close();
+    page=await openPayment();
+    await expect(amount()).toHaveValue(original,{timeout:25_000});
+    const staged="12,34";
+    await amount().fill(staged);
+    await back().click();
+    await expect(dialog()).toBeVisible();
+    await expect(page).toHaveURL(url=>url.pathname.endsWith("/record-payment")&&url.searchParams.get("invoice")===invoice.id);
+    await dialog().getByRole("button",{name:"Abbrechen",exact:true}).click();
+    await expect(back()).toBeFocused();
+    await expect(amount()).toHaveValue(staged);
+    expect(await read()).toEqual(before);
+    mkdirSync("qa-artifacts/ui-after",{recursive:true});
+    await page.screenshot({path:`qa-artifacts/ui-after/payment-dirty-${paymentProfile||"default"}-kept.png`,animations:"disabled"});
+    await back().click();
+    await dialog().getByRole("button",{name:"Änderungen verwerfen",exact:true}).click();
+    await expect(page).toHaveURL(isInvoice,{timeout:20_000});
+    expect(await read()).toEqual(before);
+    // Exercise the same protected Back for a genuinely reviewed but
+    // unsubmitted advanced draft, without re-seeding or writing a receipt.
+    // Give each draft condition a fresh document. A cold WebKit development
+    // invoice navigation can still commit after Next has published its URL.
+    await page.close();
+    page=await openPayment();
+    await page.getByText("Weitere Optionen",{exact:true}).click();
+    await page.getByRole("link",{name:"Mehrere Rechnungen oder Überzahlung",exact:true}).click();
+    await expect(page).toHaveURL(url=>url.searchParams.get("advanced")==="1"&&url.searchParams.get("invoice")===invoice.id,{timeout:20_000});
+    await amount().fill("57,00");
+    await page.getByRole("checkbox",{name:"Ich habe den externen Geldeingang bestätigt",exact:true}).check();
+    await page.getByRole("button",{name:"Prüfen",exact:true}).click();
+    const confirm=page.getByRole("button",{name:"Bestätigen",exact:true});
+    await expect(confirm).toBeVisible();
+    await back().click();
+    await expect(dialog()).toBeVisible();
+    await dialog().getByRole("button",{name:"Abbrechen",exact:true}).click();
+    await expect(back()).toBeFocused();
+    await expect(page.getByText(/57,00.*€/)).toBeVisible();
+    await expect(confirm).toBeEnabled();
+    await back().click();
+    await dialog().getByRole("button",{name:"Änderungen verwerfen",exact:true}).click();
+    await expect(page).toHaveURL(isInvoice,{timeout:20_000});
+    expect(await read()).toEqual(before);
+    expect(receipts).toBe(0);
+  }finally{await context.close();await school.close();}
 });

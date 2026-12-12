@@ -1,6 +1,5 @@
 package de.madrasty.app.academics
 
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,19 +59,13 @@ internal fun AssessmentScope(
                 val title = subject?.getString(if (language == "ar") "nameAr" else "nameDe")?.let(::isolate)
                 ScopeOption(offering.getString("id"), listOfNotNull(title, offeringLabel(offering, language)).joinToString(" · "))
             }
-            if (persona == Persona.Teacher && options.isNotEmpty()) {
+            if (options.isNotEmpty()) {
                 PolishGroup {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(stringResource(R.string.academic_context),style=MaterialTheme.typography.labelLarge)
                         options.find { it.id == active?.getString("id") }?.let { Text(it.label, style=MaterialTheme.typography.titleMedium) }
                         PolishScopeSelector(options, active?.getString("id")) { offeringId = it }
                     }
-                }
-            } else {
-                if(available.isNotEmpty())Text(stringResource(R.string.academic_context),style=MaterialTheme.typography.titleMedium)
-                options.forEach { option ->
-                    FilterChip(option.id == active?.getString("id"), onClick = { offeringId = option.id },
-                        label = { Text(option.label) })
                 }
             }
             if(active!=null||initial!=null)key(active?.getString("id")){

@@ -1,5 +1,8 @@
 package de.madrasty.app.school
 
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.ui.SchoolSubmit
+import java.util.UUID
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -21,7 +24,7 @@ import de.madrasty.app.ui.isolate
 import org.json.JSONArray
 import org.json.JSONObject
 
-private data class Draft(val classId: String, val title: String, val data: JSONObject)
+private data class Draft(val classId: String, val title: String, val data: JSONObject, val key: UUID = UUID.randomUUID())
 private val fields = mapOf(
     "assignmentId" to R.string.timetable_assignment,
     "staffId" to R.string.staff_role_teacher, "classId" to R.string.choose_class,
@@ -44,6 +47,7 @@ internal fun TimetableEditor(
     saved: (String?) -> Unit,
     close: () -> Unit,
 ) {
+    ActiveTask()
     val attempts = remember { mutableMapOf<String, Pair<String, String>>() }
     var yearId by remember { mutableStateOf(initial?.getString("yearId") ?: initialYear.orEmpty()) }
     var classId by remember { mutableStateOf(initial?.getString("classId") ?: initialClass.orEmpty()) }
@@ -205,7 +209,7 @@ internal fun TimetableEditor(
     if (queue.isNotEmpty()) {
         Text(stringResource(R.string.timetable_queued),style = MaterialTheme.typography.titleLarge)
         val entries = review?.getJSONArray("entries")?.tableRows()
-        queue.forEachIndexed { index,draft ->
+        queue.forEachIndexed { index,draft -> key(draft.key) {
             val row = draft.data
             HorizontalDivider()
             Text(draft.title)
@@ -219,8 +223,8 @@ internal fun TimetableEditor(
             }
             TextButton(onClick = { edit(draft) }) { Text(stringResource(R.string.timetable_edit)) }
             TextButton(onClick = { replaceQueue(queue - draft) }) { Text(stringResource(R.string.timetable_remove)) }
-        }
-        Submit(true,R.string.timetable_review,success = null) {
+        } }
+        SchoolSubmit(true,R.string.timetable_review,success = null) {
             val options = queue
             val request = JSONObject().put("yearId",selectedYear).put("slots",JSONArray(options.map(Draft::data)))
             if (initial != null) request.put("editingId",initial.getString("id"))
@@ -231,7 +235,7 @@ internal fun TimetableEditor(
         review?.let { latest ->
             if (latest.getBoolean("canSave")) {
                 Text(stringResource(R.string.timetable_ready))
-                Submit(true,R.string.timetable_save) {
+                SchoolSubmit(true,R.string.timetable_save) {
                     val checked = latest.getJSONArray("entries").tableRows().map { it.getJSONObject("slot") }
                     if (initial == null) {
                         val input = JSONObject().put("yearId",selectedYear).put("yearRevision",latest.getInt("yearRevision"))
@@ -251,7 +255,7 @@ internal fun TimetableEditor(
     }
     if (initial != null && occurrenceDate != null && !initial.getBoolean("canceled")) {
         TextButton(onClick = { cancel = !cancel }) { Text(stringResource(R.string.timetable_cancel)) }
-        if (cancel) Submit(true,R.string.timetable_confirm_cancel) {
+        if (cancel) SchoolSubmit(true,R.string.timetable_confirm_cancel) {
             model.schoolCommand(attempts,"/school/timetable/${initial.getString("id")}","PATCH",
                 JSONObject().put("revision",initial.getInt("revision")).put("cancel",true)
                     .apply { if(occurrenceDate!=null) put("date",occurrenceDate).put("scope",scope) })
@@ -279,7 +283,7 @@ private fun RoomsEditor(model: IdentityViewModel, attempts: SchoolCommandAttempt
         Field(R.string.timetable_room_code,code) { code = it.take(24) }
         Field(R.string.school_name_ar,ar) { ar = it.take(120) }
         Field(R.string.school_name_de,de) { de = it.take(120) }
-        Submit(Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,23}").matches(code.trim()) && ar.isNotBlank() && de.isNotBlank(),
+        SchoolSubmit(Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,23}").matches(code.trim()) && ar.isNotBlank() && de.isNotBlank(),
             R.string.timetable_save_room) {
             val body = JSONObject().put("code",code.trim()).put("nameAr",ar.trim()).put("nameDe",de.trim())
             if (current != null) body.put("revision",current.getInt("revision"))

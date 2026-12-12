@@ -1,8 +1,10 @@
 package de.madrasty.app.finance
 
+import de.madrasty.app.ui.ActiveTask
 import android.net.Uri
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
@@ -10,25 +12,30 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
 import de.madrasty.app.academics.academicPages
 import de.madrasty.app.academics.academicRead
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.school.Field
-import de.madrasty.app.school.Submit
+import de.madrasty.app.ui.SchoolSubmit
 import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.ui.AsyncSurface
+import de.madrasty.app.ui.SchoolButton
+import de.madrasty.app.ui.SchoolButtonVariant
 import de.madrasty.app.ui.isolate
 import org.json.JSONObject
 import org.json.JSONArray
@@ -38,37 +45,67 @@ import java.util.UUID
 internal fun RecordPayment(
     model: IdentityViewModel, invoiceId: String?, openReceipt: (String) -> Unit, openQueue: () -> Unit, close: () -> Unit,
 ) {
-    FinancePage(R.string.receipt_record, close) {
-        if(invoiceId == null) TextButton(onClick = openQueue) { Text(stringResource(R.string.receipt_queue)) }
+    ActiveTask()
+    var pending by remember(invoiceId) { mutableStateOf(false) }
+    var dirty by remember(invoiceId) { mutableStateOf(false) }
+    var discard by remember(invoiceId) { mutableStateOf<(() -> Unit)?>(null) }
+    fun requestExit(action: () -> Unit) {
+        if(pending)return
+        if(dirty)discard=action else action()
+    }
+    FinancePage(R.string.receipt_record, { requestExit(close) }) {
+        if(invoiceId == null) TextButton(enabled = !pending, onClick = { requestExit(openQueue) }) { Text(stringResource(R.string.receipt_queue)) }
         var advanced by remember(invoiceId) { mutableStateOf(false) }
         val options = academicRead("/finance/receipt-options", 0) { model.financeObject(it) }
         AsyncSurface(options) { setup ->
-            if (invoiceId == null) PaymentForm(model, setup, null, openReceipt)
+            if (invoiceId == null) PaymentForm(model,setup,null,openReceipt,pending,{pending=it},{dirty=it})
             else {
                 val invoice = academicRead("/finance/invoices/$invoiceId", 0) { model.financeObject(it) }
                 AsyncSurface(invoice) { selected ->
-                    if(advanced) PaymentForm(model,setup,selected,openReceipt)
-                    else SimpleInvoicePayment(model,setup,selected,openReceipt){advanced=true}
+                    if(advanced) PaymentForm(model,setup,selected,openReceipt,pending,{pending=it},{dirty=it})
+                    else SimpleInvoicePayment(model,setup,selected,openReceipt,pending,{pending=it},{dirty=it}){requestExit{advanced=true}}
                 }
             }
         }
+    }
+    discard?.let { action ->
+        // The separate Android dialog window must not override app language.
+        val prompt=stringResource(R.string.publish_unsaved_changes)
+        val confirm=stringResource(R.string.publish_discard_changes)
+        val cancel=stringResource(R.string.cancel)
+        AlertDialog(
+            onDismissRequest={discard=null},
+            text={Text(prompt)},
+            confirmButton={TextButton(enabled=!pending,onClick={
+                if(!pending){
+                    discard=null
+                    dirty=false
+                    action()
+                }
+            }){Text(confirm)}},
+            dismissButton={TextButton(onClick={discard=null}){Text(cancel)}},
+        )
     }
 }
 
 
 @Composable
-private fun SimpleInvoicePayment(model: IdentityViewModel, setup: JSONObject, initial: JSONObject, openReceipt: (String) -> Unit, openAdvanced: () -> Unit) {
+private fun SimpleInvoicePayment(model: IdentityViewModel, setup: JSONObject, initial: JSONObject, openReceipt: (String) -> Unit, pending: Boolean, onPending: (Boolean) -> Unit, onDirty: (Boolean) -> Unit, openAdvanced: () -> Unit) {
     val currency=initial.getString("currency")
     val today=setup.getString("schoolDate")
     val outstanding=initial.getLong("balanceMinor")
     val attempts=remember(initial.getString("id")){mutableMapOf<String,Pair<String,String>>()}
-    var method by remember {mutableStateOf(if(setup.getBoolean("cashEnabled")) "cash" else "bank")}
+    val initialMethod=if(setup.getBoolean("cashEnabled"))"cash" else "bank"
+    val initialAmount=financePlainAmount(outstanding,currency)
+    var method by remember {mutableStateOf(initialMethod)}
     var date by remember(today){mutableStateOf(today)}
     var reference by remember {mutableStateOf("")}
     val cashReference=remember(initial.getString("id")){"CASH-"+UUID.randomUUID()}
-    var amount by remember(initial.getString("id")){mutableStateOf(financePlainAmount(outstanding,currency))}
+    var amount by remember(initial.getString("id")){mutableStateOf(initialAmount)}
     var result by remember(initial.getString("id")){mutableStateOf<JSONObject?>(null)}
     val receipt=result
+    val unavailable=outstanding<=0L||initial.getString("state")=="cancelled"||currency!=setup.getString("currency")
+    SideEffect{onDirty(receipt==null&&!unavailable&&(amount!=initialAmount||date!=today||method!=initialMethod||reference.isNotEmpty()))}
     if(receipt!=null){
         Text(stringResource(R.string.receipt_recorded))
         val items=receipt.optJSONArray("items")
@@ -80,7 +117,7 @@ private fun SimpleInvoicePayment(model: IdentityViewModel, setup: JSONObject, in
         TextButton(onClick={openReceipt(receipt.getString("id"))}){Text(stringResource(R.string.receipt_open))}
         return
     }
-    if(outstanding<=0L||initial.getString("state")=="cancelled"||currency!=setup.getString("currency")){
+    if(unavailable){
         Text(stringResource(R.string.receipt_simple_unavailable))
         return
     }
@@ -109,25 +146,29 @@ private fun SimpleInvoicePayment(model: IdentityViewModel, setup: JSONObject, in
     val dateValid=validFinanceDate(date)&&date>="1900-01-01"&&date<=today
     if(!dateValid)Text(stringResource(R.string.receipt_simple_invalid_date))
     val ready=minor!=null&&minor>0L&&refValid&&dateValid
-    Submit(ready,R.string.receipt_confirm_payment,success=null){
+    SchoolSubmit(ready,R.string.receipt_confirm_payment,success=null,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
         val input=JSONObject().put("externalReceiptRef",ref).put("receivedDate",date).put("method",method).put("currency",currency).put("amountMinor",minor).put("verified",true)
             .put("allocations",JSONArray().put(JSONObject().put("invoiceId",initial.getString("id")).put("invoiceRevision",initial.getInt("revision")).put("amountMinor",minor)))
-        result=model.schoolCommand(attempts,"/finance/receipts","POST",input)
+        onPending(true)
+        try { result=model.schoolCommand(attempts,"/finance/receipts","POST",input) }
+        finally { onPending(false) }
     }
-    TextButton(onClick=openAdvanced){Text(stringResource(R.string.receipt_simple_advanced))}
+    TextButton(enabled=!pending,onClick=openAdvanced){Text(stringResource(R.string.receipt_simple_advanced))}
 }
 
 @Composable
-private fun PaymentForm(model: IdentityViewModel, setup: JSONObject, initial: JSONObject?, openReceipt: (String) -> Unit) {
+private fun PaymentForm(model: IdentityViewModel, setup: JSONObject, initial: JSONObject?, openReceipt: (String) -> Unit, pending: Boolean, onPending: (Boolean) -> Unit, onDirty: (Boolean) -> Unit) {
     val currency=setup.getString("currency")
     val today=setup.getString("schoolDate")
     val attempts=remember { mutableMapOf<String,Pair<String,String>>() }
-    var method by remember { mutableStateOf(if(setup.getBoolean("cashEnabled")) "cash" else "bank") }
+    val initialMethod=if(setup.getBoolean("cashEnabled"))"cash" else "bank"
+    val initialAmount=initial?.getLong("balanceMinor")?.takeIf{it>0L}?.let{financePlainAmount(it,currency)}?:""
+    var method by remember { mutableStateOf(initialMethod) }
     var date by remember(today) { mutableStateOf(today) }
     var reference by remember { mutableStateOf("") }
     var cashReference by remember { mutableStateOf("CASH-"+UUID.randomUUID()) }
     var rows by remember(initial) { mutableStateOf(initial?.takeIf{it.getLong("balanceMinor")>0L}?.let{listOf(it to financePlainAmount(it.getLong("balanceMinor"),currency))}?:emptyList()) }
-    var amount by remember(initial) { mutableStateOf(initial?.takeIf{it.getLong("balanceMinor")>0L}?.let{financePlainAmount(it.getLong("balanceMinor"),currency)}?:"") }
+    var amount by remember(initial) { mutableStateOf(initialAmount) }
     var amountEdited by remember(initial) { mutableStateOf(false) }
     var verified by remember { mutableStateOf(false) }
     var choose by remember { mutableStateOf(false) }
@@ -142,6 +183,10 @@ private fun PaymentForm(model: IdentityViewModel, setup: JSONObject, initial: JS
         }
     }
     val prepared=review
+    val initialAllocation=if(initialAmount.isEmpty())rows.isEmpty() else rows.size==1&&
+        rows[0].first.getString("id")==initial?.getString("id")&&rows[0].second==initialAmount
+    SideEffect{onDirty(result==null&&(prepared!=null||amount!=initialAmount||date!=today||method!=initialMethod||
+        reference.isNotEmpty()||verified||!initialAllocation))}
     result?.let { receipt ->
         Text(isolate(receipt.getString("receiptNumber"))+" · "+stringResource(receiptStateLabel(receipt.getString("state"))))
         TextButton(onClick={openReceipt(receipt.getString("id"))}) {Text(stringResource(R.string.receipt_open))}
@@ -150,10 +195,13 @@ private fun PaymentForm(model: IdentityViewModel, setup: JSONObject, initial: JS
         Text(stringResource(receiptMethodLabel(method))+" · "+isolate(date))
         FinanceBalanceCard(stringResource(R.string.receipt_total),financeMoney(prepared.getLong("amountMinor"),currency))
         for((invoice,value) in rows){Text(receiptInvoiceLabel(invoice));Text(isolate(value))}
-        TextButton(onClick={review=null}) {Text(stringResource(R.string.fee_edit))}
-        Submit(true,R.string.receipt_confirm,success=null){
-            result=model.schoolCommand(attempts,"/finance/receipts","POST",prepared)
-            review=null;reference="";cashReference="CASH-"+UUID.randomUUID();amount="";amountEdited=false;verified=false;rows=emptyList();payerAnchor=null
+        TextButton(enabled=!pending,onClick={review=null}) {Text(stringResource(R.string.fee_edit))}
+        SchoolSubmit(true,R.string.receipt_confirm,success=null,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+            onPending(true)
+            try {
+                result=model.schoolCommand(attempts,"/finance/receipts","POST",prepared)
+                review=null;reference="";cashReference="CASH-"+UUID.randomUUID();amount="";amountEdited=false;verified=false;rows=emptyList();payerAnchor=null
+            } finally { onPending(false) }
         }
         return
     }
@@ -182,11 +230,11 @@ private fun PaymentForm(model: IdentityViewModel, setup: JSONObject, initial: JS
     val minor=financeMinor(amount,currency,100_000_000_000_000)
     val ref=if(method=="cash")cashReference else reference.trim()
     val ready=minor!=null&&verified&&ref.isNotEmpty()&&ref.none{it.isISOControl()||Character.getType(it)==Character.FORMAT.toInt()}&&validFinanceDate(date)&&date>="1900-01-01"&&date<=today&&allocations.all{it!=null}&&allocations.filterNotNull().sum()<=minor
-    Button(enabled=ready,onClick={
+    SchoolButton(stringResource(R.string.fee_preview),enabled=ready,variant=SchoolButtonVariant.Primary,modifier=Modifier.fillMaxWidth(),onClick={
         val input=JSONObject().put("externalReceiptRef",ref).put("receivedDate",date).put("method",method).put("currency",currency).put("amountMinor",minor).put("verified",true)
         if(rows.isNotEmpty())input.put("allocations",JSONArray().apply{rows.forEachIndexed{i,row->put(JSONObject().put("invoiceId",row.first.getString("id")).put("invoiceRevision",row.first.getInt("revision")).put("amountMinor",allocations[i]))}})
         review=input;result=null;choose=false
-    }){Text(stringResource(R.string.fee_preview))}
+    })
 }
 
 @Composable

@@ -1,5 +1,6 @@
 package de.madrasty.app.academics
 
+import de.madrasty.app.ui.SchoolSubmit
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -178,7 +179,7 @@ private fun EvaluationDraftForm(
         }
     }
     EvaluationFieldsEditor(fields,language,model.session?.actor?.persona==Persona.Teacher){fields=it}
-    Submit(fields.title.isNotBlank()&&timetableDate(from)&&timetableDate(until)&&from<=until&&pupil!=null,R.string.evaluation_save){
+    SchoolSubmit(fields.title.isNotBlank()&&timetableDate(from)&&timetableDate(until)&&from<=until&&pupil!=null,R.string.evaluation_save){
         val body=fields.body().put("periodStart",from).put("periodEnd",until)
         val record=if(item==null)model.schoolCommand(attempts,"/academics/evaluations","POST",body.put("offeringId",offering).put("studentId",pupil))
         else model.schoolCommand(attempts,"/academics/evaluations/${item.getString("id")}","PATCH",body.put("revision",base))
@@ -300,7 +301,7 @@ private fun EvaluationReview(
         Text(isolate(fields.title),style=MaterialTheme.typography.titleMedium)
         EvaluationValues(fields,language)
         if(correction)Text(isolate(reason))
-        Submit(base==revision,if(correction)R.string.evaluation_confirm else R.string.evaluation_publish,success=null){
+        SchoolSubmit(base==revision,if(correction)R.string.evaluation_confirm else R.string.evaluation_publish,success=null){
             val body=JSONObject().put("revision",base)
             if(correction)body.put("changes",fields.body()).put("reason",reason.trim())
             val action=if(correction)"correct" else "publish"

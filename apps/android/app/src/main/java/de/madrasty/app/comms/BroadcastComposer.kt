@@ -1,5 +1,10 @@
 package de.madrasty.app.comms
 
+import de.madrasty.app.ui.SchoolButton
+import de.madrasty.app.ui.SchoolButtonVariant
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.ui.PolishGroup
+import androidx.compose.material3.AlertDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -89,6 +94,7 @@ private class BroadcastFormState(language:String){
     var selectedClass by mutableStateOf<String?>(null)
     var activeLanguage by mutableStateOf(language)
     var translated by mutableStateOf(false)
+    var busy by mutableStateOf(false)
     var ar by mutableStateOf(BroadcastText())
     var de by mutableStateOf(BroadcastText())
 }
@@ -114,21 +120,30 @@ internal fun BroadcastHub(model:IdentityViewModel,close:()->Unit){
             })
         }
     val allowed=(options as? AsyncState.Ready)?.content?.kinds?.isNotEmpty()==true
-    BackHandler(onBack=close)
+    var confirmExit by remember{mutableStateOf(false)}
+    val dirty=draft.audience!=null||draft.selectedClass!=null||draft.ar!=BroadcastText()||draft.de!=BroadcastText()
+    val leave={if(!draft.busy){if(dirty)confirmExit=true else close()}}
+    BackHandler(onBack=leave)
+    if(confirmExit)AlertDialog(
+        onDismissRequest={confirmExit=false},
+        title={Text(if(language=="de")"Entwurf verwerfen?" else "تجاهل المسودة؟")},
+        dismissButton={TextButton(onClick={confirmExit=false}){Text(stringResource(R.string.back))}},
+        confirmButton={TextButton(onClick={confirmExit=false;close()}){Text(if(language=="de")"Verwerfen" else "تجاهل")}},
+    )
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement=Arrangement.spacedBy(8.dp)){
-        TextButton(onClick=close){Text(stringResource(R.string.back))}
+        TextButton(enabled=!draft.busy,onClick=leave){Text(stringResource(R.string.back))}
         Text(stringResource(R.string.broadcast_title),style=MaterialTheme.typography.headlineMedium)
         FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)){
             for(option in BroadcastTab.entries){
-                if(allowed)FilterChip(selected=tab==option,onClick={tab=option},label={Text(stringResource(option.label))})
+                if(allowed)FilterChip(selected=tab==option,enabled=!draft.busy,onClick={tab=option},label={Text(stringResource(option.label))})
             }
             TextButton(onClick={refresh++}){Text(stringResource(R.string.broadcast_refresh))}
         }
         when(tab){
             BroadcastTab.Compose->AsyncSurface(options){value->
                 if(value.kinds.isEmpty())Text(stringResource(R.string.broadcast_no_recipients))
-                else BroadcastComposer(model,value,locale,draft){refresh++}
+                else {ActiveTask();BroadcastComposer(model,value,locale,draft){refresh++}}
             }
             BroadcastTab.History->if(allowed)BroadcastHistory(model,locale,version)
         }
@@ -174,7 +189,7 @@ private fun BroadcastComposer(model:IdentityViewModel,options:BroadcastOptions,l
     var review by remember{mutableStateOf<BroadcastReview?>(null)}
     var receipt by remember{mutableStateOf<Int?>(null)}
     var key by remember{mutableStateOf<String?>(null)}
-    var busy by remember{mutableStateOf(false)}
+    var busy by draft::busy
     var error by remember{mutableStateOf<Int?>(null)}
     fun preview(){
         if(busy||!arCopy.complete||!deCopy.complete||kind==null||(kind==BroadcastAudience.ClassGuardians&&targetClass==null))return
@@ -229,9 +244,8 @@ private fun BroadcastComposer(model:IdentityViewModel,options:BroadcastOptions,l
         BroadcastCard("ar",active.ar,stringResource(R.string.broadcast_arabic)+" · "+isolate(labels.format(active.arCount)))
         BroadcastCard("de",active.de,stringResource(R.string.broadcast_german)+" · "+isolate(labels.format(active.deCount)))
         if(active.total==0)Text(stringResource(R.string.broadcast_no_recipients))
-        Button(enabled=!busy&&active.total>0,onClick={send(active)}){
-            Text(stringResource(if(busy)R.string.pending else R.string.broadcast_confirm))
-        }
+        SchoolButton(label=stringResource(R.string.broadcast_confirm),enabled=active.total>0,onClick={send(active)},
+            variant=SchoolButtonVariant.Primary,busy=busy,reserveBusy=true)
         TextButton(enabled=!busy,onClick={review=null;key=null;error=null}){Text(stringResource(R.string.broadcast_edit))}
         return
     }
@@ -255,9 +269,9 @@ private fun BroadcastComposer(model:IdentityViewModel,options:BroadcastOptions,l
     }
     if((if(translated)activeLanguage else locale.language)=="ar")BroadcastFields(R.string.broadcast_arabic,"ar",ar,!busy){ar=it}
     else BroadcastFields(R.string.broadcast_german,"de",de,!busy){de=it}
-    Button(enabled=!busy&&arCopy.complete&&deCopy.complete&&kind!=null&&(kind!=BroadcastAudience.ClassGuardians||targetClass!=null),onClick=::preview){
-        Text(stringResource(if(busy)R.string.pending else R.string.broadcast_preview))
-    }
+    SchoolButton(label=stringResource(R.string.broadcast_preview),
+        enabled=arCopy.complete&&deCopy.complete&&kind!=null&&(kind!=BroadcastAudience.ClassGuardians||targetClass!=null),
+        onClick=::preview,variant=SchoolButtonVariant.Primary,busy=busy,reserveBusy=true)
 }
 
 @Composable
@@ -309,10 +323,12 @@ private fun BroadcastHistory(model:IdentityViewModel,locale:Locale,refresh:Int){
 private fun BroadcastCard(language:String,copy:BroadcastText,heading:String?=null,time:String?=null){
     heading?.let{Text(it,style=MaterialTheme.typography.labelLarge)}
     CompositionLocalProvider(LocalLayoutDirection provides if(language=="ar")LayoutDirection.Rtl else LayoutDirection.Ltr){
-        Column(Modifier.fillMaxWidth()){
+        PolishGroup {
+        Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
             Text(isolate(copy.title),style=MaterialTheme.typography.titleMedium)
             time?.let{Text(isolate(it),style=MaterialTheme.typography.labelMedium)}
             Text(isolate(copy.body))
+        }
         }
     }
 }

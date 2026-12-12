@@ -67,3 +67,74 @@ test("database certificate validates the Postgres.js IP socket without disabling
     await assert.rejects(dial({servername:"wrong.example"}),{code:"ERR_TLS_CERT_ALTNAME_INVALID"});
   }finally{if(server)await close(server);rmSync(dir,{recursive:true,force:true});}
 });
+
+test('the isolated proxy holds the request upstream until release and then forwards the unchanged body',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),"madrasty-delayed-transport-"));
+  const seen=[];
+  const backend=createServer((req,res)=>{
+    const chunks=[];
+    req.on("data",chunk=>chunks.push(chunk));
+    req.on("end",()=>{seen.push([req.method,req.url,Buffer.concat(chunks).toString()]);res.writeHead(201);res.end("authoritative");});
+  });
+  let proxy,release,entered;
+  const waiting=new Promise(resolve=>{entered=resolve;});
+  const held=new Promise(resolve=>{release=resolve;});
+  try{
+    const certs=localCertificates(dir);
+    const ca=readFileSync(certs.ca),upstreamPort=await listen(backend);
+    proxy=loopbackProxy({...certs.web,origin:"https://127.0.0.1:4301",upstreamPort,beforeForward:async ({method,url})=>{
+      if(method==="POST"&&url==="/one"){entered();await held;}
+    }});
+    await listen(proxy,4301);
+    const original="real fixture payload";
+    const pending=new Promise((resolve,reject)=>{
+      const req=request({hostname:"127.0.0.1",port:4301,ca,path:"/one",method:"POST",headers:{"Content-Length":Buffer.byteLength(original)}},res=>{
+        let body="";res.setEncoding("utf8");res.on("data",chunk=>{body+=chunk;});
+        res.on("end",()=>resolve([res.statusCode,body]));
+      });
+      req.on("error",reject);req.end(original);
+    });
+    await waiting;
+    assert.equal((await get(4301,{ca})).status,201);
+    assert.deepEqual(seen,[["GET","/test?value=1",""]]);
+    release();
+    assert.deepEqual(await pending,[201,"authoritative"]);
+    assert.deepEqual(seen,[["GET","/test?value=1",""],["POST","/one",original]]);
+  }finally{release();if(proxy)await close(proxy);await close(backend);rmSync(dir,{recursive:true,force:true});}
+});
+
+test('the isolated proxy holds an already-served response until its test releases delivery',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),"madrasty-delayed-response-"));
+  const seen=[];
+  const backend=createServer((req,res)=>{
+    seen.push(req.url);
+    res.writeHead(200,{"content-type":"text/plain","X-Fixture-Result":"unchanged"});
+    res.end("synthetic original");
+  });
+  let proxy,release,entered;
+  const waiting=new Promise(resolve=>{entered=resolve;});
+  const held=new Promise(resolve=>{release=resolve;});
+  try{
+    const certs=localCertificates(dir);
+    const ca=readFileSync(certs.ca),upstreamPort=await listen(backend);
+    proxy=loopbackProxy({...certs.web,origin:"https://127.0.0.1:4301",upstreamPort,beforeDelivery:async event=>{
+      if(event.url==="/one"){
+        assert.deepEqual(event,{method:"GET",url:"/one",status:200});
+        entered();await held;
+      }
+    }});
+    await listen(proxy,4301);
+    let received=false;
+    const pending=get(4301,{ca,path:"/one"}).then(result=>{received=true;return result;});
+    await waiting;
+    assert.deepEqual(seen,["/one"]);
+    assert.equal(received,false);
+    assert.equal((await get(4301,{ca})).body,"synthetic original");
+    assert.equal(received,false);
+    release();
+    const result=await pending;
+    assert.equal(result.status,200);
+    assert.equal(result.body,"synthetic original");
+    assert.equal(result.headers["x-fixture-result"],"unchanged");
+  }finally{release();if(proxy)await close(proxy);await close(backend);rmSync(dir,{recursive:true,force:true});}
+});

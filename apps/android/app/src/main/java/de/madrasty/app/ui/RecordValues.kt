@@ -1,5 +1,8 @@
 package de.madrasty.app.ui
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import kotlinx.coroutines.delay
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.Build
@@ -7,6 +10,7 @@ import android.os.PersistableBundle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -58,7 +62,7 @@ internal fun ConfirmedAt(value: String) {
     val locale = Locale.forLanguageTag(if (locales[0].language == "de") "de" else "ar")
     val formatted = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withLocale(locale)
         .withZone(ZoneId.systemDefault()).format(Instant.parse(value))
-    Text("${stringResource(R.string.confirmed_at)} ${isolate(formatted)}", style = MaterialTheme.typography.bodySmall)
+    Text("${stringResource(R.string.confirmed_at)} ${isolate(formatted)}", style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings="tnum"))
 }
 
 @Composable
@@ -66,11 +70,16 @@ fun CopyValue(label: String, value: String, display: String = value) {
     val clipboard = LocalContext.current.getSystemService(ClipboardManager::class.java)
     val description = stringResource(R.string.copy_value, label)
     var copied by remember(value) { mutableStateOf(false) }
+    var failed by remember(value) { mutableStateOf(false) }
+    var copyVersion by remember(value) { mutableIntStateOf(0) }
+    LaunchedEffect(value, copyVersion) {
+        if (copied) { delay(3000); copied = false }
+    }
     Column {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(label, style = MaterialTheme.typography.bodySmall)
-                SelectionContainer { Text(leftToRight(display)) }
+                SelectionContainer { Text(leftToRight(if(failed)value else display),style=MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings="tnum")) }
             }
             TextButton(
                 onClick = {
@@ -78,12 +87,15 @@ fun CopyValue(label: String, value: String, display: String = value) {
                     clip.description.extras = PersistableBundle().apply {
                         putBoolean("android.content.extra.IS_SENSITIVE", true)
                     }
-                    clipboard.setPrimaryClip(clip)
-                    copied = Build.VERSION.SDK_INT < 33
+                    failed = runCatching { requireNotNull(clipboard).setPrimaryClip(clip) }.isFailure
+                    copied = !failed && Build.VERSION.SDK_INT < 33
+                    copyVersion++
                 },
-                modifier = Modifier.semantics { contentDescription = description },
+                modifier = Modifier.heightIn(min=48.dp).semantics { contentDescription = description },
             ) { Text(stringResource(R.string.copy)) }
         }
+        if (failed) Text(stringResource(R.string.generic_error),
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall)
         if (copied) Text(stringResource(R.string.copied_value, label),
             Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall)
     }

@@ -1,5 +1,7 @@
 "use client";
 
+import { NativeButton } from "../../ui/NativeControls";
+import { AsyncRegion } from "../../ui/AsyncSurface";
 import {useState,type FormEvent} from "react";
 import {billingMonth,invoiceSummary,type Locale} from "@madrasty/contracts";
 import {AcademicPageItems,useAcademicPage} from "@/features/academics/shared";
@@ -53,12 +55,12 @@ export function InvoicePicker({locale,currency,exclude=[],refresh=0,payerInvoice
       <p>{payerInvoice?(locale==="ar"?"الفواتير المفتوحة لنفس مسؤول السداد":"Offene Rechnungen desselben Zahlers"):(locale==="ar"?"الفواتير المفتوحة":"Offene Rechnungen")}</p>
       <button type="submit" className="plain-button">{billingCopy[locale].find}</button>
     </form>
-    <AcademicPageItems locale={locale} page={page}>{(items)=><ul className="group-list">{items
+    <AsyncRegion shape="records"><AcademicPageItems locale={locale} page={page}>{(items)=><ul className="group-list">{items
       .filter((item)=>item.currency===currency&&item.balanceMinor>0&&!exclude.includes(item.id))
       .map((item)=><li className="timetable-day" key={item.id}>
         <p><bdi>{item.studentName}</bdi> · <bdi>{item.studentNumber}</bdi> · <bdi>{item.invoiceNumber}</bdi></p>
         <p><bdi>{item.payerName}</bdi> · <bdi>{financeDate(item.period,locale,"month")}</bdi> · <bdi dir="ltr">{financeAmount(item.balanceMinor,currency,locale)}</bdi></p>
-        <button type="button" className="plain-button" onClick={()=>onPick(item)}>{text.use}</button>
-      </li>)}</ul>}</AcademicPageItems>
+        <NativeButton onClick={()=>onPick(item)}>{text.use}</NativeButton>
+      </li>)}</ul>}</AcademicPageItems></AsyncRegion>
   </div>;
 }

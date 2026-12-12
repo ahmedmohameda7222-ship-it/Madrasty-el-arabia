@@ -18,7 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
@@ -44,26 +43,27 @@ internal fun GuardianRoleHero(title: String, detail: String, action: String, cho
 @Composable
 private fun RoleHeroContent(persona: Persona, title: String, detail: String, action: String,
     highlights:List<String>, emphasizeDetail:Boolean,onAction: () -> Unit, titleContent: (@Composable () -> Unit)? = null) {
-    val (background, artwork) = when (persona) {
-        Persona.Admin -> Color(0xFF2355A0) to R.drawable.notebook_admin
-        Persona.Teacher -> Color(0xFF096656) to R.drawable.notebook_teacher
-        Persona.Guardian -> Color(0xFFA84647) to R.drawable.notebook_guardian
+    val colors = MaterialTheme.colorScheme
+    val artwork = when (persona) {
+        Persona.Admin -> R.drawable.notebook_admin
+        Persona.Teacher -> R.drawable.notebook_teacher
+        Persona.Guardian -> R.drawable.notebook_guardian
     }
     Row(
-        Modifier.fillMaxWidth().background(background, RoundedCornerShape(24.dp)).padding(16.dp),
+        Modifier.fillMaxWidth().background(colors.primary, RoundedCornerShape(24.dp)).padding(20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        CompositionLocalProvider(LocalContentColor provides Color.White) {
+        CompositionLocalProvider(LocalContentColor provides colors.onPrimary) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (titleContent != null) titleContent() else Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                 Text(detail,style=if(emphasizeDetail)MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge)
-                highlights.forEach{Text(it,style=MaterialTheme.typography.bodySmall)}
+                highlights.forEach{Text(it,style=MaterialTheme.typography.bodyMedium)}
                 Button(
                     onClick = onAction,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (persona == Persona.Teacher) Color(0xFFD6F668) else Color.White,
-                        contentColor = Color(0xFF172C37),
+                        containerColor = colors.surface,
+                        contentColor = colors.onSurface,
                     ),
                 ) { Text(action) }
             }

@@ -1,5 +1,11 @@
 package de.madrasty.app.attendance
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.window.DialogProperties
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.ui.SchoolButton
+import de.madrasty.app.ui.SchoolButtonVariant
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -35,7 +41,7 @@ import de.madrasty.app.identity.HttpFailure
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.identity.loadAccountSurface
 import de.madrasty.app.school.Field
-import de.madrasty.app.school.Submit
+import de.madrasty.app.ui.SchoolSubmit
 import de.madrasty.app.school.classLabel
 import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.school.tableRows
@@ -69,7 +75,7 @@ private val conflictLabels = mapOf(
 private data class Confirmation(val approval:Boolean,val rows:JSONArray,val approvalRevision:Int?=null)
 
 @Composable
-fun DailySheetScreen(model:IdentityViewModel,initialClass:String?=null,initialDate:String?=null,openOffline:()->Unit={},openHistory:(String?,String?)->Unit) {
+fun DailySheetScreen(model:IdentityViewModel,initialClass:String?=null,initialDate:String?=null,openOffline:()->Unit={},reselection:Int=0,openHistory:(String?,String?)->Unit) {
     val language=if (LocalConfiguration.current.locales[0].language=="de") "de" else "ar"
     var chosen by remember(initialClass) { mutableStateOf(initialClass.orEmpty()) }
     var day by remember(initialDate) { mutableStateOf(initialDate.orEmpty()) }
@@ -89,6 +95,14 @@ fun DailySheetScreen(model:IdentityViewModel,initialClass:String?=null,initialDa
     }
     val known=(classes as? AsyncState.Ready)?.content?.getString("date")
     val polished = model.session?.actor?.persona == Persona.Teacher
+    val viewportScroll = rememberScrollState()
+    var handledReselection by remember { mutableStateOf(reselection) }
+    LaunchedEffect(reselection) {
+        if (handledReselection != reselection) {
+            handledReselection = reselection
+            viewportScroll.scrollTo(0)
+        }
+    }
     val controls: @Composable () -> Unit = {
         if (polished) {
             PolishDateField(R.string.attendance_date, input) { input = it }
@@ -141,12 +155,12 @@ fun DailySheetScreen(model:IdentityViewModel,initialClass:String?=null,initialDa
         ?.getJSONArray("classes")?.tableRows()?.any { it.getString("id") == chosen } == true
     if (known != null && canOpenSheet) {
         key(chosen, known) {
-            ActiveSheet(model, chosen, known, language, refresh, { row -> openHistory(chosen, row) }, controls) {
+            ActiveSheet(model, chosen, known, language, refresh, { row -> openHistory(chosen, row) }, controls, viewportScroll) {
                 refresh++
             }
         }
     } else {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(viewportScroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             controls()
         }
     }
@@ -162,6 +176,7 @@ private fun ActiveSheet(
     refresh: Int,
     openHistory: (String) -> Unit,
     viewportHeader: (@Composable () -> Unit)? = null,
+    viewportScroll: ScrollState? = null,
     reload: () -> Unit,
 ) {
     val path="/attendance/classes/$classId/days/$day"
@@ -184,7 +199,12 @@ private fun ActiveSheet(
         val updates=rows.filter{(patches[it.getString("id")]?.getInt("revision")?:0)<it.getInt("revision")}
         patches=patches+updates.associateBy{it.getString("id")}
     }
-    val opened=(sheet as? AsyncState.Ready)?.content?.takeIf{it.getString("state")=="open"}?.getString("id")
+    val openSheet=(sheet as? AsyncState.Ready)?.content?.takeIf{it.getString("state")=="open"}
+    val editTask=openSheet?.optBoolean("canMark")==true
+    if(editTask||busy||confirmation!=null||drafts.isNotEmpty()){
+        ActiveTask(preventBack=busy||drafts.isNotEmpty())
+    }
+    val opened=openSheet?.getString("id")
     WatchAttendance(model,path,opened,::patch,reload)
     LaunchedEffect(sheet is AsyncState.Forbidden) {
         if (sheet is AsyncState.Forbidden) { local.purge();patches=emptyMap();conflicts=emptyMap();confirmation=null }
@@ -244,7 +264,7 @@ private fun ActiveSheet(
     }
 
     val saveAction: @Composable (JSONObject) -> Unit = { value ->
-        Submit(!busy && drafts.isNotEmpty(), R.string.attendance_save, success = null) {
+        SchoolSubmit(!busy && drafts.isNotEmpty(), R.string.attendance_save, success = null) {
             submit {
                 val delivered = local.send(value, false)
                 delivered.changes?.let(::apply)
@@ -261,7 +281,7 @@ private fun ActiveSheet(
             HorizontalDivider()
             Text(classLabel(room,language),style=MaterialTheme.typography.titleLarge)
             Text(isolate(day))
-            TextButton(onClick=reload) { Text(stringResource(R.string.attendance_refresh)) }
+            TextButton(enabled=!busy&&drafts.isEmpty(),onClick=reload) { Text(stringResource(R.string.attendance_refresh)) }
             val state=value.getString("state")
             val teaching=value.getBoolean("teachingDay")
             val canMark=value.getBoolean("canMark")
@@ -272,7 +292,7 @@ private fun ActiveSheet(
             }
             if (state=="unstarted") {
                 Text(stringResource(R.string.attendance_unstarted))
-                if (canMark||canApprove) Submit(!busy,R.string.attendance_open,success=null) {
+                if (canMark||canApprove) SchoolSubmit(!busy,R.string.attendance_open,success=null) {
                     submit { model.schoolCommand(attempts,"$path/open","POST",JSONObject());reload() }
                 }
             }
@@ -302,40 +322,41 @@ private fun ActiveSheet(
                 val missing=drafts.keys-rows.map{it.getString("id")}.toSet()
                 rows.forEach { row ->
                     val rowId=row.getString("id")
-                    val draft=drafts[rowId]
-                    val reason=conflicts[rowId] ?: if (draft!=null&&draft.revision!=row.getInt("revision")) "stale" else null
-                    val locked=row.getBoolean("locked")
-                    val arrived=!row.isNull("confirmedArrivalAt")
-                    HorizontalDivider()
-                    Text(isolate(row.getString("displayName")),style=MaterialTheme.typography.titleMedium)
-                    Text(isolate(row.getString("studentNumber")))
-                    if(editable&&!locked&&!arrived){
-                        val selected=if(draft==null)row.status() else draft.status
-                        val choices: @Composable () -> Unit = { marks.forEach { (status,label) ->
-                            val requested=status.takeIf(String::isNotEmpty)
-                            FilterChip(selected==requested,enabled=!busy&&local.ready,onClick={select(row,requested)},label={Text(stringResource(label))})
-                        } }
-                        if (polished) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            choices()
-                        } else {
-                            choices()
+                    key(rowId) {
+                        val draft=drafts[rowId]
+                        val reason=conflicts[rowId] ?: if (draft!=null&&draft.revision!=row.getInt("revision")) "stale" else null
+                        val locked=row.getBoolean("locked")
+                        val arrived=!row.isNull("confirmedArrivalAt")
+                        HorizontalDivider()
+                        Text(isolate(row.getString("displayName")),style=MaterialTheme.typography.titleMedium)
+                        Text(isolate(row.getString("studentNumber")))
+                        if(editable&&!locked&&!arrived){
+                            val selected=if(draft==null)row.status() else draft.status
+                            val choices: @Composable () -> Unit = { marks.forEach { (status,label) ->
+                                val requested=status.takeIf(String::isNotEmpty)
+                                FilterChip(selected==requested,enabled=!busy&&local.ready,onClick={select(row,requested)},
+                                    modifier=Modifier.heightIn(min=48.dp),label={Text(stringResource(label))})
+                            } }
+                            FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                choices()
+                            }
+                        }else Text(stringResource(marks.getValue(row.status().orEmpty())))
+                        if(state=="approved")TextButton(onClick={openHistory(rowId)}){Text(stringResource(R.string.history_detail))}
+                        if(locked)Text(stringResource(R.string.attendance_locked))
+                        if(arrived)Text(stringResource(R.string.attendance_arrival))
+                        if(locked||editable&&!arrived)key(rowId) {
+                            AttendanceRowDetails(model,rowId,editable,row.getInt("revision")) { changed ->
+                                discard(rowId)
+                                patch(listOf(changed))
+                                reload()
+                            }
                         }
-                    }else Text(stringResource(marks.getValue(row.status().orEmpty())))
-                    if(state=="approved")TextButton(onClick={openHistory(rowId)}){Text(stringResource(R.string.history_detail))}
-                    if(locked)Text(stringResource(R.string.attendance_locked))
-                    if(arrived)Text(stringResource(R.string.attendance_arrival))
-                    if(locked||editable&&!arrived)key(rowId) {
-                        AttendanceRowDetails(model,rowId,editable,row.getInt("revision")) { changed ->
-                            discard(rowId)
-                            patch(listOf(changed))
-                            reload()
-                        }
-                    }
-                    if(reason!=null){
-                        Text(stringResource(conflictLabels.getValue(reason))+" · "+stringResource(marks.getValue(row.status().orEmpty())))
-                        TextButton(enabled=!busy,onClick={discard(rowId)}) {Text(stringResource(R.string.attendance_use_server))}
-                        if(draft!=null&&editable&&!locked&&!arrived)TextButton(enabled=!busy,onClick={select(row,draft.status)}) {
-                            Text(stringResource(R.string.attendance_reapply))
+                        if(reason!=null){
+                            Text(stringResource(conflictLabels.getValue(reason))+" · "+stringResource(marks.getValue(row.status().orEmpty())))
+                            TextButton(enabled=!busy,onClick={discard(rowId)}) {Text(stringResource(R.string.attendance_use_server))}
+                            if(draft!=null&&editable&&!locked&&!arrived)TextButton(enabled=!busy,onClick={select(row,draft.status)}) {
+                                Text(stringResource(R.string.attendance_reapply))
+                            }
                         }
                     }
                 }
@@ -382,7 +403,7 @@ private fun ActiveSheet(
         feedback?.let { AttendanceStatus(it) }
     } else {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(viewportScroll ?: rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 viewportHeader()
                 sheetContent()
             }
@@ -415,11 +436,11 @@ internal fun AttendanceConfirmationDialog(
 ){
     val label=stringResource(if(approval)R.string.attendance_confirm_approval else R.string.attendance_confirm_bulk)
     val cancel=stringResource(R.string.cancel)
-    val pending=stringResource(R.string.pending)
     AlertDialog(
-        onDismissRequest=onDismiss,
+        onDismissRequest={if(!busy)onDismiss()},
+        properties=DialogProperties(dismissOnBackPress=!busy,dismissOnClickOutside=!busy),
         title={Text(label)},
-        confirmButton={Button(enabled=!busy,onClick=onConfirm){Text(if(busy)pending else label)}},
+        confirmButton={SchoolButton(label,onClick=onConfirm,variant=SchoolButtonVariant.Primary,busy=busy,reserveBusy=true)},
         dismissButton={TextButton(enabled=!busy,onClick=onDismiss){Text(cancel)}},
     )
 }

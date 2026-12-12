@@ -1,5 +1,7 @@
 "use client";
 
+import { NativeButton } from "../../ui/NativeControls";
+import { ActiveTask } from "../../ui/ScreenMode";
 import { useState,type FormEvent } from "react";
 import {
   examAnnounce,examAnnouncementReceipt,examChange,examCreate,examEntry,examKind,examRoom,schoolDateSchema,lessonReceipt,
@@ -127,6 +129,7 @@ function ExamForm({locale,offering,item,cancel,saved}:{locale:Locale;offering:st
     finally{setBusy(false);}
   }
   return <form className="auth-form" onSubmit={save}>
+    <ActiveTask/>
     <label>{text.title}<input required maxLength={200} dir="auto" value={draft.title}
       onChange={(event)=>setDraft({...draft,title:event.target.value})}/></label>
     <label>{text.date}<input type="date" required value={draft.date} onChange={(event)=>setDraft({...draft,date:event.target.value})}/></label>
@@ -139,7 +142,7 @@ function ExamForm({locale,offering,item,cancel,saved}:{locale:Locale;offering:st
       onChange={(event)=>setDraft({...draft,maximum:event.target.value})}/></label>
     {error&&<p role="alert">{error}</p>}
     <div className="header-actions">
-      <button type="submit" className="primary-button" disabled={busy}>{text.save}</button>
+      <NativeButton type="submit" variant="primary" busy={busy} busyLabel={locale==="ar"?"جارٍ الحفظ":"Wird gespeichert"}>{text.save}</NativeButton>
       <button type="button" className="plain-button" onClick={cancel} disabled={busy}>{text.cancel}</button>
     </div>
   </form>;
@@ -164,6 +167,7 @@ function ScheduleReview({locale,item,cancel,saved,refresh}:{locale:Locale;item:E
     }finally{setBusy(false);}
   }
   return <form className="notice auth-form" onSubmit={submit}>
+    <ActiveTask/>
     <h3>{text.reviewSchedule}</h3>
     {reviewed?<><p dir="auto">{item.title} · {text[item.kind]}</p><p><bdi dir="ltr">{dateAndTime(date,time)}</bdi></p><p>{roomLabel(locale,rooms.value?.data?.find(room=>room.id===roomId))}</p></>:<>
       <label>{text.date}<input type="date" required value={date} onChange={(event)=>setDate(event.target.value)}/></label>
@@ -172,7 +176,7 @@ function ScheduleReview({locale,item,cancel,saved,refresh}:{locale:Locale;item:E
     </>}
     {error&&<p role="alert">{error}</p>}
     <div className="header-actions">
-      <button type="submit" className="primary-button" disabled={busy||base!==item.revision}>{reviewed?text.confirmSchedule:text.reviewSchedule}</button>
+      <NativeButton type="submit" variant="primary" busy={busy} busyLabel={locale==="ar"?"جارٍ الحفظ":"Wird gespeichert"} disabled={base!==item.revision}>{reviewed?text.confirmSchedule:text.reviewSchedule}</NativeButton>
       {reviewed&&<button type="button" className="plain-button" disabled={busy} onClick={()=>setReviewed(false)}>{text.edit}</button>}
       <button type="button" className="plain-button" disabled={busy} onClick={cancel}>{text.cancel}</button>
     </div>

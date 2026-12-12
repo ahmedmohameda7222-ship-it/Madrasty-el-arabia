@@ -1,11 +1,43 @@
 package de.madrasty.app.school
 
+import kotlinx.coroutines.CompletableDeferred
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.SoftwareKeyboardController
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelProvider
+import de.madrasty.app.identity.IdentityScreen
+import android.provider.Settings
+import androidx.compose.ui.test.performScrollTo
+import de.madrasty.app.finance.BankSettings
+import org.json.JSONObject
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.assertIsNotEnabled
+import de.madrasty.app.ui.ScreenMode
+import de.madrasty.app.ui.ScreenKind
+import de.madrasty.app.ui.LocalScreenMode
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.attendance.AttendanceConfirmationDialog
+import androidx.compose.runtime.CompositionLocalProvider
 import android.app.Application
 import android.content.ContentValues
 import android.graphics.Bitmap
 import android.os.Environment
 import android.provider.MediaStore
 import android.view.KeyEvent
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +56,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -67,7 +106,405 @@ class NativePolishShellTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
+    fun uiT0501CalendarSubmitRetainsLabelAndGeometryWhilePending() {
+        val held = CompletableDeferred<Unit>()
+        compose.setContent {
+            SchoolTheme {
+                Column(Modifier.width(280.dp)) {
+                    Submit(enabled=true,label=R.string.school_save,success=null) { held.await() }
+                }
+            }
+        }
+        val label=InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.school_save)
+        val button=compose.onNodeWithText(label)
+        val idle=button.getUnclippedBoundsInRoot()
+        button.performClick()
+        button.assertIsDisplayed().assertIsNotEnabled()
+        assertEquals(idle,button.getUnclippedBoundsInRoot())
+        held.complete(Unit)
+        button.assertIsDisplayed()
+    }
+
+    @Test
+    fun uiT1201PublicSignInPreservesArabicAndGermanAtSystemFontScale() {
+        val device=InstrumentationRegistry.getInstrumentation()
+        val context=device.targetContext
+        val systemScale=Settings.System.getFloat(context.contentResolver,Settings.System.FONT_SCALE,1f)
+        assertTrue(systemScale==1f||systemScale==2f)
+        val locale=mutableStateOf("de")
+        val realizedScale=java.util.concurrent.atomic.AtomicReference<Float>(0f)
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        device.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        try {
+            compose.setContent {
+                val scale=LocalDensity.current.fontScale
+                SideEffect{realizedScale.set(scale)}
+                InterfaceLanguageProvider(locale.value,{}) {
+                    SchoolTheme { IdentityScreen(model,null){} }
+                }
+            }
+            compose.waitUntil(20_000){!model.pending&&realizedScale.get()==systemScale}
+            val profiles=listOf(
+                listOf("de","Madrasty El Arabia","Anmelden","E-Mail-Adresse","Passwort"),
+                listOf("ar","مدرستي العربية","تسجيل الدخول","البريد الإلكتروني","كلمة السر"),
+            )
+            fun capture(language:String,part:String){
+                compose.waitForIdle()
+                val bitmap=requireNotNull(device.uiAutomation.takeScreenshot())
+                val resolver=context.contentResolver
+                val shot=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
+                    put(MediaStore.MediaColumns.DISPLAY_NAME,"signin-"+language+"-"+systemScale.toInt()+"x-"+part+".png")
+                    put(MediaStore.MediaColumns.MIME_TYPE,"image/png")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH,"${Environment.DIRECTORY_DOWNLOADS}/madrasty-font-qa")
+                    put(MediaStore.MediaColumns.IS_PENDING,1)
+                }))
+                requireNotNull(resolver.openOutputStream(shot)).use{assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}
+                resolver.update(shot,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)
+                bitmap.recycle()
+            }
+            for((language,brand,signIn,email,password) in profiles){
+                compose.runOnIdle{locale.value=language}
+                val brandNode=compose.onNodeWithText(brand,substring=false)
+                if(!brandNode.isDisplayed())brandNode.performScrollTo()
+                brandNode.assertIsDisplayed()
+                capture(language,"identity")
+                for(label in listOf(email,password)){
+                    val field=compose.onNode(hasSetTextAction() and hasText(label,substring=false))
+                    if(!field.isDisplayed())field.performScrollTo()
+                    field.assertIsDisplayed()
+                }
+                val action=compose.onNode(hasClickAction() and hasText(signIn,substring=false))
+                if(!action.isDisplayed())action.performScrollTo()
+                action.assertIsDisplayed().assertIsNotEnabled().assertHeightIsAtLeast(48.dp)
+                capture(language,"action")
+                val layout=SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
+                for(label in listOf(brand,signIn)){
+                    val nodes=compose.onAllNodes(hasText(label,substring=false) and layout,useUnmergedTree=true)
+                    nodes.assertCountEquals(if(label==brand)1 else 2)
+                    for(index in nodes.fetchSemanticsNodes().indices){
+                        val results=mutableListOf<TextLayoutResult>()
+                        nodes[index].performSemanticsAction(SemanticsActions.GetTextLayoutResult){get->assertTrue(get(results))}
+                        assertEquals(1,results.size)
+                        val text=results.single()
+                        val owner=if(label==brand)"brand" else "sign-in-label"
+                        // MultiParagraph.width can be the width constraint of
+                        // the surrounding column even when visible glyphs fit a
+                        // smaller measured Text node. Measure the drawn lines.
+                        val lines=0 until text.lineCount
+                        assertTrue(!lines.isEmpty())
+                        val widths=lines.map{line->text.getLineRight(line)-text.getLineLeft(line)}
+                        val height=text.getLineBottom(lines.last)-text.getLineTop(0)
+                        val diagnostic="scale=$systemScale language=$language owner=$owner index=$index size=${text.size} widths=$widths drawnHeight=$height"
+                        assertTrue(diagnostic,widths.all{it>=0f&&it<=text.size.width+1f})
+                        assertTrue(diagnostic,height<=text.size.height+1f)
+                        assertTrue(diagnostic,text.getLineEnd(lines.last,visibleEnd=true)==label.trimEnd().length)
+                        for(line in lines)assertTrue(diagnostic,!text.isLineEllipsized(line))
+                    }
+                }
+                compose.runOnIdle{assertEquals(null,model.session)}
+            }
+        }finally{device.runOnMainSync{store.clear()}}
+    }
+
+    @Test
+    fun uiT0810HomeMaterialPullIgnoresCancelAfterThreshold(){
+        val refreshes=mutableStateOf(0)
+        val actor=SchoolPartition("qa","home-gesture",Persona.Guardian)
+        compose.setContent {
+            SchoolTheme {
+                SchoolShell(actor,SchoolTab.Home,{},refreshHome={refreshes.value++}) {
+                    Text("Authorized synthetic Home")
+                }
+            }
+        }
+        compose.onNodeWithText("Authorized synthetic Home").assertIsDisplayed()
+        val scroller=compose.onNode(hasScrollAction())
+        val progress=SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+        val density=InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
+        fun drag(distanceDp:Float){
+            scroller.performTouchInput{
+                val start=Offset(width*.62f,22f*density)
+                assertTrue(start.y+distanceDp*density<height)
+                down(start)
+                repeat(12){i->
+                    advanceEventTime(32L)
+                    moveTo(start+Offset(0f,(i+1)*distanceDp*density/12f))
+                }
+            }
+        }
+        fun fraction():Float{
+            compose.waitUntil(3_000){compose.onAllNodes(progress).fetchSemanticsNodes().size==1}
+            return compose.onNode(progress).fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current
+        }
+        fun idle(){compose.waitUntil(3_000){compose.onAllNodes(progress).fetchSemanticsNodes().isEmpty()}}
+        fun expectRefresh(value:Int){compose.runOnIdle{assertEquals(value,refreshes.value)}}
+        drag(120f)
+        assertTrue(fraction() in .05f..0.99f)
+        scroller.performTouchInput{up()}
+        idle()
+        expectRefresh(0)
+        drag(210f)
+        assertTrue(fraction()>=.99f)
+        expectRefresh(0)
+        scroller.performTouchInput{cancel()}
+        idle()
+        expectRefresh(0)
+        drag(210f)
+        assertTrue(fraction()>=.99f)
+        expectRefresh(0)
+        scroller.performTouchInput{up()}
+        idle()
+        expectRefresh(1)
+        compose.onNodeWithText("Authorized synthetic Home").assertIsDisplayed()
+    }
+
+    @Test
+    fun uiT0409GestureBackFallbackKeepsCancelAndBlocksDirtyRoot(){
+        val device=InstrumentationRegistry.getInstrumentation()
+        val context=device.targetContext
+        assertTrue(android.os.Build.VERSION.SDK_INT>=34)
+        assertEquals(2,Settings.Secure.getInt(context.contentResolver,"navigation_mode",-1))
+        val selected=mutableStateOf(SchoolTab.Children)
+        val protectedTask=mutableStateOf(false)
+        val changes=mutableListOf<SchoolTab>()
+        compose.setContent {
+            val mode=remember{ScreenMode(ScreenKind.Root)}
+            CompositionLocalProvider(LocalScreenMode provides mode){
+                InterfaceLanguageProvider("de", {}){
+                    SchoolTheme {
+                        SchoolShell(SchoolPartition("qa","gesture-back-fallback",Persona.Guardian),
+                            selected.value,changeTab={changes.add(it);selected.value=it}){tab->
+                            if(tab==SchoolTab.Children&&protectedTask.value)ActiveTask(preventBack=true)
+                            Text(if(tab==SchoolTab.Children)"QA scoped children" else "QA authorized home")
+                        }
+                    }
+                }
+            }
+        }
+        val touch= device.uiAutomation
+        val initial=requireNotNull(touch.takeScreenshot())
+        val y=initial.height*.53f
+        val distance=initial.width*.37f
+        initial.recycle()
+        fun inject(down:Long,action:Int,x:Float){
+            val event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,x,y,0)
+            event.source=InputDevice.SOURCE_TOUCHSCREEN
+            try{assertTrue(touch.injectInputEvent(event,true))}finally{event.recycle()}
+        }
+        fun start():Long{
+            val down=SystemClock.uptimeMillis()
+            inject(down,MotionEvent.ACTION_DOWN,2f)
+            repeat(14){i->
+                SystemClock.sleep(24)
+                inject(down,MotionEvent.ACTION_MOVE,2f+(i+1)*distance/14f)
+            }
+            return down
+        }
+        fun finish(down:Long,cancel:Boolean){
+            inject(down,if(cancel)MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP,2f+distance)
+            device.waitForIdleSync()
+        }
+        fun capture(stage:String){
+            val bitmap=requireNotNull(touch.takeScreenshot())
+            val resolver=context.contentResolver
+            val photo=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
+                put(MediaStore.MediaColumns.DISPLAY_NAME,"native-edge-back-"+stage+".png")
+                put(MediaStore.MediaColumns.MIME_TYPE,"image/png")
+                put(MediaStore.MediaColumns.RELATIVE_PATH,"${Environment.DIRECTORY_DOWNLOADS}/madrasty-back-qa")
+                put(MediaStore.MediaColumns.IS_PENDING,1)
+            }))
+            requireNotNull(resolver.openOutputStream(photo)).use{assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}
+            resolver.update(photo,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)
+            bitmap.recycle()
+        }
+        fun childrenWithoutChange(){
+            compose.onNodeWithText("QA scoped children").assertIsDisplayed()
+            compose.runOnIdle{assertTrue(changes.isEmpty())}
+        }
+        withWindowDiagnostics("actual system edge gesture fallback"){
+            childrenWithoutChange()
+            val cancelled=start()
+            childrenWithoutChange()
+            capture("held")
+            finish(cancelled,cancel=true)
+            childrenWithoutChange()
+            capture("cancelled")
+            compose.runOnIdle{protectedTask.value=true}
+            compose.waitForIdle()
+            finish(start(),cancel=false)
+            childrenWithoutChange()
+            capture("guarded")
+            compose.runOnIdle{protectedTask.value=false}
+            compose.waitForIdle()
+            val commit=start()
+            childrenWithoutChange()
+            finish(commit,cancel=false)
+            compose.waitUntil(7_500){compose.onAllNodesWithText("QA authorized home").fetchSemanticsNodes().size==1}
+            compose.runOnIdle{assertEquals(listOf(SchoolTab.Home),changes)}
+            capture("committed")
+        }
+    }
+
+    @Test
+    fun uiT0409NormalBackFallbackPreservesRootAndGuardedTask() {
+        val selected = mutableStateOf(SchoolTab.Children)
+        val protectedTask = mutableStateOf(true)
+        val changes = mutableListOf<SchoolTab>()
+        val device = InstrumentationRegistry.getInstrumentation()
+        compose.setContent {
+            val mode = remember { ScreenMode(ScreenKind.Root) }
+            CompositionLocalProvider(LocalScreenMode provides mode) {
+                InterfaceLanguageProvider("de", {}) {
+                    SchoolTheme {
+                        SchoolShell(SchoolPartition("qa", "fallback-system-back", Persona.Guardian),
+                            selected.value, changeTab = { changes.add(it); selected.value = it }) { root ->
+                            if (root == SchoolTab.Children && protectedTask.value) ActiveTask(preventBack = true)
+                            Text(if (root == SchoolTab.Children) "QA scoped child" else "QA authorized home")
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("QA scoped child").assertIsDisplayed()
+        fun systemBack() {
+            compose.waitUntil(10_000) {
+                compose.runOnIdle { android.view.inspector.WindowInspector.getGlobalWindowViews().any { it.hasWindowFocus() } }
+            }
+            device.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            device.waitForIdleSync()
+        }
+        withWindowDiagnostics("normal system Back fallback, not predictive animation") {
+            systemBack()
+            compose.runOnIdle { assertTrue(changes.isEmpty()) }
+            compose.onNodeWithText("QA scoped child").assertIsDisplayed()
+            compose.runOnIdle { protectedTask.value = false }
+            compose.waitForIdle()
+            systemBack()
+            compose.onNodeWithText("QA authorized home").assertIsDisplayed()
+            compose.runOnIdle {
+                assertEquals(listOf(SchoolTab.Home), changes)
+                assertEquals(SchoolTab.Home, selected.value)
+            }
+        }
+    }
+
+    @Test
+    fun uiT0405SystemBackDoesNotLeaveAnActiveAttendanceTask() {
+        var tabChanges = 0
+        val pending = mutableStateOf(true)
+        compose.setContent {
+            val mode = remember { ScreenMode(ScreenKind.Root) }
+            CompositionLocalProvider(LocalScreenMode provides mode) {
+                SchoolTheme {
+                    SchoolShell(SchoolPartition("qa", "pending-attendance", Persona.Teacher),
+                        SchoolTab.Attendance, { tabChanges++ }) {
+                        ActiveTask(preventBack=pending.value)
+                        Text("QA attendance task")
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("QA attendance task").assertIsDisplayed()
+        val device=InstrumentationRegistry.getInstrumentation()
+        fun backInFocusedWindow() {
+            if (android.os.Build.VERSION.SDK_INT >= 29) compose.waitUntil(10_000) {
+                compose.runOnIdle { android.view.inspector.WindowInspector.getGlobalWindowViews().any { it.hasWindowFocus() } }
+            }
+            device.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            device.waitForIdleSync()
+        }
+        withWindowDiagnostics("attendance pending and released system Back") {
+            backInFocusedWindow()
+            compose.runOnIdle { assertEquals(0, tabChanges) }
+            compose.onNodeWithText("QA attendance task").assertIsDisplayed()
+            compose.runOnIdle { pending.value=false }
+            compose.waitForIdle()
+            backInFocusedWindow()
+            compose.waitUntil(5_000) { compose.runOnIdle { tabChanges==1 } }
+            compose.runOnIdle { assertEquals(1, tabChanges) }
+        }
+    }
+
+    @Test
+    fun uiT0405SystemBackDoesNotDismissBusyAttendanceConfirmation() {
+        var dismissals = 0
+        compose.setContent {
+            SchoolTheme {
+                AttendanceConfirmationDialog(approval = true, busy = true,
+                    onDismiss = { dismissals++ }, onConfirm = {})
+            }
+        }
+        compose.waitForIdle()
+        withWindowDiagnostics("pending attendance approval system Back") {
+            if (android.os.Build.VERSION.SDK_INT >= 29) compose.waitUntil(timeoutMillis = 10_000) {
+                compose.runOnIdle { android.view.inspector.WindowInspector.getGlobalWindowViews().any { it.hasWindowFocus() } }
+            }
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            compose.runOnIdle { assertEquals(0, dismissals) }
+        }
+    }
+
+    @Test
+    fun uiT0405SystemBackDoesNotLeaveBankChangeWhileSaveIsPending() {
+        val held = CompletableDeferred<Unit>()
+        var attempts = 0
+        var exits = 0
+        var keyboard: SoftwareKeyboardController? = null
+        var imeVisible = false
+        val proposal = JSONObject().put("beneficiary", "QA School Example")
+            .put("iban", "DE00000000000000000000").put("revision", 1)
+        compose.setContent {
+            InterfaceLanguageProvider("de", {}) {
+                SchoolTheme {
+                    val controller=LocalSoftwareKeyboardController.current
+                    val imeBottom=WindowInsets.ime.getBottom(LocalDensity.current)
+                    SideEffect { keyboard=controller; imeVisible=imeBottom>0 }
+                    BankSettings(close = { exits++ }, request = { path, _, method, _ ->
+                        when (path to method) {
+                            "/finance/bank" to "GET" -> JSONObject().put("revision", 1)
+                            "/finance/bank/preview" to "POST" -> proposal
+                            "/finance/bank/step-up" to "POST" -> JSONObject().put("stepUpProof", "isolated-qa-proof")
+                            "/finance/bank" to "PUT" -> {
+                                attempts++
+                                held.await()
+                                JSONObject().put("maskedIban", "DE••0000")
+                            }
+                            else -> error("Unexpected synthetic bank operation")
+                        }
+                    })
+                }
+            }
+        }
+        val fields = compose.onAllNodes(hasSetTextAction())
+        val review = compose.onNodeWithText("Daten prüfen", substring = false)
+        review.performScrollTo()
+        fields[0].performScrollTo().performTextInput("QA School Example")
+        fields[1].performScrollTo().performTextInput("DE00000000000000000000")
+        review.performScrollTo().performClick()
+        compose.onAllNodes(hasSetTextAction()).onFirst().performScrollTo()
+            .performTextInput("synthetic-demo-password")
+        compose.onNodeWithText("Zahlungskonto freigeben", substring = false).performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(1, attempts); keyboard?.hide() }
+        compose.waitUntil(5_000) { !imeVisible }
+        val back = compose.onNodeWithText("Zurück", substring = false)
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.runOnIdle { assertEquals(0, exits) }
+        back.assertIsNotEnabled()
+        held.complete(Unit)
+        compose.onNodeWithText("Zahlungskonto aktualisiert", substring = true).assertExists()
+        compose.runOnIdle { assertEquals(1, attempts) }
+        back.assertIsEnabled()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.runOnIdle { assertEquals(1, exits) }
+    }
+
+    @Test
     fun guardianChildMenuShowsOnlySelectedChildAndChangesContext() {
+        var selectionCount = 0
         compose.setContent {
             var selected by remember { mutableStateOf("one") }
             SchoolTheme(darkMode = false) {
@@ -75,18 +512,30 @@ class NativePolishShellTest {
                     GuardianChildDirectory(listOf(
                         ScopeOption("one", "QA Child One"),
                         ScopeOption("two", "QA Child Two"),
-                    ), selected) { selected = it }
+                    ), selected) {
+                        selectionCount++
+                        selected = it
+                    }
                     Text("Selected: " + selected)
                 }
             }
         }
+        val radio = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+        val firstChoice = compose.onNode(radio and hasText("QA Child One", substring = true))
+        val secondChoice = compose.onNode(radio and hasText("QA Child Two", substring = true))
         compose.onNodeWithText("QA Child One", substring = true).assertIsDisplayed()
         compose.onNodeWithText("QA Child Two", substring = true).assertDoesNotExist()
         compose.onNodeWithText("QA Child One", substring = true).performClick()
-        compose.onNodeWithText("QA Child Two", substring = true).assertIsDisplayed().performClick()
+        firstChoice.assertIsDisplayed().assertHeightIsAtLeast(56.dp).assertIsSelected()
+        secondChoice.assertIsDisplayed().assertHeightIsAtLeast(56.dp).assertIsNotSelected().performClick()
         compose.onNodeWithText("QA Child Two", substring = true).assertIsDisplayed()
         compose.onNodeWithText("QA Child One", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Selected: two").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(1, selectionCount) }
+        compose.onNodeWithText("QA Child Two", substring = true).performClick()
+        firstChoice.assertIsDisplayed().assertIsNotSelected()
+        secondChoice.assertIsDisplayed().assertIsSelected()
+        compose.runOnIdle { assertEquals(1, selectionCount) }
     }
 
     @Test

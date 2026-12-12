@@ -1,8 +1,12 @@
 "use client";
 
+import { AsyncRegion } from "@/ui/AsyncSurface";
+import {gestureAxis,inboxReveal,recentGestureSamples,releaseHorizontal,type GestureSample} from "../../ui/NativeMotion";
+import {NativeAnchoredMenu,NativeOverlay} from "../../ui/NativeOverlays";
+import { NativeAvatar, NativeSearchField } from "@/ui/NativeControls";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useContext,useEffect,useRef,useState,type ReactNode,type TouchEvent } from "react";
+import { useContext,useEffect,useRef,useState,type ReactNode,type PointerEvent } from "react";
 import { ChatThreadCountsContext } from "./useChatUnreadCount";
 import {
   threadDetail,threadSummary,threadReaderState,type Locale,type ThreadSummary,type ThreadContact,
@@ -31,24 +35,46 @@ function title(locale:Locale,item:ThreadSummary){
 
 export function ThreadInbox({locale,thread,compose}:{locale:Locale;thread?:string;compose?:ReactNode}){
   const text=copy[locale],actor=useAccountScope();
+  const [openActions,setOpenActions]=useState<string>();
   const [mode,setMode]=useState<"all"|"office"|"direct">("all");
   const {archivedThreads}=useContext(ChatThreadCountsContext);
   const routeParams=useSearchParams();
   const {filter:selected,search:term,archived}=readInboxContext(routeParams,filters);
   const [version,setVersion]=useState(0);
-  const [wide,setWide]=useState(false);
-  useEffect(()=>{const media=window.matchMedia("(min-width:1024px)"),sync=()=>setWide(media.matches);sync();media.addEventListener("change",sync);return()=>media.removeEventListener("change",sync);},[]);
+  const [wide,setWide]=useState(false),split=useRef<HTMLDivElement>(null);
+  const showingThread=!!thread;
+  useEffect(()=>{
+    const pane=split.current;
+    if(!showingThread||!pane){setWide(false);return;}
+    const measure=()=>setWide(pane.getBoundingClientRect().width>=704);
+    measure();
+    if(typeof ResizeObserver!=="function"){
+      window.addEventListener("resize",measure);
+      return ()=>window.removeEventListener("resize",measure);
+    }
+    const observer=new ResizeObserver(([entry])=>setWide((entry?.contentRect.width??0)>=704));
+    observer.observe(pane);
+    return ()=>observer.disconnect();
+  },[showingThread]);
   const [pulling,setPulling]=useState(false);
   const [search,setSearch]=useState(term);
+  const localQueryWrite=useRef<string|undefined>(undefined);
   // Avoid accepting edits before React has attached the search handlers.
   const [interactive,setInteractive]=useState(false);
   useEffect(()=>setInteractive(true),[]);
-  useEffect(()=>setSearch(term),[term]);
+  useEffect(()=>{
+    // Next publishes our replaceState asynchronously. Its echo must not overwrite
+    // characters typed after Clear (or after another local URL update).
+    if(localQueryWrite.current===term){localQueryWrite.current=undefined;return;}
+    setSearch(term);
+  },[term]);
   useEffect(()=>{
     if((thread&&!wide)||search.trim()===term)return;
     const timer=window.setTimeout(()=>{
-      const url=new URL(window.location.href);
-      url.search=writeInboxContext(url.searchParams,{search:search.trim()}).toString();
+      const url=new URL(window.location.href),query=search.trim();
+      if((url.searchParams.get("q")??"")===query)return;
+      localQueryWrite.current=query;
+      url.search=writeInboxContext(url.searchParams,{search:query}).toString();
       window.history.replaceState(null,"",url);
     },250);
     return ()=>window.clearTimeout(timer);
@@ -71,25 +97,27 @@ export function ThreadInbox({locale,thread,compose}:{locale:Locale;thread?:strin
   const backHref=backParams?`${root}?${backParams}`:root;
   const patch=(changes:Partial<InboxContext>)=>{
     const url=new URL(window.location.href);
+    if(changes.search!==undefined&&(url.searchParams.get("q")??"")!==changes.search.trim())localQueryWrite.current=changes.search.trim();
     url.search=writeInboxContext(url.searchParams,changes).toString();
     window.history.replaceState(null,"",url);
   };
   const screen=thread?<>
     {!detail.value?.data&&<Link className="comms-icon-button" href={backHref} aria-label={text.back}><Icon name="back"/></Link>}
-    <TimetableRead locale={locale} result={detail}>{(value)=><section className="auth-card auth-form comms-thread-screen">
+    <AsyncRegion shape="detail"><TimetableRead locale={locale} result={detail}>{(value)=><section className="auth-card auth-form comms-thread-screen">
       <Conversation key={value.id} locale={locale} thread={value} changed={reload} toolbar={<>
         <Link className="comms-icon-button" href={backHref} aria-label={text.back}><Icon name="back"/></Link>
-        <span className="comms-avatar" aria-hidden="true">{title(locale,value).trim().slice(0,1).toUpperCase()}</span>
+        <NativeAvatar name={title(locale,value)} locale={locale} size={48}/>
         <ContactProfile key={value.id} locale={locale} name={title(locale,value)} contact={value.contact} threadId={value.id} staff={actor.persona==="admin"}/>
       </>} context={<>
       {actor.persona==="admin"&&<p>{value.kind==="office"?(locale==="ar"?"إرسال باسم إدارة المدرسة":"Senden als Schulverwaltung"):(locale==="ar"?"محادثة خاصة باسمك":"Privat unter deinem Namen")}</p>}
       </>}/>
-    </section>}</TimetableRead>
+    </section>}</TimetableRead></AsyncRegion>
   </>:null;
   const inbox=<section className="auth-card auth-form inbox-panel">
     <div className="comms-inbox-searchbar"><form className="auth-form inbox-search" role="search" onSubmit={(event)=>{event.preventDefault();patch({search});}}>
-      <Icon name="search"/>
-      <input aria-label={text.search} placeholder={locale==="ar"?"ابحث عن محادثة":"Chats suchen"} type="search" disabled={!interactive} value={search} maxLength={120} onChange={(event)=>setSearch(event.target.value)}/>
+      <NativeSearchField locale={locale} label={text.search} placeholder={locale==="ar"?"ابحث عن محادثة":"Chats suchen"}
+        disabled={!interactive} value={search} maxLength={120} onValueChange={setSearch}
+        clear={()=>{setSearch("");patch({search:""});}}/>
     </form></div>
     {actor.persona==="admin"&&<div className="comms-segments" role="group" aria-label={locale==="ar"?"نوع المحادثة":"Unterhaltungstyp"}>
       {(["all","office","direct"] as const).map(key=><button type="button" className="plain-button" key={key} aria-pressed={mode===key} onClick={()=>setMode(key)}>{key==="all"?text.all:key==="office"?(locale==="ar"?"المدرسة":"Schule"):text.direct}</button>)}
@@ -98,9 +126,9 @@ export function ThreadInbox({locale,thread,compose}:{locale:Locale;thread?:strin
       <button className="plain-button" type="button" aria-label={text.archived} aria-pressed={archived} onClick={()=>patch({archived:!archived,filter:"all"})}>{text.archived}{archivedThreads!==undefined&&<span className="notice-count" data-archive-count={archivedThreads}>{new Intl.NumberFormat(locale).format(archivedThreads)}</span>}</button>
 
     </div>
-    <AcademicPageItems locale={locale} page={list} emptyMessage={term ? undefined : archived ? (locale==="ar"?"لا توجد محادثات في الأرشيف.":"Keine archivierten Unterhaltungen.") : (locale==="ar"?"لا توجد محادثات هنا. افتح دليل التواصل لبدء محادثة.":"Keine Unterhaltungen hier. Öffnen Sie das Kontaktverzeichnis, um eine zu beginnen.")}>{(rows)=><ul className="group-list">{rows.map(item=><ThreadRow key={item.id} locale={locale} item={item} current={thread===item.id} href={`${root}?${withInboxThread(routeParams,item.id).toString()}`} changed={reload}/>)}</ul>}</AcademicPageItems>
+    <AsyncRegion shape="inbox"><AcademicPageItems locale={locale} page={list} emptyMessage={term ? undefined : archived ? (locale==="ar"?"لا توجد محادثات في الأرشيف.":"Keine archivierten Unterhaltungen.") : (locale==="ar"?"لا توجد محادثات هنا. افتح دليل التواصل لبدء محادثة.":"Keine Unterhaltungen hier. Öffnen Sie das Kontaktverzeichnis, um eine zu beginnen.")}>{(rows)=><ul className="group-list">{rows.map(item=><ThreadRow key={item.id} locale={locale} item={item} current={thread===item.id} open={openActions===item.id} setOpen={value=>setOpenActions(old=>value?item.id:old===item.id?undefined:old)} href={`${root}?${withInboxThread(routeParams,item.id).toString()}`} changed={reload}/>)}</ul>}</AcademicPageItems></AsyncRegion>
   </section>;
-  return thread?<div className="comms-split" data-wide={wide}>{wide&&<aside className="comms-split-sidebar"><div className="comms-hub-heading"><h2>{locale==="ar"?"المحادثات":"Chats"}</h2><Link className="comms-icon-button" href={`/${locale}/directory`} aria-label={text.directory}><Icon name="compose"/></Link></div>{inbox}</aside>}<div className="comms-split-thread">{screen}</div></div>:<PullToRefresh locale={locale} refreshing={pulling} onRefresh={()=>{setPulling(true);reload();}}>
+  return thread?<div className="comms-split" ref={split} data-wide={wide}>{wide&&<aside className="comms-split-sidebar"><div className="comms-hub-heading"><h2>{locale==="ar"?"المحادثات":"Chats"}</h2><Link className="comms-icon-button" href={`/${locale}/directory`} aria-label={text.directory}><Icon name="compose"/></Link></div>{inbox}</aside>}<div className="comms-split-thread">{screen}</div></div>:<PullToRefresh locale={locale} refreshing={pulling} onRefresh={()=>{setPulling(true);reload();}}>
     <header className="comms-hub-heading">
       <h1>{locale==="ar"?"التواصل":"Kontakt"}</h1>
       <div className="comms-inbox-actions">{compose}
@@ -113,39 +141,96 @@ export function ThreadInbox({locale,thread,compose}:{locale:Locale;thread?:strin
     {inbox}
   </PullToRefresh>;
 }
-function ThreadRow({locale,item,current,href,changed}:{locale:Locale;item:ThreadSummary;current:boolean;href:string;changed:()=>void}){
+function ThreadRow({locale,item,current,href,changed,open,setOpen}:{locale:Locale;item:ThreadSummary;current:boolean;href:string;changed:()=>void;open:boolean;setOpen:(value:boolean)=>void}){
   const text=copy[locale],actor=useAccountScope(),ar=locale==="ar";
-  const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
-  const origin=useRef<{x:number;y:number}|null>(null),swiped=useRef(0),hold=useRef<number|undefined>(undefined);
+  const [busy,setBusy]=useState(false),[error,setError]=useState("");
+  const [swipeOpened,setSwipeOpened]=useState(false);
+  const menuOpener=useRef<HTMLButtonElement>(null);
+  const origin=useRef<{id:number;x:number;y:number;axis?:ReturnType<typeof gestureAxis>;samples:GestureSample[]}|null>(null);
+  const surface=useRef<HTMLLIElement>(null),foreground=useRef<HTMLDivElement>(null);
+  const swiped=useRef(0),hold=useRef<number|undefined>(undefined);
+  const actionWidth=96;
+  const activity=new Date(item.activityAt),day=new Date().toDateString()===activity.toDateString();
+  const activityLabel=new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeStyle:"short"}).format(activity);
+  const shortActivity=new Intl.DateTimeFormat(locale,day?{hour:"2-digit",minute:"2-digit"}:{day:"numeric",month:"short"}).format(activity);
+  function closeActions(){setSwipeOpened(false);setOpen(false);}
   function clearHold(){if(hold.current!==undefined){window.clearTimeout(hold.current);hold.current=undefined;}}
-  useEffect(()=>()=>{if(hold.current!==undefined)window.clearTimeout(hold.current);},[]);
-  function start(event:TouchEvent){clearHold();const point=event.touches[0];origin.current=point&&event.touches.length===1?{x:point.clientX,y:point.clientY}:null;if(origin.current)hold.current=window.setTimeout(()=>{swiped.current=Date.now();setOpen(true);},500);}
-  function move(event:TouchEvent){const p=event.touches[0],o=origin.current;if(!p||!o||Math.abs(p.clientX-o.x)>12||Math.abs(p.clientY-o.y)>12)clearHold();}
-  function end(event:TouchEvent){clearHold();const point=event.changedTouches[0],from=origin.current;origin.current=null;if(!point||!from)return;const x=point.clientX-from.x,y=point.clientY-from.y;if(Math.abs(x)>64&&Math.abs(x)>2*Math.abs(y)){swiped.current=Date.now();setOpen(true);}}
-  async function change(field:"pinned"|"archived"|"muted",next:boolean){if(busy)return;setBusy(true);setError("");try{await requestApi(`/threads/${item.id}/state`,threadReaderState,{method:"PATCH",headers:webHeaders(actor.persona),body:JSON.stringify({[field]:next})});setOpen(false);changed();window.dispatchEvent(new Event("madrasty-notices-changed"));}catch(problem){setError(timetableError(locale,problem));if(problem instanceof ApiResponseError&&[401,403,404].includes(problem.status))changed();}finally{setBusy(false);}}
-  return <li className="comms-swipe-row" data-current={current} onTouchStart={start} onTouchMove={move} onTouchEnd={end} onTouchCancel={()=>{clearHold();origin.current=null;}} onContextMenu={event=>{event.preventDefault();clearHold();setOpen(true);}}>
-    <div className="comms-row-main"><Link className="comms-person-row comms-thread-row" href={href} aria-current={current?"page":undefined} onClick={event=>{if(Date.now()-swiped.current<650){event.preventDefault();swiped.current=0;}}}>
-        <span className="comms-avatar" aria-hidden="true">{title(locale,item).trim().slice(0,1).toUpperCase()}</span>
+  function reset(){
+    clearHold();origin.current=null;
+    foreground.current?.style.removeProperty("transform");
+    surface.current?.removeAttribute("data-dragging");
+  }
+  useEffect(()=>{
+    const cancelExtraPointer=(event:globalThis.PointerEvent)=>{if(!event.isPrimary)reset();};
+    window.addEventListener("blur",reset);
+    window.addEventListener("pointerdown",cancelExtraPointer,true);
+    return()=>{window.removeEventListener("blur",reset);window.removeEventListener("pointerdown",cancelExtraPointer,true);reset();};
+  },[]);
+  function start(event:PointerEvent<HTMLLIElement>){
+    reset();
+    if(!event.isPrimary||event.button!==0||event.pointerType==="mouse"||open||busy||
+        event.clientX<20||event.clientX>innerWidth-20||
+        (event.target instanceof Element&&event.target.closest("button,input,textarea,select,[contenteditable=true]")))return;
+    const {pointerId:id,clientX:x,clientY:y,timeStamp}=event;
+    origin.current={id,x,y,samples:[{x,time:timeStamp}]};
+    hold.current=window.setTimeout(()=>{if(!origin.current)return;reset();swiped.current=Date.now();setSwipeOpened(false);setOpen(true);},450);
+  }
+  function move(event:PointerEvent<HTMLLIElement>){
+    const from=origin.current;
+    if(!from||event.pointerId!==from.id)return;
+    const x=event.clientX-from.x,y=event.clientY-from.y;
+    if(Math.hypot(x,y)>=10)clearHold();
+    from.axis??=gestureAxis(x,y);
+    if(from.axis==="vertical"){reset();return;}
+    if(from.axis!=="horizontal")return;
+    from.samples=recentGestureSamples(from.samples,{x:event.clientX,time:event.timeStamp});
+    if(!event.currentTarget.hasPointerCapture(event.pointerId)) {
+      try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Browser did not provide an active pointer. */ }
+    }
+    surface.current?.setAttribute("data-dragging","true");
+    const dx=inboxReveal(ar?x:-x,actionWidth);
+    if(foreground.current)foreground.current.style.transform=`translateX(${ar?dx:-dx}px)`;
+  }
+  function end(event:PointerEvent<HTMLLIElement>){
+    const from=origin.current;
+    reset();
+    if(!from||event.pointerId!==from.id||from.axis!=="horizontal")return;
+    swiped.current=Date.now();
+    const x=event.clientX-from.x;
+    const final=recentGestureSamples(from.samples,{x:event.clientX,time:event.timeStamp});
+    if((ar?x:-x)>0&&releaseHorizontal(x,final,actionWidth/2,10)){setSwipeOpened(true);setOpen(true);}
+    else closeActions();
+  }
+  async function change(field:"pinned"|"archived"|"muted",next:boolean){if(busy)return;setBusy(true);setError("");try{await requestApi(`/threads/${item.id}/state`,threadReaderState,{method:"PATCH",headers:webHeaders(actor.persona),body:JSON.stringify({[field]:next})});closeActions();menuOpener.current?.focus({preventScroll:true});changed();window.dispatchEvent(new Event("madrasty-notices-changed"));}catch(problem){setError(timetableError(locale,problem));if(problem instanceof ApiResponseError&&[401,403,404].includes(problem.status))changed();}finally{setBusy(false);}}
+  return <li ref={surface} className="comms-swipe-row" data-current={current} data-swipe-open={open&&swipeOpened||undefined} onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={reset}
+    onLostPointerCapture={event=>{if(event.target===event.currentTarget)reset();}}
+    onContextMenu={event=>{event.preventDefault();reset();setSwipeOpened(false);setOpen(true);}}>
+    <div className="comms-swipe-preview" aria-hidden="true"><Icon name="more"/></div>
+    <div ref={foreground} className="comms-row-main"><Link className="comms-person-row comms-thread-row" href={href} aria-current={current?"page":undefined} onClick={event=>{if(Date.now()-swiped.current<650){event.preventDefault();swiped.current=0;}}}>
+        <NativeAvatar name={title(locale,item)} locale={locale} size={48}/>
         <span className="comms-thread-info"><span className="comms-thread-copy"><strong><bdi>{title(locale,item)}</bdi></strong><small dir="auto">{item.latestPreview??(locale==="ar"?"محادثة":"Unterhaltung")}</small></span>
-        <span className="comms-thread-meta">{(item.pinned||item.muted)&&<span className="comms-thread-indicators">{item.pinned&&<span role="img" aria-label={locale==="ar"?"مثبتة":"Angeheftet"}><Icon name="pin"/></span>}{item.muted&&<span role="img" aria-label={locale==="ar"?"مكتومة":"Stumm"}><Icon name="mute"/></span>}</span>}<small>{new Date(item.activityAt).toDateString()===new Date().toDateString()?new Date(item.activityAt).toLocaleTimeString(locale==="ar"?"ar":"de-DE",{hour:"2-digit",minute:"2-digit"}):new Date(item.activityAt).toLocaleDateString(locale==="ar"?"ar":"de-DE",{day:"numeric",month:"short"})}</small>{item.unread>0&&<span className="notice-count" aria-label={text.unread}>{new Intl.NumberFormat(locale).format(item.unread)}</span>}</span></span>
+        <span className="comms-thread-meta">{(item.pinned||item.muted)&&<span className="comms-thread-indicators">{item.pinned&&<span role="img" aria-label={locale==="ar"?"مثبتة":"Angeheftet"}><Icon name="pin"/></span>}{item.muted&&<span role="img" aria-label={locale==="ar"?"مكتومة":"Stumm"}><Icon name="mute"/></span>}</span>}<time dateTime={item.activityAt} aria-label={activityLabel}>{shortActivity}</time>{item.unread>0&&<span className="notice-count" role="img" aria-label={`${text.unread}: ${new Intl.NumberFormat(locale).format(item.unread)}`}>{item.unread>99?"99+":new Intl.NumberFormat(locale).format(item.unread)}</span>}</span></span>
 
-    </Link><button type="button" className="comms-icon-button comms-row-menu" aria-label={ar?"خيارات المحادثة":"Chat-Aktionen"} aria-expanded={open} onClick={()=>setOpen(value=>!value)}><Icon name="more"/></button></div>
-    {open&&<div className="comms-row-actions" role="group" aria-label={ar?"خيارات المحادثة":"Chat-Aktionen"}>
+    </Link><button type="button" ref={menuOpener} className="comms-icon-button comms-row-menu" aria-label={ar?"خيارات المحادثة":"Chat-Aktionen"} aria-expanded={open} onClick={()=>{setSwipeOpened(false);setOpen(!open);}}><Icon name="more"/></button></div>
+    <NativeAnchoredMenu opener={menuOpener} open={open} onDismiss={closeActions} label={ar?"خيارات المحادثة":"Chat-Aktionen"}>
+      <div className="native-menu-actions">
       <button type="button" className="plain-button" disabled={busy} onClick={()=>void change("pinned",!item.pinned)}>{item.pinned?(ar?"إلغاء التثبيت":"Nicht mehr anheften"):(ar?"تثبيت":"Anheften")}</button>
       <button type="button" className="plain-button" disabled={busy} onClick={()=>void change("muted",!item.muted)}>{item.muted?(ar?"إلغاء الكتم":"Ton einschalten"):(ar?"كتم":"Stumm")}</button>
       <button type="button" className="plain-button" disabled={busy} onClick={()=>void change("archived",!item.archived)}>{item.archived?(ar?"إرجاع":"Zurückholen"):(ar?"أرشفة":"Archivieren")}</button>
-    </div>}{error&&<p role="alert">{error}</p>}
+      </div>
+    </NativeAnchoredMenu>{error&&<p role="alert">{error}</p>}
   </li>;
 }
 
 function ContactProfile({locale,name,contact,threadId,staff}:{locale:Locale;name:string;contact?:ThreadContact|null;threadId:string;staff:boolean}){
-  const ar=locale==="ar",dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null);
+  const ar=locale==="ar",trigger=useRef<HTMLButtonElement>(null);
+  const [open,setOpen]=useState(false);
   const label=ar?"بيانات جهة الاتصال":"Kontaktinformationen";
   return <div className="comms-contact-title">
-    <h2><button ref={trigger} type="button" className="comms-contact-trigger" aria-label={label} aria-haspopup="dialog" onClick={()=>dialog.current?.showModal()}><bdi>{name}</bdi><span>{contact?(ar?contact.titleAr:contact.titleDe):(ar?"عرض البيانات":"Kontakt ansehen")}</span></button></h2>
-    <dialog ref={dialog} className="scope-sheet comms-contact-sheet" aria-label={label} onClose={()=>trigger.current?.focus({preventScroll:true})}>
-      <div className="sheet-header"><h2>{label}</h2><button type="button" className="plain-button" onClick={()=>dialog.current?.close()}>{ar?"إغلاق":"Schließen"}</button></div>
-      <div className="comms-contact-identity"><span className="comms-avatar" aria-hidden="true">{name.trim().slice(0,1).toUpperCase()}</span><strong><bdi>{name}</bdi></strong>{contact&&<small>{ar?contact.titleAr:contact.titleDe}</small>}</div>
+    <h2><button ref={trigger} type="button" className="comms-contact-trigger" aria-label={label} aria-haspopup="dialog" aria-expanded={open} onClick={()=>setOpen(true)}><bdi>{name}</bdi><span>{contact?(ar?contact.titleAr:contact.titleDe):(ar?"عرض البيانات":"Kontakt ansehen")}</span></button></h2>
+    <NativeOverlay open={open} trigger={trigger} className="scope-sheet comms-contact-sheet" aria-label={label} onDismiss={()=>setOpen(false)}>
+      <div className="sheet-header"><h2>{label}</h2><button type="button" className="plain-button" onClick={()=>setOpen(false)}>{ar?"إغلاق":"Schließen"}</button></div>
+      <div className="comms-contact-identity"><NativeAvatar name={name} locale={locale} size={48}/><strong><bdi>{name}</bdi></strong>{contact&&<small>{ar?contact.titleAr:contact.titleDe}</small>}</div>
       {contact?.contexts.length? <section><h3>{ar?"الفصول المرتبطة":"Zugehörige Klassen"}</h3><ul>{contact.contexts.map(context=><li key={context.id}>{ar?context.nameAr:context.nameDe}</li>)}</ul></section>:null}
       {contact?.workEmail&&<p><strong>{ar?"البريد المهني":"Dienstliche E-Mail"}</strong><br/><bdi>{contact.workEmail}</bdi></p>}
       {contact?.workPhone&&<p><strong>{ar?"هاتف العمل":"Dienstliche Telefonnummer"}</strong><br/><bdi>{contact.workPhone}</bdi></p>}
@@ -160,6 +245,6 @@ function ContactProfile({locale,name,contact,threadId,staff}:{locale:Locale;name
       </section>}
       {staff&&!!contact?.families?.length&&<section><h3>{ar?"العائلات":"Familien"}</h3><ul className="group-list">{contact.families.map(f=><li key={f.id}><Link href={`/${locale}/school/students?family=${f.id}&from=contact&thread=${threadId}`}><bdi>{f.displayName}</bdi></Link></li>)}</ul></section>}
       {!contact&&<p>{ar?"لا توجد بيانات إضافية متاحة.":"Keine weiteren Kontaktdaten verfügbar."}</p>}
-    </dialog>
+    </NativeOverlay>
   </div>;
 }

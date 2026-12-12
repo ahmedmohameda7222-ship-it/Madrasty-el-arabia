@@ -1,5 +1,7 @@
 "use client";
 
+import { AsyncRegion } from "@/ui/AsyncSurface";
+import { NativeActionGroup, NativeButton, NativeSurface } from "../../ui/NativeControls";
 import Link from "next/link";
 import { useEffect,useState,type FormEvent } from "react";
 import {
@@ -94,8 +96,8 @@ function WorkList({locale,revision,initial,child,offering,canPlan}:{
     {notice&&<p role="status">{notice}</p>}
     {id?<>
       <button className="plain-button" onClick={()=>{setId(undefined);setNotice("");}}>{text.back}</button>
-      <TimetableRead locale={locale} result={detail}>{(value)=><HomeworkDetails key={value.id} locale={locale} value={value} child={child}
-        saved={saved} refresh={()=>setChanges((n)=>n+1)}/>}</TimetableRead>
+      <AsyncRegion shape="detail"><TimetableRead locale={locale} result={detail}>{(value)=><HomeworkDetails key={value.id} locale={locale} value={value} child={child}
+        saved={saved} refresh={()=>setChanges((n)=>n+1)}/>}</TimetableRead></AsyncRegion>
     </>:<>
       {offering&&canPlan&&(!teacher||!create)&&<button className={teacher ? "primary-button teacher-academic-create" : "plain-button"} onClick={()=>setCreate(true)}>{text.newWork}</button>}
       {offering&&canPlan&&create&&<>{teacher && <h2>{text.newWork}</h2>}<HomeworkForm locale={locale} offering={offering}
@@ -124,13 +126,15 @@ function HomeworkDetails({locale,value,child,saved,refresh}:{
   const [edit,setEdit]=useState(false);
   const date=(day:string)=>child?new Intl.DateTimeFormat(locale==="ar"?"ar-EG":"de-DE",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"UTC"}).format(new Date(day+"T12:00:00Z")):day;
   return <>
-    <h2 dir="auto">{value.title}</h2>
-    <p><bdi>{locale==="ar"?value.subjectNameAr:value.subjectNameDe}</bdi> · {!child&&<><bdi>{value.classCode}</bdi> · </>}
-      <bdi>{locale==="ar"?value.classNameAr:value.classNameDe}</bdi> · <bdi>{date(value.yearStart)} – {date(value.yearEnd)}</bdi></p>
-    <p>{text.issue} · <bdi>{date(value.issuedOn)}</bdi></p>
-    <p>{text.due} · <bdi>{date(value.dueOn)}</bdi></p>
-    <h3>{text.instructions}</h3>
-    <p dir="auto" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{value.instructions}</p>
+    <NativeSurface variant="content">
+      <h2 dir="auto">{value.title}</h2>
+      <p><bdi>{locale==="ar"?value.subjectNameAr:value.subjectNameDe}</bdi> · {!child&&<><bdi>{value.classCode}</bdi> · </>}
+        <bdi>{locale==="ar"?value.classNameAr:value.classNameDe}</bdi> · <bdi>{date(value.yearStart)} – {date(value.yearEnd)}</bdi></p>
+      <p>{text.issue} · <bdi>{date(value.issuedOn)}</bdi></p>
+      <p>{text.due} · <bdi>{date(value.dueOn)}</bdi></p>
+      <h3>{text.instructions}</h3>
+      <p dir="auto" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{value.instructions}</p>
+    </NativeSurface>
     {value.lessonId&&<Link className="plain-button" href={`/${locale}/school/more/curriculum?lesson=${value.lessonId}${child?`&child=${child}`:""}`}>{text.openLesson}</Link>}
     {child?<>
       <HomeworkConversation locale={locale} homework={value.id}/>
@@ -188,9 +192,9 @@ function HomeworkForm({locale,offering,item,saved,cancel}:{
     </select></label>
     {links.visible?.cursor&&<button type="button" className="plain-button" onClick={()=>void links.more()} disabled={links.busy}>{text.more}</button>}
     {notice&&<p role="alert">{notice}</p>}
-    <div className="header-actions">
-      <button className="primary-button" type="submit" disabled={busy}>{text.save}</button>
-      <button className="plain-button" type="button" disabled={busy} onClick={cancel}>{text.cancel}</button>
-    </div>
+    <NativeActionGroup className="header-actions">
+      <NativeButton variant="primary" type="submit" busy={busy} busyLabel={dictionary(locale).pending}>{text.save}</NativeButton>
+      <NativeButton disabled={busy} onClick={cancel}>{text.cancel}</NativeButton>
+    </NativeActionGroup>
   </form>;
 }

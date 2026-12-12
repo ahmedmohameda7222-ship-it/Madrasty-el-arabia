@@ -1,5 +1,7 @@
 "use client";
 
+import { NativeOverlay } from "@/ui/NativeOverlays";
+import { NativeActionGroup,NativeButton } from "@/ui/NativeControls";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { preferencesSchema, sessionSchema, type Locale, type SchoolSession, type Persona } from "@madrasty/contracts";
@@ -103,13 +105,13 @@ export function SignInForm({ locale, destination, refreshable }: { locale: Local
       <h1>{text.signIn}</h1>
       <form className="auth-form" method="post" onSubmit={submit} aria-busy={!hydrated || pending}>
         <label htmlFor="email">{text.email}</label>
-        <input id="email" name="email" dir="ltr" inputMode="email" type="email" autoComplete="username" required maxLength={254} />
+        <input id="email" name="email" dir="ltr" inputMode="email" type="email" autoCapitalize="none" spellCheck={false} autoComplete="username" required maxLength={254} aria-describedby={failure?"sign-in-error":undefined}/>
         <label htmlFor="password">{text.password}</label>
         <PasswordField locale={locale} id="password" name="password" autoComplete="current-password" required maxLength={1024} aria-describedby={failure ? "sign-in-error" : undefined}/>
         {failure && <p id="sign-in-error" role="alert">{failure}</p>}
-        <button className="primary-button" type="submit" disabled={!hydrated || pending}>
-          {pending ? dictionary(locale).loading : text.signIn}
-        </button>
+        <NativeButton type="submit" variant="primary" disabled={!hydrated} busy={pending} busyLabel={dictionary(locale).loading}>
+          {text.signIn}
+        </NativeButton>
       </form>
     </section>
   );
@@ -125,9 +127,12 @@ export function SessionControls({ locale, session, showRoleSwitch = true }: { lo
   useEffect(()=>setHydrated(true),[]);
   const [error, setError] = useState("");
   const [revocation, setRevocation] = useState<boolean | null>(null);
+  const [confirmation,setConfirmation]=useState<{kind:"role";persona:Persona}|{kind:"signout";allDevices:boolean}>();
+  const confirmationOpener=useRef<HTMLElement>(null);
+  const confirmText=confirmation?.kind==="role"?text.switchNotice:text.unsent;
 
   async function switchPersona(persona: Persona) {
-    if (persona === session.activePersona || !window.confirm(text.switchNotice)) return;
+    if (persona === session.activePersona || pending) return;
     setPending(true);
     setError("");
     try {
@@ -160,7 +165,7 @@ export function SessionControls({ locale, session, showRoleSwitch = true }: { lo
   });
 
   const signOut = (allDevices: boolean) => {
-    if (!window.confirm(text.unsent)) return;
+    if(signingOut||pending)return;
     const secure = window.location.protocol === "https:";
     document.cookie = `${secure ? "__Host-" : ""}madrasty-locked=${allDevices ? "all" : "current"}; Path=/; SameSite=Strict; Max-Age=2592000${secure ? "; Secure" : ""}`;
     chatDrafts.clear();
@@ -175,20 +180,35 @@ export function SessionControls({ locale, session, showRoleSwitch = true }: { lo
       {!signingOut && showRoleSwitch && session.personas.length > 1 && (
         <label>{text.switch}
           <select value={session.activePersona} disabled={!hydrated||pending}
-            onChange={(event) => void switchPersona(event.target.value as Persona)}>
+            onChange={event=>{
+              const persona=event.currentTarget.value as Persona;
+              if(persona!==session.activePersona){confirmationOpener.current=event.currentTarget;setConfirmation({kind:"role",persona});}
+            }}>
             {session.personas.map((persona) => <option key={persona} value={persona}>{dictionary(locale)[persona]}</option>)}
           </select>
         </label>
       )}
       {!signingOut && (
         <div className="header-actions">
-          <button type="button" className="plain-button" disabled={!hydrated||pending} onClick={() => signOut(false)}><AccountIcon name="logout"/>{text.signOut}</button>
-          <button type="button" className="plain-button" disabled={!hydrated||pending} onClick={() => signOut(true)}><AccountIcon name="logout"/>{text.all}</button>
+          <button type="button" className="plain-button" disabled={!hydrated||pending} onClick={event=>{confirmationOpener.current=event.currentTarget;setConfirmation({kind:"signout",allDevices:false});}}><AccountIcon name="logout"/>{text.signOut}</button>
+          <button type="button" className="plain-button" disabled={!hydrated||pending} onClick={event=>{confirmationOpener.current=event.currentTarget;setConfirmation({kind:"signout",allDevices:true});}}><AccountIcon name="logout"/>{text.all}</button>
         </div>
       )}
       {signingOut && revocation !== null && (
         <button type="button" className="plain-button" onClick={() => void completeSignOut(revocation)}>{dictionary(locale).retry}</button>
       )}
+      <NativeOverlay open={!!confirmation} trigger={confirmationOpener} onDismiss={()=>setConfirmation(undefined)} className="scope-sheet auth-form" aria-label={confirmText}>
+        <p>{confirmText}</p>
+        <NativeActionGroup>
+          <NativeButton autoFocus onClick={()=>setConfirmation(undefined)}>{locale==="ar"?"إلغاء":"Abbrechen"}</NativeButton>
+          <NativeButton variant={confirmation?.kind==="role"?"primary":"destructive"} onClick={()=>{
+            if(!confirmation)return;
+            setConfirmation(undefined);
+            if(confirmation.kind==="role")void switchPersona(confirmation.persona);
+            else signOut(confirmation.allDevices);
+          }}>{confirmation?.kind==="role"?text.switch:confirmation?.allDevices?text.all:text.signOut}</NativeButton>
+        </NativeActionGroup>
+      </NativeOverlay>
       {error && <p role="alert">{error}</p>}
     </div>
   );

@@ -1,5 +1,7 @@
 "use client";
 
+import { NativeButton } from "../../ui/NativeControls";
+import { ActiveTask } from "../../ui/ScreenMode";
 import { useEffect,useState, type FormEvent } from "react";
 import { AcademicPageItems, AcademicReadError, AcademicOfferingScope, AcademicScopeValue,offeringText,useAcademicPage } from "./shared";
 import {
@@ -184,6 +186,7 @@ function SubjectEditor({locale,item,cancel,saved}:{locale:Locale;item?:Curriculu
     finally{setBusy(false);}
   }
   return <form className="auth-form" onSubmit={save}>
+    <ActiveTask/>
     {!item&&<label>{text.code}<input value={value.code} required maxLength={24} dir="ltr" onChange={(event)=>setValue({...value,code:event.target.value.toUpperCase()})}/></label>}
     {(["nameAr","nameDe"] as const).map((key)=><label key={key}>{text[key]}<input value={value[key]} required maxLength={160} dir={key.endsWith("Ar")?"rtl":"ltr"}
       onChange={(event)=>setValue({...value,[key]:event.target.value})}/></label>)}
@@ -193,7 +196,7 @@ function SubjectEditor({locale,item,cancel,saved}:{locale:Locale;item?:Curriculu
     {item&&<label><input type="checkbox" checked={value.archived} onChange={(event)=>setValue({...value,archived:event.target.checked})}/>{text.archive}</label>}
     {message&&<p role="alert">{message}</p>}
     <div className="header-actions">
-      <button type="submit" className="primary-button" disabled={busy}>{text.save}</button>
+      <NativeButton type="submit" variant="primary" busy={busy} busyLabel={locale==="ar"?"جارٍ الحفظ":"Wird gespeichert"}>{text.save}</NativeButton>
       <button type="button" className="plain-button" disabled={busy} onClick={cancel}>{text.cancel}</button>
     </div>
   </form>;
@@ -223,6 +226,7 @@ function LessonEditor({locale,offering,item,units,cancel,saved}:{
   }
   const unitOptions=[...new Map(units.map((record)=>[record.unitId,record])).values()];
   return <form className="auth-form" onSubmit={save}>
+    <ActiveTask/>
     {!item&&<label>{text.unit}<select value={value.unitId} onChange={(event)=>setValue({...value,unitId:event.target.value})}>
       <option value="">{text.newUnit}</option>{unitOptions.map((record)=><option key={record.unitId} value={record.unitId}>{localLesson(record,locale).title}</option>)}
     </select></label>}
@@ -243,7 +247,7 @@ function LessonEditor({locale,offering,item,units,cancel,saved}:{
     })}
     {message&&<p role="alert">{message}</p>}
     <div className="header-actions">
-      <button type="submit" className="primary-button" disabled={busy}>{text.save}</button>
+      <NativeButton type="submit" variant="primary" busy={busy} busyLabel={locale==="ar"?"جارٍ الحفظ":"Wird gespeichert"}>{text.save}</NativeButton>
       <button type="button" className="plain-button" disabled={busy} onClick={cancel}>{text.cancel}</button>
     </div>
   </form>;

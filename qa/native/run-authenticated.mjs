@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import {execFileSync,spawn} from "node:child_process";
+import postgres from "postgres";
+import {execFile,execFileSync,spawn} from "node:child_process";
 import {copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {createHash} from "node:crypto";
@@ -9,7 +10,12 @@ import {get} from "node:https";
 import {setTimeout as delay} from "node:timers/promises";
 import {productionBindings,productionOrigin as webOrigin} from "../performance/production-bindings.mjs";
 import {localCertificates,loopbackProxy} from "../performance/production-transport.mjs";
-import {selectedJourneys,verifyNativeXml,verifyNativeInstrumentation,screenshotMinimums} from "./native-shards.mjs";
+import {selectedJourneys,verifyNativeXml,verifyNativeInstrumentation,screenshotMinimums,optionalNativeJourneys} from "./native-shards.mjs";
+import {checkWebResult} from "../ci/web-result.mjs";
+import {createPendingExitGate,pendingExitKind,nativeExpiryIdentity,nativeExpiryDiagnostic} from "./pending-exit-gate.mjs";
+import {createInboxRefreshProbe} from "./inbox-refresh-probe.mjs";
+import {createHomeRefreshProbe} from "./home-refresh-probe.mjs";
+import {createScopeReadGate} from "./scope-read-gate.mjs";
 
 const authOrigin="https://127.0.0.1:55425";
 assert.equal(process.env.GITHUB_ACTIONS,"true");
@@ -34,8 +40,146 @@ const run=(file,args,env=process.env)=>new Promise((resolve,reject)=>{
   child.once("error",()=>reject(Error("Could not run "+file)));
   child.once("exit",(code,signal)=>code===0?resolve():reject(Error(file+" exited "+(code??signal))));
 });
+const paymentVariant=process.env.QA_NATIVE_PAYMENT_VARIANT??"";
+const paymentJourney=direct&&pendingExitKind(process.env.QA_NATIVE_JOURNEY)==="payment";
+assert.ok(paymentVariant===""||(paymentJourney&&["advanced-payment","dirty-payment","dirty-payment-review","finance-task-shell","finance-quick-shell"].includes(paymentVariant)),"Unexpected isolated native payment variant");
+const dirtyPayment=paymentVariant==="dirty-payment"||paymentVariant==="dirty-payment-review";
+const financeQuickShell=paymentVariant==="finance-quick-shell";
+const financeTaskShell=paymentVariant==="finance-task-shell"||financeQuickShell;
+const inboxVariant=process.env.QA_NATIVE_INBOX_VARIANT??"";
+const inboxIme=inboxVariant==="inbox-pull-ime";
+const inboxPull=inboxVariant==="inbox-pull"||inboxIme;
+assert.ok(inboxVariant===""||(inboxPull&&direct&&process.env.QA_NATIVE_JOURNEY==="nativeContactVoiceDeliveryAndRecipientPlayback"),"Unexpected isolated Native Inbox variant");
+const profilePending=process.env.QA_NATIVE_EDITOR_VARIANT==="profile-pending";
+const publicationPending=process.env.QA_NATIVE_EDITOR_VARIANT==="publication-pending";
+const guardedOperation=direct&&!dirtyPayment&&!financeTaskShell&&!inboxPull?
+  (profilePending?"profile":publicationPending?"publication":pendingExitKind(process.env.QA_NATIVE_JOURNEY)):undefined;
+const voiceVariant=process.env.QA_NATIVE_VOICE_VARIANT??"";
+assert.ok(voiceVariant===""||(direct&&guardedOperation==="voice"&&["wide-voice","voice-discard","voice-expiry","voice-contact-overlay"].includes(voiceVariant)),"Unexpected isolated native voice variant");
+const voiceDiscard=voiceVariant==="voice-discard";
+const voiceExpiry=voiceVariant==="voice-expiry";
+const voiceContact=voiceVariant==="voice-contact-overlay";
+const editorVariant=process.env.QA_NATIVE_EDITOR_VARIANT??"";
+const systemProfileBack=editorVariant==="system-profile-back";
+const rootReselect=editorVariant==="root-reselect";
+const detailReselect=editorVariant==="detail-reselect";
+const profileEdge=editorVariant==="profile-edge";
+const homePull=editorVariant==="home-pull-authenticated";
+const dirtyTaskPull=editorVariant==="profile-pull-dirty";
+const scopedLanguage=editorVariant==="scoped-draft-language";
+const preferencesPull=editorVariant==="preferences-draft-pull";
+assert.ok(editorVariant===""||(direct&&(
+  (process.env.QA_NATIVE_JOURNEY==="nativeAttendanceExcuseAndApprovalPersistAcrossRoles"&&["dirty-editors","individual-grade","system-grade-back"].includes(editorVariant))||
+  (process.env.QA_NATIVE_JOURNEY==="nativeCalendarDraftExitAndPublicationPersistAcrossRoles"&&publicationPending)||
+  (process.env.QA_NATIVE_JOURNEY==="nativeRoleProfileGuardianGerman"&&(systemProfileBack||profilePending||rootReselect||detailReselect||profileEdge||homePull||dirtyTaskPull||scopedLanguage||preferencesPull))
+)),"Unexpected isolated native editor variant");
+const individualGrade=editorVariant==="individual-grade";
+const systemGradeBack=editorVariant==="system-grade-back";
+const scopeVariant=process.env.QA_NATIVE_SCOPE_VARIANT??"";
+const heldScopeRead=scopeVariant==="held-teacher-read";
+const dirtyRoleProfile=scopeVariant==="dirty-role-profile";
+assert.ok(scopeVariant===""||((heldScopeRead||dirtyRoleProfile)&&direct&&process.env.QA_NATIVE_JOURNEY==="nativePromotedTeacherSwitchesAdminAndReturnsToTeaching"),"Unexpected isolated Native scope variant");
+const qaShell=(script)=>new Promise((resolve,reject)=>{
+  execFile("adb",["shell","-T","run-as de.madrasty.app.nativeqa sh -c '"+script+"'"],{timeout:3000},(error)=>error?reject(error):resolve());
+});
+const inboxProbe=inboxPull?createInboxRefreshProbe({
+  expectedReads:inboxIme?0:1,
+  armed:()=>qaShell("test -f files/native-qa-inbox-armed && test ! -f files/native-qa-inbox-finished").then(()=>true,()=>false),
+  ack:()=>qaShell("umask 077; touch files/native-qa-inbox-observed"),
+}):undefined;
+const homeProbe=(homePull||dirtyTaskPull)?createHomeRefreshProbe({
+  expectedReads:dirtyTaskPull?0:1,
+  armed:()=>qaShell("test -f files/native-qa-home-armed && test ! -f files/native-qa-home-finished").then(()=>true,()=>false),
+  hold:async()=>{
+    await qaShell("umask 077; touch files/native-qa-home-ready");
+    const deadline=Date.now()+10_000;
+    do{
+      if(await qaShell("test -f files/native-qa-home-release").then(()=>true,()=>false))return;
+      await delay(100);
+    }while(Date.now()<deadline);
+    throw Error("The isolated Home refresh did not release its real summary");
+  },
+}):undefined;
+const preferenceProbes=preferencesPull?["clean","dirty"].map(phase=>createHomeRefreshProbe({
+  surface:"Preferences",
+  matches:({method,url})=>method==="GET"&&url==="/api/v1/account/preferences?locale=de",
+  expectedReads:phase==="clean"?1:0,
+  armed:()=>qaShell("test -f files/native-qa-prefs-"+phase+" && test ! -f files/native-qa-prefs-finished").then(()=>true,()=>false),
+  hold:async()=>{
+    await qaShell("umask 077; touch files/native-qa-prefs-ready");
+    const deadline=Date.now()+10000;
+    do{
+      if(await qaShell("test -f files/native-qa-prefs-release").then(()=>true,()=>false))return;
+      await delay(100);
+    }while(Date.now()<deadline);
+    throw Error("The isolated Preferences refresh did not release its response");
+  },
+})):null;
+const preferencesInput=preferenceProbes?{
+  beforeForward:(request)=>Promise.all(preferenceProbes.map(probe=>probe.beforeForward(request))),
+  beforeDelivery:(response)=>Promise.all(preferenceProbes.map(probe=>probe.beforeDelivery(response))),
+}:null;
+const scopeReadGate=heldScopeRead?createScopeReadGate({
+  armed:()=>qaShell("test -f files/native-qa-scope-armed").then(()=>true,()=>false),
+  hold:async()=>{
+    await qaShell("umask 077; touch files/native-qa-scope-ready");
+    const deadline=Date.now()+45_000;
+    do{
+      if(await qaShell("test -f files/native-qa-scope-release").then(()=>true,()=>false)){
+        await qaShell("touch files/native-qa-scope-released");
+        return;
+      }
+      await delay(200);
+    }while(Date.now()<deadline);
+    throw Error("Isolated Native scope release acknowledgement timed out");
+  },
+}):undefined;
+let confirmNativeDiscard,expireNativeSession,expiryConfirmed=false;
+const observeExpiryStatus=voiceExpiry?nativeExpiryDiagnostic(label=>{
+  if(expiryConfirmed)console.log("Synthetic Android expiry stage "+label);
+}):undefined;
+const profileStatuses=[];
+const publicationStatuses=[];
+const observeAppStatus=(profilePending||publicationPending)?({method,url,status})=>{
+  if(method==="PATCH"&&url==="/api/v1/account/profile")profileStatuses.push(status);
+  if(method==="POST"&&url==="/api/v1/events")publicationStatuses.push(status);
+}:observeExpiryStatus;
+const pendingGate=guardedOperation?createPendingExitGate(guardedOperation,async()=>{
+  await qaShell("umask 077; touch files/native-qa-hold-ready");
+  if(voiceExpiry){
+    try{
+      await expireNativeSession();
+      expiryConfirmed=true;
+      await qaShell("touch files/native-qa-session-expired");
+      console.log("The restricted synthetic native expiry fixture acknowledged the actual session.");
+    }catch(error){
+      console.error("Synthetic native expiry setup did not confirm the provider result; no fixture coordinates are reported.");
+      throw error;
+    }
+  }
+  const deadline=Date.now()+25_000;
+  do{
+    const ready=await qaShell("test -f files/native-qa-hold-release").then(()=>true,()=>false);
+    if(!ready){await delay(200);continue;}
+    if(voiceDiscard){await confirmNativeDiscard();await qaShell("touch files/native-qa-cancel-observed");}
+    return;
+  }while(Date.now()<deadline);
+  throw Error("Isolated Android pending-exit acknowledgement timed out");
+},{discard:voiceDiscard||voiceExpiry}):undefined;
+const browserDiscard=Boolean(process.env.QA_NATIVE_VOICE_BROWSER&&
+  (process.env.QA_NATIVE_V3_UPLOAD_DISCARD==="1"||process.env.QA_NATIVE_V3_UPLOAD_EXPIRY==="1"));
+const browserHoldDir=join(root,"browser-voice-discard");
+const browserVoiceGate=browserDiscard?createPendingExitGate("voice",async()=>{
+  mkdirSync(browserHoldDir,{recursive:true,mode:0o700});
+  writeFileSync(join(browserHoldDir,"ready"),"",{flag:"wx",mode:0o600});
+  for(let i=0;i<145;i++){
+    if(existsSync(join(browserHoldDir,"release")))return;
+    await delay(200);
+  }
+  throw Error("Browser did not acknowledge the isolated voice discard");
+},{discard:true}):undefined;
 const instrument=(selector)=>new Promise((resolve,reject)=>{
-  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file","-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
+  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),...(scopeVariant?["-e","scopeVariant",scopeVariant]:[]),...(inboxVariant?["-e","inboxVariant",inboxVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
   let output="",overflow=false;
   child.stdout.setEncoding("utf8");
   child.stdout.on("data",chunk=>{
@@ -87,8 +231,34 @@ try{
   }
   const container="supabase_db_madrasty_final_qa";
   assert.equal(command("docker",["inspect","--format",'{{ index .Config.Labels "com.supabase.cli.project" }}|{{ index .Config.Labels "com.supabase.cli.workdir" }}',container]),"madrasty_final_qa|"+workdir);
+  const readNativeDiscard=()=>{
+    const id=pendingGate.operationId();
+    assert.match(id,/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i);
+    // Exact synthetic UUID in the positively identified disposable DB. The
+    // app, not the harness, must issue an actual authorized cancellation.
+    return command("docker",["exec",container,"psql","-X","-U","postgres","-d","postgres","-tA","-c",
+      "select state||'|'||(not exists(select 1 from app.thread_message_attachment where media_id=app.chat_upload.id)) from app.chat_upload where id='"+id+"'::uuid"]);
+  };
+  if(voiceDiscard)confirmNativeDiscard=async()=>{
+    for(let i=0;i<30;i++){
+      if(readNativeDiscard()==="cancelled|true")return;
+      await delay(200);
+    }
+    throw Error("The genuine Android cancel did not reach the isolated provider");
+  };
   const local=parseEnv(readFileSync("qa/.env.local","utf8"));
   const checked=productionBindings(local);
+  if(voiceExpiry)expireNativeSession=async()=>{
+    const sessionId=command("adb",["shell","-T","run-as","de.madrasty.app.nativeqa","cat","files/native-qa-expiry-session"]);
+    const identity=nativeExpiryIdentity(checked.QA_RUN_ID,sessionId);
+    // Exactly the same restricted localhost fixture account and parameterized
+    // helper as existing successful Web expiry. No provider admin connection.
+    const sql=postgres(checked.QA_FIXTURE_DATABASE_URL,{max:1,prepare:false,connect_timeout:5});
+    try{
+      const [row]=await sql`select qa.expire_session(${identity.run}, ${identity.sessionId}::uuid) as expired`;
+      assert.equal(row?.expired,true,"Only a proven synthetic test session can expire");
+    }finally{await sql.end({timeout:5});}
+  };
   let status;
   try{status=JSON.parse(command("supabase",["status","--workdir",workdir,"-o","json"]));}
   catch{throw Error("Could not read the isolated CLI status");}
@@ -102,11 +272,11 @@ try{
   appEnv.NODE_EXTRA_CA_CERTS=certificates.ca;
   // Actual CLI Auth and actual Next API; TLS terminates only on runner loopback.
   // The backend verifies the provider's real issuer and signature normally.
-  authProxy=loopbackProxy({...certificates.web,origin:authOrigin,upstreamPort:55421});
+  authProxy=loopbackProxy({...certificates.web,origin:authOrigin,upstreamPort:55421,beforeForward:browserVoiceGate?.beforeForward??(guardedOperation==="voice"?pendingGate.beforeForward:undefined),observeStatus:observeExpiryStatus});
   await listen(authProxy,55425);
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
-  webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300});
+  webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,beforeForward:guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward,observeStatus:observeAppStatus,beforeDelivery:scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery});
   await listen(webProxy,4301);
   let ready=false;
   for(let attempt=0;attempt<30&&!ready;attempt++){
@@ -122,6 +292,12 @@ try{
   if(process.env.QA_NATIVE_VOICE_BROWSER){
     const browser=process.env.QA_NATIVE_VOICE_BROWSER;
     assert.ok(["chromium","webkit"].includes(browser),"Supported browser only");
+    const profile=process.env.QA_NATIVE_VOICE_PROFILE??"";
+    const discard=process.env.QA_NATIVE_V3_UPLOAD_DISCARD==="1";
+    const expiry=process.env.QA_NATIVE_V3_UPLOAD_EXPIRY==="1";
+    assert.ok(!(discard&&expiry),"Distinct outcomes require independent voice invocations");
+    assert.ok(!(discard||expiry)||process.env.QA_V3_CI_VOICE_EVIDENCE==="1","Interrupted upload requires its own CI evidence");
+    assert.ok(!profile||(browser==="chromium"&&["android-web","desktop-web"].includes(profile)),"Supported authenticated voice profile only");
     const trustFile="/usr/local/share/ca-certificates/madrasty-voice-qa.crt",nss=join(homedir(),".pki/nssdb");
     let trusted=false,nssTrusted=false;
     try{
@@ -130,7 +306,35 @@ try{
       mkdirSync(nss,{recursive:true});
       if(!existsSync(join(nss,"cert9.db")))command("certutil",["-N","-d","sql:"+nss,"--empty-password"]);
       command("certutil",["-A","-d","sql:"+nss,"-n","Madrasty voice QA CA","-t","C,,","-i",certificates.ca]);nssTrusted=true;
-      await run("pnpm",["qa:web","--project="+browser,"--output",join(process.env.RUNNER_TEMP,"native-reference-voice-https"),"ui-native-reference-voice.spec.ts"],{...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca});
+      const output=join(process.env.RUNNER_TEMP,"native-reference-voice-https");
+      const voiceArgs=["qa:web","--project="+browser,"--output",output,"ui-native-reference-voice.spec.ts"];
+      const voiceEnv={...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca,...((discard||expiry)?{QA_V3_VOICE_DISCARD_DIR:browserHoldDir}:{})};
+      if(process.env.QA_V3_CI_VOICE_EVIDENCE==="1"){
+        const resultFile=join(root,"isolated-voice-result.json");
+        voiceArgs.push("--trace=off","--reporter=line,./qa/ci/web-evidence-reporter.mjs","--retries=0",
+          "--grep",expiry?"expired session hides active voice upload before release$":discard?"explicitly discards an active signed voice upload without sending$":"controlled microphone PCM preview pauses, resumes, plays and discards$");
+        await run("pnpm",voiceArgs,{...voiceEnv,QA_WEB_RESULT_FILE:resultFile});
+        const voice=JSON.parse(readFileSync(resultFile,"utf8"));
+        const voiceLock=expiry?"../ci/trusted-voice-expiry-lock.json":discard?"../ci/trusted-voice-discard-lock.json":"../ci/trusted-voice-delivery-lock.json";
+        const identity=JSON.parse(readFileSync(new URL(voiceLock,import.meta.url),"utf8"))[browser];
+        assert.match(identity,/^[a-f0-9]{64}$/);
+        checkWebResult(voice,1,identity);
+        if(discard||expiry)browserVoiceGate.verifyCompleted();
+        const heldExit=process.env.QA_NATIVE_V3_UPLOAD_BACK==="1";
+        const optionCapture=!heldExit?null:profile==="desktop-web"?"desktop":profile==="android-web"?"android":browser==="webkit"?"ios":null;
+        const required=expiry?["expired-voice-sign-in.png"]:discard
+          ?["held-upload-discard.png","upload-discarded.png"]
+          :["populated-inbox.png","populated-conversation.png","recording.png","paused-preview.png","recipient-playback-dark.png",...(profile==="desktop-web"&&heldExit?["desktop-sibling-exit-blocked.png"]:[]),...(optionCapture?[`${optionCapture}-media-overlay-upload-held.png`]:[])];
+        const paths=readdirSync(output,{recursive:true}).map(String);
+        const screenshots=required.map(name=>{
+          const matching=paths.filter(path=>path.split(/[\\/]/).at(-1)===name);
+          assert.equal(matching.length,1,"Missing or ambiguous required authenticated voice capture: "+name);
+          const bytes=readFileSync(join(output,matching[0]));
+          assert.ok(bytes.length>=33&&bytes.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected authentic voice PNG");
+          return {path:matching[0],sha256:createHash("sha256").update(bytes).digest("hex")};
+        });
+        writeFileSync(join(output,"evidence.json"),JSON.stringify({candidate:process.env.GITHUB_SHA,engine:browser,profile:profile||"ios-reference",...(expiry?{variant:"expiry"}:discard?{variant:"discard"}:{}),selected:1,passed:1,selectionDigest:voice.selectionDigest,screenshots}));
+      }else await run("pnpm",voiceArgs,voiceEnv);
     }finally{
       if(nssTrusted)command("certutil",["-D","-d","sql:"+nss,"-n","Madrasty voice QA CA"]);
       if(trusted){command("sudo",["rm","-f",trustFile]);command("sudo",["update-ca-certificates","--fresh"]);}
@@ -161,7 +365,7 @@ try{
     command("adb",["reverse","tcp:"+port,"tcp:"+port]);forwarded.push(port);
   }
   const width=Number(process.env.QA_NATIVE_WIDTH_DP??390);
-  assert.ok([320,390].includes(width),"Expected supported native QA viewport");
+  assert.ok(voiceVariant==="wide-voice"?width===840:voiceDiscard?width===390:[320,390].includes(width),"Expected supported native QA viewport");
   assert.match(command("adb",["shell","wm","size"]),new RegExp("Override size: "+width*2+"x1688(?:\\s|$)"),"Native QA viewport width not applied");
   assert.match(command("adb",["shell","wm","density"]),/Override density: 320(?:\s|$)/,"Native QA density not applied");
   console.log("Verified native HTTPS configuration and "+width+"dp viewport; running real Android Auth and Compose tests");
@@ -206,12 +410,37 @@ try{
     const digest=createHash("sha256").update(fixtureBytes).digest("hex");
     const deviceHash=command("adb",["shell","run-as","de.madrasty.app.nativeqa","sha256sum","files/native-qa-fixture.json"]).split(/\s+/)[0];
     assert.ok(deviceHash===digest,"Native fixture integrity check failed");
+    if(pendingGate)await qaShell("rm -f files/native-qa-hold-ready files/native-qa-hold-release files/native-qa-cancel-observed files/native-qa-expiry-session files/native-qa-session-expired");
+    if(scopeReadGate)await qaShell("rm -f files/native-qa-scope-armed files/native-qa-scope-ready files/native-qa-scope-release files/native-qa-scope-released");
+    if(inboxProbe)await qaShell("rm -f files/native-qa-inbox-armed files/native-qa-inbox-observed files/native-qa-inbox-finished");
+    if(homeProbe)await qaShell("rm -f files/native-qa-home-armed files/native-qa-home-ready files/native-qa-home-release files/native-qa-home-finished");
+    if(preferenceProbes)await qaShell("rm -f files/native-qa-prefs-clean files/native-qa-prefs-dirty files/native-qa-prefs-ready files/native-qa-prefs-release files/native-qa-prefs-finished");
     console.log("Verified private native fixture; starting exact Android method "+selected[0]);
     const raw=await instrument(selector);
     // Report only source locations from failed instrumentation, not exception
     // messages, UI trees, raw fixture values, or the full output stream.
     let xml;
-    try{xml=verifyNativeInstrumentation(raw,selected[0]);}
+    try{
+      xml=verifyNativeInstrumentation(raw,selected[0]);
+      pendingGate?.verifyCompleted();
+      if(profilePending)assert.deepEqual(profileStatuses,[200],"Expected exactly one successful native Profile PATCH after release");
+      if(publicationPending)assert.deepEqual(publicationStatuses,[201],"Expected exactly one successful native calendar draft POST after release");
+      scopeReadGate?.verifyCompleted();
+      if(inboxIme)await qaShell("test -f files/native-qa-inbox-armed && test -f files/native-qa-inbox-finished");
+      inboxProbe?.verifyCompleted();
+      if(homeProbe)await qaShell("test -f files/native-qa-home-finished");
+      homeProbe?.verifyCompleted();
+      if(preferenceProbes){await qaShell("test -f files/native-qa-prefs-finished");for(const probe of preferenceProbes)probe.verifyCompleted();}
+      if(voiceDiscard){
+        assert.equal(readNativeDiscard(),"cancelled|true","Expected actual authorized upload cancellation with no bound message");
+        console.log("Verified exactly one intercepted native voice PUT was deliberately not forwarded, and the authorized provider cancelled it without attachment.");
+      }else if(voiceExpiry){
+        assert.match(readNativeDiscard(),/^(staged|cancelled)\|true$/,"Expired holder must not attach media");
+        console.log("Verified expired native session hid the private thread while one signed PUT was deliberately not forwarded.");
+      }else if(pendingGate)console.log("Verified exactly one real guarded Android operation released by confirmed UI assertions.");
+      if(paymentVariant==="advanced-payment")console.log("Verified the isolated synthetic advanced payment confirmation variant.");
+      if(dirtyPayment)console.log("Verified synthetic dirty native payment retains its draft on cancel without a receipt.");
+    }
     catch(error){
       const sites=[...new Set([...raw.matchAll(/AuthenticatedJourneyTest\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
       if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
@@ -238,11 +467,52 @@ try{
   if(broadcastPumpError)instrumentationFailure=new AggregateError([instrumentationFailure,broadcastPumpError].filter(Boolean),"Native broadcast worker or instrumentation failed");
   // Preserve partial PNG evidence on failure; never count a failed run as passed.
   try {
-    const minimum=selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
+    const minimum=preferencesPull?2:scopedLanguage?4:dirtyTaskPull?1:(homePull||dirtyRoleProfile)?2:profileEdge?4:(rootReselect||detailReselect)?2:(profilePending||publicationPending)?2:inboxPull?2:financeQuickShell?2:financeTaskShell?3:dirtyPayment||systemProfileBack||heldScopeRead?2:individualGrade?1:editorVariant?3:voiceDiscard?2:voiceExpiry?1:voiceContact?3:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
     if(minimum>0){
       mkdirSync("qa-artifacts/native-account",{recursive:true});
       command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
       assert.ok(readdirSync("qa-artifacts/native-account").filter(name=>name.endsWith(".png")).length>=minimum,"Expected real screenshots for every selected visual journey");
+      if(selected.includes(optionalNativeJourneys.bankDirty))for(const stage of ["staged","confirm","kept"]){
+        const png=readFileSync(join("qa-artifacts/native-account","bank-de-light-beneficiary-"+stage+".png"));
+        assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact cropped Native Bank capture");
+      }
+      if(inboxPull)for(const name of inboxIme?["guardian-de-dark-inbox-ime-before","guardian-de-dark-inbox-ime-after"]:
+        ["guardian-de-dark-inbox-native-before-threshold","guardian-de-dark-inbox-native-above-threshold"]){
+        const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
+        assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact native Inbox gesture capture");
+      }
+      if(dirtyRoleProfile)for(const name of ["teacher-de-light-dirty-profile-role-kept","teacher-de-light-dirty-profile-role-returned"]){
+        const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
+        assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact native scoped dirty Profile capture");
+      }
+      if(heldScopeRead)for(const name of ["teacher-home-before-old-read","admin-home-after-old-read-release"]){
+        const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
+        assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact native scope isolation capture");
+      }
+      if(editorVariant)for(const name of preferencesPull?["guardian-prefs-native-clean-held","guardian-prefs-native-dirty-touch"]:scopedLanguage?["before","localized","returned","distinct-account"].map(stage=>"guardian-presentation-draft-"+stage):dirtyTaskPull?["guardian-de-light-profile-pull-dirty"]:homePull?["guardian-de-light-home-pull-held","guardian-de-light-home-pull-settled"]:publicationPending?["teacher-de-light-calendar-create-held","teacher-de-light-calendar-draft-returned"]:profileEdge?["held","canceled","guarded","returned"].map(stage=>"guardian-de-light-profile-edge-"+stage):detailReselect?["guardian-de-light-detail-reselect-before","guardian-de-light-detail-reselect-after"]:rootReselect?["guardian-de-light-clean-root-reselect-before","guardian-de-light-clean-root-reselect-after"]:profilePending?["guardian-de-light-profile-save-held","guardian-de-light-profile-save-returned"]:systemProfileBack?["guardian-de-light-profile-system-back-kept","guardian-de-light-profile-system-back-caller"]:individualGrade?["teacher-de-light-individual-grade-kept"]:
+        ["teacher-de-light-gradebook-dirty-dialog","teacher-de-light-gradebook-dirty-kept",systemGradeBack?"teacher-de-light-gradebook-system-back-caller":"teacher-de-light-attendance-dirty-kept"]){
+        const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
+        assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact dirty-editor capture");
+      }
+      if(financeTaskShell)for(const name of financeQuickShell?["finance-de-light-quick-task-discard","finance-de-light-quick-period-restored"]:["finance-de-light-shell-task-discard","finance-de-light-shell-invoice-restored","finance-de-light-shell-period-restored"]){
+        const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
+        assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact native Finance shell capture");
+      }
+      if(dirtyPayment)for(const name of ["finance-de-light-dirty-payment-exit-probe","finance-de-light-dirty-payment-kept"]){
+        const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
+        assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact native dirty-payment capture");
+      }
+      if(pendingGate&&!profilePending&&!publicationPending){
+        const names=guardedOperation==="voice"?(voiceExpiry?["guardian-de-dark-voice-expired-signed-out"]:voiceDiscard
+          ?["guardian-de-dark-voice-held-upload-discard","guardian-de-dark-voice-upload-discarded"]
+          :voiceContact?["recording","held","delivered"].map(stage=>"guardian-de-dark-voice-contact-"+stage)
+          :[voiceVariant?"guardian-de-dark-voice-wide-upload-exit-held":"guardian-de-dark-voice-upload-exit-held"]):
+          [paymentVariant?"finance-de-light-advanced-payment-exit-held":"finance-de-light-payment-exit-held"];
+        for(const name of names){
+          const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
+          assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact held-operation capture");
+        }
+      }
     }
   } catch(error) {
     if(!instrumentationFailure) instrumentationFailure=error;
@@ -261,7 +531,7 @@ try{
   // Keep the private resource directory alive until asynchronous assembly exits.
   if(assemble)await Promise.allSettled([assemble]);
   if(privateFixtureInstalled){
-    try{command("adb",["shell","run-as de.madrasty.app.nativeqa sh -c 'rm -f files/native-qa-fixture.json'"]);}
+    try{command("adb",["shell","run-as de.madrasty.app.nativeqa sh -c 'rm -f files/native-qa-fixture.json files/native-qa-hold-ready files/native-qa-hold-release files/native-qa-cancel-observed files/native-qa-expiry-session files/native-qa-session-expired files/native-qa-scope-armed files/native-qa-scope-ready files/native-qa-scope-release files/native-qa-scope-released'"]);}
     catch{console.error("Private QA fixture cleanup failed; disposable emulator will be destroyed");}
   }
   for(const port of forwarded){try{command("adb",["reverse","--remove","tcp:"+port]);}catch{/* Disconnected emulator. */}}

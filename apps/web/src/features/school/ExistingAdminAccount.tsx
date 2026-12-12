@@ -1,4 +1,6 @@
 "use client";
+import {ActiveTask} from "@/ui/ScreenMode";
+import {NativeButton} from "@/ui/NativeControls";
 import {useEffect,useState} from "react";
 import {z} from "zod";
 import {adminCandidate,adminMembershipResult,type Locale} from "@madrasty/contracts";
@@ -44,6 +46,7 @@ export function ExistingAdminAccount({locale,saved,cancel}:{locale:Locale;saved:
   }finally{setBusy(false);}
  }
  return <section className="auth-card" aria-busy={busy||loading}>
+  <ActiveTask/>
   <h2>{ar?"حساب موجود":"Bestehendes Konto"}</h2>
   <form className="auth-form" onSubmit={event=>{event.preventDefault();setSelectedId("");setSearch(query.trim());setReload(n=>n+1);}}>
    <label>{ar?"البحث بالاسم أو البريد الإلكتروني":"Nach Name oder E-Mail suchen"}<input type="search" maxLength={120} value={query} onChange={event=>setQuery(event.target.value)} disabled={busy}/></label>
@@ -61,7 +64,7 @@ export function ExistingAdminAccount({locale,saved,cancel}:{locale:Locale;saved:
     <p>{selected.personas.map(p=>t[p]).join(" · ")}</p>
     <button className="primary-button" type="button" disabled={busy||selected.personas.includes("admin")} onClick={save}>{ar?"إضافة إلى الإدارة":"Als Admin hinzufügen"}</button>
    </>}
-   <button className="plain-button" type="button" disabled={busy} onClick={cancel}>{t.close}</button>
+   <NativeButton disabled={busy} onClick={cancel}>{t.close}</NativeButton>
    {failure&&<p role="alert">{failure}</p>}
   </div>
  </section>;

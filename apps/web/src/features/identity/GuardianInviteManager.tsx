@@ -1,4 +1,6 @@
 "use client";
+import {AsyncSurface} from "@/ui/AsyncSurface";
+import {NativeActionGroup,NativeButton,NativeSurface} from "@/ui/NativeControls";
 import { useEffect,useState, type FormEvent } from "react";
 import { invitationSchema, type Invitation, type Locale } from "@madrasty/contracts";
 import { ApiResponseError, requestApi } from "@/api/client";
@@ -49,13 +51,13 @@ export function GuardianInviteManager({locale,id,correspondenceLocale,linkedAcco
   const status=linkedAccount?w.active:!latest?w.notInvited:w[latest.validity];
   return <section className="auth-form">
     <h4>{w.title}</h4>
-    {loading?<p role="status">{dictionary(locale).loading}</p>:<p>{status}</p>}
-    {!loading&&!linkedAccount&&!latest&&<button type="button" className="plain-button" disabled={busy} onClick={start}>{w.send}</button>}
+    {loading?<AsyncSurface locale={locale} state={{kind:"initialLoading",shape:"detail"}}/>:<NativeSurface><p role="status">{status}</p></NativeSurface>}
+    {!loading&&!linkedAccount&&!latest&&<NativeButton busy={busy} busyLabel={dictionary(locale).pending} onClick={start}>{w.send}</NativeButton>}
     {!loading&&!linkedAccount&&latest&&["expired","pending"].includes(latest.validity)&&
       <button type="button" className="plain-button" disabled={busy} onClick={()=>setReissue(v=>!v)}>{w.reissue}</button>}
     {reissue&&latest&&<form className="auth-form" onSubmit={resend}>
       <label>{w.correct}<input name="email" type="email" dir="ltr"/></label>
-      <button className="primary-button" disabled={busy}>{w.save}</button>
+      <NativeActionGroup><NativeButton type="submit" variant="primary" busy={busy} busyLabel={dictionary(locale).pending}>{w.save}</NativeButton></NativeActionGroup>
     </form>}
     {problem&&<p role="alert">{problem}</p>}
   </section>;

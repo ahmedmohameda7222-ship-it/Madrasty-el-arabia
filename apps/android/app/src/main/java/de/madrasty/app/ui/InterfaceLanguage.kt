@@ -18,7 +18,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,12 +27,13 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -86,20 +86,25 @@ internal fun InterfaceSettingsAction(openPreferences: (() -> Unit)? = null){
     val title=stringResource(R.string.app_settings)
     val focus=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
-    val sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)
     IconButton(onClick={focus.clearFocus();keyboard?.hide();open=true}){
         Icon(painterResource(R.drawable.ic_settings),contentDescription=title)
     }
     if(open){
-        ModalBottomSheet(onDismissRequest={open=false},sheetState=sheetState){
+        PolishModalSheet(onDismiss={open=false}){
             InterfaceLanguageProvider(language, change, notifications) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=12.dp),
                     verticalArrangement=Arrangement.spacedBy(12.dp)){
-                    Text(title,style=MaterialTheme.typography.titleLarge)
+                    Text(title,Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
                     Text(stringResource(R.string.account_ui_language),style=MaterialTheme.typography.titleMedium)
-                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    PolishGroup {
                         listOf("ar" to "العربية","de" to "Deutsch").forEach{(value,label)->
-                            FilterChip(selected=language==value,onClick={if(value!=language)change(value)},label={Text(label)})
+                            PolishRow(title=label,selected=language==value,onClick={
+                                if(value!=language){
+                                    focus.clearFocus()
+                                    keyboard?.hide()
+                                    change(value)
+                                }
+                            })
                         }
                     }
                     notifications?.invoke()

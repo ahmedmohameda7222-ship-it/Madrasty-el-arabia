@@ -1,5 +1,7 @@
 "use client";
 
+import { AsyncRegion } from "@/ui/AsyncSurface";
+import { NativeButton } from "@/ui/NativeControls";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { homeworkContact,threadReceipt,type DirectoryTarget,type Locale,type ThreadReference } from "@madrasty/contracts";
@@ -34,9 +36,9 @@ export function StartConversation({locale,target,context,label,personalOnly=fals
       {!personalOnly&&<option value="school">{locale==="ar"?"إدارة المدرسة":"Schulverwaltung"}</option>}
       <option value="personal">{locale==="ar"?"باسمي الشخصي (خاص)":"Mein Name (privat)"}</option>
     </select></label>}
-    <button type="button" className="plain-button" disabled={pending} onClick={()=>void open()}>
+    <NativeButton busy={pending} busyLabel={locale==="ar"?"جارٍ فتح المحادثة":"Unterhaltung wird geöffnet"} onClick={()=>void open()}>
       {label??(context?.kind==="attendance"?copy[locale].attendance:copy[locale].start)}
-    </button>
+    </NativeButton>
     {error&&<p role="alert">{error}</p>}
   </>;
 }
@@ -45,10 +47,10 @@ export function HomeworkConversation({locale,homework}:{locale:Locale;homework:s
   const contacts=useTimetableRead(open?`/academics/homework/${homework}/thread-targets`:null,options);
   return <>
     <button type="button" className="plain-button" aria-expanded={open} onClick={()=>setOpen((old)=>!old)}>{text.homework}</button>
-    {open&&<TimetableRead locale={locale} result={contacts}>{(items)=>items.length?<ul className="group-list">
+    {open&&<AsyncRegion shape="directory"><TimetableRead locale={locale} result={contacts}>{(items)=>items.length?<ul className="group-list">
       {items.map((item)=><li key={item.id}>
         <StartConversation locale={locale} target={{kind:"person",id:item.id}} context={{kind:"homework",id:homework}} label={item.displayName}/>
       </li>)}
-    </ul>:<p>{text.empty}</p>}</TimetableRead>}
+    </ul>:<p>{text.empty}</p>}</TimetableRead></AsyncRegion>}
   </>;
 }

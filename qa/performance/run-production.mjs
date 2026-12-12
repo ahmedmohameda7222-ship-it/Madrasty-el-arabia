@@ -1,4 +1,5 @@
 import {execFileSync,spawn} from "node:child_process";
+import {createHash} from "node:crypto";
 import {existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {homedir} from "node:os";
@@ -170,15 +171,140 @@ try{
       verifyApplicationTls();
     }
     if(failures.length)throw new AggregateError(failures,"Unified roles production-build acceptance failed");
+  }else if(process.env.QA_NATIVE_REFERENCE_BATCH==="g5-dense-roster"){
+    assert.equal(process.env.QA_ACCEPTANCE_BROWSER,"chromium");
+    const report=join(process.env.RUNNER_TEMP,"native-reference-production");
+    await run("pnpm",["qa:web","--project=chromium","--trace=off","--retries=0",
+      "ui-native-v3-dense-roster.spec.ts"],{...env,QA_V3_DENSE_ROSTER:"1",QA_G5_REPORT_DIR:report});
+    const result=JSON.parse(readFileSync(join(report,"dense-roster-diagnostic.json"),"utf8"));
+    assert.equal(result.phase,"diagnostic-not-paired");
+    const approvedG5Revision=process.env.QA_G5_APP_SHA??process.env.GITHUB_SHA;
+    assert.ok([process.env.GITHUB_SHA,"1821d9f47fffa7729badf8465ed875225d442163"].includes(approvedG5Revision));
+    assert.equal(result.sha,approvedG5Revision);
+    assert.equal(result.loaded,140);
+    const g5Profile=process.env.QA_G5_ROSTER_PROFILE??"compact-wheel";
+    assert.ok(["compact-wheel","desktop-web","android-web"].includes(g5Profile));
+    assert.deepEqual([result.environment.profile,result.environment.width,result.environment.height],
+      g5Profile==="desktop-web"?["dense-roster-wd",1280,900]:g5Profile==="android-web"?["dense-roster-wa",390,844]:["dense-roster",390,844]);
+    assert.equal(result.warmups,3);
+    assert.equal(result.samples.length,20);
+    assert.ok(result.samples.every(sample=>sample.frameGapsMs.length===12&&Number.isFinite(sample.feedbackMs)));
+    verifyApplicationTls();
+    console.log("Verified 140 real synthetic grade rows and 20 raw diagnostics; paired CR-10 is not yet qualified.");
   }else if(process.env.QA_NATIVE_REFERENCE_ACCEPTANCE==="1"){
     // Dedicated branch acceptance, over the exact same production HTTPS/TLS harness.
     // No development prewarming and no relaxation of the cold navigation bounds.
     const failures=[];
     const selectedBrowser=process.env.QA_ACCEPTANCE_BROWSER;
     const batch=process.env.QA_NATIVE_REFERENCE_BATCH;
+    const checkIdentity=process.env.QA_V3_COMPILED_REFERENCE_EVIDENCE==="1";
+    const referenceExpected=[4,1,2,1,3];
+    const referenceLock=checkIdentity?JSON.parse(readFileSync(new URL("../ci/compiled-reference-navigation-lock.json",import.meta.url),"utf8")):undefined;
+    const {checkWebResult}=checkIdentity?await import("../ci/web-result.mjs"):{};
+    const verified=[];
     assert.ok(!selectedBrowser||["chromium","webkit"].includes(selectedBrowser),"Unknown browser");
-    assert.ok(batch===undefined||/^[0-4]$/.test(batch),"Unknown native reference phase");
-    for(const browser of selectedBrowser?[selectedBrowser]:["chromium","webkit"]){
+    const profileAdapter=batch?.match(/^profile-own-(ios|android|web)$/)?.[1];
+    const financeQuick=batch?.match(/^finance-quick-shell-(android|ios|web)$/)?.[1];
+    const financeAdapter=financeQuick??batch?.match(/^finance-task-shell-(android|web)$/)?.[1];
+    assert.ok(batch===undefined||/^[0-4]$/.test(batch)||batch==="session-current"||batch==="profile-own"||batch==="nav-parent-finance"||batch==="nav-parent-capture"||batch==="nav-parent-back-geometry"||batch==="profile-busy"||batch==="grade-busy"||batch==="grade-individual-busy"||batch==="attendance-browser-history"||batch==="grade-dirty-history"||profileAdapter||financeAdapter,"Unknown native reference phase");
+    if(financeAdapter){
+      assert.equal(selectedBrowser,financeAdapter==="ios"?"webkit":"chromium");
+      assert.ok(checkIdentity,"Exact compiled Finance shell identity required");
+      const result=join(dir,"compiled-"+batch+".json");
+      await run("pnpm",["qa:web","--project="+selectedBrowser,"--trace=off","--retries=0",
+        "--reporter=line,./qa/ci/web-evidence-reporter.mjs","ui-finance-populated.spec.ts",
+        "--grep","UI-T04-04 staged payment amount requires explicit discard before returning to invoice$"],
+        {...env,QA_WEB_RESULT_FILE:result,QA_V3_PAYMENT_PROFILE:financeAdapter,QA_V3_FINANCE_TASK_SHELL:"1",
+          ...(financeQuick?{QA_V3_FINANCE_QUICK_SHELL:"1"}:{})});
+      const proof=JSON.parse(readFileSync(result,"utf8"));
+      const lock=JSON.parse(readFileSync(new URL("../ci/web-selection-lock.json",import.meta.url),"utf8"))["payment-task-shell-"+financeAdapter];
+      assert.equal(lock.length,1);
+      checkWebResult(proof,1,lock[0]);
+      const evidence=join(process.env.RUNNER_TEMP,"native-reference-production");
+      mkdirSync(evidence,{recursive:true});
+      const screenshots=["dirty","caller"].map(state=>{
+        const name=(financeQuick?"finance-quick-":"finance-task-")+financeAdapter+"-"+state+".png";
+        const png=readFileSync(join("qa-artifacts/ui-after",name));
+        assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")));
+        writeFileSync(join(evidence,name),png);
+        return {path:name,sha256:createHash("sha256").update(png).digest("hex")};
+      });
+      verified.push({browser:selectedBrowser,batch,selected:proof.selected,digest:proof.selectionDigest,screenshots});
+      verifyApplicationTls();
+    }else if(batch==="profile-own"||profileAdapter){
+      assert.ok(selectedBrowser&&checkIdentity,"Exact compiled profile identity required");
+      if(profileAdapter)assert.equal(selectedBrowser,profileAdapter==="ios"?"webkit":"chromium");
+      const result=join(dir,"compiled-own-profile-"+selectedBrowser+".json");
+      await run("pnpm",["qa:web","--project="+selectedBrowser,"--trace=off","--retries=0",
+        "--reporter=line,./qa/ci/web-evidence-reporter.mjs","ui-account-profile.spec.ts",
+         "--grep","header opens read-only own profile and saves/cancels changes$"],{...env,QA_WEB_RESULT_FILE:result,
+          ...(profileAdapter?{QA_V3_OWN_PROFILE_ADAPTER:profileAdapter}:{})});
+      const proof=JSON.parse(readFileSync(result,"utf8"));
+      const lock=JSON.parse(readFileSync(new URL("../ci/compiled-own-profile-lock.json",import.meta.url),"utf8"));
+      assert.match(lock[selectedBrowser],/^[a-f0-9]{64}$/);
+      checkWebResult(proof,3,lock[selectedBrowser]);
+      verified.push({browser:selectedBrowser,batch,selected:proof.selected,digest:proof.selectionDigest});
+      verifyApplicationTls();
+    }else if(batch==="nav-parent-finance"||batch==="nav-parent-capture"||batch==="nav-parent-back-geometry"){
+      assert.ok(selectedBrowser&&checkIdentity,"Exact compiled parent continuity identity required");
+      const finance=batch==="nav-parent-finance";
+      const backOnly=batch==="nav-parent-back-geometry";
+      const result=join(dir,"compiled-"+batch+"-"+selectedBrowser+".json");
+      const screenshotDir=join(process.env.RUNNER_TEMP,"native-reference-production","captures");
+      await run("pnpm",["qa:web","--project="+selectedBrowser,"--trace=off","--retries=0",
+        ...(!finance?["--output",screenshotDir]:[]),
+        "--reporter=line,./qa/ci/web-evidence-reporter.mjs",finance?"ui-final-parent-finance.spec.ts":"ui-native-reference-capture.spec.ts",
+        "--grep",finance?"guardian Kinder opens the single two-tab finance workspace$":"capture authenticated parent root and academic states$"],
+        {...env,QA_WEB_RESULT_FILE:result,...(backOnly?{QA_V3_REFERENCE_FINANCE_BACK_ONLY:"1"}:{})});
+      const proof=JSON.parse(readFileSync(result,"utf8"));
+      const lock=referenceLock[finance?"parent-finance":"parent-capture"][selectedBrowser];
+      assert.match(lock,/^[a-f0-9]{64}$/);
+      checkWebResult(proof,1,lock);
+      const screenshots=finance?[]:(await import("../ci/compiled-reference-image-evidence.mjs"))
+        .collectReferenceImages(screenshotDir,backOnly?"parent-back":"parent").map(shot=>({...shot,path:"captures/"+shot.path}));
+      verified.push({browser:selectedBrowser,batch,selected:proof.selected,digest:proof.selectionDigest,...(!finance?{screenshots}:{})});
+      verifyApplicationTls();
+    }else if(batch==="profile-busy"||batch==="grade-busy"||batch==="grade-individual-busy"||batch==="attendance-browser-history"||batch==="grade-dirty-history"){
+      assert.equal(selectedBrowser,"webkit");
+      assert.ok(checkIdentity,"Exact compiled busy editor identity required");
+      const profile=batch==="profile-busy",attendance=batch==="attendance-browser-history";
+      const result=join(dir,"compiled-webkit-"+batch+".json");
+      const adapterEnv=profile?{QA_V3_OWN_PROFILE_ADAPTER:"ios",QA_V3_PROFILE_BUSY_COMPILED:"1"}:
+        attendance?{QA_V3_EDITOR_WEB_PROFILE:"ios",QA_V3_ATTENDANCE_REAL_HISTORY:"1",QA_V3_ATTENDANCE_HISTORY_COMPILED:"1"}:
+        {QA_V3_EDITOR_WEB_PROFILE:"ios",QA_V3_GRADE_BUSY_COMPILED:"1",...(batch==="grade-busy"?{QA_V3_GRADE_PENDING_BACK:"1"}:batch==="grade-dirty-history"?{QA_V3_GRADE_DIRTY_HISTORY:"1"}:{QA_V3_GRADE_PENDING_INDIVIDUAL:"1"})};
+      const spec=profile?"ui-profile-dirty-exit.spec.ts":attendance?"ui-teacher-attendance-polish.spec.ts":"ui-teacher-academic-polish.spec.ts";
+      const title=profile?"UI-T04-05 pending Profile save blocks shell Back until the real write resolves$":
+        attendance?"Teacher iPhone roster saves above the tab bar and keeps navigation tappable$":"Teacher can open a homework roster and save zero without grading the second pupil$";
+      await run("pnpm",["qa:web","--project=webkit","--trace=off","--retries=0",
+        "--reporter=line,./qa/ci/web-evidence-reporter.mjs",spec,"--grep",title],
+        {...env,...adapterEnv,QA_WEB_RESULT_FILE:result});
+      const proof=JSON.parse(readFileSync(result,"utf8"));
+      const lock=JSON.parse(readFileSync(new URL("../ci/web-selection-lock.json",import.meta.url),"utf8"))[batch+"-ios"];
+      assert.equal(lock.length,1);
+      checkWebResult(proof,1,lock[0]);
+      const name=profile?"profile-save-held-ios.png":attendance?"attendance-browser-history-ios.png":
+        batch==="grade-busy"?"grade-save-held-ios.png":batch==="grade-dirty-history"?"grade-dirty-history-ios.png":"grade-individual-save-held-ios.png";
+      const png=readFileSync(join("qa-artifacts/ui-after",name));
+      assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")));
+      const evidence=join(process.env.RUNNER_TEMP,"native-reference-production");
+      mkdirSync(evidence,{recursive:true});
+      writeFileSync(join(evidence,name),png);
+      verified.push({browser:selectedBrowser,batch,selected:proof.selected,digest:proof.selectionDigest,screenshots:[{path:name,sha256:createHash("sha256").update(png).digest("hex")}]});
+      verifyApplicationTls();
+    }else if(batch==="session-current"){
+      assert.equal(selectedBrowser,"webkit");
+      assert.ok(checkIdentity,"Exact compiled identity required");
+      const result=join(dir,"compiled-webkit-current-session.json");
+      await run("pnpm",["qa:web","--project=webkit","--trace=off","--retries=0",
+        "--reporter=line,./qa/ci/web-evidence-reporter.mjs","ui-contact-refresh.spec.ts",
+        "--grep","settings signs out only the current session$"],{...env,QA_WEB_RESULT_FILE:result});
+      const proof=JSON.parse(readFileSync(result,"utf8"));
+      const lock=JSON.parse(readFileSync(new URL("../ci/web-selection-lock.json",import.meta.url),"utf8"));
+      assert.equal(lock["contact-session-webkit-current"].length,1);
+      checkWebResult(proof,1,lock["contact-session-webkit-current"][0]);
+      verified.push({browser:"webkit",batch,selected:proof.selected,digest:proof.selectionDigest});
+      verifyApplicationTls();
+    }else for(const browser of selectedBrowser?[selectedBrowser]:["chromium","webkit"]){
       for(const [index,[specs,grep]] of [
         [["ui-more-back.spec.ts","ui-final-parent-finance.spec.ts"],"guardian finance starts|guardian Kinder opens|German More navigation"],
         [["ui-native-reference-overlay.spec.ts"],"guardian overlays"],
@@ -187,12 +313,31 @@ try{
         [["ui-guardian-native-home.spec.ts","ui-guardian-children.spec.ts"],"Parent home keeps the whole identity|Multi-child parent Home|guardian report link remains usable"]
       ].entries()){
         if(batch!==undefined&&index!==Number(batch))continue;
-        try{await run("pnpm",["qa:web","--project="+browser,"--output",join(process.env.RUNNER_TEMP,"native-reference-production",browser,specs[0]),...specs,"--grep",grep]);}
+        try{
+          const output=join(process.env.RUNNER_TEMP,"native-reference-production",browser,specs[0]);
+          const args=["qa:web","--project="+browser,"--output",output,...specs,"--grep",grep];
+          if(checkIdentity){
+            const result=join(dir,`compiled-reference-${browser}-${index}.json`);
+            args.push("--trace=off","--retries=0","--reporter=line,./qa/ci/web-evidence-reporter.mjs");
+            await run("pnpm",args,{...env,QA_WEB_RESULT_FILE:result});
+            const proof=JSON.parse(readFileSync(result,"utf8"));
+            assert.match(referenceLock[browser]?.[index],/^[a-f0-9]{64}$/);
+            checkWebResult(proof,referenceExpected[index],referenceLock[browser][index]);
+            const screenshots=index===2?(await import("../ci/compiled-reference-image-evidence.mjs"))
+              .collectReferenceImages(output,"phase-two").map(shot=>({...shot,path:browser+"/"+specs[0]+"/"+shot.path})):[];
+            verified.push({browser,batch:index,selected:proof.selected,digest:proof.selectionDigest,...(index===2?{screenshots}:{})});
+          }else await run("pnpm",args);
+        }
         catch(error){failures.push(new Error(browser+" "+specs.join(",")+" failed",{cause:error}));}
       }
       verifyApplicationTls();
     }
     if(failures.length)throw new AggregateError(failures,"Native reference production acceptance failed");
+    if(checkIdentity){
+      const path=join(process.env.RUNNER_TEMP,"native-reference-production");
+      mkdirSync(path,{recursive:true});
+      writeFileSync(join(path,"verified.json"),JSON.stringify({candidate:process.env.GITHUB_SHA,productionTls:true,verified}));
+    }
   }else if(process.env.QA_PR43_PERFORMANCE==="1"){
     // PR43 baseline and candidate use identical diagnostics on the real compiled app.
     // Keep failures visible and continue collecting independent scenarios.

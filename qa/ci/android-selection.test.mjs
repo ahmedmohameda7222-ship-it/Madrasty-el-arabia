@@ -1,0 +1,580 @@
+import {spawnSync} from 'node:child_process';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {test} from 'node:test';
+import {nativeJourneys} from '../native/native-shards.mjs';
+import {androidMatrix,getOrdinaryJourney} from './android-selection.mjs';
+
+test('Android exact native matrix preserves all authorized methods at 320 and 390',()=>{
+  const {include}=androidMatrix('authenticated');
+  assert.equal(include.length,nativeJourneys.length*2);
+  for(const width of [320,390])assert.deepEqual(include.filter(x=>x.width===width).map(x=>x.journey).sort(),[...nativeJourneys].sort());
+  assert.throws(()=>androidMatrix(''),/unknown Android V3 matrix/i);
+});
+
+test('ordinary Android selection retains exact four regressions including the real pending bank guard',()=>{
+  const {include}=androidMatrix('ordinary');
+  const source=readFileSync('apps/android/app/src/androidTest/java/de/madrasty/app/school/NativePolishShellTest.kt','utf8');
+  assert.equal(include.length,4);
+  for(const {id} of include){
+    const path=getOrdinaryJourney(id);
+    assert.match(path,/^de\.madrasty\.app\.school\.NativePolishShellTest#uiT/);
+    assert.match(source,new RegExp(`fun ${path.split('#')[1]}\\(`));
+  }
+  assert.match(getOrdinaryJourney('bank-pending'),/BankChangeWhileSaveIsPending$/);
+  assert.throws(()=>getOrdinaryJourney('../../unknown'),/unknown V3 ordinary/i);
+});
+
+test('Android shadow compiles ordinary APKs once and verifies exact emulator method evidence',async()=>{
+  const {parse}=await import('yaml');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8'));
+  assert.deepEqual(workflow.permissions,{contents:'read'});
+  assert.deepEqual(workflow.on.push.branches,['feat/native-ui-v3-implementation-2026-12-12']);
+  assert.equal(workflow.concurrency['cancel-in-progress'],false);
+  const jobs=workflow.jobs;
+  assert.ok(jobs['ordinary-emulator'].needs.includes('ordinary-apks'));
+  assert.match(JSON.stringify(jobs['ordinary-emulator'].steps),/sha256sum -c/);
+  assert.match(JSON.stringify(jobs['ordinary-emulator'].steps),/qa\/native\/run-visual-shard\.sh/);
+  assert.match(JSON.stringify(jobs['ordinary-emulator'].steps),/instrumentation\.xml/);
+  assert.doesNotMatch(JSON.stringify(jobs['ordinary-apks'].steps),/assembleRelease|GITHUB_TOKEN|signingPassword/);
+});
+
+test('Android callable full execution retains credential-free compile, isolated auth, and an independent media gate',async()=>{
+  const {parse}=await import('yaml');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8'));
+  assert.equal(workflow.on.workflow_call?.inputs?.mode?.default,'full');
+  const jobs=workflow.jobs;
+  assert.ok(jobs['authenticated-emulator'].needs.includes('public-native-cache'));
+  assert.match(JSON.stringify(jobs['authenticated-emulator'].steps),/qa\/native\/parallel-auth\.sh start/);
+  assert.match(JSON.stringify(jobs['authenticated-emulator'].steps),/qa\/native\/parallel-auth\.sh await/);
+  assert.equal(jobs['private-media'].env.QA_FINAL_PARENT_MEDIA_ONLY,'1');
+  assert.ok(!jobs['private-media'].needs.includes('authenticated-emulator'));
+  assert.deepEqual(jobs['complete'].needs,['matrix','ordinary-emulator','authenticated-emulator','private-media']);
+});
+
+test('Android job-level env uses only contexts GitHub can evaluate before allocating a runner',async()=>{
+  const {parse}=await import('yaml');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8'));
+  for(const [id,job] of Object.entries(workflow.jobs))assert.doesNotMatch(JSON.stringify(job.env??{}),/\brunner\./,id);
+  for(const id of ['authenticated-emulator','private-media'])assert.ok(workflow.jobs[id].steps.some(step=>(step.run??'').includes('LOCALAPPDATA=$RUNNER_TEMP')));
+});
+
+test('full ordinary matrix maps every legacy method, image target, viewport and screenshot contract',async()=>{
+  const {parse}=await import('yaml');
+  const source=(file)=>parse(readFileSync('.github/workflows/'+file+'.yml','utf8')).jobs;
+  const legacy=source('prelaunch-checks');
+  const expected=[];
+  for(const name of ['finance-native-visual','communication-native-visual','family-native-visual','language-native-regression']){
+    for(const row of legacy[name].strategy.matrix.include){
+      const target=row.width===320 && !['family-native-visual','language-native-regression'].includes(name)?'default':'google_apis';
+      expected.push({target,...row});
+    }
+  }
+  for(const row of source('final-parent-native-smoke')['compose-interactions'].strategy.matrix.include)expected.push({target:'default',...row});
+  expected.push({target:'default',width:390,journey:'de.madrasty.app.school.NativePolishShellTest#outlinedFieldsUseTheSharedMediumShapeForEveryPersona',folder:'',count:0});
+  assert.equal(expected.length,108);
+  const rows=androidMatrix('ordinary-full').include;
+  const key=({api=35,target,width,journey,folder,count,fontScale='default'})=>[api,target,width,journey,folder,count,fontScale].join('|');
+  const actual=new Set(rows.map(key));
+  assert.equal(actual.size,rows.length);
+  assert.equal(new Set(rows.map(row=>row.id)).size,rows.length);
+  for(const row of expected)assert.ok(actual.has(key(row)),key(row));
+  for(const row of androidMatrix('back-fallback').include)assert.ok(actual.has(key(row)),key(row));
+  for(const row of androidMatrix('sign-in-font').include)assert.ok(actual.has(key(row)),key(row));
+  for(const row of androidMatrix('home-pull').include)assert.ok(actual.has(key(row)),key(row));
+  for(const row of androidMatrix('back-gesture').include)assert.ok(actual.has(key(row)),key(row));
+  assert.equal(rows.length,new Set(expected.map(key)).size+4+2+2+1+1);
+});
+
+test('shadow pilots lock two exact 320dp methods and five 430dp Arabic dark family captures',()=>{
+  const {include}=androidMatrix('ordinary-pilot');
+  assert.equal(include.length,7);
+  assert.deepEqual(include.slice(4).map(({width,target,count})=>({width,target,count})),[
+    {width:320,target:'default',count:0},
+    {width:320,target:'default',count:0},
+    {width:430,target:'google_apis',count:5},
+  ]);
+});
+
+test('ordinary emulator script lines parse under the action runner POSIX shell',async()=>{
+  const {parse}=await import('yaml');
+  const {spawnSync}=await import('node:child_process');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8'));
+  const emulator=workflow.jobs['ordinary-emulator'].steps.find(step=>step.uses?.includes('emulator-runner'));
+  for(const line of emulator.with.script.trim().split('\n')){
+    const checked=spawnSync('sh',['-n','-c',line],{encoding:'utf8'});
+    assert.equal(checked.status,0,checked.stderr||line);
+  }
+  assert.match(emulator.with.script,/case "\$WIDTH" in 320\|390\|430\)/);
+});
+
+test('the branch scope pilot runs both provider-backed scope methods at both required widths without weakening full mode',async()=>{
+  const {parse}=await import('yaml');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8'));
+  const step=workflow.jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(step.env.PUSH_MARKER,/github[.]event_name == 'push'/);
+  assert.match(step.run,/V3_ANDROID_SCOPE_PILOT\) MODE=scope/);
+  assert.match(step.run,/full\).*matrix ordinary-full.*matrix authenticated/);
+  assert.match(step.run,/scope\).*guardianChildMenuShowsOnlySelectedChildAndChangesContext.*length==1.*encryptedRestoreAndConcealedChildScope.*teacherAndDualPersonaUseActualScopedSessions.*length==4/);
+});
+
+test('native scope geometry uses imported Compose dp units in the actual Android-test source set',()=>{
+  const journey=readFileSync('apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/AuthenticatedJourneyTest.kt','utf8');
+  assert.match(journey,/^import androidx\.compose\.ui\.unit\.dp$/m);
+  assert.match(journey,/assertHeightIsAtLeast\(56\.dp\)/);
+});
+
+test('family capture replay selects only the failed 430dp Arabic ordinary job, not unrelated authenticated work',async()=>{
+  const {parse}=await import('yaml');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8'));
+  const jobs=workflow.jobs;
+  const step=jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(step.run,/V3_ANDROID_FAMILY_PILOT\) MODE=family/);
+  assert.match(step.run,/family\).*430.*FamilyVisualTest#arabicDark.*length==1/);
+  assert.match(jobs['public-native-cache'].if,/outputs.mode != 'family'/);
+  assert.match(jobs['private-media'].if,/outputs.mode != 'family'/);
+  assert.match(jobs.complete.if,/outputs.mode != 'family'/);
+  assert.match(jobs['family-complete'].if,/outputs.mode == 'family'/);
+  assert.match(JSON.stringify(jobs['family-complete'].steps),/\$ORDINARY.*success/);
+});
+
+test('recording Back checkpoint uses only the existing authenticated media journey at 320 and 390',async()=>{
+  const {parse}=await import('yaml');
+  const {spawnSync}=await import('node:child_process');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8'));
+  const jobs=workflow.jobs;
+  const step=jobs.matrix.steps.find(step=>step.id==='select');
+  const row=androidMatrix('authenticated').include.filter(item=>item.journey==='nativeContactVoiceDeliveryAndRecipientPlayback');
+  assert.deepEqual(row.map(item=>item.width).sort(),[320,390]);
+  assert.match(step.run,/V3_ANDROID_RECORDING_BACK_PILOT\) MODE=recording/);
+  assert.match(step.run,/recording\).*nativeContactVoiceDeliveryAndRecipientPlayback.*length==2/);
+  assert.equal(spawnSync('bash',['-n','-c',step.run],{encoding:'utf8'}).status,0);
+  assert.match(jobs['ordinary-apks'].if,/outputs.mode != 'recording'/);
+  assert.match(jobs['private-media'].if,/outputs.mode != 'recording'/);
+  assert.match(jobs.complete.if,/outputs.mode != 'recording'/);
+  assert.match(jobs['recording-checkpoint'].if,/outputs.mode == 'recording'/);
+  assert.match(JSON.stringify(jobs['recording-checkpoint'].steps),/\$AUTHENTICATED.*success/);
+});
+
+test('the held exit replay selects only real payment and voice journeys, at both Android widths',async()=>{
+  const {parse}=await import('yaml');
+  const mode=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(mode.run,/V3_ANDROID_GUARDED_EXIT_PILOT\) MODE=guarded-exits/);
+  assert.match(mode.run,/guarded-exits\).*nativeContactVoiceDeliveryAndRecipientPlayback.*nativeFinancePaymentPersistsAndPayerReadsReceipt.*length==4/);
+  assert.match(mode.run,/full\).*matrix ordinary-full.*matrix authenticated/);
+});
+
+test('payment-only replay keeps both native widths without repeating already verified voice',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  const step=jobs.matrix.steps.find(job=>job.id==='select');
+  const row=step.run.split('\n').find(line=>line.trimStart().startsWith('payment-exits)'));
+  assert.match(row,/nativeFinancePaymentPersistsAndPayerReadsReceipt.*length==2/);
+  assert.doesNotMatch(row,/nativeContactVoice/);
+  assert.match(jobs['recording-checkpoint'].if,/outputs.mode == 'payment-exits'/);
+  assert.match(jobs.complete.if,/outputs.mode != 'payment-exits'/);
+});
+
+test('full Android preserves all authentic journeys and adds exactly both distinct advanced payment profiles',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  const advanced=androidMatrix('advanced-payment').include;
+  assert.deepEqual(advanced.map(row=>row.width),[320,390]);
+  assert.ok(advanced.every(row=>row.journey==='nativeFinancePaymentPersistsAndPayerReadsReceipt'&&row.variant==='advanced-payment'));
+  assert.deepEqual(androidMatrix('authenticated-full').include,[...androidMatrix('authenticated').include,...advanced,...androidMatrix('wide-voice').include,...androidMatrix('dirty-editors').include,...androidMatrix('voice-discard').include,...androidMatrix('voice-expiry').include,...androidMatrix('voice-contact-overlay').include,...androidMatrix('individual-grade').include,...androidMatrix('dirty-payment').include,...androidMatrix('dirty-payment-review').include,...androidMatrix('system-grade-back').include,...androidMatrix('system-profile-back').include,...androidMatrix('finance-task-shell').include,...androidMatrix('finance-quick-shell').include,...androidMatrix('held-teacher-read').include,...androidMatrix('inbox-pull').include,...androidMatrix('inbox-pull-ime').include,...androidMatrix('profile-pending').include,...androidMatrix('root-reselect').include,...androidMatrix('detail-reselect').include,...androidMatrix('profile-edge').include,...androidMatrix('publication-pending').include,...androidMatrix('home-pull-authenticated').include,...androidMatrix('dirty-role-profile').include,...androidMatrix('profile-pull-dirty').include,...androidMatrix('scoped-draft-language').include,...androidMatrix('preferences-draft-pull').include,...androidMatrix('native-bank-dirty').include,...androidMatrix('native-directory-search').include,...androidMatrix('native-staff-search').include]);
+  const step=jobs.matrix.steps.find(job=>job.id==='select');
+  assert.match(step.run,/full\).*authenticated-full/);
+  assert.match(step.run,/advanced-payment\).*matrix advanced-payment.*length==2/);
+  assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_PAYMENT_VARIANT,/matrix\.variant/);
+  assert.match(JSON.stringify(jobs['authenticated-emulator'].steps),/matrix\.variant.*format/);
+});
+
+test('explicit Web-only replays never run duplicated Android shadow work',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  assert.match(jobs.matrix.if,/^inputs\.mode == 'full' \|\| !\(github\.event_name == 'push'.*startsWith\(github\.event\.head_commit\.message, 'V3_WEB_'\)/);
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/full\).*authenticated-full/);
+  assert.ok(jobs['ordinary-apks'].needs.includes('matrix'));
+  assert.ok(jobs['private-media'].needs.includes('matrix'));
+  assert.ok(jobs['authenticated-emulator'].needs.includes('matrix'));
+});
+
+test('only the exact provider-backed wide chat variant adds an 840dp emulator row',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  const wide=androidMatrix('wide-voice').include;
+  assert.deepEqual(wide,[{width:840,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'wide-voice'}]);
+  assert.ok(androidMatrix('authenticated-full').include.some(row=>row.width===840&&row.variant==='wide-voice'));
+  assert.ok(!androidMatrix('authenticated').include.some(row=>row.width===840));
+  const select=jobs.matrix.steps.find(job=>job.id==='select');
+  assert.match(select.run,/wide-voice\).*matrix wide-voice.*length==1/);
+  assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_VOICE_VARIANT,/matrix\.variant.*wide-voice/);
+  assert.deepEqual(androidMatrix('voice-discard').include,[{width:390,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'voice-discard'}]);
+  assert.match(select.run,/voice-discard\).*matrix voice-discard.*length==1/);
+  assert.deepEqual(androidMatrix('voice-expiry').include,[320,390].map(width=>({width,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'voice-expiry'})));
+  const runner=readFileSync('qa/native/run-authenticated.mjs','utf8');
+  assert.match(runner,/wide-voice"\?width===840:voiceDiscard\?width===390:\[320,390\].includes\(width\)/);
+  assert.match(select.run,/voice-expiry\).*matrix voice-expiry.*width==390.*length==1/);
+  assert.match(select.run,/voice-expiry-compact\).*matrix voice-expiry.*width==320.*length==1/);
+});
+
+test('dirty editors add two actual Compose variant rows without redefining historical journeys',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  const rows=androidMatrix('dirty-editors').include;
+  assert.deepEqual(rows.map(row=>row.width),[320,390]);
+  assert.ok(rows.every(row=>row.journey==='nativeAttendanceExcuseAndApprovalPersistAcrossRoles'&&row.variant==='dirty-editors'));
+  assert.ok(!androidMatrix('authenticated').include.some(row=>row.variant==='dirty-editors'));
+  const step=jobs.matrix.steps.find(job=>job.id==='select');
+  assert.match(step.run,/dirty-editors\).*matrix dirty-editors.*length==2/);
+  assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_EDITOR_VARIANT,/matrix\.variant.*dirty-editors/);
+  const source=readFileSync('qa/native/run-authenticated.mjs','utf8');
+  assert.match(source,/teacher-de-light-gradebook-dirty-kept/);
+  assert.match(source,/teacher-de-light-attendance-dirty-kept/);
+});
+
+test('Android pilot cannot report a runtime failure when its upstream APK build was the blocker',async()=>{
+  const {parse}=await import('yaml');
+  const checkpoint=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs['recording-checkpoint'];
+  assert.ok(checkpoint.needs.includes('public-native-cache'));
+  const step=checkpoint.steps[0];
+  assert.match(step.env.APK_BUILD,/needs\.public-native-cache\.result/);
+  assert.match(step.run,/APK build did not complete successfully; instrumentation was not qualified/);
+  assert.match(step.run,/test "\$AUTHENTICATED" = success/);
+});
+
+test('the native discard lane reaches the real action inside the existing scrollable composer',()=>{
+  const journey=readFileSync('apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/AuthenticatedJourneyTest.kt','utf8');
+  assert.match(journey,/val discard=textNode\("Anhang aus Entwurf entfernen"\)\s+discard.performScrollTo\(\).assertIsDisplayed\(\).assertIsEnabled\(\)/);
+  assert.match(journey,/native-qa-cancel-observed/);
+});
+
+test('G1 fallback uses exact old/current emulator systems without the private authenticated matrix',async()=>{
+  const {parse}=await import('yaml');
+  const rows=androidMatrix('back-fallback').include;
+  assert.deepEqual(rows.map(row=>row.api),[30,35]);
+  assert.ok(rows.every(row=>row.journey.endsWith('#uiT0409NormalBackFallbackPreservesRootAndGuardedTask')));
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  const selection=jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(selection.run,/back-fallback\).*matrix back-fallback.*length==2/);
+  assert.match(jobs['public-native-cache'].if,/mode != 'back-fallback'/);
+  assert.match(jobs['authenticated-emulator'].if,/mode != 'back-fallback'/);
+  assert.match(jobs['private-media'].if,/mode != 'back-fallback'/);
+  const emulator=jobs['ordinary-emulator'].steps.find(step=>step.uses?.includes('android-emulator-runner'));
+  assert.match(emulator.with['api-level'],/matrix.api \|\| 35/);
+  assert.match(emulator.with.script,/ro\.build\.version\.sdk/);
+});
+
+test('pending closure replays only the missing 390dp profile proof and expiry variant',async()=>{
+  const {parse}=await import('yaml');
+  const matrix=androidMatrix('closing-pending').include;
+  assert.deepEqual(matrix,[
+    {width:390,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'voice-expiry'},
+    {width:390,journey:'nativeRoleProfileGuardianGerman'},
+  ]);
+  assert.equal(androidMatrix('authenticated-full').include.filter(row=>row.width===390&&row.journey==='nativeRoleProfileGuardianGerman'&&row.variant===undefined).length,1);
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  assert.match(jobs.matrix.steps.find(step=>step.id==='select').run,/closing-pending\).*matrix closing-pending.*length==2/);
+});
+
+test('native expiry executes only the existing validated fixture-role helper',()=>{
+  const runner=readFileSync('qa/native/run-authenticated.mjs','utf8');
+  assert.match(runner,/postgres\(checked\.QA_FIXTURE_DATABASE_URL/);
+  assert.match(runner,/sql`select qa\.expire_session\(/);
+  assert.match(runner,/nativeExpiryIdentity\(checked\.QA_RUN_ID,sessionId\)/);
+  assert.match(runner,/await expireNativeSession\(\)/);
+});
+
+test('the distinct native individual-grade owner has one extra exact pilot, not another full Attendance replay',async()=>{
+  const {parse}=await import('yaml');
+  const ids=androidMatrix('individual-grade').include;
+  assert.deepEqual(ids,[320,390].map(width=>({width,journey:'nativeAttendanceExcuseAndApprovalPersistAcrossRoles',variant:'individual-grade'})));
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  assert.match(jobs.matrix.steps.find(step=>step.id==='select').run,/individual-grade\).*matrix individual-grade.*width==320.*length==1/);
+  const instrumentation=readFileSync('apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/AuthenticatedJourneyTest.kt','utf8');
+  assert.match(instrumentation,/val individualGrade=editorVariant=="individual-grade"/);
+  assert.match(instrumentation,/teacher-de-light-individual-grade-kept/);
+});
+
+test('Android expiry presentation reuses the established restore path without changing repository authorization',()=>{
+  const path='apps/android/app/src/main/java/de/madrasty/app/identity/';
+  const identity=readFileSync(path+'SignInScreen.kt','utf8');
+  const resume=identity.split('fun refreshSessionOnResume()')[1].split('fun switch(persona: Persona)')[0];
+  assert.match(resume,/repository\.refreshSchoolSession\(\)[\s\S]*error\.status != 400 \|\| error\.code != null[\s\S]*session\?\.actor != previous\.actor \|\| pending\) return@launch[\s\S]*repository\.restore\(allowOffline = false\)/);
+  assert.match(resume,/session\?\.actor == previous\.actor && !pending[\s\S]*session = confirmed/);
+  assert.match(resume,/catch \(error: CancellationException\) \{\s*throw error/);
+});
+
+test('system Gradebook Back uses exactly the two existing Compose widths without replacing toolbar or Attendance evidence',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  const rows=androidMatrix('system-grade-back').include;
+  assert.deepEqual(rows,[320,390].map(width=>({width,journey:'nativeAttendanceExcuseAndApprovalPersistAcrossRoles',variant:'system-grade-back'})));
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/system-grade-back\).*matrix system-grade-back.*length==2/);
+  assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_EDITOR_VARIANT,/matrix\.variant.*system-grade-back/);
+  assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/teacher-de-light-gradebook-system-back-caller/);
+});
+
+test('system Profile Back keeps both Full widths and pilots only the unverified compact IME exit',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  const rows=androidMatrix('system-profile-back').include;
+  assert.deepEqual(rows,[320,390].map(width=>({width,journey:'nativeRoleProfileGuardianGerman',variant:'system-profile-back'})));
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/system-profile-back\).*matrix system-profile-back.*width==320.*length==1/);
+  assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_EDITOR_VARIANT,/matrix\.variant.*system-profile-back/);
+  assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/guardian-de-light-profile-system-back-caller/);
+});
+
+test('Finance task shell isolates the first full caller probe and keeps both device widths in Full',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  const rows=androidMatrix('finance-task-shell').include;
+  assert.deepEqual(rows,[320,390].map(width=>({width,journey:'nativeFinancePaymentPersistsAndPayerReadsReceipt',variant:'finance-task-shell'})));
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/finance-task-shell\).*matrix finance-task-shell.*width==390.*length==1/);
+  assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_PAYMENT_VARIANT,/matrix\.variant.*finance-task-shell/);
+  assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/finance-de-light-shell-period-restored/);
+  const journey=readFileSync('apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/AuthenticatedJourneyTest.kt','utf8');
+  assert.match(journey,/periodInput\.performScrollTo\(\)\.assertIsDisplayed\(\)\.performClick\(\)[\s\S]{0,160}dismissVisibleImeUsingSystemBack/);
+});
+
+test('Native Finance closure schedules both row-quick widths without duplicating the active wide detail probe',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  const rows=androidMatrix('finance-quick-shell').include;
+  assert.deepEqual(rows,[320,390].map(width=>({width,journey:'nativeFinancePaymentPersistsAndPayerReadsReceipt',variant:'finance-quick-shell'})));
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/finance-caller-closure\).*matrix finance-task-shell.*width==320.*matrix finance-quick-shell.*length==3/);
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/finance-caller-retention\).*matrix finance-task-shell.*matrix finance-quick-shell.*length==4/);
+  assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_PAYMENT_VARIANT,/matrix\.variant.*finance-quick-shell/);
+  assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/finance-de-light-quick-period-restored/);
+});
+
+test('editor IME Back diagnostic retries only one Profile and the missing 320dp Gradebook key path',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  const step=jobs.matrix.steps.find(job=>job.id==='select');
+  assert.match(step.run,/editor-ime-back\).*matrix system-grade-back.*width==320.*matrix system-profile-back.*width==390.*length==2/);
+  const journey=readFileSync('apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/AuthenticatedJourneyTest.kt','utf8');
+  assert.match(journey,/waitUntil\(15_000\)\{focusedImeVisible\(\)\}[\s\S]{0,130}Espresso\.pressBack\(\)[\s\S]{0,120}waitUntil\(15_000\)\{!focusedImeVisible\(\)\}/);
+});
+
+test('Native late-scope probe uses one existing isolated promoted role and the normal exact caller',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  const rows=androidMatrix('held-teacher-read').include;
+  assert.deepEqual(rows,[{width:390,journey:'nativePromotedTeacherSwitchesAdminAndReturnsToTeaching',variant:'held-teacher-read'}]);
+  assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_SCOPE_VARIANT,/matrix\.variant.*held-teacher-read/);
+  const runner=readFileSync('qa/native/run-authenticated.mjs','utf8');
+  assert.match(runner,/beforeDelivery:scopeReadGate\?\.beforeDelivery/);
+  assert.match(runner,/scopeReadGate\?\.verifyCompleted\(\)/);
+});
+
+test('Compose Inbox ends one isolated gesture lane without replacing the original authenticated voice journeys',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  assert.deepEqual(androidMatrix('inbox-pull').include,[320,390].map(width=>({width,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'inbox-pull'})));
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/inbox-pull\).*matrix inbox-pull.*width==320.*length==1/);
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/inbox-pull-wide\).*matrix inbox-pull.*width==390.*length==1/);
+  assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_INBOX_VARIANT,/matrix\.variant == 'inbox-pull'/);
+  const runner=readFileSync('qa/native/run-authenticated.mjs','utf8');
+  assert.match(runner,/beforeDelivery:scopeReadGate\?\.beforeDelivery\?\?inboxProbe\?\.beforeDelivery/);
+  assert.match(runner,/inboxProbe\?\.verifyCompleted\(\)/);
+});
+
+test('Native G4 probe runs the actual system scales on the same compact profile with exact public screenshots',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  const rows=androidMatrix('sign-in-font').include;
+  assert.deepEqual(rows.map(x=>[x.width,x.api,x.fontScale,x.count]),[[320,35,'1.0',4],[320,35,'2.0',4]]);
+  const step=jobs['ordinary-emulator'].steps.find(s=>s.name==='Run the exact existing ordinary instrumentation method');
+  assert.match(step.with.script,/settings put system font_scale "\$FONT_SCALE"/);
+  assert.match(step.with.script,/settings get system font_scale/);
+  assert.match(jobs['authenticated-emulator'].if,/mode != 'sign-in-font'/);
+});
+
+test('the Home native pull probe exercises the separate real SchoolShell path without rerunning Inbox',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  const [row]=androidMatrix('home-pull').include;
+  assert.equal(row.width,390);
+  assert.match(row.journey,/^de.*NativePolishShellTest#uiT0810HomeMaterialPullIgnoresCancelAfterThreshold$/);
+  assert.match(jobs['authenticated-emulator'].if,/mode != 'home-pull'/);
+  assert.match(jobs.matrix.steps.find(s=>s.id==='select').run,/home-pull\).*matrix home-pull.*length==1/);
+});
+
+test('Native Profile pending targets one width per pilot and both supported widths in Full',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  const rows=androidMatrix('profile-pending').include;
+  assert.deepEqual(rows,[320,390].map(width=>({width,journey:'nativeRoleProfileGuardianGerman',variant:'profile-pending'})));
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/profile-pending\).*matrix profile-pending.*width==390.*length==1/);
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/profile-pending-compact\).*matrix profile-pending.*width==320.*length==1/);
+  assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_EDITOR_VARIANT,/matrix\.variant == 'profile-pending'/);
+  assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/guardian-de-light-profile-save-held/);
+});
+
+test('the native IME probe preserves the verified pull tests and selects only its requested width without replaying the other',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  const rows=androidMatrix('inbox-pull-ime').include;
+  assert.deepEqual(rows,[320,390].map(width=>({width,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'inbox-pull-ime'})));
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/inbox-pull-ime\).*matrix inbox-pull-ime.*width==390.*length==1/);
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/inbox-pull-ime-compact\).*matrix inbox-pull-ime.*width==320.*length==1/);
+  assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_INBOX_VARIANT,/matrix\.variant == 'inbox-pull-ime'/);
+});
+
+test('N14 native clean-root reselection uses the real authenticated compact root, not another Profile replay',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  const rows=androidMatrix('root-reselect').include;
+  assert.deepEqual(rows,[320,390].map(width=>({width,journey:'nativeRoleProfileGuardianGerman',variant:'root-reselect'})));
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/root-reselect\).*matrix root-reselect.*width==320.*length==1/);
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/root-reselect-wide\).*matrix root-reselect.*width==390.*length==1/);
+  assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_EDITOR_VARIANT,/matrix\.variant == 'root-reselect'/);
+  assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/guardian-de-light-clean-root-reselect-after/);
+});
+
+test('G1 actual edge gesture fallback is a distinct API35 ordinary probe and retains normal key coverage',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  const [row]=androidMatrix('back-gesture').include;
+  assert.equal(row.api,35);
+  assert.equal(row.gestural,true);
+  assert.equal(row.count,4);
+  const step=jobs['ordinary-emulator'].steps.find(s=>s.name==='Run the exact existing ordinary instrumentation method');
+  assert.match(step.with.script,/com\.android\.internal\.systemui\.navbar\.gestural.*navigation_mode/);
+  assert.match(jobs['authenticated-emulator'].if,/mode != 'back-gesture'/);
+  assert.deepEqual(androidMatrix('back-fallback').include.map(row=>row.api),[30,35]);
+});
+
+
+test('N14 clean native detail uses a separate exact Browse tab action and retains both Full widths',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  assert.deepEqual(androidMatrix('detail-reselect').include,[320,390].map(width=>({width,journey:'nativeRoleProfileGuardianGerman',variant:'detail-reselect'})));
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/detail-reselect\).*matrix detail-reselect.*width==390.*length==1/);
+  assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_EDITOR_VARIANT,/matrix\.variant == 'detail-reselect'/);
+  assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/guardian-de-light-detail-reselect-before/);
+  assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/\(rootReselect\|\|detailReselect\)\?2/);
+});
+
+test('G1 actual authenticated Profile detail uses the existing Android edge and overlay behavior',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  assert.deepEqual(androidMatrix('profile-edge').include,[{width:390,journey:'nativeRoleProfileGuardianGerman',variant:'profile-edge'}]);
+  assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_EDITOR_VARIANT,/matrix\.variant == 'profile-edge'/);
+  const target=jobs['authenticated-emulator'].steps.find(step=>step.uses==='reactivecircus/android-emulator-runner@v2');
+  // reactivecircus invokes each nonempty script line independently.
+  const overlay=target.with.script.split("\n").find(line=>line.includes('navbar.gestural'));
+  assert.match(overlay,/if .*profile-edge.*navbar\.gestural.*navigation_mode.*; fi$/);
+  const scope=jobs.matrix.steps.find(step=>step.id==='select').run;
+  assert.match(scope,/edge-and-detail-compact\).*width==320.*length==2/);
+});
+
+test('the native Calendar publication guard uses its own held draft variant without replaying the completed dirty flow',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  const rows=androidMatrix('publication-pending').include;
+  assert.deepEqual(rows,[320,390].map(width=>({width,journey:'nativeCalendarDraftExitAndPublicationPersistAcrossRoles',variant:'publication-pending'})));
+  assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_EDITOR_VARIANT,/matrix\.variant == 'publication-pending'/);
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/publication-pending\).*width==390.*length==1/);
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/publication-pending-compact\).*width==320.*length==1/);
+  assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/publicationStatuses,\[201\]/);
+});
+
+test('authenticated Native Home hold is distinct from ordinary callback and exact Inbox requests',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  assert.deepEqual(androidMatrix('home-pull-authenticated').include,[320,390].map(width=>({width,journey:'nativeRoleProfileGuardianGerman',variant:'home-pull-authenticated'})));
+  assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_EDITOR_VARIANT,/matrix\.variant == 'home-pull-authenticated'/);
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/home-pull-authenticated\).*matrix home-pull-authenticated.*width==390.*length==1/);
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/home-pull-auth-compact\).*matrix home-pull-authenticated.*width==320.*length==1/);
+  assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/homeProbe\?\.verifyCompleted/);
+});
+
+test('hosted emulator runner scripts parse line by line before a device is launched',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  for(const name of ['ordinary-emulator','authenticated-emulator']){
+    const step=jobs[name].steps.find(item=>item.uses==='reactivecircus/android-emulator-runner@v2');
+    assert.ok(step);
+    for(const line of step.with.script.split("\n").filter(value=>value.trim())){
+      const result=spawnSync('sh',['-n'],{input:line,encoding:'utf8'});
+      assert.equal(result.status,0,result.stderr);
+    }
+  }
+});
+
+test('Native dual-role dirty Profile only reuses the established synthetic Teacher promotion fixture',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  assert.deepEqual(androidMatrix('dirty-role-profile').include,[320,390].map(width=>({width,journey:'nativePromotedTeacherSwitchesAdminAndReturnsToTeaching',variant:'dirty-role-profile'})));
+  assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_SCOPE_VARIANT,/matrix\.variant == 'dirty-role-profile'/);
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/dirty-role-profile\).*width==390.*length==1/);
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/dirty-role-profile-compact\).*width==320.*length==1/);
+  assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/teacher-de-light-dirty-profile-role-kept/);
+});
+
+test('Native Profile dirty pull asserts its own no-refresh path at both Full widths',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  assert.deepEqual(androidMatrix('profile-pull-dirty').include,[320,390].map(width=>({width,journey:'nativeRoleProfileGuardianGerman',variant:'profile-pull-dirty'})));
+  assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_EDITOR_VARIANT,/matrix\.variant == 'profile-pull-dirty'/);
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/profile-pull-dirty\).*width==390.*length==1/);
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/profile-pull-dirty-compact\).*width==320.*length==1/);
+  assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/expectedReads:dirtyTaskPull\?0:1/);
+});
+
+test('the actual Native ContactInfo modal gets its own active recording and held upload security scope',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  assert.deepEqual(androidMatrix('voice-contact-overlay').include,[320,390].map(width=>({width,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'voice-contact-overlay'})));
+  assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_VOICE_VARIANT,/matrix\.variant == 'voice-contact-overlay'/);
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/matrix voice-contact-overlay[^\n]*\[320,390\]/);
+  assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/guardian-de-dark-voice-contact-/);
+});
+
+test('actual Native scoped presentation draft is independent of visual-only Profile settings',async()=>{
+  const {parse}=await import('yaml');
+  assert.deepEqual(androidMatrix('scoped-draft-language').include,[320,390].map(width=>({
+    width,journey:'nativeRoleProfileGuardianGerman',variant:'scoped-draft-language',
+  })));
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_EDITOR_VARIANT,/matrix\.variant == 'scoped-draft-language'/);
+  assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/guardian-presentation-draft-/);
+});
+
+test('new authenticated replay-only modes cannot accidentally start ordinary or private-media workload',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  for(const mode of ['voice-contact-compact','scoped-draft-language','preferences-draft-pull','native-bank-dirty']){
+    for(const job of ['ordinary-apks','private-media','complete'])assert.ok(jobs[job].if.includes("outputs.mode != '"+mode+"'"));
+    assert.ok(jobs['recording-checkpoint'].if.includes("outputs.mode == '"+mode+"'"));
+  }
+});
+
+test('real Native Bank dirty-exit producer runs only when explicitly selected or in Full',async()=>{
+  const {nativeJourneys,optionalNativeJourneys,selectedJourneys}=await import('../native/native-shards.mjs');
+  const journey=optionalNativeJourneys.bankDirty;
+  assert.ok(!nativeJourneys.includes(journey));
+  assert.deepEqual(selectedJourneys(journey),[journey]);
+  assert.deepEqual(androidMatrix('native-bank-dirty').include,[320,390].map(width=>({width,journey})));
+});
+
+test('actual Directory search adds its own two Full widths without replacing its historic or Inbox methods',async()=>{
+  const {nativeJourneys,optionalNativeJourneys,selectedJourneys}=await import('../native/native-shards.mjs');
+  const method=optionalNativeJourneys.directorySearch;
+  assert.ok(!nativeJourneys.includes(method));
+  assert.deepEqual(selectedJourneys(method),[method]);
+  const want=[320,390].map(width=>({width,journey:method}));
+  assert.deepEqual(androidMatrix('native-directory-search').include,want);
+  assert.deepEqual(androidMatrix('authenticated-full').include.filter(row=>row.journey===method),want);
+});
+
+test('actual Staff submitted search uses separate Native methods from Directory and old editor jobs',async()=>{
+  const {nativeJourneys,optionalNativeJourneys}=await import('../native/native-shards.mjs');
+  const method=optionalNativeJourneys.staffSearch;
+  assert.ok(!nativeJourneys.includes(method)&&method!==optionalNativeJourneys.directorySearch);
+  const rows=[320,390].map(width=>({width,journey:method}));
+  assert.deepEqual(androidMatrix('native-staff-search').include,rows);
+  assert.deepEqual(androidMatrix('authenticated-full').include.filter(row=>row.journey===method),rows);
+});

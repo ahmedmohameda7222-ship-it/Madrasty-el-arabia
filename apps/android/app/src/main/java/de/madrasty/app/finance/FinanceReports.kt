@@ -1,9 +1,16 @@
 package de.madrasty.app.finance
 
+import de.madrasty.app.ui.SkeletonRegion
+import de.madrasty.app.ui.SkeletonShape
+import androidx.compose.runtime.key
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -17,9 +24,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import de.madrasty.app.R
 import de.madrasty.app.academics.academicPages
 import de.madrasty.app.academics.academicRead
@@ -78,13 +88,13 @@ internal fun FinanceReports(
                 if(count>0) TextButton(onClick=openBilling){Text(stringResource(R.string.finance_payer_issues,count))}
             }
         }
-        AsyncSurface(read) { data ->
+        AsyncSurface(read,SkeletonShape.Finance) { data ->
             if (data.getString("scope") == "payer") {
                 FinancePayerSummary(data.financeRows("totals"))
                 Text(stringResource(R.string.finance_recent_open),style=MaterialTheme.typography.titleMedium)
                 val previewPath="/finance/invoices?limit=3&state=open"+(filters.student?.let{"&studentId="+Uri.encode(it)}?:"")+(filters.period.takeIf(::validBillingMonth)?.let{"&period="+Uri.encode(it)}?:"")
                 val preview=academicRead(previewPath,version+model.attendanceNetworkRevision){model.records(it)}
-                AsyncSurface(preview){items->
+                AsyncSurface(preview,SkeletonShape.Records){items->
                     if(items.isEmpty())Text(stringResource(R.string.finance_preview_empty))
                     else PolishGroup{items.forEachIndexed{index,item->
                         if(index>0)HorizontalDivider()
@@ -175,9 +185,18 @@ private fun ReportResults(
     HorizontalDivider()
     Text(stringResource(R.string.finance_report_statement), style = MaterialTheme.typography.titleLarge)
     if (data.getBoolean("canExport")) ExportStatement(model, asOf, query)
-    academicPages(model, "/finance/reports/statement?limit=25&$query", version) { rows ->
-        for (row in rows) {
-            ReportLine(row, openInvoice, openReceipt, if (filters.student == null) ({ id -> focus(filters.copy(student = id)) }) else null)
+    SkeletonRegion(SkeletonShape.Records) {
+        academicPages(model, "/finance/reports/statement?limit=25&$query", version) { rows ->
+            if(rows.isNotEmpty())PolishGroup {
+                rows.forEachIndexed { index, row ->
+                    if(index>0)HorizontalDivider(Modifier.padding(horizontal=16.dp))
+                    key(row.getString("kind"),row.getString("id")) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                            ReportLine(row, openInvoice, openReceipt, if (filters.student == null) ({ id -> focus(filters.copy(student = id)) }) else null)
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -188,9 +207,18 @@ private fun ReportTotals(row: JSONObject, overdue: () -> Unit, matching: () -> U
     val currency = row.getString("currency")
     Text(isolate(currency), style = MaterialTheme.typography.titleMedium)
     var showDetails by remember { mutableStateOf(false) }
-    val keyFields = setOf("collectibleMinor", "appliedMinor", "outstandingMinor", "overdueMinor")
-    for ((field, label) in totalLabels.filterKeys { it in keyFields }) {
-        if (!row.isNull(field)) FinanceBalanceCard(stringResource(label), financeMoney(row.getLong(field), currency))
+    val primaryField = "outstandingMinor"
+    val keyFields = setOf("collectibleMinor", "appliedMinor", primaryField, "overdueMinor")
+    val primaryLabel=totalLabels.getValue(primaryField)
+    if(!row.isNull(primaryField))FinanceBalanceCard(stringResource(primaryLabel),financeMoney(row.getLong(primaryField),currency))
+    for ((field, label) in totalLabels.filterKeys { it in keyFields && it != primaryField }) {
+        if (!row.isNull(field)) PolishGroup {
+            Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(label),style=MaterialTheme.typography.bodySmall)
+                Text(financeMoney(row.getLong(field),currency),
+                    style=MaterialTheme.typography.headlineSmall.copy(fontSize=24.sp,lineHeight=32.sp,fontFeatureSettings="tnum"))
+            }
+        }
     }
     TextButton(onClick = { showDetails = !showDetails }) { Text(stringResource(R.string.finance_more_details)) }
     if (showDetails) {
@@ -208,7 +236,6 @@ private fun ReportTotals(row: JSONObject, overdue: () -> Unit, matching: () -> U
 
 @Composable
 private fun ReportLine(row: JSONObject, invoice: (String) -> Unit, receipt: (String) -> Unit, focus: ((String) -> Unit)?) {
-    HorizontalDivider()
     val currency = row.getString("currency")
     val kind = when (row.getString("kind")) {
         "invoice" -> R.string.finance_report_invoice

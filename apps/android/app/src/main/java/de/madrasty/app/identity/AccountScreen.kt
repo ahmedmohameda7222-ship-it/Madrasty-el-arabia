@@ -12,9 +12,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import de.madrasty.app.ui.PolishConfirmation
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -22,17 +21,21 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -86,6 +89,9 @@ fun AccountScreen(model: IdentityViewModel, openProfile: () -> Unit, openSecurit
     var refreshing by remember { mutableStateOf(false) }
     var refreshError by remember { mutableStateOf(false) }
     var state by remember { mutableStateOf<AsyncState<AccountPreference>>(AsyncState.InitialLoading()) }
+    val pullState=rememberPullToRefreshState()
+    var editorBlocksPull by remember { mutableStateOf(false) }
+    val gestureEligible=state is AsyncState.Ready&&!editorBlocksPull
     fun refresh() {
         if (refreshing) return
         refreshing = true
@@ -108,10 +114,14 @@ fun AccountScreen(model: IdentityViewModel, openProfile: () -> Unit, openSecurit
         navigationIcon={IconButton(onClick=close){Icon(painterResource(R.drawable.ic_comms_back),stringResource(R.string.back))}},
         actions={if(roleAction!=null)IconButton(onClick=roleAction){Icon(painterResource(R.drawable.ic_role_switch),stringResource(R.string.nav_role_switch))}},
     )}){ insets ->
-        PullToRefreshBox(isRefreshing=refreshing,onRefresh=::refresh,modifier=Modifier.fillMaxSize().padding(insets)){
+        Box(Modifier.fillMaxSize().padding(insets).pullToRefresh(
+            state=pullState,isRefreshing=refreshing,enabled=gestureEligible,
+            onRefresh={if(gestureEligible)refresh()},
+        )){
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                 AsyncSurface(state){preferences->
-                    PreferencesEditor(model,preferences,save={state=AsyncState.Ready(it)},reload=::refresh)
+                    PreferencesEditor(model,preferences,save={state=AsyncState.Ready(it)},reload=::refresh,
+                        onPullBlocked={editorBlocksPull=it})
                 }
                 if(refreshError){
                     Text(stringResource(R.string.generic_error),color=MaterialTheme.colorScheme.error)
@@ -128,6 +138,9 @@ fun AccountScreen(model: IdentityViewModel, openProfile: () -> Unit, openSecurit
                     SignOutRows(model)
                 }
             }
+            if(gestureEligible||refreshing)PullToRefreshDefaults.Indicator(
+                state=pullState,isRefreshing=refreshing,modifier=Modifier.align(Alignment.TopCenter),
+            )
         }
     }
 }
@@ -147,12 +160,13 @@ internal fun SignOutRows(model:IdentityViewModel) {
         val prompt=stringResource(R.string.sign_out_confirm)
         val confirmLabel=stringResource(R.string.confirm)
         val cancelLabel=stringResource(R.string.cancel)
-        AlertDialog(
-            onDismissRequest={revoke=null},
-            text={Text(prompt)},
-            confirmButton={TextButton(modifier=Modifier.testTag("settings-sign-out-confirm"),onClick={revoke=null;model.signOut(all)}){Text(confirmLabel)}},
-            dismissButton={TextButton(modifier=Modifier.testTag("settings-sign-out-cancel"),onClick={revoke=null}){Text(cancelLabel)}},
-        )
+        PolishConfirmation(prompt,confirmLabel,cancelLabel,
+            onDismiss={revoke=null},
+            onConfirm={revoke=null;model.signOut(all)},
+            enabled=!model.pending,
+            confirmModifier=Modifier.testTag("settings-sign-out-confirm"),
+            cancelModifier=Modifier.testTag("settings-sign-out-cancel"))
+
     }
 }
 
@@ -167,13 +181,18 @@ internal fun AppDeviceNotificationPreferences(model:IdentityViewModel,locale:Str
 }
 
 @Composable
-private fun PreferencesEditor(model: IdentityViewModel, initial: AccountPreference, save: (AccountPreference) -> Unit, reload: () -> Unit) {
+private fun PreferencesEditor(model: IdentityViewModel, initial: AccountPreference, save: (AccountPreference) -> Unit, reload: () -> Unit,
+    onPullBlocked:(Boolean)->Unit) {
     val attempts = remember { mutableMapOf<String, Pair<String, String>>() }
     var value by remember { mutableStateOf(initial) }
     val interfaceLanguage=LocalConfiguration.current.locales[0].language
     val changeInterfaceLanguage=LocalChangeInterfaceLanguage.current
     var confirmed by remember { mutableStateOf(initial) }
     var conflict by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    // The local presentation language isn't an unsubmitted school preference.
+    // Keep this editor mounted while enabling/disabling nested pull ownership.
+    SideEffect { onPullBlocked(saving||value.theme!=confirmed.theme||value.correspondenceLocale!=confirmed.correspondenceLocale) }
     LaunchedEffect(initial,interfaceLanguage){
         value=value.copy(
             uiLocale=interfaceLanguage,revision=initial.revision,
@@ -195,6 +214,7 @@ private fun PreferencesEditor(model: IdentityViewModel, initial: AccountPreferen
     }
     Submit(!conflict && value != initial,R.string.account_save) {
         val account = model.session?.actor?.accountId
+        saving=true
         try {
             val updated = AccountPreference.read(model.schoolCommand(attempts,"/account/preferences","PATCH",value.copy(uiLocale=interfaceLanguage).body()))
             if (account != null && account == model.session?.actor?.accountId) {
@@ -207,7 +227,7 @@ private fun PreferencesEditor(model: IdentityViewModel, initial: AccountPreferen
         } catch (error: HttpFailure) {
             if (error.code == "stale_revision") conflict = true
             else throw error
-        }
+        } finally { saving=false }
     }
     if (conflict) {
         Text(stringResource(R.string.conflict))
@@ -221,7 +241,7 @@ private fun PreferenceMenu(label:String,selected:String,choices:Map<String,Strin
     Box {
         PolishRow(title=label,trailing={Text(choices[selected].orEmpty())},onClick={open=true})
         DropdownMenu(expanded=open,onDismissRequest={open=false}){
-            choices.forEach{(key,value)->DropdownMenuItem(text={Text(value)},onClick={open=false;choose(key)})}
+            choices.forEach{(key,value)->PolishRow(title=value,selected=key==selected,onClick={open=false;choose(key)})}
         }
     }
 }

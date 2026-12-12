@@ -1,5 +1,7 @@
 "use client";
 
+import { ActiveTask } from "../../ui/ScreenMode";
+import { NativeButton, NativeChoiceRow } from "../../ui/NativeControls";
 import css from "./FinanceWorkspace.module.css";
 import {FinanceDateField} from "./FinanceDateField";
 import Link from "next/link";
@@ -24,8 +26,9 @@ function BillingForm({locale,data,refresh}:{locale:Locale;data:Settings;refresh:
   const allowedMonth=month===data.startMonth||month>=data.schoolMonth;
   async function save(e:FormEvent){e.preventDefault();if(!input.success||busy||!allowedMonth)return;setBusy(true);setError("");try{await command("/finance/automatic-billing","PUT",input.data,automaticBillingSettings);refresh();}catch(e){setError(timetableError(locale,e));}finally{setBusy(false);}}
   return <form className="auth-form" onSubmit={save}>
+    {(busy||enabled!==data.enabled||month!==data.startMonth||Number(day)!==data.issueDay||time!==data.issueTime)&&<ActiveTask/>}
     <p className={css.secondary}>{ar?"فاتورة شهرية للطلاب النشطين فقط.":"Monatsrechnung nur für aktive Schüler."}</p>
-    <label className={css.switchRow}><span>{ar?"إصدار تلقائي":"Automatisch ausstellen"}</span><input type="checkbox" role="switch" checked={enabled} onChange={e=>setEnabled(e.target.checked)}/></label>
+    <NativeChoiceRow kind="switch" checked={enabled} disabled={busy} onChange={e=>setEnabled(e.target.checked)}>{ar?"إصدار تلقائي":"Automatisch ausstellen"}</NativeChoiceRow>
     <FinanceDateField locale={locale} label={ar?"شهر البداية":"Startmonat"} type="month" min={data.startMonth<data.schoolMonth?data.startMonth:data.schoolMonth} value={month} onChange={e=>setMonth(e.target.value)} required/>
     <label>{ar?"يوم إصدار الفاتورة":"Ausstellungstag"}<input type="number" min={1} max={31} step={1} required value={day} onChange={e=>setDay(e.target.value)}/></label>
     <label>{ar?"وقت الإصدار":"Uhrzeit"}<input type="time" required value={time} onChange={e=>setTime(e.target.value)}/></label>
@@ -41,6 +44,7 @@ function BillingForm({locale,data,refresh}:{locale:Locale;data:Settings;refresh:
       <ul className={css.recordList}>{data.payerIssues.map(item=><li key={item.studentId}><Link className={css.recordRow} href={`/${locale}/school/more/fee-settings?student=${item.studentId}`}><span><strong><bdi>{item.studentName}</bdi></strong><small>{item.studentNumber} · {item.reason==="payer_missing"?(ar?"مسؤول سداد غير جاهز":"Zahler fehlt oder ist nicht verfügbar"):(ar?"الحساب غير جاهز للإشعارات":"Konto nicht für Benachrichtigungen bereit")}</small></span><span className={css.chevron} aria-hidden="true"/></Link></li>)}</ul>
     </details>}
     {error&&<p role="alert">{error}</p>}
-    <button className="primary-button" disabled={busy||!input.success||!allowedMonth||(enabled===data.enabled&&month===data.startMonth&&Number(day)===data.issueDay&&time===data.issueTime)}>{ar?"حفظ":"Speichern"}</button>
+    <NativeButton type="submit" variant="primary" busy={busy} busyLabel={ar?"جارٍ الحفظ":"Wird gespeichert"}
+      disabled={!input.success||!allowedMonth||(enabled===data.enabled&&month===data.startMonth&&Number(day)===data.issueDay&&time===data.issueTime)}>{ar?"حفظ":"Speichern"}</NativeButton>
   </form>;
 }

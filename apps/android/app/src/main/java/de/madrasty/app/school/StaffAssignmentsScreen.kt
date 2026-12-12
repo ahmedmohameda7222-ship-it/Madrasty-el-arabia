@@ -1,9 +1,12 @@
 package de.madrasty.app.school
 
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.ui.SchoolSearchField
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -91,7 +94,7 @@ fun StaffAssignmentsScreen(model: IdentityViewModel, initial: SchoolWorkTarget.C
         Text(stringResource(R.string.staff_assignments), style = MaterialTheme.typography.headlineMedium)
         Choice(!assigning, R.string.staff_profiles) { assigning = false }
         Choice(assigning, R.string.class_assignments) { assigning = true }
-        Field(R.string.staff_find, search) { search = it.take(120) }
+        SchoolSearchField(R.string.staff_find, search, { search = it.take(120) }) { query = search.trim() }
         TextButton(onClick = { query = search.trim() }) { Text(stringResource(R.string.staff_search)) }
         AsyncSurface(people) { rows ->
             if (assigning) ClassAssignments(model, commands, rows.filterNot { it.isNull("accountId") || it.getBoolean("disabled") }, initial)
@@ -120,7 +123,7 @@ fun StaffAssignmentsScreen(model: IdentityViewModel, initial: SchoolWorkTarget.C
                     "choose" -> {
                         TextButton(onClick = { newStaff = "existing" }) { Text(stringResource(R.string.staff_existing_account)) }
                         TextButton(onClick = { newStaff = "admin" }) { Text(stringResource(R.string.staff_new_account)) }
-                        TextButton(onClick = clearForm) { Text(stringResource(R.string.cancel)) }
+                        TextButton(onClick = clearForm, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.cancel)) }
                     }
                     "existing" -> ExistingAdminAccount(model, clearForm, saved)
                     "teacher", "admin" -> newStaff?.let { role -> key(role) {
@@ -244,6 +247,7 @@ private suspend fun staffPage(model: IdentityViewModel, query: String, cursor: S
 @Composable
 private fun DirectStaffAccountForm(model: IdentityViewModel, role: String,
     canAssignClass: Boolean, cancel: (() -> Unit)? = null, saved: () -> Unit) {
+    ActiveTask()
     val language = if (LocalConfiguration.current.locales[0].language == "de") "de" else "ar"
     var saving by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
@@ -324,11 +328,12 @@ private fun DirectStaffAccountForm(model: IdentityViewModel, role: String,
             saved()
         } finally { saving = false }
     }
-    cancel?.let { TextButton(onClick = it, enabled = !saving) { Text(stringResource(R.string.cancel)) } }
+    cancel?.let { TextButton(onClick = it, enabled = !saving, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.cancel)) } }
 }
 
 @Composable
 private fun StaffProfileForm(model: IdentityViewModel, commands: SchoolCommandAttempts, item: JSONObject, canManageRole: Boolean, saved: (JSONObject) -> Unit) {
+    ActiveTask()
     var name by remember { mutableStateOf(item.present("displayName")) }
     var role by remember { mutableStateOf(item.getString("role")) }
     var ar by remember { mutableStateOf(item.present("titleAr")) }
@@ -476,6 +481,7 @@ private fun DatedAssignmentForm(
     people: List<JSONObject>, subjects: List<JSONObject>, de: Boolean, actions: Set<String>, mode: String,
     save: suspend (JSONObject) -> Unit,
 ) {
+    ActiveTask()
     var staff by remember { mutableStateOf("") }
     var kind by remember { mutableStateOf("primary") }
     var subject by remember { mutableStateOf("") }
