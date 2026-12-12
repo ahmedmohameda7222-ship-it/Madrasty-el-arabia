@@ -66,6 +66,13 @@ test("UI-T06-04 actual Family Groups debounce includes app-owned Clear and prese
         await expect(input).toHaveValue(names[0]!);
         await expect(row(names[0]!)).toBeVisible();
         await expect(row(names[1]!)).toHaveCount(0);
+        // Initial mounts can replay the same authorized read in dev. Require
+        // every initial attempt to be that exact read, then measure the two
+        // user-owned debounced transitions separately.
+        expect(requests.length).toBeGreaterThanOrEqual(1);
+        expect(requests.length).toBeLessThanOrEqual(2);
+        expect(requests).toEqual(requests.map(()=>({method:"GET",query:names[0]})));
+        const afterInitial=requests.length;
         const missingName="QA bewusst kein Treffer "+randomUUID().slice(0,8);
         const missing=wait(missingName);
         await input.fill(missingName);
@@ -92,7 +99,7 @@ test("UI-T06-04 actual Family Groups debounce includes app-owned Clear and prese
         await workspace.screenshot({
           path:`qa-artifacts/ui-after/family-group-clear-${adapter}-${entry.locale}.png`,animations:"disabled",timeout:8000,
         });
-        expect(requests).toEqual([names[0],missingName,""].map(query=>({method:"GET",query})));
+        expect(requests.slice(afterInitial)).toEqual([missingName,""].map(query=>({method:"GET",query})));
       }finally{page.off("request",observe);}
     }
   }finally{await school.close();}
