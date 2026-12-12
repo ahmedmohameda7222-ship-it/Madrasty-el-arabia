@@ -11,7 +11,7 @@ import {productionBindings,productionOrigin as webOrigin} from "../performance/p
 import {localCertificates,loopbackProxy} from "../performance/production-transport.mjs";
 import {selectedJourneys,verifyNativeXml,verifyNativeInstrumentation,screenshotMinimums} from "./native-shards.mjs";
 import {checkWebResult} from "../ci/web-result.mjs";
-import {createPendingExitGate,pendingExitKind} from "./pending-exit-gate.mjs";
+import {createPendingExitGate,pendingExitKind,nativeExpirySql} from "./pending-exit-gate.mjs";
 
 const authOrigin="https://127.0.0.1:55425";
 assert.equal(process.env.GITHUB_ACTIONS,"true");
@@ -40,16 +40,21 @@ const guardedOperation=direct?pendingExitKind(process.env.QA_NATIVE_JOURNEY):und
 const paymentVariant=process.env.QA_NATIVE_PAYMENT_VARIANT??"";
 assert.ok(paymentVariant===""||(direct&&guardedOperation==="payment"&&paymentVariant==="advanced-payment"),"Unexpected isolated native payment variant");
 const voiceVariant=process.env.QA_NATIVE_VOICE_VARIANT??"";
-assert.ok(voiceVariant===""||(direct&&guardedOperation==="voice"&&["wide-voice","voice-discard"].includes(voiceVariant)),"Unexpected isolated native voice variant");
+assert.ok(voiceVariant===""||(direct&&guardedOperation==="voice"&&["wide-voice","voice-discard","voice-expiry"].includes(voiceVariant)),"Unexpected isolated native voice variant");
 const voiceDiscard=voiceVariant==="voice-discard";
+const voiceExpiry=voiceVariant==="voice-expiry";
 const editorVariant=process.env.QA_NATIVE_EDITOR_VARIANT??"";
 assert.ok(editorVariant===""||(direct&&process.env.QA_NATIVE_JOURNEY==="nativeAttendanceExcuseAndApprovalPersistAcrossRoles"&&editorVariant==="dirty-editors"),"Unexpected isolated native editor variant");
 const qaShell=(script)=>new Promise((resolve,reject)=>{
   execFile("adb",["shell","-T","run-as de.madrasty.app.nativeqa sh -c '"+script+"'"],{timeout:3000},(error)=>error?reject(error):resolve());
 });
-let confirmNativeDiscard;
+let confirmNativeDiscard,expireNativeSession;
 const pendingGate=guardedOperation?createPendingExitGate(guardedOperation,async()=>{
   await qaShell("umask 077; touch files/native-qa-hold-ready");
+  if(voiceExpiry){
+    expireNativeSession();
+    await qaShell("touch files/native-qa-session-expired");
+  }
   const deadline=Date.now()+25_000;
   do{
     const ready=await qaShell("test -f files/native-qa-hold-release").then(()=>true,()=>false);
@@ -58,7 +63,7 @@ const pendingGate=guardedOperation?createPendingExitGate(guardedOperation,async(
     return;
   }while(Date.now()<deadline);
   throw Error("Isolated Android pending-exit acknowledgement timed out");
-},{discard:voiceDiscard}):undefined;
+},{discard:voiceDiscard||voiceExpiry}):undefined;
 const browserDiscard=Boolean(process.env.QA_NATIVE_VOICE_BROWSER&&
   (process.env.QA_NATIVE_V3_UPLOAD_DISCARD==="1"||process.env.QA_NATIVE_V3_UPLOAD_EXPIRY==="1"));
 const browserHoldDir=join(root,"browser-voice-discard");
@@ -141,6 +146,12 @@ try{
   };
   const local=parseEnv(readFileSync("qa/.env.local","utf8"));
   const checked=productionBindings(local);
+  if(voiceExpiry)expireNativeSession=()=>{
+    const sessionId=command("adb",["shell","-T","run-as","de.madrasty.app.nativeqa","cat","files/native-qa-expiry-session"]);
+    const expired=command("docker",["exec",container,"psql","-X","-U","postgres","-d","postgres","-tA","-c",
+      nativeExpirySql(checked.QA_RUN_ID,sessionId)]);
+    assert.equal(expired,"t","Only a proven synthetic test session can expire");
+  };
   let status;
   try{status=JSON.parse(command("supabase",["status","--workdir",workdir,"-o","json"]));}
   catch{throw Error("Could not read the isolated CLI status");}
@@ -247,7 +258,7 @@ try{
     command("adb",["reverse","tcp:"+port,"tcp:"+port]);forwarded.push(port);
   }
   const width=Number(process.env.QA_NATIVE_WIDTH_DP??390);
-  assert.ok(voiceVariant==="wide-voice"?width===840:voiceDiscard?width===390:[320,390].includes(width),"Expected supported native QA viewport");
+  assert.ok(voiceVariant==="wide-voice"?width===840:(voiceDiscard||voiceExpiry)?width===390:[320,390].includes(width),"Expected supported native QA viewport");
   assert.match(command("adb",["shell","wm","size"]),new RegExp("Override size: "+width*2+"x1688(?:\\s|$)"),"Native QA viewport width not applied");
   assert.match(command("adb",["shell","wm","density"]),/Override density: 320(?:\s|$)/,"Native QA density not applied");
   console.log("Verified native HTTPS configuration and "+width+"dp viewport; running real Android Auth and Compose tests");
@@ -292,7 +303,7 @@ try{
     const digest=createHash("sha256").update(fixtureBytes).digest("hex");
     const deviceHash=command("adb",["shell","run-as","de.madrasty.app.nativeqa","sha256sum","files/native-qa-fixture.json"]).split(/\s+/)[0];
     assert.ok(deviceHash===digest,"Native fixture integrity check failed");
-    if(pendingGate)await qaShell("rm -f files/native-qa-hold-ready files/native-qa-hold-release files/native-qa-cancel-observed");
+    if(pendingGate)await qaShell("rm -f files/native-qa-hold-ready files/native-qa-hold-release files/native-qa-cancel-observed files/native-qa-expiry-session files/native-qa-session-expired");
     console.log("Verified private native fixture; starting exact Android method "+selected[0]);
     const raw=await instrument(selector);
     // Report only source locations from failed instrumentation, not exception
@@ -304,6 +315,9 @@ try{
       if(voiceDiscard){
         assert.equal(readNativeDiscard(),"cancelled|true","Expected actual authorized upload cancellation with no bound message");
         console.log("Verified exactly one intercepted native voice PUT was deliberately not forwarded, and the authorized provider cancelled it without attachment.");
+      }else if(voiceExpiry){
+        assert.match(readNativeDiscard(),/^(staged|cancelled)\|true$/,"Expired holder must not attach media");
+        console.log("Verified expired native session hid the private thread while one signed PUT was deliberately not forwarded.");
       }else if(pendingGate)console.log("Verified exactly one real guarded Android operation released by confirmed UI assertions.");
       if(paymentVariant)console.log("Verified the isolated synthetic advanced payment confirmation variant.");
     }
@@ -333,7 +347,7 @@ try{
   if(broadcastPumpError)instrumentationFailure=new AggregateError([instrumentationFailure,broadcastPumpError].filter(Boolean),"Native broadcast worker or instrumentation failed");
   // Preserve partial PNG evidence on failure; never count a failed run as passed.
   try {
-    const minimum=editorVariant?3:voiceDiscard?2:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
+    const minimum=editorVariant?3:voiceDiscard?2:voiceExpiry?1:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
     if(minimum>0){
       mkdirSync("qa-artifacts/native-account",{recursive:true});
       command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
@@ -343,7 +357,7 @@ try{
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact dirty-editor capture");
       }
       if(pendingGate){
-        const names=guardedOperation==="voice"?(voiceDiscard
+        const names=guardedOperation==="voice"?(voiceExpiry?["guardian-de-dark-voice-expired-signed-out"]:voiceDiscard
           ?["guardian-de-dark-voice-held-upload-discard","guardian-de-dark-voice-upload-discarded"]
           :[voiceVariant?"guardian-de-dark-voice-wide-upload-exit-held":"guardian-de-dark-voice-upload-exit-held"]):
           [paymentVariant?"finance-de-light-advanced-payment-exit-held":"finance-de-light-payment-exit-held"];
@@ -370,7 +384,7 @@ try{
   // Keep the private resource directory alive until asynchronous assembly exits.
   if(assemble)await Promise.allSettled([assemble]);
   if(privateFixtureInstalled){
-    try{command("adb",["shell","run-as de.madrasty.app.nativeqa sh -c 'rm -f files/native-qa-fixture.json files/native-qa-hold-ready files/native-qa-hold-release files/native-qa-cancel-observed'"]);}
+    try{command("adb",["shell","run-as de.madrasty.app.nativeqa sh -c 'rm -f files/native-qa-fixture.json files/native-qa-hold-ready files/native-qa-hold-release files/native-qa-cancel-observed files/native-qa-expiry-session files/native-qa-session-expired'"]);}
     catch{console.error("Private QA fixture cleanup failed; disposable emulator will be destroyed");}
   }
   for(const port of forwarded){try{command("adb",["reverse","--remove","tcp:"+port]);}catch{/* Disconnected emulator. */}}

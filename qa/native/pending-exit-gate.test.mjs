@@ -47,3 +47,12 @@ test('the explicit Android voice-discard gate records a synthetic ID but never f
   gate.verifyCompleted();
   assert.throws(()=>createPendingExitGate('payment',async()=>{},{discard:true}),/voice only/);
 });
+
+test('native expiry SQL refuses non-fixture namespaces and malformed session identifiers',async()=>{
+  const {nativeExpirySql}=await import('./pending-exit-gate.mjs');
+  const id='12345678-9abc-4def-8123-456789abcdef';
+  const run='qa-'+'a'.repeat(32);
+  assert.equal(nativeExpirySql(run,id),"select qa.expire_session('"+run+"','"+id+"'::uuid)");
+  assert.throws(()=>nativeExpirySql('live',id),/synthetic fixture namespace/);
+  assert.throws(()=>nativeExpirySql(run,id+"'"),/synthetic session UUID/);
+});

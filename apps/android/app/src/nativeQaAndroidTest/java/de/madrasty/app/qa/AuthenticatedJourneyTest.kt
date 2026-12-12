@@ -1411,9 +1411,10 @@ class AuthenticatedJourneyTest {
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
         val voiceVariant=InstrumentationRegistry.getArguments().getString("voiceVariant")
-        assertTrue(voiceVariant==null||voiceVariant=="wide-voice"||voiceVariant=="voice-discard")
+        assertTrue(voiceVariant==null||voiceVariant in listOf("wide-voice","voice-discard","voice-expiry"))
         val wideVoice=voiceVariant=="wide-voice"
         val discardVoice=voiceVariant=="voice-discard"
+        val expireVoice=voiceVariant=="voice-expiry"
         val chat=fixture.getJSONObject("chat")
         val sibling=if(wideVoice)chat.getJSONObject("splitSibling") else null
         val thread=chat.getString("thread")
@@ -1483,6 +1484,43 @@ class AuthenticatedJourneyTest {
             assertFullscreen()
         }
         try{
+            if(expireVoice){
+                compose.setContent {
+                    InterfaceLanguageProvider("de",{}) {
+                        SchoolTheme(darkMode=true) { Surface { IdentityScreen(model,null){} } }
+                    }
+                }
+                waitForText("Anmelden")
+                compose.waitUntil(30_000){!model.pending}
+                signIn("guardian-ar",Persona.Guardian)
+                clickText("Kontakt")
+                clickText(greeting,true)
+                waitVoice()
+                val original=rows(root+"/messages?mediaOnly=true&limit=100").map{it.getString("id")}.toSet()
+                val sessionId=requireNotNull(model.session).actor.sessionId
+                val expiryRequest=context.filesDir.resolve("native-qa-expiry-session")
+                assertTrue(expiryRequest.createNewFile())
+                expiryRequest.writeText(sessionId)
+                compose.onNodeWithTag("chat-voice-action").performClick()
+                elapsed()
+                clickIcon("Senden")
+                guardedExit("voice"){
+                    val expired=context.filesDir.resolve("native-qa-session-expired")
+                    compose.waitUntil(15_000){expired.isFile}
+                    // Same production callback as ON_RESUME without sending
+                    // the activity to background, which independently cancels media.
+                    instrumentation.runOnMainSync{model.refreshSessionOnResume()}
+                    compose.waitUntil(20_000){model.session==null}
+                    waitForText("Anmelden")
+                    compose.onAllNodesWithTag("chat-timeline-viewport").assertCountEquals(0)
+                    compose.onAllNodesWithText(greeting,substring=true).assertCountEquals(0)
+                    captureProfile("guardian-de-dark-voice-expired-signed-out",fullWindow=true)
+                }
+                signIn("guardian-ar",Persona.Guardian)
+                assertEquals(original,rows(root+"/messages?mediaOnly=true&limit=100").map{it.getString("id")}.toSet())
+                signOut()
+                return
+            }
             compose.setContent {
                 InterfaceLanguageProvider("de",{}) {
                     SchoolTheme(darkMode=true) {

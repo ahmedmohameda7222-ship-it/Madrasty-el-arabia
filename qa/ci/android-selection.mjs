@@ -33,9 +33,11 @@ export function androidMatrix(kind){
   if(kind==='wide-voice')return {include:wideVoice};
   const voiceDiscard=[{width:390,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'voice-discard'}];
   if(kind==='voice-discard')return {include:voiceDiscard};
+  const voiceExpiry=[{width:390,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'voice-expiry'}];
+  if(kind==='voice-expiry')return {include:voiceExpiry};
   const dirtyEditors=[320,390].map(width=>({width,journey:'nativeAttendanceExcuseAndApprovalPersistAcrossRoles',variant:'dirty-editors'}));
   if(kind==='dirty-editors')return {include:dirtyEditors};
-  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...wideVoice,...dirtyEditors,...voiceDiscard]};
+  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry]};
   throw new Error(`Unknown Android V3 matrix: ${JSON.stringify(kind)}`);
 }
 if(import.meta.url===pathToFileURL(process.argv[1]??'').href){
