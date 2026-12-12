@@ -501,6 +501,12 @@ const lanes=Object.freeze({
       requiredPngs:[`qa-artifacts/ui-after/grade-save-held-${adapter}.png`],
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'grade-individual-save-retry-'+adapter,lane(engine,[{
+      ...run('ui-grade-individual-save-retry.spec.ts',undefined,{QA_V3_GRADE_INDIVIDUAL_RETRY_ADAPTER:adapter},'off'),
+      requiredPngs:['held','rejected','committed-held','confirmed'].map(stage=>`qa-artifacts/ui-after/grade-individual-retry-${adapter}-${stage}.png`),
+    }],{trace:'off'}),
+  ])),
   'grade-individual-busy-desktop':lane('chromium',[{
     ...run('ui-teacher-academic-polish.spec.ts','Teacher can open a homework roster and save zero without grading the second pupil',{QA_V3_EDITOR_WEB_PROFILE:'web',QA_V3_GRADE_PENDING_INDIVIDUAL:'1'},'off'),
     requiredPngs:['qa-artifacts/ui-after/grade-individual-save-held-desktop.png'],

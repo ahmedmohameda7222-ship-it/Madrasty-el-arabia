@@ -27,6 +27,7 @@ on:
       - 'qa/web/ui-class-disclosure-target.spec.ts'
       - 'qa/web/ui-homework-disclosure-target.spec.ts'
       - 'qa/web/ui-gradebook-numeric-profiles.spec.ts'
+      - 'qa/web/ui-grade-individual-save-retry.spec.ts'
       - 'qa/web/ui-homework-create-held-retry.spec.ts'
       - 'qa/web/ui-invoice-history-disclosure.spec.ts'
       - 'qa/web/ui-family-import-mapping-edit.spec.ts'
@@ -148,6 +149,7 @@ jobs:
           if [[ -z "$MODE" ]]; then
             case "$PUSH_MARKER" in
               V3_WEB_MATRIX_ROUTING_RECOVERY) MODE=mapped-web-routing-recovery ;;
+              V3_WEB_INDIVIDUAL_GRADE_SAVE_RETRY) MODE=individual-grade-save-retry ;;
               V3_WEB_ROSTER_ALT_AND_VOICE_WI_DIAGNOSTIC) MODE=roster-direct-switch-wd ;;
               V3_CASE_ROSTER_AND_HOMEWORK_DATE_GUARDS) MODE=roster-direct-switch-guard ;;
               V3_CASE_WITHDRAWAL_AND_CONFIRMED_SCOPE_WRITES) MODE=roster-withdrawal-dirty ;;
@@ -402,6 +404,7 @@ jobs:
             mapped-web-routing-recovery) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="calendar-desktop-press-feedback" or (.lane|test("^(family-import-mapping-edit|conversation-menu-edge|gradebook-numeric)-(ios|android|web)$")))]} | select(.include|length==10)') ;;
             mapped-wd-calendar-press) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="calendar-desktop-press-feedback")]} | select(.include|length==1)') ;;
             mapped-conversation-menu-edge) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^conversation-menu-edge-(ios|android|web)$"))]} | select(.include|length==3)') ;;
+            individual-grade-save-retry) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^grade-individual-save-retry-(ios|android|web)$"))]} | select(.include|length==3)') ;;
             mapped-gradebook-numeric-web) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^gradebook-numeric-(ios|android|web)$"))]} | select(.include|length==3)') ;;
             mapped-wd-wheel) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="comms-ordinary-scroll-wd")]} | select(.include|length==1)') ;;
             comms-ordinary-scroll-wi) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="comms-ordinary-scroll-wi")]} | select(.include|length==1)') ;;

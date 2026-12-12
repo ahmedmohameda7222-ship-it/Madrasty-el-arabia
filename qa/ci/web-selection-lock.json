@@ -512,6 +512,15 @@
   "grade-busy-android": [
     "3d5dbe2a701c975ff614fe74cb39fc1c4bbfd7451e2ae164cbfec9b57ada8298"
   ],
+  "grade-individual-save-retry-android": [
+    "0a506ae74e3df55f2071eda58923e4ba172652bb1a5e87ff30b2c149b55e4bc7"
+  ],
+  "grade-individual-save-retry-ios": [
+    "cfc74fe40a860d957e007680e847ae54fa3f074c0dc46653fb3903061b60e0ee"
+  ],
+  "grade-individual-save-retry-web": [
+    "0a506ae74e3df55f2071eda58923e4ba172652bb1a5e87ff30b2c149b55e4bc7"
+  ],
   "grade-individual-busy-desktop": [
     "3d5dbe2a701c975ff614fe74cb39fc1c4bbfd7451e2ae164cbfec9b57ada8298"
   ],
