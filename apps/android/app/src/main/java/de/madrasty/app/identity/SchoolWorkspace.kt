@@ -521,12 +521,13 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         )
     }
     model.switchingPersona?.let { target ->
+        // Resolve in the effective workspace locale before entering the
+        // Android dialog window, whose resource context may use the OS locale.
+        val loadingTitle=stringResource(R.string.nav_role_switch_loading,
+            stringResource(session.actor.persona.workspaceLabel),stringResource(target.workspaceLabel))
         androidx.compose.material3.AlertDialog(
             onDismissRequest = {},
-            title = {
-                Text(stringResource(R.string.nav_role_switch_loading,
-                    stringResource(session.actor.persona.workspaceLabel), stringResource(target.workspaceLabel)))
-            },
+            title = { Text(loadingTitle) },
             text = { AsyncSurface<Unit>(AsyncState.InitialLoading()) {} },
             confirmButton = {},
         )

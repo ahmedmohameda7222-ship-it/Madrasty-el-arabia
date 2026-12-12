@@ -10,7 +10,17 @@ import android.provider.Settings
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.inspector.WindowInspector
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicReference
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -97,14 +107,20 @@ class NativeGuardianNavigationRippleTest {
             (0 until rows.length()).map{rows.getJSONObject(it).getString("id")}.toSet()
         }}
 
+        data class DeliveredSample(val pointer:Long,val window:Offset,val at:Long)
+        val downs=ConcurrentLinkedQueue<DeliveredSample>()
+        val ups=ConcurrentLinkedQueue<DeliveredSample>()
+        val coordinates=AtomicReference<LayoutCoordinates?>(null)
         fun windowOffset():Pair<Int,Int>{
             val position=IntArray(2)
+            val local=IntArray(2)
             instrumentation.runOnMainSync{
                 val focused=WindowInspector.getGlobalWindowViews().filter{it.hasWindowFocus()&&it.isShown}
                 stage("window-origin","focusedWindows" to focused.size)
                 focused.single().getLocationOnScreen(position)
+                focused.single().getLocationInWindow(local)
             }
-            return position[0] to position[1]
+            return position[0]-local[0] to position[1]-local[1]
         }
         fun pixels(image:Bitmap,area:Rect,origin:Pair<Int,Int>):IntArray{
             val x=(area.left+origin.first).roundToInt()
@@ -125,10 +141,12 @@ class NativeGuardianNavigationRippleTest {
             }.toDouble()/baseline.size
         }
         fun finger(action:Int,time:Long,x:Float,y:Float){
-            MotionEvent.obtain(time,SystemClock.uptimeMillis(),action,x,y,0).apply{
-                source=InputDevice.SOURCE_TOUCHSCREEN
-                try{instrumentation.sendPointerSync(this)}finally{recycle()}
-            }
+            val property=MotionEvent.PointerProperties().apply{id=0;toolType=MotionEvent.TOOL_TYPE_FINGER}
+            val hit=MotionEvent.PointerCoords().apply{this.x=x;this.y=y;pressure=if(action==MotionEvent.ACTION_UP)0f else 1f;size=1f}
+            val event=MotionEvent.obtain(time,SystemClock.uptimeMillis(),action,1,arrayOf(property),arrayOf(hit),
+                0,0,1f,1f,0,0,InputDevice.SOURCE_TOUCHSCREEN,0)
+            try{assertTrue("Actual Android finger injection was rejected",instrumentation.uiAutomation.injectInputEvent(event,true))}
+            finally{event.recycle()}
         }
 
         var before:Bitmap?=null
@@ -140,7 +158,26 @@ class NativeGuardianNavigationRippleTest {
             compose.setContent{
                 InterfaceLanguageProvider("de",{}){
                     SchoolTheme(darkMode=false){
-                        Surface{model.session?.let{session->SchoolWorkspace(model,session,navigation)}}
+                        Surface {
+                            Box(Modifier.fillMaxSize().onGloballyPositioned{coordinates.set(it)}.pointerInput(Unit){
+                                // Test-only observer at the real outer Compose hit path.
+                                // Never consume an event or supply a fake interaction source.
+                                awaitPointerEventScope {
+                                    while(true){
+                                        val event=awaitPointerEvent(PointerEventPass.Initial)
+                                        val root=coordinates.get()?.takeIf{it.isAttached}?:continue
+                                        event.changes.forEach{touch->
+                                            if(touch.previousPressed!=touch.pressed){
+                                                val sample=DeliveredSample(touch.id.value,root.localToWindow(touch.position),touch.uptimeMillis)
+                                                (if(touch.pressed)downs else ups).add(sample)
+                                            }
+                                        }
+                                    }
+                                }
+                            }){
+                                model.session?.let{session->SchoolWorkspace(model,session,navigation)}
+                            }
+                        }
                     }
                 }
             }
@@ -170,15 +207,22 @@ class NativeGuardianNavigationRippleTest {
             save(initial,"before")
             val startPixels=pixels(initial,startArea,origin)
             val neighbourPixels=pixels(initial,neighbourArea,origin)
-            val secondaryContainer=startPixels.count{(it and 0xffffff)==0xdeeee9}
-            stage("material-fill","selectedPixels" to secondaryContainer)
-            assertTrue("Real Material selected fill missing before press",secondaryContainer>160)
+            val tabRasterWidth=startArea.width.roundToInt()
+            val pill=startPixels.indices.filter{(startPixels[it] and 0xffffff)==0xdeeee9}
+            stage("material-fill","selectedPixels" to pill.size)
+            assertTrue("Real Material selected fill missing before press",pill.size>160)
 
-            // Start is already selected. Releasing it must not change routes,
-            // so this samples transient ripple separately from tab selection.
-            val x=startArea.center.x+origin.first
-            val y=startArea.top+startArea.height*.30f+origin.second
-            stage("trusted-down")
+            // Choose the observed center of the actual Material indicator,
+            // not a guessed relative y or simulated press on its semantics.
+            val fromX=startArea.left.roundToInt()+origin.first
+            val fromY=startArea.top.roundToInt()+origin.second
+            val x=fromX+pill.map{it%tabRasterWidth}.average().roundToInt().toFloat()
+            val y=fromY+pill.map{it/tabRasterWidth}.average().roundToInt().toFloat()
+            val intended=Offset(x-origin.first,y-origin.second)
+            assertTrue("Raster hit must remain within the actual selected Start tab",startArea.contains(intended))
+            assertEquals(0xdeeee9,initial.getPixel(x.toInt(),y.toInt()) and 0xffffff)
+            downs.clear();ups.clear()
+            stage("trusted-down","pressX" to x.roundToInt(),"pressY" to y.roundToInt())
             val downTime=SystemClock.uptimeMillis()
             val downWall=milliseconds()
             var pressedAt=-1L
@@ -227,10 +271,18 @@ class NativeGuardianNavigationRippleTest {
                 try{save(lower,"diagnostic-pressed")}finally{lower.recycle()}
             }
             released?.let{save(it,"released")}
+            val downSamples=downs.toList()
+            val upSamples=ups.toList()
+            val down=downSamples.singleOrNull()
+            val up=upSamples.singleOrNull()
+            val delivered=down!=null&&up!=null&&down.pointer==up.pointer&&down.at<up.at&&
+                listOf(down,up).all{abs(it.window.x-intended.x)<=1f&&abs(it.window.y-intended.y)<=1f}
             stage("raster-outcome","pressedAtMs" to pressedAt,"settledAfterUpMs" to settledAt,
                 "selectedPer10000" to (startChange*10_000).roundToInt(),
                 "maxBelowThresholdPer10000" to (strongestPressDelta*10_000).roundToInt(),
-                "neighbourPer10000" to (neighbourChange*10_000).roundToInt())
+                "neighbourPer10000" to (neighbourChange*10_000).roundToInt(),
+                "pressX" to x.roundToInt(),"pressY" to y.roundToInt(),"delivered" to (if(delivered)1 else 0))
+            assertTrue("Expected one real holder finger down/up on the measured Material pill",delivered)
             assertNotNull("No visible raster change was sampled while actual touch remained down",pressed)
             assertTrue("The nonpressed Material tab must not be painted by the Start ripple",neighbourChange<=.002)
             assertNotNull("Material tab did not settle to its selected baseline after release",released)

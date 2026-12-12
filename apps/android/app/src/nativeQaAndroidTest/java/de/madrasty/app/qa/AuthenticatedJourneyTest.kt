@@ -4631,7 +4631,7 @@ class AuthenticatedJourneyTest {
                             compose.onAllNodes(oldHeading,useUnmergedTree=true).fetchSemanticsNodes().size+
                             ",released="+released.exists()
                     }.getOrDefault("renderer diagnostic unavailable")
-                    android.util.Log.i("MadrastyNativeQA","Held Teacher transition: "+detail)
+                    android.util.Log.e("MadrastyNativeQA","Held Teacher transition: "+detail)
                     throw AssertionError("Held Teacher transition: "+detail,problem)
                 }
                 assertTrue(masked.createNewFile())

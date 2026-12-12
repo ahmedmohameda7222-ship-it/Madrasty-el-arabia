@@ -197,6 +197,7 @@ export function androidMatrix(kind){
   if(kind==='home-pull-authenticated')return {include:authHomePull};
   const heldTeacherRead=[{width:390,journey:'nativePromotedTeacherSwitchesAdminAndReturnsToTeaching',variant:'held-teacher-read'}];
   if(kind==='held-teacher-read')return {include:heldTeacherRead};
+  if(kind==='role-and-ripple-retest')return {include:[...heldTeacherRead,...guardianMaterialRipple]};
   if(kind==='compile-blocked-retests')return {include:[...advancedPaymentRetry,guardianBrowseRevocation[1],...heldTeacherRead,...guardianMaterialRipple]};
   const dirtyRoleProfile=[320,390].map(width=>({...heldTeacherRead[0],width,variant:'dirty-role-profile'}));
   if(kind==='dirty-role-profile')return {include:dirtyRoleProfile};

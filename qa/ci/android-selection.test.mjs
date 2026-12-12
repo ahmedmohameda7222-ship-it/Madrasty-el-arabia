@@ -848,3 +848,9 @@ test('Family resume closes separate Family and saved Import A390 runners without
   assert.deepEqual(exact,desired.map(journey=>({journey,width:390})));
   for(const journey of desired)assert.deepEqual(androidMatrix('authenticated-full').include.filter(row=>row.journey===journey),[{journey,width:390}]);
 });
+
+test('Role/ripple scoped replay runs two independent A390 failures without rerunning green ordinary touch',()=>{
+  const desired=[...androidMatrix('held-teacher-read').include,...androidMatrix('guardian-material-ripple').include];
+  assert.deepEqual(androidMatrix('role-and-ripple-retest').include,desired);
+  assert.ok(desired.every(item=>item.width===390));
+});
