@@ -10,6 +10,7 @@ export function verifyWiChoicePressRun(raw){
   assert.equal(raw.phase,"diagnostic-not-paired");
   assert.equal(raw.loaded,2,"both actual authorized choices must have rendered");
   assert.equal(raw.warmups,3,"exact discarded warmup count");
+  assert.ok(Number.isInteger(raw.reportedTouchPoints)&&raw.reportedTouchPoints>=0,"missing browser-reported hardware capability");
   assert.deepEqual([raw.environment.profile,raw.environment.platform,raw.environment.locale,raw.environment.theme,
     raw.environment.width,raw.environment.height,raw.environment.records,raw.environment.fixtureShape],
   ["wi-guardian-child-choice-trusted-press","webkit","ar","light",390,844,2,expectedFixture],"exact WI trusted app profile");
@@ -29,6 +30,8 @@ export function verifyWiChoicePairs(directory,baseline,candidate){
     return {...raw,id,role};
   };
   const pairs=[1,2].map(pair=>({baseline:read(pair,"baseline"),candidate:read(pair,"candidate")}));
+  assert.equal(new Set(pairs.flatMap(pair=>[pair.baseline.reportedTouchPoints,pair.candidate.reportedTouchPoints])).size,1,
+    "mismatched browser-reported touch capability");
   return assessFramePairs(pairs,{baseline,candidate});
 }
 if(import.meta.url===pathToFileURL(process.argv[1]??"").href){

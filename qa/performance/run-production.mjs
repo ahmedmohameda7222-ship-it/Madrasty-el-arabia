@@ -176,10 +176,19 @@ try{
     const report=join(process.env.RUNNER_TEMP,"native-reference-production");
     const selected=join(report,"wi-choice-press-selection.json");
     mkdirSync(report,{recursive:true});
-    await run("pnpm",["qa:web","--project=webkit","--trace=off","--retries=0","--reporter=./qa/ci/web-evidence-reporter.mjs",
-      "ui-native-v3-wi-choice-press.spec.ts"],{...env,QA_V3_WI_CHOICE_PRESS:"1",QA_WI_CHOICE_REPORT_DIR:report,QA_WEB_RESULT_FILE:selected});
     const {checkWebResult}=await import("../ci/web-result.mjs");
-    checkWebResult(JSON.parse(readFileSync(selected,"utf8")),1,"91ec2553256288fc859668525fca26edb4fd64d3438d772726140cc150cf7095");
+    const verifySelected=()=>checkWebResult(JSON.parse(readFileSync(selected,"utf8")),1,
+      "91ec2553256288fc859668525fca26edb4fd64d3438d772726140cc150cf7095");
+    try{
+      await run("pnpm",["qa:web","--project=webkit","--trace=off","--retries=0","--reporter=./qa/ci/web-evidence-reporter.mjs",
+        "ui-native-v3-wi-choice-press.spec.ts"],{...env,QA_V3_WI_CHOICE_PRESS:"1",QA_WI_CHOICE_REPORT_DIR:report,QA_WEB_RESULT_FILE:selected});
+    }catch(error){
+      // A red should emit only the bounded source-site diagnostic, never
+      // fixture data or Playwright locator/browser trace contents.
+      if(existsSync(selected))verifySelected();
+      throw error;
+    }
+    verifySelected();
     const result=JSON.parse(readFileSync(join(report,"wi-choice-press-diagnostic.json"),"utf8"));
     const approvedRevision=process.env.QA_WI_CHOICE_APP_SHA??process.env.GITHUB_SHA;
     assert.ok([process.env.GITHUB_SHA,"1821d9f47fffa7729badf8465ed875225d442163"].includes(approvedRevision));

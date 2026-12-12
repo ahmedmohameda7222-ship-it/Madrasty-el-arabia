@@ -14,7 +14,7 @@ type PressSample={
 };
 type Probe={
   down:number|null; click:number|null; visible:number|null; gaps:number[];
-  trustedTouch:boolean; trustedClick:boolean; done:boolean; timeOrigin:number;
+  pointerTouch:boolean; touchStart:boolean; touchEnd:boolean; trustedClick:boolean; done:boolean; timeOrigin:number;
 };
 const exactBase="1821d9f47fffa7729badf8465ed875225d442163";
 const warmupsRequired=3,samplesRequired=20;
@@ -32,7 +32,7 @@ if(process.env.QA_V3_WI_CHOICE_PRESS==="1")test(title,async({browser,browserName
   const context=await browser.newContext({...preset,isMobile:true,serviceWorkers:"block",reducedMotion:"no-preference",
     colorScheme:"light",locale:"ar-EG",baseURL:localOrigin});
   const fixture=schoolFixtures(),samples:PressSample[]=[];
-  let warmups=0,refreshIntervalMs:number|null=null,loaded=0;
+  let warmups=0,refreshIntervalMs:number|null=null,loaded=0,reportedTouchPoints:number|null=null;
   try{
     const ids=await fixture.seed();
     const token=await fixture.bearer("guardian-ar","guardian");
@@ -44,7 +44,14 @@ if(process.env.QA_V3_WI_CHOICE_PRESS==="1")test(title,async({browser,browserName
     if(sha!==exactBase)await expect(page.locator(".school-shell")).toHaveAttribute("data-platform","ios");
     await expect(page.locator("html")).toHaveAttribute("dir","rtl");
     expect(page.viewportSize()).toEqual({width:390,height:844});
-    expect(await page.evaluate(()=>matchMedia("(pointer:coarse)").matches&&navigator.maxTouchPoints>0)).toBe(true);
+    const pointer=await page.evaluate(()=>({
+      coarse:matchMedia("(pointer:coarse)").matches,reportedTouchPoints:navigator.maxTouchPoints,
+    }));
+    expect(pointer.coarse).toBe(true);
+    // Headless WPE can report zero hardware touch points while Playwright
+    // produces actual trusted touch input for a coarse virtual viewport.
+    // The test separately requires browser-authenticated events per sample.
+    reportedTouchPoints=pointer.reportedTouchPoints;
     const trigger=page.locator(".guardian-child-trigger"),popup=page.locator(".guardian-child-options");
     const choices=popup.locator(".guardian-child-choice");
     await expect(trigger).toBeEnabled();
@@ -91,16 +98,24 @@ if(process.env.QA_V3_WI_CHOICE_PRESS==="1")test(title,async({browser,browserName
       });
       const before=await anchors();
       await trigger.evaluate(el=>{
-        const state:Probe={down:null,click:null,visible:null,gaps:[],trustedTouch:false,trustedClick:false,done:false,timeOrigin:performance.timeOrigin};
+        const state:Probe={down:null,click:null,visible:null,gaps:[],pointerTouch:false,touchStart:false,touchEnd:false,
+          trustedClick:false,done:false,timeOrigin:performance.timeOrigin};
         Reflect.set(window,"__qaWIChoice",state);
-        const firstTouch=(event:Event)=>{
-          if(!event.isTrusted)return;
-          if(event instanceof PointerEvent&&event.pointerType!=="touch")return;
-          if(state.down===null)state.down=performance.now();
-          state.trustedTouch=true;
-        };
-        el.addEventListener("pointerdown",firstTouch,{capture:true,once:true,passive:true});
-        el.addEventListener("touchstart",firstTouch,{capture:true,once:true,passive:true});
+        el.addEventListener("pointerdown",event=>{
+          if(event.isTrusted&&event instanceof PointerEvent&&event.pointerType==="touch"){
+            state.pointerTouch=true;
+            state.down??=performance.now();
+          }
+        },{capture:true,once:true,passive:true});
+        el.addEventListener("touchstart",event=>{
+          if(event.isTrusted&&event instanceof TouchEvent){
+            state.touchStart=true;
+            state.down??=performance.now();
+          }
+        },{capture:true,once:true,passive:true});
+        el.addEventListener("touchend",event=>{
+          state.touchEnd=event.isTrusted&&event instanceof TouchEvent;
+        },{capture:true,once:true,passive:true});
         el.addEventListener("click",event=>{
           state.click=performance.now();
           state.trustedClick=event.isTrusted;
@@ -125,7 +140,8 @@ if(process.env.QA_V3_WI_CHOICE_PRESS==="1")test(title,async({browser,browserName
       await trigger.tap();
       await page.waitForFunction(()=>Reflect.get(window,"__qaWIChoice")?.done===true,undefined,{timeout:10_000});
       const proof=await page.evaluate(()=>Reflect.get(window,"__qaWIChoice") as Probe);
-      expect(proof.trustedTouch,"WebKit must report real touch, not synthetic DOM input or a mouse click").toBe(true);
+      const trustedTouch=proof.pointerTouch&&proof.touchStart&&proof.touchEnd;
+      expect(trustedTouch,"WebKit must report trusted pointer-touch and touchstart/end, not a mouse or DOM event").toBe(true);
       expect(proof.trustedClick).toBe(true);
       expect([proof.down,proof.click,proof.visible].every(x=>typeof x==="number")).toBe(true);
       expect(proof.down!).toBeLessThanOrEqual(proof.click!);
@@ -154,7 +170,7 @@ if(process.env.QA_V3_WI_CHOICE_PRESS==="1")test(title,async({browser,browserName
         focusKept:hadVisibleChoiceFocus&&await trigger.evaluate(el=>document.activeElement===el),
         visibleStall:proof.gaps.some(gap=>gap>=250),addedRequests,writes,
         duplicateReads:[...seen.values()].reduce((sum,n)=>sum+Math.max(0,n-1),0),
-        trustedTouch:proof.trustedTouch,trustedClick:proof.trustedClick,sameDocument:proof.timeOrigin===origin,
+        trustedTouch,trustedClick:proof.trustedClick,sameDocument:proof.timeOrigin===origin,
       };
       // Keep every sample; the independent paired verifier determines pass.
       if(i<warmupsRequired)warmups++;
@@ -166,7 +182,7 @@ if(process.env.QA_V3_WI_CHOICE_PRESS==="1")test(title,async({browser,browserName
     if(destination){
       mkdirSync(destination,{recursive:true});
       writeFileSync(join(destination,"wi-choice-press-diagnostic.json"),JSON.stringify({
-        phase:"diagnostic-not-paired",sha,loaded,warmups,refreshIntervalMs,samples,
+        phase:"diagnostic-not-paired",sha,loaded,warmups,refreshIntervalMs,reportedTouchPoints,samples,
         environment:{profile:"wi-guardian-child-choice-trusted-press",platform:"webkit",locale:"ar",theme:"light",width:390,height:844,
           os,browserVersion:browser.version(),revisionClass:"production",records:2,latencyProfile:"loopback",
           fixtureShape:"wi-v1: two real authorized guardian children; trusted touchstart to first visible overlay frame; exact same scope and document",
