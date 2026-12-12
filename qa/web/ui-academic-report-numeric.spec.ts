@@ -115,7 +115,9 @@ test("UI-T12-13 actual Guardian annual report distinguishes a recorded zero from
         await expect(shell).toHaveAttribute("data-platform",adapter);
         await expect(shell).toHaveAttribute("data-persona","guardian");
         await expect(page.locator("html")).toHaveAttribute("dir",locale==="ar"?"rtl":"ltr");
-        await expect.poll(()=>readyStatus).toBe(200);
+        await expect.poll(()=>({readyStatus,reads}),{
+          timeout:20_000,message:"Exact signed report must reach the held provider before checking the skeleton",
+        }).toEqual({readyStatus:200,reads:1});
         const loading=panel.locator('[data-async-state="loading"]');
         await expect(loading).toHaveCount(1);
         await expect(panel.locator("section.reference-report-group")).toHaveCount(0);
@@ -135,8 +137,13 @@ test("UI-T12-13 actual Guardian annual report distinguishes a recorded zero from
             name:locale==="ar"?subject!.nameAr:subject!.nameDe,exact:true,
           })});
         };
-        const number=new Intl.NumberFormat(locale,{maximumFractionDigits:4});
-        const expectedScore=`${number.format(0)} / ${number.format(10)} · ${text[locale].marked} ${number.format(1)}`;
+        // Browser ICU and the Node runner may use different digit systems
+        // for the same locale. Assert the exact glyph sequence of this browser.
+        const [zeroDigit,tenDigits,oneDigit]=await page.evaluate(language=>{
+          const browserNumber=new Intl.NumberFormat(language,{maximumFractionDigits:4});
+          return [0,10,1].map(value=>browserNumber.format(value));
+        },locale);
+        const expectedScore=`${zeroDigit} / ${tenDigits} · ${text[locale].marked} ${oneDigit}`;
         const pointsRow=(id:string,activity:string)=>group(id).getByText(
           `${text[locale].activity}: ${activity}. ${text[locale].exam}: ${text[locale].unknown}.`,{exact:true},
         );

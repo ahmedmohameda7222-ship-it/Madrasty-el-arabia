@@ -325,6 +325,14 @@ const observeExpiryStatus=voiceExpiry?nativeExpiryDiagnostic(label=>{
   if(expiryConfirmed)console.log("Synthetic Android expiry stage "+label);
 }):undefined;
 const classDisclosure=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.classDisclosureTarget;
+const calendarInline=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.calendarInlineFocus;
+let calendarWatch=false,calendarWrites=0,calendarInlineWitness;
+const observeCalendarInline=calendarInline?({method,url})=>{
+  if(calendarWatch&&!["GET","HEAD","OPTIONS"].includes(method)&&url.startsWith("/api/v1/school/")){
+    calendarWrites++;
+    throw Error("Isolated Calendar focus must not issue school writes");
+  }
+}:undefined;
 let classWatch=false,classWriteAttempts=0;
 const observeClassDisclosure=classDisclosure?({method,url})=>{
   if(classWatch&&!["GET","HEAD","OPTIONS"].includes(method)&&/^[/]api[/]v1[/]school[/]classes(?:[/?]|$)/.test(url)){
@@ -534,7 +542,7 @@ try{
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
-    beforeForward:observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard),
+    beforeForward:observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard),
     observeStatus:(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeAppStatus??observeReportScope,
     beforeDelivery:paymentRetryGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery,
     observeDelivery:paymentRetryGate?.observeDelivery??reportRevokeGate?.observeDelivery,
@@ -718,6 +726,7 @@ try{
     console.log("Verified private native fixture; starting exact Android method "+selected[0]);
     if(releaseVersionMode)releaseVersionReads=0;
     classWatch=classDisclosure;
+    calendarWatch=calendarInline;
     const raw=await instrument(selector);
     if(paymentRetryGate)console.log("Native payment retry delivery stages: "+JSON.stringify(paymentRetryGate.diagnostic()));
     // Report only source locations from failed instrumentation, not exception
@@ -727,6 +736,16 @@ try{
       xml=verifyNativeInstrumentation(raw,selected[0]);
       pendingGate?.verifyCompleted();
       savedImportGate?.verifyCompleted();
+      if(calendarInline){
+        const corpus=command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat","files/native-qa-calendar-inline-focus-witness"]);
+        assert.ok(corpus.length<=512);
+        const witness=JSON.parse(corpus);
+        assert.deepEqual(witness,{caseId:"UI-T07-01",fixture:"isolated-calendar-year-admin",locales:["de","ar"],
+          inlineWeekdayCounts:[7,7],naturalKeyboardBackReturns:2,unchangedDirtyBack:2,sameAuthorizedCaller:true,sameYearRevision:true});
+        assert.equal(calendarWrites,0,"Exact Calendar inline proof unexpectedly attempted a school write");
+        calendarInlineWitness={...witness,width,writeCount:calendarWrites};
+        console.log("Verified exact bilingual Native Calendar inline weekdays, natural keyboard Back caller and no school writes.");
+      }
       if(classDisclosure){
         assert.equal(classWriteAttempts,0,"Class disclosure issued an unauthorized test write");
         console.log("Verified real Class disclosure on keyboard and touch, no class writes.");
@@ -935,6 +954,10 @@ try{
         const png=readFileSync(join("qa-artifacts/native-account","guardian-de-contact-text-retry-"+stage+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact Native text retry/reaction capture");
       }
+      if(calendarInline){
+        assert.ok(calendarInlineWitness);
+        writeFileSync(join("qa-artifacts/native-account","calendar-inline-focus-witness.json"),JSON.stringify(calendarInlineWitness));
+      }
       if(selected.includes(optionalNativeJourneys.calendarInlineFocus))for(const lang of ["de","ar"]){
         const png=readFileSync(join("qa-artifacts/native-account","admin-"+lang+"-calendar-weekdays-inline-focused.png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact authenticated Native Calendar inline focus capture");
@@ -1034,7 +1057,7 @@ try{
     catch{console.error("Private payment retry coordination cleanup failed; disposable emulator will be destroyed");}
     if(publicationRetryGate)try{await qaShell("rm -f "+publicationRetryFiles.join(" "));}
     catch{console.error("Private Calendar retry coordination cleanup failed; disposable emulator will be destroyed");}
-    try{command("adb",["shell","run-as de.madrasty.app.nativeqa sh -c 'rm -f files/native-qa-fixture.json files/native-qa-inbox-reselect-stage files/native-qa-material-ripple-stage files/native-qa-hold-ready files/native-qa-hold-release files/native-qa-cancel-observed files/native-qa-expiry-session files/native-qa-session-expired files/native-qa-scope-armed files/native-qa-scope-ready files/native-qa-scope-masked files/native-qa-scope-release files/native-qa-scope-released'"]);}
+    try{command("adb",["shell","run-as de.madrasty.app.nativeqa sh -c 'rm -f files/native-qa-fixture.json files/native-qa-calendar-inline-focus-witness files/native-qa-inbox-reselect-stage files/native-qa-material-ripple-stage files/native-qa-hold-ready files/native-qa-hold-release files/native-qa-cancel-observed files/native-qa-expiry-session files/native-qa-session-expired files/native-qa-scope-armed files/native-qa-scope-ready files/native-qa-scope-masked files/native-qa-scope-release files/native-qa-scope-released'"]);}
     catch{console.error("Private QA fixture cleanup failed; disposable emulator will be destroyed");}
   }
   for(const port of forwarded){try{command("adb",["reverse","--remove","tcp:"+port]);}catch{/* Disconnected emulator. */}}

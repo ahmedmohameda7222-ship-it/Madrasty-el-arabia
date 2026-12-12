@@ -144,6 +144,9 @@ class NativeCalendarInlineFocusTest {
             val authoritativeDays=baseline.getJSONArray("teachingWeekdays").let{array->
                 (0 until array.length()).map{array.getInt(it)}.toSet()
             }
+            val completedLocales=mutableListOf<String>()
+            val inlineWeekdayCounts=mutableListOf<Int>()
+            var unchangedDirtyBack=0
             for(lang in listOf("de","ar")){
                 localeId=lang
                 phase="$lang-select-admin"
@@ -224,6 +227,7 @@ class NativeCalendarInlineFocusTest {
                 backFromInlineCalendar()
                 caller()
                 assertAuthority()
+                unchangedDirtyBack++
                 open()
                 verifyWeekdays()
                 phase="$lang-system-back"
@@ -293,7 +297,15 @@ class NativeCalendarInlineFocusTest {
                 resolve(opener).assertIsDisplayed().assertIsFocused()
                 compose.runOnIdle{assertEquals(actor,model.session?.actor)}
                 assertAuthority()
+                completedLocales.add(lang)
+                inlineWeekdayCounts.add(verifiedWeekdayCount)
             }
+            context.filesDir.resolve("native-qa-calendar-inline-focus-witness").writeText(JSONObject()
+                .put("caseId","UI-T07-01").put("fixture","isolated-calendar-year-admin")
+                .put("locales",org.json.JSONArray(completedLocales))
+                .put("inlineWeekdayCounts",org.json.JSONArray(inlineWeekdayCounts))
+                .put("naturalKeyboardBackReturns",completedLocales.size).put("unchangedDirtyBack",unchangedDirtyBack)
+                .put("sameAuthorizedCaller",true).put("sameYearRevision",true).toString())
         }catch(failure:Throwable){
             // Restrict output to test code location, exception type, and QA
             // stage counts; never emit the exception message or semantics tree.
