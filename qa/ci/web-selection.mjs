@@ -120,6 +120,10 @@ const lanes=Object.freeze({
       requiredPngs:['held','settled'].map(state=>`qa-artifacts/ui-after/populated-pull-${adapter}-${state}.png`),
     }],{trace:'off'}),
   ])),
+  'home-authorized-android-pull':lane('chromium',[{
+    ...run('ui-home-authorized-pull-android.spec.ts',undefined,{},'off'),
+    requiredPngs:['qa-artifacts/ui-after/home-authorized-android-pull-held.png'],
+  }],{trace:'off'}),
   'calendar-busy-desktop':lane('chromium',[{
     ...run('ui-calendar-preview.spec.ts','UI-T04-05 pending regular calendar update cannot dismiss its real modal',{},'off'),
     requiredPngs:['qa-artifacts/ui-after/calendar-weekdays-held-desktop.png'],

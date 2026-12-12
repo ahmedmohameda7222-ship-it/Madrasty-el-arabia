@@ -655,3 +655,12 @@ test('a populated authorized Inbox retains an actual separate anchor and held tr
     assert.equal(target.specs[0].requiredPngs.length,2);
   }
 });
+
+
+test('only the missing actual WA eligible Home reload is scheduled by the new case',()=>{
+  const target=getWebLane('home-authorized-android-pull');
+  assert.equal(target.engine,'chromium');
+  assert.equal(target.specs.length,1);
+  assert.equal(target.specs[0].file,'ui-home-authorized-pull-android.spec.ts');
+  assert.equal(target.specs[0].requiredPngs.length,1);
+});
