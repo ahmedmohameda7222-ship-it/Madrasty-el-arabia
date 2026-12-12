@@ -832,3 +832,11 @@ test('actual Android Material ripple selects only 390 and retains the actual nor
   assert.match(runner.with['disable-animations'],/matrix\.variant != 'guardian-material-ripple'/);
   assert.match(runner.with.script,/window_animation_scale transition_animation_scale animator_duration_scale/);
 });
+
+test('shared Android compile repair selects only five previously blocked independent runtime methods',()=>{
+  const rows=androidMatrix('compile-blocked-retests').include;
+  assert.equal(rows.length,5);
+  assert.deepEqual(rows,[...androidMatrix('advanced-payment-retry-both').include,
+    androidMatrix('guardian-browse-revocation').include[1],...androidMatrix('held-teacher-read').include,
+    ...androidMatrix('guardian-material-ripple').include]);
+});

@@ -2686,7 +2686,8 @@ class AuthenticatedJourneyTest {
                     val values=listOf("7,36","4,98")
                     for((index,draft) in values.withIndex()){
                         val field=compose.onAllNodes(allocation)[index].performScrollTo().assertIsDisplayed()
-                        field.performTextReplacement(draft).assertTextContains(draft)
+                        field.performTextReplacement(draft)
+                        field.assertTextContains(draft)
                     }
                     awaitFocusedImeHidden()
                     click("Externen Geldeingang bestätigt")
