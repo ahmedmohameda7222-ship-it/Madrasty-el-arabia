@@ -367,11 +367,13 @@ test("student relationship Back preserves family context and guardian access cha
     await expect(guardianPage.locator(".guardian-family-actions, .guardian-family-action")).toHaveCount(0);
     await guardianPage.reload();
     await expect(forbidden).toBeVisible({timeout:30_000});
-    await expect(guardianPage.locator(".guardian-child-directory .guardian-child-choice")).toHaveCount(1);
+    await guardianPage.getByRole("button",{name:"Kind auswählen",exact:true}).click();
+    const recovery=guardianPage.getByRole("group",{name:"Kind auswählen",exact:true}).getByRole("button");
+    await expect(recovery).toHaveCount(1);
+    await expect(recovery.first()).not.toContainText(childName);
     if(heldRevoke){
       await expect(guardianPage).toHaveURL(url=>url.searchParams.get("child")===child);
-      const recovery=guardianPage.locator(".guardian-child-directory .guardian-child-choice");
-      await recovery.click();
+      await recovery.first().click();
       await expect(guardianPage).toHaveURL(url=>url.searchParams.get("child")===ids.ahmed);
       await expect(forbidden).toHaveCount(0);
       await expect(guardianPage.locator(".guardian-child-identity")).toBeVisible();
