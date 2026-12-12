@@ -215,7 +215,7 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
   }
   const discardNotice = discardPrompt && <div className={styles.modalActions} role="group"
     aria-label={locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?"}>
-    <p role="status">{locale==="ar"?"التعديلات لسه ما اتحفظتش.":"Die Änderungen sind noch nicht gespeichert."}</p>
+    <p role="status">{locale==="ar"?"لم تُحفَظ التعديلات بعد.":"Die Änderungen sind noch nicht gespeichert."}</p>
     <button className={styles.secondary} type="button" onClick={()=>setDiscardPrompt(false)}>{t.back}</button>
     <button className={styles.secondary} type="button" onClick={()=>setModal(null)}>
       {locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}

@@ -402,13 +402,13 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
         (CSS.supports("selector(:popover-open)")&&!!document.querySelector("[popover]:popover-open"))||
         (focused!==compactOpener.current&&!!focused?.closest("input,textarea,select,[contenteditable=true],.school-nav"));
     };
-    function scroll(){
+    const scroll=()=>{
       if(excluded()){expand();return;}
       const next=compactPillStep(pillProgress.current,area.scrollTop);
       const changed=next.compact!==pillProgress.current.compact;
       pillProgress.current=next;
       if(changed)setCompactNav(next.compact);
-    }
+    };
     const beforeTouch=()=>{pointerDown=true;};
     const endTouch=()=>{pointerDown=false;};
     const focusCheck=()=>{if(excluded())expand();};
@@ -546,7 +546,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
             aria-label={locale==="ar"?"إظهار كل التبويبات":"Alle Bereiche anzeigen"}
             onClick={()=>{pillProgress.current={top:main.current?.scrollTop??0,down:0,up:0,compact:false};setCompactNav(false);
               requestAnimationFrame(()=>shell.current?.querySelector<HTMLElement>(".school-nav a[aria-current]")?.focus({preventScroll:true}));}}>
-            <Icon name={active}/><span>{active==="more"?moreLabel:active==="messages"?(locale==="ar"?"التواصل":"Kontakt"):text[active]}</span>
+            <Icon name={active}/><span>{active==="more"?moreLabel:active==="messages"?(locale==="ar"?"التواصل":"Kontakt"):active==="calendar"?(locale==="ar"?"التقويم":"Kalender"):text[active]}</span>
           </button>:<>
           {visibleDestinations.map((tab) => {
             const tabRoot = `${root}/${tab}`;
