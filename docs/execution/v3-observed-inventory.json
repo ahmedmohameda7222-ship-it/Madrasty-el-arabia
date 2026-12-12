@@ -6,7 +6,8 @@
     "legacy-r20": "docs/execution/native-ui-v2-progress.md#r15r20-observed-product-qa-no-ci-status-treated-as-acceptance-alone",
     "wide-voice": "docs/execution/v3-vertical-closure.md#next-vertical-group-guarded-busy-and-media-exit-t04-05",
     "native-dirty": "docs/execution/v3-vertical-closure.md#next-observed-subgroup-to-reconcile-dirty-editor-t04-04",
-    "dense-g5": "docs/execution/v3-vertical-closure.md#verified-held-revocation-and-first-dense-roster-diagnostic"
+    "dense-g5": "docs/execution/v3-vertical-closure.md#verified-held-revocation-and-first-dense-roster-diagnostic",
+    "held-revoke": "docs/execution/v3-vertical-closure.md#verified-held-revocation-and-first-dense-roster-diagnostic"
   },
   "groups": {
     "bindings": {
@@ -182,6 +183,9 @@
       ],
       "dense-g5": [
         "G5"
+      ],
+      "held-revoke": [
+        "G2"
       ]
     }
   },
@@ -193,8 +197,13 @@
     },
     {
       "status": "known-missing-verification",
+      "id": "G2",
+      "detail": "R104 verified no old private frames across three real Web profiles and R109 verified held explicit revocation on WI/WA. Actual Compose authority replacement, residual transient state and wider explicit revocation remain open."
+    },
+    {
+      "status": "known-missing-verification",
       "id": "G5",
-      "detail": "Candidate roster focus/anchor and raw frames are observed; like-for-like baseline and a second independent pair are not yet qualified."
+      "detail": "One actual same-runner pair is captured (both p95 17.3ms); a second counterordered pair, all other G5 workloads and final exact-candidate proof remain open."
     },
     {
       "status": "known-missing-verification",

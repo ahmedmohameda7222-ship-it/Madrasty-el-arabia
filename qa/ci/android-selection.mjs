@@ -44,7 +44,7 @@ export function androidMatrix(kind){
   ]};
   const dirtyEditors=[320,390].map(width=>({width,journey:'nativeAttendanceExcuseAndApprovalPersistAcrossRoles',variant:'dirty-editors'}));
   if(kind==='dirty-editors')return {include:dirtyEditors};
-  const individualGrade=[{width:390,journey:'nativeAttendanceExcuseAndApprovalPersistAcrossRoles',variant:'individual-grade'}];
+  const individualGrade=[320,390].map(width=>({width,journey:'nativeAttendanceExcuseAndApprovalPersistAcrossRoles',variant:'individual-grade'}));
   if(kind==='individual-grade')return {include:individualGrade};
   if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...individualGrade]};
   throw new Error(`Unknown Android V3 matrix: ${JSON.stringify(kind)}`);

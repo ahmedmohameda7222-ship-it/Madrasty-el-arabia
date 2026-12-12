@@ -281,9 +281,9 @@ test('native expiry executes only the existing validated fixture-role helper',()
 test('the distinct native individual-grade owner has one extra exact pilot, not another full Attendance replay',async()=>{
   const {parse}=await import('yaml');
   const ids=androidMatrix('individual-grade').include;
-  assert.deepEqual(ids,[{width:390,journey:'nativeAttendanceExcuseAndApprovalPersistAcrossRoles',variant:'individual-grade'}]);
+  assert.deepEqual(ids,[320,390].map(width=>({width,journey:'nativeAttendanceExcuseAndApprovalPersistAcrossRoles',variant:'individual-grade'})));
   const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
-  assert.match(jobs.matrix.steps.find(step=>step.id==='select').run,/individual-grade\).*matrix individual-grade.*length==1/);
+  assert.match(jobs.matrix.steps.find(step=>step.id==='select').run,/individual-grade\).*matrix individual-grade.*width==320.*length==1/);
   const instrumentation=readFileSync('apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/AuthenticatedJourneyTest.kt','utf8');
   assert.match(instrumentation,/val individualGrade=editorVariant=="individual-grade"/);
   assert.match(instrumentation,/teacher-de-light-individual-grade-kept/);
