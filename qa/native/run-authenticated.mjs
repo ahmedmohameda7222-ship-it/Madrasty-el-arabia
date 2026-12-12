@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {execFileSync,spawn} from "node:child_process";
+import {execFile,execFileSync,spawn} from "node:child_process";
 import {copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {createHash} from "node:crypto";
@@ -11,6 +11,7 @@ import {productionBindings,productionOrigin as webOrigin} from "../performance/p
 import {localCertificates,loopbackProxy} from "../performance/production-transport.mjs";
 import {selectedJourneys,verifyNativeXml,verifyNativeInstrumentation,screenshotMinimums} from "./native-shards.mjs";
 import {checkWebResult} from "../ci/web-result.mjs";
+import {createPendingExitGate,pendingExitKind} from "./pending-exit-gate.mjs";
 
 const authOrigin="https://127.0.0.1:55425";
 assert.equal(process.env.GITHUB_ACTIONS,"true");
@@ -35,8 +36,21 @@ const run=(file,args,env=process.env)=>new Promise((resolve,reject)=>{
   child.once("error",()=>reject(Error("Could not run "+file)));
   child.once("exit",(code,signal)=>code===0?resolve():reject(Error(file+" exited "+(code??signal))));
 });
+const guardedOperation=direct?pendingExitKind(process.env.QA_NATIVE_JOURNEY):undefined;
+const qaShell=(script)=>new Promise((resolve,reject)=>{
+  execFile("adb",["shell","-T","run-as de.madrasty.app.nativeqa sh -c '"+script+"'"],{timeout:3000},(error)=>error?reject(error):resolve());
+});
+const pendingGate=guardedOperation?createPendingExitGate(guardedOperation,async()=>{
+  await qaShell("umask 077; touch files/native-qa-hold-ready");
+  const deadline=Date.now()+25_000;
+  do{
+    try{await qaShell("test -f files/native-qa-hold-release");return;}
+    catch{await delay(200);}
+  }while(Date.now()<deadline);
+  throw Error("Isolated Android pending-exit acknowledgement timed out");
+}):undefined;
 const instrument=(selector)=>new Promise((resolve,reject)=>{
-  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file","-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
+  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
   let output="",overflow=false;
   child.stdout.setEncoding("utf8");
   child.stdout.on("data",chunk=>{
@@ -103,11 +117,11 @@ try{
   appEnv.NODE_EXTRA_CA_CERTS=certificates.ca;
   // Actual CLI Auth and actual Next API; TLS terminates only on runner loopback.
   // The backend verifies the provider's real issuer and signature normally.
-  authProxy=loopbackProxy({...certificates.web,origin:authOrigin,upstreamPort:55421});
+  authProxy=loopbackProxy({...certificates.web,origin:authOrigin,upstreamPort:55421,beforeForward:guardedOperation==="voice"?pendingGate.beforeForward:undefined});
   await listen(authProxy,55425);
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
-  webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300});
+  webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,beforeForward:guardedOperation==="payment"?pendingGate.beforeForward:undefined});
   await listen(webProxy,4301);
   let ready=false;
   for(let attempt=0;attempt<30&&!ready;attempt++){
@@ -227,12 +241,17 @@ try{
     const digest=createHash("sha256").update(fixtureBytes).digest("hex");
     const deviceHash=command("adb",["shell","run-as","de.madrasty.app.nativeqa","sha256sum","files/native-qa-fixture.json"]).split(/\s+/)[0];
     assert.ok(deviceHash===digest,"Native fixture integrity check failed");
+    if(pendingGate)await qaShell("rm -f files/native-qa-hold-ready files/native-qa-hold-release");
     console.log("Verified private native fixture; starting exact Android method "+selected[0]);
     const raw=await instrument(selector);
     // Report only source locations from failed instrumentation, not exception
     // messages, UI trees, raw fixture values, or the full output stream.
     let xml;
-    try{xml=verifyNativeInstrumentation(raw,selected[0]);}
+    try{
+      xml=verifyNativeInstrumentation(raw,selected[0]);
+      pendingGate?.verifyCompleted();
+      if(pendingGate)console.log("Verified exactly one real guarded Android operation released by confirmed UI assertions.");
+    }
     catch(error){
       const sites=[...new Set([...raw.matchAll(/AuthenticatedJourneyTest\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
       if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
@@ -264,6 +283,11 @@ try{
       mkdirSync("qa-artifacts/native-account",{recursive:true});
       command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
       assert.ok(readdirSync("qa-artifacts/native-account").filter(name=>name.endsWith(".png")).length>=minimum,"Expected real screenshots for every selected visual journey");
+      if(pendingGate){
+        const name=guardedOperation==="voice"?"guardian-de-dark-voice-upload-exit-held":"finance-de-light-payment-exit-held";
+        const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
+        assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact held-operation capture");
+      }
     }
   } catch(error) {
     if(!instrumentationFailure) instrumentationFailure=error;
@@ -282,7 +306,7 @@ try{
   // Keep the private resource directory alive until asynchronous assembly exits.
   if(assemble)await Promise.allSettled([assemble]);
   if(privateFixtureInstalled){
-    try{command("adb",["shell","run-as de.madrasty.app.nativeqa sh -c 'rm -f files/native-qa-fixture.json'"]);}
+    try{command("adb",["shell","run-as de.madrasty.app.nativeqa sh -c 'rm -f files/native-qa-fixture.json files/native-qa-hold-ready files/native-qa-hold-release'"]);}
     catch{console.error("Private QA fixture cleanup failed; disposable emulator will be destroyed");}
   }
   for(const port of forwarded){try{command("adb",["reverse","--remove","tcp:"+port]);}catch{/* Disconnected emulator. */}}

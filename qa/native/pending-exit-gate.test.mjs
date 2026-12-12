@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createPendingExitGate,pendingExitKind} from './pending-exit-gate.mjs';
+
+const voice={method:'PUT',url:'/storage/v1/object/upload/sign/madrasty-chat-voice-staging/12345678-9abc-4def-8123-456789abcdef.wav?token=synthetic-fixture'};
+const payment={method:'POST',url:'/api/v1/finance/receipts'};
+test('only the two exact existing synthetic operations can be held, and each requires its named journey',()=>{
+  assert.equal(pendingExitKind('nativeContactVoiceDeliveryAndRecipientPlayback'), 'voice');
+  assert.equal(pendingExitKind('nativeFinancePaymentPersistsAndPayerReadsReceipt'), 'payment');
+  assert.equal(pendingExitKind('anything-else'), undefined);
+});
+test('leave every unrelated request alone and require exactly one private readiness and release handshake',async()=>{
+  for(const [kind,operation,other] of [['voice',voice,payment],['payment',payment,voice]]){
+    const events=[];
+    let release;
+    const held=new Promise(resolve=>{release=resolve;});
+    const gate=createPendingExitGate(kind,async()=>{events.push('ready');await held;events.push('released');});
+    await gate.beforeForward(other);
+    await gate.beforeForward({...operation,method:'GET'});
+    await gate.beforeForward({...operation,url:operation.url.replace(/\\?token=.+$|$/, '/unexpected')});
+    assert.deepEqual(events,[]);
+    const passing=gate.beforeForward(operation);
+    assert.deepEqual(events,['ready']);
+    assert.throws(()=>gate.verifyCompleted(),/release/);
+    release();
+    await passing;
+    assert.deepEqual(events,['ready','released']);
+    gate.verifyCompleted();
+    await assert.rejects(gate.beforeForward(operation),/once/);
+    assert.throws(()=>gate.verifyCompleted(),/exactly one/);
+  }
+});
+test('a failed private handshake cannot produce completion evidence',async()=>{
+  const gate=createPendingExitGate('payment',async()=>{throw Error('timed out');});
+  await assert.rejects(gate.beforeForward(payment),/timed out/);
+  assert.throws(()=>gate.verifyCompleted(),/release/);
+});

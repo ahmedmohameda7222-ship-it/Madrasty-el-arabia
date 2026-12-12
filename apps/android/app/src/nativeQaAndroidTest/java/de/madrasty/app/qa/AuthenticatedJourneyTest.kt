@@ -77,6 +77,17 @@ class AuthenticatedJourneyTest {
     private fun email(principal:String)=fixture.getJSONObject("emails").getString(principal).also {
         check(it.matches(Regex("qa-[a-f0-9]{32}\\.[a-z-]+@madrasty\\.invalid")))
     }
+    private fun guardedExit(kind:String,checkUi:()->Unit){
+        val configured=InstrumentationRegistry.getArguments().getString("pendingExitGate") ?: return
+        assertEquals(kind,configured)
+        assertEquals("private-file",InstrumentationRegistry.getArguments().getString("fixtureMode"))
+        val ready=context.filesDir.resolve("native-qa-hold-ready")
+        val release=context.filesDir.resolve("native-qa-hold-release")
+        compose.waitUntil(20_000){ready.isFile}
+        assertFalse(release.exists())
+        checkUi()
+        assertTrue(release.createNewFile())
+    }
     private val password get()=fixture.getString("password")
     private fun id(name:String)=fixture.getJSONObject("ids").getString(name)
     private fun array(raw:String)=JSONObject(raw).getJSONArray("data")
@@ -957,6 +968,7 @@ class AuthenticatedJourneyTest {
         val payment=data.getLong("paymentMinor")
         val invoicePath="/finance/invoices/$invoiceId"
         val receiptId=mutableStateOf<String?>(null)
+        val paymentExitCount=mutableStateOf(0)
         val showInvoice=mutableStateOf(false)
         val guardianNav=SchoolNavigation()
         instrumentation.runOnMainSync{
@@ -991,7 +1003,7 @@ class AuthenticatedJourneyTest {
                                 if(session.actor.persona==Persona.Guardian&&showInvoice.value)SchoolWorkspace(model,session,guardianNav)
                                 else if(showInvoice.value) InvoiceDetails(model,invoiceId,null,null,{}, {},{receiptId.value=it;showInvoice.value=false},null,{})
                                 else if(receipt!=null) ReceiptDetails(model,receipt,{showInvoice.value=true},{showInvoice.value=true})
-                                else if(session?.actor?.persona==Persona.Admin) RecordPayment(model,invoiceId,{receiptId.value=it},{},{})
+                                else if(session?.actor?.persona==Persona.Admin) RecordPayment(model,invoiceId,{receiptId.value=it},{},{paymentExitCount.value++})
                             }
                         }
                     }
@@ -1015,7 +1027,21 @@ class AuthenticatedJourneyTest {
             amount.performImeAction()
             compose.waitForIdle()
             click("Zahlung bestätigen")
+            guardedExit("payment"){
+                val back=compose.onNode(hasClickAction() and hasText("Zurück",substring=false))
+                back.assertIsDisplayed().performClick()
+                androidx.test.espresso.Espresso.pressBack()
+                compose.runOnIdle{assertEquals(0,paymentExitCount.value);assertNull(receiptId.value)}
+                val held=read(invoicePath)
+                assertEquals(original,held.getLong("balanceMinor"))
+                assertEquals(0,held.getJSONArray("receiptIds").length())
+                captureProfile("finance-de-light-payment-exit-held")
+            }
             waitForText("Beleg erfasst")
+            if(InstrumentationRegistry.getArguments().getString("pendingExitGate")=="payment"){
+                compose.onNode(hasClickAction() and hasText("Zurück",substring=false)).assertIsDisplayed().performClick()
+                compose.runOnIdle{assertEquals(1,paymentExitCount.value)}
+            }
             val after=read(invoicePath)
             assertEquals("partial",after.getString("state"))
             assertEquals(original-payment,after.getLong("balanceMinor"))
@@ -1420,6 +1446,14 @@ class AuthenticatedJourneyTest {
             clickIcon("Fortsetzen")
             elapsed()
             clickIcon("Senden")
+            guardedExit("voice"){
+                clickIcon("Zurück")
+                assertFullscreen()
+                androidx.test.espresso.Espresso.pressBack()
+                assertFullscreen()
+                assertEquals(before,rows(root+"/messages?mediaOnly=true&limit=100").map{it.getString("id")}.toSet())
+                captureProfile("guardian-de-dark-voice-upload-exit-held")
+            }
             waitVoice()
             val delivered=rows(root+"/messages?mediaOnly=true&limit=100").filter{it.getString("id") !in before && it.getBoolean("own")}
             assertEquals(1,delivered.size)

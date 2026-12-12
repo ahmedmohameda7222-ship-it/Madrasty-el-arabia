@@ -149,3 +149,11 @@ test('recording Back checkpoint uses only the existing authenticated media journ
   assert.match(jobs['recording-checkpoint'].if,/outputs.mode == 'recording'/);
   assert.match(JSON.stringify(jobs['recording-checkpoint'].steps),/\$AUTHENTICATED.*success/);
 });
+
+test('the held exit replay selects only real payment and voice journeys, at both Android widths',async()=>{
+  const {parse}=await import('yaml');
+  const mode=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(mode.env.MODE,/V3_ANDROID_GUARDED_EXIT_PILOT/);
+  assert.match(mode.run,/guarded-exits\).*nativeContactVoiceDeliveryAndRecipientPlayback.*nativeFinancePaymentPersistsAndPayerReadsReceipt.*length==4/);
+  assert.match(mode.run,/full\).*matrix ordinary-full.*matrix authenticated/);
+});
