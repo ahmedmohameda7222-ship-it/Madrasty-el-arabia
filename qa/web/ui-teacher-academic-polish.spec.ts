@@ -163,11 +163,30 @@ test("Teacher offering selectors show the selected context at 320px", async ({ b
             await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",device.adapter);
             const select = page.getByRole("combobox", { name: label, exact: true });
             await expect(select).toBeVisible({ timeout: 25_000 });
-            const selected = await select.evaluate(element => (element as HTMLSelectElement).selectedOptions[0].textContent);
-            const fullValue = select.locator("xpath=following-sibling::*").filter({ hasText: selected ?? "" });
-            await expect(fullValue).toBeVisible();
-            expect((await select.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-            expect(await fullValue.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+            async function expectRenderedSelection(){
+              const selected=await select.locator("option:checked").textContent();
+              expect(selected?.trim(),"selected scope label is not empty").toBeTruthy();
+              const fullValue=select.locator("xpath=following-sibling::*").filter({hasText:selected??""});
+              if(device.adapter==="web"){
+                // At desktop the product deliberately exposes the browser-native
+                // select and hides the compact mobile mirror. Keep this fallback.
+                await expect(select).toHaveCSS("opacity","1");
+                await expect(fullValue).toBeHidden();
+                const fits=await select.evaluate(element=>{
+                  const field=element as HTMLSelectElement, style=getComputedStyle(field);
+                  const text=field.selectedOptions[0].textContent??"";
+                  const context=document.createElement("canvas").getContext("2d")!;
+                  context.font=style.fontWeight+" "+style.fontSize+" "+style.fontFamily;
+                  return context.measureText(text).width<=field.clientWidth-parseFloat(style.paddingInlineStart)-parseFloat(style.paddingInlineEnd)-18;
+                });
+                expect(fits,"native desktop scope label stays visible inside its control").toBe(true);
+              }else{
+                await expect(fullValue).toBeVisible();
+                expect(await fullValue.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+              }
+              expect((await select.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+            }
+            await expectRenderedSelection();
             if(route==="academics"){
               const optionIds=await select.locator("option").evaluateAll(options=>options.map(option=>(option as HTMLOptionElement).value));
               expect([...optionIds].sort()).toEqual([offering.offeringId,allowed.offeringId].sort());
@@ -195,7 +214,7 @@ test("Teacher offering selectors show the selected context at 320px", async ({ b
               await expect(select).toHaveAttribute("data-qa-scope-changes","1");
               const changed=await select.locator("option:checked").textContent();
               expect(changed).not.toBe(existing);
-              await expect(select.locator("xpath=following-sibling::*").filter({hasText:changed??""})).toBeVisible();
+              await expectRenderedSelection();
               if(device.adapter!=="ios")await page.screenshot({path:`qa-artifacts/ui-after/teacher-scope-${device.adapter}-switched.png`,animations:"disabled"});
             }
             const layout = await page.getByRole("main").evaluate(element => {
