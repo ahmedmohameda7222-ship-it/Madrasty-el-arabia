@@ -39,6 +39,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -117,10 +118,11 @@ fun SchoolShell(
         BackHandler(enabled = selected != SchoolTab.Home && !pickerVisible) { changeTab(SchoolTab.Home) }
 
         // Medium bars use the existing scroll owner; editor roots retain a compact bar.
-        val mediumRoot = active in setOf(SchoolTab.Home, SchoolTab.Students, SchoolTab.Messages, SchoolTab.More) &&
-            LocalScreenMode.current?.showsNavigation != false
+        val showRootActions = LocalScreenMode.current?.showsNavigation != false
+        val mediumRoot = showRootActions && active in setOf(SchoolTab.Home, SchoolTab.Students, SchoolTab.Messages, SchoolTab.More)
         val scrollBehavior = key(active) { TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState()) }
         val headerActions: @Composable RowScope.() -> Unit = {
+            if (showRootActions) {
                         notificationAction()
                         if (profileAction == null) {
                             InterfaceSettingsAction(settingsAction)
@@ -144,8 +146,9 @@ fun SchoolShell(
                                 )
                             }
                         }
-
+            }
         }
+        LaunchedEffect(showRootActions) { if (!showRootActions) accountOpen = false }
         val headerColors = TopAppBarDefaults.topAppBarColors(
             containerColor = MaterialTheme.colorScheme.background,
             scrolledContainerColor = MaterialTheme.colorScheme.background,
@@ -179,7 +182,7 @@ fun SchoolShell(
                 }
             },
             bottomBar = {
-                if (LocalScreenMode.current?.showsNavigation != false) SchoolNavigationBar(
+                if (showRootActions) SchoolNavigationBar(
                     actor.persona, active, { next ->
                         if (next != active) changeTab(next)
                         else shellScroll?.let { scroll -> navigationScope.launch { scroll.scrollTo(0) } }
