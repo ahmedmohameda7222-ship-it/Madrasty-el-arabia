@@ -14,6 +14,7 @@ on:
       - 'qa/web/ui-native-reference-voice.spec.ts'
       - 'qa/web/ui-native-v3-recovery.spec.ts'
       - 'qa/web/ui-guardian-children.spec.ts'
+      - 'qa/web/ui-teacher-academic-polish.spec.ts'
 permissions:
   contents: read
 concurrency:
@@ -40,7 +41,7 @@ jobs:
           set -euo pipefail
           case "$MODE" in
             full) lanes=$(node qa/ci/web-selection.mjs matrix) ;;
-            shadow) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="core-chromium" or .lane=="core-webkit" or .lane=="account-recovery" or .lane=="compat-firefox" or .lane=="ios-finance-guardian-de-de-320" or .lane=="guardian-scope-chromium" or .lane=="guardian-scope-webkit")]} | select(.include|length==7)') ;;
+            shadow) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="core-chromium" or .lane=="core-webkit" or .lane=="account-recovery" or .lane=="compat-firefox" or .lane=="ios-finance-guardian-de-de-320" or .lane=="guardian-scope-chromium" or .lane=="guardian-scope-webkit" or .lane=="teacher-scope-webkit")]} | select(.include|length==8)') ;;
             *) exit 2 ;;
           esac
           echo "lanes=$lanes" >> "$GITHUB_OUTPUT"

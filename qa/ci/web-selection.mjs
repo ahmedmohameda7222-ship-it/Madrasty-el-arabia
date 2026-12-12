@@ -35,6 +35,7 @@ const lanes=Object.freeze({
   'core-webkit':lane('webkit',publicRules,{trace:'off'}),
   'guardian-reference':lane('webkit',[run('ui-native-reference-capture.spec.ts','capture authenticated Kinder reference evidence')]),
   'teacher-attendance':lane('chromium',[run('ui-attendance-ready.spec.ts')]),
+  'teacher-scope-webkit':lane('webkit',[run('ui-teacher-academic-polish.spec.ts','Teacher offering selectors show the selected context at 320px')]),
   'teacher-assessment':lane('webkit',[run('ui-teacher-academic-polish.spec.ts','Teacher can open a homework roster and save zero without grading the second pupil|Teacher exam editing and reviewed publication remain separate from Parent result visibility',{},undefined,2)]),
   'finance-admin-de':finance('admin-de'),
   'finance-admin-ar':finance('admin-ar'),

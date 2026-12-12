@@ -119,8 +119,31 @@ test("Teacher offering selectors show the selected context at 320px", async ({ c
   const school = schoolFixtures();
   try {
     await school.seed();
-    await setUpCalendar(school, await school.bearer("admin", "admin"));
+    const admin=await school.bearer("admin","admin");
+    const {apple,berry,offering,ids,command}=await setUpCalendar(school,admin);
+    const staff=(await fixtureApi(school,"/school/staff",{token:admin,persona:"admin"})).payload.data as {id:string;accountId:string}[];
+    const teacher=staff.find(member=>member.accountId===ids.teacher);
+    const foreignTeacher=staff.find(member=>member.accountId===ids["teacher-other"]);
+    expect(teacher).toBeDefined();
+    expect(foreignTeacher).toBeDefined();
+    const subjects=(await fixtureApi(school,"/school/subjects",{token:admin,persona:"admin"})).payload.data as {id:string;code:string;archived?:boolean}[];
+    const alternateSubject=subjects.find(subject=>subject.code!=="FIQH"&&!subject.archived);
+    expect(alternateSubject).toBeDefined();
+    const capabilities=["academics.plan","academics.log","academics.grade","academics.publish"];
+    const assign=(classId:string,staffId:string,key:string)=>command(`/school/classes/${classId}/assignments`,key,{
+      staffId,kind:"subject",subjectId:alternateSubject!.id,from:clock.startsOn,untilExclusive:clock.endsExclusive,capabilities,
+    });
+    const allowed=await assign(apple.id,teacher!.id,"scope-allowed");
+    const denied=await assign(berry.id,foreignTeacher!.id,"scope-denied");
+    expect(typeof offering.offeringId).toBe("string");
+    expect(typeof allowed.offeringId).toBe("string");
+    expect(typeof denied.offeringId).toBe("string");
     const token = await school.bearer("teacher", "teacher");
+    const foreignToken=await school.bearer("teacher-other","teacher");
+    const authorized=(await fixtureApi(school,"/academics/offerings",{token,persona:"teacher"})).payload.data as {id:string;canLog:boolean}[];
+    const foreign=(await fixtureApi(school,"/academics/offerings",{token:foreignToken,persona:"teacher"})).payload.data as {id:string;canLog:boolean}[];
+    expect(authorized.filter(option=>option.canLog).map(option=>option.id).sort()).toEqual([offering.offeringId,allowed.offeringId].sort());
+    expect(foreign.some(option=>option.id===denied.offeringId&&option.canLog)).toBe(true);
     await context.addCookies([
       { name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" },
     ]);
@@ -130,6 +153,7 @@ test("Teacher offering selectors show the selected context at 320px", async ({ c
       await page.setViewportSize({ width: 320, height: 700 });
       try {
         await page.goto(`/de/school/more/${route}`);
+        await expect(page.locator(".school-shell")).toHaveAttribute("data-platform","ios");
         const select = page.getByRole("combobox", { name: label, exact: true });
         await expect(select).toBeVisible({ timeout: 25_000 });
         const selected = await select.evaluate(element => (element as HTMLSelectElement).selectedOptions[0].textContent);
@@ -137,6 +161,31 @@ test("Teacher offering selectors show the selected context at 320px", async ({ c
         await expect(fullValue).toBeVisible();
         expect((await select.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         expect(await fullValue.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+        if(route==="academics"){
+          const optionIds=await select.locator("option").evaluateAll(options=>options.map(option=>(option as HTMLOptionElement).value));
+          expect([...optionIds].sort()).toEqual([offering.offeringId,allowed.offeringId].sort());
+          expect(optionIds).not.toContain(denied.offeringId);
+          const initial=await select.inputValue();
+          const replacement=optionIds.find(id=>id!==initial)!;
+          expect(replacement).toBeTruthy();
+          const existing=await select.locator("option:checked").textContent();
+          await select.evaluate(field=>{
+            field.setAttribute("data-qa-scope-changes","0");
+            field.addEventListener("change",()=>field.setAttribute("data-qa-scope-changes",String(Number(field.getAttribute("data-qa-scope-changes"))+1)));
+          });
+          const nextResponse=page.waitForResponse(response=>{
+            const url=new URL(response.url());
+            return url.origin===localOrigin&&url.pathname==="/api/v1/academics/teaching-log"&&url.searchParams.get("offeringId")===replacement&&response.request().method()==="GET";
+          });
+          await select.selectOption(replacement);
+          const response=await nextResponse;
+          expect(response.status()).toBe(200);
+          await expect(select).toHaveValue(replacement);
+          await expect(select).toHaveAttribute("data-qa-scope-changes","1");
+          const changed=await select.locator("option:checked").textContent();
+          expect(changed).not.toBe(existing);
+          await expect(select.locator("xpath=following-sibling::*").filter({hasText:changed??""})).toBeVisible();
+        }
         const layout = await page.getByRole("main").evaluate(element => {
           const box = element.getBoundingClientRect();
           return { overflow: element.scrollWidth - element.clientWidth, offenders: Array.from(element.querySelectorAll("*")).filter(node => { const r = node.getBoundingClientRect(); return r.width > 0 && (r.right > box.right + 1 || r.left < box.left - 1); }).slice(0, 12).map(node => ({ tag: node.tagName, className: node.getAttribute("class"), text: node.textContent?.slice(0, 80) })) };
