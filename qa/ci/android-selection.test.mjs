@@ -636,3 +636,16 @@ test('Native Report revocation is exact and the independent wider clipboard fail
   assert.equal(androidMatrix('legacy-copy-390').include[0].target,'google_apis');
   assert.equal(androidMatrix('legacy-copy-390').include[0].width,390);
 });
+
+test('Native language recovery bundles only actual red 320/390 phases with exact scoped retries',()=>{
+  const rows=androidMatrix('ordinary-language-recovery').include;
+  assert.deepEqual(rows.map(({width,target,cohort})=>({width,target,cohort})),[
+    {width:320,target:'default',cohort:'language-320'},{width:390,target:'google_apis',cohort:'language-390'},
+  ]);
+  for(const name of ['320-wizard','320-signout','390-wizard','390-attendance','390-outline']){
+    const [one,...other]=androidMatrix('ordinary-language-'+name).include;
+    assert.deepEqual(other,[]);
+    assert.equal(one.cohort,name.slice(4));
+  }
+  assert.throws(()=>androidMatrix('ordinary-language-390-signout'),/Unapproved/);
+});

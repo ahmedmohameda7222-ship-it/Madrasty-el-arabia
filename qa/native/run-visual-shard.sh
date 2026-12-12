@@ -8,7 +8,7 @@ count="${3:?expected screenshot count required}"
 [[ "$count" =~ ^[0-9]+$ ]]
 [[ -z "$folder" || "$folder" =~ ^madrasty-[a-z-]+-qa$ ]]
 evidence="${QA_ORDINARY_EVIDENCE_ROOT:-qa-artifacts/native-visual}"
-case "$evidence" in qa-artifacts/native-visual|qa-artifacts/native-visual/children/outline|qa-artifacts/native-visual/children/attendance) ;; *) exit 2 ;; esac
+case "$evidence" in qa-artifacts/native-visual|qa-artifacts/native-visual/children/outline|qa-artifacts/native-visual/children/attendance|qa-artifacts/native-visual/children/wizard|qa-artifacts/native-visual/children/signout) ;; *) exit 2 ;; esac
 mkdir -p "$evidence"
 adb install -r -t qa-native-apks/app.apk
 adb install -r -t qa-native-apks/tests.apk

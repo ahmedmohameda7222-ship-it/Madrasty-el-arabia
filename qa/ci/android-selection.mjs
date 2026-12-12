@@ -33,6 +33,14 @@ export function androidMatrix(kind){
     const cohort=kind==='ordinary-320-cohort'?'both':kind.slice('ordinary-320-'.length);
     return {include:[{id:kind,width:320,target:'default',journey:'',folder:'',count:0,cohort}]};
   }
+  const languageRow=(width,cohort)=>({id:`ordinary-language-${width}-${cohort}`,width,target:width===320?'default':'google_apis',journey:'',folder:'',count:0,cohort});
+  if(kind==='ordinary-language-recovery')return {include:[languageRow(320,'language-320'),languageRow(390,'language-390')]};
+  const languageSubset=/^ordinary-language-(320|390)-(wizard|signout|attendance|outline)$/.exec(kind);
+  if(languageSubset){
+    const width=Number(languageSubset[1]),cohort=languageSubset[2];
+    if(!(width===320?['wizard','signout']:['wizard','attendance','outline']).includes(cohort))throw new Error('Unapproved single-case Native language retry');
+    return {include:[languageRow(width,cohort)]};
+  }
   if(kind==='legacy-copy-320'||kind==='legacy-copy-390'){
     const width=Number(kind.slice(-3));
     const candidates=legacyOrdinary.filter(row=>row.width===width&&row.journey==='de.madrasty.app.comms.CommunicationVisualTest#nativeLongPressOpensActionsAndCopiesMessage');
