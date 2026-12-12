@@ -196,7 +196,7 @@ jobs:
             adb shell wm density 320
             test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "$EXPECTED_API"
             case "$FONT_SCALE" in '') ;; 1.0|2.0) adb shell settings put system font_scale "$FONT_SCALE" && test "$(adb shell settings get system font_scale | tr -d '\r')" = "$FONT_SCALE" ;; *) exit 2 ;; esac
-            bash qa/native/run-visual-shard.sh "$JOURNEY" "$FOLDER" "$PNG_COUNT"
+            bash qa/native/run-visual-shard.sh "$JOURNEY" "$FOLDER" "$PNG_COUNT" || { if [ -n "$FONT_SCALE" ]; then mkdir -p qa-artifacts/native-visual/screens; adb pull "/sdcard/Download/madrasty-font-qa/." qa-artifacts/native-visual/screens/ || true; fi; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

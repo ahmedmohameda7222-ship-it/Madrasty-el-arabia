@@ -177,6 +177,7 @@ class NativePolishShellTest {
                 val action=compose.onNode(hasClickAction() and hasText(signIn,substring=false))
                 if(!action.isDisplayed())action.performScrollTo()
                 action.assertIsDisplayed().assertIsNotEnabled().assertHeightIsAtLeast(48.dp)
+                capture(language,"action")
                 val layout=SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
                 for(label in listOf(brand,signIn)){
                     val nodes=compose.onAllNodes(hasText(label,substring=false) and layout,useUnmergedTree=true)
@@ -186,12 +187,13 @@ class NativePolishShellTest {
                         nodes[index].performSemanticsAction(SemanticsActions.GetTextLayoutResult){get->assertTrue(get(results))}
                         assertEquals(1,results.size)
                         val text=results.single()
-                        assertTrue(!text.hasVisualOverflow)
-                        for(line in 0 until text.lineCount)assertTrue(!text.isLineEllipsized(line))
+                        val owner=if(label==brand)"brand" else "sign-in-label"
+                        val diagnostic="scale=$systemScale language=$language owner=$owner index=$index size=${text.size} paragraph=${text.multiParagraph.width}x${text.multiParagraph.height} lines=${text.lineCount} overflowW=${text.didOverflowWidth} overflowH=${text.didOverflowHeight}"
+                        assertTrue(diagnostic,!text.hasVisualOverflow)
+                        for(line in 0 until text.lineCount)assertTrue(diagnostic,!text.isLineEllipsized(line))
                     }
                 }
                 compose.runOnIdle{assertEquals(null,model.session)}
-                capture(language,"action")
             }
         }finally{device.runOnMainSync{store.clear()}}
     }
