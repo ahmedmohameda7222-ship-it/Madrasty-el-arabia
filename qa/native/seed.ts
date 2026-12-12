@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
 import {importPreviewSchema} from "../../packages/contracts/src/school/imports";
+import {directoryEntrySchema,type DirectoryTarget} from "../../packages/contracts/src/account";
+import {directStaffAccountSchema} from "../../packages/contracts/src/identity";
+import {threadReceipt,threadSummary} from "../../packages/contracts/src/comms/threads";
 import {writeFile} from "node:fs/promises";
 import {resolve,relative} from "node:path";
 import {schoolFixtures} from "../fixtures/school";
@@ -32,6 +35,66 @@ try{
   const admin=await school.bearer("admin","admin");
   const {apple,berry,offering,command:calendarCommand}=await setUpCalendar(school,admin);
   assert.match(apple.id,/^[0-9a-f-]{36}$/);
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0403_nativeCleanInboxReselectionScrollsItsOwnLiveList"){
+    // At 80dp minimum per real Material row, twelve conversations exceed
+    // the whole 844dp device, without reducing the app's viewport.
+    const count=12;
+    const guardian=await school.bearer("guardian-ar","guardian");
+    const viewer={token:guardian,persona:"guardian" as const};
+    const read=async(role:"teacher"|"office")=>directoryEntrySchema.array().parse(
+      (await fixtureApi(school,`/directory?limit=30&view=all&role=${role}`,viewer)).payload.data);
+    const targets=new Map<string,DirectoryTarget>();
+    const add=(target:DirectoryTarget)=>targets.set(target.kind+":"+target.id,target);
+    const teachers=await read("teacher");
+    const offices=await read("office");
+    assert.ok(teachers.some(x=>x.target.kind==="person"),"Existing scoped Guardian teacher target required");
+    for(const entry of [...teachers,...offices])add(entry.target);
+    const addedStaff:string[]=[];
+    const provisionCount=Math.max(0,count-targets.size);
+    for(let i=1;i<=provisionCount;i++){
+      const n=String(i).padStart(2,"0");
+      // Use the ordinary authenticated provisioning and roster-assignment
+      // endpoints in this disposable school. Only class communication is
+      // assigned; the extra teacher credential is never exported.
+      const staff=directStaffAccountSchema.parse((await fixtureApi(school,"/staff/provision",{
+        token:admin,persona:"admin",method:"POST",key:`${school.run}.inbox-roster-${n}`,status:201,
+        body:{role:"teacher",displayName:`QA Inbox Teacher ${n}`,email:`qa-${school.run}-inbox-roster-${n}@madrasty.invalid`,
+          password:"Qa1!"+randomUUID(),correspondenceLocale:"de",workPhone:null,capabilities:[]},
+      })).payload.data);
+      assert.equal(staff.role,"teacher");
+      await calendarCommand(`/school/classes/${apple.id}/assignments`,`native-inbox-roster-${n}`,{
+        staffId:staff.staffId,kind:"support",subjectId:null,from:schoolClock.startsOn,untilExclusive:schoolClock.endsExclusive,
+        capabilities:["comms.class"],
+      });
+      addedStaff.push(staff.staffId);
+    }
+    const authorizedTeachers=await read("teacher");
+    for(const staffId of addedStaff){
+      const target=authorizedTeachers.find(entry=>entry.target.kind==="person"&&entry.target.id===staffId)?.target;
+      assert.ok(target,"New support teacher must be in the actual authorized Guardian directory");
+      add(target);
+    }
+    const selected=[...targets.values()].slice(0,count);
+    assert.equal(selected.length,count);
+    const threadIds:string[]=[];
+    for(const [index,target] of selected.entries()){
+      const nonce=randomUUID();
+      const body=`QA scoped Inbox row ${String(index+1).padStart(2,"0")}`;
+      const receipt=threadReceipt.parse((await fixtureApi(school,"/threads",{
+        ...viewer,method:"POST",key:nonce,status:[200,201],
+        body:{target,firstMessage:{clientMessageId:nonce,body}},
+      })).payload.data);
+      threadIds.push(receipt.threadId);
+    }
+    assert.equal(new Set(threadIds).size,count,"Each authorized target must create a distinct conversation");
+    const realList=threadSummary.array().parse((await fixtureApi(school,"/threads?limit=30&includeEmpty=false&archived=false&unread=false",viewer)).payload.data);
+    assert.deepEqual(realList.map(row=>row.id).sort(),[...threadIds].sort());
+    assert.ok(realList.every(row=>row.latestPreview?.startsWith("QA scoped Inbox row ")&&!row.archived));
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,
+      inboxReselection:{threadIds}}),{flag:"wx",mode:0o600});
+    console.log("Seeded 12 distinct real authorized Guardian Inbox rows at full-screen fixture scope.");
+    return;
+  }
   if(process.env.QA_NATIVE_JOURNEY==="uiT0606NativeSavedImportResumesWithoutWrites"){
     const base="/school/family-imports";
     const fileName="qa-native-t0606-saved.csv";
@@ -81,7 +144,7 @@ try{
   }
 
   if(process.env.QA_NATIVE_JOURNEY==="nativeConversationVerticalHoldNeverOpensActions"){
-    const guardian=await school.bearer("guardian-ar","guardian"),teacher=await school.bearer("teacher","teacher");
+    const guardian=await school.bearer("guardian-ar","guardian");
     const viewer={token:guardian,persona:"guardian" as const};
     const directory=(await fixtureApi(school,"/directory?limit=100",viewer)).payload.data;
     const target=directory.find((entry:{displayName:string;target:{kind:string}})=>
@@ -96,7 +159,7 @@ try{
     for(let index=1;index<=14;index++){
       const key=randomUUID();
       verticalTail=prefix+String(index).padStart(2,"0")+" with a bounded long-press target";
-      await fixtureApi(school,path+"/messages",{token:teacher,persona:"teacher",method:"POST",key,status:201,
+      await fixtureApi(school,path+"/messages",{...viewer,method:"POST",key,status:201,
         body:{clientMessageId:key,body:verticalTail}});
     }
     const before=(await fixtureApi(school,path,viewer)).payload.data;
@@ -106,6 +169,11 @@ try{
     });
     const ready=(await fixtureApi(school,path,viewer)).payload.data;
     assert.equal(ready.readThroughSeq,ready.lastSequence);
+    assert.equal(ready.canReply,true);
+    const projected=(await fixtureApi(school,path+"/messages?limit=30&timeline=true",viewer)).payload.data;
+    assert.equal(projected.length,14);
+    assert.ok(projected.every((item:{source:string;own:boolean;replyable:boolean})=>
+      item.source==="human"&&item.own===true&&item.replyable===true),"Own fixture messages must retain real reply eligibility");
     await writeFile(output,JSON.stringify({emails,password:school.password,chat:{thread,verticalTail}}),{flag:"wx",mode:0o600});
     console.log("Seeded 14 real synthetic messages in one authorized thread; initial read already authoritative.");
     return;

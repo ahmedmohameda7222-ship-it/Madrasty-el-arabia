@@ -4315,7 +4315,11 @@ class AuthenticatedJourneyTest {
         }
     }
 
-    @Test fun nativeAdminCustomFamilyInvoiceAndSchedule(){
+    @Test fun nativeAdminCustomFamilyInvoiceAndSchedule() = nativeAdminCustomFamilyInvoice(reviewEditOnly=false)
+
+    @Test fun uiT0606NativeCustomInvoiceReviewEditRestoresDraft() = nativeAdminCustomFamilyInvoice(reviewEditOnly=true)
+
+    private fun nativeAdminCustomFamilyInvoice(reviewEditOnly:Boolean){
         val store=ViewModelStore()
         val language=mutableStateOf("de")
         val dark=mutableStateOf(false)
@@ -4396,6 +4400,7 @@ class AuthenticatedJourneyTest {
                 clickWorkflowControl("finance-month-choice-"+desired.monthValue,short,scroll=true)
                 assertBillingMonth(to)
             }
+            if(!reviewEditOnly){
             chooseBillingMonth(month,nextMonth)
             fill(searchLabel,familyName)
             click("Suchen")
@@ -4423,6 +4428,14 @@ class AuthenticatedJourneyTest {
             compose.waitUntil(30_000){compose.onAllNodes(hasSetTextAction() and hasText(searchLabel,substring=false)).fetchSemanticsNodes().size==1}
             field(searchLabel).assertTextContains(familyName,substring=true)
             clickWorkflowControl("finance-family-$family",familyName,scroll=true)
+            }else{
+                assertBillingMonth(month)
+                fill(searchLabel,familyName)
+                click("Suchen")
+                clickWorkflowControl("finance-family-$family",familyName,scroll=true)
+                compose.waitUntil(30_000){(nav.value.page as? WorkspacePage.Invoices)?.family==family}
+                assertEquals(month,(nav.value.page as WorkspacePage.Invoices).period)
+            }
             val issue=hasClickAction() and hasText("Rechnungen ausstellen",substring=false) and isEnabled()
             compose.waitUntil(30_000){compose.onAllNodes(issue).fetchSemanticsNodes().size==2}
             clickWorkflowControl("finance-family-issue-$child","Rechnungen ausstellen",scroll=true)
@@ -4430,12 +4443,60 @@ class AuthenticatedJourneyTest {
             val issueRoute=nav.value.page as WorkspacePage.IssueInvoices
             assertEquals(child,issueRoute.student);assertEquals(month,issueRoute.period);assertTrue(issueRoute.custom)
             waitForText("Individuelle Monatsgebühr")
-            fill("Fälligkeitsdatum (YYYY-MM-DD)","$month-25")
-            fill("Position auf Arabisch","رسوم شهرية خاصة")
-            fill("Position auf Deutsch","Native individuelle Monatsgebühr")
+            val dueLabel="Fälligkeitsdatum (YYYY-MM-DD)"
+            val monthLabel="Abrechnungsmonat (YYYY-MM)"
+            val lineAr="رسوم شهرية خاصة"
+            val lineDe="Native individuelle Monatsgebühr"
+            val pupilInvoiceRead="/finance/invoices?limit=25&studentId=$child&period=$month"
+            val familyRead="/finance/families/$family?period=$month"
+            val initialFamily=if(reviewEditOnly)read(familyRead).toString() else null
+            if(reviewEditOnly)assertTrue(rows(pupilInvoiceRead).isEmpty())
+            fill(dueLabel,"$month-25")
+            fill("Position auf Arabisch",lineAr)
+            fill("Position auf Deutsch",lineDe)
             fill("Betrag","45.00")
             click("Vorschau")
             waitForText("Bereit zur Ausstellung")
+            if(reviewEditOnly){
+                fun visible(match:SemanticsMatcher):SemanticsNodeInteraction{
+                    compose.waitUntil(30_000){compose.onAllNodes(match).fetchSemanticsNodes().size==1}
+                    val node=compose.onNode(match)
+                    if(!node.isDisplayed())node.performScrollTo()
+                    return node.assertIsDisplayed()
+                }
+                fun assertNoIssue(){
+                    assertTrue("A preview must never issue an invoice",rows(pupilInvoiceRead).isEmpty())
+                    assertEquals("Family invoice scope changed before confirmation",initialFamily,read(familyRead).toString())
+                }
+                fun assertReview(minor:String,stage:String){
+                    assertEquals(issueRoute,nav.value.page)
+                    visible(hasText("Vorschau",substring=true) and hasText(month,substring=true))
+                    visible(hasText(childName,substring=true))
+                    visible(hasText(dueLabel,substring=true) and hasText("$month-25",substring=true))
+                    visible(hasText(lineDe,substring=true))
+                    visible(hasText("Gesamt",substring=true) and hasText(minor,substring=true))
+                    visible(hasText("Bereit zur Ausstellung")).let{captureProfile("finance-custom-review-edit-"+stage,region=it)}
+                    assertNoIssue()
+                    visible(hasClickAction() and hasText("Ausstellung bestätigen")).assertIsEnabled()
+                }
+                assertReview("45,00","first-ready")
+                visible(hasClickAction() and hasText("Bearbeitung fortsetzen")).assertIsEnabled().performTouchInput{click()}
+                visible(hasSetTextAction() and hasText(monthLabel)).assertTextContains(month)
+                visible(hasSetTextAction() and hasText(dueLabel)).assertTextContains("$month-25")
+                visible(hasText("Ausgewählt: 1"))
+                visible(hasText(childName,substring=true) and isSelected())
+                visible(hasSetTextAction() and hasText("Position auf Arabisch")).assertTextContains(lineAr)
+                visible(hasSetTextAction() and hasText("Position auf Deutsch")).assertTextContains(lineDe)
+                visible(hasSetTextAction() and hasText("Betrag")).assertTextContains("45.00")
+                compose.onAllNodesWithText("Ausstellung bestätigen").assertCountEquals(0)
+                assertNoIssue()
+                fill("Betrag","46.23")
+                visible(hasClickAction() and hasText("Vorschau")).assertIsEnabled().performTouchInput{click()}
+                waitForText("Bereit zur Ausstellung")
+                assertReview("46,23","fresh-ready")
+                compose.onAllNodes(hasText("Gesamt",substring=true) and hasText("45,00",substring=true)).assertCountEquals(0)
+                return
+            }
             captureWorkflowMatrix("admin-family-custom-review",language,dark,"Bereit zur Ausstellung","جاهزة للإصدار",scroll=true)
             click("Ausstellung bestätigen")
             waitForText("Ausgestellt: 1 · Vorhanden: 0 · Übersprungen: 0")

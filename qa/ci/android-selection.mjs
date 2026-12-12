@@ -202,6 +202,9 @@ export function androidMatrix(kind){
   if(kind==='publication-retry')return {include:publicationRetry};
   const conversationVertical=[{width:390,journey:optionalNativeJourneys.conversationVerticalHold}];
   if(kind==='conversation-vertical-390')return {include:conversationVertical};
+  const customInvoiceReviewEdit=[{width:390,journey:optionalNativeJourneys.customInvoiceReviewEdit}];
+  if(kind==='custom-invoice-review-edit-390')return {include:customInvoiceReviewEdit};
+  if(kind==='inbox-conversation-invoice')return {include:[...inboxRootReselect,...conversationVertical,...customInvoiceReviewEdit]};
   if(kind==='conversation-grade-calendar-writes')return {include:[...conversationVertical,...individualGradeSaveRetry,...publicationRetry]};
   const authHomePull=systemProfileBack.map(row=>({...row,variant:'home-pull-authenticated'}));
   if(kind==='home-pull-authenticated')return {include:authHomePull};
@@ -231,7 +234,7 @@ export function androidMatrix(kind){
   if(kind==='native-report-revocation')return {include:reportRevocation};
   const canonicalExam=[320,390].map(width=>({width,journey:optionalNativeJourneys.canonicalExam}));
   if(kind==='native-canonical-exam')return {include:canonicalExam};
-  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...paymentRetry,...advancedPaymentRetry,...inboxRootReselect,...teacherAttendanceReselect,...contactTextRetry,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...voiceContact,...individualGrade,...individualGradeSaveRetry,...financeSummaryRecovery,...financeNumeric,...distinctGuardianSwitch,...guardianBrowseAnchor,...guardianPersistentNav,...guardianMaterialRipple,...classDisclosure,...guardianBrowseRevocation,...releaseVersionState,...dirtyPayment,...dirtyReview,...systemGradeBack,...systemProfileBack,...financeTaskShell,...financeQuickShell,...heldTeacherRead,...nativeInboxPull,...nativeInboxIme,...profilePending,...rootReselect,...detailReselect,...profileEdge,...publicationPending,...familyResume,...calendarInline,...publicationRetry,...conversationVertical,...authHomePull,...dirtyRoleProfile,...dirtyTaskPull,...scopedLanguage,...preferencesPull,...bankDirty,...directorySearch,...staffSearch,...canonicalExam,...staffCreationCancel,...guardianCleanBrowse,...reportRevocation]};
+  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...paymentRetry,...advancedPaymentRetry,...inboxRootReselect,...teacherAttendanceReselect,...contactTextRetry,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...voiceContact,...individualGrade,...individualGradeSaveRetry,...financeSummaryRecovery,...financeNumeric,...distinctGuardianSwitch,...guardianBrowseAnchor,...guardianPersistentNav,...guardianMaterialRipple,...classDisclosure,...guardianBrowseRevocation,...releaseVersionState,...dirtyPayment,...dirtyReview,...systemGradeBack,...systemProfileBack,...financeTaskShell,...financeQuickShell,...heldTeacherRead,...nativeInboxPull,...nativeInboxIme,...profilePending,...rootReselect,...detailReselect,...profileEdge,...publicationPending,...familyResume,...calendarInline,...publicationRetry,...conversationVertical,...customInvoiceReviewEdit,...authHomePull,...dirtyRoleProfile,...dirtyTaskPull,...scopedLanguage,...preferencesPull,...bankDirty,...directorySearch,...staffSearch,...canonicalExam,...staffCreationCancel,...guardianCleanBrowse,...reportRevocation]};
   throw new Error(`Unknown Android V3 matrix: ${JSON.stringify(kind)}`);
 }
 if(import.meta.url===pathToFileURL(process.argv[1]??'').href){

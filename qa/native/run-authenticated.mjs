@@ -392,6 +392,20 @@ let staffProvisionRequests=0;
 const observeStaffProvision=staffCreationCancel?({method,url})=>{
   if(method==="POST"&&url==="/api/v1/staff/provision")staffProvisionRequests++;
 }:undefined;
+const customInvoiceReviewEdit=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.customInvoiceReviewEdit;
+let customInvoicePreviews=0,customInvoiceBatchAttempts=0,watchNativeInvoiceEdit=false;
+const customInvoiceStatuses=[];
+const observeCustomInvoiceEdit=customInvoiceReviewEdit?({method,url})=>{
+  if(!watchNativeInvoiceEdit||method!=="POST")return;
+  if(url==="/api/v1/finance/invoice-batches"){
+    customInvoiceBatchAttempts++;
+    throw Error("Isolated custom invoice review must never issue a batch");
+  }
+  if(url==="/api/v1/finance/invoice-previews")customInvoicePreviews++;
+}:undefined;
+const observeCustomInvoiceStatus=customInvoiceReviewEdit?({method,url,status})=>{
+  if(watchNativeInvoiceEdit&&method==="POST"&&url==="/api/v1/finance/invoice-previews")customInvoiceStatuses.push(status);
+}:undefined;
 const profileStatuses=[];
 const publicationStatuses=[];
 const observeAppStatus=(profilePending||publicationPending)?({method,url,status})=>{
@@ -542,8 +556,8 @@ try{
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
-    beforeForward:observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard),
-    observeStatus:(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeAppStatus??observeReportScope,
+    beforeForward:observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
+    observeStatus:(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeAppStatus??observeReportScope,
     beforeDelivery:paymentRetryGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery,
     observeDelivery:paymentRetryGate?.observeDelivery??reportRevokeGate?.observeDelivery,
     observeCompletedDelivery:scopeReadGate?.observeDelivery,
@@ -726,6 +740,7 @@ try{
     console.log("Verified private native fixture; starting exact Android method "+selected[0]);
     if(releaseVersionMode)releaseVersionReads=0;
     classWatch=classDisclosure;
+    watchNativeInvoiceEdit=customInvoiceReviewEdit;
     calendarWatch=calendarInline;
     const raw=await instrument(selector);
     if(paymentRetryGate)console.log("Native payment retry delivery stages: "+JSON.stringify(paymentRetryGate.diagnostic()));
@@ -736,6 +751,13 @@ try{
       xml=verifyNativeInstrumentation(raw,selected[0]);
       pendingGate?.verifyCompleted();
       savedImportGate?.verifyCompleted();
+      if(customInvoiceReviewEdit){
+        assert.equal(width,390,"exact Native invoice review edit is A390");
+        assert.equal(customInvoiceBatchAttempts,0,"Custom invoice review dispatched batch");
+        assert.equal(customInvoicePreviews,2,"Expected a fresh real preview after editing");
+        assert.deepEqual(customInvoiceStatuses,[201,201],"Expected two actual successful previews");
+        console.log("Verified two actual custom invoice previews and zero batch requests during Native review edit.");
+      }
       if(calendarInline){
         const corpus=command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat","files/native-qa-calendar-inline-focus-witness"]);
         assert.ok(corpus.length<=512);
@@ -842,7 +864,7 @@ try{
       if(dirtyPayment)console.log("Verified synthetic dirty native payment retains its draft on cancel without a receipt.");
     }
     catch(error){
-      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
+      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
       if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
       if(selected.includes(optionalNativeJourneys.guardianMaterialRipple)){
         try{
