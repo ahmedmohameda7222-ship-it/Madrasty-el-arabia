@@ -177,12 +177,12 @@ class NativeCalendarInlineFocusTest {
                     compose.onAllNodes(isDialog()).assertCountEquals(0)
                 }
                 val role=SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Checkbox)
-                fun weekday(index:Int)=role and hasAnySibling(hasText(label(days[index]),substring=false))
+                fun weekday(index:Int)=role and hasText(label(days[index]),substring=false) and hasClickAction()
                 fun verifyWeekdays(){
                     verifiedWeekdayCount=0
                     for(index in days.indices){
                         phase="$lang-authoritative-weekday-${index+1}"
-                        val checkbox=resolve(weekday(index),unmerged=true)
+                        val checkbox=resolve(weekday(index)).assertHeightIsAtLeast(48.dp)
                         if(index+1 in authoritativeDays)checkbox.assertIsOn() else checkbox.assertIsOff()
                         verifiedWeekdayCount++
                     }
@@ -191,11 +191,11 @@ class NativeCalendarInlineFocusTest {
                 open()
                 verifyWeekdays()
                 phase="$lang-reveal-monday"
-                val monday=resolve(weekday(0),unmerged=true)
+                val monday=resolve(weekday(0))
                 monday.performScrollTo().assertIsDisplayed()
                 phase="$lang-keyboard-monday"
                 var tabs=0
-                while(compose.onAllNodes(weekday(0) and isFocused(),useUnmergedTree=true).fetchSemanticsNodes().isEmpty()&&tabs<36){
+                while(compose.onAllNodes(weekday(0) and isFocused()).fetchSemanticsNodes().isEmpty()&&tabs<36){
                     instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
                     compose.waitForIdle()
                     tabs++
@@ -204,7 +204,7 @@ class NativeCalendarInlineFocusTest {
                 monday.assertIsFocused()
                 phase="$lang-keyboard-tuesday"
                 instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
-                resolve(weekday(1),unmerged=true).assertIsFocused().assertIsDisplayed()
+                resolve(weekday(1)).assertIsFocused().assertIsDisplayed()
                 phase="$lang-capture-weekday"
                 capture(lang)
                 phase="$lang-stage-dirty-weekday"
