@@ -570,6 +570,27 @@ test("UI-T04-04 staged payment amount requires explicit discard before returning
     await dialog.getByRole("button",{name:"Änderungen verwerfen",exact:true}).click();
     await expect(page).toHaveURL(isInvoice,{timeout:20_000});
     expect(await read()).toEqual(before);
+    // Exercise the same protected Back for a genuinely reviewed but
+    // unsubmitted advanced draft, without re-seeding or writing a receipt.
+    await page.goto(paymentUrl);
+    await page.getByText("Weitere Optionen",{exact:true}).click();
+    await page.getByRole("link",{name:"Mehrere Rechnungen oder Überzahlung",exact:true}).click();
+    await expect(page).toHaveURL(url=>url.searchParams.get("advanced")==="1"&&url.searchParams.get("invoice")===invoice.id,{timeout:20_000});
+    await amount.fill("57,00");
+    await page.getByRole("checkbox",{name:"Ich habe den externen Geldeingang bestätigt",exact:true}).check();
+    await page.getByRole("button",{name:"Prüfen",exact:true}).click();
+    const confirm=page.getByRole("button",{name:"Bestätigen",exact:true});
+    await expect(confirm).toBeVisible();
+    await back.click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button",{name:"Abbrechen",exact:true}).click();
+    await expect(back).toBeFocused();
+    await expect(page.getByText(/57,00.*€/)).toBeVisible();
+    await expect(confirm).toBeEnabled();
+    await back.click();
+    await dialog.getByRole("button",{name:"Änderungen verwerfen",exact:true}).click();
+    await expect(page).toHaveURL(isInvoice,{timeout:20_000});
+    expect(await read()).toEqual(before);
     expect(receipts).toBe(0);
   }finally{await context.close();await school.close();}
 });

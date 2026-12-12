@@ -428,3 +428,16 @@ test('Profile exit selects only missing Web checks on the real applicable adapte
     assert.equal(lane.specs[0].env.QA_V3_OWN_PROFILE_ADAPTER,adapter);
   }
 });
+
+test('dirty payment rechecks all adapters and independently measures affected real pending guards',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {parse}=await import('yaml');
+  const selector=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(selector.run,/payment-dirty-green.*payment-dirty-.*payment-profile-ios.*payment-profile-web.*payment-profile-adv-ios.*length==6/);
+  for(const [label,engine,adapter] of [['ios','webkit','ios'],['android','chromium','android'],['desktop','chromium','web']]){
+    const lane=getWebLane('payment-dirty-'+label);
+    assert.equal(lane.project,engine);
+    assert.equal(lane.specs.length,1);
+    assert.equal(lane.specs[0].env.QA_V3_PAYMENT_PROFILE,adapter);
+  }
+});
