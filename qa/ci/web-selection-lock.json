@@ -279,5 +279,14 @@
   ],
   "grade-individual-busy-desktop": [
     "3d5dbe2a701c975ff614fe74cb39fc1c4bbfd7451e2ae164cbfec9b57ada8298"
+  ],
+  "attendance-browser-history-ios": [
+    "fd72b552be6a5179baa453fca450100b747a403f162496f3836c126310dff095"
+  ],
+  "attendance-browser-history-android": [
+    "0042410f14348dbe2ebebc6b671e54228565bf706e5c5666ed34c19923289a72"
+  ],
+  "attendance-browser-history-web": [
+    "0042410f14348dbe2ebebc6b671e54228565bf706e5c5666ed34c19923289a72"
   ]
 }

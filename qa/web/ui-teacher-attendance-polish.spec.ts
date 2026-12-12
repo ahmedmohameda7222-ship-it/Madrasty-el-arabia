@@ -20,6 +20,7 @@ test.use(editorBrowserOptions);
 test("Teacher iPhone roster saves above the tab bar and keeps navigation tappable", async ({ page, context, browserName }) => {
   test.setTimeout(120_000);
   const school = schoolFixtures();
+  const actualHistory=process.env.QA_V3_ATTENDANCE_REAL_HISTORY==="1";
   try {
     await school.seed();
     const { apple, ids } = await setUpCalendar(school, await school.bearer("admin", "admin"));
@@ -34,14 +35,44 @@ test("Teacher iPhone roster saves above the tab bar and keeps navigation tappabl
       { name: "madrasty-session", value: teacher, url: localOrigin, httpOnly: true, sameSite: "Lax" },
       { name: "madrasty-csrf", value: randomUUID().replaceAll("-", "") + randomUUID().replaceAll("-", ""), url: localOrigin, sameSite: "Lax" },
     ]);
+    if(actualHistory){
+      await page.goto("/de/school/home");
+      await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","teacher");
+    }
     await page.goto(`/de/school/attendance?date=${day}&class=${apple.id}`);
     const row = page.getByRole("combobox", { name: pupil.displayName, exact: true });
     await expect(row).toBeEnabled({ timeout: 25_000 });
     if(editorPlatform)await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",editorPlatform);
     const previousMark=await row.inputValue();
     const nextMark = previousMark === "present" ? "absent_unexcused" : "present";
+    let historyWrites=0;
+    if(actualHistory)page.on("request",request=>{
+      if(request.method()==="PATCH"&&new URL(request.url()).pathname===`/api/v1/attendance/sheets/${sheet.payload.data.id}/rows`)historyWrites++;
+    });
     await row.selectOption(nextMark);
     await row.blur();
+    if(actualHistory){
+      await expect(page.locator(".school-shell")).toHaveAttribute("data-screen-mode","task");
+      await expect(page.locator(".school-nav")).toBeHidden();
+      await expect(row).toHaveValue(nextMark);
+      // The existing offline draft is scoped to account/class/day.
+      const savedUrl=page.url();
+      await page.goBack();
+      await expect(page).toHaveURL("/de/school/home");
+      await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","teacher");
+      await page.goForward();
+      await expect(page).toHaveURL(savedUrl);
+      await expect(page.locator(".school-shell")).toHaveAttribute("data-screen-mode","task");
+      await expect(row).toHaveValue(nextMark,{timeout:25_000});
+      await expect(page.getByRole("button",{name:"Entwurf speichern",exact:true})).toBeEnabled();
+      const authoritative=(await fixtureApi(school,path,actor)).payload.data;
+      expect(authoritative.rows.find((item:{studentId:string})=>item.studentId===ids.omar)?.status).toBe(previousMark||null);
+      expect(historyWrites).toBe(0);
+      mkdirSync("qa-artifacts/ui-after",{recursive:true});
+      await row.scrollIntoViewIfNeeded();
+      await page.screenshot({path:`qa-artifacts/ui-after/attendance-browser-history-${editorPlatform}.png`,animations:"disabled"});
+      return;
+    }
     if(process.env.QA_V3_ATTENDANCE_DIRTY_BACK==="1"){
       const attendanceUrl=new URL(page.url());
       await expect(page.locator(".school-shell")).toHaveAttribute("data-screen-mode","task");

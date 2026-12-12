@@ -92,6 +92,12 @@ const lanes=Object.freeze({
     ...run('ui-teacher-academic-polish.spec.ts','Teacher can open a homework roster and save zero without grading the second pupil',{QA_V3_EDITOR_WEB_PROFILE:'web',QA_V3_GRADE_PENDING_INDIVIDUAL:'1'},'off'),
     requiredPngs:['qa-artifacts/ui-after/grade-individual-save-held-desktop.png'],
   }],{trace:'off'}),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'attendance-browser-history-'+adapter,lane(engine,[{
+      ...run('ui-teacher-attendance-polish.spec.ts','Teacher iPhone roster saves above the tab bar and keeps navigation tappable',{QA_V3_EDITOR_WEB_PROFILE:adapter,QA_V3_ATTENDANCE_REAL_HISTORY:'1'},'off'),
+      requiredPngs:[`qa-artifacts/ui-after/attendance-browser-history-${adapter}.png`],
+    }],{trace:'off'}),
+  ])),
   'guided-scope-chromium':guidedScope('chromium'),
   'guided-scope-webkit':guidedScope('webkit'),
   ...Object.fromEntries([['chromium','android'],['chromium','web'],['webkit','ios']].map(([engine,profile])=>[
