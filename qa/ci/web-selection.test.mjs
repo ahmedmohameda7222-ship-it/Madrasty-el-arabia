@@ -147,3 +147,22 @@ test('finance fixture replay can run only the exact affected 320px WebKit lane',
   assert.match(step.run,/finance-empty\).*ios-finance-guardian-de-de-320.*length==1/);
   assert.match(step.run,/full\) lanes=\$\(node qa\/ci\/web-selection[.]mjs matrix\)/);
 });
+
+test('Web CI keeps both trusted authenticated voice engines with the original isolated provider',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {parse}=await import('yaml');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8'));
+  const legacy=parse(readFileSync('.github/workflows/native-reference-parity.yml','utf8')).jobs['authenticated-voice-delivery'];
+  const voice=workflow.jobs['trusted-voice'];
+  assert.match(voice.if,/inputs.mode == 'full'.*V3_WEB_TRUSTED_VOICE_PILOT/);
+  const old=legacy.strategy.matrix.browser;
+  for(const name of old)assert.ok(voice.strategy.matrix.browser.includes(name));
+  assert.match(JSON.stringify(voice.steps),/NativeAuthHttps/);
+  assert.match(JSON.stringify(voice.steps),/QA_NATIVE_VOICE_BROWSER/);
+  assert.match(JSON.stringify(voice.steps),/qa\/native\/run-authenticated\.mjs/);
+  assert.match(JSON.stringify(voice.steps),/libnss3-tools/);
+  assert.match(workflow.jobs.matrix.if,/V3_WEB_TRUSTED_VOICE_PILOT/);
+  const runner=readFileSync('qa/native/run-authenticated.mjs','utf8');
+  assert.match(runner,/QA_V3_CI_VOICE_EVIDENCE.*===\s*"1"/);
+  assert.match(runner,/checkWebResult\(voice,1\)/);
+});

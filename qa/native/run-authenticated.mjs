@@ -10,6 +10,7 @@ import {setTimeout as delay} from "node:timers/promises";
 import {productionBindings,productionOrigin as webOrigin} from "../performance/production-bindings.mjs";
 import {localCertificates,loopbackProxy} from "../performance/production-transport.mjs";
 import {selectedJourneys,verifyNativeXml,verifyNativeInstrumentation,screenshotMinimums} from "./native-shards.mjs";
+import {checkWebResult} from "../ci/web-result.mjs";
 
 const authOrigin="https://127.0.0.1:55425";
 assert.equal(process.env.GITHUB_ACTIONS,"true");
@@ -130,7 +131,27 @@ try{
       mkdirSync(nss,{recursive:true});
       if(!existsSync(join(nss,"cert9.db")))command("certutil",["-N","-d","sql:"+nss,"--empty-password"]);
       command("certutil",["-A","-d","sql:"+nss,"-n","Madrasty voice QA CA","-t","C,,","-i",certificates.ca]);nssTrusted=true;
-      await run("pnpm",["qa:web","--project="+browser,"--output",join(process.env.RUNNER_TEMP,"native-reference-voice-https"),"ui-native-reference-voice.spec.ts"],{...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca});
+      const output=join(process.env.RUNNER_TEMP,"native-reference-voice-https");
+      const voiceArgs=["qa:web","--project="+browser,"--output",output,"ui-native-reference-voice.spec.ts"];
+      const voiceEnv={...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca};
+      if(process.env.QA_V3_CI_VOICE_EVIDENCE==="1"){
+        const resultFile=join(root,"isolated-voice-result.json");
+        voiceArgs.push("--trace=off","--reporter=line,./qa/ci/web-evidence-reporter.mjs","--retries=0",
+          "--grep","controlled microphone PCM preview pauses, resumes, plays and discards$");
+        await run("pnpm",voiceArgs,{...voiceEnv,QA_WEB_RESULT_FILE:resultFile});
+        const voice=JSON.parse(readFileSync(resultFile,"utf8"));
+        checkWebResult(voice,1);
+        const required=["populated-inbox.png","populated-conversation.png","recording.png","paused-preview.png","recipient-playback-dark.png"];
+        const paths=readdirSync(output,{recursive:true}).map(String);
+        const screenshots=required.map(name=>{
+          const matching=paths.filter(path=>path.split(/[\\/]/).at(-1)===name);
+          assert.equal(matching.length,1,"Missing or ambiguous required authenticated voice capture: "+name);
+          const bytes=readFileSync(join(output,matching[0]));
+          assert.ok(bytes.length>=33&&bytes.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected authentic voice PNG");
+          return {path:matching[0],sha256:createHash("sha256").update(bytes).digest("hex")};
+        });
+        writeFileSync(join(output,"evidence.json"),JSON.stringify({candidate:process.env.GITHUB_SHA,engine:browser,selected:1,passed:1,selectionDigest:voice.selectionDigest,screenshots}));
+      }else await run("pnpm",voiceArgs,voiceEnv);
     }finally{
       if(nssTrusted)command("certutil",["-D","-d","sql:"+nss,"-n","Madrasty voice QA CA"]);
       if(trusted){command("sudo",["rm","-f",trustFile]);command("sudo",["update-ca-certificates","--fresh"]);}

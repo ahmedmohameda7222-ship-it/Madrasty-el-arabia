@@ -15,6 +15,7 @@ on:
       - 'qa/ci/web-selection*.mjs'
       - 'qa/ci/web-selection-lock.json'
       - 'qa/web/ui-native-reference-voice.spec.ts'
+      - 'qa/native/run-authenticated.mjs'
       - 'qa/web/ui-native-v3-recovery.spec.ts'
       - 'qa/web/ui-guardian-children.spec.ts'
       - 'qa/web/ui-teacher-academic-polish.spec.ts'
@@ -26,6 +27,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   matrix:
+    if: ${{ !(github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_TRUSTED_VOICE_PILOT') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -102,3 +104,52 @@ jobs:
             qa-artifacts/ui-manifests/
             qa-artifacts/readiness/routes-*.json
           if-no-files-found: error
+
+  trusted-voice:
+    name: Trusted authenticated voice (${{ matrix.browser }})
+    if: inputs.mode == 'full' || (github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_TRUSTED_VOICE_PILOT')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: ${{ fromJSON(inputs.mode == 'full' && '["chromium","webkit"]' || '["webkit"]') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/v3-node
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - name: Start this lane's isolated TLS Auth provider and browser
+        env:
+          ENGINE: ${{ matrix.browser }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/start-stack.ps1 -NativeAuthHttps &
+          stack_pid=$!
+          trap 'kill "$stack_pid" 2>/dev/null || true' EXIT
+          bash qa/readiness/install-browser.sh "$ENGINE"
+          if ! command -v certutil >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y libnss3-tools
+          fi
+          wait "$stack_pid"
+          trap - EXIT
+      - name: Run existing authenticated voice send and recipient playback
+        env:
+          QA_NATIVE_VOICE_BROWSER: ${{ matrix.browser }}
+          QA_V3_CI_VOICE_EVIDENCE: '1'
+          QA_SCREENSHOTS_ONLY: '1'
+        run: node qa/native/run-authenticated.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v3-web-trusted-voice-${{ matrix.browser }}
+          path: ${{ runner.temp }}/native-reference-voice-https
+          if-no-files-found: error
+          retention-days: 7
