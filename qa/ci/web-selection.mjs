@@ -76,6 +76,15 @@ const lanes=Object.freeze({
       requiredPngs:['de','ar'].flatMap(locale=>['no-match','restored'].map(stage=>`qa-artifacts/ui-after/staff-search-clear-${adapter}-${locale}-${stage}.png`)),
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'calendar-remove-dialog-'+adapter,lane(engine,[{
+      ...run('ui-calendar-remove-confirmation-priority.spec.ts',undefined,{QA_V3_CALENDAR_REMOVE_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['dialog','confirmed'].map(stage=>`qa-artifacts/ui-after/calendar-remove-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'}),
+  ])),
+  'after-active-role-isolation-android':lane('chromium',[
+    run('ui-native-v3-role-isolation.spec.ts',undefined,{QA_V3_ROLE_ISOLATION_PROFILE:'android',QA_V3_ROLE_ISOLATION_RELEASE_ORDER:'after-active'},'off'),
+  ],{trace:'off'}),
   'comms-ordinary-scroll-wi':lane('webkit',[{
     ...run('ui-comms-ordinary-scroll-wi.spec.ts',undefined,{},'off'),
     requiredPngs:['inbox','conversation'].map(owner=>`qa-artifacts/ui-after/comms-ordinary-scroll-wi-${owner}-menu.png`),

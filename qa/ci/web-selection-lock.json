@@ -1,4 +1,16 @@
 {
+  "calendar-remove-dialog-ios": [
+    "5f681f865638970a0ce214f6be11b812b0585b9cac0ddf839ae7bbd6eb303ae5"
+  ],
+  "calendar-remove-dialog-android": [
+    "de2b3feff4f7e0363696b09d2109576d17f2702dae672d32e2a3a32dbe69b3dd"
+  ],
+  "calendar-remove-dialog-web": [
+    "de2b3feff4f7e0363696b09d2109576d17f2702dae672d32e2a3a32dbe69b3dd"
+  ],
+  "after-active-role-isolation-android": [
+    "8c76d0817ec04ceefd2be81e33b77a8c2f1021d6e8aaffd19e5043a3137ba580"
+  ],
   "web-staff-clear-ios": [
     "a639d5ef457c74bb638fa17ff23756de3e77c3caf46c922500588553914f5749"
   ],

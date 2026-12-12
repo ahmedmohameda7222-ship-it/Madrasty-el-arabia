@@ -38,6 +38,7 @@ export const optionalNativeJourneys=Object.freeze({
   nativeDirectoryDetailReselect:"uiT0403_nativeCleanDirectoryReselectionPopsToItsAuthorizedInbox",
   nativeAttendanceDetailReselect:"uiT0403_nativeApprovedAttendanceHistoryReselectionPopsToItsOwnRoster",
   teacherAttendanceReselect:"uiT0403TeacherApprovedAttendanceReselectionResetsItsOwnRosterViewport",
+  monitorClassClear:"uiT0604NativeMonitorKeepsLocalClassSearchAndRestoresSignedRows",
   inboxSearchClear:"uiT0604NativeInboxVisibleClearRestoresAuthorizedQueryAndFocus",
   inboxRootReselect:"uiT0403_nativeCleanInboxReselectionScrollsItsOwnLiveList",
   calendarInlineFocus:"uiT0701_nativeCalendarWeekdaysUseInlineFocusAndReturnToAuthorizedCaller",
@@ -72,6 +73,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.guardianCleanBrowse]: 6,
   [optionalNativeJourneys.guardianReportRevocation]: 3,
   [optionalNativeJourneys.canonicalExam]: 2,
+  [optionalNativeJourneys.monitorClassClear]: 2,
   [optionalNativeJourneys.inboxSearchClear]: 2,
   [optionalNativeJourneys.inboxRootReselect]: 2,
   [optionalNativeJourneys.nativeDirectoryDetailReselect]: 2,
@@ -123,6 +125,7 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.classDisclosureTarget)return "de.madrasty.app.qa.NativeClassDisclosureTargetTest";
   if([optionalNativeJourneys.nativeDirectoryDetailReselect,optionalNativeJourneys.nativeAttendanceDetailReselect].includes(name))return "de.madrasty.app.qa.NativeOwnedDetailReselectionTest";
   if(name===optionalNativeJourneys.teacherAttendanceReselect)return "de.madrasty.app.qa.NativeTeacherAttendanceReselectionTest";
+  if(name===optionalNativeJourneys.monitorClassClear)return "de.madrasty.app.qa.NativeMonitorClassSearchTest";
   if(name===optionalNativeJourneys.inboxSearchClear)return "de.madrasty.app.qa.NativeInboxSearchClearTest";
   if(name===optionalNativeJourneys.inboxRootReselect)return "de.madrasty.app.qa.NativeInboxReselectionTest";
   if(name===optionalNativeJourneys.calendarInlineFocus)return "de.madrasty.app.qa.NativeCalendarInlineFocusTest";

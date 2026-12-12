@@ -3,6 +3,7 @@ import {randomUUID} from "node:crypto";
 import {importPreviewSchema} from "../../packages/contracts/src/school/imports";
 import {directoryEntrySchema,type DirectoryTarget} from "../../packages/contracts/src/account";
 import {directStaffAccountSchema} from "../../packages/contracts/src/identity";
+import {adminMonitorClass} from "../../packages/contracts/src/school/class-monitor";
 import {assignmentSchema,staffSchema} from "../../packages/contracts/src/school/assignments";
 import {threadReceipt,threadSummary} from "../../packages/contracts/src/comms/threads";
 import {writeFile} from "node:fs/promises";
@@ -37,6 +38,19 @@ try{
   const admin=await school.bearer("admin","admin");
   const {year,apple,berry,offering,command:calendarCommand}=await setUpCalendar(school,admin);
   assert.match(apple.id,/^[0-9a-f-]{36}$/);
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0604NativeMonitorKeepsLocalClassSearchAndRestoresSignedRows"){
+    const path="/school/monitor/classes?yearId="+year.id;
+    const rooms=adminMonitorClass.array().parse((await fixtureApi(school,path,{token:admin,persona:"admin"})).payload.data);
+    assert.deepEqual(rooms.map(row=>row.classId).sort(),[apple.id,berry.id].sort());
+    assert.deepEqual(rooms.map(row=>row.code).sort(),["QA_A","QA_B"]);
+    const denied=await school.bearer("guardian-ar","guardian");
+    await fixtureApi(school,path,{token:denied,persona:"guardian",status:403});
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,
+      monitorClassClear:{yearId:year.id,startsOn:year.startsOn,endsExclusive:year.endsExclusive,expected:rooms},
+    }),{flag:"wx",mode:0o600});
+    console.log("Verified the exact two signed Admin Monitor classes and denied unrelated Guardian access.");
+    return;
+  }
   if(process.env.QA_NATIVE_JOURNEY==="uiF15_nativeGuardianHomeworkSubjectDisclosureUsesWholeRow"){
     const teacher=await school.bearer("teacher","teacher");
     const guardian=await school.bearer("guardian-de","guardian");

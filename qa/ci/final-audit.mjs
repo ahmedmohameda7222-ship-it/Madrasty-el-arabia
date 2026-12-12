@@ -15,6 +15,8 @@ import {closeCurrentMessageRetry} from './evidence-message-retry-final.mjs';
 import {closeCurrentCalendarFocus} from './evidence-calendar-focus-final.mjs';
 import {closeCurrentCleanTabContext} from './evidence-clean-tab-context-final.mjs';
 import {closeCurrentTabReselection} from './evidence-tab-reselection-final.mjs';
+import {closeCurrentCommsIntent} from './evidence-comms-intent-final.mjs';
+import {closeCurrentMaterialNav} from './evidence-material-nav-final.mjs';
 
 const read=(path)=>JSON.parse(readFileSync(path,'utf8'));
 const head=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
@@ -88,6 +90,16 @@ if(process.env.QA_FINAL_CURRENT_CLEAN_TAB_CONTEXT==='1'){
 if(process.env.QA_FINAL_CURRENT_TAB_RESELECTION==='1'){
   assert.equal(process.argv[2],'require','historical report cannot query current active-tab reselection proof');
   addCurrent(await closeCurrentTabReselection({candidate,branch:process.env.GITHUB_REF_NAME,
+    runId:Number(process.env.GITHUB_RUN_ID),runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),token:process.env.GITHUB_TOKEN}));
+}
+if(process.env.QA_FINAL_CURRENT_COMMS_INTENT==='1'){
+  assert.equal(process.argv[2],'require','historical report cannot query current Comms intent proof');
+  addCurrent(await closeCurrentCommsIntent({candidate,branch:process.env.GITHUB_REF_NAME,
+    runId:Number(process.env.GITHUB_RUN_ID),runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),token:process.env.GITHUB_TOKEN}));
+}
+if(process.env.QA_FINAL_CURRENT_MATERIAL_NAV==='1'){
+  assert.equal(process.argv[2],'require','historical report cannot query current Material navigation proof');
+  addCurrent(await closeCurrentMaterialNav({candidate,branch:process.env.GITHUB_REF_NAME,
     runId:Number(process.env.GITHUB_RUN_ID),runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),token:process.env.GITHUB_TOKEN}));
 }
 if(process.env.QA_FINAL_CURRENT_CALENDAR_FOCUS==='1'){

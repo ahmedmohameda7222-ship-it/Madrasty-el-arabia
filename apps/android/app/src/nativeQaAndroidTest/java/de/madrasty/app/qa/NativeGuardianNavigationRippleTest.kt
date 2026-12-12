@@ -47,6 +47,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -290,6 +291,13 @@ class NativeGuardianNavigationRippleTest {
             // Preserve a bounded, already-authenticated lower viewport even
             // if window coordinates or the raster baseline assertion fail.
             captureLowerDiagnostic(initial)
+            val ordered=listOf(SchoolTab.Home,SchoolTab.Children,SchoolTab.Messages,SchoolTab.Calendar)
+            val actualBounds=ordered.map{tab->requireNotNull(liveTab(tab,tab==SchoolTab.Home))}
+            fun screenPixels(rect:Rect):List<Int>{
+                val l=(rect.left+origin.first).roundToInt()
+                val t=(rect.top+origin.second).roundToInt()
+                return listOf(l,t,l+rect.width.roundToInt(),t+rect.height.roundToInt())
+            }
             val startArea=requireNotNull(liveTab(SchoolTab.Home,true))
             val targetArea=requireNotNull(liveTab(SchoolTab.Messages,false))
             assertEquals(1,items.values.count{it.selected})
@@ -322,16 +330,21 @@ class NativeGuardianNavigationRippleTest {
             val downTime=SystemClock.uptimeMillis()
             val downWall=milliseconds()
             var pressedAt=-1L
+            var heldFrameMs=-1L
+            var selectedDuring=-1
             var targetChange=0.0
             var untouchedChange=0.0
             finger(MotionEvent.ACTION_DOWN,downTime,x,y)
             try{
                 while(milliseconds()-downWall<950L&&pressed==null){
                     val candidate=frame()
+                    val capturedMs=SystemClock.uptimeMillis()
                     targetChange=difference(targetPixels,pixels(candidate,targetArea,origin))
                     untouchedChange=difference(startPixels,pixels(candidate,startArea,origin))
                     if(targetChange>=.012){
                         pressed=candidate
+                        heldFrameMs=capturedMs
+                        selectedDuring=ordered.indexOfFirst{items[it]?.selected==true}
                         pressedAt=milliseconds()-downWall
                     }else{
                         if(targetChange>strongestPressDelta){
@@ -349,12 +362,14 @@ class NativeGuardianNavigationRippleTest {
             }
             val upWall=milliseconds()
             var settledAt=-1L
+            var settledFrameMs=-1L
             var previousTarget:IntArray?=null
             var previousStart:IntArray?=null
             // The new tab is expected to select on up. Do not compare it
             // against its old unselected pixels as a supposed settling check.
             while(milliseconds()-upWall<1_500L&&released==null){
                 val candidate=frame()
+                val capturedMs=SystemClock.uptimeMillis()
                 val currentTarget=pixels(candidate,targetArea,origin)
                 val currentStart=pixels(candidate,startArea,origin)
                 var selectedNow=false
@@ -366,6 +381,7 @@ class NativeGuardianNavigationRippleTest {
                     previousTarget?.let{difference(it,currentTarget)<=.002}==true&&
                     previousStart?.let{difference(it,currentStart)<=.002}==true){
                     released=candidate
+                    settledFrameMs=capturedMs
                     settledAt=milliseconds()-upWall
                 }else{
                     candidate.recycle()
@@ -414,6 +430,20 @@ class NativeGuardianNavigationRippleTest {
                 assertEquals(actor,model.session?.actor)
             }
             assertEquals(setOf(expectedChild),schoolAuthority())
+            val witness=JSONObject().put("version",1).put("fixture","isolated-guardian-de").put("widthDp",widthDp)
+                .put("trace",JSONObject()
+                    .put("downMs",requireNotNull(down).at).put("frameMs",heldFrameMs)
+                    .put("upMs",requireNotNull(up).at).put("settledMs",settledFrameMs)
+                    .put("hit",JSONArray(listOf(x.roundToInt(),y.roundToInt())))
+                    .put("tabs",JSONArray(actualBounds.map{JSONArray(screenPixels(it))}))
+                    .put("selectedBefore",0).put("selectedDuring",selectedDuring).put("selectedAfter",2)
+                    .put("deliveredDown",downSamples.size).put("deliveredUp",upSamples.size)
+                    .put("targetPresses",targetPresses.size).put("targetReleases",targetReleases.size)
+                    .put("targetCancels",observed.count{it.tab==SchoolTab.Messages&&it.interaction is PressInteraction.Cancel})
+                    .put("otherPressEvents",observed.count{it.tab!=SchoolTab.Messages}).put("paired",paired)
+                    .put("pressedChange10k",(targetChange*10_000).roundToInt())
+                    .put("untouchedChange10k",(untouchedChange*10_000).roundToInt()))
+            context.filesDir.resolve("guardian-de-material-nav-ripple.json").writeText(witness.toString())
         }finally{
             before?.recycle();pressed?.recycle();released?.recycle();strongestPressDiagnostic?.recycle()
             if(model.session!=null){

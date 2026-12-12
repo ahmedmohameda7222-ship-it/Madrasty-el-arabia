@@ -412,6 +412,31 @@ const observeClassDisclosure=classDisclosure?({method,url})=>{
 const conversationVertical=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.conversationVerticalHold;
 const conversationPanFile="files/native-qa-conversation-pan.json";
 let conversationWriteAttempts=0;
+const checkMonitorClassClear=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.monitorClassClear;
+let monitorClassYear,monitorClassReads=0,monitorClassUnexpected=0;
+const monitorClassGate=checkMonitorClassClear?{
+  beforeForward({method,url}){
+    if(["GET","HEAD","OPTIONS"].includes(method))return;
+    if(/^[/]api[/]v1[/](?:school|academics|attendance|staff)(?:[/?]|$)/.test(url)){
+      monitorClassUnexpected++;
+      throw Error("Read-only Native Monitor search attempted a school mutation");
+    }
+  },
+  observeStatus({method,url,status}){
+    const target=new URL(url,"https://127.0.0.1:4301");
+    if(!target.pathname.startsWith("/api/v1/school/monitor/"))return;
+    if(method==="GET"&&status===200&&target.pathname==="/api/v1/school/monitor/classes"&&
+      target.searchParams.size===1&&target.searchParams.get("yearId")===monitorClassYear)monitorClassReads++;
+    else monitorClassUnexpected++;
+  },
+  verifyCompleted(){
+    assert.equal(monitorClassUnexpected,0,"Monitor changed request scope or wrote from the local class filter");
+    // Mounted production read, then one independent native readback only.
+    // Typing/selective matching/Clear must never induce a new server search.
+    assert.equal(monitorClassReads,2);
+    console.log("Verified real signed Native Monitor existing local class filter and restored rows with no search reads or school writes.");
+  },
+}:undefined;
 const checkInboxSearch=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.inboxSearchClear;
 const inboxSearchStates=[];
 let inboxSearchWrites=0,inboxSearchFailed=0;
@@ -749,8 +774,8 @@ try{
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
-    beforeForward:inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
-    observeStatus:inboxSearchGate?.observeStatus??newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeInvoiceHistory??observeAppStatus??observeReportScope,
+    beforeForward:monitorClassGate?.beforeForward??inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
+    observeStatus:monitorClassGate?.observeStatus??inboxSearchGate?.observeStatus??newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeInvoiceHistory??observeAppStatus??observeReportScope,
     beforeDelivery:paymentRetryGate?.beforeDelivery??gradeSaveGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery??newsGate?.beforeDelivery??attendanceNumericGate?.beforeDelivery,
     observeDelivery:paymentRetryGate?.observeDelivery??gradeSaveGate?.observeDelivery??reportRevokeGate?.observeDelivery,
     observeCompletedDelivery:scopeReadGate?.observeDelivery??newsGate?.observeDelivery??attendanceNumericGate?.observeCompletedDelivery,
@@ -867,6 +892,10 @@ try{
       // Arm only once the real signed fixture seed has completed.
       osDenialThread=JSON.parse(readFileSync(fixturePath,"utf8")).chat?.thread;
       assert.match(osDenialThread??"",/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
+    }
+    if(monitorClassGate){
+      monitorClassYear=JSON.parse(readFileSync(fixturePath,"utf8")).monitorClassClear?.yearId;
+      assert.match(monitorClassYear??"",/^[a-f0-9-]{36}$/);
     }
     if(savedImportGate){
       savedImportId=JSON.parse(readFileSync(fixturePath,"utf8")).savedImport?.id;
@@ -988,6 +1017,7 @@ try{
       }
       savedImportGate?.verifyCompleted();
       inboxSearchGate?.verifyCompleted();
+      monitorClassGate?.verifyCompleted();
       if(customInvoiceReviewEdit){
         assert.equal(width,390,"exact Native invoice review edit is A390");
         assert.equal(customInvoiceBatchAttempts,0,"Custom invoice review dispatched batch");
@@ -1122,7 +1152,7 @@ try{
       if(dirtyPayment)console.log("Verified synthetic dirty native payment retains its draft on cancel without a receipt.");
     }
     catch(error){
-      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeImportMappingCommitTest|NativeMicrophonePermissionDenialTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeInboxSearchClearTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeHomeworkDisclosureTest|NativeNewsPublicationRetryTest|NativeOwnedDetailReselectionTest|NativeAttendanceNumericPresentationTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
+      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeImportMappingCommitTest|NativeMicrophonePermissionDenialTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeInboxSearchClearTest|NativeMonitorClassSearchTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeHomeworkDisclosureTest|NativeNewsPublicationRetryTest|NativeOwnedDetailReselectionTest|NativeAttendanceNumericPresentationTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
       if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
       if(invoiceHistoryDisclosure){
         // Bounded numeric/status evidence only: no URL, statement row, pupil or invoice.
@@ -1179,6 +1209,26 @@ try{
   assert.equal(xmlFiles.length,1,"Expected one connected emulator result");
   const xml=readFileSync(join(reports,xmlFiles[0]),"utf8");
   verifyNativeXml(xml,selected);
+  for(const [method,stage] of [[optionalNativeJourneys.guardianPersistentNav,"scroll"],[optionalNativeJourneys.guardianMaterialRipple,"ripple"]]){
+    if(selected.length!==1||selected[0]!==method)continue;
+    const name="guardian-de-material-nav-"+stage+".json";
+    const raw=command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat","files/"+name]).trim();
+    assert.ok(raw.length>0&&raw.length<=4096,"Expected bounded timestamped native Material navigation witness");
+    const witness=JSON.parse(raw);
+    assert.deepEqual(Object.keys(witness).sort(),["fixture","trace","version","widthDp"]);
+    assert.equal(witness.version,1);
+    assert.equal(witness.fixture,"isolated-guardian-de");
+    assert.equal(witness.widthDp,stage==="ripple"?390:320);
+    // Producer permits only numeric/boolean measurements and arrays; no raw identity or hierarchy fields.
+    const safe=value=>typeof value==="boolean"||Number.isFinite(value)||Array.isArray(value)&&value.length<=4&&value.every(safe);
+    const traceKeys=(stage==="ripple"
+      ?"downMs frameMs upMs settledMs hit tabs selectedBefore selectedDuring selectedAfter deliveredDown deliveredUp targetPresses targetReleases targetCancels otherPressEvents paired pressedChange10k untouchedChange10k"
+      :"downMs moveMs upMs selectDownMs selectUpMs beforeOffsetPx duringOffsetPx beforeTabs duringTabs afterTabs selectedBefore selectedAfter openedKontakt").split(" ");
+    assert.ok(witness.trace&&Object.values(witness.trace).every(safe),"Unexpected native Material navigation witness value");
+    assert.deepEqual(Object.keys(witness.trace).sort(),traceKeys.sort());
+    mkdirSync("qa-artifacts/native-account",{recursive:true});
+    writeFileSync(join("qa-artifacts/native-account",name),JSON.stringify(witness)+"\n");
+  }
   console.log("Verified "+selected.length+"/"+selected.length+" selected real authenticated Android journeys");
   } catch(error) {
     instrumentationFailure=error;
@@ -1201,6 +1251,7 @@ try{
         [optionalNativeJourneys.microphoneOsDenial]: ["guardian-de-mic-denial-",["system","recovered"]],
         [optionalNativeJourneys.savedImportEditCommit]: ["admin-de-import-edit-",["review","receipt"]],
         [optionalNativeJourneys.invoiceHistoryDisclosure]: ["guardian-de-invoice-history-",["collapsed","expanded"]],
+        [optionalNativeJourneys.monitorClassClear]: ["admin-de-monitor-class-clear-",["no-match","restored"]],
         [optionalNativeJourneys.inboxSearchClear]: ["guardian-de-inbox-search-clear-",["no-match","restored"]],
         [optionalNativeJourneys.savedImportResume]: ["admin-de-saved-import-",["review","mapping"]],
         [optionalNativeJourneys.nativeDirectoryDetailReselect]: ["guardian-de-directory-reselect-",["detail","root"]],
@@ -1382,7 +1433,7 @@ try{
     catch{console.error("Private News retry coordination cleanup failed; disposable emulator will be destroyed");}
     if(publicationRetryGate)try{await qaShell("rm -f "+publicationRetryFiles.join(" "));}
     catch{console.error("Private Calendar retry coordination cleanup failed; disposable emulator will be destroyed");}
-    try{command("adb",["shell","run-as de.madrasty.app.nativeqa sh -c 'rm -f files/native-qa-fixture.json files/native-qa-calendar-inline-focus-witness files/native-qa-inbox-reselect-stage files/native-qa-material-ripple-stage files/native-qa-hold-ready files/native-qa-hold-release files/native-qa-cancel-observed files/native-qa-expiry-session files/native-qa-session-expired files/native-qa-scope-armed files/native-qa-scope-ready files/native-qa-scope-masked files/native-qa-scope-release files/native-qa-scope-released'"]);}
+    try{command("adb",["shell","run-as de.madrasty.app.nativeqa sh -c 'rm -f files/native-qa-fixture.json files/native-qa-calendar-inline-focus-witness files/native-qa-inbox-reselect-stage files/native-qa-material-ripple-stage files/guardian-de-material-nav-scroll.json files/guardian-de-material-nav-ripple.json files/native-qa-hold-ready files/native-qa-hold-release files/native-qa-cancel-observed files/native-qa-expiry-session files/native-qa-session-expired files/native-qa-scope-armed files/native-qa-scope-ready files/native-qa-scope-masked files/native-qa-scope-release files/native-qa-scope-released'"]);}
     catch{console.error("Private QA fixture cleanup failed; disposable emulator will be destroyed");}
   }
   for(const port of forwarded){try{command("adb",["reverse","--remove","tcp:"+port]);}catch{/* Disconnected emulator. */}}
