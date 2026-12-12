@@ -135,3 +135,6 @@ Both exact hold retests 49023541478 reached completion of all interrupted/no-act
 
 ## Same-tab Native Inbox reselection T04-03
 Original exact Native Inbox runtime in 49010223655 never launched because its earlier build prerequisite failed. The validated different-tab scope in T04-02 does not answer an active tab reselect. Run only the existing exact signed 320/390 Inbox method: real loaded authorized Inbox, >35px real scroll, tapping the already-selected tab returns to root list origin without duplicate history, same actor and same authorized rows. Approved Teacher Attendance root is separate; dirty/pending roster hides its navigation, so no artificial guarded tap.
+
+### Native Calendar natural keyboard caller (UI-T07-01)
+The unchanged inline Year keyboard witness on Android 320/390 reproduced loss of natural Calendar opener focus after real system Back (run `49023594728`, jobs `150792266163` / `150792266270`, A390 diagnostic `16637464744`). Restore via one-use actor/session-bound keyboard caller token on exactly Calendar → Admin More. Touch, accessibility click, direct routes, persona/capability changes, and unrelated navigation don't create or retain the token. Retest the exact two red widths; no new closure until both live results are verified.

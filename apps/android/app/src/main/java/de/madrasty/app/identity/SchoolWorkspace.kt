@@ -31,6 +31,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import de.madrasty.app.ui.GuardianSelection
+import de.madrasty.app.ui.SchoolPartition
 import de.madrasty.app.ui.LocalGuardianSelection
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -39,6 +40,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
@@ -268,7 +279,25 @@ internal class SchoolNavigation {
     var attendanceDate by mutableStateOf<String?>(null)
     var workDate by mutableStateOf("")
 
+    // This is a one-use UI return token, not a stored route or draft.
+    private data class CalendarKeyboardReturn(val actor:SchoolPartition,val returning:Boolean=false)
+    private var calendarKeyboardReturn by mutableStateOf<CalendarKeyboardReturn?>(null)
+    fun clearCalendarKeyboardReturn(){calendarKeyboardReturn=null}
+    fun openCalendarFromKeyboard(actor:SchoolPartition){
+        if(actor.persona!=Persona.Admin||page!=WorkspacePage.Tabs||tab!=SchoolTab.More||previous.isNotEmpty())return
+        open(WorkspacePage.Calendar)
+        calendarKeyboardReturn=CalendarKeyboardReturn(actor)
+    }
+    fun hasCalendarKeyboardReturn(actor:SchoolPartition)=
+        page==WorkspacePage.Tabs&&tab==SchoolTab.More&&calendarKeyboardReturn==CalendarKeyboardReturn(actor,returning=true)
+    fun consumeCalendarKeyboardReturn(actor:SchoolPartition):Boolean {
+        if(!hasCalendarKeyboardReturn(actor))return false
+        clearCalendarKeyboardReturn()
+        return true
+    }
+
     fun open(next: WorkspacePage) {
+        clearCalendarKeyboardReturn()
         if(page==next)return
         restoredGuardianAttendance = null
         if(tab==SchoolTab.Children)clearKinderBrowse()
@@ -276,13 +305,18 @@ internal class SchoolNavigation {
         previous.add(page)
         page = next
     }
-    fun replace(next:WorkspacePage){if(page!=next){restoredGuardianAttendance=null;discardBrowseFilters(page);discardBrowseFilters(next);page=next}}
+    fun replace(next:WorkspacePage){if(page!=next){clearCalendarKeyboardReturn();restoredGuardianAttendance=null;discardBrowseFilters(page);discardBrowseFilters(next);page=next}}
     fun back() {
+        val restoreCalendar=calendarKeyboardReturn?.takeIf{
+            !it.returning&&page==WorkspacePage.Calendar&&tab==SchoolTab.More&&previous.singleOrNull()==WorkspacePage.Tabs
+        }
         restoredGuardianAttendance = null
         discardBrowseFilters(page)
         page = previous.removeLastOrNull() ?: WorkspacePage.Tabs
+        calendarKeyboardReturn=restoreCalendar?.copy(returning=true)
     }
     fun choose(next: SchoolTab) {
+        clearCalendarKeyboardReturn()
         tab = next
         attendanceClass = null
         attendanceDate = null
@@ -305,6 +339,7 @@ internal class SchoolNavigation {
 
     /** Restore only direct, clean browse details. Task/overlay/deep-link stacks are never saved here. */
     fun selectBrowseTab(next: SchoolTab, persona: Persona, allows: (WorkspacePage) -> Boolean) {
+        clearCalendarKeyboardReturn()
         val currentTab = activeTab(persona)
         if (next == currentTab) {
             if (page != WorkspacePage.Tabs) {
@@ -520,6 +555,9 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         }
     }
     val rights=SchoolRights(session.actor.persona,capabilities,moderation,stopManager)
+    LaunchedEffect(session.actor,rights.school,model.switchingPersona){
+        if(!rights.school||model.session?.actor!=session.actor||model.switchingPersona!=null)state.clearCalendarKeyboardReturn()
+    }
     PushSessionBinding(model,session)
     val resume=model.attendanceResume
     LaunchedEffect(resume,session.actor){
@@ -891,7 +929,10 @@ private fun SchoolManagement(model:IdentityViewModel,session:SchoolSession,state
             if(rights.allows(WorkspacePage.Timetable()))OpenPage(state,WorkspacePage.Timetable(),R.string.timetable_title)
             if(rights.allows(WorkspacePage.Assignments()))OpenPage(state,WorkspacePage.Assignments(),R.string.staff_assignments)
             if(rights.attendance)OpenPage(state,WorkspacePage.AttendanceReview(),R.string.attendance_review)
-            if(rights.school)OpenPage(state,WorkspacePage.Calendar,R.string.school_calendar)
+            if(rights.school){
+                if(session.actor.persona==Persona.Admin)AdminCalendarOpener(model,session.actor,state)
+                else OpenPage(state,WorkspacePage.Calendar,R.string.school_calendar)
+            }
             if(rights.school||rights.students)OpenPage(state,WorkspacePage.Enrollment(),R.string.enrollments)
             if(rights.students)OpenPage(state,WorkspacePage.Invitations(),R.string.invite_title)
         }
@@ -938,6 +979,34 @@ private fun SettingsGroup(label:Int, content:@Composable () -> Unit) {
             HorizontalDivider(Modifier.padding(horizontal = 16.dp))
             content()
     }
+}
+
+/** Only the keyboard-focused, authorized Admin management row owns this return. */
+@Composable
+private fun AdminCalendarOpener(model:IdentityViewModel,actor:SchoolPartition,state:SchoolNavigation){
+    val inputMode=LocalInputModeManager.current
+    val requester=remember(actor){FocusRequester()}
+    var focused by remember(actor){mutableStateOf(false)}
+    val restore=state.hasCalendarKeyboardReturn(actor)
+    LaunchedEffect(actor,restore,requester){
+        if(restore&&state.consumeCalendarKeyboardReturn(actor)&&model.session?.actor==actor&&
+            model.switchingPersona==null&&inputMode.inputMode==InputMode.Keyboard)requester.requestFocus()
+    }
+    PolishRow(
+        title=stringResource(R.string.school_calendar),
+        trailing={Icon(painterResource(R.drawable.ic_chevron_end),null,tint=MaterialTheme.colorScheme.onSurfaceVariant)},
+        modifier=Modifier.focusRequester(requester).onFocusChanged{focused=it.isFocused}.onPreviewKeyEvent{event->
+            val activates=event.key==Key.Enter||event.key==Key.NumPadEnter||event.key==Key.DirectionCenter||event.key==Key.Spacebar
+            if(!focused||!activates||inputMode.inputMode!=InputMode.Keyboard||
+                model.session?.actor!=actor||model.switchingPersona!=null)false
+            else when(event.type){
+                KeyEventType.KeyDown->true
+                KeyEventType.KeyUp->{state.openCalendarFromKeyboard(actor);true}
+                else->false
+            }
+        },
+        onClick={state.open(WorkspacePage.Calendar)},
+    )
 }
 
 @Composable
