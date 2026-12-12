@@ -61,3 +61,19 @@ test('the compiled dense roster pilot cannot act as or replace paired Final evid
   assert.match(runner,/result.phase,"diagnostic-not-paired"/);
   assert.match(runner,/result.samples.length,20/);
 });
+
+test('dense roster pairs use one isolated worker, same exact measurement harness, and unchanged Final requirements',()=>{
+  const workflow=parse(read('.github/workflows/ci-v3-final.yml','utf8'));
+  const paired=workflow.jobs['dense-roster-paired'];
+  assert.match(paired.if,/V3_COMPILED_G5_PAIR_PILOT/);
+  assert.doesNotMatch(paired.if,/V3_FULL_ACCEPTANCE/);
+  assert.equal(paired.steps.filter(step=>step.uses==='actions/checkout@v4').length,2);
+  assert.match(workflow.jobs['performance-plan'].if,/V3_COMPILED_G5_PAIR_PILOT/);
+  const driver=read('qa/ci/run-dense-roster-pairs.sh','utf8');
+  assert.match(driver,/1-baseline 1-candidate 2-candidate 2-baseline/);
+  assert.match(driver,/QA_FIXTURE_CLOCK/);
+  assert.match(driver,/Refusing to stop a nonmatching database container/);
+  assert.match(driver,/start-stack.ps1 -Fresh/);
+  assert.match(driver,/verify-dense-roster-pairs[.]mjs/);
+  assert.doesNotMatch(JSON.stringify(workflow.jobs['require-final'].needs),/dense-roster-paired/);
+});

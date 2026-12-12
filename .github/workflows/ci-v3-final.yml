@@ -15,6 +15,8 @@ on:
       - 'qa/ci/production-reference-topology.test.mjs'
       - 'qa/performance/run-production.mjs'
       - 'qa/performance/frame-pair-budget*.mjs'
+      - 'qa/performance/verify-dense-roster-pairs.mjs'
+      - 'qa/ci/run-dense-roster-pairs.sh'
       - 'qa/fixtures/dense-roster.ts'
       - 'qa/web/ui-native-v3-dense-roster.spec.ts'
 permissions:
@@ -68,7 +70,7 @@ jobs:
             *) exit 2 ;;
           esac
   domain-regression:
-    if: ${{ !(github.event_name == 'push' && (github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT' || github.event.head_commit.message == 'V3_COMPILED_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_MIGRATION_REHEARSAL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_SESSION_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT')) }}
+    if: ${{ !(github.event_name == 'push' && (github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT' || github.event.head_commit.message == 'V3_COMPILED_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_MIGRATION_REHEARSAL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_SESSION_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_PAIR_PILOT')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     strategy:
@@ -91,7 +93,7 @@ jobs:
           SUITE: ${{ matrix.suite }}
         run: bash qa/ci/run-domain.sh "$SUITE"
   performance-plan:
-    if: ${{ !(github.event_name == 'push' && (github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT' || github.event.head_commit.message == 'V3_COMPILED_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_MIGRATION_REHEARSAL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_SESSION_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT' || github.event.head_commit.message == 'V3_DOMAIN_REHEARSAL_PILOT')) }}
+    if: ${{ !(github.event_name == 'push' && (github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT' || github.event.head_commit.message == 'V3_COMPILED_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_MIGRATION_REHEARSAL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_SESSION_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_PAIR_PILOT' || github.event.head_commit.message == 'V3_DOMAIN_REHEARSAL_PILOT')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -261,6 +263,47 @@ jobs:
         with:
           name: v3-compiled-reference-${{ matrix.browser }}-${{ matrix.phase }}
           path: ${{ runner.temp }}/native-reference-production
+          if-no-files-found: error
+          retention-days: 7
+
+  dense-roster-paired:
+    name: G5 same-runner dense roster pairs
+    if: github.event_name == 'push' && github.event.head_commit.message == 'V3_COMPILED_G5_PAIR_PILOT'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 1821d9f47fffa7729badf8465ed875225d442163
+          path: g5-baseline
+          persist-credentials: false
+      - uses: ./.github/actions/v3-node
+      - name: Install exact baseline dependencies before either measurement
+        run: pnpm --dir g5-baseline install --frozen-lockfile
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - name: Pin both measured revisions to the same Chromium and trusted shell
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash qa/readiness/install-browser.sh chromium
+          if ! command -v certutil >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y libnss3-tools
+          fi
+      - name: Measure both pairs on the same runner and four disposable fixtures
+        run: bash qa/ci/run-dense-roster-pairs.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v3-g5-dense-roster-paired-${{ github.sha }}
+          path: ${{ runner.temp }}/g5-paired-evidence/*.json
           if-no-files-found: error
           retention-days: 7
 

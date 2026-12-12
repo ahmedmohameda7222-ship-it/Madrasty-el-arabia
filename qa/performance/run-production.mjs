@@ -177,7 +177,9 @@ try{
       "ui-native-v3-dense-roster.spec.ts"],{...env,QA_V3_DENSE_ROSTER:"1",QA_G5_REPORT_DIR:report});
     const result=JSON.parse(readFileSync(join(report,"dense-roster-diagnostic.json"),"utf8"));
     assert.equal(result.phase,"diagnostic-not-paired");
-    assert.equal(result.sha,process.env.GITHUB_SHA);
+    const approvedG5Revision=process.env.QA_G5_APP_SHA??process.env.GITHUB_SHA;
+    assert.ok([process.env.GITHUB_SHA,"1821d9f47fffa7729badf8465ed875225d442163"].includes(approvedG5Revision));
+    assert.equal(result.sha,approvedG5Revision);
     assert.equal(result.loaded,140);
     assert.equal(result.warmups,3);
     assert.equal(result.samples.length,20);
