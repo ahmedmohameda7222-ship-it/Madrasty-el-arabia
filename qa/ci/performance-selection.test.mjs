@@ -53,3 +53,18 @@ test('standalone Guardian Preferences recovery is only the two actually failing 
     {revision:'candidate',slice:'nav-webkit-normal-guardian-0'},
   ]);
 });
+
+test('fresh-branch Finance and Guardian gap replay selects only the three uncovered red scopes',()=>{
+  const selected=performanceMatrix('webkit-finance-and-guardian-gaps').include;
+  assert.deepEqual(selected,[
+    {revision:'baseline',slice:'journey-webkit-finance-0'},
+    {revision:'candidate',slice:'nav-webkit-normal-guardian-2'},
+    {revision:'candidate',slice:'nav-chromium-normal-guardian-1'},
+  ]);
+  const key=({revision,slice})=>revision+':'+slice;
+  const full=new Set(performanceMatrix('full').include.map(key));
+  const finished=new Set(['guardian-finance-pair','reference-recovery','guardian-preferences-navigation']
+    .flatMap(mode=>performanceMatrix(mode).include.map(key)));
+  assert.ok(selected.every(row=>full.has(key(row))&&!finished.has(key(row))));
+  assert.throws(()=>performanceMatrix('webkit-finance-and-guardian-gaps:arbitrary'),/Unknown performance mode/);
+});
