@@ -262,7 +262,7 @@
 .workspace[data-finance-audience="guardian"] .summaryGroup{gap:0;background:var(--card);border-radius:13px;overflow:hidden}
 .workspace[data-finance-audience="guardian"] .summaryGroup .balance{border:0;border-radius:0;background:var(--card);padding:18px 15px 8px;gap:7px}
 .workspace[data-finance-audience="guardian"] .summaryGroup .balance small{font-size:14px;color:var(--muted)}
-.workspace[data-finance-audience="guardian"] .summaryGroup .balance strong{font-size:34px;letter-spacing:-.7px;line-height:1.2}
+.workspace[data-finance-audience="guardian"] .summaryGroup .balance strong{font-size:2.25rem;letter-spacing:-.7px;line-height:1.2222222222}
 .parentSummaryRows{margin:0;padding:0}
 .parentSummaryRows>div{position:relative;display:flex;align-items:center;justify-content:space-between;gap:11px;min-block-size:48px;padding:11px 14px;font-size:16px}
 .parentSummaryRows dt{min-inline-size:0;overflow-wrap:anywhere}

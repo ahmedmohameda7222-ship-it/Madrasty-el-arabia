@@ -35,6 +35,12 @@ const advancedPayment=(engine)=>lane(engine,[{
 }]);
 const lanes=Object.freeze({
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'class-disclosure-target-'+adapter,lane(engine,[{
+      ...run('ui-class-disclosure-target.spec.ts',undefined,{QA_V3_CLASS_DISCLOSURE_ADAPTER:adapter},'off'),
+      requiredPngs:[`qa-artifacts/ui-after/class-disclosure-target-${adapter}.png`],
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
     'academic-report-numeric-'+adapter,lane(engine,[{
       ...run('ui-academic-report-numeric.spec.ts',undefined,{QA_V3_ACADEMIC_REPORT_NUMERIC_ADAPTER:adapter},'off'),
       requiredPngs:['de','ar'].flatMap(locale=>['held','confirmed-zero','unrecorded'].map(stage=>`qa-artifacts/ui-after/academic-report-numeric-${adapter}-${locale}-${stage}.png`)),

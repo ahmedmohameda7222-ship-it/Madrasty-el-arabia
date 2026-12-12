@@ -6,7 +6,10 @@ import android.graphics.Bitmap
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.lifecycle.ViewModelProvider
@@ -78,6 +81,16 @@ class NativeFinanceNumericPresentationTest {
             compose.waitUntil(20_000){compose.onAllNodes(match).fetchSemanticsNodes().size==1}
             return compose.onNode(match).performScrollTo().assertIsDisplayed()
         }
+        fun assertPrimaryMetric(node:SemanticsNodeInteraction){
+            val results=mutableListOf<TextLayoutResult>()
+            node.performSemanticsAction(SemanticsActions.GetTextLayoutResult){get->assertTrue(get(results))}
+            assertEquals(1,results.size)
+            val rendered=results.single()
+            assertEquals(36.sp,rendered.layoutInput.style.fontSize)
+            assertEquals(44.sp,rendered.layoutInput.style.lineHeight)
+            assertEquals("tnum",rendered.layoutInput.style.fontFeatureSettings)
+            assertFalse("primary number is clipped",rendered.hasVisualOverflow)
+        }
         // Strip Unicode directional formatting only, independently of the
         // production money formatter, so sign, decimal scale and unit are tested.
         fun amount(expected:String)=SemanticsMatcher("exact money $expected"){node->
@@ -128,12 +141,12 @@ class NativeFinanceNumericPresentationTest {
             compose.onAllNodes(outstanding).assertCountEquals(0)
             compose.onAllNodes(zero).assertCountEquals(0)
             mark("release")
-            textNode(zero)
+            assertPrimaryMetric(textNode(zero))
             compose.onAllNodesWithText("Daten konnten nicht geladen werden",substring=false).assertCountEquals(0)
             capture("confirmed-zero")
 
             compose.runOnIdle{nav.open(WorkspacePage.Receipts())}
-            textNode(cash)
+            assertPrimaryMetric(textNode(cash))
             textNode(hasText("QA numeric precision expense",substring=true))
             textNode(debitText)
             capture("signed-cashbook")

@@ -251,7 +251,7 @@ private fun ReportTotals(row: JSONObject, overdue: () -> Unit, matching: () -> U
     val primaryField = "outstandingMinor"
     val keyFields = setOf("collectibleMinor", "appliedMinor", primaryField, "overdueMinor")
     val primaryLabel=totalLabels.getValue(primaryField)
-    if(!row.isNull(primaryField))FinanceBalanceCard(stringResource(primaryLabel),financeMoney(row.getLong(primaryField),currency))
+    if(!row.isNull(primaryField))FinanceBalanceCard(stringResource(primaryLabel),financeMoney(row.getLong(primaryField),currency), primaryMetric = true)
     for ((field, label) in totalLabels.filterKeys { it in keyFields && it != primaryField }) {
         if (!row.isNull(field)) PolishGroup {
             Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {

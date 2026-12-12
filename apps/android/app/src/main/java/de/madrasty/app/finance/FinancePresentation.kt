@@ -53,11 +53,12 @@ import de.madrasty.app.ui.PolishGroup
 import org.json.JSONObject
 
 @Composable
-internal fun FinanceBalanceCard(label: String, amount: String) {
+internal fun FinanceBalanceCard(label: String, amount: String, primaryMetric: Boolean = false) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(label, style = MaterialTheme.typography.labelLarge)
-            Text(isolate(amount), style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"))
+            val numberStyle = if (primaryMetric) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineSmall
+            Text(isolate(amount), style = numberStyle.copy(fontFeatureSettings = "tnum"))
         }
     }
 }

@@ -47,18 +47,25 @@ export function summarizeBranchCases({registry,observations,ownerDeferrals}){
     add(id,'branch-closed',reference);
     assigned.get(id).verificationMode='frozen-fallback';
   }
-  for(const {group,id,status,ownerMessage} of ownerDeferrals){
+  // These records explain what #50 previously allowed, not what #51 may
+  // skip. Installed hardware is a genuine external blocker in this PR.
+  const legacyHardware=ownerDeferrals.map(({group,id,status,ownerMessage})=>{
     assert.equal(group,'cases');
     assert.equal(status,'owner-deferred');
     assert.match(ownerMessage,/^Sentinel_[a-f0-9]+$/);
-    add(id,status,ownerMessage);
+    return id;
+  }).sort();
+  const blocked=Object.entries(observations.externallyBlocked??{});
+  assert.deepEqual(legacyHardware,['UI-T03-08','UI-T12-14']);
+  assert.deepEqual(blocked.map(([id])=>id).sort(),legacyHardware,'Required hardware coverage remains outstanding in PR 51');
+  for(const [id,reference] of blocked){
+    assert.equal(reference,'docs/execution/v3-physical-device-checklist.md','Hardware requires the approved authentic-device procedure');
+    add(id,'externally-blocked',reference);
   }
-  const ownerDeferred=[...assigned.values()].filter(item=>item.status==='owner-deferred').map(item=>item.id).sort();
-  assert.deepEqual(ownerDeferred,['UI-T03-08','UI-T12-14']);
   const rows=cases.map(id=>assigned.get(id)??{id,status:'unreconciled'});
   return {
     observationOnly:true,total:rows.length,
-    counts:Object.fromEntries(['branch-closed','partial','unreconciled','owner-deferred'].map(status=>[status,rows.filter(r=>r.status===status).length])),
+    counts:Object.fromEntries(['branch-closed','partial','unreconciled','owner-deferred','externally-blocked'].map(status=>[status,rows.filter(r=>r.status===status).length])),
     rows,
   };
 }

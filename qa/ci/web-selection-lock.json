@@ -1,4 +1,13 @@
 {
+  "class-disclosure-target-android": [
+    "02c5a125a600f564131a348217a84a4af9ecf766ff0cb70ce6feba5ad74bc6b6"
+  ],
+  "class-disclosure-target-ios": [
+    "7540bb4d0d0bd3a780accc2b81f918948d60325c99ef67ad72f7bb4e1beda1fe"
+  ],
+  "class-disclosure-target-web": [
+    "02c5a125a600f564131a348217a84a4af9ecf766ff0cb70ce6feba5ad74bc6b6"
+  ],
   "academic-report-numeric-android": [
     "4fbac1d8762bc2c27b10f82d1742d9b31b120c4629bd255e76bd069f6923c760"
   ],

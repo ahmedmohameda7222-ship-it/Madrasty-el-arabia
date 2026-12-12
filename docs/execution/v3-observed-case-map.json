@@ -22,6 +22,10 @@
     "clean-tab-authorized-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-clean-tab-context-closure-t04-02",
     "payment-authoritative-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-authoritative-payment-closure-t05-02"
   },
+  "externallyBlocked": {
+    "UI-T03-08": "docs/execution/v3-physical-device-checklist.md",
+    "UI-T12-14": "docs/execution/v3-physical-device-checklist.md"
+  },
   "branchClosed": {
     "UI-T08-10": "mapped-pull-threshold",
     "UI-T04-10": "mapped-presentation-language",

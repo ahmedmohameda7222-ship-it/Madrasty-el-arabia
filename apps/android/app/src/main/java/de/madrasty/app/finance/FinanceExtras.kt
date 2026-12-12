@@ -160,7 +160,7 @@ internal fun CashbookPanel(model:IdentityViewModel){
     val read=academicRead("/finance/cashbook"+if(validBillingMonth(month))"?month=$month" else "",refresh){model.financeObject(it)}
     AsyncSurface(read){data->
         val currency=data.getString("currency")
-        FinanceBalanceCard(stringResource(R.string.cashbook_balance),financeMoney(data.getLong("balanceMinor"),currency))
+        FinanceBalanceCard(stringResource(R.string.cashbook_balance),financeMoney(data.getLong("balanceMinor"),currency), primaryMetric = true)
         PolishGroup {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 Text(isolate(data.getString("month")))

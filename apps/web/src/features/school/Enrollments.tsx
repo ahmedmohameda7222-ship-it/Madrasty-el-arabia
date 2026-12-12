@@ -146,7 +146,7 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
           {classes.map((row) => <option value={row.id} key={row.id}>{name(row, locale)}</option>)}
         </select></label>
         {manageClasses && year.state !== "closed" && <details key={current?.id??"new"} className="class-settings-toggle" open={!current||editingClass===current.id}>
-          <summary onClick={event=>{
+          <summary data-class-disclosure={current ? "settings" : undefined} onClick={event=>{
             if(!current)return;
             event.preventDefault();
             if(editingClass===current.id)guardClassChange(()=>setEditingClass(undefined),event.currentTarget);

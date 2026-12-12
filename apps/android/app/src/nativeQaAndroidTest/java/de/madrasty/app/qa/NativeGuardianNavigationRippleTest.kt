@@ -10,6 +10,10 @@ import android.provider.Settings
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.inspector.WindowInspector
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.test.core.app.ActivityScenario
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
@@ -22,10 +26,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicReference
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.test.platform.app.InstrumentationRegistry
@@ -44,11 +44,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.*
-import org.junit.Rule
 import org.junit.Test
 
 class NativeGuardianNavigationRippleTest {
-    @get:Rule val compose=createComposeRule()
     private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
     private val context get()=instrumentation.targetContext
 
@@ -70,6 +68,38 @@ class NativeGuardianNavigationRippleTest {
         context.filesDir.resolve("native-qa-material-ripple-stage").writeText(
             (listOf(phase)+fields.map{(name,value)->"$name=$value"}).joinToString(" ")
         )
+    }
+
+    private fun awaitWall(timeoutMs:Long,predicate:()->Boolean){
+        val deadline=milliseconds()+timeoutMs
+        while(!predicate()){
+            check(milliseconds()<deadline){"Real Activity did not reach the expected probe phase"}
+            SystemClock.sleep(24)
+        }
+    }
+
+    private fun liveTab(label:String,selected:Boolean):android.graphics.Rect?{
+        val bottom=context.resources.displayMetrics.heightPixels*.77
+        val root=instrumentation.uiAutomation.rootInActiveWindow ?: return null
+        // Traverse real Android accessibility nodes. Resolve a matching
+        // label's actionable ancestor only within the bottom navigation.
+        // This does not interact with or change native focus/selection.
+        val tabs=root.findAccessibilityNodeInfosByText(label).mapNotNull{leaf->
+            if(leaf.text?.toString()!=label&&leaf.contentDescription?.toString()!=label)return@mapNotNull null
+            var target:AccessibilityNodeInfo?=leaf
+            repeat(3){
+                val candidate=target ?: return@mapNotNull null
+                if(candidate.isClickable&&candidate.isVisibleToUser){
+                    val bounds=android.graphics.Rect()
+                    candidate.getBoundsInScreen(bounds)
+                    return@mapNotNull bounds.takeIf{candidate.isSelected==selected&&bounds.top>=bottom&&
+                        bounds.width()>0&&bounds.height()>0}
+                }
+                target=candidate.parent
+            }
+            null
+        }.distinct()
+        return tabs.singleOrNull()
     }
 
     @Test fun uiT0803GuardianActualMaterialTabPaintsRippleAndReturnsToSelectedBaseline(){
@@ -98,10 +128,6 @@ class NativeGuardianNavigationRippleTest {
             model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
         }
 
-        val materialTab=hasClickAction() and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab)
-        fun tab(label:String)=compose.onNode(materialTab and hasText(label,substring=false))
-        val start=tab("Start")
-        val kontakt=tab("Kontakt")
         val schoolAuthority={runBlocking(Dispatchers.Main.immediate){
             val rows=JSONObject(model.schoolRequest("/me/children?limit=100")).getJSONArray("data")
             (0 until rows.length()).map{rows.getJSONObject(it).getString("id")}.toSet()
@@ -149,13 +175,19 @@ class NativeGuardianNavigationRippleTest {
             finally{event.recycle()}
         }
 
+        var activity:ActivityScenario<ComponentActivity>?=null
         var before:Bitmap?=null
         var pressed:Bitmap?=null
         var strongestPressDiagnostic:Bitmap?=null
         var strongestPressDelta=-1.0
         var released:Bitmap?=null
         try{
-            compose.setContent{
+            // This single animation probe intentionally does not use a
+            // ComposeTestRule: v2's StandardTestDispatcher/test clock is not
+            // the device frame clock when the test only sleeps and captures.
+            val scenario=ActivityScenario.launch(ComponentActivity::class.java)
+            activity=scenario
+            scenario.onActivity{host->host.setContent{
                 InterfaceLanguageProvider("de",{}){
                     SchoolTheme(darkMode=false){
                         Surface {
@@ -180,16 +212,19 @@ class NativeGuardianNavigationRippleTest {
                         }
                     }
                 }
-            }
+            }}
             instrumentation.runOnMainSync{model.signIn(email,fixture.getString("password"))}
-            compose.waitUntil(45_000){!model.pending}
+            awaitWall(45_000){
+                var ready=false
+                instrumentation.runOnMainSync{ready=!model.pending}
+                ready
+            }
             assertNull(model.failure)
             val actor=requireNotNull(model.session).actor
             assertEquals(Persona.Guardian,actor.persona)
             assertEquals(setOf(expectedChild),schoolAuthority())
             stage("signed-tab-semantics")
-            start.assertIsDisplayed().assertIsSelected()
-            kontakt.assertIsDisplayed().assertIsNotSelected()
+            awaitWall(20_000){liveTab("Start",true)!=null&&liveTab("Kontakt",false)!=null}
             stage("settled-before")
             val initial=frame()
             before=initial
@@ -198,9 +233,13 @@ class NativeGuardianNavigationRippleTest {
             val startY=(initial.height*.78f).roundToInt()
             val lower=Bitmap.createBitmap(initial,0,startY,initial.width,initial.height-startY)
             try{save(lower,"diagnostic-before")}finally{lower.recycle()}
-            val startArea=start.fetchSemanticsNode().boundsInWindow
-            val neighbourArea=kontakt.fetchSemanticsNode().boundsInWindow
             val origin=windowOffset()
+            fun asWindowRect(bounds:android.graphics.Rect)=Rect(
+                (bounds.left-origin.first).toFloat(),(bounds.top-origin.second).toFloat(),
+                (bounds.right-origin.first).toFloat(),(bounds.bottom-origin.second).toFloat(),
+            )
+            val startArea=asWindowRect(requireNotNull(liveTab("Start",true)))
+            val neighbourArea=asWindowRect(requireNotNull(liveTab("Kontakt",false)))
             stage("measure-baseline","frameWidth" to initial.width,"frameHeight" to initial.height,
                 "originX" to origin.first,"originY" to origin.second,"tabWidth" to startArea.width.roundToInt(),
                 "tabHeight" to startArea.height.roundToInt())
@@ -286,9 +325,9 @@ class NativeGuardianNavigationRippleTest {
             assertNotNull("No visible raster change was sampled while actual touch remained down",pressed)
             assertTrue("The nonpressed Material tab must not be painted by the Start ripple",neighbourChange<=.002)
             assertNotNull("Material tab did not settle to its selected baseline after release",released)
-            start.assertIsSelected()
-            kontakt.assertIsNotSelected()
-            compose.runOnIdle{
+            assertNotNull(liveTab("Start",true))
+            assertNotNull(liveTab("Kontakt",false))
+            instrumentation.runOnMainSync{
                 assertEquals(WorkspacePage.Tabs,navigation.page)
                 assertEquals(SchoolTab.Home,navigation.tab)
                 assertEquals(actor,model.session?.actor)
@@ -298,8 +337,13 @@ class NativeGuardianNavigationRippleTest {
             before?.recycle();pressed?.recycle();released?.recycle();strongestPressDiagnostic?.recycle()
             if(model.session!=null){
                 instrumentation.runOnMainSync{model.signOut(false)}
-                compose.waitUntil(45_000){!model.pending}
+                awaitWall(45_000){
+                    var ready=false
+                    instrumentation.runOnMainSync{ready=!model.pending}
+                    ready
+                }
             }
+            activity?.close()
             instrumentation.runOnMainSync{store.clear()}
         }
     }
