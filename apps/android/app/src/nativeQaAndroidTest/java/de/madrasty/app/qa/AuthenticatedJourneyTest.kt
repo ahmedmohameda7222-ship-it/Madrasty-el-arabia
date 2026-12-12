@@ -1201,16 +1201,16 @@ class AuthenticatedJourneyTest {
         val data=fixture.getJSONObject("finance")
         val paymentVariant=InstrumentationRegistry.getArguments().getString("paymentVariant")
         val financeQuickShell=paymentVariant=="finance-quick-shell"
-        // Use the fixture's second, next-period invoice for the quick row;
-        // merely falling back to the currently selected month must fail.
-        val invoiceId=data.getString(if(financeQuickShell)"secondInvoiceId" else "invoiceId")
+        // Both actual Finance entry points must restore a user-selected,
+        // next-period filter rather than happen to match the initial month.
+        val financeTaskShell=paymentVariant=="finance-task-shell"||financeQuickShell
+        val invoiceId=data.getString(if(financeTaskShell)"secondInvoiceId" else "invoiceId")
         val original=data.getLong("amountMinor")
         val payment=data.getLong("paymentMinor")
         val invoicePath="/finance/invoices/$invoiceId"
         val receiptId=mutableStateOf<String?>(null)
         val paymentExitCount=mutableStateOf(0)
         val dirtyReview=paymentVariant=="dirty-payment-review"
-        val financeTaskShell=paymentVariant=="finance-task-shell"||financeQuickShell
         val dirtyPayment=paymentVariant=="dirty-payment"||dirtyReview
         val showInvoice=mutableStateOf(false)
         val guardianNav=SchoolNavigation()
@@ -1278,11 +1278,9 @@ class AuthenticatedJourneyTest {
                 val invoiceRow=hasClickAction() and hasText(number,substring=true)
                 val pay=hasClickAction() and hasText("Zahlung erfassen",substring=false)
                 val input=compose.onNode(hasSetTextAction() and hasText("Erhaltener Betrag",substring=false))
-                val otherNumber=if(financeQuickShell){
-                    val other=read("/finance/invoices/"+data.getString("invoiceId"))
-                    assertTrue(period!=other.getString("period"))
-                    other.getString("invoiceNumber")
-                }else null
+                val other=read("/finance/invoices/"+data.getString("invoiceId"))
+                assertTrue(period!=other.getString("period"))
+                val otherNumber=other.getString("invoiceNumber")
                 fun assertCaller(){
                     compose.waitUntil(25_000){compose.onAllNodes(pay).fetchSemanticsNodes().size==1}
                     compose.onNode(browseTab).assertIsDisplayed().assertIsSelected()
@@ -1296,8 +1294,9 @@ class AuthenticatedJourneyTest {
                     }
                     if(financeQuickShell){
                         compose.onNode(month).assertTextContains(period)
+                        compose.waitUntil(25_000){compose.onAllNodes(invoiceRow).fetchSemanticsNodes().size==1}
                         compose.onNode(invoiceRow).assertExists()
-                        compose.onNode(hasClickAction() and hasText(requireNotNull(otherNumber),substring=true)).assertDoesNotExist()
+                        compose.onNode(hasClickAction() and hasText(otherNumber,substring=true)).assertDoesNotExist()
                     }
                     val unchanged=read(invoicePath)
                     assertEquals(original,unchanged.getLong("balanceMinor"))
@@ -1323,6 +1322,7 @@ class AuthenticatedJourneyTest {
                 compose.waitUntil(20_000){(financeNav.page as? WorkspacePage.Invoices)?.all==true}
                 compose.waitUntil(25_000){compose.onAllNodes(month).fetchSemanticsNodes().size==1}
                 val periodInput=compose.onNode(month)
+                periodInput.assertTextContains(other.getString("period"))
                 periodInput.performScrollTo().assertIsDisplayed().performClick()
                 periodInput.performTextReplacement(period)
                 dismissVisibleImeUsingSystemBack{
@@ -1363,9 +1363,11 @@ class AuthenticatedJourneyTest {
                 compose.waitUntil(25_000){compose.onAllNodes(month).fetchSemanticsNodes().size==1}
                 // Verify the exact selected Finance caller as well as the
                 // invoice page; an empty input loses the applied period.
-                runCatching{captureProfile("finance-de-light-shell-period-restored")}
                 compose.onNode(month).assertTextContains(period)
+                compose.waitUntil(25_000){compose.onAllNodes(invoiceRow).fetchSemanticsNodes().size==1}
                 compose.onNode(invoiceRow).assertExists()
+                captureProfile("finance-de-light-shell-period-restored")
+                compose.onNode(hasClickAction() and hasText(otherNumber,substring=true)).assertDoesNotExist()
                 assertEquals(0,read(invoicePath).getJSONArray("receiptIds").length())
                 signOut()
                 return

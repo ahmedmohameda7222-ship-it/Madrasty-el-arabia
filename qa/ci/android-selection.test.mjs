@@ -336,6 +336,7 @@ test('Native Finance closure schedules both row-quick widths without duplicating
   const rows=androidMatrix('finance-quick-shell').include;
   assert.deepEqual(rows,[320,390].map(width=>({width,journey:'nativeFinancePaymentPersistsAndPayerReadsReceipt',variant:'finance-quick-shell'})));
   assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/finance-caller-closure\).*matrix finance-task-shell.*width==320.*matrix finance-quick-shell.*length==3/);
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/finance-caller-retention\).*matrix finance-task-shell.*matrix finance-quick-shell.*length==4/);
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_PAYMENT_VARIANT,/matrix\.variant.*finance-quick-shell/);
   assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/finance-de-light-quick-period-restored/);
 });

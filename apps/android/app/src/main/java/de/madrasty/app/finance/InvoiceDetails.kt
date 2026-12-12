@@ -59,6 +59,7 @@ internal fun InvoiceDetails(
     model: IdentityViewModel, id: String?, student: String?, period: String?,
     open: (String) -> Unit, thread: (String) -> Unit, receipt: (String) -> Unit, payment: ((String) -> Unit)?, close: () -> Unit, issue: (() -> Unit)? = null, overview: ((String?,String?) -> Unit)? = null,
     initialState:String="",openFromList:((String,String?,String?,String)->Unit)?=null,family:String?=null,automaticBilling:(()->Unit)?=null,
+    retainListContext:((String?,String?,String)->Unit)?=null,
 ) {
     val guardian=model.session?.actor?.persona == Persona.Guardian
     FinancePage(if(guardian&&id!=null) R.string.parent_invoice_detail else if(guardian) R.string.parent_finance else R.string.fee_invoices, close, compact = guardian) {
@@ -72,16 +73,17 @@ internal fun InvoiceDetails(
         } else {
             if(issue!=null) Button(onClick=issue){Text(stringResource(R.string.fee_issue))}
             if(automaticBilling!=null)TextButton(onClick=automaticBilling){Text(stringResource(R.string.finance_auto))}
-            InvoiceList(model, student, period, open, payment,overview,initialState,openFromList,family)
+            InvoiceList(model, student, period, open, payment,overview,initialState,openFromList,family,retainListContext)
         }
     }
 }
 
 @Composable
-private fun InvoiceList(model: IdentityViewModel, student: String?, period: String?, open: (String) -> Unit, payment: ((String) -> Unit)?,overview:((String?,String?)->Unit)?=null,initialState:String="",openFromList:((String,String?,String?,String)->Unit)?=null,family:String?=null) {
+private fun InvoiceList(model: IdentityViewModel, student: String?, period: String?, open: (String) -> Unit, payment: ((String) -> Unit)?,overview:((String?,String?)->Unit)?=null,initialState:String="",openFromList:((String,String?,String?,String)->Unit)?=null,family:String?=null,retainListContext:((String?,String?,String)->Unit)?=null) {
     var month by remember(period) { mutableStateOf(period.orEmpty()) }
     var selectedStudent by remember(student) { mutableStateOf(student) }
     var state by remember(initialState) { mutableStateOf(initialState) }
+    fun retainCaller(){retainListContext?.invoke(selectedStudent,month.takeIf(::validBillingMonth),state)}
     if(overview!=null)ParentFinanceTabs(false){overview(selectedStudent,month.takeIf(::validBillingMonth))}
     val guardian=model.session?.actor?.persona==Persona.Guardian
     if(guardian)FinanceMonthPicker(month){month=it}else Field(R.string.fee_month, month) { month = financeDigits(it).take(7) }
@@ -121,10 +123,10 @@ private fun InvoiceList(model: IdentityViewModel, student: String?, period: Stri
                     subtitle = isolate(item.getString("period")) + " · " + isolate(item.getString("invoiceNumber")),
                     amount = financeMoney(item.getLong("balanceMinor").takeIf { it > 0L } ?: item.getLong("totalMinor"), item.getString("currency")),
                     status = stringResource(stateLabel),
-                    onClick = { open(item.getString("id")) },
+                    onClick = { retainCaller(); open(item.getString("id")) },
                 )
                 if (payment != null && item.getLong("balanceMinor") > 0L && item.getString("state") != "cancelled") {
-                    TextButton(onClick = { payment(item.getString("id")) }) { Text(stringResource(R.string.receipt_record)) }
+                    TextButton(onClick = { retainCaller(); payment(item.getString("id")) }) { Text(stringResource(R.string.receipt_record)) }
                 }
             }
         }

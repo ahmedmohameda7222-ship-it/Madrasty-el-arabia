@@ -2,16 +2,16 @@
   "case": "UI-T03-09",
   "mode": "selected-invoice-caller-mapping-only",
   "direct": {
-    "WU-013": "R166/R173 real WI/WA/WD primary navigation present in Finance browse and absent in the payment Task, never duplicated on caller restore.",
+    "WU-013": "R166/R173 invoice detail and R181 row quick on real WI/WA/WD: primary navigation visible once in Finance browse, absent in the Task, restored once.",
     "WR-042": "Authorized academic oversight branch mounts AdminClassMonitor, not a selected-invoice caller. Existing read-only academic role evidence is separate.",
     "WF-030": "Kasse & Bank visible authorized Finance route target preserved in actual Web report scope; its independent cashbook record/mutation proof is not payment caller proof.",
     "WF-032": "Fee settings navigation is a separate capability-scoped browse owner. No change or new fee setting write is exercised or inferred by this task case.",
-    "WF-033": "Exact selected accounting period restored in WI/WA/WD actual financed caller; existing native period input and restore remain conditional on real caller entry, not inferred.",
+    "WF-033": "R166/R173 and R181 exact selected period restored for detail and row quick in WI/WA/WD. R182 Native 320 detail restores the initial selected period, but new non-default row probe proves period loss at clean Back.",
     "WF-034": "R166/R173 actual report-to-invoice secondary navigation and return active row verified across the three Web adapters; absent in the Task.",
     "WF-036": "R166/R173 real authorized Finance Reports start preserves the selected period through actual route and invoice detail.",
     "AK-042": "R143/R158 existing native payment form and guard verified in isolation. Real FinancePage browse versus active Task placement awaits R175 and 320 actual workspace.",
-    "AK-045": "Existing invoice and Back presentation owners; direct payment snapshots do not establish period and route restoration within the workspace.",
-    "AK-064": "R175 exact authorized Admin tab, family-grouped invoice root, real Alle Rechnungen, period and detail navigation; runtime result and 320 pending.",
+    "AK-045": "R182 authentic 320dp detail shows a single native Back while browsing and in active payment; no extra control while task and the original detail/period are restored on exit.",
+    "AK-064": "R182 exact 320dp authorized Admin tab, family-grouped list then Alle Rechnungen, selected invoice and hidden navigation; confirmed clean and dirty detail return with original current period.",
     "AK-088": "Observe its one selected authorized primary tab in browse and hidden root navigation in the real selected-invoice Task; do not infer alternate roles from shared source."
   },
   "inherited": {
@@ -30,8 +30,8 @@
     "AK-046": "Native IssueInvoices creates a distinct scoped issuer review; this is not the selected issued-invoice payment being staged here."
   },
   "genuinelyRemaining": [
-    "R175 390 and the 320 authorized Compose workspace detail/hidden navigation/cancel/discard/exact original period proof.",
-    "R179 and remaining actual supported profiles: real row-local quick payment, original filtered list and selected period restore with no receipt. Prior invoice-detail return is not equivalent.",
-    "Native quick-row owner/caller not verified merely by source or by native detail Back; map evidence or add the narrow real variant."
+    "R182 Native row-quick 320 truly lost the non-default month on clean Back; exact hosted 320 and 390 GREEN required after preserving the active valid list context.",
+    "Native detail with a non-default period has genuinely different coverage from the successful 320 current-period run; verify both width variants and the resolved exact invoice and period.",
+    "Confirm exact candidate screenshot and route evidence before closing any native detail or quick caller on the immutable final candidate."
   ]
 }
