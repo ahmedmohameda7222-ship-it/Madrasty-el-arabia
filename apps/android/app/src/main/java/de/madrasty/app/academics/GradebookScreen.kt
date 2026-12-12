@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -50,6 +52,11 @@ import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 
+private class GradeExitState {
+    val dirty = mutableStateMapOf<String, Boolean>()
+    val pending = mutableStateMapOf<String, Boolean>()
+}
+
 @Composable
 fun GradebookScreen(model:IdentityViewModel,initial:String?,openHomework:(String)->Unit,close:()->Unit){
     val language=if(LocalConfiguration.current.locales[0].language=="de")"de" else "ar"
@@ -61,8 +68,29 @@ fun GradebookScreen(model:IdentityViewModel,initial:String?,openHomework:(String
         lifecycle.addObserver(listener)
         onDispose{lifecycle.removeObserver(listener)}
     }
-    val back:()->Unit={if(selected!=null){selected=null;version++}else close()}
+    val exit = remember(selected) { GradeExitState() }
+    var confirmExit by remember(selected) { mutableStateOf<(() -> Unit)?>(null) }
+    fun requestExit(action: () -> Unit) {
+        if (exit.pending.isNotEmpty()) return
+        if (exit.dirty.isEmpty()) action() else confirmExit = action
+    }
+    val back: () -> Unit = {
+        requestExit { if (selected != null) { selected = null; version++ } else close() }
+    }
     BackHandler(onBack=back)
+    confirmExit?.let { action ->
+        AlertDialog(
+            onDismissRequest = { confirmExit = null },
+            text = { Text(stringResource(R.string.publish_unsaved_changes)) },
+            confirmButton = { TextButton(enabled = exit.pending.isEmpty(), onClick = {
+                if (exit.pending.isEmpty()) {
+                    confirmExit = null
+                    action()
+                }
+            }) { Text(stringResource(R.string.publish_discard_changes)) } },
+            dismissButton = { TextButton(onClick = { confirmExit = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(20.dp),
         verticalArrangement=Arrangement.spacedBy(8.dp)){
         val id=selected
@@ -82,7 +110,7 @@ fun GradebookScreen(model:IdentityViewModel,initial:String?,openHomework:(String
             val record=academicRead("/academics/homework/$id",version){model.timetableObject(it)}
             AsyncSurface(record){item->
                 key(id) {
-                    GradeRoster(model, item, language, version, Modifier.weight(1f)) { openHomework(id) }
+                    GradeRoster(model, item, language, version, Modifier.weight(1f), exit) { requestExit { openHomework(id) } }
                 }
             }
         }
@@ -128,6 +156,7 @@ private fun GradeRoster(
     language: String,
     version: Int,
     modifier: Modifier,
+    exit: GradeExitState,
     openHomework: () -> Unit,
 ) {
     val id=homework.getString("id")
@@ -135,6 +164,11 @@ private fun GradeRoster(
     val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
     var updated by remember{mutableStateOf(0)}
     var drafts by remember{mutableStateOf(emptyMap<String,HomeworkScoreDraft>())}
+    val hasBulkDrafts = drafts.isNotEmpty()
+    DisposableEffect(exit, hasBulkDrafts) {
+        if (hasBulkDrafts) exit.dirty["bulk"] = true
+        onDispose { exit.dirty.remove("bulk") }
+    }
     var problems by remember{mutableStateOf(emptyMap<String,Int>())}
     var count by remember{mutableStateOf<Pair<Int,Int>?>(null)}
     fun choose(student:String,draft:HomeworkScoreDraft?){
@@ -185,7 +219,7 @@ private fun GradeRoster(
                             }){Text(stringResource(R.string.gradebook_reapply))}
                         }
                         problems[student]?.let{Text(stringResource(it))}
-                        GradeIndividually(model,"$path/$student",row,language,{updated++}){choose(student,null);updated++}
+                        GradeIndividually(model,"$path/$student",row,language,exit,{updated++}){choose(student,null);updated++}
                     }
                 }
             }
@@ -204,6 +238,7 @@ private fun GradeRoster(
                     if(draft.reason.isNotBlank())row.put("reasonIfCorrection",draft.reason.trim())
                     rows.put(row)
                 }
+                exit.pending["bulk"] = true
                 try{
                     val posted=model.schoolCommand(attempts,"$path/bulk","POST",JSONObject().put("rows",rows))
                     val committed=candidates.associate{it.key to it.value}
@@ -219,6 +254,8 @@ private fun GradeRoster(
                     if(error.status in listOf(401,403,404))drafts=emptyMap()
                     if(error.status in listOf(401,403,404,409))updated++
                     throw error
+                } finally {
+                    exit.pending.remove("bulk")
                 }
             }
         }
@@ -241,13 +278,23 @@ private val gradeErrorField=Regex("rows\\.([^.]+)(?:\\..*)?")
 private data class FeedbackDraft(val score:HomeworkScoreDraft,val raw:String,val previous:String?)
 
 @Composable
-private fun GradeIndividually(model:IdentityViewModel,path:String,row:JSONObject,language:String,reload:()->Unit,changed:()->Unit){
+private fun GradeIndividually(model:IdentityViewModel,path:String,row:JSONObject,language:String,exit:GradeExitState,reload:()->Unit,changed:()->Unit){
     val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
     var editor by remember{mutableStateOf<FeedbackDraft?>(null)}
     var showHistory by remember{mutableStateOf(false)}
     var acknowledged by remember{mutableStateOf(false)}
     row.string("feedback")?.let{Text(isolate(it))}
     val draft=editor
+    val hasChanges = draft != null && (
+        draft.score.score != draft.score.previous ||
+        !draft.score.valid ||
+        draft.raw.trim().takeIf(String::isNotEmpty) != draft.previous ||
+        draft.score.reason.isNotBlank()
+    )
+    DisposableEffect(exit, path, hasChanges) {
+        if (hasChanges) exit.dirty[path] = true
+        onDispose { exit.dirty.remove(path) }
+    }
     if(row.getBoolean("canEdit")){
         if(draft==null)TextButton(onClick={
             val before=row.string("feedback")
@@ -269,6 +316,7 @@ private fun GradeIndividually(model:IdentityViewModel,path:String,row:JSONObject
                 if(scoreChanged)body.put("score",proposedScore?:JSONObject.NULL)
                 if(feedbackChanged)body.put("feedback",feedback?:JSONObject.NULL)
                 if(draft.score.reason.isNotBlank())body.put("reasonIfCorrection",draft.score.reason.trim())
+                exit.pending[path] = true
                 try{
                     model.schoolCommand(attempts,path,"PATCH",body)
                     if(editor==draft)editor=null
@@ -277,13 +325,15 @@ private fun GradeIndividually(model:IdentityViewModel,path:String,row:JSONObject
                     if(error.status in listOf(401,403,404))editor=null
                     if(error.status in listOf(401,403,404,409))reload()
                     throw error
+                } finally {
+                    exit.pending.remove(path)
                 }
             }
             if(draft.score.revision!=row.getInt("revision"))TextButton(onClick={
                 val refreshed=scoreDraft(row).copy(raw=draft.score.raw,reason=draft.score.reason)
                 editor=FeedbackDraft(refreshed,draft.raw,row.string("feedback"))
             }){Text(stringResource(R.string.gradebook_reapply))}
-            TextButton(onClick={editor=null}){Text(stringResource(R.string.cancel))}
+            TextButton(enabled=exit.pending[path]!=true,onClick={editor=null}){Text(stringResource(R.string.cancel))}
         }
     }
     if(acknowledged)Text(stringResource(R.string.saved))

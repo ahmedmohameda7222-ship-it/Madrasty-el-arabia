@@ -209,6 +209,7 @@ internal class SchoolNavigation {
     var page by mutableStateOf<WorkspacePage>(WorkspacePage.Tabs)
         private set
     private val previous = mutableListOf<WorkspacePage>()
+    private val tabBrowse = mutableMapOf<SchoolTab,WorkspacePage>()
     var tab by mutableStateOf(SchoolTab.Home)
     var child by mutableStateOf<String?>(null)
     var attendanceClass by mutableStateOf<String?>(null)
@@ -238,6 +239,36 @@ internal class SchoolNavigation {
         previous.clear()
         page = WorkspacePage.Tabs
         choose(next)
+    }
+
+    /** Restore only direct, clean browse details. Task/overlay/deep-link stacks are never saved here. */
+    fun selectBrowseTab(next: SchoolTab, persona: Persona, allows: (WorkspacePage) -> Boolean) {
+        val currentTab = activeTab(persona)
+        if (next == currentTab) {
+            if (page != WorkspacePage.Tabs) {
+                tabBrowse.remove(next)
+                previous.clear()
+                tab = next
+                page = WorkspacePage.Tabs
+            }
+            return
+        }
+        val cleanDetail = when (val current = page) {
+            is WorkspacePage.AttendanceHistory, is WorkspacePage.FinanceReport,
+            is WorkspacePage.Invoices, is WorkspacePage.Timetable -> current
+            else -> null
+        }
+        if (cleanDetail != null && previous.size == 1 && previous[0] == WorkspacePage.Tabs && allows(cleanDetail)) {
+            tabBrowse[currentTab] = cleanDetail
+        } else {
+            tabBrowse.remove(currentTab)
+        }
+        val remembered = tabBrowse[next]?.takeIf(allows)
+        if (remembered == null) tabBrowse.remove(next)
+        previous.clear()
+        tab = next
+        if (remembered != null) previous.add(WorkspacePage.Tabs)
+        page = remembered ?: WorkspacePage.Tabs
     }
     fun openWork(target: SchoolWorkTarget) {
         open(when(target){
@@ -605,7 +636,9 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
             Scaffold(contentWindowInsets = WindowInsets(0,0,0,0),
                 bottomBar = {
                     if (mode.showsNavigation) SchoolNavigationBar(
-                        session.actor.persona, state.activeTab(session.actor.persona), state::switchRoot,
+                        session.actor.persona, state.activeTab(session.actor.persona), { next ->
+                            if (mode.showsNavigation) state.selectBrowseTab(next, session.actor.persona, rights::allows)
+                        },
                         counts.unread, mayManageStudents = rights.students,
                     )
                 },
@@ -629,7 +662,7 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
     var homeRefresh by remember(session.actor) { mutableStateOf(0) }
     var homeRefreshing by remember(session.actor) { mutableStateOf(false) }
     var attendanceReselection by remember(session.actor) { mutableStateOf(0) }
-    SchoolShell(session.actor,state.tab,state::choose,roleAction=roleAction,mayManageStudents=rights.students,scrollContent=!inboxActive && state.tab != SchoolTab.Attendance,unreadMessages=counts.unread,profileAction={state.open(WorkspacePage.Profile)},settingsAction={state.open(WorkspacePage.Account)},
+    SchoolShell(session.actor,state.tab,{state.selectBrowseTab(it,session.actor.persona,rights::allows)},roleAction=roleAction,mayManageStudents=rights.students,scrollContent=!inboxActive && state.tab != SchoolTab.Attendance,unreadMessages=counts.unread,profileAction={state.open(WorkspacePage.Profile)},settingsAction={state.open(WorkspacePage.Account)},
         reselectChildScroll={ tab ->
             when (tab) {
                 SchoolTab.Messages -> {
