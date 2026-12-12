@@ -1802,6 +1802,7 @@ class AuthenticatedJourneyTest {
 
 
     @Test fun nativeCalendarDraftExitAndPublicationPersistAcrossRoles(){
+        val publicationPending=InstrumentationRegistry.getArguments().getString("editorVariant")=="publication-pending"
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
         val classroom=fixture.getJSONObject("attendance").getString("classId")
@@ -1853,30 +1854,31 @@ class AuthenticatedJourneyTest {
             val month=day.take(7)
             val managed="/events?view=managed&month=$month&classId=$classroom&limit=100"
             fun matches(value:JSONObject,label:String)=value.getJSONObject("copy").optJSONObject("de")?.optString("title")==label
-            phase="create unsaved draft"
-            click("Neue Veranstaltung")
-            waitForText("Titel")
-            compose.onAllNodes(hasText("Zurück",substring=false) and hasClickAction()).assertCountEquals(1)
-            field("Titel").performScrollTo().performTextInput(discarded)
-            awaitFocusedImeHidden()
-            click("Zurück")
-            waitForText("Ungespeicherte Änderungen verwerfen?")
-            click("Weiter bearbeiten",dialog=true)
-            field("Titel").assertTextContains(discarded)
-            // The actual Android Back must exercise the same live draft guard.
-            // Ensure the modal is gone and the currently focused window has
-            // completed IME dismissal. Do not retain the pre-dialog root.
-            compose.waitUntil(30_000){compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty()}
-            phase="wait for focused window and IME"
-            awaitFocusedImeHidden()
-            phase="system Back draft guard"
-            androidx.test.espresso.Espresso.pressBack()
-            waitForText("Ungespeicherte Änderungen verwerfen?")
-            click("Änderungen verwerfen",dialog=true)
-            waitForText("Neue Veranstaltung")
-            assertFalse(rows(managed).any{matches(it,discarded)})
-            compose.onNodeWithText("Ungespeicherte Änderungen verwerfen?").assertDoesNotExist()
-
+            if(!publicationPending){
+                phase="create unsaved draft"
+                click("Neue Veranstaltung")
+                waitForText("Titel")
+                compose.onAllNodes(hasText("Zurück",substring=false) and hasClickAction()).assertCountEquals(1)
+                field("Titel").performScrollTo().performTextInput(discarded)
+                awaitFocusedImeHidden()
+                click("Zurück")
+                waitForText("Ungespeicherte Änderungen verwerfen?")
+                click("Weiter bearbeiten",dialog=true)
+                field("Titel").assertTextContains(discarded)
+                // The actual Android Back must exercise the same live draft guard.
+                // Ensure the modal is gone and the currently focused window has
+                // completed IME dismissal. Do not retain the pre-dialog root.
+                compose.waitUntil(30_000){compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty()}
+                phase="wait for focused window and IME"
+                awaitFocusedImeHidden()
+                phase="system Back draft guard"
+                androidx.test.espresso.Espresso.pressBack()
+                waitForText("Ungespeicherte Änderungen verwerfen?")
+                click("Änderungen verwerfen",dialog=true)
+                waitForText("Neue Veranstaltung")
+                assertFalse(rows(managed).any{matches(it,discarded)})
+                compose.onNodeWithText("Ungespeicherte Änderungen verwerfen?").assertDoesNotExist()
+            }
             click("Neue Veranstaltung")
             waitForText("Titel")
             phase="class selection and draft persistence"
@@ -1886,13 +1888,46 @@ class AuthenticatedJourneyTest {
             field("Titel").performScrollTo().performTextInput(title)
             field("Text der Mitteilung").performScrollTo().performTextInput(message)
             click("Vorschau")
-            click("Speichern")
+            if(publicationPending){
+                val actor=requireNotNull(model.session).actor
+                assertFalse(rows(managed).any{matches(it,title)})
+                awaitFocusedImeHidden()
+                click("Speichern")
+                assertEquals("publication",InstrumentationRegistry.getArguments().getString("pendingExitGate"))
+                guardedExit("publication"){
+                    val save=compose.onNodeWithText("Speichern",substring=false)
+                    val back=compose.onNode(hasClickAction() and hasText("Zurück",substring=false))
+                    fun retained(){
+                        save.assertIsNotEnabled()
+                        compose.onNodeWithText(title,substring=true).assertExists()
+                        compose.onNodeWithText("Ungespeicherte Änderungen verwerfen?").assertDoesNotExist()
+                        compose.onNodeWithText("Neue Veranstaltung",substring=false).assertDoesNotExist()
+                        assertEquals(actor,model.session?.actor)
+                    }
+                    retained()
+                    back.assertIsDisplayed()
+                    if(back.fetchSemanticsNode().config.contains(SemanticsActions.OnClick)
+                        && !back.fetchSemanticsNode().config.contains(SemanticsProperties.Disabled))
+                        back.performTouchInput{click()}
+                    retained()
+                    instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                    retained()
+                    captureProfile("teacher-de-light-calendar-create-held",fullWindow=true)
+                }
+            }else click("Speichern")
             waitForText("Gespeichert")
             val draft=rows(managed).single{matches(it,title)}
             val eventId=draft.getString("id")
             assertEquals("draft",draft.getString("state"))
             assertEquals(classroom,draft.getJSONObject("audience").getString("classId"))
             assertEquals(day,draft.getJSONObject("timing").getJSONObject("start").getString("date"))
+            if(publicationPending){
+                click("Zurück")
+                waitForText("Neue Veranstaltung")
+                assertTrue(rows(managed).single{matches(it,title)}.getString("id")==eventId)
+                captureProfile("teacher-de-light-calendar-draft-returned",fullWindow=true)
+                return
+            }
             phase="publish and verify saved event"
             click("Veröffentlichen")
             waitForText("Veröffentlicht.")
