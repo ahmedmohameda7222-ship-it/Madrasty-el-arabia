@@ -1,0 +1,34 @@
+name: CI 01 - V3 Core Validation
+on:
+  workflow_call:
+  push:
+    branches: [feat/native-ui-v3-implementation-2026-12-12]
+    paths:
+      - '.github/actions/v3-node/**'
+      - '.github/workflows/ci-v3-core.yml'
+      - 'qa/ci/**'
+permissions:
+  contents: read
+concurrency:
+  group: v3-core-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/v3-node
+      - name: Verify the CI topology and protected source
+        run: node --test qa/ci/*.test.mjs
+      - name: Parse QA and verify repository policy contracts
+        run: |
+          set -euo pipefail
+          node qa/readiness/check-qa-syntax.mjs
+          node --test qa/performance/*.test.mjs qa/readiness/*.test.mjs qa/offline-navigation.test.mjs qa/offline-recovery.test.mjs
+          node --import tsx --test qa/contracts/api-route-inventory.test.ts qa/contracts/retired-admin-features.test.ts qa/contracts/staff-onboarding-boundary.test.ts qa/contracts/history-exit.test.ts qa/contracts/native-gesture-boundaries.test.ts
+      - name: Type-check current application and contracts
+        run: pnpm check:types

@@ -1,0 +1,36 @@
+# Madrasty V3 CI replacement audit
+
+Owner directive 2026-12-12, PR #50. Audit base `6e6846ccec80fe7d9de41bb349d160edb5c3cd76` (R15); no application restart or frozen design changes. The ten historical workflows total **4,213 YAML lines, 60 logical jobs before matrix expansion** (2+3+2+3+10+3+12+18+3+4). These counts measure source structure, not platform runner minutes or coverage. Real run/job timings are recorded separately and must be compared on equivalent workloads and runner classes before claiming an improvement.
+
+| Workflow | Actual current responsibilities | Target / preservation |
+| --- | --- | --- |
+| `communication-playwright-audit.yml` | Feature push/dispatch; width/role/locale visual audit and phased WebKit communication regression, seeded fixture, contracts and evidence. | CI 02 current communication contract/media/action lanes; preserve unique roles/widths, move exact business/API contract to CI 01/04. |
+| `final-parent-changed-checks.yml` | Narrow feature push; TS/build/voice worklet, Android greeting/debug, changed-domain WebKit checks. | CI 01 core + CI 02 browser + CI 03 Android; keep unique domain behavior, reuse verifiably equivalent build/test where applicable. |
+| `final-parent-native-smoke.yml` | Feature push, unsigned ordinary app/test APK producer feeding focused emulator interaction matrix. | CI 03 compile once per build variant, then exact ordinary-method matrix; keep interaction assertions. |
+| `final-parent-release-acceptance.yml` | Feature push; changed Parent browser/navigation, private media, and a distinct populated exam-room baseline upgrade (`6fa3da75…`, exact additive migration `20261207060200_exam_room_booking.sql`, labeled disposable DB). No publishing. | CI 02 browser; CI 03 independent private media; CI 04 exact migration as distinct retained gate. |
+| `native-reference-parity.yml` | Feature push/PR/dispatch with event predicates; Web dual-engine routes, trusted HTTPS voice/performance/navigation, exact finance, native private-media, compile cache, width × exact authenticated methods, completeness job. | CI 02/03/04. Do not equate public readiness with an authenticated acceptance method; keep isolated TLS fixture and exact started/passed XML checks. |
+| `native-ui-v3-focused.yml` | Exact PR branch push; Chromium/WebKit smoke/recovery, role and motion evidence, four finance shards, three read-only inventory actors, Android held-task methods. | CI 02/03 primary V3 evidence, not a second perpetual CI. Preserve every named current test, and add explicit selection/required-result checking. |
+| `performance-regression.yml` | PR/dispatch; static/build, domain, Chromium/WebKit navigation/API baselines, role and runtime comparisons, role route inventory, two distinct upgrade checks, exact comparison aggregate. | CI 01 low-cost contracts, CI 02 named browser journeys, CI 04 baseline/candidate measurements and both notification/admin workflow upgrades as distinct gates. |
+| `prelaunch-checks.yml` | Push/PR/dispatch; broad build/domain, Android ordinary and authenticated matrix, WebKit/Chromium attendance, family, finance, locale, comms and profile. | CI 01/02/03/04 by assertion owner. Preserve unique suite/language/profile, APKS and exact completeness while comparing collisions against native-reference parity. |
+| `shared-school-ui-qa.yml` | Feature pushes/dispatch; web build, dual-engine contact refresh, ordinary native shared UI Android probes. | CI 01 build, CI 02 contact refresh, CI 03 native controls. |
+| `ui-remediation-checks.yml` | Feature push/path and PR; static UI policies, multiple Chromium fixture lanes, Firefox/WebKit compatibility after fixture pass, separate WebKit finance matrix. | CI 01 policy, CI 02 behavioral equivalents, CI 04 compatibility. Preserve Firefox where unique and do not weaken either locale/role fixture. |
+
+## Boundary decisions
+
+- All ten use read-only repository permissions at workflow level; none is a main/tag production deploy, production release publisher, OIDC signing job, or live-school acceptance path. Keep Vercel integration and Android release signing/distribution outside these workflows. Existing signing checks and origin/scope invariants remain; no production credential or data used.
+- Synthetically populated loopback Supabase and trusted HTTPS are different contract profiles; only share identical dependency installs, unsigned artifact variants, or truly equivalent fixtures. Native ordinary and authenticated build variants differ; reuse only a signed-by-debug / credential-free artifact whose SHA/variant evidence is bound and proven safe. Private media gate remains independent even when an emulator shard fails. Recovery-like credentials/tokens never appear in traces or uploaded artifacts.
+- Keep three different populated upgrade checks: exam-room baseline migration, notification upgrade, and admin-workflows upgrade. Preserve DB runner-label guards and exact invariant expectations. Do not treat checks on a latest synthetic seed as equivalent to upgrades from baseline data.
+- Candidate proof: R13 focused 12 passed/4 failed across 16 expanded jobs (`48940758722`), R13 standard 41 passed/9 excluded expanded jobs (`48940764188`), R14 native matrix 38 passed, 6 failed, one canceled, five preexisting skip (`48942629467`). Timings and overlap analysis use job start/step dates, not disabled workflow counts. No legacy retirement or comparison win claimed.
+- Retain static/domain tests unless a traceable replacement has independently proven equivalent stronger assertions. Tests whose old orchestration path is itself asserted must migrate their intent, not disappear or be redefined to tolerate missing jobs. Keep the existing protected 56 paths and frozen eight artifacts byte-identical.
+
+| Actual historical Actions run | Expanded / non-excluded jobs | Approx. summed runner job minutes | Approx. elapsed job span | Jobs with Node setup |
+| --- | ---: | ---: | ---: | ---: |
+| R13 focused `48940758722` | 16 / 16 | 60 | 17 min | 15 |
+| R13 standard `48940764188` | 50 / 41 | 91 | 9 min | 41 |
+| R14 native `48942629467` | 50 / 45 | 163 | 16 min | 42 |
+
+Rounded from each non-skipped job's GitHub `started_at`→`completed_at`, including failures or cancellations; elapsed span is first job start to last completed job, not workflow queue time. `Node setup` counts actual setup steps, not npm cache misses. The three workloads differ and must not be added as one required-candidate baseline or compared to a single replacement smoke gate. No speedup claimed yet.
+
+## First shadow slice
+
+CI 01 syntax/topology and integrity tests first failed because the new workflow and verifier were absent, then passed with the narrow shadow implementation. Local candidate: two CI topology/protected-byte tests, ten selected independent contract tests, 114 existing policy/performance/offline tests, 159 QA TypeScript syntax parses, and both workspace type checks passed. The core workflow uses the existing package lock, read-only repository permissions and checkout without persisted credentials. This is not a hosted run or proof that the full Core responsibility catalog has moved; the three existing workflows still supplying static/domain/regression checks remain.

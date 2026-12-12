@@ -1,0 +1,16 @@
+name: Madrasty V3 Node setup
+description: Install the pinned Node and pnpm dependencies using the package-store cache, without a QA stack
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+      with:
+        run_install: false
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '24'
+        cache: pnpm
+        cache-dependency-path: pnpm-lock.yaml
+    - name: Install exactly the locked dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile
