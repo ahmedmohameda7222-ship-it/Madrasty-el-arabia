@@ -186,7 +186,8 @@ class AuthenticatedJourneyTest {
         val profilePending=editorVariant=="profile-pending"
         val rootReselect=editorVariant=="root-reselect"
         val detailReselect=editorVariant=="detail-reselect"
-        assertTrue(editorVariant==null||((systemProfileBack||profilePending||rootReselect||detailReselect)&&selectedPrincipal=="guardian-de"&&selectedLanguage=="de"))
+        val profileEdge=editorVariant=="profile-edge"
+        assertTrue(editorVariant==null||((systemProfileBack||profilePending||rootReselect||detailReselect||profileEdge)&&selectedPrincipal=="guardian-de"&&selectedLanguage=="de"))
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
         instrumentation.runOnMainSync{
@@ -353,6 +354,92 @@ class AuthenticatedJourneyTest {
                         assertEquals(actor,model.session?.actor)
                     }
                     captureProfile("guardian-de-light-profile-save-returned")
+                    return
+                }
+                if(profileEdge){
+                    phase="$principal actual OS edge on clean and dirty Profile"
+                    assertTrue(android.os.Build.VERSION.SDK_INT>=34)
+                    assertEquals(2,android.provider.Settings.Secure.getInt(context.contentResolver,"navigation_mode",-1))
+                    val actor=requireNotNull(model.session).actor
+                    val original=nav.value
+                    val automation=instrumentation.uiAutomation
+                    val screen=requireNotNull(automation.takeScreenshot())
+                    val endX=screen.width*.37f
+                    val y=screen.height*.53f
+                    screen.recycle()
+                    fun inject(down:Long,action:Int,x:Float){
+                        val e=android.view.MotionEvent.obtain(down,android.os.SystemClock.uptimeMillis(),action,x,y,0)
+                        e.source=android.view.InputDevice.SOURCE_TOUCHSCREEN
+                        try{assertTrue(automation.injectInputEvent(e,true))}finally{e.recycle()}
+                    }
+                    fun start():Long{
+                        val down=android.os.SystemClock.uptimeMillis()
+                        inject(down,android.view.MotionEvent.ACTION_DOWN,2f)
+                        repeat(14){i->
+                            android.os.SystemClock.sleep(24)
+                            inject(down,android.view.MotionEvent.ACTION_MOVE,2f+(i+1)*endX/14f)
+                        }
+                        return down
+                    }
+                    fun finish(down:Long,cancel:Boolean){
+                        inject(down,if(cancel)android.view.MotionEvent.ACTION_CANCEL else android.view.MotionEvent.ACTION_UP,2f+endX)
+                        instrumentation.waitForIdleSync()
+                    }
+                    fun unchangedProfile(){
+                        compose.runOnIdle{
+                            assertTrue(nav.value===original)
+                            assertEquals(WorkspacePage.Profile,original.page)
+                            assertEquals(actor,model.session?.actor)
+                        }
+                    }
+                    val edit=hasClickAction() and hasText("Bearbeiten",substring=false)
+                    val dialog=compose.onNodeWithTag("profile-discard-cancel")
+                    compose.onNode(edit).assertIsDisplayed()
+                    val canceled=start()
+                    unchangedProfile()
+                    captureProfile("guardian-de-light-profile-edge-held",fullWindow=true)
+                    finish(canceled,cancel=true)
+                    unchangedProfile()
+                    compose.onNode(edit).assertIsDisplayed()
+                    captureProfile("guardian-de-light-profile-edge-canceled",fullWindow=true)
+
+                    click("Bearbeiten")
+                    val phone=compose.onNode(hasSetTextAction() and hasText("Handynummer",substring=false))
+                    val staged="+491700009968"
+                    phone.performScrollTo().performTouchInput{click()}
+                    phone.performTextReplacement(staged)
+                    dismissVisibleImeUsingSystemBack{phone.assertTextContains(staged).assertIsFocused()}
+                    val dirty=start()
+                    unchangedProfile()
+                    dialog.assertDoesNotExist()
+                    finish(dirty,cancel=false)
+                    compose.waitUntil(15_000){compose.onAllNodesWithTag("profile-discard-cancel").fetchSemanticsNodes().size==1}
+                    dialog.assertIsDisplayed()
+                    unchangedProfile()
+                    captureProfile("guardian-de-light-profile-edge-guarded",fullWindow=true)
+                    finish(start(),cancel=false)
+                    compose.waitUntil(15_000){compose.onAllNodesWithTag("profile-discard-cancel").fetchSemanticsNodes().isEmpty()}
+                    phone.assertTextContains(staged)
+                    unchangedProfile()
+                    awaitFocusedImeHidden()
+                    click("Zurück")
+                    compose.onNodeWithTag("profile-discard-confirm").assertIsDisplayed().assertIsEnabled().performClick()
+                    compose.onNode(edit).assertIsDisplayed()
+                    val actual=read().getJSONObject(section)
+                    assertEquals(previous,if(actual.isNull("phone"))"" else actual.getString("phone"))
+                    assertEquals(before.getJSONObject(section).getInt("revision"),actual.getInt("revision"))
+
+                    val allowed=start()
+                    unchangedProfile()
+                    finish(allowed,cancel=false)
+                    compose.waitUntil(15_000){compose.onAllNodesWithTag("workspace-account-menu").fetchSemanticsNodes().size==1}
+                    compose.runOnIdle{
+                        assertTrue(nav.value===original)
+                        assertEquals(WorkspacePage.Tabs,original.page)
+                        assertEquals(SchoolTab.Home,original.tab)
+                        assertEquals(actor,model.session?.actor)
+                    }
+                    captureProfile("guardian-de-light-profile-edge-returned",fullWindow=true)
                     return
                 }
                 if(systemProfileBack){

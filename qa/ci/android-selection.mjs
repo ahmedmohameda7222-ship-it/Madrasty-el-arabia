@@ -78,9 +78,11 @@ export function androidMatrix(kind){
   if(kind==='root-reselect')return {include:rootReselect};
   const detailReselect=systemProfileBack.map(row=>({...row,variant:'detail-reselect'}));
   if(kind==='detail-reselect')return {include:detailReselect};
+  const profileEdge=systemProfileBack.filter(row=>row.width===390).map(row=>({...row,variant:'profile-edge'}));
+  if(kind==='profile-edge')return {include:profileEdge};
   const heldTeacherRead=[{width:390,journey:'nativePromotedTeacherSwitchesAdminAndReturnsToTeaching',variant:'held-teacher-read'}];
   if(kind==='held-teacher-read')return {include:heldTeacherRead};
-  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...individualGrade,...dirtyPayment,...dirtyReview,...systemGradeBack,...systemProfileBack,...financeTaskShell,...financeQuickShell,...heldTeacherRead,...nativeInboxPull,...nativeInboxIme,...profilePending,...rootReselect,...detailReselect]};
+  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...individualGrade,...dirtyPayment,...dirtyReview,...systemGradeBack,...systemProfileBack,...financeTaskShell,...financeQuickShell,...heldTeacherRead,...nativeInboxPull,...nativeInboxIme,...profilePending,...rootReselect,...detailReselect,...profileEdge]};
   throw new Error(`Unknown Android V3 matrix: ${JSON.stringify(kind)}`);
 }
 if(import.meta.url===pathToFileURL(process.argv[1]??'').href){
