@@ -19,6 +19,7 @@ import {createScopeReadGate} from "./scope-read-gate.mjs";
 import {createReportRevokeGate} from "./report-revoke-gate.mjs";
 import {createPublicationRetryGate} from "./publication-retry-gate.mjs";
 import {createPaymentRetryGate} from "./payment-retry-gate.mjs";
+import {independentPaymentAuthority} from "./payment-retry-authority.mjs";
 import {createContactTextRetryGate} from "./contact-text-retry-gate.mjs";
 import {createGradeSaveRetryGate} from "./grade-save-retry-gate.mjs";
 import {createFinanceSummaryRecoveryGate} from "./finance-summary-recovery-gate.mjs";
@@ -171,19 +172,26 @@ const paymentRetryFile=stage=>{
 };
 const paymentRetryMark=stage=>qaShell("umask 077; touch "+paymentRetryFile(stage));
 const hasPaymentRetryMark=stage=>qaShell("test -f "+paymentRetryFile(stage)).then(()=>true,()=>false);
+let paymentAuthority;
 const paymentRetryGate=paymentRetry?createPaymentRetryGate({
-  holdBeforeReject:()=>paymentRetryBarrier("held","reject"),
-  holdBeforeDelivery:()=>paymentRetryBarrier("provider-ready","deliver"),
+  holdBeforeReject:deadline=>paymentRetryBarrier("held","reject",deadline,()=>paymentAuthority.beforeReject()),
+  holdBeforeDelivery:deadline=>paymentRetryBarrier("provider-ready","deliver",deadline,()=>paymentAuthority.beforeDelivery()),
 }):undefined;
-async function paymentRetryBarrier(ready,release){
+async function paymentRetryBarrier(ready,release,deadline,verifyAuthority){
   assert.ok(await hasPaymentRetryMark("armed"),"Native payment retry was not armed");
+  await verifyAuthority();
+  assert.ok(performance.now()<deadline,"Independent receipt verification exhausted the held deadline");
+  // Only release the emulator's private acknowledgement phase after the
+  // outside session has completed the appropriate authoritative read.
   await paymentRetryMark(ready);
-  const deadline=Date.now()+45_000;
   do{
-    if(await hasPaymentRetryMark(release))return;
-    await delay(150);
-  }while(Date.now()<deadline);
-  throw Error("Isolated receipt phase was not acknowledged");
+    if(await hasPaymentRetryMark(release)){
+      assert.ok(performance.now()<deadline,"Native receipt release arrived after its held deadline");
+      return;
+    }
+    await delay(100);
+  }while(performance.now()<deadline);
+  throw Error("Isolated receipt phase exceeded the held deadline");
 }
 const publicationRetryFiles=["armed","held","reject","finished"].map(stage=>"files/native-qa-publication-retry-"+stage);
 const publicationRetryGate=publicationRetry?createPublicationRetryGate({
@@ -531,6 +539,15 @@ try{
       contactTextThread=JSON.parse(readFileSync(fixturePath,"utf8")).chat?.thread;
       assert.match(contactTextThread??"",/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
     }
+    if(paymentRetryGate){
+      // A separate synthetic Admin session is warmed on the host. The
+      // receipt actor and its mutex/storage remain strictly emulator-owned.
+      const seeded=JSON.parse(readFileSync(fixturePath,"utf8"));
+      paymentAuthority=await independentPaymentAuthority({
+        ca,run:checked.QA_RUN_ID,password:checked.QA_SEED_PASSWORD,
+        publishableKey:status.PUBLISHABLE_KEY,invoiceId:seeded.finance?.invoiceId,
+      });
+    }
     console.log("QA APK assembly and real provider fixture seed finished");
   }else{
     await run("pnpm",["exec","tsx","qa/native/seed.ts",fixturePath],seedEnv);
@@ -610,6 +627,7 @@ try{
     console.log("Verified private native fixture; starting exact Android method "+selected[0]);
     if(releaseVersionMode)releaseVersionReads=0;
     const raw=await instrument(selector);
+    if(paymentRetryGate)console.log("Native payment retry delivery stages: "+JSON.stringify(paymentRetryGate.diagnostic()));
     // Report only source locations from failed instrumentation, not exception
     // messages, UI trees, raw fixture values, or the full output stream.
     let xml;
@@ -629,6 +647,7 @@ try{
       }
       if(paymentRetryGate){
         assert.ok(await hasPaymentRetryMark("finished"),"Exact Native payment retry result was not verified in the UI");
+        paymentAuthority.verify();
         paymentRetryGate.verifyCompleted();
         console.log("Verified identical isolated Native receipt retry command, one pre-provider rejection and one authentic receipt delivery.");
       }

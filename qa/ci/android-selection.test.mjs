@@ -796,3 +796,9 @@ test('Guardian context closure selects real 320 revoke and independent 390 accou
   const runner=readFileSync('qa/native/run-authenticated.mjs','utf8');
   assert.match(runner,/missing,\[\],"Required Guardian evidence frames missing after bounded collection retries"/);
 });
+
+test('after isolated hosted fixes rerun only both held payments and the untested 390 Kinder anchor',()=>{
+  assert.deepEqual(androidMatrix('payment-and-anchor-retry').include,[
+    ...androidMatrix('partial-auth-payment-both').include,androidMatrix('guardian-browse-anchor').include[1],
+  ]);
+});

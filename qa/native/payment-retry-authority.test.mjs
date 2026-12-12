@@ -1,0 +1,26 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createPaymentAuthority} from "./payment-retry-authority.mjs";
+const id="12345678-0000-0000-0000-000000000001";
+const baseline={id,revision:1,balanceMinor:4500,allocatedMinor:0,state:"open",receiptIds:[]};
+const next={id,revision:2,balanceMinor:3266,allocatedMinor:1234,state:"partial",receiptIds:["12345678-0000-0000-0000-000000000002"]};
+test("pre-provider zero mutation and authoritative 201-before-delivery snapshots are both required",async()=>{
+  const results=[baseline,next];
+  const proof=createPaymentAuthority({invoiceId:id,baseline,readInvoice:async()=>results.shift()});
+  await assert.rejects(proof.beforeDelivery(),/previously verified/);
+  await proof.beforeReject();
+  assert.throws(proof.verify,/Both independent/);
+  await proof.beforeDelivery();
+  proof.verify();
+  await assert.rejects(proof.beforeDelivery(),/unique held/);
+});
+test("rejects early mutation, stale balance, wrong invoice and extra receipts",async()=>{
+  const early=createPaymentAuthority({invoiceId:id,baseline,readInvoice:async()=>next});
+  await assert.rejects(early.beforeReject(),/changed/);
+  for(const bad of [{...next,revision:1},{...next,id:"other"},{...next,balanceMinor:4500},{...next,receiptIds:[...next.receiptIds,...next.receiptIds]}]){
+    const results=[baseline,bad];
+    const proof=createPaymentAuthority({invoiceId:id,baseline,readInvoice:async()=>results.shift()});
+    await proof.beforeReject();
+    await assert.rejects(proof.beforeDelivery(),/expected committed/);
+  }
+});

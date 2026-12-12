@@ -2644,7 +2644,8 @@ class AuthenticatedJourneyTest {
                 pending()
                 activate(enabled=false)
                 pending()
-                unchanged()
+                // The exact independent host session already verified the
+                // unchanged invoice before posting the "held" marker.
                 captureProfile("finance-de-payment-retry-held",fullWindow=true)
                 assertTrue(marker("reject").createNewFile())
                 val error="Daten konnten nicht geladen werden"
@@ -2660,15 +2661,25 @@ class AuthenticatedJourneyTest {
                 compose.waitUntil(25_000){marker("provider-ready").isFile}
                 pending()
                 activate(enabled=false)
+                // Host finished the same authoritative invoice GET after
+                // upstream 201 and BEFORE posting "provider-ready". Reading
+                // through this ViewModel here would wait on the held POST's
+                // AuthRepository mutex and starve the API response.
+                assertTrue(marker("deliver").createNewFile())
+                try{
+                    waitForText("Beleg erfasst")
+                }catch(problem:Throwable){
+                    runCatching{captureProfile("finance-de-payment-retry-delivery-failed",fullWindow=true)}
+                    throw problem
+                }
                 val committed=read(invoicePath)
+                assertEquals(initial.getInt("revision")+1,committed.getInt("revision"))
                 assertEquals("partial",committed.getString("state"))
                 assertEquals(original-retryMinor,committed.getLong("balanceMinor"))
                 assertEquals(retryMinor,committed.getLong("allocatedMinor"))
                 val confirmedReceipts=committed.getJSONArray("receiptIds")
                 assertEquals(1,confirmedReceipts.length())
                 val storedId=confirmedReceipts.getString(0)
-                assertTrue(marker("deliver").createNewFile())
-                waitForText("Beleg erfasst")
                 success.performScrollTo().assertIsDisplayed()
                 compose.onNodeWithText(error,substring=false).assertDoesNotExist()
                 confirm.assertDoesNotExist()

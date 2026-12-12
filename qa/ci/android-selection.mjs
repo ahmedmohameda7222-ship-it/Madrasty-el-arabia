@@ -143,6 +143,7 @@ export function androidMatrix(kind){
   if(kind==='distinct-guardian-switch')return {include:distinctGuardianSwitch};
   const guardianBrowseAnchor=[320,390].map(width=>({width,journey:optionalNativeJourneys.guardianBrowseAnchor}));
   if(kind==='guardian-browse-anchor')return {include:guardianBrowseAnchor};
+  if(kind==='payment-and-anchor-retry')return {include:[...paymentRetry,guardianBrowseAnchor[1]]};
   const guardianBrowseRevocation=[320,390].map(width=>({width,journey:optionalNativeJourneys.guardianBrowseRevocation}));
   if(kind==='guardian-browse-revocation')return {include:guardianBrowseRevocation};
   if(kind==='guardian-context-closures')return {include:[guardianBrowseRevocation[0],distinctGuardianSwitch[1]]};
