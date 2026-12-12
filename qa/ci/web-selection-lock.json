@@ -506,13 +506,22 @@
     "6a208cc071d5aab271fc9876ff39f95623594e984e94fbdbf1a8105fcfc480fe"
   ],
   "bank-dirty-exit-ios": [
-    "586c621207dee0aeccf1f38c6aa26e70aae9ad717ce51be0309f23ac7d75c8a7"
+    "de9e65ed239f39a95a150c8c9b8ec884f59d06801455131ac48993a3eacf4820"
   ],
   "class-dirty-exit-web": [
     "e9f01197556d9605f8b5ecc1b13a12da73dd60695823192a9b548cf7d42a89a3"
   ],
   "bank-dirty-exit-web": [
     "35330b0a1c33d587b952aef07d0861a0fb74234e887fadaf01b4a6ca86364cd6"
+  ],
+  "fee-settings-dirty-exit-android": [
+    "89396a2e9c376fad2f48c2185d9114cdee8c1812f023f529e894fa2bd92e5619"
+  ],
+  "fee-settings-dirty-exit-ios": [
+    "33ce38013ec549941b29bd73230bbc90f2077ba41df3b1350ad6ccab358bb534"
+  ],
+  "fee-settings-dirty-exit-web": [
+    "89396a2e9c376fad2f48c2185d9114cdee8c1812f023f529e894fa2bd92e5619"
   ],
   "home-authorized-android-pull": [
     "1006ce270062876e61d72dc38e58a4e2e814ee51aa760d90ce3f76e35be7cf81"

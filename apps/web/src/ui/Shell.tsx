@@ -258,6 +258,8 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   const parentInvoiceDetail=parentFinance&&pathname===root+"/more/invoices"&&childScope.safeParse(routeParams.get("invoice")).success;
   const invoiceBack=parentInvoiceDetail?<SchoolLink className="plain-button more-back-link" href={invoiceListReturn(locale,routeParams)} replace><Icon name="back"/>{routeParams.get("returnFinanceOverview")==="1"?(locale==="ar"?"نظرة عامة":"Übersicht"):(locale==="ar"?"الفواتير":"Rechnungen")}</SchoolLink>:null;
   const preserveDraftLanguage=pathname===`${root}/students`||pathname===`${root}/students/import`||pathname===`${root}/more/calendar`;
+  const taskLanguage=preserveDraftLanguage&&screenMode==="task";
+  const draftLanguageAction=preserveDraftLanguage&&<div className="draft-language-action"><AppSettingsSheet locale={locale} languageOnly/></div>;
   const moreLabel=actor.persona==="admin"?(locale==="ar"?"الإدارة":"Admin"):text.more;
   const [availablePersonas, setAvailablePersonas] = useState(personas);
   const [changingTo, setChangingTo] = useState<Persona>();
@@ -545,7 +547,10 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
       }}>{roleName(role)}</button>)}
     </dialog>
   );
-  const header = <SchoolHeader partitionHidden={hidePrivate} taskMode={screenMode==="task"||screenMode==="thread"||screenMode==="media"} compactTitle={collapsedHeading?.path===pathname&&collapseSelector?collapsedHeading.title:undefined} roleAction={roleAction} locale={locale} brandHref={`${root}/home`} profileHref={profileHref} settingsHref={settingsHref} contextualBack={compactBack ? (onProfile||onPreferences||noticeBack)?profileBack:invoiceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} compact/> : undefined}>{showTabs&&!onNotifications&&<NotificationLink locale={locale} returnTo={profileReturn(locale,pathname+(search?"?"+search:""))}/>}</SchoolHeader>;
+  const header = <SchoolHeader partitionHidden={hidePrivate} taskMode={screenMode==="task"||screenMode==="thread"||screenMode==="media"} compactTitle={collapsedHeading?.path===pathname&&collapseSelector?collapsedHeading.title:undefined} roleAction={roleAction} locale={locale} brandHref={`${root}/home`} profileHref={profileHref} settingsHref={settingsHref} contextualBack={compactBack ? (onProfile||onPreferences||noticeBack)?profileBack:invoiceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} compact/> : undefined}>
+    {showTabs&&!onNotifications&&<NotificationLink locale={locale} returnTo={profileReturn(locale,pathname+(search?"?"+search:""))}/>}
+    {taskLanguage&&draftLanguageAction}
+  </SchoolHeader>;
   return (
     <div ref={shell} className="school-shell" style={nativeMotionVars} data-g6-chrome={compactCapability?"verified":"static"} data-screen-mode={screenMode} data-tabs-visible={showTabs} data-theme={theme} data-persona={actor.persona} data-reference-kinder={guardian&&pathname===`${root}/children`?"true":undefined} data-reference-root={guardian&&([`${root}/home`,`${root}/children`,`${root}/calendar`,`${root}/more`,`${root}/more/reports`,`${root}/more/finance-reports`,`${root}/more/invoices`].includes(pathname)||(active==="children"&&!chatViewport)||onProfile||onNotifications||onPreferences||(pathname===`${root}/messages`&&!threadScreen))?"true":undefined} data-reference-start={guardian&&pathname===`${root}/home`?"true":undefined} data-reference-inbox={guardian&&pathname===`${root}/messages`&&!threadScreen?"true":undefined} data-contextual-back={compactBack ? "true" : undefined} data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>
       {!hidePrivate&&<a className="skip-link" href="#school-content">{text.skip}</a>}
@@ -610,7 +615,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
           {showBack && (onProfile||onPreferences||noticeBack||invoiceBack?<div className={compactBack?"shell-context-back":undefined}>{(onProfile||onPreferences||noticeBack)?profileBack:invoiceBack}</div>:<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} className={compactBack ? "shell-context-back" : undefined} />)}
           {scopePicker && <div className="shell-scope-row">{scopePicker}</div>}
           {selectedScope && <p className="scope-label"><bdi>{selectedScope.label}</bdi>{selectedScope.detail && <> · <bdi>{selectedScope.detail}</bdi></>}</p>}
-          {preserveDraftLanguage&&<div className="draft-language-action"><AppSettingsSheet locale={locale} languageOnly/></div>}
+          {!taskLanguage&&draftLanguageAction}
           <ChatThreadCountsContext.Provider value={threadCounts}><SchoolRefreshRevision.Provider value={refreshRevision}>
             <StartSchoolRefreshRead.Provider value={canPullRefresh&&pathname===`${root}/home`?startRootRefreshRead:null}>{children}</StartSchoolRefreshRead.Provider>
           </SchoolRefreshRevision.Provider></ChatThreadCountsContext.Provider>

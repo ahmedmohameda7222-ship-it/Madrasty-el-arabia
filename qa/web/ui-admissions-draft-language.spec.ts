@@ -21,6 +21,23 @@ async function selectArabic(page:Page){
   await expect(dialog).not.toBeVisible();
   await expect(page).toHaveURL(before);
 }
+async function checkTaskLanguageLayout(page:Page){
+  await expect(page.locator(".school-shell")).toHaveAttribute("data-screen-mode","task");
+  const action=page.getByRole("button",{name:"لغة التطبيق",exact:true});
+  await expect(action).toHaveCount(1);
+  const geometry=await action.evaluate(el=>{
+    const r=el.getBoundingClientRect();
+    const text=el.querySelector("span");
+    const range=document.createRange();
+    range.selectNodeContents(text??el);
+    const lines=new Set(Array.from(range.getClientRects(),rect=>Math.round(rect.top))).size;
+    return {inHeader:!!el.closest(".school-header"),width:r.width,height:r.height,lines,
+      overflow:document.documentElement.scrollWidth-innerWidth, clipped:el.scrollWidth>el.clientWidth+1};
+  });
+  expect(geometry).toMatchObject({inHeader:true,lines:1,clipped:false});
+  expect(Math.min(geometry.width,geometry.height)).toBeGreaterThanOrEqual(44);
+  expect(geometry.overflow).toBeLessThanOrEqual(1);
+}
 test("UI-T04-10 Admissions and Import keep their actual different unsaved inputs across presentation language",async({page,context})=>{
   test.setTimeout(120_000);
   const school=schoolFixtures();
@@ -50,6 +67,7 @@ test("UI-T04-10 Admissions and Import keep their actual different unsaved inputs
     await expect(family.locator(".family-step-track li[aria-current=step] span")).toHaveText("2");
     await family.getByRole("button",{name:"السابق",exact:true}).click();
     await expect(family.getByRole("textbox",{name:"اسم الأسرة",exact:true})).toHaveValue(familyName);
+    await checkTaskLanguageLayout(page);
     await mkdir("qa-artifacts/ui-after",{recursive:true});
     await page.screenshot({path:"qa-artifacts/ui-after/admissions-draft-language-"+adapter+".png",animations:"disabled"});
 
@@ -71,7 +89,13 @@ test("UI-T04-10 Admissions and Import keep their actual different unsaved inputs
     await selectArabic(imports);
     await expect(imports.locator(".family-file-name")).toHaveText(filename);
     expect(await file.evaluate(el=>Array.from((el as HTMLInputElement).files??[]).map(f=>[f.name,f.size]))).toEqual([[filename,data.length]]);
+    await checkTaskLanguageLayout(imports);
     await imports.screenshot({path:"qa-artifacts/ui-after/import-draft-language-"+adapter+".png",animations:"disabled"});
+    if(adapter!=="web"){
+      await imports.setViewportSize({width:320,height:844});
+      await checkTaskLanguageLayout(imports);
+      await imports.screenshot({path:"qa-artifacts/ui-after/import-draft-language-"+adapter+"-320.png",animations:"disabled"});
+    }
     expect(writes).toBe(0);
     await imports.goBack({waitUntil:"domcontentloaded"});
     await expect(imports).toHaveURL(/\/school\/students$/);

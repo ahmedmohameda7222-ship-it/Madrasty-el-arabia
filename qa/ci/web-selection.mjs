@@ -147,7 +147,10 @@ const lanes=Object.freeze({
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
     'admissions-draft-language-'+adapter,lane(engine,[{
       ...run('ui-admissions-draft-language.spec.ts',undefined,{QA_V3_ADMISSION_LANGUAGE_ADAPTER:adapter},'off'),
-      requiredPngs:['admissions','import'].map(target=>`qa-artifacts/ui-after/${target}-draft-language-${adapter}.png`),
+      requiredPngs:[
+        ...['admissions','import'].map(target=>`qa-artifacts/ui-after/${target}-draft-language-${adapter}.png`),
+        ...(adapter==='web'?[]:[`qa-artifacts/ui-after/import-draft-language-${adapter}-320.png`]),
+      ],
     }],{trace:'off'}),
   ])),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
@@ -159,6 +162,12 @@ const lanes=Object.freeze({
       ...run('ui-bank-dirty-exit.spec.ts',undefined,{QA_V3_BANK_DIRTY_ADAPTER:adapter},'off'),
       requiredPngs:['staged','kept'].map(stage=>`qa-artifacts/ui-after/bank-dirty-${adapter}-${stage}.png`),
     }],{trace:'off'})],
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'fee-settings-dirty-exit-'+adapter,lane(engine,[{
+      ...run('ui-fee-settings-dirty-exit.spec.ts',undefined,{QA_V3_FEE_SETTINGS_DIRTY_ADAPTER:adapter},'off'),
+      requiredPngs:['staged','kept'].map(stage=>`qa-artifacts/ui-after/fee-settings-dirty-${adapter}-${stage}.png`),
+    }],{trace:'off'}),
   ])),
   'home-authorized-android-pull':lane('chromium',[{
     ...run('ui-home-authorized-pull-android.spec.ts',undefined,{},'off'),

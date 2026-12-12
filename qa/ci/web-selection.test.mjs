@@ -699,7 +699,7 @@ test('both permitted Admissions drafts use separate exact browser profiles and t
     assert.equal(target.engine,engine);
     assert.equal(target.specs.length,1);
     assert.equal(target.specs[0].file,'ui-admissions-draft-language.spec.ts');
-    assert.equal(target.specs[0].requiredPngs.length,2);
+    assert.equal(target.specs[0].requiredPngs.length,adapter==='web'?2:3);
   }
 });
 
@@ -711,4 +711,11 @@ test('actual Class disclosure and Bank history are independent, with no Finance 
     assert.equal(cls.specs[0].requiredPngs.length,1);
     assert.equal(bank.specs[0].requiredPngs.length,2);
   }
+});
+
+test('real tariff editor and non-history bank fallback do not count as a payment regression',()=>{
+  const fee=getWebLane('fee-settings-dirty-exit-android');
+  assert.equal(fee.specs[0].file,'ui-fee-settings-dirty-exit.spec.ts');
+  assert.equal(fee.specs[0].requiredPngs.length,2);
+  assert.equal(getWebLane('bank-dirty-exit-ios').engine,'webkit');
 });

@@ -882,6 +882,12 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 
 /* Application settings stay above the current live workspace. */
 .app-settings-trigger{display:inline-flex;align-items:center;justify-content:center;inline-size:44px;min-block-size:44px;padding:0;flex:none}
+.draft-language-action > .app-settings-trigger {
+  inline-size: auto;
+  min-inline-size: 44px;
+  padding-inline: 12px;
+  white-space: nowrap;
+}
 .app-settings-sheet{overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;hyphens:auto}
 .app-settings-sheet > section,.app-settings-sheet h2,.app-settings-sheet h3,.app-settings-sheet p{min-inline-size:0;max-inline-size:100%}
 .app-settings-sheet .sheet-header{flex-wrap:wrap}

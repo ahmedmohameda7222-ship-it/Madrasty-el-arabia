@@ -9,7 +9,7 @@ import {localOrigin,performanceProduction} from "../support/target";
 const adapter=process.env.QA_V3_BANK_DIRTY_ADAPTER??"android";
 test.use({...browserOptionsFor(adapter),serviceWorkers:"block"});
 
-test("UI-T04-04 Bank beneficiary dirty Back protects the original Finance settings caller",async({page,context,browserName})=>{
+test(adapter==="ios"?"UI-T04-04 Bank beneficiary keeps its draft on the supported ordinary WebKit exit":"UI-T04-04 Bank beneficiary dirty Back protects the original Finance settings caller",async({page,context,browserName})=>{
   test.setTimeout(90_000);
   if(adapter==="ios")expect(browserName).toBe("webkit");
   if(adapter!=="ios")expect(browserName).toBe("chromium");
@@ -58,6 +58,15 @@ test("UI-T04-04 Bank beneficiary dirty Back protects the original Finance settin
 
     await enter();
     const bankUrl=page.url(),staged="QA Unsaved Bank Beneficiary";
+    const ordinaryBack=page.locator(".school-header a.more-back-link:visible, #school-content a.more-back-link:visible").first();
+    const useOrdinaryBack=adapter==="ios";
+    const rawExit=useOrdinaryBack?await ordinaryBack.getAttribute("href"):undefined;
+    if(useOrdinaryBack)expect(rawExit).toBe("/de/school/more");
+    const discardTo=rawExit?new URL(rawExit,bankUrl).href:caller;
+    async function leave(){
+      if(useOrdinaryBack){await ordinaryBack.focus();await ordinaryBack.press("Enter");}
+      else await page.goBack();
+    }
     expect(original).not.toBe(staged);
     await beneficiary.fill(staged);
     await expect(beneficiary).toBeFocused();
@@ -72,20 +81,24 @@ test("UI-T04-04 Bank beneficiary dirty Back protects the original Finance settin
     try{
       // History Back is the real action that leads to the exact settings
       // caller. The existing generic shell More link has a different owner.
-      await page.goBack();
+      await leave();
       expect(unsafeRequests).toEqual([]);
       expect(await read()).toEqual(before);
       await expect(dialog).toBeVisible();
       await expect(page).toHaveURL(bankUrl);
       await dialog.getByRole("button",{name:"Abbrechen",exact:true}).click();
-      await expect(beneficiary).toBeFocused();
+      await expect(useOrdinaryBack?ordinaryBack:beneficiary).toBeFocused();
       await expect(beneficiary).toHaveValue(staged);
       await expect(page).toHaveURL(bankUrl);
       await capture("kept");
-      await page.goBack();
+      await leave();
       await expect(dialog).toBeVisible();
       await dialog.getByRole("button",{name:"Änderungen verwerfen",exact:true}).click();
-      await expect(page).toHaveURL(caller);
+      await expect(page).toHaveURL(discardTo);
+      if(useOrdinaryBack){
+        await page.locator('a.more-row[href="/de/school/more/fee-settings"]').click();
+        await expect(page).toHaveURL(caller);
+      }
       await expect(bankLink).toBeVisible();
       await enter();
       await expect(beneficiary).toHaveValue(original);

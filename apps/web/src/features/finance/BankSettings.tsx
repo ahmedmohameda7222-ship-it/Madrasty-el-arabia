@@ -35,7 +35,7 @@ const copy={
 } as const;
 type Settings=ReturnType<typeof schoolBank.parse>;
 type Proof=ReturnType<typeof bankStepUpProof.parse>;
-type BankExit={href:string}|{traverse:()=>void};
+type BankExit={href:string;replace:boolean}|{traverse:()=>void};
 type BankNavigation=EventTarget&{traverseTo:(key:string)=>{committed:Promise<unknown>;finished:Promise<unknown>}};
 type BankHistoryEvent=Event&{navigationType?:string;destination?:{sameDocument?:boolean;key?:string}};
 
@@ -86,7 +86,7 @@ function BankEditor({locale,settings,saved,reload}:{locale:Locale;settings:Setti
       const target=new URL(anchor.href);
       if(target.origin!==window.location.origin||target.href===window.location.href)return;
       event.preventDefault();event.stopPropagation();
-      requestExit({href:target.pathname+target.search+target.hash},anchor);
+      requestExit({href:target.pathname+target.search+target.hash,replace:anchor.classList.contains("more-back-link")},anchor);
     };
     // Like guardHistoryExit, intercept only cancelable same-document
     // traversals; keep the exact history key rather than guessing the caller
@@ -122,6 +122,7 @@ function BankEditor({locale,settings,saved,reload}:{locale:Locale;settings:Setti
     setProposal(undefined);closeVerification();
     setError("");
     if("traverse" in discardExit)discardExit.traverse();
+    else if(discardExit.replace)router.replace(discardExit.href);
     else router.push(discardExit.href);
   }
 
