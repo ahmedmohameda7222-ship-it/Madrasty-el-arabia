@@ -1,6 +1,7 @@
 "use client";
 import { useLayoutEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { NativeButton } from "./NativeControls";
 import type { Locale } from "@madrasty/contracts";
 import { UI_LOCALE_COOKIE } from "@/i18n/presentation";
 
@@ -28,10 +29,10 @@ export function LanguageSettings({locale}:{locale:Locale}){
  return <section className="app-language-settings" aria-label={label} aria-busy={pending}>
   <h3>{label}</h3>
   <div className="app-language-options" role="group" aria-label={label}>
-   {(["ar","de"] as const).map(language=><button key={language} type="button" className="plain-button"
+   {(["ar","de"] as const).map(language=><NativeButton key={language} type="button"
     lang={language} aria-pressed={language===locale} disabled={pending} onClick={()=>{if(language!==locale)select(language);}}>
     {language==="ar"?"العربية":"Deutsch"}
-   </button>)}
+   </NativeButton>)}
   </div>
  </section>;
 }

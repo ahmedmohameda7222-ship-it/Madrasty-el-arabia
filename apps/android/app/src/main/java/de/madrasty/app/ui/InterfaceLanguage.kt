@@ -32,6 +32,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -92,7 +94,7 @@ internal fun InterfaceSettingsAction(openPreferences: (() -> Unit)? = null){
             InterfaceLanguageProvider(language, change, notifications) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=12.dp),
                     verticalArrangement=Arrangement.spacedBy(12.dp)){
-                    Text(title,style=MaterialTheme.typography.titleLarge)
+                    Text(title,Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
                     Text(stringResource(R.string.account_ui_language),style=MaterialTheme.typography.titleMedium)
                     PolishGroup {
                         listOf("ar" to "العربية","de" to "Deutsch").forEach{(value,label)->

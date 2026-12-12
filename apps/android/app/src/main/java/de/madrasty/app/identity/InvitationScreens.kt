@@ -1,5 +1,13 @@
 package de.madrasty.app.identity
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -66,11 +74,13 @@ fun InvitationLanding(model: IdentityViewModel, uri: Uri, close: () -> Unit) {
     val key = remember(uri) { UUID.randomUUID().toString() }
     BackHandler(onBack = close)
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
+    Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal=16.dp),contentAlignment=Alignment.TopCenter){
+    Column(Modifier.widthIn(max=420.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical=16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Image(painterResource(R.drawable.school_seal),null,Modifier.size(56.dp))
         Text(stringResource(R.string.invite_landing), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
         when {
-            completed -> Text(stringResource(if (existing) R.string.invite_success else R.string.password_created))
+            completed -> Text(stringResource(if (existing) R.string.invite_success else R.string.password_created),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
             token == null -> Text(stringResource(R.string.invite_invalid))
             !open -> Button(onClick = { open = true }) { Text(stringResource(R.string.invite_continue)) }
             else -> {
@@ -94,6 +104,7 @@ fun InvitationLanding(model: IdentityViewModel, uri: Uri, close: () -> Unit) {
         }
         if (completed) Button(onClick = close) { Text(stringResource(R.string.password_continue_signin)) }
         else TextButton(onClick = close) { Text(stringResource(R.string.close)) }
+    }
     }
 }
 

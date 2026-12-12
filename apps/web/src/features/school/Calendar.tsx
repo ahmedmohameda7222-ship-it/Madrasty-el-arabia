@@ -154,7 +154,7 @@ function Modal({ locale, title, sub, children, close, busy, trigger }: { locale:
   const dismiss = () => { if (!busy) close(); };
   return <NativeOverlay open onDismiss={dismiss} trigger={trigger} dismissOutside className={styles.modal} aria-label={title}>
       <div className={styles.modalHeader}><div><h2>{title}</h2>{sub && <p>{sub}</p>}</div>
-        <NativeIconButton className={styles.iconButton} disabled={busy} onClick={dismiss} aria-label={locale==="de"?"Schließen":"إغلاق"}>×</NativeIconButton>
+        <NativeIconButton className={styles.iconButton} disabled={busy} onClick={dismiss} aria-label={dictionary(locale).close}>×</NativeIconButton>
       </div>
       {children}
   </NativeOverlay>;

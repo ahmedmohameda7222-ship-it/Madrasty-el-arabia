@@ -1,5 +1,16 @@
 package de.madrasty.app.navigation
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
@@ -49,18 +60,22 @@ internal fun ReleaseVersionGate(model: IdentityViewModel, content: @Composable (
     val mandatory = BuildConfig.VERSION_CODE < release.minimumVersionCode
     val context = LocalContext.current
     var failed by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize()) {
-        val inset = if (mandatory) Modifier.safeDrawingPadding().padding(20.dp) else Modifier.safeDrawingPadding().padding(horizontal = 12.dp)
+    Column(Modifier.fillMaxSize(),horizontalAlignment=if(mandatory)Alignment.CenterHorizontally else Alignment.Start) {
+        val inset = if (mandatory) Modifier.safeDrawingPadding().widthIn(max=420.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp) else Modifier.safeDrawingPadding().padding(horizontal = 12.dp)
+        val download={failed=runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.downloadUrl))) }.isFailure}
         Column(inset, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 stringResource(if (mandatory) R.string.android_upgrade_required else R.string.android_upgrade_available) +
                     " · " + isolate(release.suggestedVersionName),
+                modifier=if(mandatory)Modifier.semantics{heading()} else Modifier,
                 style = MaterialTheme.typography.titleMedium,
             )
-            TextButton(onClick = {
-                failed = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.downloadUrl))) }.isFailure
-            }) { Text(stringResource(R.string.android_upgrade_download)) }
-            if (failed) Text(stringResource(R.string.android_upgrade_browser))
+            if(mandatory)Button(onClick=download,modifier=Modifier.heightIn(min=50.dp)){
+                Text(stringResource(R.string.android_upgrade_download))
+            }else TextButton(onClick=download,modifier=Modifier.heightIn(min=48.dp)){
+                Text(stringResource(R.string.android_upgrade_download))
+            }
+            if (failed) Text(stringResource(R.string.android_upgrade_browser),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
         }
         if (!mandatory) content()
     }

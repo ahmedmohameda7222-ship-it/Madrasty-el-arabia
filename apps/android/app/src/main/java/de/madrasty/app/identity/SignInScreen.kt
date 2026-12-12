@@ -1,5 +1,10 @@
 package de.madrasty.app.identity
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextDirection
 import android.app.Application
 import android.net.Uri
 import android.net.ConnectivityManager
@@ -390,24 +395,27 @@ fun IdentityScreen(model: IdentityViewModel, callback: Uri?, consumed: () -> Uni
 private fun SignInScreen(model: IdentityViewModel) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal=16.dp),contentAlignment=Alignment.TopCenter) {
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier.widthIn(max=420.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical=16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         InterfaceSettingsAction()
-        Image(painterResource(R.drawable.school_seal), null, Modifier.size(64.dp))
+        Image(painterResource(R.drawable.school_seal), null, Modifier.size(56.dp))
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
         Text(stringResource(R.string.sign_in), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
         OutlinedTextField(email, { email = it }, label = { Text(stringResource(R.string.email)) },
-            modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !model.pending,
+            modifier = Modifier.fillMaxWidth().heightIn(min=56.dp), singleLine = true, enabled = !model.pending,
+            textStyle=MaterialTheme.typography.bodyLarge.copy(textDirection=TextDirection.Ltr),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
         PasswordField(password,{password=it},R.string.password,!model.pending)
         model.failure?.let { Text(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         Button(
             onClick = { model.signIn(email, password); password = "" },
             enabled = !model.pending && email.isNotBlank() && password.isNotEmpty(),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().heightIn(min=50.dp).semantics { liveRegion = LiveRegionMode.Polite },
         ) { Text(stringResource(if (model.pending) R.string.loading else R.string.sign_in)) }
         RecoveryLink()
+    }
     }
 }

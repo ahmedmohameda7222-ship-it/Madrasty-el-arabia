@@ -1,5 +1,6 @@
 "use client";
 
+import { NativeButton } from "@/ui/NativeControls";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { preferencesSchema, sessionSchema, type Locale, type SchoolSession, type Persona } from "@madrasty/contracts";
@@ -103,13 +104,13 @@ export function SignInForm({ locale, destination, refreshable }: { locale: Local
       <h1>{text.signIn}</h1>
       <form className="auth-form" method="post" onSubmit={submit} aria-busy={!hydrated || pending}>
         <label htmlFor="email">{text.email}</label>
-        <input id="email" name="email" dir="ltr" inputMode="email" type="email" autoCapitalize="none" spellCheck={false} autoComplete="username" required maxLength={254} />
+        <input id="email" name="email" dir="ltr" inputMode="email" type="email" autoCapitalize="none" spellCheck={false} autoComplete="username" required maxLength={254} aria-describedby={failure?"sign-in-error":undefined}/>
         <label htmlFor="password">{text.password}</label>
         <PasswordField locale={locale} id="password" name="password" autoComplete="current-password" required maxLength={1024} aria-describedby={failure ? "sign-in-error" : undefined}/>
         {failure && <p id="sign-in-error" role="alert">{failure}</p>}
-        <button className="primary-button" type="submit" disabled={!hydrated || pending}>
-          {pending ? dictionary(locale).loading : text.signIn}
-        </button>
+        <NativeButton type="submit" variant="primary" disabled={!hydrated} busy={pending} busyLabel={dictionary(locale).loading}>
+          {text.signIn}
+        </NativeButton>
       </form>
     </section>
   );

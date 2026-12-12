@@ -62,7 +62,7 @@ internal fun ConfirmedAt(value: String) {
     val locale = Locale.forLanguageTag(if (locales[0].language == "de") "de" else "ar")
     val formatted = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withLocale(locale)
         .withZone(ZoneId.systemDefault()).format(Instant.parse(value))
-    Text("${stringResource(R.string.confirmed_at)} ${isolate(formatted)}", style = MaterialTheme.typography.bodySmall)
+    Text("${stringResource(R.string.confirmed_at)} ${isolate(formatted)}", style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings="tnum"))
 }
 
 @Composable
@@ -79,7 +79,7 @@ fun CopyValue(label: String, value: String, display: String = value) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(label, style = MaterialTheme.typography.bodySmall)
-                SelectionContainer { Text(leftToRight(display),style=MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings="tnum")) }
+                SelectionContainer { Text(leftToRight(if(failed)value else display),style=MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings="tnum")) }
             }
             TextButton(
                 onClick = {

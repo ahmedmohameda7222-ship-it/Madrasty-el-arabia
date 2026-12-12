@@ -27,11 +27,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -119,7 +124,14 @@ internal fun PolishRow(
 internal fun PolishScopeSelector(choices: List<ScopeOption>, selectedId: String?, onSelect: (String) -> Unit) {
     var visible by rememberSaveable { mutableStateOf(false) }
     val selected = choices.firstOrNull { it.id == selectedId }
-    FilledTonalButton(onClick = { visible = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+    val opener=remember{FocusRequester()}
+    var openerFocused by remember{mutableStateOf(false)}
+    var restoreFocus by remember{mutableStateOf(false)}
+    LaunchedEffect(visible){
+        if(!visible&&restoreFocus){restoreFocus=false;opener.requestFocus()}
+    }
+    FilledTonalButton(onClick = { restoreFocus=openerFocused;visible = true },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).focusRequester(opener).onFocusChanged{openerFocused=it.isFocused}) {
         Text(stringResource(R.string.choose_scope))
     }
     if (visible) PolishScopeSheet(choices, selected?.id, onDismiss = { visible = false }, onSelect = onSelect)
