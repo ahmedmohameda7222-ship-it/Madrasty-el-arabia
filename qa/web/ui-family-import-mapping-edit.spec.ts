@@ -1,0 +1,121 @@
+import {randomUUID} from "node:crypto";
+import {mkdir,writeFile} from "node:fs/promises";
+import {expect,test} from "@playwright/test";
+import {schoolFixtures} from "../fixtures/school";
+import {fixtureApi} from "../support/api";
+import {browserOptionsFor} from "../support/editor-platform";
+import {localOrigin,performanceProduction} from "../support/target";
+
+const adapter=process.env.QA_V3_IMPORT_MAPPING_EDIT_ADAPTER??"android";
+const base="/school/family-imports",api="/api/v1"+base;
+test.use({...browserOptionsFor(adapter),serviceWorkers:"block"});
+test("UI-T06-06 signed Web Import edits saved mapping and resumes its exact revised review",async({page,context,browserName})=>{
+  test.setTimeout(120_000);
+  expect(browserName).toBe(adapter==="ios"?"webkit":"chromium");
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    const token=await school.bearer("admin","admin"), auth={token,persona:"admin" as const};
+    const id=randomUUID(),fileName="family-edit.csv";
+    const csv="familyKey,familyName,childKey,childName,guardianKey,guardianName,email,communicationLocale,guardianNameAlternate\n"+
+      [id,"QA Family",id+"-c","QA Child",id+"-g","QA Original Parent",id+"@madrasty.invalid","de","QA Revised Parent"].join(",");
+    await context.addCookies([
+      {name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,
+        httpOnly:true,secure:performanceProduction,sameSite:"Lax"},
+      {name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:"a".repeat(64),url:localOrigin,
+        secure:performanceProduction,sameSite:"Lax"},
+      {name:"madrasty-ui-locale",value:"de",url:localOrigin},
+    ]);
+    const writes:string[]=[];
+    page.on("request",r=>{
+      const u=new URL(r.url());
+      if(u.origin===localOrigin&&!["GET","HEAD","OPTIONS"].includes(r.method())&&
+        (u.pathname.startsWith(api)||u.pathname.startsWith("/api/v1/school/families")||u.pathname.startsWith("/api/v1/school/invitations")))
+        writes.push(r.method()+" "+u.pathname);
+    });
+    const responseFor=(method:string,path:string)=>page.waitForResponse(r=>{
+      const u=new URL(r.url());
+      return u.origin===localOrigin&&u.pathname===path&&r.request().method()===method;
+    });
+    const workspace=page.locator(".family-import");
+    const route="/de/school/students/import";
+    const step=async(n:number,title:string)=>{
+      await expect(workspace.locator("h2")).toHaveText(title);
+      await expect(workspace.locator(".family-step-caption")).toHaveText("Schritt "+n+" / 4 · "+title);
+    };
+    await page.goto(route,{waitUntil:"domcontentloaded"});
+    await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
+    await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","admin");
+    const file=workspace.locator('input[type="file"]');
+    await expect(file).toBeEnabled();
+    await file.setInputFiles({name:fileName,mimeType:"text/csv",buffer:Buffer.from(csv)});
+    await expect(workspace.locator(".family-file-name")).toHaveText(fileName);
+    const uploaded=responseFor("POST",api);
+    await workspace.getByRole("button",{name:"Datei hochladen",exact:true}).click();
+    const upload=await uploaded;
+    expect(upload.status()).toBe(201);
+    const job=(await upload.json()).data.id as string;
+    expect(job).toMatch(/^[a-f0-9-]{36}$/);
+    const jobUrl=(url:URL)=>url.pathname===route&&url.searchParams.get("job")===job;
+    await expect(page).toHaveURL(jobUrl);
+    const map=workspace.getByLabel("Name der Sorgeberechtigten",{exact:true});
+    const bringReview=async(column:string)=>{
+      await expect(map).toHaveValue(column);
+      const pending=responseFor("PUT",api+"/"+job+"/mapping");
+      await workspace.getByRole("button",{name:"Vorschau anzeigen",exact:true}).click();
+      const reply=await pending;
+      expect(reply.status()).toBe(200);
+      const body=reply.request().postDataJSON();
+      expect(body.columnMap).toMatchObject({guardianName:Number(column),email:7,childName:4,communicationLocale:8});
+      const data=(await reply.json()).data;
+      expect(data.id).toBe(job);
+      expect(data.counts).toEqual({new:1,existing:0,duplicate:0,conflict:0,revoked:0,skipped:0});
+      await step(3,"Zeilen prüfen");
+      return {data,revision:body.revision};
+    };
+    await step(2,"Spalten zuordnen");
+    const original=await bringReview("6");
+    await expect(workspace.getByText("QA Original Parent",{exact:true})).toBeVisible();
+    const confirmation=workspace.getByRole("checkbox",{name:"Ich habe die Verknüpfungen geprüft.",exact:true});
+    await confirmation.check();
+    await expect(workspace.getByRole("button",{name:"Zeilen übernehmen",exact:true})).toBeEnabled();
+    const edit=workspace.getByRole("button",{name:"Zuordnung bearbeiten",exact:true});
+    await edit.click();
+    await step(2,"Spalten zuordnen");
+    await expect(map).toHaveValue("6");
+    await map.selectOption("9");
+    await expect(workspace.getByLabel("Schülername",{exact:true})).toHaveValue("4");
+    const revised=await bringReview("9");
+    expect(revised.revision).toBe(original.data.revision);
+    expect(revised.data.revision).toBeGreaterThan(original.data.revision);
+    await expect(confirmation).not.toBeChecked();
+    await expect(workspace.getByRole("button",{name:"Zeilen übernehmen",exact:true})).toBeDisabled();
+    await expect(workspace.getByText("QA Revised Parent",{exact:true})).toBeVisible();
+    await expect(workspace.getByText("QA Original Parent",{exact:true})).toHaveCount(0);
+    const status=await fixtureApi(school,base+"/"+job,auth);
+    expect(status.payload.data).toMatchObject({id:job,state:"review",savedColumnMap:{guardianName:9,email:7,childName:4}});
+    const preview=await fixtureApi(school,base+"/"+job+"/preview",auth);
+    expect(preview.payload.data).toEqual(revised.data);
+    await fixtureApi(school,base+"/"+job+"/receipt",{...auth,status:409});
+    const restored=responseFor("GET",api+"/"+job+"/preview");
+    await page.reload({waitUntil:"domcontentloaded"});
+    expect((await restored).status()).toBe(200);
+    await expect(page).toHaveURL(jobUrl);
+    await step(3,"Zeilen prüfen");
+    await expect(workspace.getByText("QA Revised Parent",{exact:true})).toBeVisible();
+    await expect(confirmation).not.toBeChecked();
+    await expect(workspace.getByRole("button",{name:"Zeilen übernehmen",exact:true})).toBeDisabled();
+    await edit.click();
+    await step(2,"Spalten zuordnen");
+    await expect(map).toHaveValue("9");
+    expect(writes).toEqual(["POST "+api,"PUT "+api+"/"+job+"/mapping","PUT "+api+"/"+job+"/mapping"]);
+    await mkdir("qa-artifacts/ui-after",{recursive:true});
+    await mkdir("qa-artifacts/ui-manifests",{recursive:true});
+    await map.screenshot({
+      path:"qa-artifacts/ui-after/family-import-mapping-edit-"+adapter+".png",animations:"disabled"});
+    await writeFile("qa-artifacts/ui-manifests/family-import-mapping-edit-"+adapter+".json",JSON.stringify({
+      caseId:"UI-T06-06",owner:"WF-068",adapter,fixture:"signed-isolated-revised-guardian-mapping",
+      stages:[2,3,2,3,3,2],total:4,priorColumn:6,revisedColumn:9,uploads:1,mappingWrites:2,commitWrites:0,revisionAdvanced:true,restoredReview:true,
+    }));
+  }finally{await school.close();}
+});

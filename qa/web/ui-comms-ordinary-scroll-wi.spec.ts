@@ -143,8 +143,8 @@ test("UI-T11-03 WebKit ordinary scroll leaves Inbox and message actions closed a
     const area=page.locator(".comms-message-area");
     await expect.poll(()=>area.evaluate(el=>el.scrollTop)).toBeGreaterThan(35);
     await verify("conversation",area,bubbles,-150);
-    const bubble=bubbles.last();
-    const message=page.locator("li.comms-message").filter({has:bubble});
+    const message=page.locator("li.comms-message").filter({has:page.getByText(texts.at(-1)!,{exact:true})});
+    await expect(message).toHaveCount(1);
     await visibleMenu(message,message.locator("summary.comms-message-menu-trigger"),["Antworten","Text kopieren"],false);
     expect(await read()).toEqual(before);
     await mkdir("qa-artifacts/ui-manifests",{recursive:true});

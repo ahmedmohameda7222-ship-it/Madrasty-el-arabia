@@ -56,6 +56,16 @@ const lanes=Object.freeze({
       requiredPngs:['de','ar'].flatMap(locale=>['denied','text-fallback'].map(stage=>`qa-artifacts/ui-after/browser-mic-denied-${adapter}-${locale}-${stage}.png`)),
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
+    ['family-import-mapping-edit-'+adapter,lane(engine,[{
+      ...run('ui-family-import-mapping-edit.spec.ts',undefined,{QA_V3_IMPORT_MAPPING_EDIT_ADAPTER:adapter},'off'),
+      requiredPngs:[`qa-artifacts/ui-after/family-import-mapping-edit-${adapter}.png`],
+    }],{trace:'off'})],
+    ['invoice-preview-edit-'+adapter,lane(engine,[{
+      ...run('ui-invoice-preview-edit.spec.ts',undefined,{QA_V3_INVOICE_PREVIEW_EDIT_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['original','revised'].map(stage=>`qa-artifacts/ui-after/invoice-preview-edit-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'})],
+  ])),
   'comms-ordinary-scroll-wi':lane('webkit',[{
     ...run('ui-comms-ordinary-scroll-wi.spec.ts',undefined,{},'off'),
     requiredPngs:['inbox','conversation'].map(owner=>`qa-artifacts/ui-after/comms-ordinary-scroll-wi-${owner}-menu.png`),

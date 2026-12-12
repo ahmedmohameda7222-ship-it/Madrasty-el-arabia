@@ -95,8 +95,17 @@ test("F15 actual Guardian Homework subject row toggles through label, full row a
         await region.evaluate(el=>{
           el.setAttribute("data-qa-open-changes","0");
           new MutationObserver(list=>{
-            el.setAttribute("data-qa-open-changes",String(Number(el.getAttribute("data-qa-open-changes"))+list.length));
-          }).observe(el,{attributes:true,attributeFilter:["open"]});
+            // Native activation changes boolean attribute presence; React may then
+            // write the same controlled value. Count every semantic transition,
+            // including transient reversals, rather than redundant writes.
+            const transitions=list.reduce((count,record,index)=>{
+              const next=list[index+1];
+              const wasOpen=record.oldValue!==null;
+              const isOpen=next?next.oldValue!==null:el.hasAttribute("open");
+              return count+Number(wasOpen!==isOpen);
+            },0);
+            el.setAttribute("data-qa-open-changes",String(Number(el.getAttribute("data-qa-open-changes"))+transitions));
+          }).observe(el,{attributes:true,attributeFilter:["open"],attributeOldValue:true});
         });
         if(method==="keyboard"){
           for(let index=0;index<36&&!await summary.evaluate(el=>document.activeElement===el);index++)await page.keyboard.press("Tab");

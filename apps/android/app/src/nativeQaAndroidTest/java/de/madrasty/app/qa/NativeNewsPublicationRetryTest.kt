@@ -106,9 +106,31 @@ class NativeNewsPublicationRetryTest {
             val option=hasClickAction() and hasText(target.getString("code"),substring=true) and hasText(target.getString("nameDe"),substring=true)
             tap(control("Alle ansehen"))
             compose.waitUntil(20_000){nav.page==WorkspacePage.Updates}
-            tap(hasClickAction() and hasContentDescription("Veröffentlichen und verwalten",substring=false))
-            tap(control("Neuer Beitrag"))
-            compose.waitUntil(20_000){nav.page==WorkspacePage.Publication(PublicationSection.News,create=true)}
+            val manage=hasClickAction() and hasContentDescription("Veröffentlichen und verwalten",substring=false)
+            val itemLabel=hasText("Neuer Beitrag",substring=false)
+            val newNewsMenuItem=hasAnyAncestor(isPopup()) and itemLabel and hasClickAction()
+            var menuPhase="feed-management-popup"
+            try{
+                // These two setup actions use the actual native accessible
+                // controls. Do not send root-window coordinates to a Popup
+                // child; publishing/retry below still uses real touch.
+                visible(manage).assertIsEnabled().performClick()
+                compose.waitUntil(12_000){compose.onAllNodes(isPopup()).fetchSemanticsNodes().size==1}
+                menuPhase="new-news-popup-item"
+                exact(newNewsMenuItem).assertIsEnabled().assertIsDisplayed().performClick()
+                menuPhase="authorized-editor-transition"
+                compose.waitUntil(20_000){nav.page==WorkspacePage.Publication(PublicationSection.News,create=true)}
+            }catch(problem:Throwable){
+                val diagnostic=runCatching{
+                    val popup=compose.onAllNodes(isPopup(),useUnmergedTree=true).fetchSemanticsNodes().size
+                    val german=compose.onAllNodes(itemLabel,useUnmergedTree=true).fetchSemanticsNodes().size
+                    val actions=compose.onAllNodes(newNewsMenuItem).fetchSemanticsNodes().size
+                    "popup="+popup+" germanLabel="+german+" matchingActions="+actions
+                }.getOrDefault("bounded-observation-unavailable")
+                android.util.Log.e("MadrastyNativeQA","Native News editor entry failed: phase=$menuPhase $diagnostic")
+                runCatching{capture("blocked-"+menuPhase)}
+                throw problem
+            }
             tap(option)
             exact(option).assertIsSelected()
             fill("Titel",title)
