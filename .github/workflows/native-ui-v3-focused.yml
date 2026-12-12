@@ -1,0 +1,51 @@
+name: Native UI V3 focused browser QA
+on:
+  push:
+    branches: ["feat/native-ui-v3-implementation-2026-12-12"]
+permissions:
+  contents: read
+concurrency:
+  group: native-ui-v3-focused-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium, webkit]
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/start-stack.ps1 &
+          stack_pid=$!
+          trap 'kill "$stack_pid" 2>/dev/null || true' EXIT
+          bash qa/readiness/install-browser.sh ${{ matrix.project }}
+          wait "$stack_pid"
+          trap - EXIT
+      - name: Run focused real browser case
+        env:
+          QA_SCREENSHOTS_ONLY: "1"
+          QA_BROWSER_PROJECT: ${{ matrix.project }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          source qa/readiness/browser-dev-server.sh
+          trap 'qa_browser_stop_server || true' EXIT
+          qa_browser_start_server "$RUNNER_TEMP/native-ui-v3.log"
+          pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-v2-contract.spec.ts --grep "UI-T01-01 dark New Chat semantic foreground"

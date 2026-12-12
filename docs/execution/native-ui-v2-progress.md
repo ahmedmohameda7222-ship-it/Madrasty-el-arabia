@@ -1,6 +1,6 @@
 # Native UI V3 — Progress and session handoff
 
-**Design approval:** owner instructed “Tmam start” following the V3 approval/plan prompt on 2026-12-11; V3 approved collectively for plan publication. **Execution approval: PENDING.** No product code, real application tests, compatibility probes, device review, merge or deployment authorized/executed in this planning phase. The frozen documents retain their original status language as historical provenance; this ledger records later owner decision without modifying their original bytes.
+**Design approval:** owner instructed “Tmam start” following the V3 approval/plan prompt on 2026-12-11; V3 approved collectively for plan publication. **Execution approval: GRANTED 2026-12-12; see current owner ruling below.** No product code, real application tests, compatibility probes, device review, merge or deployment authorized/executed in this planning phase. The frozen documents retain their original status language as historical provenance; this ledger records later owner decision without modifying their original bytes.
 
 - Baseline main: `1821d9f47fffa7729badf8465ed875225d442163`, tree `9c6ee27f034665ed63cc33caff52e901681097c7`.
 - Feature branch: `feat/native-ui-v3-2026-12-11`. Frozen-design commit: `20fb2f01394b726a79b81417cde1e5593c90570d` (8 exact V3 files, byte-identical verified Git blobs).
@@ -13,8 +13,8 @@
 
 | Batch | State | Next gate |
 |---|---|---|
-| B00 | NOT_STARTED — approval pending | Baseline, real fixture/scene/consumer bindings, G1–G6, safe QA/CI harness |
-| B01 | NOT_STARTED | Rendered design tokens/typography/icon states |
+| B00 | SUPERSEDED — not passed | Affected checks incorporated into B01–B10; archive PR #49 |
+| B01 | IN_PROGRESS — B01-01 focused test | Rendered design tokens/typography/icon states |
 | B02 | NOT_STARTED | Shell/navigation/guard and inset integration |
 | B03 | NOT_STARTED | Controls/grouped rows/hit targets |
 | B04 | NOT_STARTED | Forms/overlays/busy and preservation rechecks |
@@ -29,7 +29,7 @@
 
 ## Next exact step
 
-Obtain owner approval of complete implementation plan, not just design. Re-read actual `main`, active branch, PR/CI and uncommitted changes if accessible. Execute B00-01 from the plan only after approval. Keep old product roadmap and open unrelated PRs intact. Do not begin Product Code until affected B00 bindings, tests and compatibility supported/fallback path verified.
+B01-01: run focused UI-T01-01 dark New Chat color RED on real isolated browser; then correct only the affected approved semantic colors; continue remaining B01 assertions. No product code changed at this checkpoint.
 
 ## Append-only checkpoint template
 
@@ -50,3 +50,10 @@ Next ready task / exact resume action:
 ```
 
 Never overwrite earlier evidence or claim completion from source inspection alone. Update this ledger and task-instance evidence after each verified slice; use actual commits and output, not expected future results. Plan publication and approval are distinct from implementation, acceptance and release.
+
+
+## Owner execution ruling — 2026-12-12 (PR #50)
+The owner approved implementation and explicitly removed B00 as a standalone prerequisite; its historic evidence remains on closed, unmerged PR #49 at 1d9799a1700abfb8fadd55ff2fcef626f14f0068. This limited execution-order ruling overrides contradictory B00-entry, branch-name and approval-pending text in the original plan, AGENTS, workflow and registries; it does not change design decisions, acceptance assertions, required coverage, protected paths, or release gates. Start B01 now on `feat/native-ui-v3-implementation-2026-12-12` from exact approved plan SHA 647d79d5431e1208d794f51da674afb94a11101f; the 20-file original packet remains in history. Do not copy the large B00 QA framework or repeat a global preflight. Use existing isolated fixture/CI infrastructure and smallest task-specific tests; record affected source/fixture, capture necessary original baseline before changes (use pinned main or archived evidence if already affected), verify G1–G6 only before dependent optional features. Preserve all D01–D22, exact tokens, placement, all applicable 130 cases/consumer bindings and scene coverage; B09 integrates and reconciles remaining coverage, B10 tests one final candidate. Focused RED→GREEN before/after each change, cumulative related tests at each batch, no fake passes, no change to backend/auth/permissions/API, no merge/deploy. Independent visual and physical-device acceptance remain pending until genuinely verified or owner-adjudicated as permitted by the frozen design. Record brief evidence and exact next task in the dedicated progress ledger after each slice. B00 is SUPERSEDED, not PASS.
+
+### B01-01 checkpoint
+- Source: `apps/web/src/app/native-polish.css` `.comms-hub .final-new-chat` uses hardcoded white; `school.css` dark `--on-primary` differs from frozen #07382E. Existing guardian-de fixture, real /de/school/messages and accessible New Chat link. First focused test committed; CI results pending. Scope is one UI-T01-01 consumer, not full case acceptance. Next: read exact RED, implement minimal semantic mapping, run GREEN and continue remaining B01-01 cases. Local checkout/physical devices/independent reviewer unavailable; required CI and real acceptance remain open.
