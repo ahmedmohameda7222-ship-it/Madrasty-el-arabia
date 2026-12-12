@@ -983,3 +983,12 @@ test('Family wizard exact back/resume is independent of existing wizard suites a
     assert.deepEqual(spec.env,{QA_V3_FAMILY_WIZARD_RESUME_ADAPTER:adapter});
   }
 });
+
+test('Class Monitor geometry retest retains existing successful iOS and desktop sibling proof',async()=>{
+  const {parse}=await import('yaml');
+  const select=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
+  const row=select.run.split('\n').find(line=>line.includes('monitor-wa-retest)'));
+  assert.ok(row);
+  assert.match(row,/\.lane=="class-monitor-pupil-clear-android".*length==1/);
+  assert.doesNotMatch(row,/class-monitor-pupil-clear-ios|class-monitor-pupil-clear-web/);
+});

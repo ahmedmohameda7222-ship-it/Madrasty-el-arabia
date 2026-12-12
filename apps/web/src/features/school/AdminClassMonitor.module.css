@@ -46,3 +46,5 @@
 @media(max-width:560px){.resultRow{flex-direction:column;align-items:stretch}.resultRow .action{width:100%}}
 
 :global(.school-shell[data-platform="android"]) :is(.back,.action,.section,.selected,.field input,.field select){min-block-size:48px}
+/* The shared pupil search is taller than the monitor's other Android controls. */
+:global(.school-shell[data-platform="android"]) .sectionBody .field :global(.native-search-field)>input[type=search]{min-block-size:56px}

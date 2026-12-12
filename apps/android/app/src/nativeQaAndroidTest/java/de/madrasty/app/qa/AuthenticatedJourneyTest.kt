@@ -891,7 +891,16 @@ class AuthenticatedJourneyTest {
                     click("Bearbeiten")
                     phone.performScrollTo().performTouchInput{click()}
                     phone.performTextReplacement(staged)
-                    dismissVisibleImeUsingSystemBack{phone.assertTextContains(staged).assertIsFocused()}
+                    // This is a dirty pull exclusion, not an IME Back case.
+                    // An already hidden keyboard should not keep the real
+                    // same-focus and same-scope touch probe from arming.
+                    awaitFocusedImeHidden()
+                    phone.assertTextContains(staged).assertIsFocused()
+                    compose.runOnIdle{
+                        assertTrue(nav.value===original)
+                        assertEquals(WorkspacePage.Profile,original.page)
+                        assertEquals(actor,model.session?.actor)
+                    }
                     val scroll=compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
                     scroll.performSemanticsAction(SemanticsActions.ScrollBy){it(0f,-1_000_000f)}
                     compose.waitUntil(7_500){scroll.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()<=1f}
