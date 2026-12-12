@@ -79,6 +79,7 @@ jobs:
               V3_ANDROID_INBOX_IME_PILOT) MODE=inbox-pull-ime ;;
               V3_ANDROID_HOME_PULL_PILOT) MODE=home-pull ;;
               V3_ANDROID_BACK_FALLBACK_PILOT) MODE=back-fallback ;;
+              V3_ANDROID_BACK_GESTURE_PILOT) MODE=back-gesture ;;
               V3_ANDROID_SIGN_IN_FONT_PILOT) MODE=sign-in-font ;;
               V3_ANDROID_CLOSING_PENDING_PILOT) MODE=closing-pending ;;
               *) MODE=shadow ;;
@@ -99,6 +100,7 @@ jobs:
             individual-grade) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix individual-grade | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)') ;;
             home-pull) ordinary=$(node qa/ci/android-selection.mjs matrix home-pull | jq -ce 'select(.include|length==1)'); authenticated='{"include":[]}' ;;
             sign-in-font) ordinary=$(node qa/ci/android-selection.mjs matrix sign-in-font | jq -ce 'select(.include|length==2)'); authenticated='{"include":[]}' ;;
+            back-gesture) ordinary=$(node qa/ci/android-selection.mjs matrix back-gesture | jq -ce 'select(.include|length==1)'); authenticated='{"include":[]}' ;;
             back-fallback) ordinary=$(node qa/ci/android-selection.mjs matrix back-fallback | jq -ce 'select(.include|length==2)'); authenticated='{"include":[]}' ;;
             wide-voice) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix wide-voice | jq -ce 'select(.include|length==1)') ;;
             voice-discard) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix voice-discard | jq -ce 'select(.include|length==1)') ;;
@@ -191,18 +193,20 @@ jobs:
           PNG_COUNT: ${{ matrix.count }}
           EXPECTED_API: ${{ matrix.api || 35 }}
           FONT_SCALE: ${{ matrix.fontScale || '' }}
+          GESTURAL: ${{ matrix.gestural || false }}
         with:
           api-level: ${{ matrix.api || 35 }}
           arch: x86_64
           target: ${{ matrix.target }}
           profile: pixel_2
-          disable-animations: true
+          disable-animations: ${{ !matrix.gestural }}
           script: |
             case "$WIDTH" in 320|390|430) ;; *) exit 2 ;; esac
             adb shell wm size "$((WIDTH * 2))x1688"
             adb shell wm density 320
             test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "$EXPECTED_API"
             case "$FONT_SCALE" in '') ;; 1.0|2.0) adb shell settings put system font_scale "$FONT_SCALE" && test "$(adb shell settings get system font_scale | tr -d '\r')" = "$FONT_SCALE" ;; *) exit 2 ;; esac
+            if [ "$GESTURAL" = true ]; then adb shell cmd overlay enable-exclusive --category --user 0 com.android.internal.systemui.navbar.gestural && for attempt in 1 2 3 4 5 6 7 8 9 10; do test "$(adb shell settings get secure navigation_mode | tr -d '\r')" = 2 && break; sleep 1; done && test "$(adb shell settings get secure navigation_mode | tr -d '\r')" = 2; fi
             bash qa/native/run-visual-shard.sh "$JOURNEY" "$FOLDER" "$PNG_COUNT" || { if [ -n "$FONT_SCALE" ]; then mkdir -p qa-artifacts/native-visual/screens; adb pull "/sdcard/Download/madrasty-font-qa/." qa-artifacts/native-visual/screens/ || true; fi; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
@@ -216,7 +220,7 @@ jobs:
           retention-days: 7
   public-native-cache:
     needs: matrix
-    if: needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'back-fallback' && needs.matrix.outputs.mode != 'sign-in-font' && needs.matrix.outputs.mode != 'home-pull'
+    if: needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'back-fallback' && needs.matrix.outputs.mode != 'back-gesture' && needs.matrix.outputs.mode != 'sign-in-font' && needs.matrix.outputs.mode != 'home-pull'
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     steps:
@@ -274,7 +278,7 @@ jobs:
           key: v3-native-public-v2-${{ runner.os }}-${{ hashFiles('apps/android/gradle/libs.versions.toml', 'apps/android/gradle/wrapper/gradle-wrapper.properties', 'apps/android/settings.gradle.kts', 'apps/android/app/build.gradle.kts', 'apps/android/build.gradle.kts') }}-${{ github.sha }}
   authenticated-emulator:
     needs: [matrix, public-native-cache]
-    if: needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'back-fallback' && needs.matrix.outputs.mode != 'sign-in-font' && needs.matrix.outputs.mode != 'home-pull'
+    if: needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'back-fallback' && needs.matrix.outputs.mode != 'back-gesture' && needs.matrix.outputs.mode != 'sign-in-font' && needs.matrix.outputs.mode != 'home-pull'
     runs-on: ubuntu-24.04
     timeout-minutes: 14
     strategy:
@@ -348,7 +352,7 @@ jobs:
           retention-days: 7
   private-media:
     needs: [matrix]
-    if: needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'back-fallback' && needs.matrix.outputs.mode != 'sign-in-font' && needs.matrix.outputs.mode != 'home-pull' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'closing-pending' && needs.matrix.outputs.mode != 'dirty-editors' && needs.matrix.outputs.mode != 'individual-grade' && needs.matrix.outputs.mode != 'system-grade-back' && needs.matrix.outputs.mode != 'system-profile-back' && needs.matrix.outputs.mode != 'editor-ime-back' && needs.matrix.outputs.mode != 'held-teacher-read' && needs.matrix.outputs.mode != 'dirty-payment' && needs.matrix.outputs.mode != 'dirty-payment-green' && needs.matrix.outputs.mode != 'dirty-payment-review' && needs.matrix.outputs.mode != 'finance-task-shell' && needs.matrix.outputs.mode != 'finance-caller-closure' && needs.matrix.outputs.mode != 'inbox-pull' && needs.matrix.outputs.mode != 'inbox-pull-wide' && needs.matrix.outputs.mode != 'inbox-pull-ime' && needs.matrix.outputs.mode != 'profile-pending' && needs.matrix.outputs.mode != 'root-reselect' && needs.matrix.outputs.mode != 'finance-caller-retention'
+    if: needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'back-fallback' && needs.matrix.outputs.mode != 'back-gesture' && needs.matrix.outputs.mode != 'sign-in-font' && needs.matrix.outputs.mode != 'home-pull' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'closing-pending' && needs.matrix.outputs.mode != 'dirty-editors' && needs.matrix.outputs.mode != 'individual-grade' && needs.matrix.outputs.mode != 'system-grade-back' && needs.matrix.outputs.mode != 'system-profile-back' && needs.matrix.outputs.mode != 'editor-ime-back' && needs.matrix.outputs.mode != 'held-teacher-read' && needs.matrix.outputs.mode != 'dirty-payment' && needs.matrix.outputs.mode != 'dirty-payment-green' && needs.matrix.outputs.mode != 'dirty-payment-review' && needs.matrix.outputs.mode != 'finance-task-shell' && needs.matrix.outputs.mode != 'finance-caller-closure' && needs.matrix.outputs.mode != 'inbox-pull' && needs.matrix.outputs.mode != 'inbox-pull-wide' && needs.matrix.outputs.mode != 'inbox-pull-ime' && needs.matrix.outputs.mode != 'profile-pending' && needs.matrix.outputs.mode != 'root-reselect' && needs.matrix.outputs.mode != 'finance-caller-retention'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -374,7 +378,7 @@ jobs:
           retention-days: 7
   complete:
     needs: [matrix, ordinary-emulator, authenticated-emulator, private-media]
-    if: always() && needs.matrix.result == 'success' && needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'back-fallback' && needs.matrix.outputs.mode != 'sign-in-font' && needs.matrix.outputs.mode != 'home-pull' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'closing-pending' && needs.matrix.outputs.mode != 'dirty-editors' && needs.matrix.outputs.mode != 'individual-grade' && needs.matrix.outputs.mode != 'system-grade-back' && needs.matrix.outputs.mode != 'system-profile-back' && needs.matrix.outputs.mode != 'editor-ime-back' && needs.matrix.outputs.mode != 'held-teacher-read' && needs.matrix.outputs.mode != 'dirty-payment' && needs.matrix.outputs.mode != 'dirty-payment-green' && needs.matrix.outputs.mode != 'dirty-payment-review' && needs.matrix.outputs.mode != 'finance-task-shell' && needs.matrix.outputs.mode != 'finance-caller-closure' && needs.matrix.outputs.mode != 'inbox-pull' && needs.matrix.outputs.mode != 'inbox-pull-wide' && needs.matrix.outputs.mode != 'inbox-pull-ime' && needs.matrix.outputs.mode != 'profile-pending' && needs.matrix.outputs.mode != 'root-reselect' && needs.matrix.outputs.mode != 'finance-caller-retention'
+    if: always() && needs.matrix.result == 'success' && needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'back-fallback' && needs.matrix.outputs.mode != 'back-gesture' && needs.matrix.outputs.mode != 'sign-in-font' && needs.matrix.outputs.mode != 'home-pull' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'closing-pending' && needs.matrix.outputs.mode != 'dirty-editors' && needs.matrix.outputs.mode != 'individual-grade' && needs.matrix.outputs.mode != 'system-grade-back' && needs.matrix.outputs.mode != 'system-profile-back' && needs.matrix.outputs.mode != 'editor-ime-back' && needs.matrix.outputs.mode != 'held-teacher-read' && needs.matrix.outputs.mode != 'dirty-payment' && needs.matrix.outputs.mode != 'dirty-payment-green' && needs.matrix.outputs.mode != 'dirty-payment-review' && needs.matrix.outputs.mode != 'finance-task-shell' && needs.matrix.outputs.mode != 'finance-caller-closure' && needs.matrix.outputs.mode != 'inbox-pull' && needs.matrix.outputs.mode != 'inbox-pull-wide' && needs.matrix.outputs.mode != 'inbox-pull-ime' && needs.matrix.outputs.mode != 'profile-pending' && needs.matrix.outputs.mode != 'root-reselect' && needs.matrix.outputs.mode != 'finance-caller-retention'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

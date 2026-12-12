@@ -81,7 +81,8 @@ test('full ordinary matrix maps every legacy method, image target, viewport and 
   for(const row of androidMatrix('back-fallback').include)assert.ok(actual.has(key(row)),key(row));
   for(const row of androidMatrix('sign-in-font').include)assert.ok(actual.has(key(row)),key(row));
   for(const row of androidMatrix('home-pull').include)assert.ok(actual.has(key(row)),key(row));
-  assert.equal(rows.length,new Set(expected.map(key)).size+4+2+2+1);
+  for(const row of androidMatrix('back-gesture').include)assert.ok(actual.has(key(row)),key(row));
+  assert.equal(rows.length,new Set(expected.map(key)).size+4+2+2+1+1);
 });
 
 test('shadow pilots lock two exact 320dp methods and five 430dp Arabic dark family captures',()=>{
@@ -423,4 +424,17 @@ test('N14 native clean-root reselection uses the real authenticated compact root
   assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/root-reselect\).*matrix root-reselect.*width==320.*length==1/);
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_EDITOR_VARIANT,/matrix\.variant == 'root-reselect'/);
   assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/guardian-de-light-clean-root-reselect-after/);
+});
+
+test('G1 actual edge gesture fallback is a distinct API35 ordinary probe and retains normal key coverage',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  const [row]=androidMatrix('back-gesture').include;
+  assert.equal(row.api,35);
+  assert.equal(row.gestural,true);
+  assert.equal(row.count,4);
+  const step=jobs['ordinary-emulator'].steps.find(s=>s.name==='Run the exact existing ordinary instrumentation method');
+  assert.match(step.with.script,/com\.android\.internal\.systemui\.navbar\.gestural.*navigation_mode/);
+  assert.match(jobs['authenticated-emulator'].if,/mode != 'back-gesture'/);
+  assert.deepEqual(androidMatrix('back-fallback').include.map(row=>row.api),[30,35]);
 });

@@ -19,6 +19,9 @@ export function androidMatrix(kind){
   const fallback=[30,35].map(api=>({id:'back-fallback-api'+api,api,width:390,target:'default',
     journey:'de.madrasty.app.school.NativePolishShellTest#uiT0409NormalBackFallbackPreservesRootAndGuardedTask',folder:'',count:0}));
   if(kind==='back-fallback')return {include:fallback};
+  const gestureFallback=[{id:'back-gesture-api35',api:35,width:390,target:'default',count:4,folder:'madrasty-back-qa',gestural:true,
+    journey:'de.madrasty.app.school.NativePolishShellTest#uiT0409GestureBackFallbackKeepsCancelAndBlocksDirtyRoot'}];
+  if(kind==='back-gesture')return {include:gestureFallback};
   const font=[[1,'1.0'],[2,'2.0']].map(([scale,fontScale])=>({id:'sign-in-font-'+scale,api:35,width:320,
     target:'default',journey:'de.madrasty.app.school.NativePolishShellTest#uiT1201PublicSignInPreservesArabicAndGermanAtSystemFontScale',
     folder:'madrasty-font-qa',count:4,fontScale}));
@@ -34,7 +37,7 @@ export function androidMatrix(kind){
         row.journey.endsWith('#guardianChildMenuShowsOnlySelectedChildAndChangesContext'))) ||
       (row.width===430 && row.journey.endsWith('.FamilyVisualTest#arabicDark')));
     if(pilot.length!==3)throw new Error('Exactly three pilot profiles must be preserved');
-    return {include:[...shadow(),...(kind==='ordinary-full'?[...legacy,...fallback,...font,...homePull]:pilot)]};
+    return {include:[...shadow(),...(kind==='ordinary-full'?[...legacy,...fallback,...gestureFallback,...font,...homePull]:pilot)]};
   }
   if(kind==='authenticated')return {include:[320,390].flatMap(width=>nativeJourneys.map(journey=>({width,journey})))};
   const advancedPayment=[320,390].map(width=>({width,journey:'nativeFinancePaymentPersistsAndPayerReadsReceipt',variant:'advanced-payment'}));

@@ -35,6 +35,9 @@ import android.graphics.Bitmap
 import android.os.Environment
 import android.provider.MediaStore
 import android.view.KeyEvent
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -257,6 +260,93 @@ class NativePolishShellTest {
         idle()
         expectRefresh(1)
         compose.onNodeWithText("Authorized synthetic Home").assertIsDisplayed()
+    }
+
+    @Test
+    fun uiT0409GestureBackFallbackKeepsCancelAndBlocksDirtyRoot(){
+        val device=InstrumentationRegistry.getInstrumentation()
+        val context=device.targetContext
+        assertTrue(android.os.Build.VERSION.SDK_INT>=34)
+        assertEquals(2,Settings.Secure.getInt(context.contentResolver,"navigation_mode",-1))
+        val selected=mutableStateOf(SchoolTab.Children)
+        val protectedTask=mutableStateOf(false)
+        val changes=mutableListOf<SchoolTab>()
+        compose.setContent {
+            val mode=remember{ScreenMode(ScreenKind.Root)}
+            CompositionLocalProvider(LocalScreenMode provides mode){
+                InterfaceLanguageProvider("de", {}){
+                    SchoolTheme {
+                        SchoolShell(SchoolPartition("qa","gesture-back-fallback",Persona.Guardian),
+                            selected.value,changeTab={changes.add(it);selected.value=it}){tab->
+                            if(tab==SchoolTab.Children&&protectedTask.value)ActiveTask(preventBack=true)
+                            Text(if(tab==SchoolTab.Children)"QA scoped children" else "QA authorized home")
+                        }
+                    }
+                }
+            }
+        }
+        val touch= device.uiAutomation
+        val initial=requireNotNull(touch.takeScreenshot())
+        val y=initial.height*.53f
+        val distance=initial.width*.37f
+        initial.recycle()
+        fun inject(down:Long,action:Int,x:Float){
+            val event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,x,y,0)
+            event.source=InputDevice.SOURCE_TOUCHSCREEN
+            try{assertTrue(touch.injectInputEvent(event,true))}finally{event.recycle()}
+        }
+        fun start():Long{
+            val down=SystemClock.uptimeMillis()
+            inject(down,MotionEvent.ACTION_DOWN,2f)
+            repeat(14){i->
+                SystemClock.sleep(24)
+                inject(down,MotionEvent.ACTION_MOVE,2f+(i+1)*distance/14f)
+            }
+            return down
+        }
+        fun finish(down:Long,cancel:Boolean){
+            inject(down,if(cancel)MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP,2f+distance)
+            device.waitForIdleSync()
+        }
+        fun capture(stage:String){
+            val bitmap=requireNotNull(touch.takeScreenshot())
+            val resolver=context.contentResolver
+            val photo=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
+                put(MediaStore.MediaColumns.DISPLAY_NAME,"native-edge-back-"+stage+".png")
+                put(MediaStore.MediaColumns.MIME_TYPE,"image/png")
+                put(MediaStore.MediaColumns.RELATIVE_PATH,"${Environment.DIRECTORY_DOWNLOADS}/madrasty-back-qa")
+                put(MediaStore.MediaColumns.IS_PENDING,1)
+            }))
+            requireNotNull(resolver.openOutputStream(photo)).use{assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}
+            resolver.update(photo,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)
+            bitmap.recycle()
+        }
+        fun childrenWithoutChange(){
+            compose.onNodeWithText("QA scoped children").assertIsDisplayed()
+            compose.runOnIdle{assertTrue(changes.isEmpty())}
+        }
+        withWindowDiagnostics("actual system edge gesture fallback"){
+            childrenWithoutChange()
+            val cancelled=start()
+            childrenWithoutChange()
+            capture("held")
+            finish(cancelled,cancel=true)
+            childrenWithoutChange()
+            capture("cancelled")
+            compose.runOnIdle{protectedTask.value=true}
+            compose.waitForIdle()
+            finish(start(),cancel=false)
+            childrenWithoutChange()
+            capture("guarded")
+            compose.runOnIdle{protectedTask.value=false}
+            compose.waitForIdle()
+            val commit=start()
+            childrenWithoutChange()
+            finish(commit,cancel=false)
+            compose.waitUntil(7_500){compose.onAllNodesWithText("QA authorized home").fetchSemanticsNodes().size==1}
+            compose.runOnIdle{assertEquals(listOf(SchoolTab.Home),changes)}
+            capture("committed")
+        }
     }
 
     @Test
