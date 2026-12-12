@@ -58,8 +58,10 @@ test("Teacher can open a homework roster and save zero without grading the secon
       const before=await read();
       const requestPath="/api/v1"+rosterPath+"/"+ids.ahmed;
       const hold=new Promise<void>(resolve=>{releaseGrade=resolve;});
+      let observeIndividual=()=>{};
+      const intercepted=new Promise<void>(resolve=>{observeIndividual=resolve;});
       await context.route(localOrigin+requestPath,async route=>{
-        if(route.request().method()==="PATCH"){gradeWrites++;await hold;}
+        if(route.request().method()==="PATCH"){gradeWrites++;observeIndividual();await hold;}
         await route.continue();
       });
       const opened=page.url();
@@ -73,6 +75,8 @@ test("Teacher can open a homework roster and save zero without grading the secon
       const started=page.waitForRequest(request=>new URL(request.url()).pathname===requestPath&&request.method()==="PATCH");
       await individual.getByRole("button",{name:"Speichern",exact:true}).click();
       await started;
+      await intercepted;
+      expect(gradeWrites).toBe(1);
       await expect(individual.getByRole("button",{name:"Abbrechen",exact:true})).toBeDisabled();
       await back.click();
       await expect(page).toHaveURL(opened);
@@ -82,7 +86,7 @@ test("Teacher can open a homework roster and save zero without grading the secon
       expect(await read()).toEqual(before);
       expect(gradeWrites).toBe(1);
       mkdirSync("qa-artifacts/ui-after",{recursive:true});
-      await page.screenshot({path:"qa-artifacts/ui-after/grade-individual-save-held-desktop.png",animations:"disabled"});
+      await page.screenshot({path:`qa-artifacts/ui-after/grade-individual-save-held-${editorPlatform==="web"?"desktop":editorPlatform}.png`,animations:"disabled"});
       const completed=page.waitForResponse(response=>new URL(response.url()).pathname===requestPath&&response.request().method()==="PATCH");
       releaseGrade();
       expect((await completed).ok()).toBe(true);
