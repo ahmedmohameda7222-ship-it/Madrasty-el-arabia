@@ -550,6 +550,15 @@
   "roster-transfer-dirty-exit-web": [
     "f4e8f286395714cb91eb4e9708df399c5112632a6e2d8e6ad2231ecae0890374"
   ],
+  "class-rollover-dirty-exit-android": [
+    "4b63f4190f1a5e0736a78ae3c3d259c0921d6ecfb9ba7954eb0ca39f78eb45a8"
+  ],
+  "class-rollover-dirty-exit-ios": [
+    "f75f4af6d76c44f91231096395181c3fdce91be8092956733a3be08dd962feab"
+  ],
+  "class-rollover-dirty-exit-web": [
+    "4b63f4190f1a5e0736a78ae3c3d259c0921d6ecfb9ba7954eb0ca39f78eb45a8"
+  ],
   "home-authorized-android-pull": [
     "1006ce270062876e61d72dc38e58a4e2e814ee51aa760d90ce3f76e35be7cf81"
   ]
