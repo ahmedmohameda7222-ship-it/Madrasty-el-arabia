@@ -117,7 +117,7 @@ function BankEditor({locale,settings,saved,reload}:{locale:Locale;settings:Setti
       <h2>{text.propose}</h2>
       <label>{fields.beneficiary}<input dir="auto" value={beneficiary} maxLength={140} required disabled={busy}
         onChange={(event)=>setBeneficiary(event.target.value)}/></label>
-      <label>{fields.iban}<input dir="ltr" value={iban} maxLength={80} autoCapitalize="characters" required disabled={busy}
+      <label>{fields.iban}<input dir="ltr" value={iban} maxLength={80} autoCapitalize="characters" spellCheck={false} required disabled={busy}
         onChange={(event)=>setIban(event.target.value)}/></label>
       <button type="submit" className="primary-button" disabled={busy||!candidate.success}>{busy?text.busy:text.review}</button>
     </form>}

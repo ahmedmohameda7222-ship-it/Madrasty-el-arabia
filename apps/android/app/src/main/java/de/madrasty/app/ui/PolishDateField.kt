@@ -48,7 +48,7 @@ internal fun PolishDateField(label: Int, value: String, onChange: (String) -> Un
             Text(display ?: stringResource(R.string.profile_choose_date), style = MaterialTheme.typography.bodyMedium)
         }
     }
-    if (value.isNotEmpty()) TextButton(onClick = { onChange("") }) {
+    if (value.isNotEmpty()) TextButton(onClick = { onChange("") }, modifier = Modifier.heightIn(min=48.dp)) {
         Text(stringResource(R.string.profile_clear))
     }
     if (pickerOpen) {

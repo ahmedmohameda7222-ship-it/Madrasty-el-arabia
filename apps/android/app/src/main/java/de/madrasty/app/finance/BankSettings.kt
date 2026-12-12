@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -11,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -22,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
@@ -112,7 +115,11 @@ private fun BankEditor(model:IdentityViewModel,settings:JSONObject,refresh:()->U
     if(reviewed==null){
         Text(stringResource(R.string.finance_bank_new),style=MaterialTheme.typography.titleLarge)
         Field(R.string.finance_beneficiary,name,!pending){name=it.take(140)}
-        Field(R.string.finance_iban,iban,!pending){iban=it.take(80)}
+        OutlinedTextField(
+            value=iban, onValueChange={iban=it.take(80)}, enabled=!pending, singleLine=true,
+            modifier=Modifier.fillMaxWidth(), label={Text(stringResource(R.string.finance_iban))},
+            textStyle=MaterialTheme.typography.bodyLarge.copy(textDirection=TextDirection.Ltr),
+        )
         Button(enabled=!pending&&name.isNotBlank()&&iban.isNotBlank(),onClick={
             run{
                 val input=JSONObject().put("beneficiary",name).put("iban",iban).put("revision",settings.getInt("revision"))

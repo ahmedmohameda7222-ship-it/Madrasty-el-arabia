@@ -88,6 +88,7 @@ fun DirectoryScreen(model: IdentityViewModel, openThread: (String) -> Unit, open
     LaunchedEffect(search) { delay(250); query = search.trim() }
     val listScroll=rememberScrollState()
     val current=draft
+    if (current != null) de.madrasty.app.ui.ActiveTask()
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().imePadding().then(if(current==null)Modifier.verticalScroll(listScroll) else Modifier).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),

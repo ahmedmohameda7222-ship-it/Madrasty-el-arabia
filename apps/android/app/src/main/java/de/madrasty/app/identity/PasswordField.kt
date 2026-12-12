@@ -2,7 +2,7 @@ package de.madrasty.app.identity
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import de.madrasty.app.ui.SchoolIconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -32,7 +32,7 @@ internal fun PasswordField(value:String, onValueChange:(String)->Unit, label:Int
     OutlinedTextField(value,onValueChange,label={Text(stringResource(label))}, modifier=Modifier.fillMaxWidth(),
         singleLine=true, enabled=enabled, keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),
         visualTransformation=if(visible) VisualTransformation.None else PasswordVisualTransformation(),
-        trailingIcon={IconButton(onClick={visible=!visible},enabled=enabled,modifier=Modifier.testTag("password-toggle-$label")){
+        trailingIcon={SchoolIconButton(onClick={visible=!visible},enabled=enabled,modifier=Modifier.testTag("password-toggle-$label")){
             Icon(painterResource(if(visible) R.drawable.ic_eye_off else R.drawable.ic_eye),
                 contentDescription=stringResource(if(visible) R.string.hide_password else R.string.show_password))
         }})

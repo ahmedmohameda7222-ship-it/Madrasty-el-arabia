@@ -29,7 +29,7 @@ export function FinanceDateField({locale,label,type,value,className,...props}:Pr
   const context=financeDate(value,locale,type)||prompt;
   return <label className={[css.dateField,className].filter(Boolean).join(" ")}>{label}
     <span className={native?css.dateControl:css.dateFallback} data-empty={!value}>
-      <input {...props} type={type} value={value} dir="ltr" lang={language} aria-label={label} aria-describedby={id}
+      <input {...props} className="native-field" type={type} value={value} dir="ltr" lang={language} aria-label={label} aria-describedby={id}
         placeholder={native?undefined:type==="month"?"YYYY-MM":"YYYY-MM-DD"}/>
       <span id={id} className={css.dateContext}><bdi>{native?context:prompt+" · "+(type==="month"?"YYYY-MM":"YYYY-MM-DD")}</bdi></span>
     </span>

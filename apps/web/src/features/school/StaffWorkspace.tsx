@@ -1,4 +1,5 @@
 "use client";
+import { ActiveTask } from "@/ui/ScreenMode";
 import {useEffect,useState,type FormEvent} from "react";
 import Link from "next/link";
 import {adminMembershipResult,staffMembershipSchema,staffSchema,type StaffProfile,type Locale} from "@madrasty/contracts";
@@ -98,6 +99,7 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
   }).catch(e=>setProblem(err(locale,e))).finally(()=>setBusy(false));
  };
  return <main className={css.root}>
+  {(newRole!==null || editing) && <ActiveTask/>}
   <div className={css.heading}>
     <h1 className={css.title}>{t.heading}</h1>
     <div className={css.actions}>
