@@ -259,14 +259,29 @@ test("UI-T11-09 actual browser microphone denial preserves the authorized compos
         await expect(shell).toHaveAttribute("data-persona","guardian");
         await expect(shell).toHaveAttribute("data-view","thread");
         await expect.poll(()=>obtained).toBe(true);
-        await expect(page.getByText(original,{exact:true})).toHaveCount(0);
+        // WD keeps a genuine authorized Inbox sidebar whose latestPreview is
+        // the same text. It is not a Conversation timeline message or proof
+        // the held signed message-list response has reached the timeline.
+        const area=page.locator(".comms-split-thread .comms-message-area");
+        const message=area.locator("[id="+JSON.stringify("message-"+baseline[0].id)+"]");
+        const transcript=message.getByText(original,{exact:true});
+        await expect(area).toHaveCount(1);
+        await expect(area.locator(".comms-timeline .comms-message")).toHaveCount(0);
+        await expect(transcript).toHaveCount(0);
+        let authorizedSiblingPreview=false;
+        if(adapter==="web"){
+          const sidebarPreview=page.locator(".comms-split-sidebar .comms-thread-row[aria-current=page] small");
+          await expect(sidebarPreview).toHaveText(original);
+          authorizedSiblingPreview=true;
+        }
         expect(forwarded).toBe(0);
         expect(resumedCompanions).toBe(0);
         released=true;
         release();
         await expect.poll(()=>forwarded).toBe(1);
         await expect.poll(()=>resumedCompanions).toBe(heldCompanions);
-        await expect(page.getByText(original,{exact:true})).toBeVisible();
+        await expect(area.locator(".comms-timeline .comms-message")).toHaveCount(1);
+        await expect(transcript).toBeVisible();
 
         const localeCopy=labels[locale],mic=composer.getByRole("button",{name:localeCopy.mic,exact:true});
         const activate=async(control:typeof mic)=>adapter==="web"?await control.click():await control.tap();
@@ -295,7 +310,7 @@ test("UI-T11-09 actual browser microphone denial preserves the authorized compos
         observations.push({locale,engine:browserName,denial,control:isChromium?browserEvidenceControl:"unmodified-headless-engine",
           ...(isChromium?{viableControl:true,documentPolicyDenied:true,userPromptDenied:false,osPermissionDenied:false}:{}),
           heldRead:true,forwarded,heldCompanions,resumedCompanions,writes,nativeApi:true,trustedProbeTap:true,
-          textAndPhotoFallback:true,physicalDevice:false});
+          textAndPhotoFallback:true,physicalDevice:false,authorizedSiblingPreview,exactHeldTimeline:true});
       }finally{
         release();
         try{await documentPolicy?.close();}finally{await ctx.close();}
