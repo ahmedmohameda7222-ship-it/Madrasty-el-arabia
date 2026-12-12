@@ -45,7 +45,7 @@ export function SchoolHeader({ locale, children, brandHref, notificationSettings
         <Image src="/school-192.png" alt="" width={44} height={44} />
         {compactTitle?<span className="shell-brand-labels"><span className="shell-brand-name">{text.school}</span><span className="shell-compact-title" aria-hidden="true" dir="auto">{compactTitle}</span></span>:<span>{text.school}</span>}
       </Link>
-      {contextualBack && <div className="school-header-context">{contextualBack}</div>}
+      {contextualBack && <div className="school-header-context">{contextualBack}{compactTitle&&<span className="shell-context-title" aria-hidden="true" dir="auto">{compactTitle}</span>}</div>}
       <div className="header-actions">
         {children}
         {profileHref ? accountMenu ? <button type="button" className="plain-button account-profile-action" aria-label={profileLabel}
@@ -195,6 +195,8 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
     : pathname===root+"/students" ? ".family-workspace-heading h1"
     : pathname===root+"/messages" ? ".comms-hub-heading h1"
     : pathname===root+"/more" ? ":scope > h1" : undefined
+    : (screenMode==="browse"||screenMode==="account")&&pathname===root+"/more/notifications"&&!routeParams.has("notice") ? ".comms-notifications h1"
+    : screenMode==="browse"&&pathname===root+"/more/finance-reports" ? "[data-finance-audience] h1, section.auth-form > h1"
     : undefined;
   useLayoutEffect(()=>{
     const area=main.current,node=shell.current;

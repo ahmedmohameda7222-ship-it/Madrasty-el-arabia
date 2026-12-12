@@ -1,4 +1,6 @@
 "use client";
+
+import {ActiveTask} from "@/ui/ScreenMode";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import Link from "next/link";
 import {useSearchParams} from "next/navigation";
@@ -79,6 +81,7 @@ export function ProfileEditor({locale,initial}:{locale:Locale;initial:AccountPro
   </form>:<><dl>{row(t.birth,c.birthDate,true)}{row(t.age,c.age===null?null:new Intl.NumberFormat(locale).format(c.age)+" "+t.years)}{classes[c.id]&&row(t.class,classes[c.id])}</dl><button type="button" className="plain-button" disabled={!hydrated} onClick={()=>setEdit({target:c.id,revision:c.revision})}>{t.edit}</button></>}
  </>}
  return <div className="account-profile">
+  {editing&&<ActiveTask/>}
   <h1>{t.title}</h1>
   <section className="profile-identity"><AccountIcon name="profile"/><div><h2><bdi>{profile.displayName||t.missing}</bdi></h2><p>{dictionary(locale)[actor.persona]}</p></div></section>
   <section className="auth-card profile-card"><div className="profile-section-title"><h2>{t.mine}</h2>{personal&&!editing&&<button type="button" className="plain-button" disabled={!hydrated} onClick={()=>{setEdit({target:"self",revision:personal.revision});setSelected(null)}}>{t.edit}</button>}</div>

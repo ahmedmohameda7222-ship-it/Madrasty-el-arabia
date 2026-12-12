@@ -843,3 +843,12 @@
 @media (prefers-reduced-motion:reduce) {
   .school-shell .shell-compact-title { transform:none!important; }
 }
+
+.shell-context-title { display:none; }
+@media (max-width:959px) {
+  .school-shell[data-platform="ios"] .school-header-context > .shell-context-title {
+    display:block; min-inline-size:0; flex:1; font-size:17px; line-height:23px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    opacity:var(--shell-title-progress,0);
+  }
+  .school-shell[data-platform="ios"] .school-header-context:has(.shell-context-title) > .more-back-link { flex:0 1 auto; max-inline-size:50%; }
+}

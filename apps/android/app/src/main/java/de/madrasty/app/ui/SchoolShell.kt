@@ -150,7 +150,7 @@ fun SchoolShell(
             topBar = {
                 if (mediumRoot) {
                     MediumTopAppBar(
-                        title = { Text(stringResource(active.label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        title = { Text(stringResource(active.label), Modifier.semantics{heading()}, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         navigationIcon = { Image(painterResource(R.drawable.school_seal), null, Modifier.padding(start=8.dp).size(36.dp)) },
                         actions = headerActions,
                         colors = headerColors,

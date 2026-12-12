@@ -41,6 +41,7 @@ import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.PolishRow
 import de.madrasty.app.ui.PolishDetailHeader
+import de.madrasty.app.ui.ActiveTask
 import de.madrasty.app.ui.isolate
 import org.json.JSONObject
 import java.time.LocalDate
@@ -87,6 +88,7 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
     var reload by remember { mutableStateOf(0) }
     var state by remember { mutableStateOf<AsyncState<JSONObject>>(AsyncState.InitialLoading()) }
     var editing by remember { mutableStateOf(false) }
+    if(editing) ActiveTask()
     var dirty by remember { mutableStateOf(false) }
     var discard by remember { mutableStateOf(false) }
     var childId by remember { mutableStateOf<String?>(null) }

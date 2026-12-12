@@ -10,7 +10,7 @@ export function ScreenModeProvider({mode,children}:{mode:Mode;children:ReactNode
   const [tasks,setTasks] = useState(0);
   const [register] = useState(() => (delta:number) => setTasks(count => count + delta));
   return <RegisterTask.Provider value={register}>
-    <ScreenMode.Provider value={tasks && (mode==="root" || mode==="browse") ? "task" : mode}>{children}</ScreenMode.Provider>
+    <ScreenMode.Provider value={tasks && (mode==="root" || mode==="browse" || mode==="account") ? "task" : mode}>{children}</ScreenMode.Provider>
   </RegisterTask.Provider>;
 }
 
