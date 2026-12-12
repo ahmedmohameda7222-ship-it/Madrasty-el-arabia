@@ -10,7 +10,8 @@
     "held-revoke": "docs/execution/v3-vertical-closure.md#verified-held-revocation-and-first-dense-roster-diagnostic",
     "verified-recent-guards": "docs/execution/v3-vertical-closure.md#verified-recent-guard-and-refresh-instances",
     "verified-settings-and-admissions": "docs/execution/v3-vertical-closure.md#mapped-settings-and-admissions-instances",
-    "verified-invoice-correction": "docs/execution/v3-vertical-closure.md#mapped-invoice-correction-exit"
+    "verified-invoice-correction": "docs/execution/v3-vertical-closure.md#mapped-invoice-correction-exit",
+    "verified-roster-transfer": "docs/execution/v3-vertical-closure.md#mapped-roster-transfer-exit"
   },
   "groups": {
     "bindings": {
@@ -164,6 +165,10 @@
       ],
       "verified-invoice-correction": [
         "W-037-invoice-correction"
+      ],
+      "verified-roster-transfer": [
+        "W-027-class-roster",
+        "W-027-transfer-rollover"
       ]
     },
     "regions": {

@@ -1335,23 +1335,29 @@ class AuthenticatedJourneyTest {
             click("Einstellungen")
             caller()
             enterBank()
-            click("Zurück")
+            // Positive control: normal system Back reaches the exact caller
+            // on this emulator when no IME or staged edit owns the action.
+            androidx.test.espresso.Espresso.pressBack()
             caller()
             compose.onNodeWithText(dialogTitle,substring=false).assertDoesNotExist()
 
             enterBank()
             val input=compose.onNode(beneficiary)
             assertNotEquals(initial,staged)
-            input.performClick().performTextReplacement(staged)
-            input.assertTextContains(staged).assertIsFocused()
-            awaitFocusedImeHidden()
+            input.performTouchInput{click()}
+            input.performTextReplacement(staged)
+            dismissVisibleImeUsingSystemBack{
+                input.assertTextContains(staged).assertIsFocused()
+                compose.runOnIdle{assertEquals(WorkspacePage.Bank,nav.page)}
+                compose.onNodeWithText(dialogTitle,substring=false).assertDoesNotExist()
+            }
             captureProfile("bank-de-light-beneficiary-staged",region=input)
             try{
                 // This is the application-level system Back, not only a
                 // keyboard dismissal or the operation's submit control.
                 androidx.test.espresso.Espresso.pressBack()
+                compose.runOnIdle{assertEquals("Bank closed before explicit discard",WorkspacePage.Bank,nav.page)}
                 waitForText(dialogTitle)
-                compose.runOnIdle{assertEquals(WorkspacePage.Bank,nav.page)}
                 captureProfile("bank-de-light-beneficiary-confirm",region=compose.onNodeWithText(dialogTitle,substring=false))
                 click("Abbrechen",inDialog=true)
                 input.assertTextContains(staged).assertIsFocused()
