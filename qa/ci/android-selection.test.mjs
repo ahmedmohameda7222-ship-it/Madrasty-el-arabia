@@ -700,6 +700,7 @@ test('partial Android provider cohort includes only six independent matching sco
   assert.equal(rows.length,6);
   assert.deepEqual(rows,keys.map(key=>androidMatrix('partial-auth-'+key).include[0]));
   assert.deepEqual(androidMatrix('partial-auth-payment-both').include,rows.slice(0,2));
+  assert.deepEqual(androidMatrix('partial-auth-inbox-both').include,rows.slice(2,4));
   const full=androidMatrix('authenticated-full').include;
   for(const entry of rows)assert.equal(full.filter(row=>JSON.stringify(row)===JSON.stringify(entry)).length,1);
   const {parse}=await import('yaml');

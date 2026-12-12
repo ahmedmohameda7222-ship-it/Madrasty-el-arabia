@@ -89,6 +89,7 @@ export function androidMatrix(kind){
   const advancedPaymentRetry=advancedPayment.map(row=>({...row,variant:'advanced-payment-retry'}));
   if(kind==='advanced-payment-retry-both')return {include:advancedPaymentRetry};
   const inboxRootReselect=[320,390].map(width=>({width,journey:optionalNativeJourneys.inboxRootReselect}));
+  if(kind==='partial-auth-inbox-both')return {include:inboxRootReselect};
   const partialAuth=Object.freeze({
     'partial-auth-payment-320':paymentRetry[0], 'partial-auth-payment-390':paymentRetry[1],
     'partial-auth-inbox-320':inboxRootReselect[0], 'partial-auth-inbox-390':inboxRootReselect[1],
