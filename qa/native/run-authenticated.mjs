@@ -56,7 +56,7 @@ if(nativeG5){
   if(event==="push"){
     const input=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,"utf8"));
     assert.equal(input.after,process.env.GITHUB_SHA);
-    assert.ok(["V3_ANDROID_G5_NUMERIC_AND_NEWS","V3_ANDROID_G5_COLD_GRADE_IME_AND_KNOWN_VOICE","V3_WEB_PROFILE_HOMEWORK_AND_G5_COLD_390","V3_WEB_VOICE_PHASE_IMPORT_AND_G5_LABEL_320"].includes(input.head_commit?.message));
+    assert.ok(["V3_ANDROID_G5_NUMERIC_AND_NEWS","V3_ANDROID_G5_COLD_GRADE_IME_AND_KNOWN_VOICE","V3_WEB_PROFILE_HOMEWORK_AND_G5_COLD_390","V3_WEB_VOICE_PHASE_IMPORT_AND_G5_LABEL_320","V3_WEB_GRADEBOOK_NUMERIC_PROFILES_AND_NATIVE_G5_RECOVERY"].includes(input.head_commit?.message));
   }
 }
 const g5Guard=nativeG5?createG5PreflightGuard():undefined;

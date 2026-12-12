@@ -1,4 +1,13 @@
 {
+  "gradebook-numeric-ios": [
+    "289d29722fb5b38b1c61db0669b9547976d74f2bf1639b71d0b13c6d7f94ba52"
+  ],
+  "gradebook-numeric-android": [
+    "fa4e651357e070a7f9c9602f9e97413480a3ee2aa2706572d66fbce5aa83aa5a"
+  ],
+  "gradebook-numeric-web": [
+    "fa4e651357e070a7f9c9602f9e97413480a3ee2aa2706572d66fbce5aa83aa5a"
+  ],
   "conversation-menu-edge-ios": [
     "3fa03fbccf25cc015de880b6f0bab4ed28320292f25b2da653d27397a2a1e022"
   ],
