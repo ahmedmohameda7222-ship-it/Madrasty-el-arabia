@@ -171,14 +171,17 @@ for(const allDevices of [false,true]){
       await expect(page.getByRole("button",{name:"Profil",exact:true})).toBeEnabled();
       const token=(await context.cookies(localOrigin)).find(cookie=>cookie.name===(performanceProduction?"__Host-madrasty-session":"madrasty-session"))?.value;
       expect(token).toBeTruthy();
-      await page.goto("/de/account/preferences");
+      // Use the exact same authenticated cookie, but not the tab that is
+      // finishing the sign-in page's own post-auth navigation.
+      const sessionPage=await context.newPage();
+      await sessionPage.goto("/de/account/preferences");
       const label=allDevices?"Von allen Geräten abmelden":"Abmelden";
-      const signOut=page.locator(".session-controls > .header-actions").getByRole("button",{name:label,exact:true});
-      const confirmation=page.getByRole("dialog",{name:/^Beim Abmelden/});
-      const sheet=page.locator('dialog.native-overlay[aria-label^="Beim Abmelden"]');
+      const signOut=sessionPage.locator(".session-controls > .header-actions").getByRole("button",{name:label,exact:true});
+      const confirmation=sessionPage.getByRole("dialog",{name:/^Beim Abmelden/});
+      const sheet=sessionPage.locator('dialog.native-overlay[aria-label^="Beim Abmelden"]');
       const isSignOut=(request:{url():string;method():string})=>new URL(request.url()).pathname==="/api/v1/auth/sign-out"&&request.method()==="POST";
       let attempts=0;
-      page.on("request",request=>{if(isSignOut(request))attempts++;});
+      sessionPage.on("request",request=>{if(isSignOut(request))attempts++;});
       await expect(signOut).toBeEnabled();
       await expect(sheet).toHaveCount(1);
       await expect(sheet).toHaveJSProperty("open",false);
@@ -196,13 +199,13 @@ for(const allDevices of [false,true]){
       expect(attempts).toBe(0);
       await signOut.click();
       await expect(confirmation).toBeVisible();
-      const response=page.waitForResponse(r=>isSignOut(r.request()),{timeout:15_000});
+      const response=sessionPage.waitForResponse(r=>isSignOut(r.request()),{timeout:15_000});
       await confirmation.getByRole("button",{name:label,exact:true}).click();
       const revoked=await response;
       expect(attempts).toBe(1);
       expect(revoked.status()).toBe(204);
       expect(revoked.request().postDataJSON()).toEqual({allDevices});
-      await expect(page).toHaveURL(/\/de\/account\/sign-in/,{timeout:15000});
+      await expect(sessionPage).toHaveURL(/\/de\/account\/sign-in/,{timeout:15000});
       const status=async(bearer:string)=> (await requestSchoolSession(bearer)).status();
       expect(await status(token!)).toBe(401);
       expect(await status(second)).toBe(allDevices?401:200);
