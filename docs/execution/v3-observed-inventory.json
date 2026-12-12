@@ -223,7 +223,7 @@
     {
       "status": "known-missing-verification",
       "id": "UI-T08-10",
-      "detail": "R186 authentic compact Web two engines pass cap, retreat, focused, and held dedupe; R189/R192 Native actual populated Inbox pause/cancel and one valid request at 320/390; R201 Home ordinary callback cancellation/commit passed. Native actual keyboard refresh regression was fixed and verified at both 320/390 (R209/R205); actual authenticated Home 390 scope passed below/cancel, one summary GET and held overlap (R218). Its compact 320 counterpart and other applicable exclusions remain."
+      "detail": "R186 authentic compact Web two engines pass cap, retreat, focused, and held dedupe; R189/R192 Native actual populated Inbox pause/cancel and one valid request at 320/390; R201 Home ordinary callback cancellation/commit passed. Native actual keyboard refresh regression was fixed and verified at both 320/390 (R209/R205); actual authenticated Home at 320/390 passed below/cancel, one summary GET and held overlap (R223/R218). Other exact eligible/excluded Web states and gate-wide compatibility remain separate."
     },
     {
       "status": "existing-pass-awaiting-mapping",

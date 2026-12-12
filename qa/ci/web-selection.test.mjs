@@ -582,6 +582,7 @@ test('Guardian excuse retains its own existing device-draft contract and narrow 
   const jobs=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs;
   const selection=jobs.matrix.steps.find(step=>step.id==='select').run;
   assert.match(selection,/excuse-dirty-return\).*excuse-dirty-return-web.*length==1/);
+  assert.match(selection,/excuse-dirty-return-compact\).*excuse-dirty-return-ios.*excuse-dirty-return-android.*length==2/);
   for(const [adapter,engine] of [['ios','webkit'],['android','chromium'],['web','chromium']]){
     const target=getWebLane('excuse-dirty-return-'+adapter);
     assert.equal(target.engine,engine);
