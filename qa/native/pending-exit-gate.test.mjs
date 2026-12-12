@@ -95,3 +95,19 @@ test('calendar hold gates only real isolated event draft creation, never a read,
   gate.verifyCompleted();
   assert.equal(attempts,1);
 });
+
+test('browser finish waits for actual private release acknowledgement without accepting a missing request',async()=>{
+  let release;
+  const gate=createPendingExitGate('voice',()=>new Promise(resolve=>{release=resolve;}),{discard:true});
+  await assert.rejects(gate.waitForPrivateAcknowledgement(5),/did not acknowledge/);
+  const processing=gate.beforeForward({
+    method:'PUT',url:'/storage/v1/object/upload/sign/madrasty-chat-voice-staging/00000000-0000-4000-8000-000000000001.wav?token=synthetic',
+  });
+  const intentional=assert.rejects(processing,/intentionally withheld/);
+  assert.throws(()=>gate.verifyCompleted(),/exactly one/);
+  const awaited=gate.waitForPrivateAcknowledgement(500);
+  release();
+  await awaited;
+  gate.verifyCompleted();
+  await intentional;
+});

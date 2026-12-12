@@ -319,7 +319,12 @@ try{
         const identity=JSON.parse(readFileSync(new URL(voiceLock,import.meta.url),"utf8"))[browser];
         assert.match(identity,/^[a-f0-9]{64}$/);
         checkWebResult(voice,1,identity);
-        if(discard||expiry)browserVoiceGate.verifyCompleted();
+        if(discard||expiry){
+          // The previous test process writes the private release marker
+          // before exit; the real proxy acknowledges it asynchronously.
+          await browserVoiceGate.waitForPrivateAcknowledgement();
+          browserVoiceGate.verifyCompleted();
+        }
         const heldExit=process.env.QA_NATIVE_V3_UPLOAD_BACK==="1";
         const optionCapture=!heldExit?null:profile==="desktop-web"?"desktop":profile==="android-web"?"android":browser==="webkit"?"ios":null;
         const required=expiry?["expired-voice-sign-in.png"]:discard
