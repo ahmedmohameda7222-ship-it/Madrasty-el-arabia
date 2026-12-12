@@ -111,3 +111,9 @@ test('the branch scope pilot runs both provider-backed scope methods at both req
   assert.match(step.run,/full\).*matrix ordinary-full.*matrix authenticated/);
   assert.match(step.run,/scope\).*guardianChildMenuShowsOnlySelectedChildAndChangesContext.*length==1.*encryptedRestoreAndConcealedChildScope.*teacherAndDualPersonaUseActualScopedSessions.*length==4/);
 });
+
+test('native scope geometry uses imported Compose dp units in the actual Android-test source set',()=>{
+  const journey=readFileSync('apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/AuthenticatedJourneyTest.kt','utf8');
+  assert.match(journey,/^import androidx\.compose\.ui\.unit\.dp$/m);
+  assert.match(journey,/assertHeightIsAtLeast\(56\.dp\)/);
+});
