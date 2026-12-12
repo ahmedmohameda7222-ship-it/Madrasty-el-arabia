@@ -8,7 +8,8 @@
     "native-dirty": "docs/execution/v3-vertical-closure.md#next-observed-subgroup-to-reconcile-dirty-editor-t04-04",
     "dense-g5": "docs/execution/v3-vertical-closure.md#verified-held-revocation-and-first-dense-roster-diagnostic",
     "held-revoke": "docs/execution/v3-vertical-closure.md#verified-held-revocation-and-first-dense-roster-diagnostic",
-    "verified-recent-guards": "docs/execution/v3-vertical-closure.md#verified-recent-guard-and-refresh-instances"
+    "verified-recent-guards": "docs/execution/v3-vertical-closure.md#verified-recent-guard-and-refresh-instances",
+    "verified-settings-and-admissions": "docs/execution/v3-vertical-closure.md#mapped-settings-and-admissions-instances"
   },
   "groups": {
     "bindings": {
@@ -76,6 +77,25 @@
         "WF-023",
         "WU-009",
         "AK-077"
+      ],
+      "verified-settings-and-admissions": [
+        "WR-001",
+        "WR-024",
+        "WR-027",
+        "WR-033",
+        "WR-049",
+        "WF-029",
+        "WF-032",
+        "WF-050",
+        "WF-064",
+        "WF-068",
+        "WF-072",
+        "WU-008",
+        "WU-013",
+        "AK-054",
+        "AK-064",
+        "AK-083",
+        "AK-088"
       ]
     },
     "scenes": {
@@ -129,6 +149,17 @@
         "W-040-news-editor",
         "W-ROOT-home",
         "A-ROOT-home"
+      ],
+      "verified-settings-and-admissions": [
+        "W-001-preferences",
+        "W-024-bank-settings",
+        "W-027-class-workspace",
+        "W-027-class-edit",
+        "W-033-fee-settings",
+        "W-033-tariff-payer-edit",
+        "W-049-family-import",
+        "A-002-account-preferences",
+        "W-NEST-new-family-wizard"
       ]
     },
     "regions": {
@@ -184,6 +215,20 @@
         "WF-023",
         "WU-009",
         "AK-077"
+      ],
+      "verified-settings-and-admissions": [
+        "WF-029",
+        "WF-032",
+        "WF-050",
+        "WF-064",
+        "WF-068",
+        "WF-072",
+        "WU-008",
+        "WU-013",
+        "AK-054",
+        "AK-064",
+        "AK-083",
+        "AK-088"
       ]
     },
     "visual": {

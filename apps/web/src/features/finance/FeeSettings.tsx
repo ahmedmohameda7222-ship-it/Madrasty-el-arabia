@@ -41,6 +41,15 @@ function SettingsForm({locale,options,student}:{locale:Locale;options:Billing;st
   const [tariffExit,setTariffExit]=useState<{href:string;replace:boolean}>();
   const [exitBusy,setExitBusy]=useState(false);
   const tariffExitOrigin=useRef<HTMLElement|null>(null);
+  const [payerDirty,setPayerDirty]=useState(false),[payerPending,setPayerPending]=useState(false);
+  const [payerExit,setPayerExit]=useState<{commit:()=>void}>();
+  const payerExitOrigin=useRef<HTMLElement|null>(null);
+  function leavePayer(commit:()=>void,origin:HTMLElement){
+    if(payerPending)return;
+    if(!payerDirty){commit();return;}
+    payerExitOrigin.current=origin;
+    setPayerExit({commit});
+  }
   const tariffDirty=tab==="tariffs"&&(amount!==confirmed.amount||month!==confirmed.month||day!==confirmed.day);
   useLayoutEffect(()=>{
     if(!tariffDirty&&!pending)return;
@@ -91,9 +100,24 @@ function SettingsForm({locale,options,student}:{locale:Locale;options:Billing;st
         }}>{locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton>
       </NativeActionGroup>
     </NativeOverlay>
+    <NativeOverlay open={!!payerExit} trigger={payerExitOrigin} onDismiss={()=>setPayerExit(undefined)}
+      className="scope-sheet auth-form" aria-label={locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?"}>
+      <p>{locale==="ar"?"لم يُحفَظ تعديل مسؤول السداد بعد.":"Die Änderung am Zahler wurde noch nicht gespeichert."}</p>
+      <NativeActionGroup>
+        <NativeButton onClick={()=>setPayerExit(undefined)}>{locale==="ar"?"إلغاء":"Abbrechen"}</NativeButton>
+        <NativeButton variant="destructive" onClick={()=>{
+          const exit=payerExit;
+          if(!exit||payerPending)return;
+          setPayerExit(undefined);
+          setPayerDirty(false);
+          exit.commit();
+        }}>{locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton>
+      </NativeActionGroup>
+    </NativeOverlay>
     {exitBusy&&<p role="status">{locale==="ar"?"انتظر انتهاء حفظ الاشتراك الشهري.":"Warte, bis der Monatsbeitrag gespeichert ist."}</p>}
     <div className={`${css.tabs} ${css.feeTabs}`}>
-      <button className="plain-button" type="button" aria-label={text.tariffs} aria-pressed={tab==="tariffs"} onClick={()=>setTab("tariffs")}>{locale==="ar"?"الرسوم":"Gebühren"}</button>
+      <button className="plain-button" type="button" aria-label={text.tariffs} aria-pressed={tab==="tariffs"} disabled={payerPending}
+        onClick={event=>leavePayer(()=>setTab("tariffs"),event.currentTarget)}>{locale==="ar"?"الرسوم":"Gebühren"}</button>
       <button className="plain-button" type="button" aria-label={text.payer} aria-pressed={tab==="payer"} onClick={()=>setTab("payer")}>{locale==="ar"?"مسؤول السداد":"Zahler"}</button>
     </div>
     {tab==="tariffs"?<>
@@ -117,9 +141,11 @@ function SettingsForm({locale,options,student}:{locale:Locale;options:Billing;st
         </details>
       </li>)}</ul>}</AcademicPageItems>
     </>:selected?<>
-      <button className="plain-button" type="button" onClick={()=>setSelected(undefined)}>{text.selectPupil}</button>
+      <button className="plain-button" type="button" disabled={payerPending}
+        onClick={event=>leavePayer(()=>setSelected(undefined),event.currentTarget)}>{text.selectPupil}</button>
       <TimetableRead locale={locale} result={profile}>{(value)=><PayerForm key={value.studentId+"/"+value.revision} locale={locale}
-        profile={value} month={options.schoolMonth} refresh={()=>setRevision((n)=>n+1)}/>}</TimetableRead>
+        profile={value} month={options.schoolMonth} refresh={()=>setRevision((n)=>n+1)}
+        onDraftChange={setPayerDirty} onPendingChange={setPayerPending}/>}</TimetableRead>
     </>:<>
       <form className="auth-form" onSubmit={(event)=>{event.preventDefault();setQuery(term.trim());}}>
         <label>{text.search}<input type="search" value={term} maxLength={100} onChange={(event)=>setTerm(event.target.value)}/></label>
@@ -131,12 +157,19 @@ function SettingsForm({locale,options,student}:{locale:Locale;options:Billing;st
     </>}
   </>;
 }
-function PayerForm({locale,profile,month,refresh}:{locale:Locale;profile:ReturnType<typeof payerProfile.parse>;month:string;refresh:()=>void}){
+function PayerForm({locale,profile,month,refresh,onDraftChange,onPendingChange}:{
+  locale:Locale;profile:ReturnType<typeof payerProfile.parse>;month:string;refresh:()=>void;
+  onDraftChange:(dirty:boolean)=>void;onPendingChange:(pending:boolean)=>void;
+}){
   const text=billingCopy[locale],{persona}=useAccountScope(),command=useSchoolCommand(persona);
   const current=[...profile.designations].filter(item=>item.effectiveFromMonth<=month).sort((a,b)=>b.effectiveFromMonth.localeCompare(a.effectiveFromMonth)||b.revision-a.revision)[0];
-  const [guardian,setGuardian]=useState(current&&profile.choices.some(item=>item.id===current.guardianId)?current.guardianId:""),[effective,setEffective]=useState(month);
+  const initialGuardian=current&&profile.choices.some(item=>item.id===current.guardianId)?current.guardianId:"";
+  const [guardian,setGuardian]=useState(initialGuardian),[effective,setEffective]=useState(month);
   const [pending,setPending]=useState(false),[error,setError]=useState("");
   const lock=useRef(false);
+  useLayoutEffect(()=>{onDraftChange(guardian!==initialGuardian||effective!==month);},[guardian,initialGuardian,effective,month,onDraftChange]);
+  useLayoutEffect(()=>{onPendingChange(pending);},[pending,onPendingChange]);
+  useLayoutEffect(()=>()=>{onDraftChange(false);onPendingChange(false);},[onDraftChange,onPendingChange]);
   const input=payerEdit.safeParse({guardianId:guardian,effectiveFromMonth:effective,revision:profile.revision});
   async function save(event:FormEvent){
     event.preventDefault();

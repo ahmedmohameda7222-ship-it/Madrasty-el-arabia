@@ -26,6 +26,10 @@
       "WR-040": {
         "component": "SchoolPublishing",
         "note": "R233 actual WD silent unsaved news loss; R236 actual WI/WA/WD passes real editor Back/Keep/explicit discard, protected draft retained with focus, no mutation and correct list. This scope is independent of signed publish/withdraw and pending server outcomes."
+      },
+      "WR-024": {
+        "component": "BankSettings",
+        "note": "Bank beneficiary pre-preview draft verified on real WA/WI/WD. Chromium uses same-document exact caller, WI ordinary existing More Back; Keep retains benign field, discard applies no write, preview credentials/step-up/pending confirmation remain separate."
       }
     },
     "read-only-in-scope": {
@@ -44,17 +48,13 @@
         "component": "StaffAssignments",
         "note": "Real wrapper can select StaffWorkspace, assignments, provision-only based on role. Map appropriate client editor, not every forbidden or read-only branch."
       },
-      "WR-024": {
-        "component": "BankSettings",
-        "note": "Wrapper uses ActiveTask/FinanceNavigation; map the actual pre-step-up edited fields and permitted return separately from pending bank-save or role checks."
-      },
       "WR-025": {
         "component": "BroadcastHub",
         "note": "Existing recipient/media compose can own draft; visible list and thread-only entry are not dirty-edit runtime equivalents."
       },
       "WR-027": {
         "component": "ClassWorkspace",
-        "note": "Map the selected class editor and caller. Authorized header/read-only dashboard evidence is not guard equivalence."
+        "note": "Selected class disclosure and class chooser guard mapped in R263 real WA/WI/WD. Class teacher assignment, roster transfer/withdrawal and rollover have distinct actual control owners and remain unmapped in this branch."
       },
       "WR-028": {
         "component": "Curriculum",
@@ -74,7 +74,7 @@
       },
       "WR-033": {
         "component": "FeeSettings",
-        "note": "Map real settings edit and role/return context independently of already verified RecordPayment."
+        "note": "R266 monthly tariff edit/Bank-link no-write guard mapped all three Web adapters; separate selected pupil payer effective month RED and exact fix retest, plus automatic schedule draft, remain separate."
       },
       "WR-036": {
         "component": "Homework",

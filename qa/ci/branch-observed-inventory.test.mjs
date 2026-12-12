@@ -10,9 +10,9 @@ test('branch inventory reconciles every frozen ID without promoting any subset o
   assert.equal(report.groups.cases.counts['branch-closed'],6);
   assert.equal(report.groups.cases.rows.find(row=>row.id==='UI-T03-09')?.status,'branch-closed');
   assert.equal(report.groups.cases.counts['owner-deferred'],2);
-  assert.equal(report.groups.bindings.counts.partial,53);
-  assert.equal(report.groups.scenes.counts.partial,39);
-  assert.equal(report.groups.regions.counts.partial,41);
+  assert.equal(report.groups.bindings.counts.partial,70);
+  assert.equal(report.groups.scenes.counts.partial,48);
+  assert.equal(report.groups.regions.counts.partial,53);
   for(const group of ['bindings','scenes','regions','visual','gates']){
     assert.equal(report.groups[group].counts['branch-closed'],0);
     assert.equal(report.groups[group].counts.unreconciled+report.groups[group].counts.partial,report.groups[group].total);
