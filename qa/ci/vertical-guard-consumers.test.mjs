@@ -86,3 +86,13 @@ test('all non-route inherited T04-04 associations map to distinct owners without
   assert.deepEqual(scope.groups['exact-existing-selected-slice'].ids,['AK-049','AK-062']);
   assert.ok(Object.values(scope.groups).every(group=>group.note.length>50));
 });
+
+test('the preserved native PublicationDraftExit trace is not a planned changed-consumer binding',()=>{
+  const plan=read('docs/superpowers/plans/native-ui-v3-task-registry.json');
+  const frozen=read('docs/design/native-ui-acceptance-registry-v3.json');
+  for(const id of ['UI-T04-04','UI-T04-05']){
+    const row=frozen.cases.find(item=>item.id===id);
+    assert.ok(row.trace_assertions.some(assertion=>assertion.file_ids.includes('AK-030')));
+    assert.ok(!plan.consumer_bindings.some(binding=>binding.file_id==='AK-030'&&binding.case_ids.includes(id)));
+  }
+});
