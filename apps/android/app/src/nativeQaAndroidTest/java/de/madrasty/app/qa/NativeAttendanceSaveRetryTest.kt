@@ -114,7 +114,10 @@ class NativeAttendanceSaveRetryTest {
             compose.waitUntil(45_000){!model.pending&&model.session!=null}
             val actor=requireNotNull(model.session).actor
             assertEquals(Persona.Teacher,actor.persona)
-            tap(named("Anwesenheit") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab))
+            // The compact attendance label is deliberately removed from the
+            // tab semantics; its full accessible name is the description.
+            tap(hasClickAction() and hasContentDescription("Anwesenheit",substring=false) and
+                SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab))
             compose.waitUntil(20_000){nav.tab==SchoolTab.Attendance&&nav.page==WorkspacePage.Tabs}
             val readyDay=data("/attendance/classes")
             assertEquals(day,readyDay.getString("date"))

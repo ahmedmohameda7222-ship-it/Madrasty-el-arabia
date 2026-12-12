@@ -480,6 +480,24 @@ try{
   const invoiceId=batch.issuedIds[0];
   const invoice=(await fixtureApi(school,"/finance/invoices/"+invoiceId,{token:admin,persona:"admin"})).payload.data;
   assert.equal(invoice.balanceMinor,4500);assert.equal(invoice.state,"unpaid");assert.equal(invoice.receiptIds.length,0);
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0610_nativeReceiptPartialRefundCancelThenConfirm"){
+    const receipt=await financeCommand("/finance/receipts","native-refund-synthetic-cash-settlement",{
+      externalReceiptRef:school.run+"-V3-NATIVE-REFUND-FIXTURE",method:"cash",receivedDate:schoolClock.day,currency:"EUR",
+      amountMinor:4500,verified:true,allocations:[{invoiceId,invoiceRevision:invoice.revision,amountMinor:4500}],
+    });
+    const signed=await fixtureApi(school,"/finance/receipts/"+receipt.id,{token:admin,persona:"admin"});
+    const stored=signed.payload.data;
+    assert.equal(stored.scope,"staff");assert.equal(stored.canPost,true);
+    assert.equal(stored.activeMinor,4500);assert.equal(stored.allocations.length,1);
+    assert.equal(stored.allocations[0].invoiceId,invoiceId);assert.equal(stored.refunds?.length??0,0);
+    const paid=(await fixtureApi(school,"/finance/invoices/"+invoiceId,{token:admin,persona:"admin"})).payload.data;
+    assert.equal(paid.balanceMinor,0);assert.equal(paid.allocatedMinor,4500);
+    await writeFile(output,JSON.stringify({emails,password:school.password,receiptPartialRefund:{
+      receiptId:receipt.id,invoiceId,allocationId:stored.allocations[0].id,date:schoolClock.day,
+    }}),{flag:"wx",mode:0o600});
+    console.log("Seeded one scoped synthetic cash receipt before Android instrumentation.");
+    return;
+  }
   if(process.env.QA_NATIVE_JOURNEY==="uiT1213NativeSettledSummaryAndSignedCashbook"){
     // Scope the actual ReportTotals to this one settled current-month
     // invoice. A bank receipt settles it without increasing actual cash.
