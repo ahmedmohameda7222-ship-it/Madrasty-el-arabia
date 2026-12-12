@@ -147,6 +147,7 @@ internal fun AttendanceHistoryScreen(
     openExcuse:(String,String)->Unit,openThread:(String)->Unit,close:()->Unit,
     initialDate:String?=null,classTitle:String?=null,
     retainedHistory: CommittedAttendanceHistory? = null, retainHistory: ((CommittedAttendanceHistory) -> Unit)? = null,
+    onMissingInitialChild: (() -> Unit)? = null,
 ) {
     val persona=model.session?.actor?.persona
     val canReadPrivateHistory=persona==Persona.Teacher
@@ -163,7 +164,9 @@ internal fun AttendanceHistoryScreen(
         val entry=row
         when {
             entry!=null -> key(entry){AttendanceRecordHistory(model,entry)}
-            initialChild!=null -> HistoryChildren(model,child,{child=it}){linked->
+            initialChild!=null -> HistoryChildren(model,child,{child=it},onAllowed={ choices ->
+                if (choices.none { it.id == initialChild }) onMissingInitialChild?.invoke()
+            }){linked->
                 key(linked){AttendanceHistoryList(model,linked,null,null,{date->openExcuse(linked,date)},openThread,
                     retainedHistory=retainedHistory?.takeIf{it.child==linked}, retainHistory=retainHistory)}
             }
@@ -173,7 +176,9 @@ internal fun AttendanceHistoryScreen(
 }
 
 @Composable
-private fun HistoryChildren(model:IdentityViewModel,child:String?,pick:(String)->Unit,content:@Composable (String)->Unit){
+private fun HistoryChildren(model:IdentityViewModel,child:String?,pick:(String)->Unit,
+    onAllowed:(List<ScopeOption>)->Unit,content:@Composable (String)->Unit){
+    val reportAllowed by androidx.compose.runtime.rememberUpdatedState(onAllowed)
     var retry by remember{mutableStateOf(0)}
     var values by remember(model.attendanceNetworkRevision){mutableStateOf<AsyncState<List<JSONObject>>>(AsyncState.InitialLoading())}
     LaunchedEffect(retry,model.attendanceNetworkRevision){
@@ -181,6 +186,7 @@ private fun HistoryChildren(model:IdentityViewModel,child:String?,pick:(String)-
     }
     AsyncSurface(values){children->
         val choices=children.map{ScopeOption(it.getString("id"),it.getString("displayName"))}
+        LaunchedEffect(choices){reportAllowed(choices)}
         val selection=rememberAuthorizedGuardianChild(choices,child)
         val active=selection.id
         if(active!=null){

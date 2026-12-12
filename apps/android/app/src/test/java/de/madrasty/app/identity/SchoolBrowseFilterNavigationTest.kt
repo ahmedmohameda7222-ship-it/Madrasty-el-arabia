@@ -38,6 +38,31 @@ class SchoolBrowseFilterNavigationTest {
             {assertEquals(week,navigation.timetableWeek(timetable))},{assertNull(navigation.timetableWeek(timetable))})
     }
 
+    @Test fun onlyARevokedRestoredGuardianAttendanceRouteIsDiscarded() {
+        val navigation=SchoolNavigation().apply{choose(SchoolTab.Children);child="old"}
+        val old=WorkspacePage.AttendanceHistory(child="old")
+        val sibling=WorkspacePage.AttendanceHistory(child="allowed")
+        navigation.open(old)
+        navigation.discardDeniedAttendanceResume(old) // An explicit detail is not a restored tab.
+        assertEquals(old,navigation.page)
+        navigation.storeAttendanceFilter(old,CommittedAttendanceHistory("old","all",HistoryFilters()))
+        navigation.selectBrowseTab(SchoolTab.Messages,Persona.Guardian){true}
+        navigation.selectBrowseTab(SchoolTab.Children,Persona.Guardian){true}
+        assertEquals(old,navigation.page)
+        navigation.discardDeniedAttendanceResume(sibling)
+        assertEquals(old,navigation.page)
+        navigation.discardDeniedAttendanceResume(old)
+        assertEquals(WorkspacePage.Tabs,navigation.page)
+        assertNull(navigation.child)
+        assertNull(navigation.attendanceFilter(old))
+        navigation.child="allowed"
+        navigation.open(sibling)
+        navigation.selectBrowseTab(SchoolTab.Messages,Persona.Guardian){true}
+        navigation.selectBrowseTab(SchoolTab.Children,Persona.Guardian){true}
+        assertEquals(sibling,navigation.page)
+        assertEquals("allowed",navigation.child)
+    }
+
     @Test fun reselectionDeniedRestoreAndNewNavigationCannotRecoverOldCommittedState() {
         val navigation=SchoolNavigation().apply{choose(SchoolTab.Children)}
         val route=WorkspacePage.FinanceReport()

@@ -219,6 +219,19 @@ internal class SchoolNavigation {
         private set
     private val previous = mutableListOf<WorkspacePage>()
     private val tabBrowse = mutableMapOf<SchoolTab,WorkspacePage>()
+    private var restoredGuardianAttendance: WorkspacePage.AttendanceHistory? = null
+
+    /** Called only after a successful authoritative list excludes the resumed child. */
+    fun discardDeniedAttendanceResume(route: WorkspacePage.AttendanceHistory) {
+        if (route.child == null || page != route || restoredGuardianAttendance != route) return
+        restoredGuardianAttendance = null
+        discardTabBrowse(tab)
+        discardBrowseFilters(route)
+        clearKinderBrowse()
+        if (child == route.child) child = null
+        previous.clear()
+        page = WorkspacePage.Tabs
+    }
     // SchoolNavigation is replaced at the actor/session boundary.
     private var kinderBrowsePosition:KinderBrowsePosition?=null
     fun parkKinderBrowse(position:KinderBrowsePosition){kinderBrowsePosition=position}
@@ -257,13 +270,15 @@ internal class SchoolNavigation {
 
     fun open(next: WorkspacePage) {
         if(page==next)return
+        restoredGuardianAttendance = null
         if(tab==SchoolTab.Children)clearKinderBrowse()
         discardBrowseFilters(next)
         previous.add(page)
         page = next
     }
-    fun replace(next:WorkspacePage){if(page!=next){discardBrowseFilters(page);discardBrowseFilters(next);page=next}}
+    fun replace(next:WorkspacePage){if(page!=next){restoredGuardianAttendance=null;discardBrowseFilters(page);discardBrowseFilters(next);page=next}}
     fun back() {
+        restoredGuardianAttendance = null
         discardBrowseFilters(page)
         page = previous.removeLastOrNull() ?: WorkspacePage.Tabs
     }
@@ -278,6 +293,7 @@ internal class SchoolNavigation {
     } == true
     fun activeTab(persona: Persona): SchoolTab = (previous + page).fold(tab) { caller, next -> workspaceTabOwner(next, persona, caller) }
     fun switchRoot(next: SchoolTab) {
+        restoredGuardianAttendance = null
         // A deliberate Children root jump never resumes a parked viewport.
         if (next == SchoolTab.Children) clearKinderBrowse()
         // Keep the existing behavior for other suspended tab families.
@@ -292,6 +308,7 @@ internal class SchoolNavigation {
         val currentTab = activeTab(persona)
         if (next == currentTab) {
             if (page != WorkspacePage.Tabs) {
+                restoredGuardianAttendance = null
                 discardTabBrowse(next)
                 (previous+page).forEach(::discardBrowseFilters)
                 previous.clear()
@@ -316,6 +333,7 @@ internal class SchoolNavigation {
         previous.clear()
         tab = next
         if (remembered != null) previous.add(WorkspacePage.Tabs)
+        restoredGuardianAttendance = if (persona == Persona.Guardian) remembered as? WorkspacePage.AttendanceHistory else null
         page = remembered ?: WorkspacePage.Tabs
     }
     fun openWork(target: SchoolWorkTarget) {
@@ -665,7 +683,10 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         is WorkspacePage.AttendanceHistory -> AttendanceHistoryScreen(model,page.child,page.classId,page.rowId,
             {child,date->state.open(WorkspacePage.Excuse(child,date))},state::openThread,state::back,
             retainedHistory=state.attendanceFilter(page),
-            retainHistory=if(rights.persona==Persona.Guardian)({value->state.storeAttendanceFilter(page,value)})else null)
+            retainHistory=if(rights.persona==Persona.Guardian)({value ->
+                if (value.child == page.child) state.storeAttendanceFilter(page,value)
+            })else null,
+            onMissingInitialChild=if(rights.persona==Persona.Guardian)({state.discardDeniedAttendanceResume(page)})else null)
         WorkspacePage.OfflineAttendance -> OfflineAttendanceScreen(model,session,state::back)
         is WorkspacePage.Excuse -> FamilyExcuseScreen(model,page.child,page.date,state::back)
         WorkspacePage.AcademicMonitor -> key(requestedPage){
