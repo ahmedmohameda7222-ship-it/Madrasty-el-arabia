@@ -27,6 +27,7 @@ test(heldUploadExpiry?"expired session hides active voice upload before release"
   if(interruptedUpload)expect(httpsDelivery).toBe(true);
   const profile=process.env.QA_NATIVE_VOICE_PROFILE||"";
   expect(["","android-web","desktop-web"]).toContain(profile);
+  const guardThreadOptions=heldUploadGuard&&profile==="desktop-web";
   const platform=profile==="android-web"?"android":profile==="desktop-web"?"web":"ios";
   const browserProfile=profile==="android-web"
     ?{viewport:{width:390,height:844},hasTouch:true,isMobile:true,userAgent:"Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36"}
@@ -244,6 +245,16 @@ test(heldUploadExpiry?"expired session hides active voice upload before release"
         }
         return;
       }
+      async function guardInternalProfile(){
+        const current=page.url();
+        await page.getByRole("button",{name:"Chat-Optionen",exact:true}).click();
+        const options=page.getByRole("dialog",{name:"Chat-Optionen",exact:true});
+        await expect(options).toBeVisible();
+        await options.getByRole("link",{name:"Profil",exact:true}).click();
+        await expect(page).toHaveURL(current);
+        await expect(composer.getByText("Schließe den Versand ab oder entferne den Anhang, bevor du den Chat verlässt.",{exact:true})).toBeVisible();
+        return options;
+      }
       if(historyGuard){
         const opened=page.url();
         // A canceled history traversal does not produce a document load.
@@ -266,6 +277,12 @@ test(heldUploadExpiry?"expired session hides active voice upload before release"
         await expect(page.getByText("Schließe den Versand ab oder entferne den Anhang, bevor du den Chat verlässt.",{exact:true})).toBeVisible();
         await expect(recorder).toHaveAttribute("data-recording-state","recording");
         expect(await page.evaluate(()=>Reflect.get(window,"__qaControlledMic").stopped)).toBe(0);
+        if(guardThreadOptions){
+          const options=await guardInternalProfile();
+          if(await options.isVisible())await options.getByRole("button",{name:"Schließen",exact:true}).click();
+          await expect(recorder).toHaveAttribute("data-recording-state","recording");
+          expect(await page.evaluate(()=>Reflect.get(window,"__qaControlledMic").stopped)).toBe(0);
+        }
       }
       await page.waitForTimeout(1200); // capture a nonzero duration, not a UI synchronization sleep
       await page.screenshot({path:info.outputPath("recording.png")});
@@ -339,6 +356,18 @@ test(heldUploadExpiry?"expired session hides active voice upload before release"
           await recorder.getByRole("button",{name:"Aufnahme senden",exact:true}).click();
           if(uploadStarted){
             await uploadStarted;
+            if(guardThreadOptions){
+              const options=await guardInternalProfile();
+              if(!await options.isVisible())await page.getByRole("button",{name:"Chat-Optionen",exact:true}).click();
+              await options.getByRole("button",{name:"Geteilte Medien",exact:true}).click();
+              const gallery=page.getByRole("dialog",{name:"Geteilte Medien",exact:true});
+              await expect(gallery).toBeVisible();
+              await expect(page).toHaveURL(url=>url.searchParams.get("thread")===id);
+              await page.screenshot({path:info.outputPath("desktop-media-overlay-upload-held.png")});
+              await gallery.getByRole("button",{name:"Schließen",exact:true}).click();
+              if(await options.isVisible())await options.getByRole("button",{name:"Schließen",exact:true}).click();
+              await expect(composer).toBeVisible();
+            }
             await protectedExit.click();
             await expect(page).toHaveURL(url=>url.searchParams.get("thread")===id);
             if(siblingId){

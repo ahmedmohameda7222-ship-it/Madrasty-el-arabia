@@ -23,3 +23,17 @@ test('guard work accounts for all exact direct consumers without treating inheri
     }
   }
 });
+
+test('the 12 pending-case inherited associations are mapped separately from direct evidence and completion',()=>{
+  const plan=read('docs/superpowers/plans/native-ui-v3-task-registry.json');
+  const scope=read('docs/execution/v3-vertical-pending-inherited.json');
+  assert.equal(scope.case,'UI-T04-05');
+  assert.equal(scope.mode,'inherited-associations-only');
+  assert.deepEqual(Object.keys(scope.groups),['mapped-caller','equivalent-guard-owner','only-if-condition-applies','additional-runtime-needed']);
+  const expected=plan.consumer_bindings
+    .filter(x=>x.case_ids.includes(scope.case)&&!x.direct_case_ids.includes(scope.case)).map(x=>x.file_id).sort();
+  const actual=Object.values(scope.groups).flatMap(Object.entries);
+  assert.equal(actual.length,12);
+  assert.deepEqual(actual.map(([id])=>id).sort(),expected);
+  assert.ok(actual.every(([,note])=>typeof note==='string'&&note.length>30));
+});
