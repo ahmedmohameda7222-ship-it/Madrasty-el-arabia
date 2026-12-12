@@ -1,5 +1,9 @@
 package de.madrasty.app.school
 
+import de.madrasty.app.ui.SchoolStepCaption
+import de.madrasty.app.ui.SchoolButton
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -124,7 +128,12 @@ fun ImportScreen(model: IdentityViewModel, invitations: (String) -> Unit, initia
         TextButton(onClick = close) { Text(stringResource(R.string.back)) }
         Text(stringResource(R.string.import_families), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
         if (initialJob != null) AsyncSurface(restored) {}
-        Text(fm("Schritt ","الخطوة ")+stage+"/4",style=MaterialTheme.typography.labelLarge)
+        SchoolStepCaption(when(stage){
+            1->stringResource(R.string.import_select)
+            2->stringResource(R.string.import_columns)
+            3->stringResource(R.string.import_review)
+            else->stringResource(R.string.import_receipt)
+        },stage,4)
         if(stage==1){
         if(history.isNotEmpty())Text(fm("Frühere Importe","الاستيرادات السابقة"),style=MaterialTheme.typography.titleMedium)
         history.forEach{job->Text(isolate(job.getString("fileName")));Submit(true,if(job.getString("state")=="committed")R.string.import_receipt else R.string.import_preview,success=null){resume(job.getString("id"))}}
@@ -135,9 +144,8 @@ fun ImportScreen(model: IdentityViewModel, invitations: (String) -> Unit, initia
                     Uri.parse("${BuildConfig.API_ORIGIN}/templates/${if(extension=="csv")"family-import-groups.csv" else "family-import.xlsx"}")))
             }) { Text(stringResource(label)) }
         }
-        TextButton(onClick = { picker.launch(arrayOf("text/csv", "text/plain", xlsx)) }) {
-            Text(stringResource(R.string.import_select))
-        }
+        SchoolButton(stringResource(R.string.import_select),
+            onClick={picker.launch(arrayOf("text/csv", "text/plain", xlsx))})
         if (name.isNotEmpty()) Text(isolate(name))
         val uri = file
         if (uri != null) Submit(name.endsWith(".csv", true) || name.endsWith(".xlsx", true), R.string.import_upload) {
@@ -222,9 +230,11 @@ fun ImportScreen(model: IdentityViewModel, invitations: (String) -> Unit, initia
             }
             if (records.size > maxRows) TextButton(onClick = { maxRows += 30 }) { Text(stringResource(R.string.import_more)) }
             SchoolToggleRow(fm("Ich habe die Verknüpfungen geprüft.","راجعت الروابط والصلاحيات."),confirmed){confirmed=it}
-            TextButton(onClick={stage=2;confirmed=false}){Text(stringResource(R.string.import_columns))}
+            SchoolButton(stringResource(R.string.import_columns),onClick={stage=2;confirmed=false},
+                modifier=Modifier.fillMaxWidth())
             Submit(confirmed && counts.getInt("conflict") + counts.getInt("revoked") == 0 &&
-                counts.getInt("new") + counts.getInt("existing") > 0, R.string.import_commit) {
+                counts.getInt("new") + counts.getInt("existing") > 0, R.string.import_commit,
+                modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {
                 receipt = model.schoolCommand(requests, "$base/$id/commit", "POST",
                     JSONObject().put("reviewedRevision", review.getInt("revision")));stage=4
             }

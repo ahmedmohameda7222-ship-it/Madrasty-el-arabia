@@ -1,6 +1,6 @@
 "use client";
 
-import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, DialogHTMLAttributes, Ref, TextareaHTMLAttributes } from "react";
 import { AccountIcon } from "./AccountIcon";
 import { Icon } from "./Icon";
 
@@ -74,4 +74,21 @@ export function NativeChoiceRow({ children, className, kind = "checkbox", ...pro
 
 export function NativeScopeSelect({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
   return <select {...props} className={`native-scope-select${className ? " " + className : ""}`}/>;
+}
+
+export function NativeStepCaption({ label, current, total, title }: {
+  label: string; current: number; total: number; title: string;
+}) {
+  return <p className="family-step-caption" role="status">{label} {current} / {total} · {title}</p>;
+}
+
+export function NativeMultiline({ className, rows = 3, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea {...props} className={`native-multiline${className ? " " + className : ""}`} rows={rows}/>;
+}
+
+/** The owner still controls showModal, dismissal, and side effects such as opening a file picker. */
+export function NativeActionSheet({ dialogRef, className, ...props }: DialogHTMLAttributes<HTMLDialogElement> & {
+  dialogRef: Ref<HTMLDialogElement>;
+}) {
+  return <dialog {...props} ref={dialogRef} className={`scope-sheet${className ? " " + className : ""}`}/>;
 }

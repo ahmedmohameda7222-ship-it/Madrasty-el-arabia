@@ -1,5 +1,8 @@
 package de.madrasty.app.comms
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -219,13 +222,15 @@ internal fun MediaComposer(
             IconButton(enabled=!locked&&!capturing,onClick={menuOpen=true},modifier=Modifier.size(48.dp)){
                 Icon(painterResource(R.drawable.ic_comms_add),contentDescription=stringResource(R.string.comms_first_media))
             }
-            if(menuOpen)ModalBottomSheet(onDismissRequest={menuOpen=false}){Column(Modifier.fillMaxWidth()){
-                DropdownMenuItem(text={Text(stringResource(R.string.chat_media_gallery))},enabled=!locked&&!capturing,onClick={
+            if(menuOpen)ModalBottomSheet(onDismissRequest={menuOpen=false}){Column(Modifier.fillMaxWidth().padding(bottom=16.dp)){
+                Text(stringResource(R.string.comms_first_media), Modifier.padding(horizontal=16.dp,vertical=8.dp).semantics{heading()},
+                    style=MaterialTheme.typography.titleLarge)
+                DropdownMenuItem(modifier=Modifier.heightIn(min=56.dp),text={Text(stringResource(R.string.chat_media_gallery))},enabled=!locked&&!capturing,onClick={
                     menuOpen=false
                     try{gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))}
                     catch(_:Exception){error=R.string.chat_media_unsupported}
                 })
-                DropdownMenuItem(text={Text(stringResource(R.string.chat_media_camera))},enabled=!locked&&!capturing,onClick={
+                DropdownMenuItem(modifier=Modifier.heightIn(min=56.dp),text={Text(stringResource(R.string.chat_media_camera))},enabled=!locked&&!capturing,onClick={
                     menuOpen=false
                     openCamera()
                 })

@@ -1,5 +1,5 @@
 "use client";
-import { NativeChoiceRow, NativeScopeSelect } from "../../ui/NativeControls";
+import { NativeActionGroup, NativeButton, NativeChoiceRow, NativeScopeSelect, NativeStepCaption } from "../../ui/NativeControls";
 import { useEffect, useState, type FormEvent } from "react";
 import { z } from "zod";
 import {
@@ -123,7 +123,7 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false}:{locale:L
  };
  return <section className="family-wizard auth-card" aria-labelledby="family-wizard-title">
   <h1 id="family-wizard-title">{t.newFamily}</h1>
-  <p className="family-step-caption">{w.count} {step+1} / 5 · {w.steps[step]}</p>
+  <NativeStepCaption label={w.count} current={step+1} total={w.steps.length} title={w.steps[step]??""}/>
   <ol className="family-step-track" aria-label={w.count}>{w.steps.map((label,i)=><li key={i} data-current={i===step} data-done={i<step} aria-current={i===step?"step":undefined}><span>{i+1}</span><small>{label}</small></li>)}</ol>
   <form className="auth-form" onSubmit={submit} aria-busy={busy}>
   {step===0&&<>
@@ -182,8 +182,8 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false}:{locale:L
     <p className="family-hint">{w.noInvite}</p><NativeChoiceRow checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}>{w.confirm}</NativeChoiceRow>
   </>}
   {school.problem&&step===2&&<p role="alert">{school.problem}</p>}{error&&<p role="alert">{error}</p>}
-  <div className="family-wizard-actions"><button className="plain-button" type="button" disabled={busy} onClick={()=>{setPicker(undefined);setError("");if(step===0)cancel();else setStep(s=>s-1);}}>{step===0?t.cancel:w.back}</button>
-  <button className="primary-button" disabled={busy||(step===4&&!confirmed)}>{step===4?t.save:w.next}</button></div>
+  <NativeActionGroup className="family-wizard-actions"><button className="plain-button" type="button" disabled={busy} onClick={()=>{setPicker(undefined);setError("");if(step===0)cancel();else setStep(s=>s-1);}}>{step===0?t.cancel:w.back}</button>
+  <NativeButton type="submit" variant="primary" busy={busy} busyLabel={dictionary(locale).pending} disabled={step===4&&!confirmed}>{step===4?t.save:w.next}</NativeButton></NativeActionGroup>
   </form>
  </section>;
 }

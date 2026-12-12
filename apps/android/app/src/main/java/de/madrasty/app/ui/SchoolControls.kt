@@ -1,5 +1,8 @@
 package de.madrasty.app.ui
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Checkbox
@@ -155,4 +158,19 @@ internal fun SchoolToggleRow(
             else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f))
         if (asSwitch) Switch(checked, onCheckedChange = null, enabled = enabled)
     }
+}
+
+@Composable
+internal fun SchoolStepCaption(label: String, current: Int, total: Int) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("$label · $current / $total", Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleMedium)
+        LinearProgressIndicator(progress = { current.toFloat() / total }, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+internal fun SchoolMultiline(label: String, value: String, onValueChange: (String) -> Unit) {
+    OutlinedTextField(value, onValueChange, Modifier.fillMaxWidth(), label = { Text(label) },
+        minLines = 3, maxLines = 5)
 }

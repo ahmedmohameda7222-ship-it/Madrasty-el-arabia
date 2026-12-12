@@ -1,6 +1,6 @@
 "use client";
 
-import { NativeChoiceRow } from "../../ui/NativeControls";
+import { NativeActionGroup, NativeChoiceRow, NativeStepCaption } from "../../ui/NativeControls";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
@@ -198,7 +198,8 @@ export function FamilyImport({ locale, job }: { locale: Locale; job?:string }) {
   return <div className="family-workspace family-import">
     <Link className="plain-button family-back" href={`/${locale}/school/students`}>{tr("Zurück","عودة")}</Link>
     <h1>{text.title}</h1>
-    <p role="status">{tr("Schritt","الخطوة")} {stage}/4 · {[tr("Datei auswählen","اختيار الملف"),text.mapping,text.review,text.receipt][stage-1]}</p>
+    <NativeStepCaption label={tr("Schritt","الخطوة")} current={stage} total={4}
+      title={[tr("Datei auswählen","اختيار الملف"),text.mapping,text.review,text.receipt][stage-1]??""}/>
     {stage===1&&<section className="auth-card">
       {history.length>0&&<details><summary>{tr("Frühere Importe","الاستيرادات السابقة")}</summary>{history.map(item=><button type="button" className="plain-button" key={item.id} disabled={pending} onClick={()=>void run(async()=>{rememberJob(item.id);await resume(item.id);})}>{item.fileName} · {item.state==="committed"?text.receipt:tr("Fortsetzen","استكمال")}</button>)}</details>}
       <p>{text.instructions}</p>
@@ -256,10 +257,10 @@ export function FamilyImport({ locale, job }: { locale: Locale; job?:string }) {
       </ol>
       {rows.length > limit && <button className="plain-button" onClick={() => setLimit(limit + 40)}>{text.next}</button>}
       <NativeChoiceRow className="family-import-confirm" checked={confirmed} disabled={pending} onChange={e=>setConfirmed(e.target.checked)}>{tr("Ich habe die Verknüpfungen geprüft.","راجعت روابط الطلاب وأولياء الأمور.")}</NativeChoiceRow>
-      <div className="family-import-review-actions"><button className="plain-button" disabled={pending} onClick={()=>setStage(2)}>{tr("Zuordnung bearbeiten","تعديل الأعمدة")}</button>
+      <NativeActionGroup className="family-import-review-actions"><button className="plain-button" disabled={pending} onClick={()=>setStage(2)}>{tr("Zuordnung bearbeiten","تعديل الأعمدة")}</button>
       <button className="primary-button" disabled={!confirmed || pending || Boolean(preview.counts.conflict || preview.counts.revoked)
         || preview.counts.new + preview.counts.existing === 0}
-        onClick={() => void run(async () => {setReceipt(await command(`${base}/${preview.id}/commit`, "POST", { reviewedRevision: preview.revision }, importReceiptSchema));setStage(4);})}>{text.commit}</button></div>
+        onClick={() => void run(async () => {setReceipt(await command(`${base}/${preview.id}/commit`, "POST", { reviewedRevision: preview.revision }, importReceiptSchema));setStage(4);})}>{text.commit}</button></NativeActionGroup>
     </section>}
     {stage===4&&receipt && <section className="auth-card">
       <h2>{text.receipt}</h2>

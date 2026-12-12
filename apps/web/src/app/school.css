@@ -788,7 +788,7 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .family-review-card{display:grid;gap:5px;border:1px solid var(--rule);border-radius:12px;padding:10px;min-inline-size:0;overflow-wrap:anywhere}
 .family-review-card small,.family-review-line span{font-size:.78rem;color:var(--muted)}
 .family-review-line{display:flex;align-items:start;justify-content:space-between;gap:8px;flex-wrap:wrap;border-block-start:1px solid var(--rule);padding-block-start:6px}
-.family-wizard-actions{display:grid;grid-template-columns:1fr 1.5fr;gap:8px;align-items:stretch;margin-block-start:8px}.family-wizard-actions button{margin:0!important;min-inline-size:0;min-block-size:48px;font-size:.9rem;overflow-wrap:normal}
+.family-wizard-actions{display:grid;grid-template-columns:1fr 1.5fr;gap:12px;align-items:stretch;margin-block-start:8px}.family-wizard-actions button{margin:0!important;min-inline-size:0;min-block-size:48px;font-size:.9rem;overflow-wrap:normal}
 @media(max-width:360px){.family-workspace{gap:8px}.family-detail-card,.family-wizard{padding:10px}.family-metrics button{padding:10px}.family-list-row{padding:8px;gap:8px}.family-avatar{flex-basis:36px;inline-size:36px;block-size:36px}.family-step-track li small{display:none}.family-filter-panel{grid-template-columns:minmax(0,1fr)}}
 
 /* Audit 2026-11-25: keep full profile title width on narrow iPhones. */
@@ -818,7 +818,7 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .family-import-receipt{display:grid;gap:6px;margin:0}
 .family-import-confirm{display:flex;align-items:center;gap:10px;min-block-size:44px;font-size:.875rem;line-height:1.4}
 .family-import-confirm input[type=checkbox]{appearance:auto;flex:none;inline-size:22px;block-size:22px;margin:0;accent-color:var(--primary)}
-.family-import-review-actions{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.family-import-review-actions{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
 .family-import-review-actions button{margin:0!important;inline-size:100%;min-block-size:44px}
 
 /* Application settings stay above the current live workspace. */
@@ -1061,3 +1061,5 @@ select.native-scope-select,
 .school-shell[data-platform="android"]:is([data-persona="guardian"],[data-persona="teacher"]) .academic-course-scope > select.native-scope-select {min-block-size:56px}
 .guardian-child-options .guardian-child-choice {min-block-size:52px;inline-size:100%}
 .school-shell[data-platform="android"] .guardian-child-options .guardian-child-choice {min-block-size:56px}
+
+.native-multiline { min-block-size:88px; min-inline-size:0; resize:vertical; }
