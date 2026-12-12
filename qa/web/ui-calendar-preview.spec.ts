@@ -185,15 +185,33 @@ test("UI-T04-05 pending calendar day exception retains its staged edit during Ba
     await expect(page).toHaveURL(old);
     await page.screenshot({path:`qa-artifacts/ui-after/calendar-day-held-${adapter==="web"?"desktop":adapter}.png`,animations:"disabled"});
     await expect(reason).toHaveValue(staged);
+    // This task hides global exits, but deliberately retains the language-only
+    // sheet. Exercise the real supported action while this same PUT stays held.
+    await expect(page.locator(".school-nav, .account-profile-action, .account-role-action")).toHaveCount(0);
+    await page.getByRole("button",{name:"App-Sprache",exact:true}).click();
+    const language=page.locator(".app-settings-sheet");
+    await expect(language).toBeVisible();
+    await language.getByRole("button",{name:"العربية",exact:true}).click();
+    await expect(page.locator("html")).toHaveAttribute("lang","ar");
+    await expect(language.getByRole("button",{name:"العربية",exact:true})).toHaveAttribute("aria-pressed","true");
+    await expect(page).toHaveURL(old);
+    await page.screenshot({path:`qa-artifacts/ui-after/calendar-day-language-held-${adapter==="web"?"desktop":adapter}.png`,animations:"disabled"});
+    await language.getByRole("button",{name:"إغلاق",exact:true}).click();
+    const localizedReason=page.getByRole("textbox",{name:"السبب / ملاحظة"});
+    await expect(localizedReason).toBeDisabled();
+    await expect(localizedReason).toHaveValue(staged);
+    await expect(page.locator(".school-shell")).toHaveAttribute("data-screen-mode","task");
     expect(await readDay()).toEqual([]);
     expect(writes).toBe(1);
     const completed=page.waitForResponse(response=>new URL(response.url()).pathname===path&&response.request().method()==="PUT");
     release();
     expect((await completed).ok()).toBe(true);
-    await expect(page.getByRole("status").filter({hasText:"Änderung gespeichert"})).toBeVisible();
+    await expect(page.getByRole("status").filter({hasText:"تم حفظ التغيير."})).toBeVisible();
     expect(await readDay()).toMatchObject([{schoolDate:clock.holiday,classId:null,reason:staged,teaching:false}]);
     expect(writes).toBe(1);
-    await back.click();
-    await expect(page).toHaveURL("/de/school/more");
+    const localizedBack=page.locator("a.more-back-link:visible");
+    await expect(localizedBack).toHaveAttribute("href","/ar/school/more");
+    await localizedBack.click();
+    await expect(page).toHaveURL("/ar/school/more");
   }finally{release();await context.close();await school.close();}
 });
