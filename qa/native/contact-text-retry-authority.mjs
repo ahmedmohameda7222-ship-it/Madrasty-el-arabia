@@ -38,7 +38,7 @@ export async function independentContactTextAuthority({ca,run,password,publishab
   assert.ok(typeof token?.access_token==="string"&&token.access_token.length>0,"Independent synthetic Guardian session unavailable");
   const headers={authorization:"Bearer "+token.access_token,"x-school-persona":"guardian"};
   const session=await boundedIsolatedJson(app+"/api/v1/auth/session",{ca,headers,limit:12000});
-  assert.equal(session.data?.actor?.persona,"guardian","Independent authority must be the same authorized Guardian persona");
+  assert.equal(session.data?.activePersona,"guardian","Independent authority must be the same authorized Guardian persona");
   const readMessages=async()=>{
     const page=await boundedIsolatedJson(app+"/api/v1/threads/"+thread+"/messages?limit=30",{ca,headers});
     assert.ok(!page.meta?.nextCursor,"Independent text witness may not compare a truncated message page");

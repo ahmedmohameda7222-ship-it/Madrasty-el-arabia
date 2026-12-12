@@ -930,3 +930,10 @@ test('Actual two distinct Native disclosures, OS denial and real Material clock 
   assert.deepEqual(androidMatrix('disclosure-mic-ripple-replay').include,desired);
   assert.equal(desired.length,5);
 });
+
+test('Held Native authority retry corrects only the five remaining scope failures after proven Timeline',()=>{
+  const desired=[...androidMatrix('late-auth-contact-text-both').include,...androidMatrix('individual-grade-save-retry').include,
+    ...androidMatrix('custom-invoice-review-edit-390').include];
+  assert.deepEqual(androidMatrix('native-held-scope-corrections').include,desired);
+  assert.equal(desired.length,5);
+});

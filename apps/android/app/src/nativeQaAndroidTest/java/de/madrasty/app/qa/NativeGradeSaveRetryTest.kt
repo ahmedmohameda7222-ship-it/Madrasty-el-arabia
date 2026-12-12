@@ -140,7 +140,10 @@ class NativeGradeSaveRetryTest {
             tap(exact(clickable("Mehr")))
             tap(exact(clickable("Hausaufgaben korrigieren")),scroll=true)
             tap(exact(hasClickAction() and hasText(title,substring=true)),scroll=true)
-            compose.waitUntil(20_000){navigation.page==WorkspacePage.Gradebook(work)}
+            // The authorized More caller is Gradebook(null). The production
+            // Gradebook owns its selected work locally; below we require the
+            // actual roster fields and exact provider work in the write gate.
+            compose.runOnIdle{assertEquals(WorkspacePage.Gradebook(),navigation.page)}
             val opener=clickable("Einzelbewertung")
             var stage="roster-openers"
             val editedScore:SemanticsNodeInteraction

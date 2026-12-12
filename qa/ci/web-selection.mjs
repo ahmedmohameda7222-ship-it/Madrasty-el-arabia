@@ -34,6 +34,10 @@ const advancedPayment=(engine)=>lane(engine,[{
   requiredPngs:['pending','confirmed'].map(state=>`qa-artifacts/ui-after/payment-back-advanced-${engine}-${state}.png`),
 }]);
 const lanes=Object.freeze({
+  'comms-ordinary-scroll-wi':lane('webkit',[{
+    ...run('ui-comms-ordinary-scroll-wi.spec.ts',undefined,{},'off'),
+    requiredPngs:['inbox','conversation'].map(owner=>`qa-artifacts/ui-after/comms-ordinary-scroll-wi-${owner}-menu.png`),
+  }],{trace:'off'}),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
     'calendar-event-publish-held-retry-'+adapter,lane(engine,[{
       ...run('ui-calendar-event-publish-held-retry.spec.ts',undefined,{QA_V3_CALENDAR_EVENT_PUBLISH_ADAPTER:adapter},'off'),

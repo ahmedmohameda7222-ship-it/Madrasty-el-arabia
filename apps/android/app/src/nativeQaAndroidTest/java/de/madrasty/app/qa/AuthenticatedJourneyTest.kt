@@ -4491,7 +4491,7 @@ class AuthenticatedJourneyTest {
                     assertNoIssue()
                     visible(hasClickAction() and hasText("Ausstellung bestätigen")).assertIsEnabled()
                 }
-                assertReview("45,00","first-ready")
+                assertReview("45.00 EUR","first-ready")
                 visible(hasClickAction() and hasText("Bearbeitung fortsetzen")).assertIsEnabled().performTouchInput{click()}
                 visible(hasSetTextAction() and hasText(billingMonthFieldLabel)).assertTextContains(month)
                 visible(hasSetTextAction() and hasText(dueLabel)).assertTextContains("$month-25")
@@ -4505,7 +4505,7 @@ class AuthenticatedJourneyTest {
                 fill("Betrag","46.23")
                 visible(hasClickAction() and hasText("Vorschau")).assertIsEnabled().performTouchInput{click()}
                 waitForText("Bereit zur Ausstellung")
-                assertReview("46,23","fresh-ready")
+                assertReview("46.23 EUR","fresh-ready")
                 compose.onAllNodes(hasText("Gesamt",substring=true) and hasText("45,00",substring=true)).assertCountEquals(0)
                 return
             }
