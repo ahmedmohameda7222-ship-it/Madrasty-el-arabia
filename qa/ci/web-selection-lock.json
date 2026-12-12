@@ -396,5 +396,14 @@
   ],
   "clean-root-reselect-web": [
     "cd23767682acdffb7689e56e1d9025d5df69619f0dcac636f934d2e5d7ee7fd5"
+  ],
+  "clean-detail-reselect-ios": [
+    "b4f4bb3d2535788d10a6c2cbc3e36428b6e4f58e56b60210cd69b0a7bb019606"
+  ],
+  "clean-detail-reselect-android": [
+    "0132eb0e15a95bb8302619ad17f6646594a950e501c2fce990a74026f7b47526"
+  ],
+  "clean-detail-reselect-web": [
+    "0132eb0e15a95bb8302619ad17f6646594a950e501c2fce990a74026f7b47526"
   ]
 }

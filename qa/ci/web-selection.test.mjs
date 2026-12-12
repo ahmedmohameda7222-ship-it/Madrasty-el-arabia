@@ -544,3 +544,19 @@ test('exact public sign-in motion pilots reuse the Core selection lock without d
   assert.match(action,/full\).*startswith\("sign-in-motion-pilot-"\)\|not/);
   assert.match(action,/sign-in-motion\).*select\(\.include\|length==2\)/);
 });
+
+
+test('N14 clean detail tests the three actual adapters without replaying clean root or old routes',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs;
+  for(const [adapter,engine] of [['ios','webkit'],['android','chromium'],['web','chromium']]){
+    const target=getWebLane('clean-detail-reselect-'+adapter);
+    assert.equal(target.engine,engine);
+    assert.equal(target.specs.length,1);
+    assert.equal(target.specs[0].file,'ui-detail-tab-reselection.spec.ts');
+    assert.equal(target.specs[0].env.QA_V3_RESELECT_ADAPTER,adapter);
+    assert.equal(target.specs[0].requiredPngs.length,2);
+  }
+  assert.match(jobs.matrix.steps.find(step=>step.id==='select').run,/clean-detail-reselect\).*length==3/);
+});
