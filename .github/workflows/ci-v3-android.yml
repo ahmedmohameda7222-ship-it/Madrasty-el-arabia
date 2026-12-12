@@ -103,7 +103,7 @@ jobs:
               V3_ANDROID_MONITOR_CLEAR_320|V3_ANDROID_MONITOR_CLEAR_390) MODE=ordinary-monitor-clear ;;
               V3_ANDROID_INDIVIDUAL_GRADE_SAVE_RETRY|V3_ANDROID_GRADE_SAVE_320|V3_ANDROID_GRADE_SAVE_390) MODE=individual-grade-save-retry ;;
               V3_ANDROID_GUARDIAN_BROWSE_ANCHOR_320) MODE=guardian-browse-anchor-320 ;;
-              V3_ANDROID_DISTINCT_GUARDIAN_SWITCH) MODE=distinct-guardian-switch ;;
+              V3_ANDROID_DISTINCT_GUARDIAN_SWITCH|V3_ANDROID_GUARDIAN_CONTEXT_CLOSURES) MODE=distinct-guardian-switch ;;
               V3_ANDROID_FINANCE_SUMMARY_RECOVERY_390|V3_ANDROID_FINANCE_SUMMARY_RECHECK|V3_ANDROID_FINANCE_RETRY_CLOSURES) MODE=finance-summary-recovery-390 ;;
               V3_ANDROID_RELEASE_VERSION_STATE) MODE=release-version-state ;;
               V3_ANDROID_COMMS_AND_FINANCE_SUMMARY_PARTIAL) MODE=comms-and-finance-summary ;;
@@ -176,7 +176,11 @@ jobs:
               authenticated=$(node qa/ci/android-selection.mjs matrix guardian-browse-anchor | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)') ;;
             distinct-guardian-switch)
               ordinary='{"include":[]}'
-              authenticated=$(node qa/ci/android-selection.mjs matrix distinct-guardian-switch | jq -ce 'select(([.include[].width] | sort)==[320,390])') ;;
+              if [[ "$PUSH_MARKER" == V3_ANDROID_GUARDIAN_CONTEXT_CLOSURES ]]; then
+                authenticated=$(node qa/ci/android-selection.mjs matrix guardian-context-closures | jq -ce 'select(([.include[].width] | sort)==[320,390])')
+              else
+                authenticated=$(node qa/ci/android-selection.mjs matrix distinct-guardian-switch | jq -ce 'select(([.include[].width] | sort)==[320,390])')
+              fi ;;
             finance-summary-recovery-390)
               ordinary='{"include":[]}'
               if [[ "$PUSH_MARKER" == V3_ANDROID_FINANCE_RETRY_CLOSURES ]]; then

@@ -675,7 +675,7 @@ try{
       if(dirtyPayment)console.log("Verified synthetic dirty native payment retains its draft on cancel without a receipt.");
     }
     catch(error){
-      const sites=[...new Set([...raw.matchAll(/AuthenticatedJourneyTest\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
+      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeAccountSwitchIsolationTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
       if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
       if(staffCreationCancel||guardianCleanBrowse||reportRevocation){
         mkdirSync("qa-artifacts/native-account",{recursive:true});
@@ -713,7 +713,34 @@ try{
     const minimum=paymentRetryGate?3:preferencesPull?2:scopedLanguage?4:dirtyTaskPull?1:(homePull||dirtyRoleProfile)?2:profileEdge?4:(rootReselect||detailReselect)?2:(profilePending||publicationPending)?2:inboxPull?2:financeQuickShell?2:financeTaskShell?3:dirtyPayment||systemProfileBack||heldScopeRead?2:individualGrade?1:editorVariant?3:voiceDiscard?2:voiceExpiry?1:voiceContact?3:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
     if(minimum>0){
       mkdirSync("qa-artifacts/native-account",{recursive:true});
-      command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
+      const exactStages=selected.length===1 && ({
+        [optionalNativeJourneys.distinctGuardianSwitch]: ["guardian-de-distinct-account-", ["first","signed-out","second","restored-second"]],
+        [optionalNativeJourneys.guardianBrowseRevocation]: ["guardian-de-browse-revocation-", ["authorized","returned","allowed-sibling"]],
+      }[selected[0]]);
+      if(exactStages){
+        const [prefix,stages]=exactStages;
+        const missing=[];
+        for(const stage of stages){
+          const name=prefix+stage+".png";
+          const destination=join("qa-artifacts/native-account",name);
+          let pulled=false;
+          for(let attempt=0;attempt<3;attempt++){
+            try{
+              execFileSync("adb",["pull","/sdcard/Download/madrasty-account-qa/"+name,destination],{stdio:"pipe",timeout:10_000});
+              pulled=true; break;
+            }catch{
+              rmSync(destination,{force:true});
+              if(attempt<2)await delay(400*(attempt+1));
+            }
+          }
+          if(!pulled){missing.push(stage); continue;}
+          const png=readFileSync(destination);
+          assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact Guardian image: "+stage);
+        }
+        assert.deepEqual(missing,[],"Required Guardian evidence frames missing after bounded collection retries");
+      }else{
+        command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
+      }
       assert.ok(readdirSync("qa-artifacts/native-account").filter(name=>name.endsWith(".png")).length>=minimum,"Expected real screenshots for every selected visual journey");
       if(paymentRetryGate)for(const stage of ["held","rejected","confirmed"]){
         const png=readFileSync(join("qa-artifacts/native-account","finance-de-payment-retry-"+stage+".png"));

@@ -40,6 +40,7 @@ export const optionalNativeJourneys=Object.freeze({
   releaseVersionMandatory:"uiT1205NativeMandatoryUpdateGatesActualLocalizedSignIn",
   distinctGuardianSwitch:"uiT0407_nativeDistinctGuardianSwitchDoesNotRestorePreviousPrivateScope",
   guardianBrowseAnchor:"uiT0402GuardianKinderKeepsActualAnchorAndKeyboardFocusAcrossCleanTabs",
+  guardianBrowseRevocation:"uiT0402GuardianCannotRestoreRevokedChildAttendanceAcrossTabs",
 });
 const acceptedNativeJourney=name=>nativeJourneys.includes(name)||Object.values(optionalNativeJourneys).includes(name);
 export const screenshotMinimums={
@@ -61,6 +62,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.releaseVersionMandatory]: 2,
   [optionalNativeJourneys.distinctGuardianSwitch]: 4,
   [optionalNativeJourneys.guardianBrowseAnchor]: 2,
+  [optionalNativeJourneys.guardianBrowseRevocation]: 3,
   "nativeRoleProfileGuardianGerman": 16,
   "nativeRoleProfileGuardianArabic": 16,
   "nativeRoleProfileTeacherGerman": 14,
@@ -89,6 +91,7 @@ export function nativeTestClass(name){
     return "de.madrasty.app.qa.NativeReleaseVersionGateTest";
   if(name===optionalNativeJourneys.distinctGuardianSwitch)return "de.madrasty.app.qa.NativeAccountSwitchIsolationTest";
   if(name===optionalNativeJourneys.guardianBrowseAnchor)return "de.madrasty.app.qa.NativeGuardianBrowseAnchorTest";
+  if(name===optionalNativeJourneys.guardianBrowseRevocation)return "de.madrasty.app.qa.NativeGuardianBrowseRevocationTest";
   return "de.madrasty.app.qa.AuthenticatedJourneyTest";
 }
 export function selectedJourneys(value){
