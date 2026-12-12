@@ -243,6 +243,33 @@ test.describe("shared iPhone school chrome", () => {
       await (await refreshed).finished();
       await expect(indicator).toHaveCount(0);
       expect((await header.boundingBox())!.y).toBe(top);
+
+      // The authorized fixture can be short. Reserve scroll range without
+      // introducing any additional customer data or changing the scroll owner.
+      await main.evaluate(element=>{
+        const tail=document.createElement("div");
+        tail.setAttribute("aria-hidden","true");
+        tail.dataset.qaScrollTail="1";
+        tail.style.minBlockSize="150vh";
+        element.append(tail);
+        element.scrollTop=0;
+      });
+      let unexpectedReads=0;
+      page.on("request",request=>{
+        if(request.method()==="GET"&&new URL(request.url()).pathname==="/api/v1/school/work-queues")unexpectedReads++;
+      });
+      await swipe("touchstart",200);
+      await swipe("touchmove",344);
+      await expect(indicator).toBeVisible();
+      const owner=await main.boundingBox();
+      expect(owner).not.toBeNull();
+      await page.mouse.move(owner!.x+80,owner!.y+80);
+      await page.mouse.wheel(0,200);
+      await expect.poll(()=>main.evaluate(element=>element.scrollTop),{timeout:5_000}).toBeGreaterThan(1);
+      await swipe("touchend",344);
+      await expect(indicator).toHaveCount(0);
+      await main.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+      expect(unexpectedReads).toBe(0);
     } finally { await school.close(); }
   });
 });

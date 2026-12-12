@@ -44,13 +44,14 @@ jobs:
           node-version: '24'
       - id: select
         env:
-          MODE: ${{ inputs.mode || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_SCOPE_PILOT') && 'scope' || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_FINANCE_EMPTY_PILOT') && 'finance-empty') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_TEACHER_PROFILES_PILOT') && 'teacher-profiles') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_GUIDED_SCOPE_PILOT') && 'guided-scope') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CONTACT_REFRESH_PILOT') && 'contact-refresh') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PAYMENT_BACK_PILOT') && 'payment-back') || 'shadow') }}
+          MODE: ${{ inputs.mode || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_SCOPE_PILOT') && 'scope' || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_FINANCE_EMPTY_PILOT') && 'finance-empty') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_TEACHER_PROFILES_PILOT') && 'teacher-profiles') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_GUIDED_SCOPE_PILOT') && 'guided-scope') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CONTACT_REFRESH_PILOT') && 'contact-refresh') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PAYMENT_BACK_PILOT') && 'payment-back') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CONTACT_GESTURES_PILOT') && 'contact-gestures') || 'shadow') }}
         shell: bash
         run: |
           set -euo pipefail
           case "$MODE" in
-            full) lanes=$(node qa/ci/web-selection.mjs matrix) ;;
+            full) lanes=$(node qa/ci/web-selection.mjs matrix); lanes=$(jq -ce '{include:[.include[] | select(.lane!="contact-gestures-chromium" and .lane!="contact-gestures-webkit")]}' <<< "$lanes") ;;
             payment-back) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="payment-back-webkit")]} | select(.include|length==1)') ;;
+            contact-gestures) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="contact-gestures-chromium" or .lane=="contact-gestures-webkit")]} | select(.include|length==2)') ;;
             contact-refresh) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="contact-refresh-chromium" or .lane=="contact-refresh-webkit")]} | select(.include|length==2)') ;;
             guided-scope) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="guided-scope-chromium" or .lane=="guided-scope-webkit")]} | select(.include|length==2)') ;;
             teacher-profiles) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="teacher-scope-chromium")]} | select(.include|length==1)') ;;

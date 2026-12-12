@@ -27,6 +27,8 @@ export function usePullToRefresh(area: RefObject<HTMLElement|null>, {refreshing,
       if(frame)cancelAnimationFrame(frame);
       frame=0;setOffset(0);
     }
+    const awayFromTop=()=> (scroller?.scrollTop??0)>1;
+    function yieldToScroll(){if(start&&awayFromTop())reset();}
     function blocked(){
       const viewport=window.visualViewport;
       const focused=document.activeElement;
@@ -38,24 +40,24 @@ export function usePullToRefresh(area: RefObject<HTMLElement|null>, {refreshing,
     }
     function begin(event:TouchEvent){
       reset();
-      if(blocked()||event.touches.length!==1||(scroller?.scrollTop??0)>1||
+      if(blocked()||event.touches.length!==1||awayFromTop()||
         (event.target instanceof Element&&event.target.closest("input, textarea, select, [contenteditable], audio, video, [role=slider]")))return;
       const touch=event.touches[0]!;
       start={x:touch.clientX,y:touch.clientY};
     }
     function move(event:TouchEvent){
       if(!start)return;
-      if(event.touches.length!==1||blocked()){reset();return;}
+      if(event.touches.length!==1||blocked()||awayFromTop()){reset();return;}
       const touch=event.touches[0]!,x=touch.clientX-start.x,y=touch.clientY-start.y;
       axis??=gestureAxis(x,y);
       if(axis==="horizontal"||(axis==="vertical"&&y<0)){reset();return;}
-      if(axis!=="vertical"||(scroller?.scrollTop??0)>1){return;}
+      if(axis!=="vertical"){return;}
       if(event.cancelable)event.preventDefault();
       distance=pullProgress(y);
       if(!frame)frame=requestAnimationFrame(()=>{frame=0;setOffset(distance);});
     }
     function finish(event:TouchEvent){
-      const shouldRefresh=event.touches.length===0&&axis==="vertical"&&distance>=refreshThreshold&&!blocked();
+      const shouldRefresh=event.touches.length===0&&axis==="vertical"&&distance>=refreshThreshold&&!blocked()&&!awayFromTop();
       reset();
       if(shouldRefresh)current.current.onRefresh();
     }
@@ -63,12 +65,14 @@ export function usePullToRefresh(area: RefObject<HTMLElement|null>, {refreshing,
     node.addEventListener("touchmove",move,{passive:false});
     node.addEventListener("touchend",finish);
     node.addEventListener("touchcancel",reset);
+    scroller?.addEventListener("scroll",yieldToScroll,{passive:true});
     window.addEventListener("blur",reset);
     return()=>{
       node.removeEventListener("touchstart",begin);
       node.removeEventListener("touchmove",move);
       node.removeEventListener("touchend",finish);
       node.removeEventListener("touchcancel",reset);
+      scroller?.removeEventListener("scroll",yieldToScroll);
       window.removeEventListener("blur",reset);
       if(frame)cancelAnimationFrame(frame);
     };

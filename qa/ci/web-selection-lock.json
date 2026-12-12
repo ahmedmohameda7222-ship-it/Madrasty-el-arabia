@@ -75,9 +75,11 @@
   "compat-webkit": [
     "404855e6664853d876878f22a3e835695e397f6e81eb5116687534fbd4d45338"
   ],
+  "contact-gestures-chromium": ["abcb5e677f5c284ec885fa16d6feeeaffa0b16adfcb354f0b691d6a98c018eb4"],
   "contact-refresh-chromium": [
     "69a7ba3c7bf2883672ae8790ab6738cdb68375f0a00632ebd544d5b14ded6871"
   ],
+  "contact-gestures-webkit": ["8f631b42d20467cee68c362f5c51a5626860b2bf4335cd04f7dcdbbd44e7a2d7"],
   "contact-refresh-webkit": [
     "dc4bdabf736702c8ff8fd19fa4883a82ee91213e1f1d167b40a3e20b201be0cd"
   ],

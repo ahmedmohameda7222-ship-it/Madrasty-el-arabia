@@ -192,3 +192,16 @@ test('only the missing WebKit payment fallback runs in the branch pilot, with th
   assert.equal(lane.specs[0].requiredPngs.length,2);
   assert.match(getWebLane('core-chromium').specs.find(r=>r.file==='ui-finance-populated.spec.ts').grep,/same-document Back/);
 });
+
+test('gesture-only replays do not duplicate the original contact suite at final qualification',async()=>{
+  const {parse}=await import('yaml');
+  const {readFileSync}=await import('node:fs');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8'));
+  const step=workflow.jobs.matrix.steps.find(row=>row.id==='select');
+  assert.match(step.run,/contact-gestures\).*contact-gestures-chromium.*contact-gestures-webkit.*length==2/);
+  assert.match(step.run,/full\).*\.lane!="contact-gestures-chromium" and \.lane!="contact-gestures-webkit"/);
+  for(const engine of ['chromium','webkit']){
+    assert.equal(getWebLane('contact-gestures-'+engine).specs[0].expected,2);
+    assert.equal(getWebLane('contact-refresh-'+engine).specs[0].expected,7);
+  }
+});
