@@ -171,7 +171,16 @@ class NativeV2ContractTest {
      * system edge gesture, not a directly invoked dispatcher callback.
      */
     @Test
-    fun b00G1SystemBackCompatibility() {
+    fun b00G1SystemBackCompatibility() = exerciseSystemBack(predictive = Build.VERSION.SDK_INT >= 34)
+
+    /** Approved ordinary-back fallback on the affected API, not predictive support. */
+    @Test
+    fun b00G1NormalBackFallback() {
+        assertEquals(35, Build.VERSION.SDK_INT)
+        exerciseSystemBack(predictive = false)
+    }
+
+    private fun exerciseSystemBack(predictive: Boolean) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val navigation = SchoolNavigation()
         var dirty by mutableStateOf(false)
@@ -181,7 +190,6 @@ class NativeV2ContractTest {
         val guards = AtomicInteger()
         val roots = AtomicInteger()
         val lastProgress = AtomicReference(0f)
-        val predictive = Build.VERSION.SDK_INT >= 34
         compose.runOnIdle {
             navigation.open(WorkspacePage.Account)
             navigation.open(WorkspacePage.Profile)

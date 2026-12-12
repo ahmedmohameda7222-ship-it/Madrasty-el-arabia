@@ -22,6 +22,8 @@ jobs:
       identity: ${{ steps.scope.outputs.identity }}
       motion: ${{ steps.scope.outputs.motion }}
       back: ${{ steps.scope.outputs.back }}
+      back_fallback: ${{ steps.scope.outputs.back_fallback }}
+      back_apis: ${{ steps.scope.outputs.back_apis }}
       roster: ${{ steps.scope.outputs.roster }}
       web_roles: ${{ steps.scope.outputs.web_roles }}
     steps:
@@ -56,7 +58,8 @@ jobs:
           const identityRepair=["B00-web-identity-repair-01","B00-web-identity-repair-02"].includes(request.request_id);
           const identity=request.request_id==="B00-web-identity-baseline-01"||identityRepair;
           const motion=["B00-native-motion-probe-01","B00-native-motion-probe-02"].includes(request.request_id);
-          const back=request.request_id==="B00-native-back-probe-01";
+          const backFallback=request.request_id==="B00-native-back-fallback-01";
+          const back=backFallback||request.request_id==="B00-native-back-probe-01";
           const attendanceRoster=request.request_id==="B00-web-large-roster-01";
           if(attendanceRoster){
             assert.equal(request.fixture_manifest_revision,"B00-web-large-roster-fixture-01");
@@ -64,6 +67,9 @@ jobs:
           }else if(gradebookRoster){
             assert.equal(request.fixture_manifest_revision,"B00-web-roster-fixture-01");
             assert.ok(readFileSync("docs/execution/native-ui-v3-fixtures.md","utf8").includes("B00-web-roster-fixture-01"));
+          }else if(backFallback){
+            assert.equal(request.fixture_manifest_revision,"B00-native-back-fallback-fixture-01");
+            assert.ok(readFileSync("docs/execution/native-ui-v3-fixtures.md","utf8").includes("B00-native-back-fallback-fixture-01"));
           }else if(back){
             assert.equal(request.fixture_manifest_revision,"B00-native-back-fixture-01");
             assert.ok(readFileSync("docs/execution/native-ui-v3-fixtures.md","utf8").includes("B00-native-back-fixture-01"));
@@ -80,7 +86,7 @@ jobs:
             assert.match(request.request_id,/^B00-harness-bootstrap-[0-9]+$/);
             assert.equal(request.fixture_manifest_revision,"B00-harness-only");
           }
-          appendFileSync(process.env.GITHUB_OUTPUT,"baseline="+baseline+"\nnative="+native+"\ncompatibility="+compatibility+"\nidentity="+identity+"\nmotion="+motion+"\nback="+back+"\nroster="+attendanceRoster+"\nweb_roles="+JSON.stringify(identityRepair?["identity-admin","identity-teacher","identity-guardian"]:identity?["identity-admin","identity-teacher","identity-guardian","identity-login"]:["admin","teacher","guardian"])+"\n");
+          appendFileSync(process.env.GITHUB_OUTPUT,"baseline="+baseline+"\nnative="+native+"\ncompatibility="+compatibility+"\nidentity="+identity+"\nmotion="+motion+"\nback="+back+"\nback_fallback="+backFallback+"\nback_apis="+JSON.stringify(backFallback?[35]:[32,35])+"\nroster="+attendanceRoster+"\nweb_roles="+JSON.stringify(identityRepair?["identity-admin","identity-teacher","identity-guardian"]:identity?["identity-admin","identity-teacher","identity-guardian","identity-login"]:["admin","teacher","guardian"])+"\n");
           console.log("B00 "+(baseline?"existing baseline capture":native?"native cache hypothesis probe":compatibility?"web compatibility probe":identity?"identity baseline capture":motion?"isolated G3 native API spike":"protocol-only bootstrap")+" on "+process.env.EXPECTED_SHA+"; no V3 acceptance or phase credit");
           JS
       - name: Run exact V3 runner protocol tests
@@ -624,7 +630,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [32, 35]
+        api: ${{ fromJSON(needs.runner-unit-bootstrap.outputs.back_apis) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -658,6 +664,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         # The emulator action launches each input line in a separate sh process.
         env:
+          BACK_FALLBACK: ${{ needs.runner-unit-bootstrap.outputs.back_fallback }}
           PROBE_SCRIPT: |
             adb shell wm size 780x1688
             adb shell wm density 320
@@ -675,7 +682,12 @@ jobs:
             adb shell screenrecord --time-limit 90 /sdcard/native-v3-g1.mp4 &
             recorder=$!
             status=0
-            bash qa/native/run-visual-shard.sh 'de.madrasty.app.school.NativeV2ContractTest#b00G1SystemBackCompatibility' '' 0 || status=$?
+            case "$BACK_FALLBACK" in
+              true) test "${{ matrix.api }}" = "35"; method=b00G1NormalBackFallback ;;
+              false) method=b00G1SystemBackCompatibility ;;
+              *) exit 2 ;;
+            esac
+            bash qa/native/run-visual-shard.sh "de.madrasty.app.school.NativeV2ContractTest#$method" '' 0 || status=$?
             adb shell pkill -INT screenrecord || true
             wait "$recorder" || true
             adb pull /sdcard/native-v3-g1.mp4 qa-artifacts/native-visual/system-back.mp4 || status=1
