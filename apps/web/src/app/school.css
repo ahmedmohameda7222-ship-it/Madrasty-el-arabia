@@ -395,6 +395,13 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .date-format-hint { display: block; color: var(--muted); font-size: .8rem; line-height: 1.35; overflow-wrap: anywhere; }
 
 .auth-form select { min-block-size: 44px; background: var(--canvas); color: var(--ink); }
+/* Target/class labels may be long; keep the existing select and arrow in the Rollover card. */
+.class-rollover-editor .auth-form,.class-rollover-editor .auth-form label {
+  grid-template-columns: minmax(0,1fr); min-inline-size: 0;
+}
+.class-rollover-editor .auth-form select {
+  min-inline-size: 0; max-inline-size: 100%; inline-size: 100%; text-overflow: ellipsis;
+}
 .auth-form fieldset { min-inline-size: 0; border: 1px solid var(--rule); border-radius: 12px; }
 .auth-form label.access-check { display: flex; min-block-size: 44px; align-items: center; gap: 8px; }
 .auth-form input[type=checkbox] { min-block-size: auto; inline-size: 20px; block-size: 20px; accent-color: var(--primary); }

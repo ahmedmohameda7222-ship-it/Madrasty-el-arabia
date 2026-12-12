@@ -412,7 +412,7 @@ function Rollover({ locale, source, years, classes, confirmable, exitState, onCo
     setExceptions(choice === "default" ? filtered : [...filtered, { studentId, action: choice, toClassId: targetClass }]);
     setDirty(true);
   }
-  return <section className="auth-card">
+  return <section className="auth-card class-rollover-editor">
     <h2>{text.rollover}</h2>
     <div className="auth-form">
       <label>{text.targetYear}<select value={target} disabled={action.pending} onChange={(event) => chooseTarget(event.target.value)}>

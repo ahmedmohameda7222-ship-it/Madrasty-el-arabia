@@ -108,6 +108,18 @@ test("UI-T04-04 class rollover mapping guards the local School Year Rollover tog
     await expect(preview).toBeEnabled();
     // Selecting a target loads authorized choices; no preview or save ran.
     await expect(panel.getByText("Gespeichert",{exact:true})).toHaveCount(0);
+    const assertSelectBounds=async()=>{
+      await expect.poll(()=>panel.evaluate(section=>{
+        const card=section.getBoundingClientRect(),style=getComputedStyle(section);
+        const left=card.left+parseFloat(style.paddingLeft)+parseFloat(style.borderLeftWidth);
+        const right=card.right-parseFloat(style.paddingRight)-parseFloat(style.borderRightWidth);
+        return Array.from(section.querySelectorAll("select")).every(select=>{
+          const rect=select.getBoundingClientRect();
+          return rect.width>0&&rect.left>=left-1&&rect.right<=right+1;
+        });
+      })).toBe(true);
+    };
+    await assertSelectBounds();
     mkdirSync("qa-artifacts/ui-after",{recursive:true});
     const capture=(state:string)=>panel.screenshot({
       path:"qa-artifacts/ui-after/class-rollover-dirty-"+adapter+"-"+state+".png",
@@ -124,6 +136,7 @@ test("UI-T04-04 class rollover mapping guards the local School Year Rollover tog
       await expect(targetChoice).toHaveValue(target.id);
       await expect(mapping).toHaveValue(to.id);
       await expect(panel.getByText("Gespeichert",{exact:true})).toHaveCount(0);
+      await assertSelectBounds();
       await capture("kept");
       await toggle.press("Enter");
       await dialog.getByRole("button",{name:"Änderungen verwerfen",exact:true}).click();
