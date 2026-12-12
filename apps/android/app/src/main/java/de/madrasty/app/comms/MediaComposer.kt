@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import de.madrasty.app.ui.InterfaceLanguageProvider
 import de.madrasty.app.ui.PolishModalSheet
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.layout.Column
@@ -58,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -317,15 +319,20 @@ internal fun PrivateChatMedia(model:IdentityViewModel,path:String,kind:ChatMedia
         if(busy)Text(stringResource(R.string.chat_media_preparing))
         opened?.let{file->
             val closeViewer={opened=null;failure=null}
+            val language=LocalConfiguration.current.locales[0].language
             Dialog(onDismissRequest=closeViewer,properties=DialogProperties(usePlatformDefaultWidth=false,securePolicy=SecureFlagPolicy.SecureOn)){
-                Surface(Modifier.fillMaxSize()){
-                    Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-                            Text(openLabel,Modifier.weight(1f).semantics{heading()},style=MaterialTheme.typography.titleLarge)
-                            TextButton(onClick=closeViewer,modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.chat_media_close))}
-                        }
-                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())){
-                            ChatMediaPreview(kind,file,fullScreen=true)
+                // The media viewer uses a separate window. Keep its controls in
+                // the selected interface language and layout direction.
+                InterfaceLanguageProvider(language,{}){
+                    Surface(Modifier.fillMaxSize()){
+                        Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+                                Text(openLabel,Modifier.weight(1f).semantics{heading()},style=MaterialTheme.typography.titleLarge)
+                                TextButton(onClick=closeViewer,modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.chat_media_close))}
+                            }
+                            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())){
+                                ChatMediaPreview(kind,file,fullScreen=true)
+                            }
                         }
                     }
                 }

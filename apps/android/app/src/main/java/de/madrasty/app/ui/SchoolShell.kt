@@ -168,6 +168,7 @@ fun SchoolShell(
                                     onClick = { accountOpen = false; profileAction() },
                                 )
                                 if (settingsAction != null) DropdownMenuItem(
+                                    modifier = Modifier.testTag("workspace-settings-open"),
                                     text = { Text(settingsLabel) },
                                     onClick = { accountOpen = false; settingsAction() },
                                 )

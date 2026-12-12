@@ -279,7 +279,16 @@
 .payerInvoiceIdentity small[data-state=paid]{color:var(--success)}
 .workspace[data-finance-audience="guardian"] .recordList>li+li:has(>.payerInvoiceRow){border-block-start:0}
 .workspace[data-finance-audience="guardian"] .recordList>li+li>.payerInvoiceRow::before{content:"";position:absolute;inset-block-start:0;inset-inline-start:14px;inset-inline-end:0;block-size:.5px;background:var(--rule)}
-@media(max-width:350px){.recordRow.payerInvoiceRow{padding-inline:10px;gap:6px}}
+@media(max-width:430px){
+  .recordRow.payerInvoiceRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,42%) .45rem;row-gap:3px}
+  .recordRow.payerInvoiceRow .payerInvoiceIdentity{display:contents}
+  .payerInvoiceIdentity>strong{grid-column:1/-1;grid-row:1;min-inline-size:0}
+  .payerInvoiceIdentity>small{grid-column:1;grid-row:2;min-inline-size:0}
+  .payerInvoiceIdentity>small[data-state]{grid-row:3}
+  .recordRow.payerInvoiceRow .payerInvoiceValue{grid-column:2;grid-row:2/span 2;max-inline-size:100%;justify-self:end}
+  .payerInvoiceRow>.chevron{grid-column:3;grid-row:2/span 2;margin-inline-start:0}
+}
+@media(max-width:350px){.recordRow.payerInvoiceRow{padding-inline:10px;column-gap:6px}}
 
 
 @media(max-width:959px){.workspace[data-finance-audience="guardian"] h1{font-size:2.125rem;font-weight:750;line-height:1.13;letter-spacing:-1.1px}.workspace[data-finance-audience="guardian"] h2{font-size:21px;font-weight:720;letter-spacing:-.3px}}

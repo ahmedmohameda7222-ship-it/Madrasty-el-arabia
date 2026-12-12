@@ -493,12 +493,12 @@ class AuthenticatedJourneyTest {
             val phone=compose.onNode(hasSetTextAction() and hasText("Handynummer",substring=false))
             phone.performScrollTo().performTextReplacement("+491700000043")
             captureProfile("guardian-de-light-edit")
-            compose.onNodeWithText("Speichern",substring=false).assertIsDisplayed().assertIsEnabled().performClick()
+            compose.onNodeWithText("Speichern",substring=false).performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
             waitForText("Bearbeiten")
             assertEquals("+491700000043",runBlocking{JSONObject(model.schoolRequest("/account/profile")).getJSONObject("data").getJSONObject("guardian").getString("phone")})
             compose.onNodeWithText("Bearbeiten",substring=false).performScrollTo().performClick()
             phone.performScrollTo().performTextReplacement(original)
-            compose.onNodeWithText("Speichern",substring=false).assertIsDisplayed().assertIsEnabled().performClick()
+            compose.onNodeWithText("Speichern",substring=false).performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
             waitForText("Bearbeiten")
             compose.onNodeWithText("Passwort ändern",substring=false).performScrollTo().performClick()
             waitForText("Aktuelles Passwort")
@@ -508,15 +508,16 @@ class AuthenticatedJourneyTest {
             eyes[0].performScrollTo().performClick()
             assertEquals(2,compose.onAllNodesWithContentDescription("Passwort anzeigen").fetchSemanticsNodes().size)
             compose.onNodeWithContentDescription("Passwort verbergen").performClick()
-            compose.onNodeWithText("Zurück",substring=false).performScrollTo().performClick()
+            compose.onNodeWithText("Zurück",substring=false).let{back->if(!back.isDisplayed())back.performScrollTo();back.assertIsDisplayed().performClick()}
             waitForText("Bearbeiten")
             compose.onNodeWithText("E-Mail-Adresse ändern",substring=false).performScrollTo().performClick()
             waitForText("Aktuelles Passwort")
             captureProfile("guardian-de-light-email")
-            compose.onNodeWithText("Zurück",substring=false).performScrollTo().performClick()
+            compose.onNodeWithText("Zurück",substring=false).let{back->if(!back.isDisplayed())back.performScrollTo();back.assertIsDisplayed().performClick()}
             waitForText("Bearbeiten")
             compose.onNodeWithText("Zurück",substring=false).performClick()
-            compose.onNodeWithContentDescription("App-Einstellungen").performClick()
+            openAccountMenu()
+            clickWorkflowControl("workspace-settings-open","App-Einstellungen",popup=true)
             waitForText("Abmelden")
             compose.onNodeWithText("Abmelden",substring=false).performScrollTo().performClick()
             compose.waitUntil(30_000){compose.onAllNodesWithTag("settings-sign-out-confirm").fetchSemanticsNodes().size==1}
@@ -1565,7 +1566,7 @@ class AuthenticatedJourneyTest {
         fun fill(label:String,value:String){
             compose.waitUntil(30_000){compose.onAllNodes(hasSetTextAction() and hasText(label,substring=false)).fetchSemanticsNodes().size==1}
             field(label).performScrollTo().performTextReplacement(value)
-            androidx.test.espresso.Espresso.closeSoftKeyboard()
+            awaitFocusedImeHidden()
         }
         var originalSchedule:JSONObject?=null
         try{

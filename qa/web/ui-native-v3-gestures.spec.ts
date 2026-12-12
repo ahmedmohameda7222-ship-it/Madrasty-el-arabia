@@ -51,6 +51,36 @@ for(const locale of ["ar","de"] as const){
       await expect(row).not.toHaveAttribute("data-swipe-open","true");
       await expect.poll(()=>foreground.evaluate(e=>new DOMMatrixReadOnly(getComputedStyle(e).transform).m41)).toBe(0);
       expect(writes).toBe(0);
+      // A second actual finger cancels the unsettled gesture rather than
+      // retaining its transform or treating the release as an action.
+      await touch("touchStart");
+      await touch("touchMove",36);
+      await expect(row).toHaveAttribute("data-dragging","true");
+      await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[
+        {...origin,x:origin.x+36*sign,id:1},{...origin,y:origin.y+16,id:2},
+      ]});
+      await expect(row).not.toHaveAttribute("data-dragging","true");
+      await touch("touchEnd");
+      await expect(row).not.toHaveAttribute("data-swipe-open","true");
+      await expect.poll(()=>foreground.evaluate(e=>new DOMMatrixReadOnly(getComputedStyle(e).transform).m41)).toBe(0);
+      expect(writes).toBe(0);
+      // A paused release drops earlier motion samples. Assert the actual
+      // distance boundary separately from the fling-varying cadence.
+      for(const [delta,opened] of [[47,false],[48,true]] as const){
+        await touch("touchStart");
+        await touch("touchMove",delta);
+        await expect(row).toHaveAttribute("data-dragging","true");
+        const motion=await foreground.evaluate(e=>new DOMMatrixReadOnly(getComputedStyle(e).transform).m41);
+        expect(motion*sign).toBeCloseTo(delta,0);
+        await page.waitForTimeout(110);
+        await touch("touchEnd");
+        if(opened){
+          await expect(row).toHaveAttribute("data-swipe-open","true");
+          await page.keyboard.press("Escape");
+        }
+        await expect(row).not.toHaveAttribute("data-swipe-open","true");
+        expect(writes).toBe(0);
+      }
       await touch("touchStart");
       await touch("touchMove",37);
       await touch("touchMove",72);
