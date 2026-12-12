@@ -1,5 +1,6 @@
 package de.madrasty.app.comms
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build

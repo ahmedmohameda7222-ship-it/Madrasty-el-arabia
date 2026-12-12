@@ -16,7 +16,13 @@ const contract = parse(source.toString("utf8"));
 test("the local contract declares the expected API operations with unique identifiers", () => {
   const ids = Object.values(contract.paths).flatMap((entries) => Object.values(entries as Record<string, { operationId?: string }>))
     .flatMap((operation) => operation.operationId ? [operation.operationId] : []);
-  assert.equal(ids.length, 291);
+  // #46 removed four authenticator operations and two bank challenge operations,
+  // then added the existing current-password bank verification operation.
+  const retired = ["listMfaFactors", "enrollMfa", "createMfaChallenge", "verifyMfa",
+    "createBankChangeChallenge", "verifyBankChangeChallenge"];
+  assert.equal(ids.length, 291 - retired.length + 1);
+  for (const id of retired) assert.ok(!ids.includes(id), `retired operation returned: ${id}`);
+  assert.ok(ids.includes("verifyBankPassword"));
   assert.ok(ids.includes("changeStaffAccountLifecycle"));
   assert.ok(ids.includes("listAdminCandidates"));
   assert.ok(ids.includes("changeAdminMembership"));

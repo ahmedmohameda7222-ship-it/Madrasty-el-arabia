@@ -1,5 +1,6 @@
 package de.madrasty.app.academics
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import de.madrasty.app.ui.SkeletonShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement

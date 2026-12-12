@@ -100,6 +100,12 @@ test("session action controls cannot silently swallow a click before hydration",
  const source=readFileSync("apps/web/src/features/identity/SessionControls.tsx","utf8").split("export function SessionControls(")[1];
  assert.match(source,/const \[hydrated,setHydrated\]=useState\(false\)/);
  assert.match(source,/useEffect\(\(\)=>setHydrated\(true\),\[\]\)/);
- assert.match(source,/disabled=\{!hydrated\|\|pending\} onClick=\{\(\) => signOut\(false\)\}/);
- assert.match(source,/disabled=\{!hydrated\|\|pending\} onClick=\{\(\) => signOut\(true\)\}/);
+ for(const allDevices of ["false","true"]){
+   const trigger=source.split("\n").find(line=>line.includes(`allDevices:${allDevices}`));
+   assert.ok(trigger?.includes("disabled={!hydrated||pending}"));
+   assert.ok(trigger?.includes('setConfirmation({kind:"signout"'));
+   assert.ok(!trigger?.includes("signOut("));
+ }
+ assert.match(source,/<NativeOverlay open=\{!!confirmation\}/);
+ assert.match(source,/else signOut\(confirmation.allDevices\)/);
 });

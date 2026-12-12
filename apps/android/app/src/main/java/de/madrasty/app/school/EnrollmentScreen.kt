@@ -1,5 +1,6 @@
 package de.madrasty.app.school
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import de.madrasty.app.ui.ActiveTask
 import android.net.Uri
 import androidx.activity.compose.BackHandler

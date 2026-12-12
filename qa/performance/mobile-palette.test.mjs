@@ -13,23 +13,31 @@ function luminance(hex) {
   return values[0]*.2126+values[1]*.7152+values[2]*.0722;
 }
 const contrast=(a,b)=>(Math.max(luminance(a),luminance(b))+.05)/(Math.min(luminance(a),luminance(b))+.05);
-const lightCss=web.match(/\.school-shell:is\(\[data-persona="guardian"\], \[data-persona="teacher"\]\):is\(\[data-platform="ios"\], \[data-platform="android"\]\) \{([^}]+)\}/)[1];
-const webToken=(name)=>lightCss.match(new RegExp("--"+name+":\\s*#([a-f0-9]{6})","i"))[1].toUpperCase();
-const androidLight=android.match(/else -> colors\.copy\(([\s\S]*?)\n\s*\)/)[1];
-const androidToken=name=>androidLight.match(new RegExp(name+" = Color\\(0xFF([a-f0-9]{6})\\)","i"))[1].toUpperCase();
+const tokens = JSON.parse(read("docs/design/madrasty-tokens.json")).colors;
+function block(source, pattern, label) {
+  const match=source.match(pattern);
+  assert.ok(match, label+" should have a readable light palette");
+  return match[1];
+}
+const mobile = block(web, /\.school-shell:is\(\[data-platform="ios"\], \[data-platform="android"\]\) \{([^}]+)\}/, "shared mobile");
+const ios = block(web, /(?:^|\n)\s*\.school-shell\[data-platform="ios"\] \{([^}]+)\}/, "iOS adapter");
+const androidLight = block(android, /private val light = lightColorScheme\(([\s\S]*?)\n\)/, "Android Material");
+const webToken=(css,name)=>css.match(new RegExp("--"+name+":\\s*#([a-f0-9]{6})","i"))?.[1].toUpperCase();
+const androidToken=name=>androidLight.match(new RegExp(name+" = Color\\(0xFF([a-f0-9]{6})\\)","i"))?.[1].toUpperCase();
 
-test("parent/teacher mobile light surfaces are neutral, not warm cream, and consistent across clients",()=>{
-  for(const [w,a] of [["canvas","background"],["inset","surfaceVariant"],["rule","outlineVariant"]]){
-    const color=webToken(w), [r,g,b]=rgb(color);
-    assert.ok(b>=r && Math.max(r,g,b)-Math.min(r,g,b)<=12, w+" should be neutral near-gray");
-    assert.equal(androidToken(a),color,w+" matches native client");
+test("native Android and the Android web adapter share the frozen surfaces",()=>{
+  for(const [w,a,semantic] of [["canvas","background","canvas"],["inset","surfaceVariant","inset"],["rule","outlineVariant","separator"]]){
+    const color=tokens[semantic+".android"].light.slice(1);
+    assert.equal(webToken(mobile,w),color);
+    assert.equal(androidToken(a),color);
+    assert.equal(webToken(ios,w),tokens[semantic+".iOS"].light.slice(1));
   }
-  assert.ok(luminance(webToken("canvas"))>=.9,"light canvas remains near-white");
+  assert.ok(luminance(webToken(mobile,"canvas"))>=.9,"light canvas remains near-white");
 });
-test("foreground and accent retain accessible contrast on the mobile light canvas and inset",()=>{
-  const ink=base.match(/--ink:\s*#([a-f0-9]{6})/i)[1];
-  const primary=base.match(/--primary:\s*#([a-f0-9]{6})/i)[1];
-  for(const surface of [webToken("canvas"),webToken("inset"),"FFFFFF"]){
+test("foreground and accent retain accessible contrast on both mobile light palettes",()=>{
+  const ink=webToken(base,"ink");
+  const primary=webToken(base,"primary");
+  for(const css of [mobile,ios])for(const surface of [webToken(css,"canvas"),webToken(css,"inset"),"FFFFFF"]){
     assert.ok(contrast(surface,ink)>=4.5);
     assert.ok(contrast(surface,primary)>=4.5);
   }
