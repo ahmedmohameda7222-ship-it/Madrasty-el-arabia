@@ -397,12 +397,13 @@ test('the Home native pull probe exercises the separate real SchoolShell path wi
   assert.match(jobs.matrix.steps.find(s=>s.id==='select').run,/home-pull\).*matrix home-pull.*length==1/);
 });
 
-test('Native Profile pending has one eligible pilot and both supported widths in Full',async()=>{
+test('Native Profile pending targets one width per pilot and both supported widths in Full',async()=>{
   const {parse}=await import('yaml');
   const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
   const rows=androidMatrix('profile-pending').include;
   assert.deepEqual(rows,[320,390].map(width=>({width,journey:'nativeRoleProfileGuardianGerman',variant:'profile-pending'})));
   assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/profile-pending\).*matrix profile-pending.*width==390.*length==1/);
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/profile-pending-compact\).*matrix profile-pending.*width==320.*length==1/);
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_EDITOR_VARIANT,/matrix\.variant == 'profile-pending'/);
   assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/guardian-de-light-profile-save-held/);
 });
