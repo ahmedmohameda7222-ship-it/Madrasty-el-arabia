@@ -154,7 +154,7 @@ fun SchoolShell(
                 )
             },
             bottomBar = {
-                if (LocalScreenMode.current?.editing != true) SchoolNavigationBar(actor.persona, active, changeTab, unreadMessages, mayManageStudents)
+                if (LocalScreenMode.current?.showsNavigation != false) SchoolNavigationBar(actor.persona, active, changeTab, unreadMessages, mayManageStudents)
             },
         ) { insets ->
             val body: @Composable () -> Unit = {

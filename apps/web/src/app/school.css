@@ -221,6 +221,11 @@ button, a, [role="button"] { touch-action: manipulation; }
 .school-body { min-block-size: 0; flex: 1; display: flex; flex-direction: column-reverse; }
 .school-content { flex: 1; min-block-size: 0; overflow: auto; overscroll-behavior: contain; background:var(--canvas); padding: 16px var(--page-inset) 24px; }
 .school-content > * + * { margin-block-start: 16px; }
+/* Without the main bar, the scroll pane owns bottom safe-area clearance. The chat composer owns its own inset. */
+.school-shell[data-tabs-visible="false"]:not([data-view="thread"]) .school-content {
+  padding-block-end: max(24px, calc(12px + env(safe-area-inset-bottom)));
+  scroll-padding-block-end: max(24px, calc(12px + env(safe-area-inset-bottom)));
+}
 .school-overview-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: .5rem; margin-block: .75rem 0; }
 .school-overview-metrics > div { background: var(--inset); border-radius: 12px; padding: .75rem; }
 .school-overview-metrics dd { margin: 0; font-size: 1.5rem; font-weight: 700; }

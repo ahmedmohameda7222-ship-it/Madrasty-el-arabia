@@ -321,6 +321,10 @@
     --glass-shadow: 0 6px 24px rgb(0 0 0 / 14%);
     --ios-tab-clearance: calc(max(70px, 3.75rem) + max(8px, env(safe-area-inset-bottom)));
 
+    &[data-tabs-visible="false"] {
+      --ios-tab-clearance: calc(12px + env(safe-area-inset-bottom));
+    }
+
     &:not([data-view="thread"]) > .school-body {
       display: grid;
       grid-template: minmax(0, 1fr) / minmax(0, 1fr);

@@ -122,6 +122,7 @@ internal fun FinancePayerSummary(totals: List<JSONObject>, onInvoices: (() -> Un
 
 @Composable
 internal fun ParentFinanceTabs(overview:Boolean,switch:()->Unit){
+    if (de.madrasty.app.ui.LocalScreenMode.current?.showsNavigation == false) return
     androidx.compose.material3.TabRow(selectedTabIndex=if(overview)0 else 1){
         androidx.compose.material3.Tab(selected=overview,onClick={if(!overview)switch()},text={Text(stringResource(R.string.parent_finance_overview))})
         androidx.compose.material3.Tab(selected=!overview,onClick={if(overview)switch()},text={Text(stringResource(R.string.fee_invoices))})

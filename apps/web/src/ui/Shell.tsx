@@ -35,7 +35,10 @@ export function SchoolHeader({ locale, children, brandHref, notificationSettings
   const account = useRef<HTMLDialogElement>(null);
   const profileLabel = locale==="ar"?"الملف الشخصي":"Profil";
   const settingsLabel = locale==="ar"?"إعدادات التطبيق":"App-Einstellungen";
-  const settingsCurrent=displayPath(usePathname(),locale)===`/${locale}/account/preferences`;
+  const pathname=usePathname();
+  const settingsCurrent=displayPath(pathname,locale)===`/${locale}/account/preferences`;
+  const accountMenu=Boolean(profileHref && (settingsHref || roleAction));
+  useLayoutEffect(()=>{account.current?.close();},[pathname]);
   return (
     <header className="school-header">
       <Link className="brand" href={brandHref ?? `/${locale}`} aria-label={text.school} title={text.school}>
@@ -45,11 +48,13 @@ export function SchoolHeader({ locale, children, brandHref, notificationSettings
       {contextualBack && <div className="school-header-context">{contextualBack}</div>}
       <div className="header-actions">
         {children}
-        {profileHref ? <button type="button" className="plain-button account-profile-action" aria-label={profileLabel}
+        {profileHref ? accountMenu ? <button type="button" className="plain-button account-profile-action" aria-label={profileLabel}
           aria-haspopup="dialog" onClick={()=>account.current?.showModal()}><AccountIcon name="user"/></button>
+          : <SchoolLink href={profileHref} className="plain-button account-profile-action" aria-label={profileLabel}><AccountIcon name="user"/></SchoolLink>
+          : settingsHref ? <SchoolLink href={settingsHref} className="plain-button app-settings-trigger account-settings-action" aria-current={settingsCurrent?"page":undefined} aria-label={settingsLabel}><AccountIcon name="settings"/></SchoolLink>
           : <AppSettingsSheet locale={locale}>{notificationSettings}</AppSettingsSheet>}
       </div>
-      {profileHref && <dialog ref={account} className="scope-sheet account-actions" aria-label={profileLabel}>
+      {accountMenu && profileHref && <dialog ref={account} className="scope-sheet account-actions" aria-label={profileLabel}>
         <div className="sheet-header">
           <button type="button" className="plain-button" onClick={()=>account.current?.close()}>{text.close}</button>
         </div>
@@ -362,7 +367,8 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
       }}><Icon name="switchRole"/>{switchLabel}</button>
   );
   const rolePicker = roleTargets.length > 0 && !directRole && (
-    <dialog ref={roleDialog} className="scope-sheet" aria-label={switchLabel}>
+    <dialog ref={roleDialog} className="scope-sheet" aria-label={switchLabel}
+      onClose={()=>shell.current?.querySelector<HTMLButtonElement>(".account-profile-action")?.focus({preventScroll:true})}>
       <div className="sheet-header"><h2>{switchLabel}</h2><button className="plain-button" type="button" onClick={() => roleDialog.current?.close()}>{text.close}</button></div>
       {roleTargets.map(role => <button key={role} type="button" className="plain-button" onClick={() => {
         roleDialog.current?.close();
@@ -372,7 +378,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   );
   const header = <SchoolHeader roleAction={roleAction} locale={locale} brandHref={`${root}/home`} profileHref={profileHref} settingsHref={settingsHref} contextualBack={compactBack ? (onProfile||onPreferences||guardian&&onNotifications)?profileBack:invoiceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} compact/> : undefined}><NotificationLink locale={locale} returnTo={guardian?(onProfile||onNotifications||onPreferences?returnTo:profileReturn(locale,pathname+(search?"?"+search:""))):undefined}/></SchoolHeader>;
   return (
-    <div ref={shell} className="school-shell" data-screen-mode={screenMode} data-theme={theme} data-persona={actor.persona} data-reference-kinder={guardian&&pathname===`${root}/children`?"true":undefined} data-reference-root={guardian&&([`${root}/home`,`${root}/children`,`${root}/calendar`,`${root}/more`,`${root}/more/reports`,`${root}/more/finance-reports`,`${root}/more/invoices`].includes(pathname)||(active==="children"&&!chatViewport)||onProfile||onNotifications||onPreferences||(pathname===`${root}/messages`&&!threadScreen))?"true":undefined} data-reference-start={guardian&&pathname===`${root}/home`?"true":undefined} data-reference-inbox={guardian&&pathname===`${root}/messages`&&!threadScreen?"true":undefined} data-contextual-back={compactBack ? "true" : undefined} data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>
+    <div ref={shell} className="school-shell" data-screen-mode={screenMode} data-tabs-visible={showTabs} data-theme={theme} data-persona={actor.persona} data-reference-kinder={guardian&&pathname===`${root}/children`?"true":undefined} data-reference-root={guardian&&([`${root}/home`,`${root}/children`,`${root}/calendar`,`${root}/more`,`${root}/more/reports`,`${root}/more/finance-reports`,`${root}/more/invoices`].includes(pathname)||(active==="children"&&!chatViewport)||onProfile||onNotifications||onPreferences||(pathname===`${root}/messages`&&!threadScreen))?"true":undefined} data-reference-start={guardian&&pathname===`${root}/home`?"true":undefined} data-reference-inbox={guardian&&pathname===`${root}/messages`&&!threadScreen?"true":undefined} data-contextual-back={compactBack ? "true" : undefined} data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>
       <a className="skip-link" href="#school-content">{text.skip}</a>
       {changingTo && <div className="workspace-switch-overlay" role="status">
         <p>{locale === "ar" ? `جارٍ الانتقال من واجهة ${roleName(actor.persona)} إلى واجهة ${roleName(changingTo)}…` : `Wechsel von ${roleName(actor.persona)} zu ${roleName(changingTo)} …`}</p>

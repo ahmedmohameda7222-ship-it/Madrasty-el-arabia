@@ -115,6 +115,7 @@ import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.PolishRow
 import de.madrasty.app.ui.LocalScreenMode
 import de.madrasty.app.ui.ScreenMode
+import de.madrasty.app.ui.ScreenKind
 import de.madrasty.app.ui.SchoolShell
 import de.madrasty.app.ui.SchoolTab
 import de.madrasty.app.ui.InterfaceLanguageWorkspace
@@ -167,6 +168,20 @@ internal sealed interface WorkspacePage {
     data class Queue(val selection: WorkQueueSelection) : WorkspacePage
 }
 
+// Presentation only: callers, routes and rights remain owned by SchoolNavigation.
+private fun workspaceScreenKind(page: WorkspacePage, notificationHasTabCaller: Boolean = false): ScreenKind = when (page) {
+    WorkspacePage.Tabs -> ScreenKind.Root
+    WorkspacePage.Account, WorkspacePage.Profile, WorkspacePage.Security, is WorkspacePage.Credential -> ScreenKind.Account
+    is WorkspacePage.Thread -> ScreenKind.Thread
+    WorkspacePage.OfflineAttendance, is WorkspacePage.ResourceUnavailable -> ScreenKind.Offline
+    WorkspacePage.Bank, is WorkspacePage.IssueInvoices, is WorkspacePage.Payment, is WorkspacePage.Excuse, is WorkspacePage.Import -> ScreenKind.Task
+    is WorkspacePage.Notifications -> if (notificationHasTabCaller) ScreenKind.Browse else ScreenKind.Account
+    is WorkspacePage.Publication -> if (page.create) ScreenKind.Task else ScreenKind.Browse
+    is WorkspacePage.Gradebook -> if (page.work != null) ScreenKind.Task else ScreenKind.Browse
+    is WorkspacePage.Family -> if (page.addGuardian) ScreenKind.Task else ScreenKind.Browse
+    else -> ScreenKind.Browse
+}
+
 private fun WorkspacePage.isLegacyAcademicPage()=when(this){
     is WorkspacePage.Gradebook,is WorkspacePage.Homework,is WorkspacePage.Report,
     is WorkspacePage.Exams,is WorkspacePage.Evaluations,is WorkspacePage.AcademicWork,is WorkspacePage.Curriculum->true
@@ -215,7 +230,8 @@ internal class SchoolNavigation {
         attendanceDate = null
     }
     fun hasTabCaller() = previous.lastOrNull()?.let {
-        it != WorkspacePage.Account && it != WorkspacePage.Profile && it != WorkspacePage.Security && it !is WorkspacePage.Credential
+        val kind = workspaceScreenKind(it)
+        kind == ScreenKind.Root || kind == ScreenKind.Browse
     } == true
     fun activeTab(persona: Persona): SchoolTab = (previous + page).fold(tab) { caller, next -> workspaceTabOwner(next, persona, caller) }
     fun switchRoot(next: SchoolTab) {
@@ -451,12 +467,14 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         }
         return
     }
-    val mode = remember(session.actor, page) { ScreenMode() }
+    val kind = workspaceScreenKind(page, state.hasTabCaller())
+    val mode = remember(session.actor, page, kind) { ScreenMode(kind) }
     if (page == WorkspacePage.Tabs) {
         CompositionLocalProvider(LocalScreenMode provides mode) { SchoolTabs(model,session,state,rights,roleAction) }
         return
     }
     if(page is WorkspacePage.Thread){
+        CompositionLocalProvider(LocalScreenMode provides mode) {
         if(LocalConfiguration.current.screenWidthDp>=840&&state.tab==SchoolTab.Messages){
             Row(Modifier.fillMaxSize().safeDrawingPadding()){
                 Column(Modifier.weight(.35f).fillMaxSize().padding(12.dp)){
@@ -467,6 +485,7 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
                 Box(Modifier.weight(.65f).fillMaxSize()){key(page.id){ThreadScreen(model,page.id,state.chatDrafts,state::openReportSource,state::back)}}
             }
         }else key(page.id){ThreadScreen(model,page.id,state.chatDrafts,state::openReportSource,state::back)}
+        }
         return
     }
     val body: @Composable () -> Unit = {
@@ -579,22 +598,13 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
     }
     }
     }
-    val browse = when (page) {
-        WorkspacePage.Account, WorkspacePage.Profile, WorkspacePage.Security, is WorkspacePage.Credential,
-        WorkspacePage.Bank, is WorkspacePage.IssueInvoices, is WorkspacePage.Payment, is WorkspacePage.ResourceUnavailable,
-        WorkspacePage.OfflineAttendance, is WorkspacePage.Excuse, is WorkspacePage.Import -> false
-        is WorkspacePage.Notifications -> state.hasTabCaller()
-        is WorkspacePage.Publication -> !page.create
-        is WorkspacePage.Gradebook -> page.work == null
-        is WorkspacePage.Family -> !page.addGuardian
-        else -> true
-    }
     CompositionLocalProvider(LocalScreenMode provides mode) {
-        if (browse) {
+        // Keep the frame mounted while an inline editor registers or disposes.
+        if (kind == ScreenKind.Browse) {
             val counts = ChatThreadCounts(model,state.inbox.countRevision)
             Scaffold(contentWindowInsets = WindowInsets(0,0,0,0),
                 bottomBar = {
-                    if (!mode.editing) SchoolNavigationBar(
+                    if (mode.showsNavigation) SchoolNavigationBar(
                         session.actor.persona, state.activeTab(session.actor.persona), state::switchRoot,
                         counts.unread, mayManageStudents = rights.students,
                     )
