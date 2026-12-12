@@ -799,3 +799,13 @@ test('trusted WA Inbox competing touch is one exact authorized runtime, not a We
   assert.equal(lane.artifacts,true);
   assert.deepEqual(lane.specs.map(spec=>[spec.file,spec.expected]),[['ui-inbox-axis-lock-android.spec.ts',1]]);
 });
+
+test('actual isolated Guardian deep link keeps independent history and authorized notice producer identities',()=>{
+  for(const [adapter,engine] of [['android','chromium'],['ios','webkit'],['web','chromium']]){
+    const lane=getWebLane('notice-deeplink-return-'+adapter);
+    assert.equal(lane.engine,engine);
+    assert.equal(lane.trace,'off');
+    assert.equal(lane.artifacts,true);
+    assert.deepEqual(lane.specs.map(spec=>[spec.file,spec.expected]),[['ui-notice-deeplink-return-profiles.spec.ts',1]]);
+  }
+});

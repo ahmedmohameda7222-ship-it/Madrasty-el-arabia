@@ -598,6 +598,15 @@
   "inbox-axis-lock-android": [
     "d4398f46e16f4eea8e03eef9677e06305a281cf335b99eadd2d7c32000700848"
   ],
+  "notice-deeplink-return-android": [
+    "5a91cacb41b5a8a059ef76d2860910524c0f26b36a4e2c95df53856346fd9db8"
+  ],
+  "notice-deeplink-return-ios": [
+    "76cdf66414a7a368a9a51152f5b2d268dcd418343737a2138488330e644ea3d2"
+  ],
+  "notice-deeplink-return-web": [
+    "5a91cacb41b5a8a059ef76d2860910524c0f26b36a4e2c95df53856346fd9db8"
+  ],
   "home-authorized-android-pull": [
     "1006ce270062876e61d72dc38e58a4e2e814ee51aa760d90ce3f76e35be7cf81"
   ]

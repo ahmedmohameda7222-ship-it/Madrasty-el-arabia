@@ -220,6 +220,11 @@ const lanes=Object.freeze({
   'inbox-axis-lock-android':lane('chromium',[
     run('ui-inbox-axis-lock-android.spec.ts',undefined,{},'off'),
   ],{trace:'off'}),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'notice-deeplink-return-'+adapter,lane(engine,[
+      run('ui-notice-deeplink-return-profiles.spec.ts',undefined,{QA_V3_NOTICE_DEEPLINK_ADAPTER:adapter},'off'),
+    ],{trace:'off'}),
+  ])),
   'home-authorized-android-pull':lane('chromium',[{
     ...run('ui-home-authorized-pull-android.spec.ts',undefined,{},'off'),
     requiredPngs:['qa-artifacts/ui-after/home-authorized-android-pull-held.png'],
