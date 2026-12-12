@@ -1,6 +1,6 @@
 "use client";
 import {ActiveTask} from "@/ui/ScreenMode";
-import {NativeActionGroup,NativeButton} from "@/ui/NativeControls";
+import {NativeActionGroup,NativeButton,NativeSearchField} from "@/ui/NativeControls";
 import Link from "next/link";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {useSearchParams} from "next/navigation";
@@ -33,7 +33,7 @@ export function FamilyGroupList({locale,select}:{locale:Locale;select:(id:string
  useEffect(()=>()=>pending.current?.abort(),[]);
  async function more(){if(!cursor||busy)return;pending.current?.abort();const ctrl=new AbortController();pending.current=ctrl;setBusy(true);setError("");try{const result=await requestApi(`/school/families?query=${encodeURIComponent(filter)}&cursor=${encodeURIComponent(cursor)}`,summaries,{signal:ctrl.signal});if(!ctrl.signal.aborted){setRows(old=>[...new Map([...(old??[]),...result.data].map(row=>[row.id,row])).values()]);setCursor(result.meta?.nextCursor);}}catch(e){if(!ctrl.signal.aborted)setError(err(locale,e));}finally{if(!ctrl.signal.aborted)setBusy(false);}}
  return <div className="family-directory-list">
-  <div className="family-search"><input type="search" aria-label={t.search} placeholder={t.search} value={query} onChange={e=>setQuery(e.target.value)} maxLength={120}/></div>
+  <NativeSearchField locale={locale} label={t.search} placeholder={t.search} value={query} onValueChange={setQuery} maxLength={120}/>
   <AsyncSurface locale={locale} state={error&&!rows?{kind:"error",message:error,retry:()=>refresh(v=>v+1)}:!rows?{kind:"initialLoading",shape:"list"}:!rows.length?{kind:"empty",filtered:Boolean(filter),message:filter?undefined:t.empty}:{kind:"ready",content:<ul className="group-list family-list">{rows.map(r=><li key={r.id}><button className="family-list-row" type="button" onClick={()=>select(r.id)}><span className="family-avatar"><Icon name="students"/></span><span className="family-row-label"><strong><bdi>{r.displayName}</bdi></strong><small>{r.childCount} {t.children} · {r.guardianCount} {t.adults}</small></span><Icon name="chevron"/></button></li>)}</ul>}}/>
   {error&&rows&&<p role="alert">{error}</p>}{cursor&&<button type="button" className="plain-button" disabled={busy} onClick={()=>void more()}>{t.more}</button>}
  </div>;

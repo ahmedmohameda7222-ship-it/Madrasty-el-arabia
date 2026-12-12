@@ -95,6 +95,23 @@ const lanes=Object.freeze({
       requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/class-monitor-pupil-clear-${adapter}-${locale}.png`),
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
+    ['family-group-clear-'+adapter,lane(engine,[{
+      ...run('ui-family-group-search-clear.spec.ts',undefined,{QA_V3_FAMILY_GROUP_CLEAR_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/family-group-clear-${adapter}-${locale}.png`),
+    }],{trace:'off'})],
+    ['attendance-save-retry-'+adapter,lane(engine,[{
+      ...run('ui-attendance-save-held-retry.spec.ts',undefined,{QA_V3_ATTENDANCE_RETRY_ADAPTER:adapter},'off'),
+      requiredPngs:['held','rejected','saved'].map(stage=>`qa-artifacts/ui-after/attendance-save-retry-${adapter}-${stage}.png`),
+    }],{trace:'off'})],
+    ['account-security-mode-'+adapter,lane(engine,[{
+      ...run('ui-account-security-modes.spec.ts',undefined,{QA_V3_ACCOUNT_SECURITY_MODE_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/account-security-mode-${adapter}-${locale}.png`),
+    }],{trace:'off'})],
+    ['admin-home-reduced-motion-'+adapter,lane(engine,[
+      run('ui-admin-home-reduced-motion.spec.ts',undefined,{QA_V3_HOME_REDUCED_MOTION_ADAPTER:adapter},'off'),
+    ],{trace:'off'})],
+  ])),
   'advanced-payment-chromium':advancedPayment('chromium'),
   'advanced-payment-webkit':advancedPayment('webkit'),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([profile,engine])=>[

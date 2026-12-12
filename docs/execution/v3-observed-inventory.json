@@ -301,8 +301,8 @@
   "exactGaps": [
     {
       "id": "UI-T08-10",
-      "status": "failed-retest-pending",
-      "detail": "Historical scoped branch proof remains distinct from exact current Full: WI More's visible row jumped during its actual held request. CSS repair is confirmed in bounded Chromium layout reproduction only; the precise hosted WebKit recheck is pending."
+      "status": "known-missing-verification",
+      "detail": "The exact WI More row-jump regression from Full was repaired and passed hosted after the scoped fix (49004356042/150742049280/16631268038). This WebKit probe is DOM-handler only. Installed/hardware, genuine applicable touch ownership, other pending owner profiles and the exact-tip Final remain distinct."
     },
     {
       "id": "UI-T06-06",

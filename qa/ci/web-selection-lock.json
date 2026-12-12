@@ -727,5 +727,41 @@
   ],
   "class-monitor-pupil-clear-web": [
     "afa0f190c241d560818170afdb330794a83057e6396b9d247eec53176ec98f78"
+  ],
+  "family-group-clear-ios": [
+    "b014b30f34b180ae60cf5ba7313a7c0335069a04e6c1cd38eaef90783a94b0da"
+  ],
+  "family-group-clear-android": [
+    "cc0fc928ed4fdacee684162285532cd76051181873ff4a6d1640a66323be810b"
+  ],
+  "family-group-clear-web": [
+    "cc0fc928ed4fdacee684162285532cd76051181873ff4a6d1640a66323be810b"
+  ],
+  "attendance-save-retry-ios": [
+    "b2b6e568127eea7e7c40675219d98b720ca4b4d3fda46054ba87ca1322cfff85"
+  ],
+  "attendance-save-retry-android": [
+    "4331d7a70a66433741a501d22dc3aa48b1257d826e40cf7a8fbb0c58b789f46e"
+  ],
+  "attendance-save-retry-web": [
+    "4331d7a70a66433741a501d22dc3aa48b1257d826e40cf7a8fbb0c58b789f46e"
+  ],
+  "account-security-mode-ios": [
+    "a8996a1c54a39d975690a900f2411da30c47cfe9e58bac7790dfec91ac159a7c"
+  ],
+  "account-security-mode-android": [
+    "9d34f877258e5fae87f6ea0b9630df4dc913197543d905dbbdb9e4cf44386c39"
+  ],
+  "account-security-mode-web": [
+    "9d34f877258e5fae87f6ea0b9630df4dc913197543d905dbbdb9e4cf44386c39"
+  ],
+  "admin-home-reduced-motion-ios": [
+    "7aa6d2f9fb95c28a91095e5672462491495f9df1d91e823c9f0543c931116272"
+  ],
+  "admin-home-reduced-motion-android": [
+    "160f096198395bb42d9d6fdd57fbf7ef9b2b71b0f9e87a223b9be7a2024392b9"
+  ],
+  "admin-home-reduced-motion-web": [
+    "160f096198395bb42d9d6fdd57fbf7ef9b2b71b0f9e87a223b9be7a2024392b9"
   ]
 }

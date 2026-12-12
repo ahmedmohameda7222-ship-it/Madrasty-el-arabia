@@ -936,3 +936,19 @@ test('message, archived preview and OS-focus recovery run only the three actuall
     ['message-held-retry-web','inbox-archive-web','inbox-real-focus-android-x11']);
   assert.match(row,/length==3/);
 });
+
+test('four independent exact remaining Web scopes can each run or retry without a full rebuild',async()=>{
+  const {parse}=await import('yaml');
+  const select=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(select.run,/mapped-four-gaps\).*length==12/);
+  assert.match(select.run,/mapped-four-single\)/);
+  for(const name of ['family-group-clear','attendance-save-retry','account-security-mode','admin-home-reduced-motion']){
+    for(const adapter of ['android','ios','web']){
+      const lane=getWebLane(name+'-'+adapter);
+      assert.equal(lane.engine,adapter==='ios'?'webkit':'chromium');
+      assert.equal(lane.specs.length,1);
+      assert.equal(lane.specs[0].expected,1);
+      assert.equal(lane.specs[0].trace,'off');
+    }
+  }
+});
