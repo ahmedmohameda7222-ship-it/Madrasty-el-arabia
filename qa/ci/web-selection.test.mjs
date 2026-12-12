@@ -455,3 +455,17 @@ test('actual compact voice-options checks keep exact Android Chromium and iPhone
   assert.match(journey,/getByRole\("dialog",\{name:"Geteilte Medien",exact:true\}\)/);
   assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/optionCapture.*media-overlay-upload-held/);
 });
+
+test('role workflow comparison runs only the exact coalesced locked Chromium and WebKit squads',async()=>{
+  const {parse}=await import('yaml');
+  const {readFileSync}=await import('node:fs');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs;
+  const selector=jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(selector.env.MODE,/V3_WEB_ROLE_WORKFLOW_EQUIVALENCE_PILOT/);
+  assert.match(selector.run,/role-workflow-equivalence\).*role-pages-chromium.*role-pages-webkit.*length==2/);
+  for(const engine of ['chromium','webkit']){
+    const lane=getWebLane('role-pages-'+engine);
+    assert.deepEqual(lane.specs.map(spec=>[spec.file,spec.expected]),[['role-pages.spec.ts',9]]);
+    assert.equal(lane.artifacts,false);
+  }
+});
