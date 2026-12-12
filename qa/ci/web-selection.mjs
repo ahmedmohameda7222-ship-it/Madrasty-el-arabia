@@ -35,6 +35,12 @@ const advancedPayment=(engine)=>lane(engine,[{
 }]);
 const lanes=Object.freeze({
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'calendar-event-publish-held-retry-'+adapter,lane(engine,[{
+      ...run('ui-calendar-event-publish-held-retry.spec.ts',undefined,{QA_V3_CALENDAR_EVENT_PUBLISH_ADAPTER:adapter},'off'),
+      requiredPngs:['held','rejected','published'].map(stage=>`qa-artifacts/ui-after/calendar-event-publish-held-retry-${adapter}-${stage}.png`),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
     'work-queue-numeric-'+adapter,lane(engine,[{
       ...run('ui-work-queue-numeric.spec.ts',undefined,{QA_V3_WORK_QUEUE_NUMERIC_PROFILE:adapter},'off'),
       requiredPngs:['de','ar'].flatMap(locale=>['pending','zero','empty'].map(stage=>`qa-artifacts/ui-after/work-queue-numeric-${adapter}-${locale}-${stage}.png`)),

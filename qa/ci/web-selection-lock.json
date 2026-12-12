@@ -1,4 +1,13 @@
 {
+  "calendar-event-publish-held-retry-android": [
+    "161fd21ea75a2f00b69af0ffc05a12800002206301e03327afa94b026a916e71"
+  ],
+  "calendar-event-publish-held-retry-ios": [
+    "177891748ddec59049df1b27fb5e89435551104f07ac0374f3f213c3daada12b"
+  ],
+  "calendar-event-publish-held-retry-web": [
+    "161fd21ea75a2f00b69af0ffc05a12800002206301e03327afa94b026a916e71"
+  ],
   "work-queue-numeric-android": [
     "6955d439f616c50a3dbb1dc707a44f0ba802d4c69457ec0a4a88442f5af7b76c"
   ],
