@@ -154,12 +154,12 @@ class AuthenticatedJourneyTest {
         checkKept()
     }
 
-    private fun captureProfile(name:String,fullWindow:Boolean=false){
+    private fun captureProfile(name:String,fullWindow:Boolean=false,region:SemanticsNodeInteraction?=null){
         compose.waitForIdle()
         val bitmap=if(fullWindow){
             instrumentation.waitForIdleSync()
             requireNotNull(instrumentation.uiAutomation.takeScreenshot())
-        }else compose.onRoot().captureToImage().asAndroidBitmap()
+        }else (region?:compose.onRoot()).captureToImage().asAndroidBitmap()
         val resolver=context.contentResolver
         val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
             put(MediaStore.MediaColumns.DISPLAY_NAME,name+".png")
@@ -1267,6 +1267,110 @@ class AuthenticatedJourneyTest {
             }
         }finally{
             try{repository.signOut(false)}finally{drafts.close()}
+        }
+    }
+
+    @Test fun nativeAdminBankBeneficiaryDraftGuardsBackToFeeSettings(){
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        val nav=SchoolNavigation()
+        val bankPath="/finance/bank"
+        val staged="QA Unsaved Bank Beneficiary"
+        val dialogTitle="Ungespeicherte Änderungen verwerfen?"
+        val beneficiary=hasSetTextAction() and hasText("Name des Zahlungsempfängers",substring=false)
+        val adminTab=hasClickAction() and hasText("Admin",substring=false) and !hasTestTag("workspace-role-switch")
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        fun readBank()=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest(bankPath)).getJSONObject("data")}
+        fun click(label:String,inDialog:Boolean=false){
+            val enabled=hasClickAction() and hasText(label,substring=false) and isEnabled()
+            val target=if(inDialog)enabled and hasAnyAncestor(isDialog()) else enabled
+            compose.waitUntil(25_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
+            val node=compose.onNode(target)
+            if(!inDialog&&!node.isDisplayed())node.performScrollTo()
+            node.assertIsDisplayed().performClick()
+        }
+        fun caller(){
+            compose.waitUntil(25_000){nav.page==WorkspacePage.FeeSettings()}
+            waitForText("Tarife")
+            compose.onNodeWithText("Zahlungskonto",substring=false).assertIsDisplayed()
+        }
+        fun enterBank(){
+            click("Zahlungskonto")
+            compose.waitUntil(25_000){nav.page==WorkspacePage.Bank}
+            waitForText("Neues Zahlungskonto")
+            compose.waitUntil(25_000){compose.onAllNodes(beneficiary).fetchSemanticsNodes().size==1}
+            compose.onNode(beneficiary).performScrollTo().assertIsDisplayed()
+        }
+        try{
+            assertNull(InstrumentationRegistry.getArguments().getString("pendingExitGate"))
+            compose.setContent {
+                InterfaceLanguageProvider("de",{}) {
+                    SchoolTheme(darkMode=false) {
+                        Surface {
+                            model.session?.takeIf{it.actor.persona==Persona.Admin}?.let{SchoolWorkspace(model,it,nav)}
+                        }
+                    }
+                }
+            }
+            instrumentation.runOnMainSync{model.signIn(email("admin"),password)}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure)
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Admin,actor.persona)
+            val access=decodeSchoolCapabilityAccess(runBlocking(Dispatchers.Main.immediate){model.schoolRequest("/auth/capabilities")})
+            assertTrue(access.keys.containsAll(listOf("finance.issue","bank.configure")))
+            val before=readBank()
+            val initial=before.optJSONObject("active")?.optString("beneficiary").orEmpty()
+            fun assertAuthority(){
+                assertEquals(actor,model.session?.actor)
+                // Report mismatch without printing the bank payload or IBAN.
+                assertTrue("Authoritative bank record changed without confirmation",before.toString()==readBank().toString())
+            }
+            compose.waitUntil(25_000){compose.onAllNodes(adminTab).fetchSemanticsNodes().size==1}
+            compose.onNode(adminTab).assertIsDisplayed().performTouchInput{click()}
+            compose.onNode(adminTab).assertIsSelected()
+            click("Einstellungen")
+            caller()
+            enterBank()
+            click("Zurück")
+            caller()
+            compose.onNodeWithText(dialogTitle,substring=false).assertDoesNotExist()
+
+            enterBank()
+            val input=compose.onNode(beneficiary)
+            assertNotEquals(initial,staged)
+            input.performClick().performTextReplacement(staged)
+            input.assertTextContains(staged).assertIsFocused()
+            awaitFocusedImeHidden()
+            captureProfile("bank-de-light-beneficiary-staged",region=input)
+            try{
+                // This is the application-level system Back, not only a
+                // keyboard dismissal or the operation's submit control.
+                androidx.test.espresso.Espresso.pressBack()
+                waitForText(dialogTitle)
+                compose.runOnIdle{assertEquals(WorkspacePage.Bank,nav.page)}
+                captureProfile("bank-de-light-beneficiary-confirm",region=compose.onNodeWithText(dialogTitle,substring=false))
+                click("Abbrechen",inDialog=true)
+                input.assertTextContains(staged).assertIsFocused()
+                compose.runOnIdle{assertEquals(WorkspacePage.Bank,nav.page)}
+                assertAuthority()
+                captureProfile("bank-de-light-beneficiary-kept",region=input)
+                click("Zurück")
+                waitForText(dialogTitle)
+                click("Änderungen verwerfen",inDialog=true)
+                caller()
+                enterBank()
+                val restored=compose.onNode(beneficiary).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+                assertTrue("Reopened beneficiary did not match the authorized baseline",restored==initial)
+                compose.onNodeWithText("Aktuelles Passwort",substring=false).assertDoesNotExist()
+            }finally{assertAuthority()}
+        }finally{
+            instrumentation.runOnMainSync{if(model.session!=null)model.signOut(false)}
+            compose.waitUntil(35_000){!model.pending}
+            instrumentation.runOnMainSync{store.clear()}
         }
     }
 

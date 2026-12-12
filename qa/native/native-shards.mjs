@@ -22,8 +22,13 @@ export const nativeJourneys=[
   "nativeAdminContactBroadcastBothCohorts",
   "nativePromotedTeacherSwitchesAdminAndReturnsToTeaching"
 ];
+export const optionalNativeJourneys=Object.freeze({
+  bankDirty:"nativeAdminBankBeneficiaryDraftGuardsBackToFeeSettings",
+});
+const acceptedNativeJourney=name=>nativeJourneys.includes(name)||Object.values(optionalNativeJourneys).includes(name);
 export const screenshotMinimums={
   "nativeRoleProfileLoginMatrix": 4,
+  [optionalNativeJourneys.bankDirty]: 3,
   "nativeRoleProfileGuardianGerman": 16,
   "nativeRoleProfileGuardianArabic": 16,
   "nativeRoleProfileTeacherGerman": 14,
@@ -43,7 +48,7 @@ export const screenshotMinimums={
 };
 export function selectedJourneys(value){
   if(value===undefined||value==="")return nativeJourneys;
-  assert.ok(nativeJourneys.includes(value),"Unknown native journey");
+  assert.ok(acceptedNativeJourney(value),"Unknown native journey");
   return [value];
 }
 export function verifyNativeXml(xml,expected){
@@ -58,7 +63,7 @@ export function verifyNativeXml(xml,expected){
 
 /** Accept only the real AndroidJUnitRunner's complete, successful single-method stream. */
 export function verifyNativeInstrumentation(raw,expected){
-  assert.ok(nativeJourneys.includes(expected),"Unknown native journey");
+  assert.ok(acceptedNativeJourney(expected),"Unknown native journey");
   const lines=raw.replace(/\r/g,"").split("\n");
   const matches=(re)=>lines.map(line=>line.match(re)).filter(Boolean).map(match=>match[1]);
   assert.deepEqual(matches(/^INSTRUMENTATION_STATUS_CODE: (-?\d+)\s*$/),["1","0"],"Expected one started and one passed method");

@@ -1,6 +1,6 @@
 import {pathToFileURL} from 'node:url';
 import {readFileSync} from 'node:fs';
-import {nativeJourneys} from '../native/native-shards.mjs';
+import {nativeJourneys,optionalNativeJourneys} from '../native/native-shards.mjs';
 
 const ordinary=Object.freeze({
   'attendance-back':'uiT0405SystemBackDoesNotLeaveAnActiveAttendanceTask',
@@ -96,7 +96,9 @@ export function androidMatrix(kind){
   if(kind==='scoped-draft-language')return {include:scopedLanguage};
   const preferencesPull=systemProfileBack.map(row=>({...row,variant:'preferences-draft-pull'}));
   if(kind==='preferences-draft-pull')return {include:preferencesPull};
-  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...voiceContact,...individualGrade,...dirtyPayment,...dirtyReview,...systemGradeBack,...systemProfileBack,...financeTaskShell,...financeQuickShell,...heldTeacherRead,...nativeInboxPull,...nativeInboxIme,...profilePending,...rootReselect,...detailReselect,...profileEdge,...publicationPending,...authHomePull,...dirtyRoleProfile,...dirtyTaskPull,...scopedLanguage,...preferencesPull]};
+  const bankDirty=[320,390].map(width=>({width,journey:optionalNativeJourneys.bankDirty}));
+  if(kind==='native-bank-dirty')return {include:bankDirty};
+  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...voiceContact,...individualGrade,...dirtyPayment,...dirtyReview,...systemGradeBack,...systemProfileBack,...financeTaskShell,...financeQuickShell,...heldTeacherRead,...nativeInboxPull,...nativeInboxIme,...profilePending,...rootReselect,...detailReselect,...profileEdge,...publicationPending,...authHomePull,...dirtyRoleProfile,...dirtyTaskPull,...scopedLanguage,...preferencesPull,...bankDirty]};
   throw new Error(`Unknown Android V3 matrix: ${JSON.stringify(kind)}`);
 }
 if(import.meta.url===pathToFileURL(process.argv[1]??'').href){

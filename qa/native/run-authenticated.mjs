@@ -10,7 +10,7 @@ import {get} from "node:https";
 import {setTimeout as delay} from "node:timers/promises";
 import {productionBindings,productionOrigin as webOrigin} from "../performance/production-bindings.mjs";
 import {localCertificates,loopbackProxy} from "../performance/production-transport.mjs";
-import {selectedJourneys,verifyNativeXml,verifyNativeInstrumentation,screenshotMinimums} from "./native-shards.mjs";
+import {selectedJourneys,verifyNativeXml,verifyNativeInstrumentation,screenshotMinimums,optionalNativeJourneys} from "./native-shards.mjs";
 import {checkWebResult} from "../ci/web-result.mjs";
 import {createPendingExitGate,pendingExitKind,nativeExpiryIdentity,nativeExpiryDiagnostic} from "./pending-exit-gate.mjs";
 import {createInboxRefreshProbe} from "./inbox-refresh-probe.mjs";
@@ -472,6 +472,10 @@ try{
       mkdirSync("qa-artifacts/native-account",{recursive:true});
       command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
       assert.ok(readdirSync("qa-artifacts/native-account").filter(name=>name.endsWith(".png")).length>=minimum,"Expected real screenshots for every selected visual journey");
+      if(selected.includes(optionalNativeJourneys.bankDirty))for(const stage of ["staged","confirm","kept"]){
+        const png=readFileSync(join("qa-artifacts/native-account","bank-de-light-beneficiary-"+stage+".png"));
+        assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact cropped Native Bank capture");
+      }
       if(inboxPull)for(const name of inboxIme?["guardian-de-dark-inbox-ime-before","guardian-de-dark-inbox-ime-after"]:
         ["guardian-de-dark-inbox-native-before-threshold","guardian-de-dark-inbox-native-above-threshold"]){
         const png=readFileSync(join("qa-artifacts/native-account",name+".png"));

@@ -181,7 +181,7 @@ test('full Android preserves all authentic journeys and adds exactly both distin
   const advanced=androidMatrix('advanced-payment').include;
   assert.deepEqual(advanced.map(row=>row.width),[320,390]);
   assert.ok(advanced.every(row=>row.journey==='nativeFinancePaymentPersistsAndPayerReadsReceipt'&&row.variant==='advanced-payment'));
-  assert.deepEqual(androidMatrix('authenticated-full').include,[...androidMatrix('authenticated').include,...advanced,...androidMatrix('wide-voice').include,...androidMatrix('dirty-editors').include,...androidMatrix('voice-discard').include,...androidMatrix('voice-expiry').include,...androidMatrix('voice-contact-overlay').include,...androidMatrix('individual-grade').include,...androidMatrix('dirty-payment').include,...androidMatrix('dirty-payment-review').include,...androidMatrix('system-grade-back').include,...androidMatrix('system-profile-back').include,...androidMatrix('finance-task-shell').include,...androidMatrix('finance-quick-shell').include,...androidMatrix('held-teacher-read').include,...androidMatrix('inbox-pull').include,...androidMatrix('inbox-pull-ime').include,...androidMatrix('profile-pending').include,...androidMatrix('root-reselect').include,...androidMatrix('detail-reselect').include,...androidMatrix('profile-edge').include,...androidMatrix('publication-pending').include,...androidMatrix('home-pull-authenticated').include,...androidMatrix('dirty-role-profile').include,...androidMatrix('profile-pull-dirty').include,...androidMatrix('scoped-draft-language').include,...androidMatrix('preferences-draft-pull').include]);
+  assert.deepEqual(androidMatrix('authenticated-full').include,[...androidMatrix('authenticated').include,...advanced,...androidMatrix('wide-voice').include,...androidMatrix('dirty-editors').include,...androidMatrix('voice-discard').include,...androidMatrix('voice-expiry').include,...androidMatrix('voice-contact-overlay').include,...androidMatrix('individual-grade').include,...androidMatrix('dirty-payment').include,...androidMatrix('dirty-payment-review').include,...androidMatrix('system-grade-back').include,...androidMatrix('system-profile-back').include,...androidMatrix('finance-task-shell').include,...androidMatrix('finance-quick-shell').include,...androidMatrix('held-teacher-read').include,...androidMatrix('inbox-pull').include,...androidMatrix('inbox-pull-ime').include,...androidMatrix('profile-pending').include,...androidMatrix('root-reselect').include,...androidMatrix('detail-reselect').include,...androidMatrix('profile-edge').include,...androidMatrix('publication-pending').include,...androidMatrix('home-pull-authenticated').include,...androidMatrix('dirty-role-profile').include,...androidMatrix('profile-pull-dirty').include,...androidMatrix('scoped-draft-language').include,...androidMatrix('preferences-draft-pull').include,...androidMatrix('native-bank-dirty').include]);
   const step=jobs.matrix.steps.find(job=>job.id==='select');
   assert.match(step.run,/full\).*authenticated-full/);
   assert.match(step.run,/advanced-payment\).*matrix advanced-payment.*length==2/);
@@ -546,8 +546,16 @@ test('actual Native scoped presentation draft is independent of visual-only Prof
 test('new authenticated replay-only modes cannot accidentally start ordinary or private-media workload',async()=>{
   const {parse}=await import('yaml');
   const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
-  for(const mode of ['voice-contact-compact','scoped-draft-language','preferences-draft-pull']){
+  for(const mode of ['voice-contact-compact','scoped-draft-language','preferences-draft-pull','native-bank-dirty']){
     for(const job of ['ordinary-apks','private-media','complete'])assert.ok(jobs[job].if.includes("outputs.mode != '"+mode+"'"));
     assert.ok(jobs['recording-checkpoint'].if.includes("outputs.mode == '"+mode+"'"));
   }
+});
+
+test('real Native Bank dirty-exit producer runs only when explicitly selected or in Full',async()=>{
+  const {nativeJourneys,optionalNativeJourneys,selectedJourneys}=await import('../native/native-shards.mjs');
+  const journey=optionalNativeJourneys.bankDirty;
+  assert.ok(!nativeJourneys.includes(journey));
+  assert.deepEqual(selectedJourneys(journey),[journey]);
+  assert.deepEqual(androidMatrix('native-bank-dirty').include,[320,390].map(width=>({width,journey})));
 });
