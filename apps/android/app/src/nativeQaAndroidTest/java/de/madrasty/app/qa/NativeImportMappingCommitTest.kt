@@ -4,8 +4,13 @@ import android.app.Application
 import android.content.ContentValues
 import android.graphics.Bitmap
 import android.os.Environment
+import android.os.IBinder
 import android.provider.MediaStore
+import android.view.View
+import android.view.inspector.WindowInspector
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -34,15 +39,57 @@ class NativeImportMappingCommitTest {
     private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
     private val context get()=instrumentation.targetContext
 
+    // This is the actual composed app host, not whichever accessibility
+    // window UiAutomation chose for the current hierarchy snapshot.
+    private var workspaceWindow:View?=null
+    private fun focusedWorkspaceToken():IBinder?{
+        var token:IBinder?=null
+        instrumentation.runOnMainSync{
+            val view=workspaceWindow
+            if(view!=null&&view.context.packageName==context.packageName&&
+                view.isAttachedToWindow&&view.isShown&&view.hasWindowFocus()){
+                token=view.windowToken
+            }
+        }
+        return token
+    }
+    private fun ownerDiagnostic(stage:String){
+        var shown=0
+        var focused=0
+        var appFocused=0
+        instrumentation.runOnMainSync{
+            val roots=WindowInspector.getGlobalWindowViews().filter{it.isAttachedToWindow&&it.isShown}
+            shown=roots.size
+            focused=roots.count{it.hasWindowFocus()}
+            appFocused=roots.count{it.hasWindowFocus()&&it.context.packageName==context.packageName}
+        }
+        val root=instrumentation.uiAutomation.rootInActiveWindow
+        val owner=try{when(root?.packageName?.toString()){
+            null->"none"
+            context.packageName->"app"
+            "com.android.systemui"->"system-ui"
+            "com.android.launcher3","com.google.android.apps.nexuslauncher"->"launcher"
+            "android"->"android"
+            else->"other"
+        }}finally{root?.recycle()}
+        android.util.Log.e("MadrastyNativeQA","Native Import capture stage=$stage shown=$shown focused=$focused appFocused=$appFocused a11yOwner=$owner")
+    }
     private fun capture(stage:String){
         compose.waitForIdle()
         instrumentation.waitForIdleSync()
-        fun activeApp(){
-            val root=instrumentation.uiAutomation.rootInActiveWindow
-            try{assertEquals(context.packageName,root?.packageName?.toString())}finally{root?.recycle()}
+        val bitmap=try{
+            compose.waitUntil(7_500){focusedWorkspaceToken()!=null}
+            val token=requireNotNull(focusedWorkspaceToken())
+            val image=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+            if(focusedWorkspaceToken()!=token){
+                image.recycle()
+                error("The focused Import workspace window changed during raster capture")
+            }
+            image
+        }catch(error:Throwable){
+            runCatching{ownerDiagnostic(stage)}
+            throw error
         }
-        activeApp()
-        val bitmap=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
         val resolver=context.contentResolver
         val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
             put(MediaStore.MediaColumns.DISPLAY_NAME,"admin-de-import-edit-$stage.png")
@@ -52,7 +99,6 @@ class NativeImportMappingCommitTest {
         }))
         try{
             requireNotNull(resolver.openOutputStream(uri)).use{assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}
-            activeApp()
             resolver.update(uri,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)
         }finally{bitmap.recycle()}
     }
@@ -139,6 +185,8 @@ class NativeImportMappingCommitTest {
         }
         try{
             compose.setContent{
+                val actualHost=LocalView.current
+                SideEffect{workspaceWindow=actualHost.rootView}
                 InterfaceLanguageProvider("de",{}){
                     SchoolTheme(darkMode=false){Surface{model.session?.let{session->SchoolWorkspace(model,session,nav)}}}
                 }

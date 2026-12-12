@@ -156,6 +156,8 @@
 .iconButton { padding: 0; min-inline-size: 44px; min-block-size: 44px; border-radius: 10px; font-size: 1.5rem; flex: none; }
 .modalActions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px;
   margin-top: 22px; }
+.removeConfirmation { border-radius: 24px; }
+.removeConfirmation .modalActions { gap: 12px; }
 .weekSelector { display:grid; grid-template-columns:repeat(7,minmax(44px,1fr)); gap:8px; overflow-x:auto; }
 .weekActive,.weekIdle { border: 1px solid var(--control-outline); border-radius: 9px; min-width: 0; min-height: 51px;
   display: flex; flex-direction: column; gap: 0; align-items: center; justify-content: center; background: var(--card);

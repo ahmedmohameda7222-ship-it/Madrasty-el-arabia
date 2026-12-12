@@ -151,9 +151,9 @@ function Notice({ error, success }: { error: string; success: string }) {
     {error || success}
   </p>;
 }
-function Modal({ locale, title, sub, children, close, busy, trigger }: { locale: Locale; title: string; sub?: string; children: ReactNode; close: () => void; busy: boolean; trigger: RefObject<HTMLElement | null> }) {
+function Modal({ locale, title, sub, children, close, busy, trigger, removal = false }: { locale: Locale; title: string; sub?: string; children: ReactNode; close: () => void; busy: boolean; trigger: RefObject<HTMLElement | null>; removal?: boolean }) {
   const dismiss = () => { if (!busy) close(); };
-  return <NativeOverlay open onDismiss={dismiss} trigger={trigger} dismissOutside className={styles.modal} aria-label={title}>
+  return <NativeOverlay open onDismiss={dismiss} trigger={trigger} dismissOutside className={removal ? styles.modal + " " + styles.removeConfirmation : styles.modal} aria-label={title}>
       <div className={styles.modalHeader}><div><h2>{title}</h2>{sub && <p>{sub}</p>}</div>
         <NativeIconButton className={styles.iconButton} disabled={busy} onClick={dismiss} aria-label={dictionary(locale).close}>×</NativeIconButton>
       </div>
@@ -660,7 +660,7 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
           onClick={() => void updateYear({ state: "closed" })}>{t.closeYear}</button></div>
     </Modal>}
 
-    {modal === "remove" && direct && <Modal locale={locale} busy={dialogBusy} trigger={modalOpener} title={t.removeConfirm} sub={t.removeBody} close={() => setModal(null)}>
+    {modal === "remove" && direct && <Modal removal locale={locale} busy={dialogBusy} trigger={modalOpener} title={t.removeConfirm} sub={t.removeBody} close={() => setModal(null)}>
       <p className={styles.warning}>{formatDate(selectedDate, locale)} · {direct.classId ? classes.find(c => c.id === direct.classId)?.code : t.school} · {direct.reason}</p>
       <Notice error={modalError} success=""/>
       <div className={styles.modalActions}><button className={styles.secondary} disabled={dialogBusy} onClick={() => setModal(null)}>{t.cancel}</button>

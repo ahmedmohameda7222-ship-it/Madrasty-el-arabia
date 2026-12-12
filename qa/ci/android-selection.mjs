@@ -221,7 +221,7 @@ export function androidMatrix(kind){
   const nativeMonitorSearch=[320,390].map(width=>({width,journey:optionalNativeJourneys.monitorClassClear}));
   if(kind==='native-monitor-class-clear')return {include:nativeMonitorSearch};
   if(kind==='native-monitor-and-material-witnesses')return {include:[...nativeMonitorSearch,...guardianPersistentNav,...guardianMaterialRipple]};
-  if(kind==='native-search-motion-grade-compile-retest')return {include:[...nativeInboxSearch,...nativeMonitorSearch,...guardianPersistentNav,...guardianMaterialRipple,...individualGradeSaveRetry,...compactInvoiceHistory]};
+  if(kind==='native-search-motion-grade-compile-retest')return {include:[...nativeInboxSearch,...nativeMonitorSearch,...guardianPersistentNav,...guardianMaterialRipple,...individualGradeSaveRetry,...compactInvoiceHistory,...nativeImportEditCommit]};
   if(kind==='native-disclosures-two-owners')return {include:[...homeworkDisclosure,...invoiceHistoryDisclosure]};
   if(kind==='disclosure-mic-ripple-replay')return {include:[...homeworkDisclosure,...invoiceHistoryDisclosure,...microphoneOsDenial,...guardianMaterialRipple]};
   const customInvoiceReviewEdit=[{width:390,journey:optionalNativeJourneys.customInvoiceReviewEdit}];
