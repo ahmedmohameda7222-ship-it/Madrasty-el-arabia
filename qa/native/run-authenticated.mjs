@@ -19,6 +19,7 @@ import {createScopeReadGate} from "./scope-read-gate.mjs";
 import {createReportRevokeGate} from "./report-revoke-gate.mjs";
 import {createPublicationRetryGate} from "./publication-retry-gate.mjs";
 import {createPaymentRetryGate} from "./payment-retry-gate.mjs";
+import {createContactTextRetryGate} from "./contact-text-retry-gate.mjs";
 
 const authOrigin="https://127.0.0.1:55425";
 assert.equal(process.env.GITHUB_ACTIONS,"true");
@@ -91,6 +92,30 @@ const qaShell=(script)=>new Promise((resolve,reject)=>{
   execFile("adb",["shell","-T","run-as de.madrasty.app.nativeqa sh -c '"+script+"'"],{timeout:3000},(error)=>error?reject(error):resolve());
 });
 const reportStages=["armed","old-ready","revoked","first","first-read","release","retry","retry-read","finished"];
+const contactTextRetry=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.contactTextRetry;
+const contactTextStages=["armed","held","reject","retry-held","submit","reaction-target","finished"];
+const contactTextFile=stage=>{
+  assert.ok(contactTextStages.includes(stage));
+  return "files/native-qa-text-retry-"+stage;
+};
+let contactTextThread;
+const hasContactTextMark=stage=>qaShell("test -f "+contactTextFile(stage)).then(()=>true,()=>false);
+async function contactTextBarrier(ready,release){
+  assert.ok(await hasContactTextMark("armed"),"Isolated Native text retry was not armed");
+  await qaShell("umask 077; touch "+contactTextFile(ready));
+  const deadline=Date.now()+45_000;
+  do{
+    if(await hasContactTextMark(release))return;
+    await delay(150);
+  }while(Date.now()<deadline);
+  throw Error("Isolated Native text retry phase was not acknowledged");
+}
+const contactTextGate=contactTextRetry?createContactTextRetryGate({
+  thread:()=>contactTextThread,
+  holdFirst:()=>contactTextBarrier("held","reject"),
+  holdRetry:()=>contactTextBarrier("retry-held","submit"),
+  reactionTarget:()=>command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat",contactTextFile("reaction-target")]),
+}):undefined;
 const paymentRetryFiles=["armed","held","reject","provider-ready","deliver","finished"];
 const paymentRetryFile=stage=>{
   assert.ok(paymentRetryFiles.includes(stage));
@@ -263,7 +288,7 @@ const browserVoiceGate=browserDiscard?createPendingExitGate("voice",async()=>{
   throw Error("Browser did not acknowledge the isolated voice discard");
 },{discard:true}):undefined;
 const instrument=(selector)=>new Promise((resolve,reject)=>{
-  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),...(paymentRetryGate?["-e","paymentRetryGate","payment-retry"]:[]),...(publicationRetryGate?["-e","publicationRetryGate","publication-retry"]:[]),...(scopeVariant?["-e","scopeVariant",scopeVariant]:[]),...(inboxVariant?["-e","inboxVariant",inboxVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
+  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),...(contactTextGate?["-e","contactTextRetryGate","contact-text-retry"]:[]),...(paymentRetryGate?["-e","paymentRetryGate","payment-retry"]:[]),...(publicationRetryGate?["-e","publicationRetryGate","publication-retry"]:[]),...(scopeVariant?["-e","scopeVariant",scopeVariant]:[]),...(inboxVariant?["-e","inboxVariant",inboxVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
   let output="",overflow=false;
   child.stdout.setEncoding("utf8");
   child.stdout.on("data",chunk=>{
@@ -362,8 +387,8 @@ try{
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
-    beforeForward:paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision),
-    observeStatus:publicationRetryGate?.observeStatus??observeAppStatus??observeReportScope,
+    beforeForward:contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision),
+    observeStatus:contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeAppStatus??observeReportScope,
     beforeDelivery:paymentRetryGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery,
     observeDelivery:paymentRetryGate?.observeDelivery??reportRevokeGate?.observeDelivery,
     observeReceiptIdentity:paymentRetryGate?.observeIdentity});
@@ -444,6 +469,10 @@ try{
       reportRevokeChild=JSON.parse(readFileSync(fixturePath,"utf8")).ids?.omar;
       assert.match(reportRevokeChild??"",/^[a-f0-9-]{36}$/);
     }
+    if(contactTextGate){
+      contactTextThread=JSON.parse(readFileSync(fixturePath,"utf8")).chat?.thread;
+      assert.match(contactTextThread??"",/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
+    }
     console.log("QA APK assembly and real provider fixture seed finished");
   }else{
     await run("pnpm",["exec","tsx","qa/native/seed.ts",fixturePath],seedEnv);
@@ -516,6 +545,7 @@ try{
     if(preferenceProbes)await qaShell("rm -f files/native-qa-prefs-clean files/native-qa-prefs-dirty files/native-qa-prefs-ready files/native-qa-prefs-release files/native-qa-prefs-finished");
     if(publicationRetryGate)await qaShell("rm -f "+publicationRetryFiles.join(" "));
     if(paymentRetryGate)await qaShell("rm -f "+paymentRetryFiles.map(paymentRetryFile).join(" "));
+    if(contactTextGate)await qaShell("rm -f "+contactTextStages.map(contactTextFile).join(" "));
     if(reportRevocation)await qaShell("rm -f "+reportStages.map(reportFile).join(" "));
     console.log("Verified private native fixture; starting exact Android method "+selected[0]);
     const raw=await instrument(selector);
@@ -540,6 +570,11 @@ try{
         assert.ok(await hasPaymentRetryMark("finished"),"Exact Native payment retry result was not verified in the UI");
         paymentRetryGate.verifyCompleted();
         console.log("Verified identical isolated Native receipt retry command, one pre-provider rejection and one authentic receipt delivery.");
+      }
+      if(contactTextGate){
+        assert.ok(await hasContactTextMark("finished"),"Exact Native text retry/reaction UI did not finish");
+        contactTextGate.verifyCompleted();
+        console.log("Verified one isolated Native text rejection, one authoritative send retry and one correctly targeted reaction.");
       }
       scopeReadGate?.verifyCompleted();
       if(reportRevokeGate){
@@ -608,6 +643,10 @@ try{
         const png=readFileSync(join("qa-artifacts/native-account","finance-de-payment-retry-"+stage+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact Native payment retry capture");
       }
+      if(contactTextGate)for(const stage of ["held","rejected","reacted"]){
+        const png=readFileSync(join("qa-artifacts/native-account","guardian-de-contact-text-retry-"+stage+".png"));
+        assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact Native text retry/reaction capture");
+      }
       if(selected.includes(optionalNativeJourneys.inboxRootReselect))for(const stage of ["scrolled","reset"]){
         const png=readFileSync(join("qa-artifacts/native-account","guardian-de-light-inbox-clean-reselect-"+stage+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact authenticated Native Inbox reset capture");
@@ -671,6 +710,8 @@ try{
   // Keep the private resource directory alive until asynchronous assembly exits.
   if(assemble)await Promise.allSettled([assemble]);
   if(privateFixtureInstalled){
+    if(contactTextGate)try{await qaShell("rm -f "+contactTextStages.map(contactTextFile).join(" "));}
+    catch{console.error("Private Native text retry coordination cleanup failed; disposable emulator will be destroyed");}
     if(paymentRetryGate)try{await qaShell("rm -f "+paymentRetryFiles.map(paymentRetryFile).join(" "));}
     catch{console.error("Private payment retry coordination cleanup failed; disposable emulator will be destroyed");}
     if(publicationRetryGate)try{await qaShell("rm -f "+publicationRetryFiles.join(" "));}

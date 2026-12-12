@@ -8,6 +8,7 @@ import {schoolFixtures} from "../fixtures/school";
 import {fixtureApi} from "../support/api";
 import {browserOptionsFor} from "../support/editor-platform";
 import {localOrigin,performanceProduction} from "../support/target";
+import {activateHostedWindow,hostedChromiumFocus} from "../support/hosted-x11-focus";
 
 // Real Chromium touch and scrolling on the WA adapter. The shorter viewport
 // makes an isolated, populated Inbox scrollable without CSS or DOM changes.
@@ -15,17 +16,23 @@ test.use({...browserOptionsFor("android"),viewport:{width:390,height:420},servic
 
 type Observation={type:string;x:number;y:number;primary:boolean;trusted:boolean;row:boolean};
 const focusOnly=process.env.QA_V3_INBOX_TRUSTED_BLUR_ONLY==="1";
+const osFocus=process.env.QA_V3_INBOX_OS_FOCUS==="1";
+if(osFocus&&!focusOnly)throw Error("Hosted X11 focus is only available for the exact blur-only probe");
 const title=focusOnly
   ?"UI-T08-09 WA headed Inbox cancels an active drag on real browser focus loss"
   :"UI-T08-09 WA authenticated Inbox locks its axis, yields to native scroll and cancels without mutation";
 
-test(title,async({page,context,browserName},info)=>{
+test(title,async({page:playwrightPage,context:playwrightContext,browserName},info)=>{
   test.skip(browserName!=="chromium","Requires actual Chromium CDP touch; this does not cover WebKit or installed Android.");
   test.setTimeout(100_000);
   const school=schoolFixtures();
-  const cdp=await context.newCDPSession(page);
   const observed:Observation[]=[];
+  let hosted:Awaited<ReturnType<typeof hostedChromiumFocus>>|undefined;
+  let focusProvenance:{input:"x11";originWindow:string;controlWindow:string}|undefined;
   try{
+    if(osFocus)hosted=await hostedChromiumFocus(browserOptionsFor("android").userAgent!,{width:390,height:420},localOrigin);
+    const page=hosted?.page??playwrightPage,context=hosted?.context??playwrightContext;
+    const cdp=hosted?.cdp??await context.newCDPSession(page);
     await school.seed();
     const admin=await school.bearer("admin","admin");
     await setUpCalendar(school,admin);
@@ -65,7 +72,7 @@ test(title,async({page,context,browserName},info)=>{
       const url=new URL(response.url());
       return url.origin===localOrigin&&url.pathname==="/api/v1/threads"&&response.request().method()==="GET";
     });
-    const response=await page.goto("/de/school/messages");
+    const response=await page.goto(localOrigin+"/de/school/messages");
     expect(response?.status()).toBe(200);
     const threads=await read;
     expect(threads.ok()).toBe(true);
@@ -90,7 +97,8 @@ test(title,async({page,context,browserName},info)=>{
       const report=(event:Event)=>{
         const pointer=event instanceof PointerEvent?event:null;
         const target=event.target;
-        const record=(window as Window&{recordInboxAxisObservation:(o:Observation)=>void}).recordInboxAxisObservation;
+        const record=(window as Window&{recordInboxAxisObservation?:(o:Observation)=>void}).recordInboxAxisObservation;
+        if(!record)throw Error("Missing isolated pointer observation binding");
         record({type:event.type,x:pointer?.clientX??0,y:pointer?.clientY??0,primary:pointer?.isPrimary??false,
           trusted:event.isTrusted,row:target instanceof Element&&!!target.closest(".comms-swipe-row")});
       };
@@ -163,6 +171,34 @@ test(title,async({page,context,browserName},info)=>{
       start.x=Math.round(newBox.x+newBox.width*.48);
       start.y=Math.round(newBox.y+newBox.height*.62);
       expect(await row.evaluate((el,p)=>el.contains(document.elementFromPoint(p.x,p.y)),start)).toBe(true);
+      if(hosted){
+        const id=randomUUID().replaceAll("-","").slice(0,12);
+        const originLabel="QA-Inbox-"+id,controlLabel="QA-Control-"+id;
+        await page.evaluate(label=>{document.title=label;},originLabel);
+        const other=await hosted.control(controlLabel);
+        try{
+          const originWindow=await activateHostedWindow(originLabel);
+          await expect.poll(()=>page.evaluate(()=>document.hasFocus())).toBe(true);
+          await expect.poll(()=>other.evaluate(()=>document.hasFocus())).toBe(false);
+          await begin();
+          try{
+            await moved(32);
+            await expect(row).toHaveAttribute("data-dragging","true");
+            const from=observed.length;
+            const controlWindow=await activateHostedWindow(controlLabel);
+            expect(controlWindow).not.toBe(originWindow);
+            focusProvenance={input:"x11",originWindow,controlWindow};
+            await expect.poll(()=>other.evaluate(()=>document.hasFocus())).toBe(true);
+            await expect.poll(()=>page.evaluate(()=>document.hasFocus())).toBe(false);
+            await expect.poll(()=>observed.slice(from).some(o=>o.type==="blur"&&o.trusted)).toBe(true);
+            // Do not release input first: the trusted OS focus change must
+            // have cleared the actual active drag with no committed action.
+            await neutral();
+          }finally{await activateHostedWindow(originLabel);await end();}
+          await neutral();
+        }finally{await other.close();}
+        return;
+      }
       await page.bringToFront();
       if(focusOnly)await expect.poll(()=>page.evaluate(()=>document.hasFocus())).toBe(true);
       await begin();
@@ -184,8 +220,8 @@ test(title,async({page,context,browserName},info)=>{
     expect(writes).toEqual([]);
   }finally{
     const trace=info.outputPath("trusted-wa-inbox-input.json");
-    writeFileSync(trace,JSON.stringify({input:observed,focusNotVerified:info.annotations.some(a=>a.type==="not-verified")},null,2));
+    writeFileSync(trace,JSON.stringify({input:observed,focusProvenance,focusNotVerified:info.annotations.some(a=>a.type==="not-verified")},null,2));
     await info.attach("trusted-wa-inbox-input",{path:trace,contentType:"application/json"});
-    await school.close();
+    try{await hosted?.close();}finally{await school.close();}
   }
 });

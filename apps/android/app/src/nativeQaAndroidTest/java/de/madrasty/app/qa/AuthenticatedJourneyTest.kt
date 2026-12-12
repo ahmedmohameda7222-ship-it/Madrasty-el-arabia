@@ -2215,7 +2215,17 @@ class AuthenticatedJourneyTest {
                             compose.onNode(confirm,useUnmergedTree=true).assertDoesNotExist()
                         }
                         androidx.test.espresso.Espresso.pressBack()
-                    }else gradeBack.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+                    }else{
+                        awaitFocusedImeHidden()
+                        gradeBack.assertIsDisplayed().assertIsEnabled()
+                        val hit=gradeBack.fetchSemanticsNode()
+                        assertTrue("Actual Gradebook Back touch must lie inside its focused root",hit.boundsInRoot.width>0f&&hit.boundsInRoot.height>0f)
+                        try{gradeBack.performTouchInput{click()}}
+                        catch(problem:Throwable){
+                            runCatching{captureProfile("teacher-de-light-gradebook-guard-touch-failure",fullWindow=true)}
+                            throw AssertionError("Gradebook actual Back touch dispatch; exception="+problem.javaClass.simpleName,problem)
+                        }
+                    }
                     try{
                         compose.waitUntil(7_500){compose.onAllNodes(confirm,useUnmergedTree=true).fetchSemanticsNodes().size==1}
                     }catch(problem:Throwable){
@@ -3116,6 +3126,142 @@ class AuthenticatedJourneyTest {
     }
 
 
+    @Test fun nativeContactTextRetryAndReactionUsesOneClientId(){
+        val args=InstrumentationRegistry.getArguments()
+        assertEquals("private-file",args.getString("fixtureMode"))
+        assertEquals("contact-text-retry",args.getString("contactTextRetryGate"))
+        val stages=listOf("armed","held","reject","retry-held","submit","reaction-target","finished")
+        fun marker(stage:String)=context.filesDir.resolve("native-qa-text-retry-"+stage)
+        for(stage in stages)assertFalse(marker(stage).exists())
+        val chat=fixture.getJSONObject("chat")
+        val thread=chat.getString("thread")
+        val greeting=chat.getString("greeting")
+        val text="Synthetische Nachricht für die Wiederholung im Android-Test."
+        val messages="/threads/$thread/messages?limit=30"
+        val nav=SchoolNavigation()
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        fun list():List<JSONObject>{
+            val rows=runBlocking(Dispatchers.Main.immediate){array(model.schoolRequest(messages))}
+            return (0 until rows.length()).map(rows::getJSONObject)
+        }
+        fun tap(match:SemanticsMatcher,scroll:Boolean=false){
+            compose.waitUntil(25_000){compose.onAllNodes(match).fetchSemanticsNodes().size==1}
+            val control=compose.onNode(match)
+            if(scroll)control.performScrollTo()
+            control.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+        }
+        try{
+            compose.setContent {
+                InterfaceLanguageProvider("de",{}) {
+                    SchoolTheme(darkMode=false) {
+                        Surface {
+                            model.session?.takeIf{it.actor.persona==Persona.Guardian}?.let{SchoolWorkspace(model,it,nav)}
+                        }
+                    }
+                }
+            }
+            instrumentation.runOnMainSync{model.signIn(email("guardian-ar"),password)}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure)
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Guardian,actor.persona)
+            tap(hasClickAction() and hasText("Kontakt",substring=false))
+            tap(hasClickAction() and hasText(greeting,substring=true))
+            compose.waitUntil(25_000){nav.page==WorkspacePage.Thread(thread)}
+            val initial=list()
+            val prior=initial.single{it.optString("body")==greeting}
+            assertTrue(initial.none{it.optString("body")==text})
+            val input=compose.onNodeWithTag("chat-input")
+            val send=compose.onNodeWithTag("chat-send-action")
+            val pendingLabel=compose.onNodeWithText("Wird gesendet",substring=false)
+            val failureLabel=compose.onNodeWithText("Nachricht konnte nicht gesendet werden. Der Entwurf ist hier verfügbar.",substring=false)
+            input.assertIsDisplayed().performTextReplacement(text)
+            awaitFocusedImeHidden()
+            assertTrue(marker("armed").createNewFile())
+            send.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+            compose.waitUntil(25_000){marker("held").isFile}
+            val client=requireNotNull(compose.runOnIdle{nav.chatDrafts.read(thread)?.requestId})
+            assertEquals(client,java.util.UUID.fromString(client).toString())
+            fun stillPending(){
+                pendingLabel.assertIsDisplayed()
+                failureLabel.assertDoesNotExist()
+                input.assertTextContains(text).assertIsNotEnabled()
+                send.assertIsDisplayed().assertIsNotEnabled()
+                compose.runOnIdle {
+                    assertEquals(WorkspacePage.Thread(thread),nav.page)
+                    assertEquals(actor,model.session?.actor)
+                    assertEquals(client,nav.chatDrafts.read(thread)?.requestId)
+                }
+            }
+            stillPending()
+            send.performTouchInput{click()}
+            assertEquals(initial.map{it.getString("id")},list().map{it.getString("id")})
+            captureProfile("guardian-de-contact-text-retry-held",fullWindow=true)
+            assertTrue(marker("reject").createNewFile())
+            waitForText("Nachricht konnte nicht gesendet werden. Der Entwurf ist hier verfügbar.")
+            failureLabel.assertIsDisplayed()
+            pendingLabel.assertDoesNotExist()
+            input.assertTextContains(text).assertIsEnabled()
+            val retry=hasClickAction() and hasContentDescription("Erneut senden",substring=false)
+            compose.onNode(retry).assertIsDisplayed().assertIsEnabled()
+            compose.runOnIdle {
+                assertEquals(client,nav.chatDrafts.read(thread)?.requestId)
+                assertEquals(client,nav.chatDrafts.read(thread)?.retry?.id)
+            }
+            assertTrue(list().none{it.optString("body")==text||it.optString("clientMessageId")==client})
+            captureProfile("guardian-de-contact-text-retry-rejected",fullWindow=true)
+
+            tap(retry)
+            compose.waitUntil(25_000){marker("retry-held").isFile}
+            stillPending()
+            assertTrue(marker("submit").createNewFile())
+            compose.waitUntil(25_000){compose.onAllNodesWithText("Wird gesendet",substring=false).fetchSemanticsNodes().isEmpty()}
+            failureLabel.assertDoesNotExist()
+            compose.runOnIdle{assertNull(nav.chatDrafts.read(thread))}
+            val sent=list().single{it.optString("body")==text}
+            assertTrue(sent.getBoolean("own"))
+            assertEquals(client,sent.getString("clientMessageId"))
+            assertEquals(0,sent.getJSONArray("attachments").length())
+            val messageId=sent.getString("id")
+            assertEquals(messageId,java.util.UUID.fromString(messageId).toString())
+            val bubble=hasTestTag("chat-bubble-"+messageId)
+            val timestamp=hasTestTag("chat-message-timestamp-actions") and hasAnyAncestor(bubble)
+            val sentStatus=(hasContentDescription("Gesendet",substring=false) or hasContentDescription("Zugestellt",substring=false)) and hasAnyAncestor(bubble)
+            compose.waitUntil(25_000){compose.onAllNodes(sentStatus,useUnmergedTree=true).fetchSemanticsNodes().size==1}
+            compose.onNode(hasContentDescription("Gelesen",substring=false) and hasAnyAncestor(bubble),useUnmergedTree=true).assertDoesNotExist()
+            marker("reaction-target").writeText(messageId)
+            tap(timestamp)
+            tap(hasClickAction() and hasText("Reaktionen",substring=false))
+            tap(hasClickAction() and hasText("👍",substring=false))
+            val reacted=hasText("👍 1",substring=false) and hasAnyAncestor(bubble)
+            compose.waitUntil(25_000){compose.onAllNodes(reacted).fetchSemanticsNodes().size==1}
+            compose.onNode(reacted).assertIsDisplayed().assertIsSelected()
+            val final=list()
+            assertEquals(initial.size+1,final.size)
+            assertEquals(prior.getJSONArray("reactions").toString(),final.single{it.getString("id")==prior.getString("id")}.getJSONArray("reactions").toString())
+            val reactions=final.single{it.getString("id")==messageId&&it.getString("clientMessageId")==client}.getJSONArray("reactions")
+            assertEquals(1,reactions.length())
+            reactions.getJSONObject(0).let{reaction->
+                assertEquals("👍",reaction.getString("emoji"))
+                assertEquals(1,reaction.getInt("count"))
+                assertTrue(reaction.getBoolean("mine"))
+            }
+            captureProfile("guardian-de-contact-text-retry-reacted",fullWindow=true)
+            assertTrue(marker("finished").createNewFile())
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(45_000){!model.pending}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
     @Test fun nativeContactVoiceDeliveryAndRecipientPlayback(){
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
@@ -3421,7 +3567,25 @@ class AuthenticatedJourneyTest {
                 compose.onNode(replyItem).assertIsDisplayed().assertIsEnabled().assertTextContains("Antworten",substring=false)
             }
             fun dismissReplyMenu(){
-                androidx.test.espresso.Espresso.pressBack()
+                // The focusable Compose popup is an actual Android subwindow.
+                // Prove it owns the key, rather than asking Espresso for a
+                // current Activity while this new window is opening.
+                if(wideVoice){
+                    compose.waitUntil(15_000){
+                        var focusablePopup=false
+                        instrumentation.runOnMainSync{
+                            val visibleIme=android.view.WindowInsets.Type.ime()
+                            focusablePopup=android.view.inspector.WindowInspector.getGlobalWindowViews().any{window->
+                                val type=(window.layoutParams as? android.view.WindowManager.LayoutParams)?.type
+                                window.hasWindowFocus()&&window.isAttachedToWindow&&type!=null&&
+                                    type in android.view.WindowManager.LayoutParams.FIRST_SUB_WINDOW..android.view.WindowManager.LayoutParams.LAST_SUB_WINDOW&&
+                                    window.rootWindowInsets?.isVisible(visibleIme)==false
+                            }
+                        }
+                        focusablePopup
+                    }
+                    instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                }else androidx.test.espresso.Espresso.pressBack()
                 compose.waitUntil(15_000){compose.onAllNodes(replyItem).fetchSemanticsNodes().isEmpty()}
                 assertFullscreen()
             }

@@ -74,6 +74,12 @@ const lanes=Object.freeze({
       requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/inbox-menu-edge-${adapter}-${locale}.png`),
     }],{trace:'off'})],
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'message-held-retry-'+adapter,lane(engine,[{
+      ...run('ui-message-held-retry-reaction.spec.ts',undefined,{QA_V3_MESSAGE_RETRY_ADAPTER:adapter},'off'),
+      requiredPngs:['held','rejected','reacted'].map(stage=>`qa-artifacts/ui-after/message-held-retry-${adapter}-${stage}.png`),
+    }],{trace:'off'}),
+  ])),
   'advanced-payment-chromium':advancedPayment('chromium'),
   'advanced-payment-webkit':advancedPayment('webkit'),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([profile,engine])=>[
@@ -267,6 +273,10 @@ const lanes=Object.freeze({
   ])),
   'inbox-real-focus-android':lane('chromium',[{
     ...run('ui-inbox-axis-lock-android.spec.ts',undefined,{QA_V3_INBOX_TRUSTED_BLUR_ONLY:'1'},'off'),
+    headed:true,
+  }],{trace:'off'}),
+  'inbox-real-focus-android-x11':lane('chromium',[{
+    ...run('ui-inbox-axis-lock-android.spec.ts',undefined,{QA_V3_INBOX_TRUSTED_BLUR_ONLY:'1',QA_V3_INBOX_OS_FOCUS:'1'},'off'),
     headed:true,
   }],{trace:'off'}),
   'home-authorized-android-pull':lane('chromium',[{

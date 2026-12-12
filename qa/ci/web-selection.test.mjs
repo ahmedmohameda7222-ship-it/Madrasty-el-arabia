@@ -878,3 +878,23 @@ test('actual News Publish retry selects one independent fail-closed case per req
       'qa-artifacts/ui-after/news-publish-held-retry-'+adapter+'-'+stage+'.png'));
   }
 });
+
+test('held message and reaction pilot has a single exact route identity in every Web profile',()=>{
+  for(const [adapter,engine] of [['ios','webkit'],['android','chromium'],['web','chromium']]){
+    const lane=getWebLane('message-held-retry-'+adapter);
+    assert.equal(lane.engine,engine);
+    assert.deepEqual(lane.specs.map(spec=>[spec.file,spec.expected,spec.trace]),
+      [['ui-message-held-retry-reaction.spec.ts',1,'off']]);
+    assert.deepEqual(lane.specs[0].env,{QA_V3_MESSAGE_RETRY_ADAPTER:adapter});
+    assert.equal(lane.specs[0].requiredPngs.length,3);
+  }
+});
+
+test('hosted native window blur is an exact separate headed retry, not a second axis sweep',()=>{
+  const lane=getWebLane('inbox-real-focus-android-x11'),[spec]=lane.specs;
+  assert.equal(lane.engine,'chromium');
+  assert.equal(spec.headed,true);
+  assert.equal(spec.expected,1);
+  assert.equal(spec.file,'ui-inbox-axis-lock-android.spec.ts');
+  assert.deepEqual(spec.env,{QA_V3_INBOX_TRUSTED_BLUR_ONLY:'1',QA_V3_INBOX_OS_FOCUS:'1'});
+});
