@@ -32,6 +32,8 @@ test("linked guardian child is explicit on first visit and switch updates the su
       await page.locator(".guardian-child-trigger").click();
       const rows=page.locator(".guardian-child-options .guardian-child-choice");
       await expect(rows).toHaveCount(2);
+      const rowHeights=await rows.evaluateAll(options=>options.map(option=>option.getBoundingClientRect().height));
+      expect(Math.min(...rowHeights),"every selectable guardian scope row meets the frozen web minimum").toBeGreaterThanOrEqual(52);
       const row=rows.filter({hasText:child.displayName});
       await expect(row).toHaveAttribute("aria-pressed","false");
       await row.click();

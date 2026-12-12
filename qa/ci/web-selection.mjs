@@ -41,6 +41,8 @@ const lanes=Object.freeze({
   'finance-guardian-de':finance('guardian-de-de'),
   'finance-guardian-ar':finance('guardian-ar-ar'),
   'guardian-navigation':lane('chromium',[run('ui-native-reference-overlay.spec.ts')]),
+  'guardian-scope-chromium':lane('chromium',[run('ui-guardian-children.spec.ts','linked guardian child is explicit on first visit')]),
+  'guardian-scope-webkit':lane('webkit',[run('ui-guardian-children.spec.ts','linked guardian child is explicit on first visit')]),
   'account-recovery':lane('chromium',[run('ui-native-v3-recovery.spec.ts',undefined,{},undefined,2)],{trace:'off',artifacts:false}),
   'inbox-gestures':lane('chromium',[run('ui-native-v3-gestures.spec.ts',undefined,{},undefined,2)]),
   'inventory-teacher':inventory('teacher:teacher:de'),

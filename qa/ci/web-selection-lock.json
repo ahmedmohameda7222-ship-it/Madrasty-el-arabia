@@ -110,6 +110,12 @@
   "guardian-navigation": [
     "fff1385f901086cd51595858385d1a56afd48a9ad67a50a07d1781e0e7b7f4ac"
   ],
+  "guardian-scope-chromium": [
+    "75d6eb9b66fcd506ab9e031afafe7b1ff287f98846e8e9fe4af36fd5f26a1b4d"
+  ],
+  "guardian-scope-webkit": [
+    "e8adf338e909d503c574851ac179833ad505062846d4e8a9f4877ff7f24303a6"
+  ],
   "account-recovery": [
     "5f09a8451a5257c6a376bd379aec2f57372dfe6e7ef44e88afe2c614ffb25e48"
   ],
