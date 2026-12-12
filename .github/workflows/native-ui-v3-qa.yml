@@ -18,6 +18,7 @@ jobs:
     outputs:
       baseline: ${{ steps.scope.outputs.baseline }}
       native: ${{ steps.scope.outputs.native }}
+      native_v3: ${{ steps.scope.outputs.native_v3 }}
       compatibility: ${{ steps.scope.outputs.compatibility }}
       identity: ${{ steps.scope.outputs.identity }}
       motion: ${{ steps.scope.outputs.motion }}
@@ -53,7 +54,8 @@ jobs:
           assert.equal(request.mode,"phase");
           assert.deepEqual(request.case_ids,[]);
           const baseline=request.request_id==="B00-existing-baseline-01";
-          const native=baseline||request.request_id==="B00-native-cache-probe-01"||request.request_id==="B00-native-admin-ime-01";
+          const nativeV3=request.request_id==="B00-native-auth-probe-01";
+          const native=nativeV3||baseline||request.request_id==="B00-native-cache-probe-01"||request.request_id==="B00-native-admin-ime-01";
           const gradebookRoster=request.request_id==="B00-web-roster-probe-01";
           const compatibility=request.request_id==="B00-web-compatibility-01"||gradebookRoster;
           const identityRepair=["B00-web-identity-repair-01","B00-web-identity-repair-02"].includes(request.request_id);
@@ -63,7 +65,10 @@ jobs:
           const backFallback=request.request_id==="B00-native-back-fallback-01";
           const back=backFallback||request.request_id==="B00-native-back-probe-01";
           const attendanceRoster=request.request_id==="B00-web-large-roster-01";
-          if(attendanceRoster){
+          if(nativeV3){
+            assert.equal(request.fixture_manifest_revision,"B00-native-auth-fixture-01");
+            assert.ok(readFileSync("docs/execution/native-ui-v3-fixtures.md","utf8").includes("B00-native-auth-fixture-01"));
+          }else if(attendanceRoster){
             assert.equal(request.fixture_manifest_revision,"B00-web-large-roster-fixture-01");
             assert.ok(readFileSync("docs/execution/native-ui-v3-fixtures.md","utf8").includes("B00-web-large-roster-fixture-01"));
           }else if(gradebookRoster){
@@ -92,6 +97,7 @@ jobs:
             assert.equal(request.fixture_manifest_revision,"B00-harness-only");
           }
           appendFileSync(process.env.GITHUB_OUTPUT,"baseline="+baseline+"\nnative="+native+"\ncompatibility="+compatibility+"\nidentity="+identity+"\nmotion="+motion+"\nfont="+font+"\nback="+back+"\nback_fallback="+backFallback+"\nback_apis="+JSON.stringify(backFallback?[35]:[32,35])+"\nroster="+attendanceRoster+"\nweb_roles="+JSON.stringify(identityRepair?["identity-admin","identity-teacher","identity-guardian"]:identity?["identity-admin","identity-teacher","identity-guardian","identity-login"]:["admin","teacher","guardian"])+"\n");
+          if(nativeV3)appendFileSync(process.env.GITHUB_OUTPUT,"native_v3=true\n");
           console.log("B00 "+(baseline?"existing baseline capture":native?"native cache hypothesis probe":compatibility?"web compatibility probe":identity?"identity baseline capture":motion?"isolated G3 native API spike":"protocol-only bootstrap")+" on "+process.env.EXPECTED_SHA+"; no V3 acceptance or phase credit");
           JS
       - name: Run exact V3 runner protocol tests
@@ -484,10 +490,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        journey: [nativeRoleProfileGuardianGerman, nativeRoleProfileTeacherGerman, nativeRoleProfileAdminGerman]
+        journey: ${{ fromJSON(needs.runner-unit-bootstrap.outputs.native_v3 == 'true' && '["v3GuardianNoticeBack"]' || '["nativeRoleProfileGuardianGerman","nativeRoleProfileTeacherGerman","nativeRoleProfileAdminGerman"]') }}
     env:
       QA_NATIVE_WIDTH_DP: "390"
-      QA_NATIVE_JOURNEY: ${{ matrix.journey }}
+      QA_SELECTED_JOURNEY: ${{ matrix.journey }}
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -524,6 +530,22 @@ jobs:
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
           sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+      - name: Bind exactly one validated authenticated selector
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$QA_SELECTED_JOURNEY" in
+            v3GuardianNoticeBack)
+              printf '%s\n' 'QA_NATIVE_V3_CASE=UI-T04-06:guardian-notice-back-de' >> "$GITHUB_ENV"
+              mkdir -p qa-artifacts/native-v3-auth
+              git rev-parse HEAD > qa-artifacts/native-v3-auth/tested-sha.txt
+              printf '%s\n' 'UI-T04-06:guardian-notice-back-de' > qa-artifacts/native-v3-auth/selector.txt
+              ;;
+            nativeRoleProfileGuardianGerman|nativeRoleProfileTeacherGerman|nativeRoleProfileAdminGerman)
+              printf '%s\n' "QA_NATIVE_JOURNEY=$QA_SELECTED_JOURNEY" >> "$GITHUB_ENV"
+              ;;
+            *) exit 2 ;;
+          esac
       - name: Prepare real disposable provider and debug APKs
         env:
           QA_NATIVE_PUBLIC_CACHE_HIT: ${{ steps.native-cache.outputs.cache-hit }}
@@ -544,6 +566,7 @@ jobs:
           script: |
             adb shell wm size 780x1688
             adb shell wm density 320
+            bash -euo pipefail -c 'if [ -n "${QA_NATIVE_V3_CASE:-}" ]; then adb shell getprop ro.build.fingerprint > qa-artifacts/native-v3-auth/device-build.txt; adb shell getprop ro.build.version.sdk > qa-artifacts/native-v3-auth/device-api.txt; adb shell wm size > qa-artifacts/native-v3-auth/device-size.txt; adb shell wm density > qa-artifacts/native-v3-auth/device-density.txt; adb shell settings get system font_scale > qa-artifacts/native-v3-auth/font-scale.txt; fi'
             bash qa/native/parallel-auth.sh await
       - name: Retain real baseline screenshots and exact instrument result
         if: always()
@@ -553,6 +576,7 @@ jobs:
           path: |
             apps/android/app/build/outputs/androidTest-results/connected/**/*.xml
             qa-artifacts/native-account/*.png
+            qa-artifacts/native-v3-auth/
           if-no-files-found: error
           retention-days: 7
 

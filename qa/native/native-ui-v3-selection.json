@@ -1,4 +1,12 @@
 {
   "version": 1,
-  "cases": {}
+  "cases": {
+    "UI-T04-06:guardian-notice-back-de": {
+      "case_id": "UI-T04-06",
+      "className": "de.madrasty.app.qa.NativeV2JourneyTest",
+      "method": "uiT0406GuardianNoticeBack",
+      "expected_count": 1,
+      "screenshot_minimum": 4
+    }
+  }
 }
