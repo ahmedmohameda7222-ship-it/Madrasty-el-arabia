@@ -212,6 +212,8 @@ test('only the exact provider-backed wide chat variant adds an 840dp emulator ro
   assert.deepEqual(androidMatrix('voice-discard').include,[{width:390,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'voice-discard'}]);
   assert.match(select.run,/voice-discard\).*matrix voice-discard.*length==1/);
   assert.deepEqual(androidMatrix('voice-expiry').include,[320,390].map(width=>({width,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'voice-expiry'})));
+  const runner=readFileSync('qa/native/run-authenticated.mjs','utf8');
+  assert.match(runner,/wide-voice"\?width===840:voiceDiscard\?width===390:\[320,390\].includes\(width\)/);
   assert.match(select.run,/voice-expiry\).*matrix voice-expiry.*width==390.*length==1/);
   assert.match(select.run,/voice-expiry-compact\).*matrix voice-expiry.*width==320.*length==1/);
 });
