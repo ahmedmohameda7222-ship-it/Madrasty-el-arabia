@@ -439,6 +439,17 @@ const observeClassDisclosure=classDisclosure?({method,url})=>{
     throw Error("Real class disclosure must not dispatch class writes");
   }
 }:undefined;
+const profileDiscardPriority=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.profileDiscardPriority;
+let profileDiscardWrites=0,profileDiscardReads=0;
+const observeProfileDiscard=profileDiscardPriority?({method,url})=>{
+  if(/^\/api\/v1\/account\/profile(?:[/?]|$)/.test(url)){
+    if(method==="GET")profileDiscardReads++;
+    else if(!["HEAD","OPTIONS"].includes(method)){
+      profileDiscardWrites++;
+      throw Error("Profile dirty confirmation proof must remain read-only");
+    }
+  }
+}:undefined;
 const conversationVertical=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.conversationVerticalHold;
 const conversationPanFile="files/native-qa-conversation-pan.json";
 let conversationWriteAttempts=0;
@@ -805,7 +816,7 @@ try{
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
-    beforeForward:g5Guard?.beforeForward??gradeNumericGate?.beforeForward??monitorClassGate?.beforeForward??inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
+    beforeForward:observeProfileDiscard??g5Guard?.beforeForward??gradeNumericGate?.beforeForward??monitorClassGate?.beforeForward??inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
     observeStatus:g5Guard?.observeStatus??gradeNumericGate?.observeStatus??monitorClassGate?.observeStatus??inboxSearchGate?.observeStatus??newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeInvoiceHistory??observeAppStatus??observeReportScope,
     beforeDelivery:paymentRetryGate?.beforeDelivery??gradeSaveGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery??newsGate?.beforeDelivery??attendanceNumericGate?.beforeDelivery,
     observeDelivery:paymentRetryGate?.observeDelivery??gradeSaveGate?.observeDelivery??reportRevokeGate?.observeDelivery,
@@ -1101,6 +1112,11 @@ try{
         assert.equal(classWriteAttempts,0,"Class disclosure issued an unauthorized test write");
         console.log("Verified real Class disclosure on keyboard and touch, no class writes.");
       }
+      if(profileDiscardPriority){
+        assert.ok(profileDiscardReads>=5,"Expected signed Profile reads before and after each localized confirmation");
+        assert.equal(profileDiscardWrites,0,"Profile dirty Cancel and confirmed Discard must not write");
+        console.log("Verified signed bilingual Native Profile safe Cancel, explicit Discard, rendered geometry and no Profile writes.");
+      }
       if(conversationVertical){
         assert.equal(width,390,"exact signed Native timeline witness is A390");
         assert.equal(conversationWriteAttempts,0,"Conversation pan attempted a write");
@@ -1317,6 +1333,7 @@ try{
         [optionalNativeJourneys.guardianMaterialRipple]: ["guardian-de-material-nav-ripple-", ["before","pressed","released"]],
         [optionalNativeJourneys.microphoneOsDenial]: ["guardian-de-mic-denial-",["system","recovered"]],
         [optionalNativeJourneys.savedImportEditCommit]: ["admin-de-import-edit-",["review","receipt"]],
+        [optionalNativeJourneys.profileDiscardPriority]: ["guardian-profile-priority-",["de","ar"]],
         [optionalNativeJourneys.invoiceHistoryDisclosure]: ["guardian-de-invoice-history-",["collapsed","expanded"]],
         [optionalNativeJourneys.monitorClassClear]: ["admin-de-monitor-class-clear-",["no-match","restored"]],
         [optionalNativeJourneys.inboxSearchClear]: ["guardian-de-inbox-search-clear-",["no-match","restored"]],

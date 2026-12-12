@@ -93,6 +93,12 @@ const lanes=Object.freeze({
       requiredPngs:['de','ar'].flatMap(locale=>['focused-date','reachable-action'].map(stage=>`qa-artifacts/ui-after/calendar-cramped-date-${adapter}-${locale}-${stage}.png`)),
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'profile-confirmation-priority-'+adapter,lane(engine,[{
+      ...run('ui-profile-confirmation-priority.spec.ts',undefined,{QA_V3_PROFILE_CONFIRMATION_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/profile-confirmation-priority-${adapter}-${locale}-dialog.png`),
+    }],{trace:'off'}),
+  ])),
   'comms-ordinary-scroll-wi':lane('webkit',[{
     ...run('ui-comms-ordinary-scroll-wi.spec.ts',undefined,{},'off'),
     requiredPngs:['inbox','conversation'].map(owner=>`qa-artifacts/ui-after/comms-ordinary-scroll-wi-${owner}-menu.png`),

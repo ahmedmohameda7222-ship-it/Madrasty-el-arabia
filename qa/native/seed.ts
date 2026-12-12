@@ -135,11 +135,16 @@ try{
   if(process.env.QA_NATIVE_JOURNEY==="uiT0604NativeInboxVisibleClearRestoresAuthorizedQueryAndFocus"){
     const guardian=await school.bearer("guardian-ar","guardian");
     const viewer={token:guardian,persona:"guardian" as const};
-    const read=async(role:"teacher"|"office")=>directoryEntrySchema.array().parse(
-      (await fixtureApi(school,`/directory?limit=30&view=all&role=${role}`,viewer)).payload.data);
-    const firstTarget=(await read("teacher")).find(entry=>entry.target.kind==="person")?.target;
-    const secondTarget=(await read("office")).find(entry=>entry.target.kind==="office")?.target;
-    assert.ok(firstTarget&&secondTarget,"Need the actual distinct authorized teacher and office targets");
+    // Scoped people queries deliberately exclude account-less office contacts.
+    // Use the application's independent real office channel for that target.
+    const teachers=directoryEntrySchema.array().parse(
+      (await fixtureApi(school,"/directory?limit=30&view=all&role=teacher",viewer)).payload.data);
+    const offices=directoryEntrySchema.array().parse(
+      (await fixtureApi(school,"/directory?limit=30&role=office",viewer)).payload.data);
+    const firstTarget=teachers.find(entry=>entry.target.kind==="person")?.target;
+    const secondTarget=offices.find(entry=>entry.target.kind==="office"&&entry.target.id==="student_affairs")?.target;
+    console.log("Native Inbox search signed contacts: teachers="+teachers.length+" offices="+offices.length);
+    assert.ok(firstTarget&&secondTarget,"Need the actual distinct authorized teacher and school-office targets");
     const path="/threads?limit=30&includeEmpty=false&archived=false&unread=false";
     const list=async(q?:string)=>threadSummary.array().parse(
       (await fixtureApi(school,path+(q?"&q="+encodeURIComponent(q):""),viewer)).payload.data);

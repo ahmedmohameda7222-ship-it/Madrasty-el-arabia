@@ -811,7 +811,9 @@ class AuthenticatedJourneyTest {
     @Test fun nativeRoleProfileAdminGerman()=runRoleProfileVisualMatrix("admin","de")
     @Test fun nativeRoleProfileAdminArabic()=runRoleProfileVisualMatrix("admin","ar")
 
-    private fun runRoleProfileVisualMatrix(selectedPrincipal:String?,selectedLanguage:String?){
+    @Test fun uiT0707_nativeProfileDiscardHasSafePriority()=runRoleProfileVisualMatrix("guardian-de","de",dialogPriority=true)
+
+    private fun runRoleProfileVisualMatrix(selectedPrincipal:String?,selectedLanguage:String?,dialogPriority:Boolean=false){
         val editorVariant=InstrumentationRegistry.getArguments().getString("editorVariant")
         val systemProfileBack=editorVariant=="system-profile-back"
         val profilePending=editorVariant=="profile-pending"
@@ -1120,6 +1122,92 @@ class AuthenticatedJourneyTest {
                 val before=read()
                 val section=if(persona==Persona.Guardian)"guardian" else "staff"
                 val previous=before.getJSONObject(section).let{if(it.isNull("phone"))"" else it.getString("phone")}
+                if(dialogPriority){
+                    val actor=requireNotNull(model.session).actor
+                    val original=before.getJSONObject(section)
+                    val density=context.resources.displayMetrics.density
+                    val dialog=compose.onNodeWithTag("profile-discard-dialog")
+                    val safe=compose.onNodeWithTag("profile-discard-cancel")
+                    val discard=compose.onNodeWithTag("profile-discard-confirm")
+                    val staged="+491700009964"
+                    assertTrue(previous!=staged)
+                    fun unchanged(){
+                        val actual=read().getJSONObject(section)
+                        assertEquals(previous,if(actual.isNull("phone"))"" else actual.getString("phone"))
+                        assertEquals(original.getInt("revision"),actual.getInt("revision"))
+                        compose.runOnIdle{
+                            assertEquals(actor,model.session?.actor)
+                            assertEquals(WorkspacePage.Profile,nav.value.page)
+                        }
+                    }
+                    for(locale in listOf("de","ar")){
+                        val ar=locale=="ar"
+                        compose.runOnIdle{language.value=locale}
+                        val edit=if(ar)"تعديل" else "Bearbeiten"
+                        val cancel=if(ar)"إلغاء" else "Abbrechen"
+                        val verb=if(ar)"تجاهل التغييرات" else "Änderungen verwerfen"
+                        val prompt=if(ar)"تجاهل التعديلات غير المحفوظة؟" else "Nicht gespeicherte Änderungen verwerfen?"
+                        val phone=compose.onNode(hasSetTextAction() and hasText(if(ar)"رقم الهاتف" else "Handynummer",substring=false))
+                        phase="profile-priority-$locale"
+                        click(edit)
+                        phone.performScrollTo().performTouchInput{click()}
+                        phone.performTextReplacement(staged)
+                        awaitFocusedImeHidden()
+                        phone.assertTextContains(staged)
+                        val editorCancel=hasClickAction() and hasText(cancel,substring=false)
+                        fun open(capture:Boolean=false){
+                            val opener=compose.onNode(editorCancel)
+                            if(!opener.isDisplayed())opener.performScrollTo()
+                            opener.assertIsDisplayed().performTouchInput{click()}
+                            compose.waitUntil(12_000){compose.onAllNodes(isDialog()).fetchSemanticsNodes().size==1}
+                            // Preserve the actual dialog even when the installed baseline
+                            // has the generic action label or wrong rendered geometry.
+                            if(capture)captureProfile("guardian-profile-priority-$locale",fullWindow=true)
+                            compose.onNode(hasText(prompt,substring=false) and hasAnyAncestor(isDialog())).assertIsDisplayed()
+                            safe.assertIsDisplayed().assertIsEnabled().assertTextContains(cancel,substring=false)
+                            discard.assertIsDisplayed().assertIsEnabled().assertTextContains(verb,substring=false)
+                            safe.assertIsFocused()
+                            discard.assertIsNotFocused()
+                        }
+                        open(capture=true)
+                        val a=safe.fetchSemanticsNode().boundsInWindow
+                        val b=discard.fetchSemanticsNode().boundsInWindow
+                        val gap=maxOf(b.left-a.right,a.left-b.right,b.top-a.bottom,a.top-b.bottom)/density
+                        assertTrue("Independent Profile action gap must be at least 12dp: $gap",gap>=12f)
+                        assertTrue(a.height/density>=48f&&b.height/density>=48f)
+                        // Measure actual fitted corners rather than a shape token.
+                        val bitmap=dialog.captureToImage().asAndroidBitmap()
+                        try{
+                            fun px(dp:Float)=kotlin.math.round(dp*density).toInt()
+                            assertTrue(bitmap.height>px(48f)&&bitmap.width>px(140f))
+                            val allCorners=(listOf(24f,28f)).any{radius->
+                                listOf(true,false).all{top->listOf(true,false).all{left->
+                                    listOf(3f,7f).all{scan->
+                                        val y=if(top)px(scan) else bitmap.height-1-px(scan)
+                                        val fill=bitmap.getPixel(bitmap.width/2,y)
+                                        val first=(0 until px(36f)).firstOrNull{x->
+                                            (0..2).all{k->bitmap.getPixel(if(left)x+k else bitmap.width-1-x-k,y)==fill}
+                                        } ?: -1
+                                        val expected=radius-kotlin.math.sqrt(2f*radius*scan-scan*scan)
+                                        first>=0&&kotlin.math.abs(first/density-expected)<=2.0f
+                                    }
+                                }}
+                            }
+                            assertTrue("Rendered Profile discard card must use a 24dp or 28dp corner",allCorners)
+                        }finally{bitmap.recycle()}
+                        safe.performTouchInput{click()}
+                        compose.onAllNodes(isDialog()).assertCountEquals(0)
+                        phone.assertTextContains(staged)
+                        unchanged()
+                        open()
+                        discard.performTouchInput{click()}
+                        compose.onAllNodes(isDialog()).assertCountEquals(0)
+                        compose.onNode(hasClickAction() and hasText(edit,substring=false)).assertExists()
+                        phone.assertDoesNotExist()
+                        unchanged()
+                    }
+                    return
+                }
                 if(dirtyTaskPull){
                     phase="$principal dirty Profile task excludes native Home pull"
                     val actor=requireNotNull(model.session).actor

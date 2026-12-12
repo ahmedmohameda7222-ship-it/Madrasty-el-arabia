@@ -25,7 +25,8 @@
     "numeric-presentation-real-owners": "docs/execution/v3-acceptance-continuation.md#scoped-numeric-presentation-t12-13",
     "message-retry-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-message-lifecycle-closure-t11-08",
     "message-hold-and-ordinary-fallback": "docs/execution/v3-acceptance-continuation.md#observed-hold-and-accessible-menu-closure-t11-03",
-    "same-tab-roots-and-owned-details": "docs/execution/v3-acceptance-continuation.md#observed-owning-tab-closure-t04-03"
+    "same-tab-roots-and-owned-details": "docs/execution/v3-acceptance-continuation.md#observed-owning-tab-closure-t04-03",
+    "dialog-priority-calendar-remove": "docs/execution/v3-acceptance-continuation.md#actual-calendar-confirmation-passes-profile-owner-remains"
   },
   "externallyBlocked": {
     "UI-T03-08": "docs/execution/v3-physical-device-checklist.md",
@@ -89,7 +90,8 @@
     "UI-T12-06": "legacy-r14",
     "UI-T12-08": "legacy-r14",
     "UI-T12-09": "legacy-r14",
-    "UI-T12-13": "numeric-presentation-real-owners"
+    "UI-T12-13": "numeric-presentation-real-owners",
+    "UI-T07-07": "dialog-priority-calendar-remove"
   },
   "branchFallback": {
     "UI-T04-09": {

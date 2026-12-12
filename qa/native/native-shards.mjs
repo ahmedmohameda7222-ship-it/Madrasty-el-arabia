@@ -42,6 +42,7 @@ export const optionalNativeJourneys=Object.freeze({
   monitorClassClear:"uiT0604NativeMonitorKeepsLocalClassSearchAndRestoresSignedRows",
   inboxSearchClear:"uiT0604NativeInboxVisibleClearRestoresAuthorizedQueryAndFocus",
   inboxRootReselect:"uiT0403_nativeCleanInboxReselectionScrollsItsOwnLiveList",
+  profileDiscardPriority:"uiT0707_nativeProfileDiscardHasSafePriority",
   calendarInlineFocus:"uiT0701_nativeCalendarWeekdaysUseInlineFocusAndReturnToAuthorizedCaller",
   conversationVerticalHold:"nativeConversationVerticalHoldNeverOpensActions",
   contactTextRetry:"nativeContactTextRetryAndReactionUsesOneClientId",
@@ -65,6 +66,7 @@ export const optionalNativeJourneys=Object.freeze({
 });
 const acceptedNativeJourney=name=>nativeJourneys.includes(name)||Object.values(optionalNativeJourneys).includes(name);
 export const screenshotMinimums={
+  [optionalNativeJourneys.profileDiscardPriority]:2,
   "nativeRoleProfileLoginMatrix": 4,
   [optionalNativeJourneys.bankDirty]: 3,
   [optionalNativeJourneys.directorySearch]: 2,

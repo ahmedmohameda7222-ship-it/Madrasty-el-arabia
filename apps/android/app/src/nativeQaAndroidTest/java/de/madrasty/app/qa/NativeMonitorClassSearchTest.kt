@@ -101,10 +101,11 @@ class NativeMonitorClassSearchTest {
             if(SemanticsProperties.Text !in node.config)false else
                 node.config[SemanticsProperties.Text].any{clean(it.text)==value}
         }
-        fun row(code:String):SemanticsNodeInteraction{
+        fun rowMatcher(code:String):SemanticsMatcher{
             val entity=wanted.single{it[1]==code}
-            return compose.onNode(label(code+" · "+entity[2]) and hasClickAction())
+            return label(code+" · "+entity[2]) and hasClickAction()
         }
+        fun row(code:String)=compose.onNode(rowMatcher(code))
         fun shown(node:SemanticsNodeInteraction){
             if(!node.isDisplayed())node.performScrollTo()
             node.assertIsDisplayed()
@@ -170,6 +171,14 @@ class NativeMonitorClassSearchTest {
                 compose.waitUntil(25_000){nav.page==WorkspacePage.AcademicMonitor&&
                     compose.onAllNodes(hasSetTextAction(),useUnmergedTree=true).fetchSemanticsNodes().size==1}
                 shown(title)
+                // The input mounts after the year list, before the independent
+                // signed class read resolves. Wait for the real decoded rows,
+                // not just the input, before scrolling to their exact targets.
+                compose.waitUntil(25_000){
+                    listOf("QA_A","QA_B").all{code->
+                        compose.onAllNodes(rowMatcher(code)).fetchSemanticsNodes().size==1
+                    }
+                }
                 shown(row("QA_A"))
                 shown(row("QA_B"))
                 root()
