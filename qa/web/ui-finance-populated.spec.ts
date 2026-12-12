@@ -330,3 +330,44 @@ test("populated finance: actual synthetic invoices, receipts, balance, PDF links
     }
   }finally{await school.close();}
 });
+
+test("UI-T04-05 pending payment rejects same-document Back without a duplicate receipt", async ({ page, context, browserName }) => {
+  test.skip(browserName !== "chromium", "Cancelable Navigation API traversal is verified in Chromium; fallback coverage remains separate.");
+  test.setTimeout(120_000);
+  const school = schoolFixtures();
+  let release = () => {};
+  try {
+    const records = await seedFinance(school);
+    const invoice = records.find(row => row.label === "C")!.invoice;
+    const token = await school.bearer("finance", "admin");
+    await context.addCookies([
+      { name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax" },
+      { name:"madrasty-csrf",value:"a".repeat(64),url:localOrigin,sameSite:"Lax" },
+      { name:"madrasty-ui-locale",value:"de",url:localOrigin },
+    ]);
+    const from = `/de/school/more/invoices?invoice=${invoice.id}`;
+    await page.goto(from);
+    await page.locator(`a[href*="record-payment?invoice=${invoice.id}"]`).click();
+    await expect(page).toHaveURL(/\/record-payment\?/);
+    const paymentUrl=page.url();
+    const held=new Promise<void>(resolve=>{release=resolve;});
+    let attempts=0;
+    await page.route(url=>url.origin===localOrigin&&url.pathname==="/api/v1/finance/receipts",async route=>{
+      if(route.request().method()==="POST"){attempts++;await held;}
+      await route.continue();
+    });
+    const payment=page.getByRole("button",{name:"Zahlung bestätigen",exact:true});
+    await payment.click();
+    await expect.poll(()=>attempts).toBe(1);
+    await page.goBack({timeout:2500}).catch(()=>undefined);
+    await expect(page).toHaveURL(paymentUrl);
+    await expect(page.getByText("Warte auf den Abschluss der Zahlungserfassung, bevor du die Seite verlässt.")).toBeVisible();
+    await expect(payment).toBeDisabled();
+    const receipt=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/finance/receipts"&&response.request().method()==="POST");
+    release();
+    expect((await receipt).status()).toBe(201);
+    const confirmed=(await fixtureApi(school,`/finance/invoices/${invoice.id}`,{token,persona:"admin"})).payload.data;
+    expect(confirmed.balanceMinor).toBe(0);
+    expect(attempts).toBe(1);
+  } finally { release();await school.close(); }
+});

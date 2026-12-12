@@ -53,6 +53,7 @@ jobs:
           pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-v2-public.spec.ts --grep "D17 public sign-in"
           if [[ "$QA_BROWSER_PROJECT" == "chromium" ]]; then
             pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-v2-public.spec.ts --grep "D17 real offline connection"
+            pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-finance-populated.spec.ts --grep "UI-T04-05 pending payment rejects same-document Back"
           fi
   android-back:
     runs-on: ubuntu-24.04
@@ -99,6 +100,8 @@ jobs:
             cp qa-artifacts/native-visual/instrumentation.txt qa-artifacts/native-visual/attendance-task-back.txt
             bash qa/native/run-visual-shard.sh 'de.madrasty.app.school.NativePolishShellTest#uiT0405SystemBackDoesNotDismissBusyAttendanceConfirmation' '' 0
             cp qa-artifacts/native-visual/instrumentation.txt qa-artifacts/native-visual/attendance-confirmation-back.txt
+            bash qa/native/run-visual-shard.sh 'de.madrasty.app.school.NativePolishShellTest#uiT0501CalendarSubmitRetainsLabelAndGeometryWhilePending' '' 0
+            cp qa-artifacts/native-visual/instrumentation.txt qa-artifacts/native-visual/calendar-busy.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -66,8 +66,9 @@ internal fun SchoolButton(
     enabled: Boolean = true,
     busy: Boolean = false,
     reserveBusy: Boolean = false,
+    busyLabel: String? = null,
 ) {
-    val pending = stringResource(R.string.pending)
+    val pending = busyLabel ?: stringResource(R.string.pending)
     val hitTarget = modifier.heightIn(min = 48.dp)
     val semantics = if (busy) Modifier.semantics { stateDescription = pending } else Modifier
     val interactive = enabled && !busy

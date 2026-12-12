@@ -1,6 +1,7 @@
 "use client";
 
 import {gestureAxis,recentGestureSamples,releaseHorizontal,type GestureSample} from "../../ui/NativeMotion";
+import {guardHistoryExit} from "@/ui/history-exit";
 import {NativeAnchoredMenu,NativeOverlay} from "../../ui/NativeOverlays";
 import { Fragment,useEffect,useRef,useState,type FormEvent,type PointerEvent,type ReactNode } from "react";
 import {
@@ -81,16 +82,18 @@ export function Conversation({locale,thread,changed,toolbar,context}:{locale:Loc
   useEffect(()=>{
     if(!protectComposer)return;
     const beforeUnload=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};
+    const showGuard=()=>setNotice(locale==="ar"?"أكمل إرسال المرفق أو ألغِه قبل المغادرة.":"Schließe den Versand ab oder entferne den Anhang, bevor du den Chat verlässt.");
+    const detachHistory=guardHistoryExit((window as Window&{navigation?:EventTarget}).navigation,showGuard);
     const blockLink=(event:MouseEvent)=>{
       if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||!(event.target instanceof Element))return;
       const link=event.target.closest<HTMLAnchorElement>("a[href]");
       if(!link||link.hasAttribute("download")||link.target==="_blank"||link.getAttribute("href")?.startsWith("#"))return;
       event.preventDefault();event.stopPropagation();
-      setNotice(locale==="ar"?"أكمل إرسال المرفق أو ألغِه قبل المغادرة.":"Schließe den Versand ab oder entferne den Anhang, bevor du den Chat verlässt.");
+      showGuard();
     };
     window.addEventListener("beforeunload",beforeUnload);
     document.addEventListener("click",blockLink,true);
-    return ()=>{window.removeEventListener("beforeunload",beforeUnload);document.removeEventListener("click",blockLink,true);};
+    return ()=>{detachHistory();window.removeEventListener("beforeunload",beforeUnload);document.removeEventListener("click",blockLink,true);};
   },[protectComposer,locale]);
   const [archived,setArchived]=useState(thread.archived),[notice,setNotice]=useState("");
   const archiveBusy=useRef(false);

@@ -1,5 +1,7 @@
 package de.madrasty.app.identity
 
+import de.madrasty.app.ui.SchoolButton
+import de.madrasty.app.ui.SchoolButtonVariant
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
@@ -410,11 +412,13 @@ private fun SignInScreen(model: IdentityViewModel) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
         PasswordField(password,{password=it},R.string.password,!model.pending)
         model.failure?.let { Text(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
-        Button(
+        SchoolButton(
+            label=stringResource(R.string.sign_in),
             onClick = { model.signIn(email, password); password = "" },
-            enabled = !model.pending && email.isNotBlank() && password.isNotEmpty(),
+            enabled = email.isNotBlank() && password.isNotEmpty(),
             modifier = Modifier.fillMaxWidth().heightIn(min=50.dp).semantics { liveRegion = LiveRegionMode.Polite },
-        ) { Text(stringResource(if (model.pending) R.string.loading else R.string.sign_in)) }
+            variant=SchoolButtonVariant.Primary,busy=model.pending,reserveBusy=true,busyLabel=stringResource(R.string.loading),
+        )
         RecoveryLink()
     }
     }

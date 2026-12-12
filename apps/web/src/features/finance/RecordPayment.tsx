@@ -10,6 +10,7 @@ import {useSchoolCommand} from "@/api/commands";
 import {ApiResponseError} from "@/api/client";
 import {TimetableRead,timetableError,useTimetableRead} from "@/features/school/timetable/shared";
 import {useAccountScope} from "@/ui/AccountScope";
+import {guardHistoryExit} from "@/ui/history-exit";
 import {NativeActionGroup,NativeButton} from "@/ui/NativeControls";
 import {billingCopy,financeAmount,inputAmountMinor} from "./invoice-ui";
 import {InvoicePicker,receiptCopy,type InvoiceCandidate} from "./receipt-ui";
@@ -20,18 +21,21 @@ export function RecordPayment({locale,invoice,advanced=false,listQuery="",fromLi
   const root=`/${locale}/school/more`,listHref=root+"/invoices"+(listQuery?"?"+listQuery:""),invoiceHref=invoice?root+"/invoices?invoice="+invoice+(listQuery?"&"+listQuery:""):listHref;
   const paymentPending=useRef(false);
   const [blockingExit,setBlockingExit]=useState(false);
-  function setPaymentPending(value:boolean){paymentPending.current=value;setBlockingExit(value);}
+  const [exitNotice,setExitNotice]=useState(false);
+  function setPaymentPending(value:boolean){paymentPending.current=value;setBlockingExit(value);if(!value)setExitNotice(false);}
   useEffect(()=>{
     if(!blockingExit)return;
     const guard=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};
+    const detachHistory=guardHistoryExit((window as Window&{navigation?:EventTarget}).navigation,()=>setExitNotice(true));
     window.addEventListener("beforeunload",guard);
-    return ()=>window.removeEventListener("beforeunload",guard);
+    return ()=>{detachHistory();window.removeEventListener("beforeunload",guard);};
   },[blockingExit]);
   const selected=useTimetableRead(invoice?`/finance/invoices/${invoice}`:null,invoiceDetail);
   return <section className={`${css.workspace} ${css.narrowForm} auth-form`}>
     <h1>{text.record}</h1>
     <Link className="plain-button" href={invoice?(fromList?listHref:invoiceHref):advanced?root+"/receipts":listHref}
-      aria-disabled={blockingExit||undefined} onNavigate={event=>{if(paymentPending.current)event.preventDefault();}}>{locale==="ar"?"عودة":"Zurück"}</Link>
+      aria-disabled={blockingExit||undefined} onNavigate={event=>{if(paymentPending.current){event.preventDefault();setExitNotice(true);}}}>{locale==="ar"?"عودة":"Zurück"}</Link>
+    {exitNotice&&<p role="status">{locale==="ar"?"انتظر انتهاء تسجيل الدفعة قبل المغادرة.":"Warte auf den Abschluss der Zahlungserfassung, bevor du die Seite verlässt."}</p>}
     <TimetableRead locale={locale} result={options}>{(value)=>invoice?
       <TimetableRead locale={locale} result={selected}>{(target)=>advanced?<PaymentForm key={target.id} locale={locale} options={value} initial={target} onPending={setPaymentPending}/>:<SimpleInvoicePayment key={target.id+":"+target.revision} locale={locale} options={value} initial={target} listHref={listHref} invoiceHref={invoiceHref} listQuery={listQuery} fromList={fromList} reload={selected.retry} onPending={setPaymentPending}/>}</TimetableRead>:
       <PaymentForm locale={locale} options={value} onPending={setPaymentPending}/>}</TimetableRead>

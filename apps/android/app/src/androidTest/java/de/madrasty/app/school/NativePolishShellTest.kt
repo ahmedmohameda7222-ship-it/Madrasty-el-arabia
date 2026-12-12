@@ -1,5 +1,8 @@
 package de.madrasty.app.school
 
+import kotlinx.coroutines.CompletableDeferred
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.assertIsNotEnabled
 import de.madrasty.app.ui.ScreenMode
 import de.madrasty.app.ui.ScreenKind
 import de.madrasty.app.ui.LocalScreenMode
@@ -71,6 +74,26 @@ import org.junit.Test
 
 class NativePolishShellTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun uiT0501CalendarSubmitRetainsLabelAndGeometryWhilePending() {
+        val held = CompletableDeferred<Unit>()
+        compose.setContent {
+            SchoolTheme {
+                Column(Modifier.width(280.dp)) {
+                    Submit(enabled=true,label=R.string.school_save,success=null) { held.await() }
+                }
+            }
+        }
+        val label=InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.school_save)
+        val button=compose.onNodeWithText(label)
+        val idle=button.getUnclippedBoundsInRoot()
+        button.performClick()
+        button.assertIsDisplayed().assertIsNotEnabled()
+        assertEquals(idle,button.getUnclippedBoundsInRoot())
+        held.complete(Unit)
+        button.assertIsDisplayed()
+    }
 
     @Test
     fun uiT0405SystemBackDoesNotLeaveAnActiveAttendanceTask() {

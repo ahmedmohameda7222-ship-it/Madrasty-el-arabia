@@ -95,9 +95,28 @@ for(const scenario of [
       await page.evaluate(()=>performance.setResourceTimingBufferSize(3000));
       const tabs=[scenario.tab,"messages","calendar","more","home"];
       const headerSettings=scenario.persona==="guardian"&&await page.locator(".school-header a.account-settings-action").count()>0;
-      const destination=(tab:string)=>headerSettings&&tab==="more"?`/${scenario.locale}/account/preferences`:root+tab;
+      const accountMenuSettings=scenario.persona==="guardian"&&!headerSettings;
+      const destination=(tab:string)=>scenario.persona==="guardian"&&tab==="more"?`/${scenario.locale}/account/preferences`:root+tab;
       for(let iteration=range.start;iteration<range.end;iteration++)for(const tab of tabs){
-        const link=headerSettings&&tab==="more"?page.locator(".school-header a.account-settings-action"):page.locator('.school-nav > a[href*="/school/'+tab+'"]');
+        if(accountMenuSettings&&tab==="home"){
+          // The approved standalone Settings screen has no main tabs. Return
+          // to the recorded caller before the next, independent tab sample.
+          const back=page.locator("a.more-back-link:visible").first();
+          await expect(back).toBeVisible();
+          await back.click();
+          await expect(page).toHaveURL(new RegExp(root+"calendar(?:\\?.*)?$"));
+        }
+        let link=page.locator('.school-nav > a[href*="/school/'+tab+'"]');
+        if(scenario.persona==="guardian"&&tab==="more"){
+          if(headerSettings)link=page.locator(".school-header a.account-settings-action");
+          else {
+            const header=page.locator(".school-shell > .school-header");
+            const profile=header.locator("button.account-profile-action");
+            await expect(profile).toBeVisible();
+            await profile.click();
+            link=header.locator('dialog.account-actions[open] a[href*="/account/preferences"]');
+          }
+        }
         await expect(link).toBeVisible();
         console.log(`Navigation ${scenario.persona} ${iteration} ${tab}`);
         // Browser-monotonic click-to-DOM-feedback proxy (not physical display latency).
@@ -120,7 +139,9 @@ for(const scenario of [
           return;
         }
         const urlMs=Math.round(performance.now()-started);
-        await expect(link).toHaveAttribute("aria-current","page");
+        if(accountMenuSettings&&tab==="more"){
+          await expect(page.locator(".school-nav")).toHaveCount(0);
+        }else await expect(link).toHaveAttribute("aria-current","page");
         await expect(main).toBeVisible();
         await expect(main.locator(".school-route-loading")).toHaveCount(0);
         await expect(main.locator('[data-async-state="loading"]')).toHaveCount(0,{timeout:30_000});

@@ -1,5 +1,7 @@
 package de.madrasty.app.school
 
+import de.madrasty.app.ui.SchoolButton
+import de.madrasty.app.ui.SchoolButtonVariant
 import de.madrasty.app.ui.SkeletonShape
 import de.madrasty.app.ui.ActiveTask
 import de.madrasty.app.ui.PolishDetailHeader
@@ -281,7 +283,9 @@ internal fun Submit(enabled: Boolean, label: Int = R.string.school_save, success
     val scope = rememberCoroutineScope()
     var pending by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<Int?>(null) }
-    Button(enabled = enabled && !pending, modifier=modifier, onClick = { scope.launch {
+    SchoolButton(label=stringResource(label),enabled=enabled,modifier=modifier,variant=SchoolButtonVariant.Primary,
+        busy=pending,reserveBusy=true,onClick={ scope.launch {
+        if(pending)return@launch
         pending = true
         status = null
         try { action(); status = success }
@@ -289,8 +293,6 @@ internal fun Submit(enabled: Boolean, label: Int = R.string.school_save, success
         catch (error: HttpFailure) { status = if (error.status == 409) R.string.conflict else R.string.generic_error }
         catch (_: Exception) { status = R.string.generic_error }
         finally { pending = false }
-    } }) {
-        Text(stringResource(if (pending) R.string.pending else label))
-    }
+    } })
     status?.let { Text(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
 }

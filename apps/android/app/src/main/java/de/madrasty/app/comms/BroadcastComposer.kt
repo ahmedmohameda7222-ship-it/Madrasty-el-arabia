@@ -1,5 +1,7 @@
 package de.madrasty.app.comms
 
+import de.madrasty.app.ui.SchoolButton
+import de.madrasty.app.ui.SchoolButtonVariant
 import de.madrasty.app.ui.ActiveTask
 import de.madrasty.app.ui.PolishGroup
 import androidx.compose.material3.AlertDialog
@@ -242,9 +244,8 @@ private fun BroadcastComposer(model:IdentityViewModel,options:BroadcastOptions,l
         BroadcastCard("ar",active.ar,stringResource(R.string.broadcast_arabic)+" · "+isolate(labels.format(active.arCount)))
         BroadcastCard("de",active.de,stringResource(R.string.broadcast_german)+" · "+isolate(labels.format(active.deCount)))
         if(active.total==0)Text(stringResource(R.string.broadcast_no_recipients))
-        Button(enabled=!busy&&active.total>0,onClick={send(active)}){
-            Text(stringResource(if(busy)R.string.pending else R.string.broadcast_confirm))
-        }
+        SchoolButton(label=stringResource(R.string.broadcast_confirm),enabled=active.total>0,onClick={send(active)},
+            variant=SchoolButtonVariant.Primary,busy=busy,reserveBusy=true)
         TextButton(enabled=!busy,onClick={review=null;key=null;error=null}){Text(stringResource(R.string.broadcast_edit))}
         return
     }
@@ -268,9 +269,9 @@ private fun BroadcastComposer(model:IdentityViewModel,options:BroadcastOptions,l
     }
     if((if(translated)activeLanguage else locale.language)=="ar")BroadcastFields(R.string.broadcast_arabic,"ar",ar,!busy){ar=it}
     else BroadcastFields(R.string.broadcast_german,"de",de,!busy){de=it}
-    Button(enabled=!busy&&arCopy.complete&&deCopy.complete&&kind!=null&&(kind!=BroadcastAudience.ClassGuardians||targetClass!=null),onClick=::preview){
-        Text(stringResource(if(busy)R.string.pending else R.string.broadcast_preview))
-    }
+    SchoolButton(label=stringResource(R.string.broadcast_preview),
+        enabled=arCopy.complete&&deCopy.complete&&kind!=null&&(kind!=BroadcastAudience.ClassGuardians||targetClass!=null),
+        onClick=::preview,variant=SchoolButtonVariant.Primary,busy=busy,reserveBusy=true)
 }
 
 @Composable
