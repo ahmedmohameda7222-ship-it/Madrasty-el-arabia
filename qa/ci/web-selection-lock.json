@@ -107,6 +107,8 @@
   "guardian-reference": [
     "67cebf1d203f2337ac3780e957e4c53d5c2b5290ba1253af133c48f4ca5a9c82"
   ],
+  "attendance-dirty-chromium": ["0042410f14348dbe2ebebc6b671e54228565bf706e5c5666ed34c19923289a72"],
+  "attendance-dirty-webkit": ["fd72b552be6a5179baa453fca450100b747a403f162496f3836c126310dff095"],
   "teacher-attendance": [
     "b00a83cca1f036e4311e18d14d5197c996930f9a4663e2cd157887931e4c06eb"
   ],

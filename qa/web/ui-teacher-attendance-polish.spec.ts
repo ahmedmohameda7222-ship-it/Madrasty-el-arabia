@@ -35,9 +35,30 @@ test("Teacher iPhone roster saves above the tab bar and keeps navigation tappabl
     await page.goto(`/de/school/attendance?date=${day}&class=${apple.id}`);
     const row = page.getByRole("combobox", { name: pupil.displayName, exact: true });
     await expect(row).toBeEnabled({ timeout: 25_000 });
-    const nextMark = await row.inputValue() === "present" ? "absent_unexcused" : "present";
+    const previousMark=await row.inputValue();
+    const nextMark = previousMark === "present" ? "absent_unexcused" : "present";
     await row.selectOption(nextMark);
     await row.blur();
+    if(process.env.QA_V3_ATTENDANCE_DIRTY_BACK==="1"){
+      const attendanceUrl=page.url();
+      const homeNav=page.locator(".school-nav");
+      const calendar=homeNav.getByRole("link",{name:"Kalender",exact:true});
+      let writes=0;
+      page.on("request",request=>{
+        if(request.method()==="PATCH"&&new URL(request.url()).pathname===`/api/v1/attendance/sheets/${sheet.payload.data.id}/rows`)writes++;
+      });
+      await calendar.click();
+      await expect(page).toHaveURL(url=>url.pathname==="/de/school/calendar");
+      await page.evaluate(()=>window.history.back());
+      await expect(page).toHaveURL(attendanceUrl);
+      await expect(row).toHaveValue(nextMark);
+      const authoritative=(await fixtureApi(school,path,actor)).payload.data;
+      expect(authoritative.rows.find((item:{studentId:string})=>item.studentId===ids.omar)?.status).toBe(previousMark||null);
+      expect(writes).toBe(0);
+      mkdirSync("qa-artifacts/ui-after",{recursive:true});
+      await row.scrollIntoViewIfNeeded();
+      await page.screenshot({path:`qa-artifacts/ui-after/attendance-dirty-${browserName}-restored.png`});
+    }
     await page.getByRole("main").evaluate(main => {
       main.scrollTop += 48;
     });

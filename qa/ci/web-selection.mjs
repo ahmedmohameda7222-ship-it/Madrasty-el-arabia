@@ -61,6 +61,10 @@ const lanes=Object.freeze({
   }]),
   'guardian-reference':lane('webkit',[run('ui-native-reference-capture.spec.ts','capture authenticated Kinder reference evidence')]),
   'teacher-attendance':lane('chromium',[run('ui-attendance-ready.spec.ts')]),
+  ...Object.fromEntries(['chromium','webkit'].map(engine=>['attendance-dirty-'+engine,lane(engine,[{
+    ...run('ui-teacher-attendance-polish.spec.ts','Teacher iPhone roster saves above the tab bar and keeps navigation tappable',{QA_V3_ATTENDANCE_DIRTY_BACK:'1'}),
+    requiredPngs:[`qa-artifacts/ui-after/attendance-dirty-${engine}-restored.png`],
+  }])])),
   'teacher-scope-webkit':lane('webkit',[run('ui-teacher-academic-polish.spec.ts','Teacher offering selectors show the selected context at 320px')]),
   'teacher-scope-chromium':lane('chromium',[{
     ...run('ui-teacher-academic-polish.spec.ts','Teacher offering selectors show the selected context at 320px',{QA_V3_TEACHER_SCOPE_PROFILES:'1'}),
