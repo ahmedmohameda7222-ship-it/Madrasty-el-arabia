@@ -1,0 +1,211 @@
+{
+  "mode": "branch-observations-only",
+  "sources": {
+    "legacy-r14": "docs/execution/native-ui-v2-progress.md#r14-observed-coverage-reconciliation-partial-non-final-evidence",
+    "legacy-r15": "docs/execution/native-ui-v2-progress.md#r15-reuse-of-passing-android-qa-no-rerun-for-mapping",
+    "legacy-r20": "docs/execution/native-ui-v2-progress.md#r15r20-observed-product-qa-no-ci-status-treated-as-acceptance-alone",
+    "wide-voice": "docs/execution/v3-vertical-closure.md#next-vertical-group-guarded-busy-and-media-exit-t04-05",
+    "native-dirty": "docs/execution/v3-vertical-closure.md#next-observed-subgroup-to-reconcile-dirty-editor-t04-04"
+  },
+  "groups": {
+    "bindings": {
+      "legacy-r14": [
+        "WU-003",
+        "CS-002",
+        "CS-003",
+        "CS-005",
+        "WR-003",
+        "WR-005",
+        "WR-007",
+        "WR-008",
+        "WR-013",
+        "WR-037",
+        "WR-043",
+        "WR-044",
+        "WF-013",
+        "WF-017",
+        "WF-018",
+        "WF-020",
+        "WF-025",
+        "WF-026",
+        "WF-027",
+        "WF-037",
+        "WF-042",
+        "WF-057",
+        "WF-058",
+        "AK-019",
+        "AK-071",
+        "OF-004",
+        "OF-005"
+      ],
+      "legacy-r15": [
+        "AK-004",
+        "AK-017",
+        "AK-023",
+        "AK-029",
+        "AK-033",
+        "AK-047",
+        "AK-049",
+        "AK-067"
+      ],
+      "legacy-r20": [
+        "WR-038",
+        "WF-038",
+        "WF-047",
+        "WF-040",
+        "WF-048",
+        "AK-037"
+      ],
+      "wide-voice": [
+        "AK-025",
+        "AK-027",
+        "AK-035"
+      ],
+      "native-dirty": [
+        "AK-010"
+      ]
+    },
+    "scenes": {
+      "legacy-r14": [
+        "W-003-email-action",
+        "W-005-sign-in",
+        "W-007-install-help",
+        "W-008-invitation-landing",
+        "W-037-invoice-list",
+        "W-037-invoice-document",
+        "W-043-receipt-list-document",
+        "W-044-record-payment",
+        "W-ROOT-attendance",
+        "W-ROOT-children",
+        "W-ROOT-messages",
+        "W-NEST-chat-thread",
+        "W-NEST-chat-context-menu",
+        "W-NEST-chat-voice-review",
+        "W-NEST-offline-connection",
+        "A-NEST-daily-attendance-editor"
+      ],
+      "legacy-r15": [
+        "A-NEST-sign-in",
+        "A-NEST-calendar-event-editor",
+        "A-014-record-payment",
+        "A-015-receipt-document",
+        "A-019-broadcast-composer",
+        "A-020-notification-list",
+        "A-020-notice-detail",
+        "A-025-attendance-review",
+        "A-026-attendance-history",
+        "A-029-class-monitor",
+        "A-029-class-monitor-detail"
+      ],
+      "legacy-r20": [
+        "W-038-invoice-issue",
+        "W-043-receipt-refund-allocation",
+        "A-010-bank-settings"
+      ],
+      "wide-voice": [
+        "A-008-conversation",
+        "A-008-message-context-menu",
+        "A-008-voice-record-review"
+      ],
+      "native-dirty": [
+        "A-032-grade-roster"
+      ]
+    },
+    "regions": {
+      "legacy-r14": [
+        "WU-003",
+        "CS-002",
+        "CS-003",
+        "CS-005",
+        "WF-013",
+        "WF-017",
+        "WF-018",
+        "WF-020",
+        "WF-025",
+        "WF-026",
+        "WF-027",
+        "WF-037",
+        "WF-042",
+        "WF-057",
+        "WF-058",
+        "AK-019",
+        "AK-071",
+        "OF-004",
+        "OF-005"
+      ],
+      "legacy-r15": [
+        "AK-004",
+        "AK-017",
+        "AK-023",
+        "AK-029",
+        "AK-033",
+        "AK-047",
+        "AK-049",
+        "AK-067"
+      ],
+      "legacy-r20": [
+        "WF-038",
+        "WF-047",
+        "WF-040",
+        "WF-048",
+        "AK-037"
+      ],
+      "wide-voice": [
+        "AK-025",
+        "AK-027",
+        "AK-035"
+      ],
+      "native-dirty": [
+        "AK-010"
+      ]
+    },
+    "visual": {
+      "legacy-r14": [
+        "VR01",
+        "VR02",
+        "VR03",
+        "VR04",
+        "VR05",
+        "VR06",
+        "VR07",
+        "VR10",
+        "VR15",
+        "VR16"
+      ]
+    },
+    "gates": {
+      "legacy-r14": [
+        "G1",
+        "G4",
+        "G6"
+      ]
+    }
+  },
+  "exactGaps": [
+    {
+      "status": "known-missing-verification",
+      "id": "G1",
+      "detail": "Actual predictive gesture progress and cancel on a supported Android system; normal fallback is separate."
+    },
+    {
+      "status": "known-missing-verification",
+      "id": "G5",
+      "detail": "Controlled long list focus/anchor and raw paired performance measurements; ordinary navigation timings are not this test."
+    },
+    {
+      "status": "known-missing-verification",
+      "id": "UI-T08-10",
+      "detail": "Native threshold and cap/IME/dirty/pending combinations remain distinct from the tested Web threshold."
+    },
+    {
+      "status": "existing-pass-awaiting-mapping",
+      "id": "UI-T12-08",
+      "detail": "Historical green performance jobs need exact sample, fixture and registry matching; these cannot pass every performance trace."
+    },
+    {
+      "status": "failed-retest-pending",
+      "id": "UI-T09-11",
+      "detail": "A now-forbidden explicitly requested route silently opened a different, still-authorized child. Narrow recovery fix pending delayed-response replay; the revoked record itself was not exposed in observed frames."
+    }
+  ]
+}

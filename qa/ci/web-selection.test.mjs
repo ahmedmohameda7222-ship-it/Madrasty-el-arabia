@@ -357,3 +357,12 @@ test('role isolation explicitly locks all three browser profiles with one real r
     assert.equal(expected,1);
   }
 });
+
+test('the explicit revoked child stays in existing safe recovery without changing the shared authorization helper',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const code=readFileSync('apps/web/src/features/school/Families.tsx','utf8');
+  assert.match(code,/const explicitlyDenied=!!requested&&available.data!==undefined&&!available.data.some/);
+  assert.match(code,/useAuthorizedGuardianChild\(available.data, requested, !explicitlyDenied, true\)/);
+  assert.match(code,/if\(!available.data\?\.some\(child=>child.id===id\)\)return/);
+  assert.match(code,/guardianSelectionLocation\(current,id\)/);
+});

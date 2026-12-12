@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {summarizeInventory,readInventoryInputs} from './branch-observed-inventory.mjs';
+
+test('branch inventory reconciles every frozen ID without promoting any subset or inferred case',()=>{
+  const report=summarizeInventory(readInventoryInputs());
+  assert.deepEqual(Object.fromEntries(Object.entries(report.groups).map(([group,value])=>[group,value.total])),{
+    cases:130,bindings:276,scenes:250,regions:181,visual:16,gates:6,
+  });
+  assert.equal(report.groups.cases.counts['branch-closed'],1);
+  assert.equal(report.groups.cases.counts['owner-deferred'],2);
+  assert.equal(report.groups.bindings.counts.partial,45);
+  assert.equal(report.groups.scenes.counts.partial,34);
+  assert.equal(report.groups.regions.counts.partial,36);
+  for(const group of ['bindings','scenes','regions','visual','gates']){
+    assert.equal(report.groups[group].counts['branch-closed'],0);
+    assert.equal(report.groups[group].counts.unreconciled+report.groups[group].counts.partial,report.groups[group].total);
+  }
+  assert.equal(report.groups.gates.counts.partial,3);
+  assert.equal(report.observationOnly,true);
+});
+test('unknown, repeated or mislabeled IDs cannot be silently included in observed evidence',()=>{
+  for(const [id,message] of [['invented',/Unknown observed ID/],['AK-025',/Duplicate observed ID/]]){
+    const value=readInventoryInputs();
+    value.observed.groups.bindings['wide-voice'].push(id);
+    assert.throws(()=>summarizeInventory(value),message);
+  }
+  const value=readInventoryInputs();
+  value.observed.exactGaps[0].status='passed';
+  assert.throws(()=>summarizeInventory(value),/Unknown gap classification/);
+});

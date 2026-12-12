@@ -13,7 +13,7 @@ import {
   type ChildLink, type Guardian, type Locale, type Student,
 } from "@madrasty/contracts";
 import { ApiResponseError, requestApi, requestScopedRead } from "@/api/client";
-import { useAccountScope } from "@/ui/AccountScope";
+import { useAccountScope, useGuardianSelection } from "@/ui/AccountScope";
 import { useAdminCommand } from "@/api/commands";
 import { dictionary, localizedError } from "@/i18n";
 import { AsyncSurface } from "@/ui/AsyncSurface";
@@ -22,6 +22,7 @@ import { NewFamilyForm, AddFamilyChildForm, relationNames } from "./NewFamily";
 import { FamilyGroupList, FamilyGroupProfile } from "./FamilyGroups";
 import { Icon } from "@/ui/Icon";
 import { useAuthorizedGuardianChild } from "./useAuthorizedGuardianChild";
+import { guardianSelectionLocation } from "./guardian-selection";
 import { collectChildPages } from "./child-list";
 import { GuardianChildMenu, type GuardianChildChoice } from "./GuardianChildMenu";
 import { readDirectorySearch, writeDirectorySearch, directoryDestination, guardianRelationshipDestination, directoryBackTarget } from "./directory-filter-state";
@@ -336,14 +337,29 @@ export function Children({ locale }: { locale: Locale }) {
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, [available.retry]);
-  const { selected, choose, ready, foreign } = useAuthorizedGuardianChild(available.data, requested, true, true);
+  const scope=useGuardianSelection();
+  // Keep the explicit route in the existing forbidden view after a real
+  // authorized-list refresh. Do not mount the route-restoration behavior for
+  // a revoked target; the normal scope hook and allowlist remain unchanged.
+  const explicitlyDenied=!!requested&&available.data!==undefined&&!available.data.some(child=>child.id===requested);
+  const { selected, choose, ready, foreign } = useAuthorizedGuardianChild(available.data, requested, !explicitlyDenied, true);
+  function chooseAuthorizedChild(id:string){
+    if(!explicitlyDenied){choose(id);return;}
+    if(!available.data?.some(child=>child.id===id))return;
+    const current=window.location.pathname+window.location.search+window.location.hash;
+    const target=guardianSelectionLocation(current,id);
+    if(target&&target!==current){
+      scope.rememberChild(id);
+      window.history.replaceState(null,"",target);
+    }
+  }
   return <><AsyncSurface locale={locale} state={available.error
     ? { kind: "error", retry: available.retry, message: errorText(locale, available.error) }
-    : !ready || !available.data ? { kind: "initialLoading", shape: "detail" } : !available.data.length ? { kind: "empty", message: locale==="ar"?"لا يوجد أبناء مرتبطون بحسابك حاليًا. تواصل مع إدارة المدرسة لربط بياناتهم.":"Mit Ihrem Konto sind derzeit keine Kinder verknüpft. Wenden Sie sich für die Zuordnung an die Schule." }
+    : !available.data||(!ready&&!explicitlyDenied) ? { kind: "initialLoading", shape: "detail" } : !available.data.length ? { kind: "empty", message: locale==="ar"?"لا يوجد أبناء مرتبطون بحسابك حاليًا. تواصل مع إدارة المدرسة لربط بياناتهم.":"Mit Ihrem Konto sind derzeit keine Kinder verknüpft. Wenden Sie sich für die Zuordnung an die Schule." }
     : { kind: "ready", content: (
       <section className="auth-card guardian-child-panel">
-        {selected ? <ChildDetail key={selected.id} locale={locale} child={selected} choices={available.data} onSelect={choose}/>
-          : foreign && <><AsyncSurface locale={locale} state={{kind:"forbidden"}}/><GuardianChildMenu locale={locale} choices={available.data} onSelect={choose}/></>}
+        {selected ? <ChildDetail key={selected.id} locale={locale} child={selected} choices={available.data} onSelect={chooseAuthorizedChild}/>
+          : (explicitlyDenied||foreign) && <><AsyncSurface locale={locale} state={{kind:"forbidden"}}/><GuardianChildMenu locale={locale} choices={available.data} onSelect={chooseAuthorizedChild}/></>}
       </section>
     ) }} />
     </>;
