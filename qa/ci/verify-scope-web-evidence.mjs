@@ -4,6 +4,7 @@ import {actionsEvidenceReader} from './evidence-github-read.mjs';
 import {verifyWebArtifact} from './evidence-web-artifact.mjs';
 import {currentPendingWebProducers,recordPendingOrdinaryWeb} from './evidence-pending-web.mjs';
 import {pendingTrustedVoice,verifyPendingTrustedVoiceArtifact} from './evidence-pending-trusted-voice.mjs';
+import {calendarLanguageWebLanes,findDedicatedLanguageWebProducers,recordLanguageWeb} from './evidence-language-web.mjs';
 
 const repository='ahmedmohameda7222-ship-it/Madrasty-el-arabia';
 const pilotBranch='feat/native-ui-v3-implementation-2026-12-12';
@@ -36,7 +37,7 @@ async function main(){
     const [log,bytes]=await Promise.all([read.logs(job.id),read.archive(artifact.id)]);
     return verifyWebArtifact({candidate,repository,branch,lane,run,job,artifact,log,bytes});
   }));
-  let pendingOrdinaryWeb,pendingTrusted;
+  let pendingOrdinaryWeb,pendingTrusted,languageWeb;
   if(full){
     const pending=currentPendingWebProducers({run,jobs,artifacts});
     const rows=[];
@@ -47,6 +48,17 @@ async function main(){
       })));
     }
     pendingOrdinaryWeb=recordPendingOrdinaryWeb({candidate,runId:run.id,runAttempt:run.run_attempt,rows});
+    const language=findDedicatedLanguageWebProducers({run,jobs,artifacts});
+    const dedicated=[];
+    for(let i=0;i<language.length;i+=3){
+      dedicated.push(...await Promise.all(language.slice(i,i+3).map(async ({lane,job,artifact})=>{
+        const [log,bytes]=await Promise.all([read.logs(job.id),read.archive(artifact.id)]);
+        return verifyWebArtifact({candidate,repository,branch,lane,run,job,artifact,log,bytes});
+      })));
+    }
+    const calendar=rows.filter(row=>calendarLanguageWebLanes.includes(row.lane));
+    languageWeb=recordLanguageWeb({candidate,runId:run.id,runAttempt:run.run_attempt,dedicated,calendar});
+
     pendingTrusted=[];
     for(let i=0;i<pendingTrustedVoice.length;i+=3){
       pendingTrusted.push(...await Promise.all(pendingTrustedVoice.slice(i,i+3).map(async descriptor=>{
@@ -62,7 +74,7 @@ async function main(){
   }
   const output=process.env.QA_SCOPE_WEB_OUTPUT;
   assert.ok(output?.endsWith('/v3-web-verified.json'));
-  writeFileSync(output,JSON.stringify({mode,candidate,protectedCase:'UI-T06-05',completeCase:false,bounded,pendingOrdinaryWeb,pendingTrusted},null,2));
+  writeFileSync(output,JSON.stringify({mode,candidate,protectedCase:'UI-T06-05',completeCase:false,bounded,pendingOrdinaryWeb,pendingTrusted,languageWeb},null,2));
   if(pendingOrdinaryWeb)console.log(`Verified ${pendingOrdinaryWeb.rows.length} ordinary Web and ${pendingTrusted.length} trusted voice pending exit archives; compiled and Android proofs remain separate.`);
   console.log(`Verified ${bounded.length} exact Web scope producers and ${bounded.reduce((n,x)=>n+x.requiredPngs,0)} required screenshot hashes (${mode}); no complete case claim.`);
 }

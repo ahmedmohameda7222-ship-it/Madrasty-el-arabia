@@ -5,6 +5,7 @@ import {nativeScopeMethods,verifyNativeScopeArtifact} from './evidence-native-sc
 import {backFallbackCase,backFallbackProducers,exactBackJob,verifyBackArtifact} from './evidence-android-back-fallback.mjs';
 import {pendingContactSource,verifyPendingContactArtifact} from './evidence-pending-contact.mjs';
 import {pendingNativeProducers,verifyPendingNativeArtifact} from './evidence-pending-native.mjs';
+import {nativeLanguageSources,verifyNativeLanguageArtifact} from './evidence-language-native.mjs';
 
 const repository='ahmedmohameda7222-ship-it/Madrasty-el-arabia';
 const pilotBranch='feat/native-ui-v3-implementation-2026-12-12';
@@ -75,6 +76,16 @@ async function main(){
       })));
     }
   }
+  const languageNative=full?await Promise.all(nativeLanguageSources().map(async source=>{
+    const candidates=jobs.filter(job=>job.name===source.job&&job.run_attempt===run.run_attempt);
+    const uploads=artifacts.filter(artifact=>artifact.name===source.artifact);
+    assert.equal(candidates.length,1,'expected one exact current Native language producer');
+    assert.equal(uploads.length,1,'expected one exact current Native language archive');
+    const [job]=candidates,[artifact]=uploads;
+    const [log,bytes]=await Promise.all([read.logs(job.id),read.archive(artifact.id)]);
+    return verifyNativeLanguageArtifact({candidate,repository,branch,width:source.width,finalRunId:run.id,
+      finalRunAttempt:run.run_attempt,run,job,artifact,log,bytes});
+  })):undefined;
   const fallbackBack=backProofs?{
     mode,candidate,protectedCase:backFallbackCase,decision:'existing-authorized-backhandler',
     completeCase:false,featureClaim:false,bounded:backProofs,
@@ -82,7 +93,7 @@ async function main(){
   const output=process.env.QA_SCOPE_NATIVE_OUTPUT;
   assert.ok(output?.endsWith('/v3-native-verified.json'));
   writeFileSync(output,JSON.stringify({mode,candidate,protectedCase:'UI-T06-05',completeCase:false,bounded,
-    ...(fallbackBack?{fallbackBack}:{}),...(pendingContact?{pendingContact}:{}),...(pendingNative?{pendingNative}:{}),
+    ...(fallbackBack?{fallbackBack}:{}),...(pendingContact?{pendingContact}:{}),...(pendingNative?{pendingNative}:{}),...(languageNative?{languageNative}:{}),
   },null,2));
   console.log(`Verified ${bounded.length} exact Android scope producers and ${bounded.reduce((n,x)=>n+x.screenshots.length,0)} required screenshot hashes (${mode}); no complete case claim.`);
 }
