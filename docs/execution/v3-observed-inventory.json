@@ -272,7 +272,7 @@
     {
       "status": "known-missing-verification",
       "id": "UI-T04-04",
-      "detail": "R196 actual dual-role guarded Profile plus R200 clean root reselection passed WA/WI/WD. Both Native compact Profile/Gradebook passed IME-first guarded Back. N14 is mapped at actual clean root and authenticated Browse detail across WI/WA/WD and Native 320/390 (R200/R202/R207/R216/R217/R211). Exact Native alternate-role Profile also verified at both widths (R226/R221); distinct inherited dirty editor owners remain. All 97 inherited IDs classified without conflating routing with runtime."
+      "detail": "Branch evidence includes R196/R200 dual-role Profile and clean root reselection, Native compact Profile/Gradebook Back, N14 exact scoped routes, real Web Class/Bank/tariff/payer/invoice-correction/roster-transfer and R278 Native Bank at both 320/390. All 97 inherited IDs classified without conflating routing with runtime. Distinct dirty exits such as teacher assignment, rollover, withdrawal and other owner-specific activity remain."
     },
     {
       "status": "known-missing-verification",
@@ -287,17 +287,22 @@
     {
       "status": "known-missing-verification",
       "id": "G5",
-      "detail": "R121 completed two compatible same-runner roster pairs, p95 17.2ms baseline vs 17.1ms candidate in each and no missed frames. Other G5 workloads and exact final-candidate evidence remain open."
+      "detail": "R121 exact two paired runs are generic 390px Chromium mouse only: p95 17.2ms baseline vs 17.1ms candidate and zero misses. R280 starts independent 1280×900 desktop pairs. WI/WA touch and actual native counterparts, other frozen workloads, and current Final remain separate."
     },
     {
       "status": "existing-pass-awaiting-mapping",
       "id": "UI-T12-08",
-      "detail": "Historical green performance jobs need exact sample, fixture and registry matching; these cannot pass every performance trace."
+      "detail": "Ordinary historical green performance jobs need exact sample, fixture and registry matching; reuse R05/R07 qualifying public lab slices and R121 generic 390px roster mouse pairs without awarding desktop, touch, native or other owners."
     },
     {
       "status": "known-missing-verification",
       "id": "UI-T09-11",
       "detail": "WI/WA/WD exact held forbidden read-revocation and permitted pickers passed; Native real expiry during held media upload passed its narrower scope. Same pending-data revocation/authority path and other actual session surfaces not conflated."
+    },
+    {
+      "id": "UI-T06-04",
+      "status": "known-missing-verification",
+      "detail": "Legacy actual generic browser Inbox no-match Clear restored query/focus; real authorized matching/default results and exact adapter geometry are not equivalent. First WA populated Inbox and 320 actual Native Directory are primary probes. Staff committed query, Native Inbox visible Clear, and independently supported owners remain."
     }
   ]
 }
