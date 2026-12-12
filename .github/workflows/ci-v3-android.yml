@@ -1,0 +1,284 @@
+name: CI 03 - V3 Android Acceptance
+on:
+  workflow_call:
+    inputs:
+      mode:
+        type: string
+        default: full
+  push:
+    branches: [feat/native-ui-v3-implementation-2026-12-12]
+    paths:
+      - '.github/workflows/ci-v3-android.yml'
+      - 'qa/ci/android-*.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: v3-android-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  matrix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      ordinary: ${{ steps.select.outputs.ordinary }}
+      authenticated: ${{ steps.select.outputs.authenticated }}
+      media: ${{ steps.select.outputs.media }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - id: select
+        env:
+          MODE: ${{ inputs.mode || 'shadow' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ordinary=$(node qa/ci/android-selection.mjs matrix ordinary)
+          case "$MODE" in
+            full) authenticated=$(node qa/ci/android-selection.mjs matrix authenticated); media='{"width":[320,390]}' ;;
+            shadow) authenticated=$(node qa/ci/android-selection.mjs matrix authenticated | jq -ce '{include:[.include[] | select(.width==320 and (.journey=="nativeRoleProfileGuardianArabic" or .journey=="nativeCalendarDraftExitAndPublicationPersistAcrossRoles"))]} | select(.include|length==2)'); media='{"width":[390]}' ;;
+            *) exit 2 ;;
+          esac
+          echo "ordinary=$ordinary" >> "$GITHUB_OUTPUT"
+          echo "authenticated=$authenticated" >> "$GITHUB_OUTPUT"
+          echo "media=$media" >> "$GITHUB_OUTPUT"
+  ordinary-apks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: 'false'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build this candidate's ordinary debug and test packages once
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install 'platforms;android-37' 'build-tools;37.0.0' || sdkmanager --install 'platforms;android-37.0' 'build-tools;37.0.0'
+          bash apps/android/gradlew -p apps/android :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --build-cache --stacktrace
+          mkdir -p qa-native-apks
+          cp apps/android/app/build/outputs/apk/debug/app-debug.apk qa-native-apks/app.apk
+          cp apps/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk qa-native-apks/tests.apk
+          (cd qa-native-apks && printf '%s\n' "$GITHUB_SHA" > candidate-sha && sha256sum app.apk tests.apk candidate-sha > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v3-android-ordinary-apks-${{ github.sha }}
+          path: qa-native-apks/
+          if-no-files-found: error
+          retention-days: 7
+  ordinary-emulator:
+    needs: [matrix, ordinary-apks]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.ordinary) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: v3-android-ordinary-apks-${{ github.sha }}
+          path: qa-native-apks
+      - name: Verify the candidate artifact and enable disposable KVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd qa-native-apks && sha256sum -c SHA256SUMS && test "$(cat candidate-sha)" = "$GITHUB_SHA")
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run the exact existing ordinary instrumentation method
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          JOURNEY: ${{ matrix.id }}
+        with:
+          api-level: 35
+          arch: x86_64
+          target: default
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            adb shell wm size 780x1688
+            adb shell wm density 320
+            bash qa/native/run-visual-shard.sh "$(node qa/ci/android-selection.mjs ordinary-method "$JOURNEY")" '' 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v3-android-ordinary-${{ matrix.id }}
+          path: |
+            qa-artifacts/native-visual/instrumentation.xml
+            qa-artifacts/native-visual/instrumentation.txt
+          if-no-files-found: error
+          retention-days: 7
+  public-native-cache:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Restore only the public compile cache
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/build-cache-1
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: v3-native-public-v1-${{ runner.os }}-${{ github.sha }}
+      - name: Compile the isolated test variant with public dummy resources
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install 'platforms;android-37' 'build-tools;37.0.0' || sdkmanager --install 'platforms;android-37.0' 'build-tools;37.0.0'
+          root="$RUNNER_TEMP/native-public-compile"
+          mkdir -p "$root/res/raw" "$root/res/xml" "$root/assets"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=compile-only.invalid' -keyout "$RUNNER_TEMP/compile-only.key" -out "$root/res/raw/qa_loopback_ca.pem" 2>/dev/null
+          rm "$RUNNER_TEMP/compile-only.key"
+          printf '%s' '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:networkSecurityConfig="@xml/qa_network_security" /></manifest>' > "$root/AndroidManifest.xml"
+          printf '%s' '<network-security-config><domain-config cleartextTrafficPermitted="false"><domain includeSubdomains="false">127.0.0.1</domain><trust-anchors><certificates src="@raw/qa_loopback_ca" /></trust-anchors></domain-config></network-security-config>' > "$root/res/xml/qa_network_security.xml"
+          printf '{}' > "$root/assets/native-fixture.json"
+          bash apps/android/gradlew -p apps/android :app:assembleDebug :app:assembleDebugAndroidTest -Pmadrasty.apiOrigin=https://127.0.0.1:4301 -Pmadrasty.applicationId=de.madrasty.app.nativeqa "-Pmadrasty.nativeQaDir=$root" --no-daemon --build-cache --stacktrace
+      - uses: actions/cache/save@v4
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.gradle/caches/build-cache-1
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: v3-native-public-v1-${{ runner.os }}-${{ github.sha }}
+  authenticated-emulator:
+    needs: [matrix, public-native-cache]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.authenticated) }}
+    env:
+      LOCALAPPDATA: ${{ runner.temp }}
+      QA_NATIVE_WIDTH_DP: ${{ matrix.width }}
+      QA_NATIVE_JOURNEY: ${{ matrix.journey }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/v3-node
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: 'false'
+      - id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/build-cache-1
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: v3-native-public-v1-${{ runner.os }}-${{ github.sha }}
+      - name: Install SDK and start the isolated test worker
+        env:
+          QA_NATIVE_PUBLIC_CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install 'platforms;android-37' 'build-tools;37.0.0' || sdkmanager --install 'platforms;android-37.0' 'build-tools;37.0.0'
+          bash qa/native/parallel-auth.sh start
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Verify the exact authenticated emulator method
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: ${{ matrix.width == 320 && 'default' || 'google_apis' }}
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            adb shell wm size "$((QA_NATIVE_WIDTH_DP*2))x1688"
+            adb shell wm density 320
+            bash qa/native/parallel-auth.sh await
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v3-android-auth-${{ matrix.width }}-${{ matrix.journey }}
+          path: |
+            apps/android/app/build/outputs/androidTest-results/connected/**/*.xml
+            qa-artifacts/native-account/
+          if-no-files-found: error
+          retention-days: 7
+  private-media:
+    needs: [matrix]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.media) }}
+    env:
+      LOCALAPPDATA: ${{ runner.temp }}
+      QA_NATIVE_WIDTH_DP: ${{ matrix.width }}
+      QA_FINAL_PARENT_MEDIA_ONLY: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/v3-node
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - run: pwsh -NoProfile -File qa/start-stack.ps1 -NativeAuthHttps
+      - run: node qa/native/run-authenticated.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v3-android-private-media-${{ matrix.width }}
+          path: qa-artifacts/native-media/acceptance.json
+          if-no-files-found: error
+          retention-days: 7
+  complete:
+    needs: [ordinary-emulator, authenticated-emulator, private-media]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require each Android group to actually succeed
+        env:
+          ORDINARY: ${{ needs.ordinary-emulator.result }}
+          AUTHENTICATED: ${{ needs.authenticated-emulator.result }}
+          MEDIA: ${{ needs.private-media.result }}
+        shell: bash
+        run: test "$ORDINARY" = success && test "$AUTHENTICATED" = success && test "$MEDIA" = success
